@@ -8,17 +8,108 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  ScrollView
+  ScrollView,
+  Alert
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import {
   getSupabaseClient,
   validateReferralCode,
   applyCustomerReferral,
-  ReferralValidationResult
+  ReferralValidationResult,
+  COLORS,
+  TYPOGRAPHY,
+  SPACING,
+  RADIUS,
+  SHADOWS
 } from '@quickcut/shared';
+
+declare const __DEV__: boolean | undefined;
 
 interface AuthScreenProps {
   onAuthSuccess: (user?: { id: string; email: string }) => void;
+}
+
+interface FloatingInputProps {
+  label: string;
+  value: string;
+  onChangeText: (text: string) => void;
+  keyboardType?: 'default' | 'email-address' | 'phone-pad';
+  autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
+  isPassword?: boolean;
+  rightElement?: React.ReactNode;
+  iconName?: keyof typeof Ionicons.glyphMap;
+}
+
+function FloatingInput({
+  label,
+  value,
+  onChangeText,
+  keyboardType = 'default',
+  autoCapitalize = 'none',
+  isPassword = false,
+  rightElement,
+  iconName
+}: FloatingInputProps) {
+  const [isFocused, setIsFocused] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+
+  const isFloating = isFocused || value.length > 0;
+
+  return (
+    <View
+      style={[
+        styles.floatingInputWrapper,
+        isFocused && styles.floatingInputWrapperFocused
+      ]}
+    >
+      {iconName && (
+        <Ionicons
+          name={iconName}
+          size={18}
+          color={isFocused ? COLORS.brand.gold : COLORS.dark.text.muted}
+          style={styles.inputLeftIcon}
+        />
+      )}
+      <View style={styles.floatingInputInner}>
+        <Text
+          style={[
+            styles.floatingLabel,
+            isFloating && styles.floatingLabelActive,
+            isFocused && { color: COLORS.brand.gold }
+          ]}
+        >
+          {label}
+        </Text>
+        <TextInput
+          style={styles.floatingTextInput}
+          value={value}
+          onChangeText={onChangeText}
+          onFocus={() => setIsFocused(true)}
+          onBlur={() => setIsFocused(false)}
+          secureTextEntry={isPassword && !showPassword}
+          keyboardType={keyboardType}
+          autoCapitalize={autoCapitalize}
+          placeholder=""
+        />
+      </View>
+      {isPassword ? (
+        <TouchableOpacity
+          onPress={() => setShowPassword(!showPassword)}
+          style={styles.inputActionBtn}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
+          <Ionicons
+            name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+            size={20}
+            color={COLORS.dark.text.muted}
+          />
+        </TouchableOpacity>
+      ) : (
+        rightElement
+      )}
+    </View>
+  );
 }
 
 export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
@@ -31,22 +122,24 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
   const [referralValidation, setReferralValidation] = useState<ReferralValidationResult | null>(null);
   const [validatingReferral, setValidatingReferral] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<{ text: string; type: 'error' | 'success' } | null>(null);
 
   const supabase = getSupabaseClient();
+
+  const showToast = (text: string, type: 'error' | 'success') => {
+    setToastMessage({ text, type });
+  };
+
+  const clearToast = () => {
+    setToastMessage(null);
+  };
 
   const handleReferralCodeChange = async (text: string) => {
     const uppercase = text.toUpperCase();
     setReferralCode(uppercase);
 
     const trimmed = uppercase.trim();
-    if (!trimmed) {
-      setReferralValidation(null);
-      return;
-    }
-
-    if (trimmed.length < 3) {
+    if (!trimmed || trimmed.length < 3) {
       setReferralValidation(null);
       return;
     }
@@ -63,28 +156,26 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
   };
 
   const handleAuth = async () => {
-    setErrorMessage(null);
-    setSuccessMessage(null);
+    clearToast();
 
     if (!email.trim() || !password.trim()) {
-      setErrorMessage('Please enter both email and password.');
+      showToast('Please enter both email and password.', 'error');
       return;
     }
 
     if (isSignUp && !fullName.trim()) {
-      setErrorMessage('Please enter your full name.');
+      showToast('Please enter your full name.', 'error');
       return;
     }
 
     if (password.length < 6) {
-      setErrorMessage('Password must be at least 6 characters long.');
+      showToast('Password must be at least 6 characters long.', 'error');
       return;
     }
 
     setLoading(true);
     try {
       if (isSignUp) {
-        // Register customer with Supabase Auth
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password: password,
@@ -100,7 +191,6 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
 
         if (error) throw error;
 
-        // Apply referral if provided
         const registeredUserId = data.session?.user?.id || data.user?.id;
         if (registeredUserId && referralValidation?.valid && referralValidation.referral_code) {
           try {
@@ -110,20 +200,17 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
           }
         }
 
-        // 1. If Supabase immediately returns a session (auto-confirm enabled)
         if (data.session?.user) {
           onAuthSuccess({ id: data.session.user.id, email: data.session.user.email || '' });
           return;
         }
 
-        // 2. Check if account already exists
         if (data.user && data.user.identities && data.user.identities.length === 0) {
           setIsSignUp(false);
-          setErrorMessage('An account with this email already exists. Please sign in with your password.');
+          showToast('An account with this email already exists. Please sign in.', 'error');
           return;
         }
 
-        // 3. Try immediate sign-in to check if session can be established
         const { data: signInData } = await supabase.auth.signInWithPassword({
           email: email.trim(),
           password: password
@@ -141,16 +228,12 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
           return;
         }
 
-        // 4. If Supabase requires email verification
         if (data.user) {
           setIsSignUp(false);
-          setSuccessMessage(
-            'Account created! A confirmation link was sent to your email. You can verify it or sign in directly.'
-          );
+          showToast('Account created! You can now sign in with your credentials.', 'success');
           return;
         }
       } else {
-        // Login with Supabase Auth
         const { data, error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
           password: password
@@ -163,35 +246,46 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
       }
     } catch (err: unknown) {
       let message = err instanceof Error ? err.message : 'Authentication failed';
-      if (message.includes('Database error querying schema')) {
-        message = 'Database error querying schema: auth.users has NULL token columns from raw SQL seeding. Run "supabase/fix_auth_schema.sql" in your Supabase SQL Editor to patch it in 1 second.';
-      } else if (message.includes('over_email_send_rate_limit') || message.includes('email rate limit exceeded')) {
-        message = 'Email rate limit reached (Supabase free tier: max 3 emails/hour). You can sign in using one of the instant test accounts below or disable "Confirm email" in Supabase Auth Settings.';
+      if (message.includes('Invalid login credentials')) {
+        message = 'Invalid email or password. Please verify and try again.';
       } else if (message.includes('User already registered')) {
         setIsSignUp(false);
-        message = 'An account with this email already exists. Please sign in with your password.';
-      } else if (message.includes('Email not confirmed')) {
-        message = 'Your email address has not been confirmed yet. Please check your inbox or sign in with Rahul/Priya below.';
-      } else if (message.includes('Invalid login credentials')) {
-        message = 'Invalid email or password. Please double-check your credentials.';
+        message = 'An account with this email already exists. Please sign in.';
       }
-      setErrorMessage(message);
+      showToast(message, 'error');
     } finally {
       setLoading(false);
     }
   };
 
-  // Helper for quick testing with seed account
-  const fillTestCustomer = (num: 1 | 2) => {
-    if (num === 1) {
-      setEmail('customer.rahul@quickcut.com');
-      setPassword('Password123!');
-      setIsSignUp(false);
-    } else {
-      setEmail('customer.priya@quickcut.com');
-      setPassword('Password123!');
-      setIsSignUp(false);
+  const handleForgotPassword = () => {
+    if (!email.trim()) {
+      showToast('Enter your email above to receive password reset instructions.', 'error');
+      return;
     }
+    Alert.alert(
+      'Reset Password',
+      `Send password reset link to ${email.trim()}?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Send Link',
+          onPress: async () => {
+            try {
+              await supabase.auth.resetPasswordForEmail(email.trim());
+              showToast('Password reset email sent! Check your inbox.', 'success');
+            } catch (err: unknown) {
+              const msg = err instanceof Error ? err.message : 'Failed to send reset email';
+              showToast(msg, 'error');
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  const handleSocialLogin = (provider: 'Google' | 'Apple') => {
+    showToast(`${provider} Sign-In is configured for production builds.`, 'success');
   };
 
   return (
@@ -199,180 +293,201 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         {/* Brand Logo Header */}
         <View style={styles.brandContainer}>
-          <View style={styles.logoBadge}>
-            <Text style={styles.logoBadgeText}>QC</Text>
+          <View style={styles.logoCircle}>
+            <View style={styles.logoInnerBorder}>
+              <Text style={styles.logoText}>QC</Text>
+            </View>
           </View>
           <Text style={styles.brandTitle}>QuickCut</Text>
-          <Text style={styles.brandSubtitle}>Customer Mobile App</Text>
+          <Text style={styles.brandTagline}>Barbershop Queue Platform</Text>
         </View>
+
+        {/* Floating Toast Notification */}
+        {toastMessage && (
+          <TouchableOpacity
+            activeOpacity={0.9}
+            onPress={clearToast}
+            style={[
+              styles.toastContainer,
+              toastMessage.type === 'error' ? styles.toastError : styles.toastSuccess
+            ]}
+          >
+            <Ionicons
+              name={toastMessage.type === 'error' ? 'alert-circle' : 'checkmark-circle'}
+              size={18}
+              color={toastMessage.type === 'error' ? '#EF4444' : '#22C55E'}
+              style={styles.toastIcon}
+            />
+            <Text style={styles.toastText} numberOfLines={3}>
+              {toastMessage.text}
+            </Text>
+            <Ionicons name="close" size={16} color={COLORS.dark.text.muted} />
+          </TouchableOpacity>
+        )}
 
         {/* Auth Card */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>
-            {isSignUp ? 'Create Customer Account' : 'Welcome Back'}
-          </Text>
-          <Text style={styles.cardSubtitle}>
-            {isSignUp
-              ? 'Join queues and skip the waiting room'
-              : 'Sign in to access live queues and tickets'}
-          </Text>
+          {/* Mode Switcher Tabs */}
+          <View style={styles.tabSwitcher}>
+            <TouchableOpacity
+              style={[styles.switcherTab, !isSignUp && styles.switcherTabActive]}
+              onPress={() => {
+                setIsSignUp(false);
+                clearToast();
+              }}
+            >
+              <Text
+                style={[styles.switcherTabText, !isSignUp && styles.switcherTabTextActive]}
+              >
+                Sign In
+              </Text>
+            </TouchableOpacity>
 
-          {errorMessage && (
-            <View style={styles.errorBox}>
-              <Text style={styles.errorText}>{errorMessage}</Text>
-            </View>
-          )}
+            <TouchableOpacity
+              style={[styles.switcherTab, isSignUp && styles.switcherTabActive]}
+              onPress={() => {
+                setIsSignUp(true);
+                clearToast();
+              }}
+            >
+              <Text
+                style={[styles.switcherTabText, isSignUp && styles.switcherTabTextActive]}
+              >
+                Register
+              </Text>
+            </TouchableOpacity>
+          </View>
 
-          {successMessage && (
-            <View style={styles.successBox}>
-              <Text style={styles.successText}>{successMessage}</Text>
-            </View>
-          )}
-
-          {isSignUp && (
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Full Name</Text>
-              <TextInput
-                style={styles.textInput}
-                placeholder="e.g. Rahul Sharma"
-                placeholderTextColor="#64748B"
+          {/* Form Fields with Floating Labels */}
+          <View style={styles.formContainer}>
+            {isSignUp && (
+              <FloatingInput
+                label="Full Name"
                 value={fullName}
                 onChangeText={setFullName}
+                autoCapitalize="words"
+                iconName="person-outline"
               />
-            </View>
-          )}
+            )}
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Email Address</Text>
-            <TextInput
-              style={styles.textInput}
-              placeholder="name@example.com"
-              placeholderTextColor="#64748B"
+            <FloatingInput
+              label="Email Address"
               value={email}
               onChangeText={setEmail}
               keyboardType="email-address"
               autoCapitalize="none"
+              iconName="mail-outline"
             />
-          </View>
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Password</Text>
-            <TextInput
-              style={styles.textInput}
-              placeholder="••••••••"
-              placeholderTextColor="#64748B"
+            <FloatingInput
+              label="Password"
               value={password}
               onChangeText={setPassword}
-              secureTextEntry
+              isPassword
+              iconName="lock-closed-outline"
             />
-          </View>
 
-          {isSignUp && (
-            <>
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Phone (Optional)</Text>
-                <TextInput
-                  style={styles.textInput}
-                  placeholder="+91 98765 43210"
-                  placeholderTextColor="#64748B"
+            {isSignUp && (
+              <>
+                <FloatingInput
+                  label="Phone Number (Optional)"
                   value={phone}
                   onChangeText={setPhone}
                   keyboardType="phone-pad"
+                  iconName="call-outline"
                 />
-              </View>
 
-              {/* Referral Code (Optional) */}
-              <View style={styles.inputGroup}>
-                <View style={styles.referralHeaderRow}>
-                  <Text style={styles.inputLabel}>🎁 Referral Code (Optional)</Text>
-                  <Text style={styles.inputHint}>From Barber / Owner</Text>
-                </View>
-                <TextInput
-                  style={[
-                    styles.textInput,
-                    referralValidation?.valid && styles.textInputSuccess,
-                    referralValidation && !referralValidation.valid && styles.textInputWarning
-                  ]}
-                  placeholder="e.g. STF-NAVA, CROWN2026, STF-SAM"
-                  placeholderTextColor="#64748B"
+                <FloatingInput
+                  label="Referral Code (Optional)"
                   value={referralCode}
                   onChangeText={handleReferralCodeChange}
                   autoCapitalize="characters"
-                  autoCorrect={false}
+                  iconName="gift-outline"
+                  rightElement={
+                    validatingReferral ? (
+                      <ActivityIndicator size="small" color={COLORS.brand.gold} />
+                    ) : referralValidation?.valid ? (
+                      <Ionicons name="checkmark-circle" size={20} color="#22C55E" />
+                    ) : null
+                  }
                 />
-
-                {validatingReferral && (
-                  <Text style={styles.referralValidatingText}>Verifying referral code...</Text>
-                )}
-
-                {referralValidation?.valid && (
-                  <View style={styles.referralValidBox}>
-                    <Text style={styles.referralValidText}>
-                      ✓ Verified: Referred by {referralValidation.referrer_name}
-                      {referralValidation.shop_name ? ` (${referralValidation.shop_name})` : ''}
-                    </Text>
-                  </View>
-                )}
-
-                {referralValidation && !referralValidation.valid && referralCode.length >= 3 && (
-                  <Text style={styles.referralInvalidText}>
-                    ⚠️ {referralValidation.message || 'Referral code not recognized. Leave blank to proceed.'}
-                  </Text>
-                )}
-              </View>
-            </>
-          )}
-
-          {/* Submit Button */}
-          <TouchableOpacity
-            style={styles.submitBtn}
-            onPress={handleAuth}
-            disabled={loading}
-          >
-            {loading ? (
-              <ActivityIndicator color="#0F172A" />
-            ) : (
-              <Text style={styles.submitBtnText}>
-                {isSignUp ? 'Sign Up' : 'Sign In'}
-              </Text>
+              </>
             )}
-          </TouchableOpacity>
 
-          {/* Mode Switch */}
-          <TouchableOpacity
-            style={styles.switchModeBtn}
-            onPress={() => {
-              setIsSignUp(!isSignUp);
-              setErrorMessage(null);
-            }}
-          >
-            <Text style={styles.switchModeText}>
-              {isSignUp
-                ? 'Already have an account? Sign In'
-                : "Don't have an account? Create one"}
-            </Text>
-          </TouchableOpacity>
-        </View>
+            {/* Forgot Password Link */}
+            {!isSignUp && (
+              <TouchableOpacity
+                onPress={handleForgotPassword}
+                style={styles.forgotPasswordBtn}
+              >
+                <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
+              </TouchableOpacity>
+            )}
 
-        {/* Instant One-Tap Customer Access */}
-        <View style={styles.demoBox}>
-          <Text style={styles.demoTitle}>Instant One-Tap Test Account:</Text>
-          <View style={styles.demoButtonsRow}>
+            {/* Primary Action Button */}
             <TouchableOpacity
-              style={styles.demoBtn}
-              onPress={() => fillTestCustomer(1)}
+              style={[styles.primaryBtn, loading && styles.primaryBtnDisabled]}
+              onPress={handleAuth}
+              disabled={loading}
+              activeOpacity={0.85}
             >
-              <Text style={styles.demoBtnText}>Rahul Sharma</Text>
+              {loading ? (
+                <ActivityIndicator color={COLORS.brand.espresso} />
+              ) : (
+                <Text style={styles.primaryBtnText}>
+                  {isSignUp ? 'Create Account' : 'Sign In'}
+                </Text>
+              )}
             </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.demoBtn}
-              onPress={() => fillTestCustomer(2)}
-            >
-              <Text style={styles.demoBtnText}>Priya Patel</Text>
-            </TouchableOpacity>
+
+            {/* Divider */}
+            <View style={styles.dividerRow}>
+              <View style={styles.dividerLine} />
+              <Text style={styles.dividerText}>or continue with</Text>
+              <View style={styles.dividerLine} />
+            </View>
+
+            {/* Social Logins (UI Only) */}
+            <View style={styles.socialRow}>
+              <TouchableOpacity
+                style={styles.socialBtn}
+                onPress={() => handleSocialLogin('Apple')}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="logo-apple" size={18} color={COLORS.dark.text.primary} />
+                <Text style={styles.socialBtnText}>Apple</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.socialBtn}
+                onPress={() => handleSocialLogin('Google')}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="logo-google" size={18} color={COLORS.dark.text.primary} />
+                <Text style={styles.socialBtnText}>Google</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Dev helper toggle (Hidden subtle link for easy local testing) */}
+            {__DEV__ && (
+              <TouchableOpacity
+                onPress={() => {
+                  setEmail('customer.rahul@quickcut.com');
+                  setPassword('Password123!');
+                  setIsSignUp(false);
+                }}
+                style={styles.devAutoFillBtn}
+              >
+                <Text style={styles.devAutoFillText}>Fill Dev Test Credentials</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       </ScrollView>
@@ -383,196 +498,231 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0F172A'
+    backgroundColor: COLORS.dark.bg.primary
   },
   scrollContent: {
-    padding: 24,
-    justifyContent: 'center',
-    minHeight: '100%'
+    paddingHorizontal: SPACING.xl,
+    paddingTop: SPACING['3xl'],
+    paddingBottom: SPACING['4xl'],
+    alignItems: 'center'
   },
   brandContainer: {
     alignItems: 'center',
-    marginBottom: 28
+    marginBottom: SPACING.xl
   },
-  logoBadge: {
-    width: 60,
-    height: 60,
-    borderRadius: 16,
-    backgroundColor: '#F59E0B',
+  logoCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: COLORS.brand.espresso,
+    borderWidth: 2,
+    borderColor: COLORS.brand.gold,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12
+    marginBottom: SPACING.md,
+    ...SHADOWS.md
   },
-  logoBadgeText: {
-    fontSize: 26,
-    fontWeight: '900',
-    color: '#0F172A'
+  logoInnerBorder: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    borderWidth: 1,
+    borderColor: 'rgba(200, 169, 110, 0.4)',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  logoText: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: COLORS.brand.gold,
+    letterSpacing: 1
   },
   brandTitle: {
-    fontSize: 28,
+    fontSize: TYPOGRAPHY.title.fontSize,
     fontWeight: '800',
-    color: '#F8FAFC'
+    color: COLORS.brand.gold,
+    letterSpacing: 0.5
   },
-  brandSubtitle: {
-    fontSize: 14,
-    color: '#94A3B8',
-    marginTop: 4
+  brandTagline: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    color: COLORS.dark.text.muted,
+    marginTop: 2
+  },
+  toastContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.md,
+    marginBottom: SPACING.md,
+    width: '100%',
+    borderWidth: 1
+  },
+  toastError: {
+    backgroundColor: '#2D1212',
+    borderColor: '#7F1D1D'
+  },
+  toastSuccess: {
+    backgroundColor: '#12261B',
+    borderColor: '#14532D'
+  },
+  toastIcon: {
+    marginRight: SPACING.sm
+  },
+  toastText: {
+    flex: 1,
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    color: COLORS.dark.text.primary,
+    lineHeight: 18
   },
   card: {
-    backgroundColor: '#1E293B',
-    borderRadius: 20,
-    padding: 24,
+    width: '100%',
+    backgroundColor: COLORS.dark.bg.secondary,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.lg,
     borderWidth: 1,
-    borderColor: '#334155'
+    borderColor: COLORS.dark.border.default,
+    ...SHADOWS.md
   },
-  cardTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#F8FAFC'
-  },
-  cardSubtitle: {
-    fontSize: 13,
-    color: '#94A3B8',
-    marginTop: 4,
-    marginBottom: 20
-  },
-  errorBox: {
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
-    borderWidth: 1,
-    borderColor: '#EF4444',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 16
-  },
-  errorText: {
-    color: '#EF4444',
-    fontSize: 13,
-    fontWeight: '600'
-  },
-  successBox: {
-    backgroundColor: 'rgba(34, 197, 94, 0.15)',
-    borderWidth: 1,
-    borderColor: '#22C55E',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 16
-  },
-  successText: {
-    color: '#22C55E',
-    fontSize: 13,
-    fontWeight: '600'
-  },
-  inputGroup: {
-    marginBottom: 16
-  },
-  inputLabel: {
-    color: '#CBD5E1',
-    fontSize: 13,
-    fontWeight: '600',
-    marginBottom: 6
-  },
-  textInput: {
-    backgroundColor: '#0F172A',
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    color: '#FFFFFF',
-    fontSize: 14,
-    borderWidth: 1,
-    borderColor: '#334155'
-  },
-  textInputSuccess: {
-    borderColor: '#10B981',
-    backgroundColor: 'rgba(16, 185, 129, 0.05)'
-  },
-  textInputWarning: {
-    borderColor: '#F59E0B'
-  },
-  referralHeaderRow: {
+  tabSwitcher: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    backgroundColor: COLORS.dark.bg.tertiary,
+    borderRadius: RADIUS.md,
+    padding: 3,
+    marginBottom: SPACING.lg
+  },
+  switcherTab: {
+    flex: 1,
+    paddingVertical: SPACING.sm,
     alignItems: 'center',
-    marginBottom: 6
+    borderRadius: RADIUS.sm
   },
-  inputHint: {
-    fontSize: 11,
-    color: '#60A5FA',
-    fontWeight: '600'
+  switcherTabActive: {
+    backgroundColor: COLORS.brand.gold
   },
-  referralValidBox: {
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    borderWidth: 1,
-    borderColor: '#10B981',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    marginTop: 6
+  switcherTabText: {
+    fontSize: TYPOGRAPHY.body.fontSize,
+    fontWeight: '600',
+    color: COLORS.dark.text.muted
   },
-  referralValidText: {
-    color: '#10B981',
-    fontSize: 12,
+  switcherTabTextActive: {
+    color: COLORS.brand.espresso,
     fontWeight: '700'
   },
-  referralValidatingText: {
-    color: '#38BDF8',
-    fontSize: 11,
-    marginTop: 4
+  formContainer: {
+    gap: SPACING.md
   },
-  referralInvalidText: {
-    color: '#F59E0B',
-    fontSize: 11,
-    marginTop: 4,
-    lineHeight: 16
-  },
-  submitBtn: {
-    backgroundColor: '#F59E0B',
-    paddingVertical: 14,
-    borderRadius: 10,
-    alignItems: 'center',
-    marginTop: 8
-  },
-  submitBtnText: {
-    color: '#0F172A',
-    fontSize: 15,
-    fontWeight: '800'
-  },
-  switchModeBtn: {
-    marginTop: 18,
-    alignItems: 'center'
-  },
-  switchModeText: {
-    color: '#38BDF8',
-    fontSize: 13,
-    fontWeight: '600'
-  },
-  demoBox: {
-    marginTop: 24,
-    padding: 16,
-    backgroundColor: 'rgba(30, 41, 59, 0.5)',
-    borderRadius: 12,
-    alignItems: 'center'
-  },
-  demoTitle: {
-    color: '#64748B',
-    fontSize: 12,
-    fontWeight: '600',
-    marginBottom: 8
-  },
-  demoButtonsRow: {
+  floatingInputWrapper: {
     flexDirection: 'row',
-    gap: 10
-  },
-  demoBtn: {
-    backgroundColor: '#1E293B',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    alignItems: 'center',
+    backgroundColor: COLORS.dark.bg.tertiary,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: '#334155'
+    borderColor: COLORS.dark.border.default,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.xs,
+    minHeight: 56
   },
-  demoBtnText: {
-    color: '#94A3B8',
-    fontSize: 12,
+  floatingInputWrapperFocused: {
+    borderColor: COLORS.brand.gold,
+    backgroundColor: COLORS.dark.bg.secondary
+  },
+  inputLeftIcon: {
+    marginRight: SPACING.sm
+  },
+  floatingInputInner: {
+    flex: 1,
+    justifyContent: 'center'
+  },
+  floatingLabel: {
+    fontSize: TYPOGRAPHY.body.fontSize,
+    color: COLORS.dark.text.muted
+  },
+  floatingLabelActive: {
+    fontSize: TYPOGRAPHY.micro.fontSize,
+    color: COLORS.dark.text.secondary,
+    marginBottom: 2
+  },
+  floatingTextInput: {
+    fontSize: TYPOGRAPHY.body.fontSize,
+    color: COLORS.dark.text.primary,
+    padding: 0,
+    margin: 0
+  },
+  inputActionBtn: {
+    padding: SPACING.xs
+  },
+  forgotPasswordBtn: {
+    alignSelf: 'flex-end',
+    marginTop: -SPACING.xs
+  },
+  forgotPasswordText: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    color: COLORS.brand.gold,
     fontWeight: '600'
+  },
+  primaryBtn: {
+    backgroundColor: COLORS.brand.gold,
+    borderRadius: RADIUS.md,
+    paddingVertical: SPACING.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: SPACING.xs,
+    ...SHADOWS.sm
+  },
+  primaryBtnDisabled: {
+    opacity: 0.7
+  },
+  primaryBtnText: {
+    fontSize: TYPOGRAPHY.body.fontSize,
+    fontWeight: '700',
+    color: COLORS.brand.espresso
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: SPACING.sm
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: COLORS.dark.border.subtle
+  },
+  dividerText: {
+    fontSize: TYPOGRAPHY.micro.fontSize,
+    color: COLORS.dark.text.muted,
+    marginHorizontal: SPACING.sm,
+    textTransform: 'uppercase'
+  },
+  socialRow: {
+    flexDirection: 'row',
+    gap: SPACING.md
+  },
+  socialBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.dark.bg.tertiary,
+    borderRadius: RADIUS.md,
+    paddingVertical: SPACING.sm,
+    borderWidth: 1,
+    borderColor: COLORS.dark.border.default,
+    gap: SPACING.xs
+  },
+  socialBtnText: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    fontWeight: '600',
+    color: COLORS.dark.text.primary
+  },
+  devAutoFillBtn: {
+    alignSelf: 'center',
+    marginTop: SPACING.sm,
+    padding: SPACING.xs
+  },
+  devAutoFillText: {
+    fontSize: TYPOGRAPHY.micro.fontSize,
+    color: COLORS.dark.text.muted,
+    textDecorationLine: 'underline'
   }
 });

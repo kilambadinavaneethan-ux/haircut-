@@ -1,17 +1,21 @@
 import React, { useMemo } from 'react';
-import { View, Image, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Image, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { toQR } from 'toqr';
+import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@quickcut/shared';
 
 interface QRCodeDisplayProps {
   value: string;
   size?: number;
+  label?: string;
 }
 
 /**
  * High-performance, offline pure-JS QR code renderer for React Native.
- * Encodes payload into a crisp 1-bit monochrome bitmap data URI.
+ * Encodes payload into a crisp 1-bit monochrome bitmap data URI
+ * encased in a premium QuickCut branded frame.
  */
-export function QRCodeDisplay({ value, size = 200 }: QRCodeDisplayProps) {
+export function QRCodeDisplay({ value, size = 180, label = 'Scan at shop' }: QRCodeDisplayProps) {
   const imageUri = useMemo(() => {
     try {
       if (!value) return null;
@@ -74,7 +78,7 @@ export function QRCodeDisplay({ value, size = 200 }: QRCodeDisplayProps) {
       for (let i = 0; i < len; i++) {
         binary += String.fromCharCode(buf[i]);
       }
-      
+
       const b64 = typeof btoa !== 'undefined'
         ? btoa(binary)
         : (typeof Buffer !== 'undefined' ? Buffer.from(binary, 'binary').toString('base64') : '');
@@ -86,36 +90,106 @@ export function QRCodeDisplay({ value, size = 200 }: QRCodeDisplayProps) {
     }
   }, [value]);
 
-  if (!imageUri) {
-    return (
-      <View style={[styles.container, { width: size, height: size }]}>
-        <ActivityIndicator color="#0D9488" />
-      </View>
-    );
-  }
-
   return (
-    <View style={[styles.container, { width: size, height: size }]}>
-      <Image
-        source={{ uri: imageUri }}
-        style={{ width: size, height: size }}
-        resizeMode="contain"
-      />
+    <View style={styles.outerFrame}>
+      {/* Corner Accents */}
+      <View style={[styles.cornerBracket, styles.cornerTL]} />
+      <View style={[styles.cornerBracket, styles.cornerTR]} />
+      <View style={[styles.cornerBracket, styles.cornerBL]} />
+      <View style={[styles.cornerBracket, styles.cornerBR]} />
+
+      <View style={styles.qrWhiteSurface}>
+        {!imageUri ? (
+          <View style={[styles.loadingBox, { width: size, height: size }]}>
+            <ActivityIndicator color={COLORS.brand.gold} />
+          </View>
+        ) : (
+          <Image
+            source={{ uri: imageUri }}
+            style={{ width: size, height: size }}
+            resizeMode="contain"
+          />
+        )}
+      </View>
+
+      <View style={styles.labelRow}>
+        <Ionicons name="scan-outline" size={14} color={COLORS.brand.gold} style={styles.labelIcon} />
+        <Text style={styles.labelText}>{label}</Text>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 8,
+  outerFrame: {
+    backgroundColor: COLORS.dark.bg.secondary,
+    borderWidth: 1.5,
+    borderColor: COLORS.brand.gold,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 3
+    position: 'relative'
+  },
+  qrWhiteSurface: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: RADIUS.md,
+    padding: SPACING.sm,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  loadingBox: {
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: SPACING.sm
+  },
+  labelIcon: {
+    marginRight: SPACING.xs
+  },
+  labelText: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    fontWeight: '600',
+    color: COLORS.brand.gold,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase'
+  },
+  cornerBracket: {
+    position: 'absolute',
+    width: 12,
+    height: 12,
+    borderColor: COLORS.brand.gold
+  },
+  cornerTL: {
+    top: -2,
+    left: -2,
+    borderTopWidth: 3,
+    borderLeftWidth: 3,
+    borderTopLeftRadius: RADIUS.md
+  },
+  cornerTR: {
+    top: -2,
+    right: -2,
+    borderTopWidth: 3,
+    borderRightWidth: 3,
+    borderTopRightRadius: RADIUS.md
+  },
+  cornerBL: {
+    bottom: -2,
+    left: -2,
+    borderBottomWidth: 3,
+    borderLeftWidth: 3,
+    borderBottomLeftRadius: RADIUS.md
+  },
+  cornerBR: {
+    bottom: -2,
+    right: -2,
+    borderBottomWidth: 3,
+    borderRightWidth: 3,
+    borderBottomRightRadius: RADIUS.md
   }
 });
