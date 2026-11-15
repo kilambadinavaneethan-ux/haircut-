@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { getSupabaseClient, Service } from '@quickcut/shared';
+import { THEME } from '../theme';
+import { IconClose, IconAlertCircle } from './Icons';
 
 interface ServiceModalProps {
   visible: boolean;
@@ -36,7 +38,7 @@ export function ServiceModal({
       } else {
         setName('');
         setPrice('300');
-        setAvgMinutes('20');
+        setAvgMinutes('25');
         setIsActive(true);
       }
     }
@@ -46,8 +48,23 @@ export function ServiceModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) {
+    setErrorMsg(null);
+
+    const cleanName = name.trim();
+    if (!cleanName) {
       setErrorMsg('Service name is required.');
+      return;
+    }
+
+    const numPrice = parseFloat(price);
+    if (isNaN(numPrice) || numPrice < 0) {
+      setErrorMsg('Please enter a valid price (greater than or equal to 0).');
+      return;
+    }
+
+    const numDuration = parseInt(avgMinutes, 10);
+    if (isNaN(numDuration) || numDuration <= 0) {
+      setErrorMsg('Please enter a valid estimated duration in minutes.');
       return;
     }
 
@@ -57,9 +74,9 @@ export function ServiceModal({
         // Edit existing service
         const { error } = await (supabase.from('services') as any)
           .update({
-            name: name.trim(),
-            price: parseFloat(price) || 0,
-            avg_minutes: parseInt(avgMinutes, 10) || 20,
+            name: cleanName,
+            price: numPrice,
+            avg_minutes: numDuration,
             is_active: isActive
           })
           .eq('id', serviceToEdit.id);
@@ -70,9 +87,9 @@ export function ServiceModal({
         const { error } = await (supabase.from('services') as any)
           .insert({
             shop_id: shopId,
-            name: name.trim(),
-            price: parseFloat(price) || 0,
-            avg_minutes: parseInt(avgMinutes, 10) || 20,
+            name: cleanName,
+            price: numPrice,
+            avg_minutes: numDuration,
             is_active: isActive
           });
 
@@ -91,95 +108,286 @@ export function ServiceModal({
 
   return (
     <div className="modal-overlay">
-      <div className="modal-content">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <h3 style={{ fontSize: 18, fontWeight: 800 }}>
-            {serviceToEdit ? 'Edit Service' : 'Add New Service'}
-          </h3>
-          <button onClick={onClose} style={{ background: 'transparent', color: 'var(--text-muted)', fontSize: 20 }}>
-            ✕
+      <div className="modal-content" style={{ maxWidth: 500 }}>
+        {/* Modal Header */}
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'flex-start',
+            marginBottom: 20
+          }}
+        >
+          <div>
+            <h3
+              style={{
+                fontSize: 18,
+                fontWeight: 700,
+                color: THEME.colors.textPrimary,
+                margin: 0
+              }}
+            >
+              {serviceToEdit ? 'Edit Service Offering' : 'Add New Service'}
+            </h3>
+            <p
+              style={{
+                fontSize: 13,
+                color: THEME.colors.textSecondary,
+                margin: '4px 0 0 0'
+              }}
+            >
+              Define service name, pricing, and estimated chair duration.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            style={{
+              background: 'none',
+              color: THEME.colors.textMuted,
+              padding: 4,
+              display: 'flex',
+              borderRadius: THEME.radii.sm
+            }}
+          >
+            <IconClose size={20} />
           </button>
         </div>
 
+        {/* Inline Error Alert */}
         {errorMsg && (
-          <div style={{ background: 'rgba(239, 68, 68, 0.15)', border: '1px solid var(--accent-red)', color: 'var(--accent-red)', padding: 10, borderRadius: 8, fontSize: 13, marginBottom: 16 }}>
-            {errorMsg}
+          <div
+            style={{
+              backgroundColor: THEME.colors.status.errorBg,
+              border: `1px solid ${THEME.colors.status.errorBorder}`,
+              color: THEME.colors.status.error,
+              padding: '11px 14px',
+              borderRadius: THEME.radii.md,
+              fontSize: 13,
+              marginBottom: 18,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8
+            }}
+          >
+            <IconAlertCircle size={16} color={THEME.colors.status.error} style={{ flexShrink: 0 }} />
+            <span>{errorMsg}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {/* Service Name */}
           <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
+            <label
+              style={{
+                display: 'block',
+                fontSize: 12,
+                fontWeight: 600,
+                color: THEME.colors.textPrimary,
+                marginBottom: 6
+              }}
+            >
               Service Name *
             </label>
             <input
               type="text"
-              placeholder="e.g. Skin Fade & Beard Trim"
+              placeholder="e.g. Classic Fade & Beard Sculpting"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              style={{ width: '100%' }}
+              style={{ width: '100%', boxSizing: 'border-box' }}
               required
             />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          {/* Price & Duration Grid */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+            {/* Price with ₹ prefix */}
             <div>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
-                Price (₹ INR) *
+              <label
+                style={{
+                  display: 'block',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: THEME.colors.textPrimary,
+                  marginBottom: 6
+                }}
+              >
+                Price (INR) *
               </label>
-              <input
-                type="number"
-                min="0"
-                step="10"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                style={{ width: '100%' }}
-                required
-              />
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'stretch',
+                  borderRadius: THEME.radii.md,
+                  border: `1px solid ${THEME.colors.border}`,
+                  overflow: 'hidden',
+                  backgroundColor: '#FFFFFF'
+                }}
+              >
+                <span
+                  style={{
+                    backgroundColor: '#F7F6F3',
+                    borderRight: `1px solid ${THEME.colors.border}`,
+                    color: THEME.colors.textSecondary,
+                    padding: '0 12px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    fontSize: 14,
+                    fontWeight: 700
+                  }}
+                >
+                  ₹
+                </span>
+                <input
+                  type="number"
+                  min="0"
+                  step="10"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  style={{
+                    flex: 1,
+                    border: 'none',
+                    borderRadius: 0,
+                    outline: 'none',
+                    padding: '10px 12px'
+                  }}
+                  required
+                />
+              </div>
             </div>
+
+            {/* Duration with minutes suffix */}
             <div>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
-                Average Duration (Minutes) *
+              <label
+                style={{
+                  display: 'block',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: THEME.colors.textPrimary,
+                  marginBottom: 6
+                }}
+              >
+                Estimated Duration *
               </label>
-              <input
-                type="number"
-                min="5"
-                step="5"
-                value={avgMinutes}
-                onChange={(e) => setAvgMinutes(e.target.value)}
-                style={{ width: '100%' }}
-                required
-              />
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'stretch',
+                  borderRadius: THEME.radii.md,
+                  border: `1px solid ${THEME.colors.border}`,
+                  overflow: 'hidden',
+                  backgroundColor: '#FFFFFF'
+                }}
+              >
+                <input
+                  type="number"
+                  min="5"
+                  step="5"
+                  value={avgMinutes}
+                  onChange={(e) => setAvgMinutes(e.target.value)}
+                  style={{
+                    flex: 1,
+                    border: 'none',
+                    borderRadius: 0,
+                    outline: 'none',
+                    padding: '10px 12px'
+                  }}
+                  required
+                />
+                <span
+                  style={{
+                    backgroundColor: '#F7F6F3',
+                    borderLeft: `1px solid ${THEME.colors.border}`,
+                    color: THEME.colors.textSecondary,
+                    padding: '0 12px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    fontSize: 12,
+                    fontWeight: 600
+                  }}
+                >
+                  minutes
+                </span>
+              </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4 }}>
+          {/* Active status checkbox */}
+          <div
+            style={{
+              padding: '12px 14px',
+              backgroundColor: '#FAF9F6',
+              borderRadius: THEME.radii.md,
+              border: `1px solid ${THEME.colors.border}`,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              cursor: 'pointer'
+            }}
+            onClick={() => setIsActive(!isActive)}
+          >
+            <div>
+              <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: THEME.colors.textPrimary }}>
+                Active in Booking Menu
+              </p>
+              <p style={{ margin: '2px 0 0 0', fontSize: 12, color: THEME.colors.textSecondary }}>
+                Visible to customers when joining the live queue.
+              </p>
+            </div>
             <input
               type="checkbox"
-              id="isActive"
               checked={isActive}
               onChange={(e) => setIsActive(e.target.checked)}
-              style={{ width: 18, height: 18, cursor: 'pointer' }}
+              style={{
+                width: 18,
+                height: 18,
+                cursor: 'pointer',
+                accentColor: THEME.colors.brandGold
+              }}
+              onClick={(e) => e.stopPropagation()}
             />
-            <label htmlFor="isActive" style={{ fontSize: 14, color: 'var(--text-primary)', cursor: 'pointer' }}>
-              Service is active and available in live queue
-            </label>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginTop: 12 }}>
+          {/* Buttons */}
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'flex-end',
+              gap: 10,
+              marginTop: 8,
+              paddingTop: 16,
+              borderTop: `1px solid ${THEME.colors.border}`
+            }}
+          >
             <button
               type="button"
               onClick={onClose}
-              style={{ background: 'transparent', border: '1px solid var(--border-color)', color: 'var(--text-secondary)', padding: '10px 18px', borderRadius: 8 }}
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: `1px solid ${THEME.colors.border}`,
+                color: THEME.colors.textSecondary,
+                padding: '9px 18px',
+                borderRadius: THEME.radii.md,
+                fontSize: 13,
+                fontWeight: 600
+              }}
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              style={{ background: 'var(--accent-gold)', color: '#0A0F1D', padding: '10px 24px', borderRadius: 8, fontWeight: 800 }}
+              style={{
+                backgroundColor: THEME.colors.brandGold,
+                color: THEME.colors.brandEspresso,
+                padding: '9px 22px',
+                borderRadius: THEME.radii.md,
+                fontSize: 13,
+                fontWeight: 700,
+                boxShadow: '0 1px 3px rgba(200, 169, 110, 0.3)'
+              }}
             >
-              {submitting ? 'Saving...' : serviceToEdit ? 'Save Changes' : 'Add Service'}
+              {submitting ? 'Saving...' : serviceToEdit ? 'Save Changes' : 'Create Service'}
             </button>
           </div>
         </form>
