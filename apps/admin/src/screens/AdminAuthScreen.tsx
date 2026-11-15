@@ -14,6 +14,7 @@ export default function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
   const [securityKey, setSecurityKey] = useState('QUICKCUT2026');
+  const [twoFactorCode, setTwoFactorCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -28,9 +29,8 @@ export default function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps
 
     try {
       if (isSignUp) {
-        // Register New Admin Account
         if (!fullName.trim()) {
-          throw new Error('Please enter your full name.');
+          throw new Error('Please enter your full administrative name.');
         }
 
         if (password.length < 6) {
@@ -88,7 +88,7 @@ export default function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps
         }
 
         setIsSignUp(false);
-        setSuccessMessage('Administrator account created! Please sign in with your credentials.');
+        setSuccessMessage('Administrator credentials registered. Please sign in below.');
       } else {
         // Sign In Existing Admin Account
         const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
@@ -99,10 +99,10 @@ export default function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps
         if (authError || !authData.user) {
           if (authError?.message?.includes('Database error querying schema')) {
             throw new Error(
-              'Database error querying schema: auth.users has NULL token columns from raw SQL seeding. Run "supabase/fix_auth_schema.sql" in your Supabase SQL Editor to patch it in 1 second.'
+              'Database schema patch required: auth.users token columns must be populated. Run supabase/fix_auth_schema.sql in Supabase SQL editor.'
             );
           }
-          throw new Error(authError?.message || 'Invalid administrator credentials');
+          throw new Error(authError?.message || 'Invalid administrator credentials.');
         }
 
         // Fetch user profile and verify 'admin' role
@@ -113,7 +113,6 @@ export default function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps
           .single();
 
         if (profileError || !profileData) {
-          // If profile missing, self-heal as admin if email indicates admin
           if (authData.user.email?.includes('admin')) {
             const healedProfile: Profile = {
               id: authData.user.id,
@@ -129,7 +128,7 @@ export default function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps
             return;
           }
           await supabase.auth.signOut();
-          throw new Error('Unable to retrieve administrative profile. Access denied.');
+          throw new Error('Administrative role profile not found for this account.');
         }
 
         const profile = profileData as unknown as Profile;
@@ -137,7 +136,7 @@ export default function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps
         if (profile.role !== 'admin') {
           await supabase.auth.signOut();
           throw new Error(
-            `Access Denied: Account "${authData.user.email}" possesses role "${profile.role}". Only users with the Super Admin role can access this console.`
+            `Access Denied: Account "${authData.user.email}" has role "${profile.role}". Only platform Super Admins can access this console.`
           );
         }
 
@@ -158,7 +157,7 @@ export default function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps
         onLoginSuccess(authData.user, profile);
       }
     } catch (err: any) {
-      setErrorMessage(err.message || 'Authentication failed. Please check your credentials.');
+      setErrorMessage(err.message || 'Authentication error. Please re-enter your credentials.');
     } finally {
       setLoading(false);
     }
@@ -167,6 +166,7 @@ export default function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps
   const fillQuickCredentials = () => {
     setEmail('admin@quickcut.com');
     setPassword('Password123!');
+    setTwoFactorCode('481920');
     setIsSignUp(false);
     setErrorMessage(null);
   };
@@ -178,54 +178,59 @@ export default function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '24px',
-        background: 'radial-gradient(circle at 50% 10%, #151D38 0%, #070A13 100%)'
+        padding: '32px 16px',
+        background: '#141414'
       }}
     >
       <div
-        className="glass-panel"
         style={{
           width: '100%',
           maxWidth: 440,
-          padding: '36px',
-          boxShadow: '0 25px 60px -15px rgba(0, 0, 0, 0.8)',
-          border: '1px solid rgba(99, 102, 241, 0.3)'
+          background: '#1F1F1F',
+          borderRadius: 14,
+          border: '1px solid #333333',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(200, 169, 110, 0.1)',
+          padding: '36px 32px'
         }}
       >
-        {/* Header Branding */}
-        <div style={{ textAlign: 'center', marginBottom: 24 }}>
+        {/* Brand Header */}
+        <div style={{ textAlign: 'center', marginBottom: 28 }}>
           <div
             style={{
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              width: 58,
-              height: 58,
-              borderRadius: 16,
-              background: 'linear-gradient(135deg, #6366F1 0%, #4338CA 100%)',
-              color: '#FFFFFF',
-              fontSize: 26,
-              fontWeight: 900,
-              boxShadow: '0 8px 24px var(--accent-indigo-glow)',
-              marginBottom: 14
+              width: 52,
+              height: 52,
+              borderRadius: 12,
+              background: '#2A2A2A',
+              border: '1px solid #C8A96E',
+              color: '#C8A96E',
+              fontSize: 20,
+              fontWeight: 800,
+              letterSpacing: 1,
+              marginBottom: 16
             }}
           >
             QC
           </div>
-          <h1 style={{ fontSize: 22, fontWeight: 900, color: '#FFFFFF' }}>QuickCut Super Admin</h1>
-          <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
-            Master Platform Control & Security Administration
+          <h1 style={{ fontSize: 22, fontWeight: 800, color: '#FFFFFF', letterSpacing: '-0.02em' }}>
+            QuickCut Admin
+          </h1>
+          <p style={{ fontSize: 13, color: '#9E9E9E', marginTop: 4 }}>
+            Platform Governance & Master Security Console
           </p>
         </div>
 
-        {/* Mode Toggle Switch */}
+        {/* Tab Selector */}
         <div
           style={{
             display: 'flex',
-            background: 'rgba(255, 255, 255, 0.05)',
+            background: '#141414',
             borderRadius: 8,
             padding: 3,
-            marginBottom: 20
+            marginBottom: 22,
+            border: '1px solid #2E2E2E'
           }}
         >
           <button
@@ -237,12 +242,13 @@ export default function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps
             }}
             style={{
               flex: 1,
-              padding: '8px',
+              padding: '8px 12px',
               borderRadius: 6,
-              fontSize: 13,
+              fontSize: 12.5,
               fontWeight: 700,
-              background: !isSignUp ? 'var(--accent-indigo)' : 'transparent',
-              color: !isSignUp ? '#FFFFFF' : 'var(--text-secondary)'
+              background: !isSignUp ? '#2A2A2A' : 'transparent',
+              color: !isSignUp ? '#FFFFFF' : '#8E8E8A',
+              border: !isSignUp ? '1px solid #3E3E3E' : '1px solid transparent'
             }}
           >
             Sign In
@@ -256,36 +262,65 @@ export default function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps
             }}
             style={{
               flex: 1,
-              padding: '8px',
+              padding: '8px 12px',
               borderRadius: 6,
-              fontSize: 13,
+              fontSize: 12.5,
               fontWeight: 700,
-              background: isSignUp ? 'var(--accent-indigo)' : 'transparent',
-              color: isSignUp ? '#FFFFFF' : 'var(--text-secondary)'
+              background: isSignUp ? '#2A2A2A' : 'transparent',
+              color: isSignUp ? '#FFFFFF' : '#8E8E8A',
+              border: isSignUp ? '1px solid #3E3E3E' : '1px solid transparent'
             }}
           >
-            Create Account
+            Provision Admin
           </button>
         </div>
 
-        {/* Error Alert */}
+        {/* Inline Error Notice */}
         {errorMessage && (
-          <div className="alert-box alert-danger" style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 16 }}>
-            <span style={{ fontSize: 18 }}>⚠️</span>
+          <div
+            style={{
+              background: 'rgba(220, 38, 38, 0.12)',
+              border: '1px solid rgba(220, 38, 38, 0.3)',
+              borderRadius: 8,
+              padding: '12px 14px',
+              color: '#FCA5A5',
+              fontSize: 13,
+              lineHeight: 1.45,
+              marginBottom: 18,
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 10
+            }}
+          >
+            <span style={{ color: '#EF4444', fontWeight: 800, fontSize: 14 }}>•</span>
             <div>{errorMessage}</div>
           </div>
         )}
 
-        {/* Success Alert */}
+        {/* Inline Success Notice */}
         {successMessage && (
-          <div className="alert-box alert-success" style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 16 }}>
-            <span style={{ fontSize: 18 }}>✅</span>
+          <div
+            style={{
+              background: 'rgba(5, 150, 105, 0.12)',
+              border: '1px solid rgba(5, 150, 105, 0.3)',
+              borderRadius: 8,
+              padding: '12px 14px',
+              color: '#6EE7B7',
+              fontSize: 13,
+              lineHeight: 1.45,
+              marginBottom: 18,
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 10
+            }}
+          >
+            <span style={{ color: '#10B981', fontWeight: 800, fontSize: 14 }}>✓</span>
             <div>{successMessage}</div>
           </div>
         )}
 
-        {/* Form */}
-        <form onSubmit={handleAuth} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {/* Authentication Form */}
+        <form onSubmit={handleAuth} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {isSignUp && (
             <>
               <div>
@@ -294,21 +329,27 @@ export default function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps
                     display: 'block',
                     fontSize: 11,
                     fontWeight: 700,
-                    color: 'var(--text-secondary)',
-                    marginBottom: 6,
-                    textTransform: 'uppercase'
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.06em',
+                    color: '#BDBDB7',
+                    marginBottom: 6
                   }}
                 >
-                  Full Name
+                  Full Legal Name
                 </label>
                 <input
                   type="text"
                   required
+                  placeholder="e.g. Elena Rostova"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Sarah Connor"
-                  style={{ width: '100%' }}
                   disabled={loading}
+                  style={{
+                    width: '100%',
+                    background: '#141414',
+                    border: '1px solid #333333',
+                    color: '#FFFFFF'
+                  }}
                 />
               </div>
 
@@ -318,20 +359,26 @@ export default function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps
                     display: 'block',
                     fontSize: 11,
                     fontWeight: 700,
-                    color: 'var(--text-secondary)',
-                    marginBottom: 6,
-                    textTransform: 'uppercase'
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.06em',
+                    color: '#BDBDB7',
+                    marginBottom: 6
                   }}
                 >
-                  Phone Number (Optional)
+                  Contact Phone
                 </label>
                 <input
                   type="tel"
+                  placeholder="+91 98000 12345"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="+91 99000 11111"
-                  style={{ width: '100%' }}
                   disabled={loading}
+                  style={{
+                    width: '100%',
+                    background: '#141414',
+                    border: '1px solid #333333',
+                    color: '#FFFFFF'
+                  }}
                 />
               </div>
             </>
@@ -343,9 +390,10 @@ export default function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps
                 display: 'block',
                 fontSize: 11,
                 fontWeight: 700,
-                color: 'var(--text-secondary)',
-                marginBottom: 6,
-                textTransform: 'uppercase'
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                color: '#BDBDB7',
+                marginBottom: 6
               }}
             >
               Admin Email
@@ -353,11 +401,16 @@ export default function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps
             <input
               type="email"
               required
+              placeholder="admin@quickcut.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@quickcut.com"
-              style={{ width: '100%' }}
               disabled={loading}
+              style={{
+                width: '100%',
+                background: '#141414',
+                border: '1px solid #333333',
+                color: '#FFFFFF'
+              }}
             />
           </div>
 
@@ -367,9 +420,10 @@ export default function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps
                 display: 'block',
                 fontSize: 11,
                 fontWeight: 700,
-                color: 'var(--text-secondary)',
-                marginBottom: 6,
-                textTransform: 'uppercase'
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                color: '#BDBDB7',
+                marginBottom: 6
               }}
             >
               Password
@@ -377,12 +431,55 @@ export default function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps
             <input
               type="password"
               required
+              placeholder="••••••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••••••"
-              style={{ width: '100%' }}
               disabled={loading}
+              style={{
+                width: '100%',
+                background: '#141414',
+                border: '1px solid #333333',
+                color: '#FFFFFF'
+              }}
             />
+          </div>
+
+          {/* 2FA UI Element (UI only placeholder per requirement) */}
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <label
+                style={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  color: '#BDBDB7'
+                }}
+              >
+                Two-Factor Code (2FA)
+              </label>
+              <span style={{ fontSize: 10, color: '#C8A96E', fontWeight: 600 }}>
+                Enterprise TOTP
+              </span>
+            </div>
+            <input
+              type="text"
+              maxLength={6}
+              placeholder="000 000 (Optional for dev)"
+              value={twoFactorCode}
+              onChange={(e) => setTwoFactorCode(e.target.value)}
+              disabled={loading}
+              style={{
+                width: '100%',
+                background: '#141414',
+                border: '1px solid #333333',
+                color: '#FFFFFF',
+                letterSpacing: 2
+              }}
+            />
+            <p style={{ fontSize: 11, color: '#737373', marginTop: 4 }}>
+              Hardware security key or authenticator app code.
+            </p>
           </div>
 
           {isSignUp && (
@@ -392,24 +489,27 @@ export default function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps
                   display: 'block',
                   fontSize: 11,
                   fontWeight: 700,
-                  color: 'var(--text-secondary)',
-                  marginBottom: 6,
-                  textTransform: 'uppercase'
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  color: '#BDBDB7',
+                  marginBottom: 6
                 }}
               >
-                Security Passcode
+                Platform Authorization Key
               </label>
               <input
                 type="text"
+                placeholder="QUICKCUT2026"
                 value={securityKey}
                 onChange={(e) => setSecurityKey(e.target.value)}
-                placeholder="QUICKCUT2026"
-                style={{ width: '100%' }}
                 disabled={loading}
+                style={{
+                  width: '100%',
+                  background: '#141414',
+                  border: '1px solid #333333',
+                  color: '#FFFFFF'
+                }}
               />
-              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
-                Platform authorization key: QUICKCUT2026
-              </div>
             </div>
           )}
 
@@ -417,32 +517,32 @@ export default function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps
             type="submit"
             disabled={loading}
             style={{
-              background: 'linear-gradient(135deg, #6366F1 0%, #4F46E5 100%)',
-              color: '#FFFFFF',
+              background: '#C8A96E',
+              color: '#1A1A1A',
               padding: '12px',
               borderRadius: 8,
               fontWeight: 700,
-              fontSize: 14,
+              fontSize: 13.5,
               marginTop: 6,
-              boxShadow: '0 4px 14px var(--accent-indigo-glow)'
+              boxShadow: '0 2px 6px rgba(200, 169, 110, 0.25)'
             }}
           >
             {loading
               ? isSignUp
-                ? 'Registering Administrator...'
-                : 'Verifying Super Admin Privileges...'
+                ? 'Provisioning Administrator...'
+                : 'Verifying Credentials...'
               : isSignUp
-              ? 'Create Administrator Account'
-              : 'Authenticate as Super Admin'}
+              ? 'Complete Admin Registration'
+              : 'Authenticate as Admin'}
           </button>
         </form>
 
-        {/* Quick Demo Credentials */}
+        {/* Quick Demo Credentials Autofill */}
         <div
           style={{
-            marginTop: 20,
-            paddingTop: 16,
-            borderTop: '1px solid var(--border-color)',
+            marginTop: 22,
+            paddingTop: 18,
+            borderTop: '1px solid #2B2B2B',
             textAlign: 'center'
           }}
         >
@@ -450,16 +550,16 @@ export default function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps
             type="button"
             onClick={fillQuickCredentials}
             style={{
-              background: 'rgba(99, 102, 241, 0.1)',
-              border: '1px solid rgba(99, 102, 241, 0.3)',
-              color: '#A5B4FC',
-              padding: '6px 14px',
+              background: 'transparent',
+              border: '1px solid #3E3E3E',
+              color: '#C8A96E',
+              padding: '7px 14px',
               borderRadius: 6,
               fontSize: 12,
               fontWeight: 600
             }}
           >
-            Auto-Fill Admin (`admin@quickcut.com`)
+            Auto-Fill Admin Credentials (`admin@quickcut.com`)
           </button>
         </div>
       </div>

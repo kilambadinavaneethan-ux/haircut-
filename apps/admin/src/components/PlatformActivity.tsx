@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import type { QueueEntry, Shop, Service, Profile } from '@quickcut/shared';
 
 interface PlatformActivityProps {
@@ -9,6 +9,15 @@ interface PlatformActivityProps {
   realtimeConnected: boolean;
 }
 
+interface TimelineEvent {
+  id: string;
+  type: 'QUEUE_JOIN' | 'SERVICE_COMPLETE' | 'QR_CHECKIN' | 'SHOP_UPDATE' | 'SYSTEM';
+  title: string;
+  description: string;
+  timestamp: string;
+  shopName: string;
+}
+
 export default function PlatformActivity({
   shops,
   queueEntries,
@@ -16,8 +25,18 @@ export default function PlatformActivity({
   profiles,
   realtimeConnected
 }: PlatformActivityProps) {
-  const [activeSubTab, setActiveSubTab] = useState<'live_queues' | 'completed'>('live_queues');
+  const [selectedEventType, setSelectedEventType] = useState<'ALL' | 'QUEUE_JOIN' | 'SERVICE_COMPLETE' | 'QR_CHECKIN' | 'SHOP_UPDATE'>('ALL');
   const [selectedShopId, setSelectedShopId] = useState<string>('all');
+  const [activeViewMode, setActiveViewMode] = useState<'timeline' | 'live_queues' | 'completed'>('timeline');
+  const [secondsAgo, setSecondsAgo] = useState(0);
+
+  // Auto-refresh timer ticker
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setSecondsAgo((prev) => (prev >= 60 ? 0 : prev + 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   const getShopName = (shopId: string) => {
     const s = shops.find((item) => item.id === shopId);
@@ -33,28 +52,115 @@ export default function PlatformActivity({
     if (entry.guest_name) return `${entry.guest_name} (Walk-in)`;
     if (entry.customer_id) {
       const p = profiles.find((item) => item.id === entry.customer_id);
-      return p ? p.full_name : 'Registered Customer';
+      return p ? p.full_name : 'Registered Client';
     }
-    return 'Customer';
+    return 'Client';
   };
 
+  // Synthesize rich chronological timeline events from platform data
+  const generateTimelineEvents = (): TimelineEvent[] => {
+    const events: TimelineEvent[] = [];
+
+    // Queue completions
+    queueEntries
+      .filter((e) => e.status === 'completed' && e.completed_at)
+      .forEach((e) => {
+        events.push({
+          id: `complete-${e.id}`,
+          type: 'SERVICE_COMPLETE',
+          title: `Service Completed (Ticket #${e.queue_number})`,
+          description: `${getCustomerName(e)} completed ${getServiceName(e.service_id)} at ${getShopName(e.shop_id)}.`,
+          timestamp: e.completed_at || e.updated_at,
+          shopName: getShopName(e.shop_id)
+        });
+      });
+
+    // QR Check-ins
+    queueEntries
+      .filter((e) => e.checked_in_at)
+      .forEach((e) => {
+        events.push({
+          id: `checkin-${e.id}`,
+          type: 'QR_CHECKIN',
+          title: `Physical QR Check-in Verified`,
+          description: `${getCustomerName(e)} scanned shop arrival QR code for Ticket #${e.queue_number}.`,
+          timestamp: e.checked_in_at!,
+          shopName: getShopName(e.shop_id)
+        });
+      });
+
+    // Queue entries joined
+    queueEntries.forEach((e) => {
+      events.push({
+        id: `join-${e.id}`,
+        type: 'QUEUE_JOIN',
+        title: `Client Joined Queue (Ticket #${e.queue_number})`,
+        description: `${getCustomerName(e)} registered for queue at ${getShopName(e.shop_id)} (${e.is_walkin ? 'Walk-in Kiosk' : 'Mobile Booking'}).`,
+        timestamp: e.created_at,
+        shopName: getShopName(e.shop_id)
+      });
+    });
+
+    // Shop updates
+    shops.forEach((s) => {
+      events.push({
+        id: `shop-${s.id}`,
+        type: 'SHOP_UPDATE',
+        title: `Shop Status: ${s.status.toUpperCase()}`,
+        description: `Barbershop "${s.name}" is operating with status ${s.status}. Queue is ${s.is_queue_paused ? 'paused' : 'open'}.`,
+        timestamp: s.updated_at || s.created_at,
+        shopName: s.name
+      });
+    });
+
+    // Sort descending
+    return events.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+  };
+
+  const allTimelineEvents = generateTimelineEvents();
+
+  const filteredTimeline = allTimelineEvents.filter((ev) => {
+    const matchesType = selectedEventType === 'ALL' || ev.type === selectedEventType;
+    const matchesShop = selectedShopId === 'all' || ev.shopName === getShopName(selectedShopId);
+    return matchesType && matchesShop;
+  });
+
   const liveEntries = queueEntries.filter(
-    (e) => (e.status === 'waiting' || e.status === 'in_service') &&
+    (e) =>
+      (e.status === 'waiting' || e.status === 'in_service') &&
       (selectedShopId === 'all' || e.shop_id === selectedShopId)
   );
 
   const completedEntries = queueEntries
     .filter(
-      (e) => e.status === 'completed' &&
+      (e) =>
+        e.status === 'completed' &&
         (selectedShopId === 'all' || e.shop_id === selectedShopId)
     )
-    .sort((a, b) => new Date(b.completed_at || b.updated_at).getTime() - new Date(a.completed_at || a.updated_at).getTime());
+    .sort(
+      (a, b) =>
+        new Date(b.completed_at || b.updated_at).getTime() -
+        new Date(a.completed_at || a.updated_at).getTime()
+    );
 
-  const activeShopsCount = shops.filter((s) => s.status === 'approved').length;
+  const getEventBadge = (type: TimelineEvent['type']) => {
+    switch (type) {
+      case 'SERVICE_COMPLETE':
+        return { label: 'Completed', color: 'var(--accent-green)', bg: 'var(--accent-green-bg)', border: 'var(--accent-green-border)', dot: '✓' };
+      case 'QR_CHECKIN':
+        return { label: 'QR Verified', color: 'var(--accent-blue)', bg: 'var(--accent-blue-bg)', border: 'var(--accent-blue-border)', dot: '•' };
+      case 'QUEUE_JOIN':
+        return { label: 'Queue Entry', color: 'var(--accent-amber)', bg: 'var(--accent-amber-bg)', border: 'var(--accent-amber-border)', dot: '→' };
+      case 'SHOP_UPDATE':
+        return { label: 'Salon Update', color: '#99783D', bg: 'var(--accent-gold-light)', border: 'var(--accent-gold-border)', dot: '▲' };
+      default:
+        return { label: 'Platform', color: 'var(--text-secondary)', bg: '#F1F1EE', border: 'var(--border-color)', dot: '•' };
+    }
+  };
 
   return (
     <div>
-      {/* Top Banner and Realtime Status */}
+      {/* Header and Realtime Auto-refresh Status */}
       <div
         style={{
           display: 'flex',
@@ -62,30 +168,30 @@ export default function PlatformActivity({
           alignItems: 'center',
           marginBottom: 20,
           flexWrap: 'wrap',
-          gap: 12
+          gap: 16
         }}
       >
         <div>
-          <h2 style={{ fontSize: 20, fontWeight: 800 }}>Global Platform Activity</h2>
-          <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-            Live queue traffic, ongoing chair sessions, and completed cuts across all active salons.
+          <h2 style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)' }}>
+            Global Platform Activity Feed
+          </h2>
+          <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
+            Real-time platform telemetry stream tracking live chair updates, check-ins, and fulfilled appointments.
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          {/* Realtime indicator */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          {/* Auto-refresh Pulse Indicator */}
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: 8,
-              background: 'rgba(16, 185, 129, 0.1)',
-              border: '1px solid rgba(16, 185, 129, 0.3)',
-              padding: '6px 12px',
+              background: '#FFFFFF',
+              border: '1px solid var(--border-color)',
+              padding: '6px 14px',
               borderRadius: 20,
-              fontSize: 12,
-              fontWeight: 700,
-              color: 'var(--accent-green)'
+              boxShadow: 'var(--shadow-sm)'
             }}
           >
             <span
@@ -94,94 +200,239 @@ export default function PlatformActivity({
                 height: 8,
                 borderRadius: '50%',
                 background: realtimeConnected ? 'var(--accent-green)' : 'var(--accent-amber)',
-                boxShadow: realtimeConnected ? '0 0 8px var(--accent-green)' : 'none'
+                display: 'inline-block'
               }}
             />
-            {realtimeConnected ? 'Supabase Realtime Active' : 'Connecting to Stream...'}
+            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)' }}>
+              {realtimeConnected ? 'Realtime Live Sync' : 'Syncing...'}
+            </span>
+            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+              ({secondsAgo}s ago)
+            </span>
           </div>
 
-          {/* Shop filter dropdown */}
+          {/* Shop Selector */}
           <select
             value={selectedShopId}
             onChange={(e) => setSelectedShopId(e.target.value)}
-            style={{ width: 220 }}
+            style={{ minWidth: 200 }}
           >
-            <option value="all">All Barber Shops ({shops.length})</option>
+            <option value="all">All Barbershops ({shops.length})</option>
             {shops.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.name} ({s.status})
+                {s.name}
               </option>
             ))}
           </select>
         </div>
       </div>
 
-      {/* Mini Stats Bar */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 24 }}>
-        <div className="glass-panel" style={{ padding: 18 }}>
-          <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>TOTAL BARBERSHOPS</p>
-          <p style={{ fontSize: 24, fontWeight: 900, color: '#FFFFFF', marginTop: 4 }}>
-            {shops.length} <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>({activeShopsCount} active)</span>
-          </p>
+      {/* View Mode Selector Tabs */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          borderBottom: '1px solid var(--border-color)',
+          paddingBottom: 12,
+          marginBottom: 20,
+          flexWrap: 'wrap',
+          gap: 12
+        }}
+      >
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button
+            type="button"
+            onClick={() => setActiveViewMode('timeline')}
+            style={{
+              padding: '8px 16px',
+              borderRadius: 8,
+              fontSize: 13,
+              fontWeight: 700,
+              background: activeViewMode === 'timeline' ? 'var(--accent-gold)' : 'transparent',
+              color: activeViewMode === 'timeline' ? '#FFFFFF' : 'var(--text-secondary)'
+            }}
+          >
+            Activity Timeline Feed ({filteredTimeline.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveViewMode('live_queues')}
+            style={{
+              padding: '8px 16px',
+              borderRadius: 8,
+              fontSize: 13,
+              fontWeight: 700,
+              background: activeViewMode === 'live_queues' ? 'var(--accent-gold)' : 'transparent',
+              color: activeViewMode === 'live_queues' ? '#FFFFFF' : 'var(--text-secondary)'
+            }}
+          >
+            Active Chairs & Queues ({liveEntries.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveViewMode('completed')}
+            style={{
+              padding: '8px 16px',
+              borderRadius: 8,
+              fontSize: 13,
+              fontWeight: 700,
+              background: activeViewMode === 'completed' ? 'var(--accent-gold)' : 'transparent',
+              color: activeViewMode === 'completed' ? '#FFFFFF' : 'var(--text-secondary)'
+            }}
+          >
+            Completed Services ({completedEntries.length})
+          </button>
         </div>
 
-        <div className="glass-panel" style={{ padding: 18 }}>
-          <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>REGISTERED CUSTOMERS</p>
-          <p style={{ fontSize: 24, fontWeight: 900, color: 'var(--accent-green)', marginTop: 4 }}>
-            {profiles.filter((p) => p.role === 'customer').length}
-          </p>
-        </div>
-
-        <div className="glass-panel" style={{ padding: 18 }}>
-          <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>CUSTOMERS IN QUEUE / CHAIR</p>
-          <p style={{ fontSize: 24, fontWeight: 900, color: 'var(--accent-blue)', marginTop: 4 }}>
-            {liveEntries.length}
-          </p>
-        </div>
-
-        <div className="glass-panel" style={{ padding: 18 }}>
-          <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>COMPLETED CUTS</p>
-          <p style={{ fontSize: 24, fontWeight: 900, color: 'var(--accent-indigo)', marginTop: 4 }}>
-            {completedEntries.length}
-          </p>
-        </div>
+        {/* Filter by Event Type (for timeline) */}
+        {activeViewMode === 'timeline' && (
+          <div
+            style={{
+              display: 'flex',
+              background: '#FFFFFF',
+              borderRadius: 8,
+              padding: 3,
+              border: '1px solid var(--border-color)',
+              boxShadow: 'var(--shadow-sm)'
+            }}
+          >
+            {(['ALL', 'QUEUE_JOIN', 'QR_CHECKIN', 'SERVICE_COMPLETE', 'SHOP_UPDATE'] as const).map((t) => {
+              const label =
+                t === 'ALL'
+                  ? 'All'
+                  : t === 'QUEUE_JOIN'
+                  ? 'Queues'
+                  : t === 'QR_CHECKIN'
+                  ? 'Check-ins'
+                  : t === 'SERVICE_COMPLETE'
+                  ? 'Fulfilled'
+                  : 'Salons';
+              const isActive = selectedEventType === t;
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setSelectedEventType(t)}
+                  style={{
+                    padding: '5px 11px',
+                    borderRadius: 6,
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    background: isActive ? 'var(--accent-gold)' : 'transparent',
+                    color: isActive ? '#FFFFFF' : 'var(--text-secondary)'
+                  }}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {/* Sub Tabs */}
-      <div style={{ display: 'flex', gap: 10, marginBottom: 16, borderBottom: '1px solid var(--border-color)', paddingBottom: 12 }}>
-        <button
-          onClick={() => setActiveSubTab('live_queues')}
-          style={{
-            padding: '8px 18px',
-            borderRadius: 8,
-            fontSize: 13,
-            fontWeight: 700,
-            background: activeSubTab === 'live_queues' ? 'var(--accent-indigo)' : 'transparent',
-            color: activeSubTab === 'live_queues' ? '#FFFFFF' : 'var(--text-secondary)',
-            border: activeSubTab === 'live_queues' ? 'none' : '1px solid var(--border-color)'
-          }}
-        >
-          Live Queues & In-Service ({liveEntries.length})
-        </button>
-        <button
-          onClick={() => setActiveSubTab('completed')}
-          style={{
-            padding: '8px 18px',
-            borderRadius: 8,
-            fontSize: 13,
-            fontWeight: 700,
-            background: activeSubTab === 'completed' ? 'var(--accent-indigo)' : 'transparent',
-            color: activeSubTab === 'completed' ? '#FFFFFF' : 'var(--text-secondary)',
-            border: activeSubTab === 'completed' ? 'none' : '1px solid var(--border-color)'
-          }}
-        >
-          Completed Services Stream ({completedEntries.length})
-        </button>
-      </div>
+      {/* 1. Timeline View */}
+      {activeViewMode === 'timeline' && (
+        <div className="admin-card" style={{ padding: '28px 32px' }}>
+          {filteredTimeline.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-muted)' }}>
+              No timeline events recorded matching the selected filter.
+            </div>
+          ) : (
+            <div style={{ position: 'relative', paddingLeft: 28 }}>
+              {/* Vertical Timeline Spine Line */}
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 8,
+                  bottom: 8,
+                  left: 11,
+                  width: 2,
+                  background: '#E5E5E0'
+                }}
+              />
 
-      {/* Live Queues View */}
-      {activeSubTab === 'live_queues' && (
-        <div className="glass-panel" style={{ padding: 0, overflow: 'hidden' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+                {filteredTimeline.slice(0, 30).map((ev) => {
+                  const badge = getEventBadge(ev.type);
+
+                  return (
+                    <div key={ev.id} style={{ position: 'relative', display: 'flex', alignItems: 'flex-start', gap: 14 }}>
+                      {/* Timeline Node Icon */}
+                      <div
+                        style={{
+                          position: 'absolute',
+                          left: -28,
+                          top: 2,
+                          width: 24,
+                          height: 24,
+                          borderRadius: '50%',
+                          background: '#FFFFFF',
+                          border: `2px solid ${badge.color}`,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: 11,
+                          fontWeight: 800,
+                          color: badge.color,
+                          boxShadow: 'var(--shadow-sm)'
+                        }}
+                      >
+                        {badge.dot}
+                      </div>
+
+                      {/* Content Card */}
+                      <div
+                        style={{
+                          flex: 1,
+                          background: '#FAFAF8',
+                          border: '1px solid var(--border-color)',
+                          borderRadius: 8,
+                          padding: '12px 16px'
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, flexWrap: 'wrap', gap: 8 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <span
+                              style={{
+                                padding: '2px 7px',
+                                borderRadius: 4,
+                                fontSize: 10.5,
+                                fontWeight: 700,
+                                textTransform: 'uppercase',
+                                background: badge.bg,
+                                color: badge.color,
+                                border: `1px solid ${badge.border}`
+                              }}
+                            >
+                              {badge.label}
+                            </span>
+                            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>
+                              {ev.title}
+                            </span>
+                          </div>
+
+                          <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                            {new Date(ev.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                          </span>
+                        </div>
+
+                        <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                          {ev.description}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 2. Active Queues Table View */}
+      {activeViewMode === 'live_queues' && (
+        <div className="admin-card" style={{ padding: 0, overflow: 'hidden' }}>
           <div className="table-responsive">
             <table>
               <thead>
@@ -192,27 +443,29 @@ export default function PlatformActivity({
                   <th>Service</th>
                   <th>Status</th>
                   <th>QR Check-in</th>
-                  <th>Joined At</th>
+                  <th>Joined Time</th>
                 </tr>
               </thead>
               <tbody>
                 {liveEntries.length === 0 ? (
                   <tr>
                     <td colSpan={7} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
-                      No active customers currently waiting in queue or in chair.
+                      No customers are currently waiting in queue or in service chairs.
                     </td>
                   </tr>
                 ) : (
                   liveEntries.map((e) => (
                     <tr key={e.id}>
-                      <td style={{ fontWeight: 800, color: 'var(--accent-indigo)', fontSize: 15 }}>
+                      <td style={{ fontWeight: 800, color: 'var(--accent-gold)', fontSize: 14 }}>
                         #{e.queue_number}
                       </td>
-                      <td style={{ fontWeight: 700, color: '#FFFFFF' }}>{getShopName(e.shop_id)}</td>
+                      <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                        {getShopName(e.shop_id)}
+                      </td>
                       <td style={{ color: 'var(--text-primary)' }}>{getCustomerName(e)}</td>
                       <td style={{ color: 'var(--text-secondary)' }}>{getServiceName(e.service_id)}</td>
                       <td>
-                        <span className={`badge badge-${e.status}`}>{e.status.replace('_', ' ')}</span>
+                        <span className={`badge badge-${e.status}`}>{e.status.replace(/_/g, ' ')}</span>
                       </td>
                       <td>
                         {e.checked_in_at ? (
@@ -221,7 +474,7 @@ export default function PlatformActivity({
                           </span>
                         ) : (
                           <span style={{ color: 'var(--accent-amber)', fontSize: 12 }}>
-                            ⏳ Not Checked In
+                            Pending Physical Scan
                           </span>
                         )}
                       </td>
@@ -237,9 +490,9 @@ export default function PlatformActivity({
         </div>
       )}
 
-      {/* Completed Services Stream */}
-      {activeSubTab === 'completed' && (
-        <div className="glass-panel" style={{ padding: 0, overflow: 'hidden' }}>
+      {/* 3. Completed Services Stream */}
+      {activeViewMode === 'completed' && (
+        <div className="admin-card" style={{ padding: 0, overflow: 'hidden' }}>
           <div className="table-responsive">
             <table>
               <thead>
@@ -248,8 +501,8 @@ export default function PlatformActivity({
                   <th>Shop</th>
                   <th>Customer</th>
                   <th>Service</th>
-                  <th>QR Check-in</th>
-                  <th>Booking Source</th>
+                  <th>Verification</th>
+                  <th>Channel</th>
                   <th>Completed Time</th>
                 </tr>
               </thead>
@@ -257,13 +510,13 @@ export default function PlatformActivity({
                 {completedEntries.length === 0 ? (
                   <tr>
                     <td colSpan={7} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
-                      No completed services recorded yet.
+                      No completed services recorded for this selection.
                     </td>
                   </tr>
                 ) : (
                   completedEntries.map((e) => (
                     <tr key={e.id}>
-                      <td style={{ fontWeight: 800, color: '#FFFFFF' }}>#{e.queue_number}</td>
+                      <td style={{ fontWeight: 800, color: 'var(--text-primary)' }}>#{e.queue_number}</td>
                       <td style={{ fontWeight: 700 }}>{getShopName(e.shop_id)}</td>
                       <td style={{ color: 'var(--text-secondary)' }}>{getCustomerName(e)}</td>
                       <td style={{ color: 'var(--text-secondary)' }}>{getServiceName(e.service_id)}</td>
@@ -273,19 +526,13 @@ export default function PlatformActivity({
                             ✓ QR Verified
                           </span>
                         ) : (
-                          <span style={{ color: 'var(--accent-rose)', fontSize: 12 }}>✕ Unverified</span>
+                          <span style={{ color: 'var(--accent-rose)', fontSize: 12 }}>Unverified Check-in</span>
                         )}
                       </td>
                       <td>
-                        {e.is_walkin ? (
-                          <span className="badge" style={{ background: 'rgba(59, 130, 246, 0.15)', color: 'var(--accent-blue)' }}>
-                            Walk-in
-                          </span>
-                        ) : (
-                          <span className="badge badge-paid">
-                            Online Booking
-                          </span>
-                        )}
+                        <span className="badge badge-staff">
+                          {e.is_walkin ? 'Walk-in Kiosk' : 'Online Booking'}
+                        </span>
                       </td>
                       <td style={{ color: 'var(--text-muted)', fontSize: 12 }}>
                         {e.completed_at ? new Date(e.completed_at).toLocaleString() : new Date(e.updated_at).toLocaleString()}

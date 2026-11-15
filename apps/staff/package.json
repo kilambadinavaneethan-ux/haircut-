@@ -13,6 +13,7 @@
     "web": "expo start --port 8082 --web"
   },
   "dependencies": {
+    "@expo/vector-icons": "^14.0.0",
     "@quickcut/shared": "*",
     "expo": "~58.0.25",
     "expo-camera": "~58.0.14",

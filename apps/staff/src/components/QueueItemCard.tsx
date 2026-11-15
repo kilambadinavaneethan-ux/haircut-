@@ -5,6 +5,7 @@ import {
   View,
   TouchableOpacity
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { QueueEntryWithDetails } from '@quickcut/shared';
 
 interface QueueItemCardProps {
@@ -30,113 +31,167 @@ export function QueueItemCard({
 }: QueueItemCardProps) {
   const isCheckedIn = !!entry.checked_in_at;
   const isOnlineCustomer = !entry.is_walkin;
-  const showBillingWarning = isOnlineCustomer && !isCheckedIn;
+  const showArrivalNotice = isOnlineCustomer && !isCheckedIn && !isInChair;
+
+  // Status color accent bar
+  const accentColor = isInChair
+    ? '#22C55E'
+    : isNextUp
+    ? '#FACC15'
+    : entry.status === 'completed'
+    ? '#6B7280'
+    : '#C8A96E';
 
   return (
     <View
       style={[
         styles.card,
-        isNextUp && styles.cardNextUp,
-        isInChair && styles.cardInChair
+        { borderLeftColor: accentColor },
+        isInChair && styles.cardInChair,
+        isNextUp && styles.cardNextUp
       ]}
     >
-      {/* "Next Up" or "Currently In Chair" Tag */}
+      {/* Status Header Pill */}
       {isInChair ? (
-        <View style={styles.inChairBanner}>
-          <Text style={styles.inChairBannerText}>✂️ CURRENTLY IN CHAIR</Text>
+        <View style={styles.statusPillChair}>
+          <Ionicons name="cut-outline" size={12} color="#22C55E" />
+          <Text style={styles.statusPillChairText}>IN CHAIR</Text>
         </View>
       ) : isNextUp ? (
-        <View style={styles.nextUpBanner}>
-          <Text style={styles.nextUpBannerText}>★ NEXT IN LINE</Text>
+        <View style={styles.statusPillNext}>
+          <Ionicons name="flash-outline" size={12} color="#FACC15" />
+          <Text style={styles.statusPillNextText}>NEXT UP</Text>
         </View>
       ) : null}
 
-      {/* Card Header */}
-      <View style={styles.cardHeader}>
-        <View style={styles.numberBadge}>
-          <Text style={styles.numberText}>#{entry.queue_number}</Text>
+      {/* Top Row: Ticket Number + Guest Name + Badges */}
+      <View style={styles.topRow}>
+        <View style={[styles.ticketBadge, { borderColor: accentColor }]}>
+          <Text style={[styles.ticketBadgeText, { color: accentColor }]}>
+            #{entry.queue_number}
+          </Text>
         </View>
 
-        <View style={styles.guestInfo}>
+        <View style={styles.customerInfo}>
           <View style={styles.nameRow}>
-            <Text style={styles.guestName}>{entry.guest_name || 'App Customer'}</Text>
+            <Text style={styles.customerName} numberOfLines={1}>
+              {entry.guest_name || 'App Customer'}
+            </Text>
             {entry.is_walkin && (
               <View style={styles.walkinPill}>
                 <Text style={styles.walkinPillText}>WALK-IN</Text>
               </View>
             )}
           </View>
-          <Text style={styles.serviceName}>
-            {entry.service?.name} (~{entry.service?.avg_minutes || 20}m) • ₹{entry.service?.price || 0}
+
+          {/* Service details row */}
+          <Text style={styles.serviceMeta} numberOfLines={1}>
+            {entry.service?.name || 'Standard Service'} • ~{entry.service?.avg_minutes || 20}m • ₹{entry.service?.price || 0}
           </Text>
         </View>
 
-        {/* QR Check-in Badge button */}
-        <TouchableOpacity
-          style={[
-            styles.qrBadge,
-            isCheckedIn ? styles.qrBadgeVerified : styles.qrBadgePending
-          ]}
-          onPress={() => onOpenQRCheckIn(entry)}
-        >
-          <Text style={styles.qrBadgeText}>
-            {isCheckedIn ? '✓ QR Verified' : 'Scan QR'}
-          </Text>
-        </TouchableOpacity>
+        {/* QR Verified Badge or QR Action Button */}
+        {isCheckedIn ? (
+          <View style={styles.qrVerifiedBadge}>
+            <Ionicons name="checkmark-circle" size={14} color="#22C55E" />
+            <Text style={styles.qrVerifiedText}>Verified</Text>
+          </View>
+        ) : (
+          <TouchableOpacity
+            style={styles.qrPendingBtn}
+            onPress={() => onOpenQRCheckIn(entry)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Ionicons name="qr-code-outline" size={13} color="#C8A96E" />
+            <Text style={styles.qrPendingText}>Check In</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
-      {/* Arrival Verification Reminder for online bookings without QR arrival */}
-      {showBillingWarning && (
-        <View style={styles.billingWarningBox}>
-          <Text style={styles.billingWarningTitle}>⚠️ Arrival Not Checked In</Text>
-          <Text style={styles.billingWarningDesc}>
-            Customer has not scanned QR check-in. Please verify arrival when they enter the shop.
+      {/* Assigned Barber line if available */}
+      {entry.barber?.name && (
+        <View style={styles.barberRow}>
+          <Ionicons name="person-circle-outline" size={14} color="#A0A0A0" />
+          <Text style={styles.barberText}>Barber: {entry.barber.name}</Text>
+        </View>
+      )}
+
+      {/* Arrival Verification Reminder */}
+      {showArrivalNotice && (
+        <View style={styles.arrivalNoticeBox}>
+          <Ionicons name="information-circle-outline" size={16} color="#FACC15" />
+          <Text style={styles.arrivalNoticeText}>
+            Awaiting QR arrival scan at door
           </Text>
         </View>
       )}
 
-      {/* Large Easy Action Buttons for Fast Barber Operations */}
-      <View style={styles.actionSection}>
+      {/* Bottom Action Row */}
+      <View style={styles.bottomActionRow}>
         {isInChair ? (
-          /* Chair is active -> large Complete button */
-          <TouchableOpacity
-            style={styles.completeBtnLarge}
-            onPress={() => onCompleteService(entry)}
-          >
-            <Text style={styles.completeBtnText}>✓ Complete Service</Text>
-          </TouchableOpacity>
-        ) : (
-          /* Waiting -> Start service button + Quick cancel / no-show */
-          <View style={styles.buttonsColumn}>
+          /* In Chair State: Complete (green) + Cancel (outline) */
+          <View style={styles.inChairActions}>
             <TouchableOpacity
-              style={[styles.startBtnLarge, isNextUp && styles.startBtnNextUp]}
-              onPress={() => onStartService(entry)}
+              style={styles.completeBtn}
+              onPress={() => onCompleteService(entry)}
+              activeOpacity={0.85}
             >
-              <Text style={styles.startBtnText}>▶ Seat Customer / Start Service</Text>
+              <Ionicons name="checkmark-circle" size={18} color="#0F0F0F" />
+              <Text style={styles.completeBtnText}>Complete Service</Text>
             </TouchableOpacity>
 
-            <View style={styles.secondaryActionsRow}>
+            <TouchableOpacity
+              style={styles.cancelOutlineBtn}
+              onPress={() => onMarkCancelled(entry)}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="close-circle-outline" size={16} color="#A0A0A0" />
+              <Text style={styles.cancelOutlineBtnText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          /* Waiting State: Start Service (gold) + Secondary buttons */
+          <View style={styles.waitingActions}>
+            <TouchableOpacity
+              style={[
+                styles.startServiceBtn,
+                isNextUp && styles.startServiceBtnNextUp
+              ]}
+              onPress={() => onStartService(entry)}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="play" size={16} color="#0F0F0F" />
+              <Text style={styles.startServiceBtnText}>Start Service</Text>
+            </TouchableOpacity>
+
+            <View style={styles.secondaryActions}>
               {!isCheckedIn && isOnlineCustomer && (
                 <TouchableOpacity
-                  style={styles.verifyQrActionBtn}
+                  style={styles.actionPillBtn}
                   onPress={() => onOpenQRCheckIn(entry)}
+                  activeOpacity={0.7}
                 >
-                  <Text style={styles.verifyQrActionText}>📷 Verify QR Pass</Text>
+                  <Ionicons name="qr-code-outline" size={13} color="#C8A96E" />
+                  <Text style={styles.actionPillTextGold}>Verify QR</Text>
                 </TouchableOpacity>
               )}
 
               <TouchableOpacity
-                style={styles.noShowBtn}
+                style={styles.actionPillBtn}
                 onPress={() => onMarkNoShow(entry)}
+                activeOpacity={0.7}
               >
-                <Text style={styles.noShowBtnText}>No-Show</Text>
+                <Ionicons name="alert-circle-outline" size={13} color="#EF4444" />
+                <Text style={styles.actionPillTextRed}>No-Show</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={styles.cancelBtn}
+                style={styles.actionPillBtn}
                 onPress={() => onMarkCancelled(entry)}
+                activeOpacity={0.7}
               >
-                <Text style={styles.cancelBtnText}>Cancel</Text>
+                <Ionicons name="close-circle-outline" size={13} color="#6B7280" />
+                <Text style={styles.actionPillTextMuted}>Cancel</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -148,214 +203,272 @@ export function QueueItemCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#0F172A',
-    borderRadius: 16,
+    backgroundColor: '#1A1A1A',
+    borderRadius: 14,
     padding: 16,
-    marginBottom: 14,
+    marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#1E293B',
-    overflow: 'hidden'
-  },
-  cardNextUp: {
-    borderColor: '#F59E0B',
-    borderWidth: 2,
-    backgroundColor: 'rgba(245, 158, 11, 0.05)'
+    borderColor: '#242424',
+    borderLeftWidth: 4,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 3
   },
   cardInChair: {
-    borderColor: '#10B981',
-    borderWidth: 2,
-    backgroundColor: 'rgba(16, 185, 129, 0.05)'
+    backgroundColor: '#1E231C',
+    borderColor: 'rgba(34, 197, 94, 0.25)'
   },
-  nextUpBanner: {
-    backgroundColor: '#F59E0B',
+  cardNextUp: {
+    backgroundColor: '#221E17',
+    borderColor: 'rgba(250, 204, 21, 0.25)'
+  },
+  statusPillChair: {
+    flexDirection: 'row',
+    alignItems: 'center',
     alignSelf: 'flex-start',
-    paddingHorizontal: 10,
+    backgroundColor: 'rgba(34, 197, 94, 0.15)',
+    paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
-    marginBottom: 10
+    marginBottom: 10,
+    gap: 4
   },
-  nextUpBannerText: {
-    color: '#090D16',
-    fontWeight: '900',
+  statusPillChairText: {
+    color: '#22C55E',
     fontSize: 10,
-    letterSpacing: 1
+    fontWeight: '700',
+    letterSpacing: 0.8
   },
-  inChairBanner: {
-    backgroundColor: '#10B981',
+  statusPillNext: {
+    flexDirection: 'row',
+    alignItems: 'center',
     alignSelf: 'flex-start',
-    paddingHorizontal: 10,
+    backgroundColor: 'rgba(250, 204, 21, 0.15)',
+    paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
-    marginBottom: 10
+    marginBottom: 10,
+    gap: 4
   },
-  inChairBannerText: {
-    color: '#090D16',
-    fontWeight: '900',
+  statusPillNextText: {
+    color: '#FACC15',
     fontSize: 10,
-    letterSpacing: 1
+    fontWeight: '700',
+    letterSpacing: 0.8
   },
-  cardHeader: {
+  topRow: {
     flexDirection: 'row',
     alignItems: 'center'
   },
-  numberBadge: {
-    backgroundColor: '#1E293B',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#38BDF8',
+  ticketBadge: {
+    backgroundColor: '#0F0F0F',
+    borderWidth: 1.5,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    minWidth: 46,
     alignItems: 'center',
-    justifyContent: 'center',
-    minWidth: 54
+    justifyContent: 'center'
   },
-  numberText: {
-    color: '#38BDF8',
-    fontSize: 18,
-    fontWeight: '900'
+  ticketBadgeText: {
+    fontSize: 16,
+    fontWeight: '800'
   },
-  guestInfo: {
+  customerInfo: {
     flex: 1,
-    marginLeft: 12
+    marginLeft: 12,
+    marginRight: 8
   },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6
   },
-  guestName: {
+  customerName: {
     fontSize: 16,
-    fontWeight: '800',
-    color: '#F8FAFC'
+    fontWeight: '700',
+    color: '#F5F5F5',
+    flexShrink: 1
   },
   walkinPill: {
-    backgroundColor: 'rgba(56, 189, 248, 0.15)',
+    backgroundColor: 'rgba(200, 169, 110, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(200, 169, 110, 0.3)',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4
   },
   walkinPillText: {
     fontSize: 9,
-    color: '#38BDF8',
-    fontWeight: '800'
+    fontWeight: '700',
+    color: '#C8A96E',
+    letterSpacing: 0.5
   },
-  serviceName: {
+  serviceMeta: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#A0A0A0',
     marginTop: 2
   },
-  qrBadge: {
+  qrVerifiedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(34, 197, 94, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(34, 197, 94, 0.25)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    gap: 4
+  },
+  qrVerifiedText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#22C55E'
+  },
+  qrPendingBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(200, 169, 110, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(200, 169, 110, 0.3)',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 6,
+    gap: 4
+  },
+  qrPendingText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#C8A96E'
+  },
+  barberRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+    gap: 6
+  },
+  barberText: {
+    fontSize: 12,
+    color: '#A0A0A0',
+    fontWeight: '500'
+  },
+  arrivalNoticeBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(250, 204, 21, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(250, 204, 21, 0.2)',
+    borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 8
+    marginTop: 10,
+    gap: 6
   },
-  qrBadgeVerified: {
-    backgroundColor: 'rgba(16, 185, 129, 0.2)',
-    borderWidth: 1,
-    borderColor: '#10B981'
-  },
-  qrBadgePending: {
-    backgroundColor: '#F59E0B'
-  },
-  qrBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#FFFFFF'
-  },
-  billingWarningBox: {
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
-    borderWidth: 1,
-    borderColor: '#F59E0B',
-    borderRadius: 10,
-    padding: 10,
-    marginTop: 12
-  },
-  billingWarningTitle: {
-    color: '#F59E0B',
+  arrivalNoticeText: {
     fontSize: 12,
-    fontWeight: '800'
+    color: '#FACC15',
+    fontWeight: '500'
   },
-  billingWarningDesc: {
-    color: '#CBD5E1',
-    fontSize: 11,
-    marginTop: 2,
-    lineHeight: 16
-  },
-  actionSection: {
+  bottomActionRow: {
     marginTop: 14
   },
-  buttonsColumn: {
-    gap: 8
+  inChairActions: {
+    flexDirection: 'row',
+    gap: 10
   },
-  startBtnLarge: {
-    backgroundColor: '#38BDF8',
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center'
-  },
-  startBtnNextUp: {
-    backgroundColor: '#F59E0B'
-  },
-  startBtnText: {
-    color: '#090D16',
-    fontWeight: '800',
-    fontSize: 15
-  },
-  completeBtnLarge: {
-    backgroundColor: '#10B981',
-    paddingVertical: 16,
-    borderRadius: 12,
-    alignItems: 'center'
+  completeBtn: {
+    flex: 3,
+    backgroundColor: '#22C55E',
+    borderRadius: 10,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    shadowColor: '#22C55E',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 2
   },
   completeBtnText: {
-    color: '#090D16',
-    fontWeight: '900',
-    fontSize: 16
+    color: '#0F0F0F',
+    fontSize: 14,
+    fontWeight: '700'
   },
-  secondaryActionsRow: {
+  cancelOutlineBtn: {
+    flex: 1,
+    backgroundColor: '#0F0F0F',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#333333',
+    paddingVertical: 12,
     flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4
+  },
+  cancelOutlineBtnText: {
+    color: '#A0A0A0',
+    fontSize: 13,
+    fontWeight: '600'
+  },
+  waitingActions: {
     gap: 8
   },
-  verifyQrActionBtn: {
-    flex: 2,
-    paddingVertical: 10,
-    backgroundColor: '#1E293B',
-    borderRadius: 8,
+  startServiceBtn: {
+    backgroundColor: '#C8A96E',
+    borderRadius: 10,
+    paddingVertical: 12,
+    flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#38BDF8'
+    justifyContent: 'center',
+    gap: 6,
+    shadowColor: '#C8A96E',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 2
   },
-  verifyQrActionText: {
-    color: '#38BDF8',
-    fontSize: 12,
+  startServiceBtnNextUp: {
+    backgroundColor: '#FACC15'
+  },
+  startServiceBtnText: {
+    color: '#0F0F0F',
+    fontSize: 14,
     fontWeight: '700'
   },
-  noShowBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    backgroundColor: '#1E293B',
-    borderRadius: 8,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#EF4444'
+  secondaryActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 8
   },
-  noShowBtnText: {
+  actionPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0F0F0F',
+    borderWidth: 1,
+    borderColor: '#242424',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    gap: 4
+  },
+  actionPillTextGold: {
+    color: '#C8A96E',
+    fontSize: 11,
+    fontWeight: '600'
+  },
+  actionPillTextRed: {
     color: '#EF4444',
-    fontSize: 12,
-    fontWeight: '700'
+    fontSize: 11,
+    fontWeight: '600'
   },
-  cancelBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    backgroundColor: '#1E293B',
-    borderRadius: 8,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#64748B'
-  },
-  cancelBtnText: {
-    color: '#94A3B8',
-    fontSize: 12,
-    fontWeight: '700'
+  actionPillTextMuted: {
+    color: '#6B7280',
+    fontSize: 11,
+    fontWeight: '600'
   }
 });

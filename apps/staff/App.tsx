@@ -1,16 +1,18 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   StyleSheet,
   Text,
   View,
-  ScrollView,
+  FlatList,
   TouchableOpacity,
-  ActivityIndicator,
   RefreshControl,
-  Alert
+  Alert,
+  Modal,
+  Platform
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import {
   Shop,
   Service,
@@ -35,9 +37,10 @@ export default function StaffApp() {
   const [refreshing, setRefreshing] = useState(false);
   const [isQueuePaused, setIsQueuePaused] = useState(false);
 
-  // Modals
+  // Modals & Panels
   const [scannerVisible, setScannerVisible] = useState(false);
   const [walkinModalVisible, setWalkinModalVisible] = useState(false);
+  const [settingsVisible, setSettingsVisible] = useState(false);
   const [targetEntryForQR, setTargetEntryForQR] = useState<QueueEntryWithDetails | null>(null);
 
   // Referral state
@@ -100,7 +103,7 @@ export default function StaffApp() {
     checkSession();
 
     const { data: authListener } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
+      async (_event: string, session: { user?: { id: string; email?: string } | null } | null) => {
         if (session?.user) {
           setSessionUser({
             id: session.user.id,
@@ -270,13 +273,19 @@ export default function StaffApp() {
   };
 
   // Queue Item Actions
-  const inChairEntry = queue.find((e) => e.status === 'in_service');
-  const waitingEntries = queue.filter((e) => e.status === 'waiting');
+  const inChairEntry = useMemo(
+    () => queue.find((e: QueueEntryWithDetails) => e.status === 'in_service'),
+    [queue]
+  );
+  const waitingEntries = useMemo(
+    () => queue.filter((e: QueueEntryWithDetails) => e.status === 'waiting'),
+    [queue]
+  );
 
   // Action: Start Service (Atomic database verification)
   const handleStartService = async (entry: QueueEntryWithDetails) => {
     try {
-      const { data, error } = await (supabase.rpc as any)('start_service_atomic', {
+      const { error } = await (supabase.rpc as any)('start_service_atomic', {
         p_entry_id: entry.id,
         p_barber_id: entry.barber_id || null
       });
@@ -303,13 +312,11 @@ export default function StaffApp() {
 
     const performComplete = async () => {
       try {
-        // 1. Execute authoritative server-side completion RPC
         const { error: rpcError } = await (supabase.rpc as any)('complete_service_atomic', {
           p_entry_id: entry.id
         });
 
         if (rpcError) {
-          // Fallback direct update
           const completionTime = new Date().toISOString();
           const { error } = await (supabase.from('queue_entries') as any)
             .update({
@@ -327,11 +334,6 @@ export default function StaffApp() {
           has_checked_in: isCheckedIn
         });
 
-        Alert.alert(
-          'Service Completed',
-          `Ticket #${entry.queue_number} completed.`
-        );
-
         await loadTodayQueue();
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : 'Could not complete service';
@@ -339,11 +341,10 @@ export default function StaffApp() {
       }
     };
 
-    // Prompt if completing online booking without QR arrival check-in
     if (isOnlineCustomer && !isCheckedIn) {
       Alert.alert(
-        '⚠️ Non-Checked-In Warning',
-        'This customer did NOT scan their QR check-in. Would you like to verify arrival check-in first?',
+        'Arrival Unverified',
+        `Customer #${entry.queue_number} has not scanned their arrival QR pass. Verify arrival now?`,
         [
           {
             text: 'Verify QR Now',
@@ -353,7 +354,7 @@ export default function StaffApp() {
             }
           },
           {
-            text: 'Complete Anyway',
+            text: 'Complete Service',
             style: 'destructive',
             onPress: performComplete
           },
@@ -388,7 +389,7 @@ export default function StaffApp() {
               });
 
               await loadTodayQueue();
-            } catch (err) {
+            } catch {
               Alert.alert('Error', 'Could not cancel ticket');
             }
           }
@@ -401,7 +402,7 @@ export default function StaffApp() {
   const handleMarkNoShow = (entry: QueueEntryWithDetails) => {
     Alert.alert(
       'Mark Customer No-Show',
-      `Customer #${entry.queue_number} did not respond or show up?`,
+      `Customer #${entry.queue_number} did not show up?`,
       [
         { text: 'Back', style: 'cancel' },
         {
@@ -420,7 +421,7 @@ export default function StaffApp() {
               });
 
               await loadTodayQueue();
-            } catch (err) {
+            } catch {
               Alert.alert('Error', 'Could not mark no-show');
             }
           }
@@ -440,7 +441,7 @@ export default function StaffApp() {
         service_id: serviceId,
         is_walkin: true,
         is_billable: false,
-        checked_in_at: new Date().toISOString(), // In-store arrival confirmed
+        checked_in_at: new Date().toISOString(),
         status: 'waiting'
       })
       .select('id, queue_number')
@@ -455,35 +456,37 @@ export default function StaffApp() {
       is_billable: false
     });
 
-    Alert.alert('Walk-In Added', `Guest #${data.queue_number} enqueued.`);
     await loadTodayQueue();
   };
 
-  // Action: Verify QR Check-in Code (Atomic cryptographic verification RPC)
+  // Action: Verify QR Check-in Code
   const handleVerifyQRScan = async (codeOrToken: string) => {
     const trimmed = codeOrToken.trim();
     const parsedQR = parseQueueQRPayload(trimmed);
 
-    // Strict cross-shop validation: Verify ticket belongs to staff's assigned shop
     if (parsedQR && assignedShop && parsedQR.shopId !== assignedShop.id) {
-      throw new Error(`Cross-shop check-in rejected: This QR pass belongs to another barber shop.`);
+      throw new Error('This QR pass belongs to another barber shop.');
     }
 
-    const target = targetEntryForQR || (parsedQR
-      ? queue.find((e) => e.id === parsedQR.entryId)
-      : queue.find((e) => e.qr_code_token.toLowerCase() === trimmed.toLowerCase())
-    );
+    const target =
+      targetEntryForQR ||
+      (parsedQR
+        ? queue.find((e: QueueEntryWithDetails) => e.id === parsedQR.entryId)
+        : queue.find(
+            (e: QueueEntryWithDetails) =>
+              e.qr_code_token.toLowerCase() === trimmed.toLowerCase()
+          ));
 
     if (!target) {
-      throw new Error(`No waiting ticket matched the provided cryptographic QR token.`);
+      throw new Error('No waiting ticket matched the provided QR pass.');
     }
 
     if (assignedShop && target.shop_id !== assignedShop.id) {
-      throw new Error(`Cross-shop check-in rejected: Ticket does not belong to your shop.`);
+      throw new Error('Ticket does not belong to your shop.');
     }
 
     try {
-      const { data, error } = await (supabase.rpc as any)('verify_qr_checkin', {
+      const { error } = await (supabase.rpc as any)('verify_qr_checkin', {
         p_entry_id: target.id,
         p_qr_token: trimmed
       });
@@ -495,7 +498,6 @@ export default function StaffApp() {
         verified_by_staff: true
       });
 
-      Alert.alert('Check-In Verified', `Customer #${target.queue_number} is now verified in-store!`);
       setTargetEntryForQR(null);
       await loadTodayQueue();
     } catch (err: unknown) {
@@ -504,7 +506,7 @@ export default function StaffApp() {
     }
   };
 
-  // Action: Pause / Resume Queue (Persisted to database)
+  // Action: Pause / Resume Queue
   const handleTogglePauseQueue = async () => {
     if (!assignedShop) return;
     const nextState = !isQueuePaused;
@@ -522,13 +524,6 @@ export default function StaffApp() {
         paused: nextState,
         timestamp: new Date().toISOString()
       });
-
-      Alert.alert(
-        nextState ? 'Queue Paused' : 'Queue Resumed',
-        nextState
-          ? 'Queue is now paused in database. Notice is displayed to customers.'
-          : 'Queue resumed. Ready to seat next customers.'
-      );
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to update pause state';
       Alert.alert('Error', msg);
@@ -537,22 +532,25 @@ export default function StaffApp() {
 
   // Sign out
   const handleSignOut = async () => {
+    setSettingsVisible(false);
     await supabase.auth.signOut();
     setSessionUser(null);
     setAssignedShop(null);
   };
 
-  // Auth Loading
+  // 1. Auth Loading Skeleton
   if (authLoading) {
     return (
       <View style={styles.loadingScreen}>
-        <ActivityIndicator size="large" color="#38BDF8" />
-        <Text style={styles.loadingScreenText}>Loading Staff Portal...</Text>
+        <StatusBar style="light" />
+        <View style={styles.skeletonBrandCircle} />
+        <Text style={styles.skeletonBrandText}>QuickCut</Text>
+        <Text style={styles.skeletonSubText}>Loading Staff Station...</Text>
       </View>
     );
   }
 
-  // Auth Screen
+  // 2. Auth Screen
   if (!sessionUser) {
     return (
       <SafeAreaView style={styles.container}>
@@ -570,38 +568,142 @@ export default function StaffApp() {
     );
   }
 
-  // Unassigned Staff View (Strict authorization requirement)
+  // 3. Unassigned Staff View
   if (!assignedShop) {
     return (
       <SafeAreaView style={styles.container}>
         <StatusBar style="light" />
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 28 }}>
-          <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(239, 68, 68, 0.15)', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.3)' }}>
-            <Text style={{ fontSize: 24 }}>⚠️</Text>
+        <View style={styles.unassignedContainer}>
+          <View style={styles.unassignedIconWrapper}>
+            <Ionicons name="storefront-outline" size={32} color="#FACC15" />
           </View>
-          <Text style={[styles.brandTitle, { fontSize: 20, textAlign: 'center', marginTop: 16 }]}>
-            No Assigned Barber Shop
+          <Text style={styles.unassignedTitle}>No Assigned Barber Shop</Text>
+          <Text style={styles.unassignedSubtitle}>
+            Your staff account ({sessionUser.email}) is not linked to an active barber shop yet.
           </Text>
-          <Text style={{ color: '#94A3B8', fontSize: 14, textAlign: 'center', marginTop: 8, lineHeight: 22 }}>
-            Your account ({sessionUser.email}) is not currently linked to an active barber shop.
-            {'\n\n'}
-            Please ask your shop owner to link your User ID in their Owner Dashboard:
-          </Text>
-          <View style={{ backgroundColor: '#1E293B', padding: 12, borderRadius: 8, marginTop: 14, width: '100%' }}>
-            <Text style={{ color: '#F8FAFC', fontSize: 13, textAlign: 'center', fontWeight: '700' }}>
+          <View style={styles.userIdCard}>
+            <Text style={styles.userIdLabel}>YOUR USER ID</Text>
+            <Text style={styles.userIdValue} selectable>
               {sessionUser.id}
+            </Text>
+            <Text style={styles.userIdHint}>
+              Share this with your shop owner to link your station
             </Text>
           </View>
           <TouchableOpacity
-            style={[styles.logoutBtn, { marginTop: 28, paddingHorizontal: 28, paddingVertical: 12 }]}
+            style={styles.unassignedSignOutBtn}
             onPress={handleSignOut}
+            activeOpacity={0.8}
           >
-            <Text style={styles.logoutBtnText}>Log Out</Text>
+            <Ionicons name="log-out-outline" size={18} color="#A0A0A0" />
+            <Text style={styles.unassignedSignOutText}>Sign Out</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
     );
   }
+
+  // Header Component for FlatList
+  const renderListHeader = () => (
+    <View style={styles.listHeaderWrapper}>
+      {/* Queue Paused Notification Banner */}
+      {isQueuePaused && (
+        <View style={styles.pausedBanner}>
+          <Ionicons name="pause-circle" size={18} color="#EF4444" />
+          <Text style={styles.pausedBannerText}>
+            Queue is paused for incoming bookings
+          </Text>
+          <TouchableOpacity
+            style={styles.resumeBannerBtn}
+            onPress={handleTogglePauseQueue}
+          >
+            <Text style={styles.resumeBannerBtnText}>Resume</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* In Chair Section */}
+      {inChairEntry && (
+        <View style={styles.sectionContainer}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionTitleRow}>
+              <View style={styles.greenDot} />
+              <Text style={styles.sectionTitle}>CURRENTLY IN CHAIR</Text>
+            </View>
+          </View>
+          <QueueItemCard
+            entry={inChairEntry}
+            isNextUp={false}
+            isInChair={true}
+            onStartService={handleStartService}
+            onCompleteService={handleCompleteService}
+            onMarkCancelled={handleMarkCancelled}
+            onMarkNoShow={handleMarkNoShow}
+            onOpenQRCheckIn={(entry: QueueEntryWithDetails) => {
+              setTargetEntryForQR(entry);
+              setScannerVisible(true);
+            }}
+          />
+        </View>
+      )}
+
+      {/* Waiting Section Header */}
+      <View style={styles.sectionHeader}>
+        <View style={styles.sectionTitleRow}>
+          <View style={styles.goldDot} />
+          <Text style={styles.sectionTitle}>WAITING QUEUE</Text>
+          <View style={styles.countBadge}>
+            <Text style={styles.countBadgeText}>{waitingEntries.length}</Text>
+          </View>
+        </View>
+      </View>
+    </View>
+  );
+
+  // Empty Queue Component
+  const renderEmptyComponent = () => {
+    if (loadingQueue && queue.length === 0) {
+      return (
+        <View style={styles.skeletonContainer}>
+          <View style={styles.skeletonCard}>
+            <View style={styles.skeletonHeader} />
+            <View style={styles.skeletonLineShort} />
+            <View style={styles.skeletonLineLong} />
+          </View>
+          <View style={styles.skeletonCard}>
+            <View style={styles.skeletonHeader} />
+            <View style={styles.skeletonLineShort} />
+            <View style={styles.skeletonLineLong} />
+          </View>
+          <Text style={styles.skeletonText}>Loading station queue...</Text>
+        </View>
+      );
+    }
+
+    if (!inChairEntry) {
+      return (
+        <View style={styles.emptyContainer}>
+          <View style={styles.emptyIconCircle}>
+            <Ionicons name="people-outline" size={36} color="#6B7280" />
+          </View>
+          <Text style={styles.emptyTitle}>No customers waiting</Text>
+          <Text style={styles.emptySubtitle}>
+            Queue is clear. Add walk-ins or wait for incoming online bookings.
+          </Text>
+          <TouchableOpacity
+            style={styles.emptyAddBtn}
+            onPress={() => setWalkinModalVisible(true)}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="person-add-outline" size={16} color="#C8A96E" />
+            <Text style={styles.emptyAddBtnText}>Add Walk-in</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+
+    return null;
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -609,149 +711,110 @@ export default function StaffApp() {
 
       {/* Top Header */}
       <View style={styles.header}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.brandTitle}>QuickCut Staff Station</Text>
-          <Text style={styles.shopSubtitle}>
-            {assignedShop?.name || 'Assigned Barbershop'}
+        <View style={styles.headerLeft}>
+          <Text style={styles.shopName} numberOfLines={1}>
+            {assignedShop.name}
           </Text>
+          <View style={styles.stationBadge}>
+            <Text style={styles.stationBadgeText}>STAFF STATION</Text>
+          </View>
         </View>
 
         <View style={styles.headerRight}>
+          {/* Status Pill (Open / Paused) */}
           <TouchableOpacity
-            style={[styles.pauseBtn, isQueuePaused && styles.pauseBtnActive]}
+            style={[
+              styles.statusPill,
+              isQueuePaused ? styles.statusPillPaused : styles.statusPillOpen
+            ]}
             onPress={handleTogglePauseQueue}
+            activeOpacity={0.8}
           >
-            <Text style={styles.pauseBtnText}>
-              {isQueuePaused ? '▶ Resume' : '⏸ Pause'}
+            <View
+              style={[
+                styles.statusIndicatorDot,
+                isQueuePaused ? styles.dotPaused : styles.dotOpen
+              ]}
+            />
+            <Text
+              style={[
+                styles.statusPillText,
+                isQueuePaused ? styles.statusPillTextPaused : styles.statusPillTextOpen
+              ]}
+            >
+              {isQueuePaused ? 'Paused' : 'Open'}
             </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.logoutBtn} onPress={handleSignOut}>
-            <Text style={styles.logoutBtnText}>Log Out</Text>
+          {/* Settings Icon */}
+          <TouchableOpacity
+            style={styles.settingsBtn}
+            onPress={() => setSettingsVisible(true)}
+            activeOpacity={0.7}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Ionicons name="settings-outline" size={20} color="#F5F5F5" />
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* Queue Paused Notification Banner */}
-      {isQueuePaused && (
-        <View style={styles.pausedBanner}>
-          <Text style={styles.pausedBannerText}>
-            ⏸ QUEUE IS CURRENTLY PAUSED FOR BUSY HOURS
-          </Text>
-        </View>
-      )}
+      {/* Queue FlatList */}
+      <FlatList
+        data={waitingEntries}
+        keyExtractor={(item: QueueEntryWithDetails) => item.id}
+        renderItem={({ item, index }: { item: QueueEntryWithDetails; index: number }) => (
+          <QueueItemCard
+            entry={item}
+            isNextUp={index === 0 && !inChairEntry}
+            isInChair={false}
+            onStartService={handleStartService}
+            onCompleteService={handleCompleteService}
+            onMarkCancelled={handleMarkCancelled}
+            onMarkNoShow={handleMarkNoShow}
+            onOpenQRCheckIn={(entry: QueueEntryWithDetails) => {
+              setTargetEntryForQR(entry);
+              setScannerVisible(true);
+            }}
+          />
+        )}
+        ListHeaderComponent={renderListHeader}
+        ListEmptyComponent={renderEmptyComponent}
+        ListFooterComponent={<View style={styles.listFooterPadding} />}
+        contentContainerStyle={styles.listContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor="#C8A96E"
+            colors={['#C8A96E']}
+          />
+        }
+        showsVerticalScrollIndicator={false}
+      />
 
-      {/* Staff Barber Personal Referral Code Banner */}
-      <View style={styles.referralBanner}>
-        <View style={styles.referralLeft}>
-          <Text style={styles.referralBannerTag}>🎁 YOUR BARBER REFERRAL CODE</Text>
-          <View style={styles.referralCodeRow}>
-            <Text style={styles.referralCodeText}>{staffReferralCode}</Text>
-            <TouchableOpacity
-              style={styles.copyBtn}
-              onPress={() => {
-                Alert.alert(
-                  'Your Referral Code',
-                  `Share your code with customers:\n\n${staffReferralCode}\n\nCustomers enter this code when creating their account in the Customer App to link with you.`
-                );
-              }}
-            >
-              <Text style={styles.copyBtnText}>📋 Share / Copy</Text>
-            </TouchableOpacity>
-          </View>
-          <Text style={styles.referralSubtext}>
-            Give this code to new customers upon arrival to attribute their registration.
-          </Text>
-        </View>
-        <View style={styles.referralMetric}>
-          <Text style={styles.referralMetricCount}>{referralCount}</Text>
-          <Text style={styles.referralMetricLabel}>Referred</Text>
-        </View>
-      </View>
-
-      {/* Fast Action Quick Bar */}
-      <View style={styles.quickBar}>
+      {/* Stacked Vertical Circular FABs */}
+      <View style={styles.fabContainer}>
+        {/* Secondary FAB: Scan QR */}
         <TouchableOpacity
-          style={styles.addWalkinBtn}
-          onPress={() => setWalkinModalVisible(true)}
-        >
-          <Text style={styles.addWalkinBtnText}>+ Add Walk-In (Exempt)</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.scanPassBtn}
+          style={styles.fabSecondary}
           onPress={() => {
             setTargetEntryForQR(null);
             setScannerVisible(true);
           }}
+          activeOpacity={0.85}
         >
-          <Text style={styles.scanPassBtnText}>📷 Scan Customer QR</Text>
+          <Ionicons name="qr-code-outline" size={22} color="#C8A96E" />
+        </TouchableOpacity>
+
+        {/* Primary FAB: Add Walk-in */}
+        <TouchableOpacity
+          style={styles.fabPrimary}
+          onPress={() => setWalkinModalVisible(true)}
+          activeOpacity={0.85}
+        >
+          <Ionicons name="person-add-outline" size={22} color="#0F0F0F" />
         </TouchableOpacity>
       </View>
-
-      {/* Queue Content */}
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#38BDF8" />}
-      >
-        {/* Section: Currently In Chair */}
-        {inChairEntry && (
-          <View style={styles.section}>
-            <QueueItemCard
-              entry={inChairEntry}
-              isNextUp={false}
-              isInChair={true}
-              onStartService={handleStartService}
-              onCompleteService={handleCompleteService}
-              onMarkCancelled={handleMarkCancelled}
-              onMarkNoShow={handleMarkNoShow}
-              onOpenQRCheckIn={(entry) => {
-                setTargetEntryForQR(entry);
-                setScannerVisible(true);
-              }}
-            />
-          </View>
-        )}
-
-        {/* Section: Waiting Queue (Highlight next customer) */}
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>
-            WAITING QUEUE ({waitingEntries.length})
-          </Text>
-          <Text style={styles.liveSyncIndicator}>● Realtime Sync Active</Text>
-        </View>
-
-        {loadingQueue && queue.length === 0 ? (
-          <View style={styles.loadingBox}>
-            <ActivityIndicator size="large" color="#38BDF8" />
-            <Text style={styles.loadingText}>Fetching live shop queue...</Text>
-          </View>
-        ) : waitingEntries.length === 0 && !inChairEntry ? (
-          <View style={styles.emptyBox}>
-            <Text style={styles.emptyTitle}>Queue is Clear!</Text>
-            <Text style={styles.emptySubtitle}>
-              No customers are currently waiting. Add a walk-in or wait for incoming app bookings.
-            </Text>
-          </View>
-        ) : (
-          waitingEntries.map((entry, index) => (
-            <QueueItemCard
-              key={entry.id}
-              entry={entry}
-              isNextUp={index === 0 && !inChairEntry}
-              isInChair={false}
-              onStartService={handleStartService}
-              onCompleteService={handleCompleteService}
-              onMarkCancelled={handleMarkCancelled}
-              onMarkNoShow={handleMarkNoShow}
-              onOpenQRCheckIn={(e) => {
-                setTargetEntryForQR(e);
-                setScannerVisible(true);
-              }}
-            />
-          ))
-        )}
-      </ScrollView>
 
       {/* Staff QR Scanner Modal */}
       <StaffQRScannerModal
@@ -763,13 +826,130 @@ export default function StaffApp() {
         onVerifyCode={handleVerifyQRScan}
       />
 
-      {/* Add Walk-In Modal */}
+      {/* Add Walk-in Modal */}
       <AddWalkinModal
         visible={walkinModalVisible}
         services={services}
         onClose={() => setWalkinModalVisible(false)}
         onAddWalkin={handleAddWalkin}
       />
+
+      {/* Settings / Station Bottom Sheet Modal */}
+      <Modal
+        visible={settingsVisible}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setSettingsVisible(false)}
+      >
+        <View style={styles.sheetOverlay}>
+          <TouchableOpacity
+            style={styles.sheetBackdrop}
+            activeOpacity={1}
+            onPress={() => setSettingsVisible(false)}
+          />
+          <View style={styles.sheetContainer}>
+            <View style={styles.dragHandle} />
+
+            {/* Sheet Header */}
+            <View style={styles.sheetHeader}>
+              <View>
+                <Text style={styles.sheetTitle}>Station Settings</Text>
+                <Text style={styles.sheetSubtitle}>{assignedShop.name}</Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setSettingsVisible(false)}
+                style={styles.sheetCloseBtn}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Ionicons name="close" size={22} color="#A0A0A0" />
+              </TouchableOpacity>
+            </View>
+
+            {/* Queue State Toggle */}
+            <View style={styles.settingsSection}>
+              <Text style={styles.settingsSectionTitle}>QUEUE STATUS</Text>
+              <TouchableOpacity
+                style={styles.queueToggleRow}
+                onPress={handleTogglePauseQueue}
+                activeOpacity={0.8}
+              >
+                <View style={styles.queueToggleInfo}>
+                  <Text style={styles.queueToggleMainText}>
+                    {isQueuePaused ? 'Queue is Paused' : 'Queue is Open'}
+                  </Text>
+                  <Text style={styles.queueToggleSubText}>
+                    {isQueuePaused
+                      ? 'Customers cannot join from app right now'
+                      : 'Accepting online bookings & walk-ins'}
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    styles.toggleBadge,
+                    isQueuePaused ? styles.toggleBadgePaused : styles.toggleBadgeOpen
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.toggleBadgeText,
+                      isQueuePaused ? styles.toggleTextPaused : styles.toggleTextOpen
+                    ]}
+                  >
+                    {isQueuePaused ? 'Resume' : 'Pause'}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            </View>
+
+            {/* Staff Referral Code Section */}
+            <View style={styles.settingsSection}>
+              <Text style={styles.settingsSectionTitle}>BARBER REFERRAL CODE</Text>
+              <View style={styles.referralCard}>
+                <View style={styles.referralTop}>
+                  <View>
+                    <Text style={styles.referralCodeText}>{staffReferralCode}</Text>
+                    <Text style={styles.referralAttributedText}>
+                      {referralCount} customer{referralCount === 1 ? '' : 's'} registered
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.shareBtn}
+                    onPress={() => {
+                      Alert.alert(
+                        'Barber Referral Code',
+                        `Share this code with arriving guests:\n\n${staffReferralCode}\n\nGuests enter this code in their QuickCut app during signup to link with you.`
+                      );
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="share-outline" size={16} color="#C8A96E" />
+                    <Text style={styles.shareBtnText}>Share</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+
+            {/* Account Details */}
+            <View style={styles.settingsSection}>
+              <Text style={styles.settingsSectionTitle}>ACCOUNT</Text>
+              <View style={styles.accountRow}>
+                <Ionicons name="person-outline" size={16} color="#A0A0A0" />
+                <Text style={styles.accountEmail}>{sessionUser.email}</Text>
+              </View>
+            </View>
+
+            {/* Sign Out Button */}
+            <TouchableOpacity
+              style={styles.signOutBtn}
+              onPress={handleSignOut}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="log-out-outline" size={18} color="#EF4444" />
+              <Text style={styles.signOutBtnText}>Log Out from Station</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -777,243 +957,559 @@ export default function StaffApp() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#090D16'
+    backgroundColor: '#0F0F0F'
   },
   loadingScreen: {
     flex: 1,
-    backgroundColor: '#090D16',
+    backgroundColor: '#0F0F0F',
     alignItems: 'center',
-    justifyContent: 'center'
+    justifyContent: 'center',
+    gap: 8
   },
-  loadingScreenText: {
-    color: '#94A3B8',
-    marginTop: 12,
-    fontSize: 14
+  skeletonBrandCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    backgroundColor: '#1A1A1A',
+    borderWidth: 1,
+    borderColor: '#C8A96E',
+    marginBottom: 8
   },
-  header: {
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    backgroundColor: '#0F172A',
-    borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  skeletonBrandText: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#F5F5F5'
+  },
+  skeletonSubText: {
+    fontSize: 13,
+    color: '#A0A0A0'
+  },
+  unassignedContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 28
+  },
+  unassignedIconWrapper: {
+    width: 64,
+    height: 64,
+    borderRadius: 20,
+    backgroundColor: '#1A1A1A',
+    borderWidth: 1,
+    borderColor: 'rgba(250, 204, 21, 0.3)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16
+  },
+  unassignedTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#F5F5F5',
+    textAlign: 'center'
+  },
+  unassignedSubtitle: {
+    fontSize: 14,
+    color: '#A0A0A0',
+    textAlign: 'center',
+    marginTop: 8,
+    lineHeight: 20
+  },
+  userIdCard: {
+    backgroundColor: '#1A1A1A',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#242424',
+    padding: 16,
+    marginTop: 20,
+    width: '100%',
     alignItems: 'center'
   },
-  brandTitle: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#38BDF8'
+  userIdLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#C8A96E',
+    letterSpacing: 1,
+    marginBottom: 6
   },
-  shopSubtitle: {
-    fontSize: 12,
-    color: '#CBD5E1',
-    marginTop: 2
+  userIdValue: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#F5F5F5'
+  },
+  userIdHint: {
+    fontSize: 11,
+    color: '#6B7280',
+    marginTop: 6,
+    textAlign: 'center'
+  },
+  unassignedSignOutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 32,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 10,
+    backgroundColor: '#1A1A1A',
+    borderWidth: 1,
+    borderColor: '#242424'
+  },
+  unassignedSignOutText: {
+    color: '#A0A0A0',
+    fontSize: 14,
+    fontWeight: '600'
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    backgroundColor: '#1A1A1A',
+    borderBottomWidth: 1,
+    borderBottomColor: '#242424'
+  },
+  headerLeft: {
+    flex: 1,
+    marginRight: 12
+  },
+  shopName: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#F5F5F5'
+  },
+  stationBadge: {
+    alignSelf: 'flex-start',
+    marginTop: 3
+  },
+  stationBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#C8A96E',
+    letterSpacing: 1
   },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8
+    gap: 10
   },
-  pauseBtn: {
-    backgroundColor: '#1E293B',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#38BDF8'
-  },
-  pauseBtnActive: {
-    backgroundColor: '#EF4444',
-    borderColor: '#EF4444'
-  },
-  pauseBtnText: {
-    color: '#F8FAFC',
-    fontSize: 12,
-    fontWeight: '800'
-  },
-  logoutBtn: {
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 10,
-    paddingVertical: 8
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+    gap: 6
   },
-  logoutBtnText: {
-    color: '#94A3B8',
+  statusPillOpen: {
+    backgroundColor: 'rgba(34, 197, 94, 0.12)',
+    borderColor: 'rgba(34, 197, 94, 0.3)'
+  },
+  statusPillPaused: {
+    backgroundColor: 'rgba(239, 68, 68, 0.12)',
+    borderColor: 'rgba(239, 68, 68, 0.3)'
+  },
+  statusIndicatorDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3
+  },
+  dotOpen: {
+    backgroundColor: '#22C55E'
+  },
+  dotPaused: {
+    backgroundColor: '#EF4444'
+  },
+  statusPillText: {
     fontSize: 12,
     fontWeight: '700'
   },
-  pausedBanner: {
-    backgroundColor: '#EF4444',
-    paddingVertical: 10,
-    alignItems: 'center'
+  statusPillTextOpen: {
+    color: '#22C55E'
   },
-  pausedBannerText: {
-    color: '#FFFFFF',
-    fontWeight: '900',
-    fontSize: 12,
-    letterSpacing: 1
+  statusPillTextPaused: {
+    color: '#EF4444'
   },
-  referralBanner: {
-    backgroundColor: '#0F172A',
-    borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    flexDirection: 'row',
+  settingsBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#242424',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    borderLeftWidth: 4,
-    borderLeftColor: '#38BDF8'
+    justifyContent: 'center'
   },
-  referralLeft: {
-    flex: 1,
-    marginRight: 12
+  listContent: {
+    paddingHorizontal: 16,
+    paddingTop: 12
   },
-  referralBannerTag: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#38BDF8',
-    letterSpacing: 0.5,
+  listHeaderWrapper: {
     marginBottom: 4
   },
-  referralCodeRow: {
+  pausedBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10
-  },
-  referralCodeText: {
-    fontSize: 17,
-    fontWeight: '900',
-    color: '#F8FAFC',
-    letterSpacing: 1
-  },
-  copyBtn: {
-    backgroundColor: 'rgba(56, 189, 248, 0.15)',
+    backgroundColor: 'rgba(239, 68, 68, 0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.4)',
-    paddingHorizontal: 8,
+    borderColor: 'rgba(239, 68, 68, 0.3)',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 14,
+    gap: 8
+  },
+  pausedBannerText: {
+    flex: 1,
+    color: '#EF4444',
+    fontSize: 12,
+    fontWeight: '600'
+  },
+  resumeBannerBtn: {
+    backgroundColor: '#EF4444',
+    paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 6
   },
-  copyBtnText: {
-    color: '#38BDF8',
+  resumeBannerBtnText: {
+    color: '#FFFFFF',
     fontSize: 11,
     fontWeight: '700'
   },
-  referralSubtext: {
-    fontSize: 10,
-    color: '#64748B',
-    marginTop: 3,
-    lineHeight: 14
+  sectionContainer: {
+    marginBottom: 16
   },
-  referralMetric: {
-    backgroundColor: '#1E293B',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#334155',
-    minWidth: 70
+  sectionHeader: {
+    marginBottom: 10,
+    marginTop: 6
   },
-  referralMetricCount: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#F59E0B'
-  },
-  referralMetricLabel: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#94A3B8',
-    textTransform: 'uppercase',
-    marginTop: 1
-  },
-  quickBar: {
+  sectionTitleRow: {
     flexDirection: 'row',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 10,
-    backgroundColor: '#0F172A',
-    borderBottomWidth: 1,
-    borderBottomColor: '#1E293B'
-  },
-  addWalkinBtn: {
-    flex: 1,
-    backgroundColor: '#38BDF8',
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center'
-  },
-  addWalkinBtnText: {
-    color: '#090D16',
-    fontWeight: '900',
-    fontSize: 14
-  },
-  scanPassBtn: {
-    flex: 1,
-    backgroundColor: '#1E293B',
-    paddingVertical: 14,
-    borderRadius: 12,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#38BDF8'
+    gap: 8
   },
-  scanPassBtnText: {
-    color: '#38BDF8',
-    fontWeight: '800',
-    fontSize: 14
+  greenDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#22C55E'
   },
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 40
-  },
-  section: {
-    marginBottom: 8
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginVertical: 10
+  goldDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#C8A96E'
   },
   sectionTitle: {
     fontSize: 12,
-    fontWeight: '900',
-    color: '#64748B',
+    fontWeight: '700',
+    color: '#A0A0A0',
     letterSpacing: 1.2
   },
-  liveSyncIndicator: {
+  countBadge: {
+    backgroundColor: '#242424',
+    paddingHorizontal: 7,
+    paddingVertical: 1,
+    borderRadius: 10
+  },
+  countBadgeText: {
     fontSize: 11,
-    color: '#10B981',
-    fontWeight: '700'
+    fontWeight: '700',
+    color: '#C8A96E'
   },
-  loadingBox: {
-    padding: 40,
-    alignItems: 'center'
+  listFooterPadding: {
+    height: 90
   },
-  loadingText: {
-    color: '#94A3B8',
-    fontSize: 13,
-    marginTop: 10
-  },
-  emptyBox: {
-    backgroundColor: '#0F172A',
-    padding: 32,
-    borderRadius: 16,
+  emptyContainer: {
+    backgroundColor: '#1A1A1A',
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#242424',
+    padding: 32,
     alignItems: 'center',
-    marginTop: 10
+    marginTop: 8
+  },
+  emptyIconCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#242424',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14
   },
   emptyTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#F8FAFC'
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#F5F5F5'
   },
   emptySubtitle: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#A0A0A0',
     textAlign: 'center',
     marginTop: 6,
-    lineHeight: 18
+    lineHeight: 18,
+    maxWidth: 260
+  },
+  emptyAddBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(200, 169, 110, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(200, 169, 110, 0.3)',
+    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    marginTop: 18,
+    gap: 6
+  },
+  emptyAddBtnText: {
+    color: '#C8A96E',
+    fontSize: 13,
+    fontWeight: '700'
+  },
+  skeletonContainer: {
+    gap: 12,
+    marginTop: 8,
+    alignItems: 'center'
+  },
+  skeletonCard: {
+    width: '100%',
+    backgroundColor: '#1A1A1A',
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#242424',
+    gap: 10
+  },
+  skeletonHeader: {
+    width: '40%',
+    height: 16,
+    backgroundColor: '#242424',
+    borderRadius: 4
+  },
+  skeletonLineShort: {
+    width: '60%',
+    height: 12,
+    backgroundColor: '#242424',
+    borderRadius: 4
+  },
+  skeletonLineLong: {
+    width: '100%',
+    height: 36,
+    backgroundColor: '#242424',
+    borderRadius: 8,
+    marginTop: 6
+  },
+  skeletonText: {
+    fontSize: 13,
+    color: '#6B7280',
+    marginTop: 10
+  },
+  fabContainer: {
+    position: 'absolute',
+    right: 20,
+    bottom: 24,
+    alignItems: 'center',
+    gap: 12
+  },
+  fabSecondary: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#1A1A1A',
+    borderWidth: 1.5,
+    borderColor: '#C8A96E',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
+    elevation: 4
+  },
+  fabPrimary: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#C8A96E',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#C8A96E',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    elevation: 6
+  },
+  sheetOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0, 0, 0, 0.75)'
+  },
+  sheetBackdrop: {
+    flex: 1
+  },
+  sheetContainer: {
+    backgroundColor: '#1A1A1A',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: Platform.OS === 'ios' ? 40 : 28,
+    borderTopWidth: 1,
+    borderColor: '#242424'
+  },
+  dragHandle: {
+    width: 36,
+    height: 4,
+    backgroundColor: '#333333',
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 16
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 20
+  },
+  sheetTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#F5F5F5'
+  },
+  sheetSubtitle: {
+    fontSize: 13,
+    color: '#A0A0A0',
+    marginTop: 2
+  },
+  sheetCloseBtn: {
+    padding: 6
+  },
+  settingsSection: {
+    marginBottom: 18
+  },
+  settingsSectionTitle: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#A0A0A0',
+    letterSpacing: 1,
+    marginBottom: 8
+  },
+  queueToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#0F0F0F',
+    borderRadius: 10,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#242424'
+  },
+  queueToggleInfo: {
+    flex: 1,
+    marginRight: 12
+  },
+  queueToggleMainText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#F5F5F5'
+  },
+  queueToggleSubText: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 2
+  },
+  toggleBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6
+  },
+  toggleBadgeOpen: {
+    backgroundColor: 'rgba(239, 68, 68, 0.12)'
+  },
+  toggleBadgePaused: {
+    backgroundColor: 'rgba(34, 197, 94, 0.12)'
+  },
+  toggleBadgeText: {
+    fontSize: 12,
+    fontWeight: '700'
+  },
+  toggleTextOpen: {
+    color: '#EF4444'
+  },
+  toggleTextPaused: {
+    color: '#22C55E'
+  },
+  referralCard: {
+    backgroundColor: '#0F0F0F',
+    borderRadius: 10,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#242424'
+  },
+  referralTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between'
+  },
+  referralCodeText: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#F5F5F5',
+    letterSpacing: 1
+  },
+  referralAttributedText: {
+    fontSize: 12,
+    color: '#C8A96E',
+    marginTop: 2,
+    fontWeight: '500'
+  },
+  shareBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(200, 169, 110, 0.12)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(200, 169, 110, 0.3)'
+  },
+  shareBtnText: {
+    color: '#C8A96E',
+    fontSize: 12,
+    fontWeight: '600'
+  },
+  accountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0F0F0F',
+    borderRadius: 10,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#242424',
+    gap: 10
+  },
+  accountEmail: {
+    fontSize: 14,
+    color: '#F5F5F5',
+    fontWeight: '500'
+  },
+  signOutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(239, 68, 68, 0.12)',
+    borderRadius: 10,
+    paddingVertical: 14,
+    marginTop: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.3)'
+  },
+  signOutBtnText: {
+    color: '#EF4444',
+    fontSize: 14,
+    fontWeight: '700'
   }
 });
