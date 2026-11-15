@@ -6,3 +6,4 @@ export * from './utils/billable';
 export * from './utils/qr';
 export * from './utils/referral';
 export * from './supabase/client';
+export * from './theme';

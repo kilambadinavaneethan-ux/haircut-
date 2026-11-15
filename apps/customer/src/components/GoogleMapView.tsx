@@ -8,7 +8,16 @@ import {
   Linking,
   Platform
 } from 'react-native';
-import { Shop, formatEstimatedWaitDisplay } from '@quickcut/shared';
+import { Ionicons } from '@expo/vector-icons';
+import {
+  Shop,
+  formatEstimatedWaitDisplay,
+  COLORS,
+  TYPOGRAPHY,
+  SPACING,
+  RADIUS,
+  SHADOWS
+} from '@quickcut/shared';
 
 export interface ShopWithQueueInfo extends Shop {
   queueLength: number;
@@ -27,7 +36,7 @@ export function GoogleMapView({ shops, onSelectShop }: GoogleMapViewProps) {
 
   const activeShop = shops.find((s) => s.id === selectedShopId) || shops[0];
 
-  const handleOpenGoogleMaps = (shop: ShopWithQueueInfo) => {
+  const handleOpenExternalMaps = (shop: ShopWithQueueInfo) => {
     const lat = shop.latitude || 12.9716;
     const lng = shop.longitude || 77.5946;
     const label = encodeURIComponent(shop.name);
@@ -43,32 +52,37 @@ export function GoogleMapView({ shops, onSelectShop }: GoogleMapViewProps) {
 
   return (
     <View style={styles.container}>
-      {/* Visual Google Map Canvas Representation */}
+      {/* Visual Shop Finder Map Canvas */}
       <View style={styles.mapCanvas}>
         {/* Map Grid / Street Graphic */}
         <View style={styles.mapGridBackground}>
-          <View style={styles.gridLineHorizontal1} />
-          <View style={styles.gridLineHorizontal2} />
-          <View style={styles.gridLineVertical1} />
-          <View style={styles.gridLineVertical2} />
-          <View style={styles.riverGraphic} />
+          {/* Street lines */}
+          <View style={styles.avenueH1} />
+          <View style={styles.avenueH2} />
+          <View style={styles.streetV1} />
+          <View style={styles.streetV2} />
+          <View style={styles.streetDiagonal} />
+
+          {/* District landmark / park block */}
+          <View style={styles.parkBlock} />
         </View>
 
-        {/* Google Map Watermark Label */}
-        <View style={styles.mapAttribution}>
-          <Text style={styles.mapAttributionText}>Google Maps • Bengaluru Region</Text>
+        {/* Map Header Status Indicator */}
+        <View style={styles.mapHeaderBadge}>
+          <Ionicons name="navigate-circle-outline" size={14} color={COLORS.brand.gold} />
+          <Text style={styles.mapHeaderBadgeText}>Shop Finder • Active Queues</Text>
         </View>
 
         {/* Shop Markers on the Map */}
         {shops.map((shop, index) => {
           const isSelected = shop.id === selectedShopId;
-          // Calculate relative visual positions based on coordinates
-          const leftOffset = 25 + (index * 35) % 65;
-          const topOffset = 30 + (index * 28) % 45;
+          const leftOffset = 18 + ((index * 38) % 64);
+          const topOffset = 22 + ((index * 32) % 48);
 
           return (
             <TouchableOpacity
               key={shop.id}
+              activeOpacity={0.8}
               style={[
                 styles.markerWrapper,
                 { left: `${leftOffset}%`, top: `${topOffset}%` },
@@ -76,11 +90,17 @@ export function GoogleMapView({ shops, onSelectShop }: GoogleMapViewProps) {
               ]}
               onPress={() => setSelectedShopId(shop.id)}
             >
+              {/* Marker Pin */}
               <View style={[styles.markerPin, isSelected && styles.markerPinSelected]}>
-                <Text style={styles.markerPinIcon}>✂️</Text>
+                <View style={[styles.markerInnerDot, isSelected && styles.markerInnerDotSelected]} />
               </View>
-              <View style={styles.markerLabelPill}>
-                <Text style={styles.markerLabelText} numberOfLines={1}>
+
+              {/* Marker Label */}
+              <View style={[styles.markerLabelPill, isSelected && styles.markerLabelPillSelected]}>
+                <Text
+                  style={[styles.markerLabelText, isSelected && styles.markerLabelTextSelected]}
+                  numberOfLines={1}
+                >
                   {shop.name}
                 </Text>
               </View>
@@ -93,60 +113,105 @@ export function GoogleMapView({ shops, onSelectShop }: GoogleMapViewProps) {
       {activeShop && (
         <View style={styles.shopDetailCard}>
           <View style={styles.cardHeader}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.shopName}>{activeShop.name}</Text>
-              <Text style={styles.shopAddress}>{activeShop.address}</Text>
+            <View style={styles.cardHeaderLeft}>
+              <Text style={styles.shopName} numberOfLines={1}>{activeShop.name}</Text>
+              <View style={styles.addressRow}>
+                <Ionicons name="location-outline" size={13} color={COLORS.dark.text.muted} />
+                <Text style={styles.shopAddress} numberOfLines={1}>
+                  {activeShop.address}
+                </Text>
+              </View>
             </View>
+
             <View style={styles.waitBadge}>
               <Text style={styles.waitBadgeLabel}>Est. Wait</Text>
               <Text style={styles.waitBadgeValue}>
                 {formatEstimatedWaitDisplay(activeShop.estimatedWaitMinutes)}
               </Text>
-              <Text style={styles.waitBadgeCount}>
-                {activeShop.queueLength} waiting
-              </Text>
+              <View style={styles.queueCountRow}>
+                <Ionicons name="people-outline" size={11} color={COLORS.dark.text.secondary} />
+                <Text style={styles.waitBadgeCount}>
+                  {activeShop.queueLength} in queue
+                </Text>
+              </View>
             </View>
           </View>
 
           <View style={styles.cardActions}>
             <TouchableOpacity
-              style={styles.openInMapsBtn}
-              onPress={() => handleOpenGoogleMaps(activeShop)}
+              style={styles.directionsBtn}
+              activeOpacity={0.8}
+              onPress={() => handleOpenExternalMaps(activeShop)}
             >
-              <Text style={styles.openInMapsText}>📍 Open in Google Maps</Text>
+              <Ionicons name="navigate-outline" size={15} color={COLORS.brand.gold} />
+              <Text style={styles.directionsBtnText}>Directions</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               style={styles.joinQueueBtn}
+              activeOpacity={0.8}
               onPress={() => onSelectShop(activeShop)}
             >
               <Text style={styles.joinQueueText}>View Details & Join</Text>
+              <Ionicons name="arrow-forward" size={15} color={COLORS.brand.espresso} />
             </TouchableOpacity>
           </View>
         </View>
       )}
 
-      {/* Shop Selector Thumbnails Carousel */}
+      {/* Shop Carousel */}
       <View style={styles.carouselSection}>
-        <Text style={styles.carouselTitle}>Pinpointed Approved Shops ({shops.length})</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carouselList}>
-          {shops.map((shop) => (
-            <TouchableOpacity
-              key={shop.id}
-              style={[
-                styles.carouselItem,
-                shop.id === selectedShopId && styles.carouselItemSelected
-              ]}
-              onPress={() => setSelectedShopId(shop.id)}
-            >
-              <Text style={styles.carouselItemName} numberOfLines={1}>
-                {shop.name}
-              </Text>
-              <Text style={styles.carouselItemWait}>
-                {formatEstimatedWaitDisplay(shop.estimatedWaitMinutes)}
-              </Text>
-            </TouchableOpacity>
-          ))}
+        <View style={styles.carouselHeaderRow}>
+          <Text style={styles.carouselTitle}>Nearby Barbershops</Text>
+          <Text style={styles.carouselCount}>{shops.length} available</Text>
+        </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.carouselList}
+        >
+          {shops.map((shop) => {
+            const isSelected = shop.id === selectedShopId;
+            return (
+              <TouchableOpacity
+                key={shop.id}
+                style={[
+                  styles.carouselItem,
+                  isSelected && styles.carouselItemSelected
+                ]}
+                activeOpacity={0.85}
+                onPress={() => {
+                  setSelectedShopId(shop.id);
+                }}
+              >
+                <View style={styles.carouselTopRow}>
+                  <Text
+                    style={[styles.carouselItemName, isSelected && styles.carouselItemNameSelected]}
+                    numberOfLines={1}
+                  >
+                    {shop.name}
+                  </Text>
+                  {isSelected && (
+                    <Ionicons name="checkmark-circle" size={14} color={COLORS.brand.gold} />
+                  )}
+                </View>
+                <View style={styles.carouselStatsRow}>
+                  <View style={styles.carouselStat}>
+                    <Ionicons name="time-outline" size={12} color={COLORS.brand.gold} />
+                    <Text style={styles.carouselItemWait}>
+                      {formatEstimatedWaitDisplay(shop.estimatedWaitMinutes)}
+                    </Text>
+                  </View>
+                  <View style={styles.carouselStat}>
+                    <Ionicons name="people-outline" size={12} color={COLORS.dark.text.muted} />
+                    <Text style={styles.carouselItemQueue}>
+                      {shop.queueLength} in line
+                    </Text>
+                  </View>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
         </ScrollView>
       </View>
     </View>
@@ -155,231 +220,320 @@ export function GoogleMapView({ shops, onSelectShop }: GoogleMapViewProps) {
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1
+    marginBottom: SPACING.lg
   },
   mapCanvas: {
-    height: 280,
-    backgroundColor: '#1E293B',
-    borderRadius: 16,
-    position: 'relative',
+    height: 240,
+    backgroundColor: COLORS.dark.bg.primary,
+    borderRadius: RADIUS.lg,
     overflow: 'hidden',
+    position: 'relative',
     borderWidth: 1,
-    borderColor: '#334155',
-    marginBottom: 16
+    borderColor: COLORS.dark.border.default
   },
   mapGridBackground: {
-    ...StyleSheet.absoluteFill,
-    opacity: 0.15
-  },
-  gridLineHorizontal1: {
     position: 'absolute',
-    top: '35%',
+    top: 0,
     left: 0,
     right: 0,
-    height: 12,
-    backgroundColor: '#F59E0B'
+    bottom: 0
   },
-  gridLineHorizontal2: {
+  avenueH1: {
     position: 'absolute',
-    top: '70%',
     left: 0,
     right: 0,
-    height: 8,
-    backgroundColor: '#94A3B8'
+    top: '32%',
+    height: 1.5,
+    backgroundColor: COLORS.dark.border.subtle
   },
-  gridLineVertical1: {
+  avenueH2: {
     position: 'absolute',
-    left: '40%',
+    left: 0,
+    right: 0,
+    top: '68%',
+    height: 1.5,
+    backgroundColor: COLORS.dark.border.subtle
+  },
+  streetV1: {
+    position: 'absolute',
     top: 0,
     bottom: 0,
-    width: 10,
-    backgroundColor: '#38BDF8'
+    left: '30%',
+    width: 1.5,
+    backgroundColor: COLORS.dark.border.subtle
   },
-  gridLineVertical2: {
+  streetV2: {
     position: 'absolute',
-    left: '75%',
     top: 0,
     bottom: 0,
-    width: 8,
-    backgroundColor: '#94A3B8'
+    left: '70%',
+    width: 1.5,
+    backgroundColor: COLORS.dark.border.subtle
   },
-  riverGraphic: {
+  streetDiagonal: {
     position: 'absolute',
-    top: '10%',
-    left: '-10%',
     width: '120%',
-    height: 40,
-    backgroundColor: 'rgba(56, 189, 248, 0.2)',
-    transform: [{ rotate: '-15deg' }]
+    height: 1,
+    backgroundColor: COLORS.dark.border.subtle,
+    transform: [{ rotate: '25deg' }],
+    top: '45%',
+    left: '-10%'
   },
-  mapAttribution: {
+  parkBlock: {
     position: 'absolute',
-    bottom: 8,
-    left: 12,
-    backgroundColor: 'rgba(15, 23, 42, 0.8)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6
+    width: 80,
+    height: 50,
+    backgroundColor: '#17221A',
+    borderRadius: RADIUS.sm,
+    top: '40%',
+    left: '38%',
+    opacity: 0.6
   },
-  mapAttributionText: {
-    color: '#94A3B8',
-    fontSize: 10,
-    fontWeight: '600'
+  mapHeaderBadge: {
+    position: 'absolute',
+    top: SPACING.md,
+    left: SPACING.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.dark.bg.secondary,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.xs,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    borderColor: COLORS.dark.border.strong,
+    zIndex: 10
+  },
+  mapHeaderBadgeText: {
+    fontSize: TYPOGRAPHY.micro.fontSize,
+    fontWeight: '600',
+    color: COLORS.brand.gold,
+    marginLeft: SPACING.xs,
+    letterSpacing: 0.4
   },
   markerWrapper: {
     position: 'absolute',
     alignItems: 'center',
-    transform: [{ translateX: -30 }, { translateY: -40 }]
+    transform: [{ translateX: -16 }, { translateY: -16 }],
+    zIndex: 5
   },
   markerWrapperSelected: {
-    zIndex: 10
+    zIndex: 20
   },
   markerPin: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#1E293B',
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: COLORS.dark.bg.secondary,
+    borderWidth: 2,
+    borderColor: COLORS.dark.border.strong,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: '#F59E0B'
+    ...SHADOWS.sm
   },
   markerPinSelected: {
-    backgroundColor: '#F59E0B',
-    borderColor: '#FFFFFF',
-    transform: [{ scale: 1.15 }]
+    borderColor: COLORS.brand.gold,
+    backgroundColor: COLORS.brand.espresso,
+    transform: [{ scale: 1.2 }],
+    ...SHADOWS.md
   },
-  markerPinIcon: {
-    fontSize: 16
+  markerInnerDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: COLORS.dark.text.muted
+  },
+  markerInnerDotSelected: {
+    backgroundColor: COLORS.brand.gold
   },
   markerLabelPill: {
-    backgroundColor: '#0F172A',
-    paddingHorizontal: 8,
+    backgroundColor: COLORS.dark.bg.secondary,
+    paddingHorizontal: SPACING.sm,
     paddingVertical: 2,
-    borderRadius: 6,
-    marginTop: 2,
+    borderRadius: RADIUS.sm,
+    marginTop: 3,
+    borderWidth: 1,
+    borderColor: COLORS.dark.border.subtle,
     maxWidth: 90
   },
+  markerLabelPillSelected: {
+    backgroundColor: COLORS.dark.bg.elevated,
+    borderColor: COLORS.brand.gold
+  },
   markerLabelText: {
-    color: '#F8FAFC',
     fontSize: 9,
-    fontWeight: '700'
+    fontWeight: '600',
+    color: COLORS.dark.text.secondary
+  },
+  markerLabelTextSelected: {
+    color: COLORS.brand.gold
   },
   shopDetailCard: {
-    backgroundColor: '#1E293B',
-    padding: 16,
-    borderRadius: 14,
+    backgroundColor: COLORS.dark.bg.secondary,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.lg,
+    marginTop: SPACING.md,
     borderWidth: 1,
-    borderColor: '#334155',
-    marginBottom: 16
+    borderColor: COLORS.dark.border.default,
+    ...SHADOWS.md
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 12
+    alignItems: 'flex-start'
+  },
+  cardHeaderLeft: {
+    flex: 1,
+    marginRight: SPACING.md
   },
   shopName: {
-    fontSize: 17,
+    fontSize: TYPOGRAPHY.heading.fontSize,
     fontWeight: '700',
-    color: '#F8FAFC'
+    color: COLORS.dark.text.primary,
+    marginBottom: SPACING.xs
+  },
+  addressRow: {
+    flexDirection: 'row',
+    alignItems: 'center'
   },
   shopAddress: {
-    fontSize: 13,
-    color: '#94A3B8',
-    marginTop: 2
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    color: COLORS.dark.text.muted,
+    marginLeft: 3,
+    flex: 1
   },
   waitBadge: {
-    backgroundColor: '#0F172A',
-    padding: 8,
-    borderRadius: 10,
-    alignItems: 'center',
+    backgroundColor: COLORS.dark.bg.tertiary,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    alignItems: 'flex-end',
     borderWidth: 1,
-    borderColor: '#F59E0B',
-    minWidth: 100
+    borderColor: COLORS.dark.border.subtle
   },
   waitBadgeLabel: {
-    fontSize: 9,
-    color: '#94A3B8',
-    fontWeight: '700',
-    textTransform: 'uppercase'
+    fontSize: TYPOGRAPHY.micro.fontSize,
+    color: COLORS.dark.text.muted,
+    textTransform: 'uppercase',
+    fontWeight: '600'
   },
   waitBadgeValue: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#F59E0B',
-    marginTop: 2
+    fontSize: TYPOGRAPHY.subheading.fontSize,
+    fontWeight: '700',
+    color: COLORS.brand.gold,
+    marginVertical: 1
+  },
+  queueCountRow: {
+    flexDirection: 'row',
+    alignItems: 'center'
   },
   waitBadgeCount: {
-    fontSize: 10,
-    color: '#94A3B8'
+    fontSize: TYPOGRAPHY.micro.fontSize,
+    color: COLORS.dark.text.secondary,
+    marginLeft: 3
   },
   cardActions: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 4
+    marginTop: SPACING.lg,
+    gap: SPACING.sm
   },
-  openInMapsBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 8,
-    backgroundColor: '#0F172A',
+  directionsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: '#38BDF8',
-    alignItems: 'center'
+    borderColor: COLORS.brand.gold,
+    backgroundColor: 'transparent'
   },
-  openInMapsText: {
-    color: '#38BDF8',
-    fontSize: 13,
-    fontWeight: '600'
+  directionsBtnText: {
+    fontSize: TYPOGRAPHY.body.fontSize,
+    fontWeight: '600',
+    color: COLORS.brand.gold,
+    marginLeft: SPACING.xs
   },
   joinQueueBtn: {
     flex: 1,
-    paddingVertical: 10,
-    borderRadius: 8,
-    backgroundColor: '#F59E0B',
-    alignItems: 'center'
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.brand.gold,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.md
   },
   joinQueueText: {
-    color: '#0F172A',
-    fontSize: 13,
-    fontWeight: '700'
+    fontSize: TYPOGRAPHY.body.fontSize,
+    fontWeight: '700',
+    color: COLORS.brand.espresso,
+    marginRight: SPACING.xs
   },
   carouselSection: {
-    marginTop: 4
+    marginTop: SPACING.lg
+  },
+  carouselHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.sm
   },
   carouselTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#94A3B8',
-    marginBottom: 8
+    fontSize: TYPOGRAPHY.subheading.fontSize,
+    fontWeight: '600',
+    color: COLORS.dark.text.primary
+  },
+  carouselCount: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    color: COLORS.dark.text.muted
   },
   carouselList: {
-    gap: 8,
-    paddingBottom: 8
+    gap: SPACING.sm,
+    paddingVertical: SPACING.xs
   },
   carouselItem: {
-    backgroundColor: '#1E293B',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
+    backgroundColor: COLORS.dark.bg.secondary,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
     borderWidth: 1,
-    borderColor: '#334155',
-    minWidth: 120
+    borderColor: COLORS.dark.border.default,
+    width: 155
   },
   carouselItemSelected: {
-    borderColor: '#F59E0B',
-    backgroundColor: 'rgba(245, 158, 11, 0.1)'
+    borderColor: COLORS.brand.gold,
+    backgroundColor: COLORS.dark.bg.tertiary
+  },
+  carouselTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.xs
   },
   carouselItemName: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#F8FAFC'
+    fontSize: TYPOGRAPHY.body.fontSize,
+    fontWeight: '600',
+    color: COLORS.dark.text.primary,
+    flex: 1,
+    marginRight: 4
+  },
+  carouselItemNameSelected: {
+    color: COLORS.brand.gold
+  },
+  carouselStatsRow: {
+    gap: 3
+  },
+  carouselStat: {
+    flexDirection: 'row',
+    alignItems: 'center'
   },
   carouselItemWait: {
-    fontSize: 11,
-    color: '#F59E0B',
+    fontSize: TYPOGRAPHY.micro.fontSize,
+    color: COLORS.brand.gold,
     fontWeight: '600',
-    marginTop: 2
+    marginLeft: 4
+  },
+  carouselItemQueue: {
+    fontSize: TYPOGRAPHY.micro.fontSize,
+    color: COLORS.dark.text.muted,
+    marginLeft: 4
   }
 });

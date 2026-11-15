@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   StyleSheet,
   Text,
@@ -8,26 +8,28 @@ import {
   RefreshControl,
   TouchableOpacity
 } from 'react-native';
-import { QueueEntryWithDetails, getSupabaseClient } from '@quickcut/shared';
+import { Ionicons } from '@expo/vector-icons';
+import {
+  QueueEntryWithDetails,
+  getSupabaseClient,
+  COLORS,
+  TYPOGRAPHY,
+  SPACING,
+  RADIUS,
+  SHADOWS
+} from '@quickcut/shared';
 
 interface HistoryScreenProps {
   customerId: string;
+  onBrowseShops?: () => void;
 }
 
-function getStatusBadgeStyle(status: string) {
-  switch (status) {
-    case 'completed':
-      return styles.status_completed;
-    case 'cancelled':
-      return styles.status_cancelled;
-    case 'no_show':
-      return styles.status_no_show;
-    default:
-      return styles.status_default;
-  }
+interface GroupedHistory {
+  monthYear: string;
+  entries: QueueEntryWithDetails[];
 }
 
-export function HistoryScreen({ customerId }: HistoryScreenProps) {
+export function HistoryScreen({ customerId, onBrowseShops }: HistoryScreenProps) {
   const [history, setHistory] = useState<QueueEntryWithDetails[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -71,11 +73,68 @@ export function HistoryScreen({ customerId }: HistoryScreenProps) {
     fetchHistory();
   };
 
+  // Group visits chronologically by month & year
+  const groupedHistory = useMemo(() => {
+    const groups: { [key: string]: QueueEntryWithDetails[] } = {};
+    const groupOrder: string[] = [];
+
+    history.forEach((entry) => {
+      const date = new Date(entry.created_at);
+      const monthYear = date.toLocaleDateString('en-US', {
+        month: 'long',
+        year: 'numeric'
+      });
+
+      if (!groups[monthYear]) {
+        groups[monthYear] = [];
+        groupOrder.push(monthYear);
+      }
+      groups[monthYear].push(entry);
+    });
+
+    return groupOrder.map((monthYear) => ({
+      monthYear,
+      entries: groups[monthYear]
+    }));
+  }, [history]);
+
+  const renderStatusBadge = (status: string) => {
+    switch (status) {
+      case 'completed':
+        return (
+          <View style={[styles.statusBadge, styles.statusCompleted]}>
+            <Ionicons name="checkmark-done" size={12} color="#22C55E" />
+            <Text style={styles.statusCompletedText}>Completed</Text>
+          </View>
+        );
+      case 'cancelled':
+        return (
+          <View style={[styles.statusBadge, styles.statusCancelled]}>
+            <Ionicons name="close-circle-outline" size={12} color={COLORS.dark.text.muted} />
+            <Text style={styles.statusCancelledText}>Cancelled</Text>
+          </View>
+        );
+      case 'no_show':
+        return (
+          <View style={[styles.statusBadge, styles.statusNoShow]}>
+            <Ionicons name="alert-circle-outline" size={12} color="#FACC15" />
+            <Text style={styles.statusNoShowText}>No Show</Text>
+          </View>
+        );
+      default:
+        return (
+          <View style={styles.statusBadge}>
+            <Text style={styles.statusDefaultText}>{status}</Text>
+          </View>
+        );
+    }
+  };
+
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#F59E0B" />
-        <Text style={styles.loadingText}>Loading queue history...</Text>
+        <ActivityIndicator size="large" color={COLORS.brand.gold} />
+        <Text style={styles.loadingText}>Loading your visit history...</Text>
       </View>
     );
   }
@@ -83,43 +142,102 @@ export function HistoryScreen({ customerId }: HistoryScreenProps) {
   return (
     <ScrollView
       contentContainerStyle={styles.container}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#F59E0B" />}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          tintColor={COLORS.brand.gold}
+        />
+      }
     >
-      <Text style={styles.screenTitle}>Queue History</Text>
-      <Text style={styles.screenSubtitle}>Your past barber shop visits and queue tickets</Text>
+      <View style={styles.headerArea}>
+        <Text style={styles.screenTitle}>Visit History</Text>
+        <Text style={styles.screenSubtitle}>
+          Past haircuts, styling sessions, and queue receipts
+        </Text>
+      </View>
 
       {history.length === 0 ? (
         <View style={styles.emptyState}>
-          <Text style={styles.emptyTitle}>No Past Visits</Text>
-          <Text style={styles.emptyText}>Completed or cancelled queue tickets will show up here.</Text>
+          <View style={styles.emptyIconCircle}>
+            <Ionicons name="receipt-outline" size={40} color={COLORS.brand.gold} />
+          </View>
+          <Text style={styles.emptyTitle}>No Past Visits Yet</Text>
+          <Text style={styles.emptyText}>
+            Your completed barbershop visits and queue tickets will be cataloged here once you complete a cut.
+          </Text>
+          {onBrowseShops && (
+            <TouchableOpacity
+              style={styles.browseBtn}
+              onPress={onBrowseShops}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.browseBtnText}>Browse Barbershops</Text>
+              <Ionicons name="arrow-forward" size={15} color={COLORS.brand.espresso} />
+            </TouchableOpacity>
+          )}
         </View>
       ) : (
-        history.map((entry) => (
-          <View key={entry.id} style={styles.historyCard}>
-            <View style={styles.cardHeader}>
-              <View>
-                <Text style={styles.shopName}>{entry.shop?.name || 'Barbershop'}</Text>
-                <Text style={styles.ticketNum}>Ticket #{entry.queue_number}</Text>
-              </View>
-              <View style={[styles.statusBadge, getStatusBadgeStyle(entry.status)]}>
-                <Text style={styles.statusBadgeText}>{entry.status.replace('_', ' ').toUpperCase()}</Text>
-              </View>
+        groupedHistory.map((group) => (
+          <View key={group.monthYear} style={styles.groupSection}>
+            <View style={styles.sectionHeaderRow}>
+              <Ionicons name="calendar-outline" size={14} color={COLORS.brand.gold} />
+              <Text style={styles.sectionHeaderText}>{group.monthYear}</Text>
             </View>
 
-            <View style={styles.serviceRow}>
-              <Text style={styles.serviceText}>{entry.service?.name}</Text>
-              <Text style={styles.priceText}>₹{entry.service?.price}</Text>
-            </View>
+            {group.entries.map((entry) => {
+              const entryDate = new Date(entry.created_at);
+              const formattedDate = entryDate.toLocaleDateString('en-US', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric'
+              });
+              const formattedTime = entryDate.toLocaleTimeString([], {
+                hour: '2-digit',
+                minute: '2-digit'
+              });
 
-            <View style={styles.cardFooter}>
-              <Text style={styles.dateText}>
-                {new Date(entry.created_at).toLocaleDateString()} •{' '}
-                {new Date(entry.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-              </Text>
-              {entry.checked_in_at && (
-                <Text style={styles.checkedInTag}>✓ QR Checked In</Text>
-              )}
-            </View>
+              return (
+                <View key={entry.id} style={styles.historyCard}>
+                  {/* Top Row: Shop Name & Status Badge */}
+                  <View style={styles.cardHeader}>
+                    <View style={styles.shopInfo}>
+                      <Text style={styles.shopName}>
+                        {entry.shop?.name || 'QuickCut Barbershop'}
+                      </Text>
+                      <Text style={styles.ticketNum}>Ticket #{entry.queue_number}</Text>
+                    </View>
+                    {renderStatusBadge(entry.status)}
+                  </View>
+
+                  {/* Middle Row: Service & Price */}
+                  <View style={styles.serviceRow}>
+                    <View style={styles.serviceLeft}>
+                      <Ionicons name="cut-outline" size={14} color={COLORS.brand.gold} />
+                      <Text style={styles.serviceText}>
+                        {entry.service?.name || 'Standard Cut'}
+                      </Text>
+                    </View>
+                    {entry.service?.price != null && (
+                      <Text style={styles.priceText}>₹{entry.service.price}</Text>
+                    )}
+                  </View>
+
+                  {/* Bottom Row: Timestamp and QR check indicator */}
+                  <View style={styles.cardFooter}>
+                    <Text style={styles.dateText}>
+                      {formattedDate} • {formattedTime}
+                    </Text>
+                    {entry.checked_in_at && (
+                      <View style={styles.checkedInTag}>
+                        <Ionicons name="checkmark-circle" size={12} color="#22C55E" />
+                        <Text style={styles.checkedInText}>QR Verified</Text>
+                      </View>
+                    )}
+                  </View>
+                </View>
+              );
+            })}
           </View>
         ))
       )}
@@ -129,127 +247,214 @@ export function HistoryScreen({ customerId }: HistoryScreenProps) {
 
 const styles = StyleSheet.create({
   container: {
-    padding: 16,
-    paddingBottom: 40
+    padding: SPACING.lg,
+    paddingBottom: SPACING['4xl'],
+    backgroundColor: COLORS.dark.bg.primary
+  },
+  headerArea: {
+    marginBottom: SPACING.xl
+  },
+  screenTitle: {
+    fontSize: TYPOGRAPHY.title.fontSize,
+    fontWeight: '800',
+    color: COLORS.dark.text.primary,
+    letterSpacing: 0.3
+  },
+  screenSubtitle: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    color: COLORS.dark.text.muted,
+    marginTop: 4
   },
   centerContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 20
+    padding: SPACING.xl,
+    backgroundColor: COLORS.dark.bg.primary
   },
   loadingText: {
-    color: '#94A3B8',
-    marginTop: 12,
-    fontSize: 14
+    color: COLORS.dark.text.secondary,
+    marginTop: SPACING.md,
+    fontSize: TYPOGRAPHY.body.fontSize
   },
-  screenTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#F8FAFC'
+  groupSection: {
+    marginBottom: SPACING.xl
   },
-  screenSubtitle: {
-    fontSize: 13,
-    color: '#94A3B8',
-    marginTop: 2,
-    marginBottom: 16
-  },
-  emptyState: {
-    backgroundColor: '#1E293B',
-    borderRadius: 16,
-    padding: 32,
+  sectionHeaderRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 20
+    gap: SPACING.xs,
+    marginBottom: SPACING.sm,
+    paddingHorizontal: SPACING.xs
   },
-  emptyTitle: {
-    fontSize: 16,
+  sectionHeaderText: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
     fontWeight: '700',
-    color: '#F8FAFC'
-  },
-  emptyText: {
-    fontSize: 13,
-    color: '#94A3B8',
-    marginTop: 4,
-    textAlign: 'center'
+    color: COLORS.brand.gold,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8
   },
   historyCard: {
-    backgroundColor: '#1E293B',
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 12,
+    backgroundColor: COLORS.dark.bg.secondary,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.lg,
     borderWidth: 1,
-    borderColor: '#334155'
+    borderColor: COLORS.dark.border.default,
+    marginBottom: SPACING.sm,
+    ...SHADOWS.sm
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 10
+    marginBottom: SPACING.md
+  },
+  shopInfo: {
+    flex: 1,
+    marginRight: SPACING.md
   },
   shopName: {
-    fontSize: 16,
+    fontSize: TYPOGRAPHY.subheading.fontSize,
     fontWeight: '700',
-    color: '#F8FAFC'
+    color: COLORS.dark.text.primary,
+    marginBottom: 2
   },
   ticketNum: {
-    fontSize: 12,
-    color: '#F59E0B',
-    fontWeight: '700',
-    marginTop: 2
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    color: COLORS.dark.text.muted,
+    fontWeight: '500'
   },
   statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 3,
+    borderRadius: RADIUS.sm,
+    gap: 4
   },
-  status_completed: {
-    backgroundColor: 'rgba(16, 185, 129, 0.2)'
+  statusCompleted: {
+    backgroundColor: '#12261B',
+    borderWidth: 1,
+    borderColor: '#22C55E'
   },
-  status_cancelled: {
-    backgroundColor: 'rgba(239, 68, 68, 0.2)'
+  statusCompletedText: {
+    fontSize: TYPOGRAPHY.micro.fontSize,
+    fontWeight: '600',
+    color: '#22C55E'
   },
-  status_no_show: {
-    backgroundColor: 'rgba(245, 158, 11, 0.2)'
+  statusCancelled: {
+    backgroundColor: COLORS.dark.bg.tertiary,
+    borderWidth: 1,
+    borderColor: COLORS.dark.border.subtle
   },
-  status_default: {
-    backgroundColor: '#334155'
+  statusCancelledText: {
+    fontSize: TYPOGRAPHY.micro.fontSize,
+    fontWeight: '600',
+    color: COLORS.dark.text.muted
   },
-  statusBadgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#FFFFFF'
+  statusNoShow: {
+    backgroundColor: '#2D1F0E',
+    borderWidth: 1,
+    borderColor: '#FACC15'
+  },
+  statusNoShowText: {
+    fontSize: TYPOGRAPHY.micro.fontSize,
+    fontWeight: '600',
+    color: '#FACC15'
+  },
+  statusDefaultText: {
+    fontSize: TYPOGRAPHY.micro.fontSize,
+    fontWeight: '600',
+    color: COLORS.dark.text.secondary
   },
   serviceRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginVertical: 4
+    paddingVertical: SPACING.xs,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.dark.border.subtle,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.dark.border.subtle,
+    marginVertical: SPACING.xs
+  },
+  serviceLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs
   },
   serviceText: {
-    fontSize: 14,
-    color: '#CBD5E1'
+    fontSize: TYPOGRAPHY.body.fontSize,
+    color: COLORS.dark.text.secondary
   },
   priceText: {
-    fontSize: 14,
+    fontSize: TYPOGRAPHY.body.fontSize,
     fontWeight: '700',
-    color: '#FFFFFF'
+    color: COLORS.brand.gold
   },
   cardFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 10,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#334155'
+    marginTop: SPACING.xs
   },
   dateText: {
-    fontSize: 12,
-    color: '#64748B'
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    color: COLORS.dark.text.muted
   },
   checkedInTag: {
-    fontSize: 11,
-    color: '#10B981',
-    fontWeight: '600'
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3
+  },
+  checkedInText: {
+    fontSize: TYPOGRAPHY.micro.fontSize,
+    color: '#22C55E',
+    fontWeight: '500'
+  },
+  emptyState: {
+    alignItems: 'center',
+    paddingVertical: SPACING['3xl'],
+    paddingHorizontal: SPACING.xl
+  },
+  emptyIconCircle: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: COLORS.brand.espresso,
+    borderWidth: 1.5,
+    borderColor: COLORS.brand.gold,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: SPACING.lg,
+    ...SHADOWS.md
+  },
+  emptyTitle: {
+    fontSize: TYPOGRAPHY.heading.fontSize,
+    fontWeight: '700',
+    color: COLORS.dark.text.primary,
+    marginBottom: SPACING.xs
+  },
+  emptyText: {
+    fontSize: TYPOGRAPHY.body.fontSize,
+    color: COLORS.dark.text.secondary,
+    textAlign: 'center',
+    lineHeight: 22,
+    marginBottom: SPACING.xl
+  },
+  browseBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.brand.gold,
+    paddingHorizontal: SPACING.xl,
+    paddingVertical: SPACING.md,
+    borderRadius: RADIUS.md,
+    gap: SPACING.xs,
+    ...SHADOWS.sm
+  },
+  browseBtnText: {
+    fontSize: TYPOGRAPHY.body.fontSize,
+    fontWeight: '700',
+    color: COLORS.brand.espresso
   }
 });

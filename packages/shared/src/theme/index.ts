@@ -1,0 +1,263 @@
+/**
+ * QuickCut Barber Shop Design System
+ * 
+ * Aesthetic: Premium Barbershop — warm, masculine, sophisticated.
+ * Materials & Palette: Matte obsidian black, warm aged gold, rich dark espresso, clean vintage cream.
+ */
+
+export interface ThemeColorBg {
+  primary: string;
+  secondary: string;
+  tertiary: string;
+  elevated: string;
+}
+
+export interface ThemeColorText {
+  primary: string;
+  secondary: string;
+  muted: string;
+  inverse: string;
+}
+
+export interface ThemeColorBrand {
+  gold: string;
+  espresso: string;
+  cream: string;
+}
+
+export interface StatusVariant {
+  default: string;
+  bg: string;
+  text: string;
+}
+
+export interface ThemeColorStatus {
+  success: StatusVariant;
+  warning: StatusVariant;
+  error: StatusVariant;
+  info: StatusVariant;
+}
+
+export interface ThemeColorBorder {
+  default: string;
+  subtle: string;
+  strong: string;
+}
+
+export interface ThemeColors {
+  bg: ThemeColorBg;
+  text: ThemeColorText;
+  brand: ThemeColorBrand;
+  status: ThemeColorStatus;
+  border: ThemeColorBorder;
+}
+
+export const COLORS = {
+  light: {
+    bg: {
+      primary: '#FAF7F2',     // Warm linen / off-white cream
+      secondary: '#F3ECE2',   // Warm parchment surface
+      tertiary: '#EAE0D3',    // Warm muted container surface
+      elevated: '#FFFFFF'     // Clean elevated card surface
+    },
+    text: {
+      primary: '#1C1713',     // Rich deep espresso-black
+      secondary: '#55483D',   // Roasted cocoa
+      muted: '#8C7D70',       // Warm taupe gray
+      inverse: '#FAF7F2'      // Clean cream for dark surfaces
+    },
+    brand: {
+      gold: '#C8A96E',        // Warm refined gold / brass
+      espresso: '#3C2415',    // Rich dark roasted espresso
+      cream: '#F5F0E8'        // Clean warm vintage cream
+    },
+    status: {
+      success: {
+        default: '#2E7D32',
+        bg: '#E8F5E9',
+        text: '#1B5E20'
+      },
+      warning: {
+        default: '#B45309',
+        bg: '#FEF3C7',
+        text: '#92400E'
+      },
+      error: {
+        default: '#B91C1C',
+        bg: '#FEE2E2',
+        text: '#991B1B'
+      },
+      info: {
+        default: '#8C6D38',
+        bg: '#FDF8F0',
+        text: '#5B441D'
+      }
+    },
+    border: {
+      default: '#E2D6C5',     // Warm sand line
+      subtle: '#EFE7DC',      // Soft divider
+      strong: '#C5B49E'       // Distinct outline
+    }
+  },
+  dark: {
+    bg: {
+      primary: '#121110',     // Matte obsidian black
+      secondary: '#1C1917',   // Rich warm charcoal-espresso
+      tertiary: '#292524',    // Container surface
+      elevated: '#352F2B'     // Elevated card / modal surface
+    },
+    text: {
+      primary: '#F5F0E8',     // Warm barbershop cream
+      secondary: '#C7BFB5',   // Muted warm parchment
+      muted: '#8E8478',       // Warm stone / taupe
+      inverse: '#121110'      // Matte obsidian for badges
+    },
+    brand: {
+      gold: '#C8A96E',        // Warm refined gold / brass
+      espresso: '#3C2415',    // Rich dark roasted espresso
+      cream: '#F5F0E8'        // Clean warm vintage cream
+    },
+    status: {
+      success: {
+        default: '#34D399',
+        bg: '#12261B',
+        text: '#6EE7B7'
+      },
+      warning: {
+        default: '#F59E0B',
+        bg: '#2C1D07',
+        text: '#FCD34D'
+      },
+      error: {
+        default: '#EF4444',
+        bg: '#2D1212',
+        text: '#FCA5A5'
+      },
+      info: {
+        default: '#C8A96E',
+        bg: '#261F12',
+        text: '#E6D3A7'
+      }
+    },
+    border: {
+      default: '#38322B',     // Warm dark border
+      subtle: '#26221D',      // Very soft separator
+      strong: '#544A3F'       // Pronounced outline
+    }
+  },
+  // Shared brand reference
+  brand: {
+    gold: '#C8A96E',
+    espresso: '#3C2415',
+    cream: '#F5F0E8'
+  }
+} as const;
+
+export const TYPOGRAPHY = {
+  display: { fontSize: 32, fontWeight: '800' as const, lineHeight: 40 },
+  title: { fontSize: 24, fontWeight: '700' as const, lineHeight: 32 },
+  heading: { fontSize: 20, fontWeight: '600' as const, lineHeight: 28 },
+  subheading: { fontSize: 17, fontWeight: '600' as const, lineHeight: 24 },
+  body: { fontSize: 15, fontWeight: '400' as const, lineHeight: 22 },
+  caption: { fontSize: 13, fontWeight: '400' as const, lineHeight: 18 },
+  micro: { fontSize: 11, fontWeight: '500' as const, lineHeight: 16 }
+} as const;
+
+export const SPACING = {
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 20,
+  '2xl': 24,
+  '3xl': 32,
+  '4xl': 40,
+  '5xl': 48,
+  '6xl': 64
+} as const;
+
+export const RADIUS = {
+  sm: 6,
+  md: 10,
+  lg: 14,
+  xl: 20,
+  full: 9999
+} as const;
+
+export const SHADOWS = {
+  sm: {
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.12,
+    shadowRadius: 3,
+    elevation: 2
+  },
+  md: {
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.18,
+    shadowRadius: 6,
+    elevation: 4
+  },
+  lg: {
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.26,
+    shadowRadius: 12,
+    elevation: 8
+  }
+} as const;
+
+export const ANIMATION = {
+  fast: 150,
+  normal: 250,
+  slow: 400,
+  durations: {
+    fast: 150,
+    normal: 250,
+    slow: 400
+  }
+} as const;
+
+export type ColorScheme = 'light' | 'dark';
+export type SemanticColors = ThemeColors;
+export type TypographyScale = typeof TYPOGRAPHY;
+export type SpacingScale = typeof SPACING;
+export type RadiusScale = typeof RADIUS;
+export type ShadowTokens = typeof SHADOWS;
+export type AnimationTokens = typeof ANIMATION;
+
+export interface QuickCutTheme {
+  colors: ThemeColors;
+  typography: TypographyScale;
+  spacing: SpacingScale;
+  radius: RadiusScale;
+  shadows: ShadowTokens;
+  animation: AnimationTokens;
+  isDark: boolean;
+}
+
+/**
+ * Returns complete theme tokens tailored for either dark (default) or light mode.
+ */
+export function getTheme(mode: ColorScheme = 'dark'): QuickCutTheme {
+  return {
+    colors: COLORS[mode],
+    typography: TYPOGRAPHY,
+    spacing: SPACING,
+    radius: RADIUS,
+    shadows: SHADOWS,
+    animation: ANIMATION,
+    isDark: mode === 'dark'
+  };
+}
+
+export const THEME = {
+  colors: COLORS,
+  typography: TYPOGRAPHY,
+  spacing: SPACING,
+  radius: RADIUS,
+  shadows: SHADOWS,
+  animation: ANIMATION,
+  getTheme
+} as const;

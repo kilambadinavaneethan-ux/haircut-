@@ -6,14 +6,21 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
-  Alert
+  Alert,
+  RefreshControl
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import {
   QueueEntryWithDetails,
   formatEstimatedWaitDisplay,
   getSupabaseClient,
   generateQueueQRPayload,
-  calculateEstimatedWaitTime
+  calculateEstimatedWaitTime,
+  COLORS,
+  TYPOGRAPHY,
+  SPACING,
+  RADIUS,
+  SHADOWS
 } from '@quickcut/shared';
 import { notifyTwoAhead } from '../services/notifications';
 import { QRCodeDisplay } from '../components/QRCodeDisplay';
@@ -33,7 +40,7 @@ export function LiveQueueScreen({
 }: LiveQueueScreenProps) {
   const [peopleAhead, setPeopleAhead] = useState(0);
   const [estimatedMinutes, setEstimatedMinutes] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [cancelling, setCancelling] = useState(false);
 
   // Prevent multiple duplicate push notifications for the same ticket
@@ -102,7 +109,6 @@ export function LiveQueueScreen({
       setPeopleAhead(calc.peopleAhead);
       setEstimatedMinutes(calc.estimatedMinutes);
 
-      // Trigger Push Notification when exactly 2 customers are ahead
       if (calc.peopleAhead === 2 && !notifiedTwoAheadRef.current) {
         notifiedTwoAheadRef.current = true;
         await notifyTwoAhead(
@@ -138,7 +144,6 @@ export function LiveQueueScreen({
       )
       .subscribe();
 
-    // Polling fallback to keep queue position fresh if RLS isolates other customers' row events
     const pollInterval = setInterval(() => {
       calculateLiveQueueStatus();
     }, 15000);
@@ -149,12 +154,18 @@ export function LiveQueueScreen({
     };
   }, [activeEntry?.id, activeEntry?.shop_id]);
 
+  const handlePullRefresh = async () => {
+    setRefreshing(true);
+    await Promise.all([calculateLiveQueueStatus(), onRefresh()]);
+    setRefreshing(false);
+  };
+
   // Cancel queue entry
   const handleCancelQueue = () => {
     if (!activeEntry) return;
 
     Alert.alert(
-      'Cancel Queue Spot',
+      'Leave Queue',
       'Are you sure you want to surrender your spot in line?',
       [
         { text: 'Keep Spot', style: 'cancel' },
@@ -169,10 +180,9 @@ export function LiveQueueScreen({
                 .eq('id', activeEntry.id);
 
               if (error) throw error;
-              Alert.alert('Left Queue', 'Your queue ticket has been cancelled.');
               await onRefresh();
             } catch (err: unknown) {
-              const message = err instanceof Error ? err.message : 'Could not cancel ticket';
+              const message = err instanceof Error ? err.message : 'Could not leave queue';
               Alert.alert('Error', message);
             } finally {
               setCancelling(false);
@@ -187,416 +197,472 @@ export function LiveQueueScreen({
     return (
       <View style={styles.emptyContainer}>
         <View style={styles.emptyIconCircle}>
-          <Text style={styles.emptyIcon}>🎫</Text>
+          <Ionicons name="ticket-outline" size={44} color={COLORS.brand.gold} />
         </View>
         <Text style={styles.emptyTitle}>No Active Queue Ticket</Text>
         <Text style={styles.emptySubtitle}>
-          You are not currently in any shop queue. Browse nearby barber shops to take your ticket!
+          You are not currently in any barbershop queue. Select a shop nearby to take your ticket and skip the waiting room.
         </Text>
-        <TouchableOpacity style={styles.exploreBtn} onPress={onNavigateToShops}>
-          <Text style={styles.exploreBtnText}>Find Barber Shops</Text>
+        <TouchableOpacity
+          style={styles.exploreBtn}
+          onPress={onNavigateToShops}
+          activeOpacity={0.85}
+        >
+          <Text style={styles.exploreBtnText}>Find Barbershops</Text>
+          <Ionicons name="arrow-forward" size={16} color={COLORS.brand.espresso} />
         </TouchableOpacity>
       </View>
     );
   }
 
   const isCheckedIn = !!activeEntry.checked_in_at;
-  const qrPayload = generateQueueQRPayload(activeEntry.id, activeEntry.shop_id, activeEntry.qr_code_token);
+  const qrPayload = generateQueueQRPayload(
+    activeEntry.id,
+    activeEntry.shop_id,
+    activeEntry.qr_code_token
+  );
+
+  // Position calculation for progress bar (clamped 0 to 100%)
+  const waitPercentage = Math.max(10, Math.min(100, (1 - peopleAhead / Math.max(peopleAhead + 1, 5)) * 100));
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      {/* Realtime Status Banner */}
+    <ScrollView
+      contentContainerStyle={styles.container}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={handlePullRefresh}
+          tintColor={COLORS.brand.gold}
+        />
+      }
+    >
+      {/* Top Status Header */}
       <View
         style={[
-          styles.statusBanner,
-          activeEntry.status === 'in_service' ? styles.statusInService : styles.statusWaiting
+          styles.statusPill,
+          activeEntry.status === 'in_service'
+            ? styles.statusPillInService
+            : isCheckedIn
+            ? styles.statusPillCheckedIn
+            : styles.statusPillWaiting
         ]}
       >
-        <Text style={styles.statusBannerText}>
+        <Ionicons
+          name={
+            activeEntry.status === 'in_service'
+              ? 'cut-outline'
+              : isCheckedIn
+              ? 'checkmark-circle'
+              : 'time-outline'
+          }
+          size={16}
+          color={
+            activeEntry.status === 'in_service'
+              ? COLORS.brand.gold
+              : isCheckedIn
+              ? '#22C55E'
+              : COLORS.brand.gold
+          }
+          style={styles.statusPillIcon}
+        />
+        <Text style={styles.statusPillText}>
           {activeEntry.status === 'in_service'
-            ? 'CURRENTLY IN CHAIR'
+            ? 'Currently In Chair'
             : isCheckedIn
-            ? 'ARRIVED & CHECKED IN'
-            : 'WAITING IN QUEUE'}
+            ? 'Checked In • Ready for Cut'
+            : 'Waiting in Queue'}
         </Text>
       </View>
 
       {/* Main Ticket Card */}
       <View style={styles.ticketCard}>
-        <Text style={styles.ticketLabel}>YOUR QUEUE NUMBER</Text>
-        <Text style={styles.ticketNumber}>#{activeEntry.queue_number}</Text>
-        <Text style={styles.shopTitle}>{activeEntry.shop?.name}</Text>
-        <Text style={styles.serviceSubtitle}>
-          {activeEntry.service?.name} • ₹{activeEntry.service?.price}
-        </Text>
-
-        {/* Live Estimated Wait Badge (Marked as an estimate) */}
-        <View style={styles.estimateCard}>
-          <Text style={styles.estimateTitle}>ESTIMATED WAIT TIME</Text>
-          <Text style={styles.estimateMinutes}>
-            {formatEstimatedWaitDisplay(estimatedMinutes)}
-          </Text>
-          <Text style={styles.peopleAheadText}>
-            {peopleAhead} {peopleAhead === 1 ? 'customer' : 'customers'} currently ahead of you
-          </Text>
-          <View style={styles.disclaimerContainer}>
-            <Text style={styles.disclaimerText}>
-              * Real-time estimate dynamically calculated from remaining service durations. Actual time may vary.
-            </Text>
+        {/* Ticket Header */}
+        <View style={styles.ticketHeader}>
+          <Text style={styles.ticketHeaderLabel}>TICKET NUMBER</Text>
+          <View style={styles.ticketNumberBadge}>
+            <Text style={styles.ticketNumberText}>#{activeEntry.queue_number}</Text>
           </View>
         </View>
 
-        {/* Arrival Check-In Pass / Verified Status Card */}
-        <View style={styles.checkInCard}>
-          {isCheckedIn ? (
-            <View style={styles.verifiedContainer}>
-              <View style={styles.verifiedHeaderRow}>
-                <View style={styles.verifiedIconCircle}>
-                  <Text style={styles.verifiedIconText}>✓</Text>
-                </View>
-                <View style={{ flex: 1, marginLeft: 12 }}>
-                  <Text style={styles.verifiedTitle}>Arrival Verified by Shop</Text>
-                  <Text style={styles.verifiedSubtitle}>
-                    Verified on arrival by {activeEntry.shop?.name} staff.
-                  </Text>
-                </View>
-                <View style={styles.badgeVerified}>
-                  <Text style={styles.textVerified}>CHECKED IN</Text>
-                </View>
-              </View>
-              <Text style={styles.verifiedSeatNote}>
-                You are confirmed present in the shop. Please have a seat; the barber will call your ticket soon.
-              </Text>
-            </View>
-          ) : (
-            <View style={styles.qrPassContainer}>
-              <View style={styles.qrPassHeader}>
-                <Text style={styles.qrPassTitle}>In-Shop Arrival Pass</Text>
-                <View style={styles.badgePending}>
-                  <Text style={styles.textPending}>NOT CHECKED IN</Text>
-                </View>
-              </View>
-              <Text style={styles.qrPassSubtitle}>
-                Show this QR pass to the barber upon your arrival at {activeEntry.shop?.name || 'the shop'}.
-              </Text>
-
-              {/* Personal Ticket QR Code */}
-              <View style={styles.qrWrapper}>
-                <QRCodeDisplay value={qrPayload} size={190} />
-              </View>
-
-              <View style={styles.qrStatusPill}>
-                <Text style={styles.qrStatusPillText}>⏳ Waiting for shop staff verification</Text>
-              </View>
-              <Text style={styles.qrHelpNote}>
-                Shop staff will scan this code with the Staff App to verify your presence.
-              </Text>
-            </View>
-          )}
+        {/* Shop & Service info */}
+        <View style={styles.shopSection}>
+          <Text style={styles.shopName}>{activeEntry.shop?.name || 'QuickCut Barbershop'}</Text>
+          <View style={styles.serviceRow}>
+            <Text style={styles.serviceName}>{activeEntry.service?.name || 'Haircut & Styling'}</Text>
+            {activeEntry.service?.price != null && (
+              <Text style={styles.servicePrice}>₹{activeEntry.service.price}</Text>
+            )}
+          </View>
         </View>
 
-        {/* Cancel Queue Action */}
-        <TouchableOpacity
-          style={styles.cancelBtn}
-          onPress={handleCancelQueue}
-          disabled={cancelling}
-        >
-          {cancelling ? (
-            <ActivityIndicator color="#EF4444" />
-          ) : (
-            <Text style={styles.cancelBtnText}>Leave Queue / Cancel Ticket</Text>
-          )}
-        </TouchableOpacity>
+        <View style={styles.dashedDivider} />
+
+        {/* Queue Position & Progress Arc / Circle */}
+        <View style={styles.progressContainer}>
+          <View style={styles.positionCircle}>
+            <Text style={styles.positionNumber}>{peopleAhead}</Text>
+            <Text style={styles.positionLabel}>
+              {peopleAhead === 1 ? 'ahead' : 'ahead'}
+            </Text>
+          </View>
+
+          <View style={styles.progressInfo}>
+            <Text style={styles.progressTitle}>Estimated Wait Time</Text>
+            <Text style={styles.progressTime}>
+              {formatEstimatedWaitDisplay(estimatedMinutes)}
+            </Text>
+            {/* Visual Progress Bar */}
+            <View style={styles.progressBarBackground}>
+              <View style={[styles.progressBarFill, { width: `${waitPercentage}%` }]} />
+            </View>
+            <Text style={styles.progressHint}>
+              {peopleAhead === 0
+                ? "You're next in line! Head inside."
+                : `${peopleAhead} customers ahead of you`}
+            </Text>
+          </View>
+        </View>
       </View>
+
+      {/* Check-In / QR Section */}
+      <View style={styles.checkInCard}>
+        {isCheckedIn ? (
+          <View style={styles.checkedInConfirmation}>
+            <View style={styles.checkedInIconCircle}>
+              <Ionicons name="checkmark" size={32} color="#22C55E" />
+            </View>
+            <Text style={styles.checkedInTitle}>Checked In with Barber</Text>
+            <Text style={styles.checkedInDesc}>
+              Your arrival has been verified. Please take a seat in the waiting lounge — your barber will call #{activeEntry.queue_number} shortly.
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.qrSectionWrapper}>
+            <View style={styles.qrHeaderRow}>
+              <Ionicons name="qr-code-outline" size={20} color={COLORS.brand.gold} />
+              <Text style={styles.qrHeaderTitle}>Arrival Check-In Pass</Text>
+            </View>
+            <Text style={styles.qrHeaderSubtitle}>
+              Show this QR code to your barber or the front desk scanner upon arrival to confirm your chair spot.
+            </Text>
+            <View style={styles.qrCenter}>
+              <QRCodeDisplay
+                value={qrPayload}
+                size={170}
+                label="Show this to your barber"
+              />
+            </View>
+          </View>
+        )}
+      </View>
+
+      {/* Cancel Queue Spot (Subtle outline button, not big red) */}
+      <TouchableOpacity
+        style={styles.cancelBtn}
+        onPress={handleCancelQueue}
+        disabled={cancelling}
+        activeOpacity={0.8}
+      >
+        {cancelling ? (
+          <ActivityIndicator size="small" color={COLORS.dark.text.muted} />
+        ) : (
+          <>
+            <Ionicons name="close-circle-outline" size={16} color={COLORS.dark.text.muted} />
+            <Text style={styles.cancelBtnText}>Leave Queue</Text>
+          </>
+        )}
+      </TouchableOpacity>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    padding: 16,
-    paddingBottom: 40
-  },
-  statusBanner: {
-    paddingVertical: 10,
-    borderRadius: 10,
-    alignItems: 'center',
-    marginBottom: 16
-  },
-  statusWaiting: {
-    backgroundColor: '#D97706'
-  },
-  statusInService: {
-    backgroundColor: '#10B981'
-  },
-  statusBannerText: {
-    color: '#FFFFFF',
-    fontWeight: '800',
-    fontSize: 12,
-    letterSpacing: 1.2
-  },
-  ticketCard: {
-    backgroundColor: '#1E293B',
-    borderRadius: 20,
-    padding: 24,
-    borderWidth: 1,
-    borderColor: '#334155',
-    alignItems: 'center'
-  },
-  ticketLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#94A3B8',
-    letterSpacing: 1.5
-  },
-  ticketNumber: {
-    fontSize: 64,
-    fontWeight: '900',
-    color: '#F59E0B',
-    marginVertical: 4
-  },
-  shopTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#F8FAFC'
-  },
-  serviceSubtitle: {
-    fontSize: 14,
-    color: '#94A3B8',
-    marginTop: 4
-  },
-  estimateCard: {
-    backgroundColor: '#0F172A',
-    width: '100%',
-    padding: 18,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#F59E0B',
-    alignItems: 'center',
-    marginVertical: 20
-  },
-  estimateTitle: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#F59E0B',
-    letterSpacing: 1
-  },
-  estimateMinutes: {
-    fontSize: 30,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    marginVertical: 6
-  },
-  peopleAheadText: {
-    fontSize: 13,
-    color: '#94A3B8'
-  },
-  disclaimerContainer: {
-    marginTop: 10,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#1E293B'
-  },
-  disclaimerText: {
-    fontSize: 11,
-    color: '#64748B',
-    textAlign: 'center',
-    fontStyle: 'italic'
-  },
-  checkInCard: {
-    backgroundColor: '#0F172A',
-    width: '100%',
-    padding: 16,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#334155',
-    marginBottom: 20
-  },
-  checkInRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start'
-  },
-  checkInTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#F8FAFC'
-  },
-  checkInSubtitle: {
-    fontSize: 12,
-    color: '#94A3B8',
-    marginTop: 2,
-    maxWidth: 180
-  },
-  checkInStatusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6
-  },
-  badgeVerified: {
-    backgroundColor: 'rgba(16, 185, 129, 0.2)'
-  },
-  badgePending: {
-    backgroundColor: 'rgba(245, 158, 11, 0.2)'
-  },
-  checkInStatusText: {
-    fontSize: 10,
-    fontWeight: '800'
-  },
-  textVerified: {
-    color: '#10B981',
-    fontWeight: '800',
-    fontSize: 11
-  },
-  textPending: {
-    color: '#F59E0B',
-    fontWeight: '800',
-    fontSize: 11
-  },
-  verifiedContainer: {
-    paddingVertical: 4
-  },
-  verifiedHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8
-  },
-  verifiedIconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(16, 185, 129, 0.2)',
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  verifiedIconText: {
-    color: '#10B981',
-    fontSize: 18,
-    fontWeight: '800'
-  },
-  verifiedTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#F8FAFC'
-  },
-  verifiedSubtitle: {
-    fontSize: 12,
-    color: '#94A3B8',
-    marginTop: 2
-  },
-  verifiedSeatNote: {
-    fontSize: 12,
-    color: '#10B981',
-    lineHeight: 18,
-    marginTop: 4
-  },
-  qrPassContainer: {
-    alignItems: 'center'
-  },
-  qrPassHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    width: '100%',
-    marginBottom: 6
-  },
-  qrPassTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#F8FAFC'
-  },
-  qrPassSubtitle: {
-    fontSize: 12,
-    color: '#94A3B8',
-    textAlign: 'center',
-    marginBottom: 14,
-    lineHeight: 16
-  },
-  qrWrapper: {
-    marginVertical: 6,
-    padding: 8,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 4
-  },
-  qrStatusPill: {
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    marginTop: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.3)'
-  },
-  qrStatusPillText: {
-    color: '#F59E0B',
-    fontSize: 12,
-    fontWeight: '700'
-  },
-  qrHelpNote: {
-    fontSize: 11,
-    color: '#64748B',
-    textAlign: 'center',
-    marginTop: 8,
-    paddingHorizontal: 16
-  },
-  cancelBtn: {
-    width: '100%',
-    paddingVertical: 14,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#EF4444',
-    alignItems: 'center'
-  },
-  cancelBtnText: {
-    color: '#EF4444',
-    fontSize: 14,
-    fontWeight: '700'
+    padding: SPACING.lg,
+    paddingBottom: SPACING['4xl'],
+    backgroundColor: COLORS.dark.bg.primary
   },
   emptyContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 32
+    padding: SPACING['2xl'],
+    backgroundColor: COLORS.dark.bg.primary
   },
   emptyIconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: '#1E293B',
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: COLORS.brand.espresso,
+    borderWidth: 1.5,
+    borderColor: COLORS.brand.gold,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16
-  },
-  emptyIcon: {
-    fontSize: 36
+    marginBottom: SPACING.xl,
+    ...SHADOWS.md
   },
   emptyTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#F8FAFC',
-    marginBottom: 8
+    fontSize: TYPOGRAPHY.heading.fontSize,
+    fontWeight: '700',
+    color: COLORS.dark.text.primary,
+    marginBottom: SPACING.sm,
+    textAlign: 'center'
   },
   emptySubtitle: {
-    fontSize: 14,
-    color: '#94A3B8',
+    fontSize: TYPOGRAPHY.body.fontSize,
+    color: COLORS.dark.text.secondary,
     textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 24
+    lineHeight: 22,
+    marginBottom: SPACING['2xl']
   },
   exploreBtn: {
-    backgroundColor: '#F59E0B',
-    paddingHorizontal: 24,
-    paddingVertical: 14,
-    borderRadius: 12
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.brand.gold,
+    paddingHorizontal: SPACING['2xl'],
+    paddingVertical: SPACING.md,
+    borderRadius: RADIUS.md,
+    gap: SPACING.xs,
+    ...SHADOWS.sm
   },
   exploreBtnText: {
-    color: '#0F172A',
-    fontSize: 15,
-    fontWeight: '800'
+    fontSize: TYPOGRAPHY.body.fontSize,
+    fontWeight: '700',
+    color: COLORS.brand.espresso
+  },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'center',
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.xs,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    marginBottom: SPACING.md
+  },
+  statusPillWaiting: {
+    backgroundColor: COLORS.dark.bg.secondary,
+    borderColor: COLORS.brand.gold
+  },
+  statusPillCheckedIn: {
+    backgroundColor: '#12261B',
+    borderColor: '#22C55E'
+  },
+  statusPillInService: {
+    backgroundColor: COLORS.brand.espresso,
+    borderColor: COLORS.brand.gold
+  },
+  statusPillIcon: {
+    marginRight: SPACING.xs
+  },
+  statusPillText: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    fontWeight: '600',
+    color: COLORS.dark.text.primary,
+    letterSpacing: 0.3
+  },
+  ticketCard: {
+    backgroundColor: COLORS.dark.bg.secondary,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.xl,
+    borderWidth: 1,
+    borderColor: COLORS.dark.border.default,
+    marginBottom: SPACING.lg,
+    ...SHADOWS.md
+  },
+  ticketHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.md
+  },
+  ticketHeaderLabel: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    fontWeight: '700',
+    color: COLORS.brand.gold,
+    letterSpacing: 1
+  },
+  ticketNumberBadge: {
+    backgroundColor: COLORS.dark.bg.tertiary,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.xs,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.brand.gold
+  },
+  ticketNumberText: {
+    fontSize: TYPOGRAPHY.title.fontSize,
+    fontWeight: '900',
+    color: COLORS.brand.gold,
+    letterSpacing: 0.5
+  },
+  shopSection: {
+    marginBottom: SPACING.md
+  },
+  shopName: {
+    fontSize: TYPOGRAPHY.heading.fontSize,
+    fontWeight: '700',
+    color: COLORS.dark.text.primary,
+    marginBottom: 4
+  },
+  serviceRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center'
+  },
+  serviceName: {
+    fontSize: TYPOGRAPHY.body.fontSize,
+    color: COLORS.dark.text.secondary
+  },
+  servicePrice: {
+    fontSize: TYPOGRAPHY.body.fontSize,
+    fontWeight: '700',
+    color: COLORS.brand.gold
+  },
+  dashedDivider: {
+    height: 1,
+    borderWidth: 1,
+    borderColor: COLORS.dark.border.subtle,
+    borderStyle: 'dashed',
+    marginVertical: SPACING.md
+  },
+  progressContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.lg
+  },
+  positionCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: COLORS.dark.bg.tertiary,
+    borderWidth: 2,
+    borderColor: COLORS.brand.gold,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  positionNumber: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: COLORS.brand.gold
+  },
+  positionLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: COLORS.dark.text.muted,
+    textTransform: 'uppercase'
+  },
+  progressInfo: {
+    flex: 1
+  },
+  progressTitle: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    color: COLORS.dark.text.muted,
+    textTransform: 'uppercase',
+    fontWeight: '600',
+    letterSpacing: 0.5
+  },
+  progressTime: {
+    fontSize: TYPOGRAPHY.title.fontSize,
+    fontWeight: '800',
+    color: COLORS.dark.text.primary,
+    marginVertical: 2
+  },
+  progressBarBackground: {
+    height: 6,
+    backgroundColor: COLORS.dark.bg.tertiary,
+    borderRadius: 3,
+    overflow: 'hidden',
+    marginTop: 4,
+    marginBottom: 6
+  },
+  progressBarFill: {
+    height: '100%',
+    backgroundColor: COLORS.brand.gold,
+    borderRadius: 3
+  },
+  progressHint: {
+    fontSize: TYPOGRAPHY.micro.fontSize,
+    color: COLORS.dark.text.secondary
+  },
+  checkInCard: {
+    backgroundColor: COLORS.dark.bg.secondary,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.xl,
+    borderWidth: 1,
+    borderColor: COLORS.dark.border.default,
+    marginBottom: SPACING.xl,
+    ...SHADOWS.sm
+  },
+  checkedInConfirmation: {
+    alignItems: 'center',
+    paddingVertical: SPACING.md
+  },
+  checkedInIconCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#12261B',
+    borderWidth: 2,
+    borderColor: '#22C55E',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: SPACING.md
+  },
+  checkedInTitle: {
+    fontSize: TYPOGRAPHY.heading.fontSize,
+    fontWeight: '700',
+    color: '#22C55E',
+    marginBottom: SPACING.xs
+  },
+  checkedInDesc: {
+    fontSize: TYPOGRAPHY.body.fontSize,
+    color: COLORS.dark.text.secondary,
+    textAlign: 'center',
+    lineHeight: 20
+  },
+  qrSectionWrapper: {
+    alignItems: 'center'
+  },
+  qrHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 4,
+    gap: SPACING.xs
+  },
+  qrHeaderTitle: {
+    fontSize: TYPOGRAPHY.subheading.fontSize,
+    fontWeight: '700',
+    color: COLORS.dark.text.primary
+  },
+  qrHeaderSubtitle: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    color: COLORS.dark.text.muted,
+    textAlign: 'center',
+    marginBottom: SPACING.lg,
+    lineHeight: 18,
+    paddingHorizontal: SPACING.sm
+  },
+  qrCenter: {
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  cancelBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: SPACING.md,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.dark.border.strong,
+    backgroundColor: 'transparent',
+    gap: SPACING.xs,
+    alignSelf: 'center',
+    paddingHorizontal: SPACING.xl
+  },
+  cancelBtnText: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    fontWeight: '600',
+    color: COLORS.dark.text.muted
   }
 });
