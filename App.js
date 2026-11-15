@@ -11,8 +11,8 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import CustomerApp from './apps/customer/App';
 import StaffApp from './apps/staff/App';
-import AdminMobileApp from './apps/admin-mobile/App';
-import OwnerMobileApp from './apps/owner-mobile/App';
+import AdminMobileApp from './apps/admin/mobile/App';
+import OwnerMobileApp from './apps/owner/mobile/App';
 
 /**
  * QuickCut Monorepo Unified Root Entry Point
@@ -20,14 +20,14 @@ import OwnerMobileApp from './apps/owner-mobile/App';
  * Each application is a complete, standalone mobile app:
  * - 📱 Customer App (apps/customer)
  * - 💈 Staff App (apps/staff)
- * - 👑 Admin Mobile App (apps/admin-mobile)
- * - 🏪 Owner Mobile App (apps/owner-mobile)
+ * - 👑 Admin Mobile App (apps/admin/mobile)
+ * - 🏪 Owner Mobile App (apps/owner/mobile)
  *
  * To launch any app directly without this selector:
- *   npm run customer   (or npm run dev:customer)
- *   npm run staff      (or npm run dev:staff)
- *   npm run admin      (or npm run dev:admin:mobile)
- *   npm run owner      (or npm run dev:owner:mobile)
+ *   npm run customer       (or npm run dev:customer)
+ *   npm run staff          (or npm run dev:staff)
+ *   npm run admin:mobile   (or npm run dev:admin:mobile)
+ *   npm run owner:mobile   (or npm run dev:owner:mobile)
  */
 export default function RootMonorepoApp() {
   const target = process.env.EXPO_PUBLIC_APP_TARGET;
@@ -194,8 +194,8 @@ export default function RootMonorepoApp() {
           <Text style={styles.terminalTitle}>💻 Run Separately From Terminal:</Text>
           <Text style={styles.terminalCode}>npm run customer  # Customer App (Port 8081)</Text>
           <Text style={styles.terminalCode}>npm run staff     # Staff Barber App (Port 8082)</Text>
-          <Text style={styles.terminalCode}>npm run admin     # Admin Mobile App (Port 8083)</Text>
-          <Text style={styles.terminalCode}>npm run owner     # Owner Mobile App (Port 8084)</Text>
+          <Text style={styles.terminalCode}>npm run admin:mobile  # Admin Mobile App (Port 8083)</Text>
+          <Text style={styles.terminalCode}>npm run owner:mobile  # Owner Mobile App (Port 8084)</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
