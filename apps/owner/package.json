@@ -5,8 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:web": "vite",
+    "dev:mobile": "npx expo start mobile --port 8084 --lan",
+    "start": "vite",
+    "start:web": "vite",
+    "start:mobile": "npx expo start mobile --port 8084 --lan",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p mobile/tsconfig.json",
+    "typecheck:web": "tsc --noEmit",
+    "typecheck:mobile": "tsc --noEmit -p mobile/tsconfig.json"
   },
   "dependencies": {
     "@quickcut/shared": "*",

@@ -3,7 +3,7 @@ const path = require('path');
 
 // Find the project and monorepo workspace roots
 const projectRoot = __dirname;
-const monorepoRoot = path.resolve(projectRoot, '../..');
+const monorepoRoot = path.resolve(projectRoot, '../../..');
 
 const config = getDefaultConfig(projectRoot);
 
