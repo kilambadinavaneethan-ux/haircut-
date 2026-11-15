@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import {
   Modal,
   StyleSheet,
@@ -12,7 +12,7 @@ import {
   Platform,
   Alert
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Service } from '@quickcut/shared';
 
 interface AddWalkinModalProps {

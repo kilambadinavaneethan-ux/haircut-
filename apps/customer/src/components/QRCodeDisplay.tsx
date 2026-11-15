@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react';
+﻿import React, { useMemo } from 'react';
 import { View, Image, Text, StyleSheet, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { toQR } from 'toqr';
 import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@quickcut/shared';
 

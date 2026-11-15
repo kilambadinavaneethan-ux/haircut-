@@ -3,14 +3,12 @@ const path = require('path');
 
 const config = getDefaultConfig(__dirname);
 
-// Watch monorepo root and workspaces
+// Watch monorepo root and packages
 config.watchFolders = [__dirname];
 
-// Resolve node_modules from root and workspace packages
+// Resolve node_modules from root
 config.resolver.nodeModulesPaths = [
-  path.resolve(__dirname, 'node_modules'),
-  path.resolve(__dirname, 'apps/customer/node_modules'),
-  path.resolve(__dirname, 'apps/staff/node_modules')
+  path.resolve(__dirname, 'node_modules')
 ];
 
 // Direct alias for shared monorepo package
