@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+﻿import React, { useState, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   Text,
@@ -609,7 +609,7 @@ export default function AdminMobileApp() {
     return (
       <View style={styles.centerContainer}>
         <StatusBar style="light" />
-        <ActivityIndicator size="large" color="#F59E0B" />
+        <ActivityIndicator size="large" color="#C8A96E" />
         <Text style={styles.loadingText}>Loading QuickCut Admin Station...</Text>
       </View>
     );
@@ -756,7 +756,7 @@ export default function AdminMobileApp() {
               disabled={loggingIn}
             >
               {loggingIn ? (
-                <ActivityIndicator color="#0F172A" />
+                <ActivityIndicator color="#121110" />
               ) : (
                 <Text style={styles.submitBtnText}>
                   {isSignUp ? 'Create Admin Account' : 'Access Admin Station'}
@@ -830,7 +830,7 @@ export default function AdminMobileApp() {
         <View style={styles.pulseDivider} />
 
         <View style={styles.pulseItem}>
-          <Text style={[styles.pulseNumber, { color: '#F59E0B' }]}>{activeQueuesCount}</Text>
+          <Text style={[styles.pulseNumber, { color: '#C8A96E' }]}>{activeQueuesCount}</Text>
           <Text style={styles.pulseLabel}>💈 In Queue</Text>
         </View>
       </View>
@@ -901,7 +901,7 @@ export default function AdminMobileApp() {
       <ScrollView
         contentContainerStyle={styles.scrollBody}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor="#F59E0B" />
+          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor="#C8A96E" />
         }
       >
         {/* ======================================= */}
@@ -956,7 +956,7 @@ export default function AdminMobileApp() {
             </View>
 
             {loadingData && !refreshing && (
-              <ActivityIndicator color="#F59E0B" style={{ marginVertical: 16 }} />
+              <ActivityIndicator color="#C8A96E" style={{ marginVertical: 16 }} />
             )}
 
             {filteredShops.length === 0 ? (
@@ -1131,7 +1131,7 @@ export default function AdminMobileApp() {
                     <View
                       style={[
                         styles.avatarCircle,
-                        p.role === 'admin' && { borderColor: '#F59E0B' },
+                        p.role === 'admin' && { borderColor: '#C8A96E' },
                         p.role === 'owner' && { borderColor: '#3B82F6' },
                         p.role === 'staff' && { borderColor: '#A855F7' },
                         p.role === 'customer' && { borderColor: '#10B981' }
@@ -1146,7 +1146,7 @@ export default function AdminMobileApp() {
                       <Text style={styles.accountName}>
                         {p.full_name}{' '}
                         {p.id === adminUser.id && (
-                          <Text style={{ color: '#F59E0B', fontSize: 11 }}>(You)</Text>
+                          <Text style={{ color: '#C8A96E', fontSize: 11 }}>(You)</Text>
                         )}
                       </Text>
                       <Text style={styles.accountPhone}>📞 {p.phone || 'No phone'}</Text>
@@ -1184,7 +1184,7 @@ export default function AdminMobileApp() {
                         <Text
                           style={[
                             styles.roleBadgeText,
-                            p.role === 'admin' && { color: '#F59E0B' },
+                            p.role === 'admin' && { color: '#C8A96E' },
                             p.role === 'owner' && { color: '#60A5FA' },
                             p.role === 'staff' && { color: '#C084FC' },
                             p.role === 'customer' && { color: '#10B981' }
@@ -1220,8 +1220,8 @@ export default function AdminMobileApp() {
             <View style={styles.statBanner}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Text style={styles.statBannerTitle}>✂️ Total Staff Barbers: {barbers.length}</Text>
-                <View style={[styles.statBannerBadge, { backgroundColor: 'rgba(56, 189, 248, 0.15)', borderColor: '#38BDF8' }]}>
-                  <Text style={[styles.statBannerBadgeText, { color: '#38BDF8' }]}>
+                <View style={[styles.statBannerBadge, { backgroundColor: 'rgba(56, 189, 248, 0.15)', borderColor: '#D4B87A' }]}>
+                  <Text style={[styles.statBannerBadgeText, { color: '#D4B87A' }]}>
                     {barbers.filter((b) => b.is_active).length} SERVING ACTIVE
                   </Text>
                 </View>
@@ -1614,7 +1614,7 @@ export default function AdminMobileApp() {
                 disabled={creatingAccount}
               >
                 {creatingAccount ? (
-                  <ActivityIndicator color="#0F172A" />
+                  <ActivityIndicator color="#121110" />
                 ) : (
                   <Text style={styles.modalSaveText}>Create Account</Text>
                 )}
@@ -1703,9 +1703,9 @@ const styles = StyleSheet.create({
     width: 68,
     height: 68,
     borderRadius: 34,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#1C1917',
     borderWidth: 2,
-    borderColor: '#F59E0B',
+    borderColor: '#C8A96E',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 10
@@ -1732,7 +1732,7 @@ const styles = StyleSheet.create({
   },
   modeToggleRow: {
     flexDirection: 'row',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#1C1917',
     borderRadius: 10,
     padding: 4,
     marginBottom: 16
@@ -1744,7 +1744,7 @@ const styles = StyleSheet.create({
     borderRadius: 8
   },
   modeTabActive: {
-    backgroundColor: '#F59E0B'
+    backgroundColor: '#C8A96E'
   },
   modeTabText: {
     fontSize: 13,
@@ -1752,7 +1752,7 @@ const styles = StyleSheet.create({
     color: '#94A3B8'
   },
   modeTabTextActive: {
-    color: '#0F172A'
+    color: '#121110'
   },
   cardHeader: {
     fontSize: 18,
@@ -1800,14 +1800,14 @@ const styles = StyleSheet.create({
     marginBottom: 6
   },
   formInput: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#1C1917',
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 11,
     fontSize: 14,
     color: '#F8FAFC',
     borderWidth: 1,
-    borderColor: '#334155'
+    borderColor: '#38322B'
   },
   fieldHint: {
     fontSize: 11,
@@ -1815,28 +1815,28 @@ const styles = StyleSheet.create({
     marginTop: 4
   },
   submitBtn: {
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#C8A96E',
     borderRadius: 10,
     paddingVertical: 13,
     alignItems: 'center',
     marginTop: 8
   },
   submitBtnText: {
-    color: '#0F172A',
+    color: '#121110',
     fontWeight: '700',
     fontSize: 15
   },
   seedButton: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#1C1917',
     borderRadius: 10,
     paddingVertical: 11,
     alignItems: 'center',
     marginTop: 10,
     borderWidth: 1,
-    borderColor: '#334155'
+    borderColor: '#38322B'
   },
   seedButtonText: {
-    color: '#F59E0B',
+    color: '#C8A96E',
     fontWeight: '600',
     fontSize: 12
   },
@@ -1866,7 +1866,7 @@ const styles = StyleSheet.create({
   navLogo: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#F59E0B'
+    color: '#C8A96E'
   },
   navUser: {
     fontSize: 11,
@@ -1890,7 +1890,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     backgroundColor: '#0A0F1D',
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#1C1917',
     paddingVertical: 10,
     paddingHorizontal: 12,
     justifyContent: 'space-around',
@@ -1902,7 +1902,7 @@ const styles = StyleSheet.create({
   pulseNumber: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#F59E0B'
+    color: '#C8A96E'
   },
   pulseLabel: {
     fontSize: 10,
@@ -1913,14 +1913,14 @@ const styles = StyleSheet.create({
   pulseDivider: {
     width: 1,
     height: 24,
-    backgroundColor: '#1E293B'
+    backgroundColor: '#1C1917'
   },
 
   // Tab Bar
   tabBarWrapper: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#121110',
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B'
+    borderBottomColor: '#1C1917'
   },
   tabBarScroll: {
     paddingHorizontal: 8,
@@ -1929,9 +1929,9 @@ const styles = StyleSheet.create({
   },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: '#0F172A',
+    backgroundColor: '#121110',
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B'
+    borderBottomColor: '#1C1917'
   },
   tabItem: {
     paddingHorizontal: 14,
@@ -1940,7 +1940,7 @@ const styles = StyleSheet.create({
   },
   tabItemActive: {
     borderBottomWidth: 2,
-    borderBottomColor: '#F59E0B'
+    borderBottomColor: '#C8A96E'
   },
   tabItemText: {
     fontSize: 12,
@@ -1948,19 +1948,19 @@ const styles = StyleSheet.create({
     color: '#64748B'
   },
   tabItemTextActive: {
-    color: '#F59E0B',
+    color: '#C8A96E',
     fontWeight: '700'
   },
 
   // Account Card Extras
   accountExtraShop: {
     fontSize: 11,
-    color: '#38BDF8',
+    color: '#D4B87A',
     fontWeight: '600'
   },
   accountExtraCode: {
     fontSize: 11,
-    color: '#F59E0B',
+    color: '#C8A96E',
     fontWeight: '700',
     marginTop: 1
   },
@@ -1988,11 +1988,11 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#1C1917',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#38BDF8'
+    borderColor: '#D4B87A'
   },
   staffAdminAvatarEmoji: {
     fontSize: 20
@@ -2009,7 +2009,7 @@ const styles = StyleSheet.create({
     borderRadius: 4
   },
   staffAdminRoleText: {
-    color: '#38BDF8',
+    color: '#D4B87A',
     fontSize: 9,
     fontWeight: '800'
   },
@@ -2050,7 +2050,7 @@ const styles = StyleSheet.create({
     padding: 10,
     marginTop: 10,
     borderWidth: 1,
-    borderColor: '#1E293B'
+    borderColor: '#1C1917'
   },
   staffDetailRow: {
     flexDirection: 'row',
@@ -2083,7 +2083,7 @@ const styles = StyleSheet.create({
   staffReferralHighlightLabel: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#F59E0B',
+    color: '#C8A96E',
     letterSpacing: 0.5
   },
   staffReferralHighlightCode: {
@@ -2105,12 +2105,12 @@ const styles = StyleSheet.create({
   staffReferralMetricNumber: {
     fontSize: 13,
     fontWeight: '900',
-    color: '#F59E0B'
+    color: '#C8A96E'
   },
   staffReferralMetricText: {
     fontSize: 8,
     fontWeight: '700',
-    color: '#F59E0B',
+    color: '#C8A96E',
     textTransform: 'uppercase'
   },
   staffAdminCardActions: {
@@ -2119,12 +2119,12 @@ const styles = StyleSheet.create({
     marginTop: 8
   },
   staffAdminToggleBtn: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#1C1917',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#334155'
+    borderColor: '#38322B'
   },
   staffAdminToggleText: {
     fontSize: 11,
@@ -2163,12 +2163,12 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: 'rgba(245, 158, 11, 0.15)',
     borderWidth: 1,
-    borderColor: '#F59E0B'
+    borderColor: '#C8A96E'
   },
   statBannerBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#F59E0B'
+    color: '#C8A96E'
   },
 
   // Section Header Row
@@ -2189,13 +2189,13 @@ const styles = StyleSheet.create({
     marginTop: 2
   },
   createAccountBtn: {
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#C8A96E',
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 8
   },
   createAccountBtnText: {
-    color: '#0F172A',
+    color: '#121110',
     fontWeight: '700',
     fontSize: 12
   },
@@ -2229,8 +2229,8 @@ const styles = StyleSheet.create({
     borderColor: '#1F2937'
   },
   filterChipActive: {
-    backgroundColor: '#F59E0B',
-    borderColor: '#F59E0B'
+    backgroundColor: '#C8A96E',
+    borderColor: '#C8A96E'
   },
   filterChipText: {
     fontSize: 10,
@@ -2238,7 +2238,7 @@ const styles = StyleSheet.create({
     color: '#94A3B8'
   },
   filterChipTextActive: {
-    color: '#0F172A'
+    color: '#121110'
   },
 
   // Account Card
@@ -2258,9 +2258,9 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#1C1917',
     borderWidth: 2,
-    borderColor: '#F59E0B',
+    borderColor: '#C8A96E',
     justifyContent: 'center',
     alignItems: 'center'
   },
@@ -2293,7 +2293,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 4,
-    backgroundColor: '#1E293B'
+    backgroundColor: '#1C1917'
   },
   roleBadgeAdmin: { backgroundColor: 'rgba(245, 158, 11, 0.15)' },
   roleBadgeOwner: { backgroundColor: 'rgba(59, 130, 246, 0.15)' },
@@ -2304,12 +2304,12 @@ const styles = StyleSheet.create({
     fontWeight: '800'
   },
   changeRoleBtn: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#1C1917',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 4,
     borderWidth: 1,
-    borderColor: '#334155'
+    borderColor: '#38322B'
   },
   changeRoleBtnText: {
     color: '#CBD5E1',
@@ -2350,7 +2350,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
-    backgroundColor: '#1E293B'
+    backgroundColor: '#1C1917'
   },
   statusBadgeApproved: {
     backgroundColor: 'rgba(16, 185, 129, 0.15)',
@@ -2360,7 +2360,7 @@ const styles = StyleSheet.create({
   statusBadgePending: {
     backgroundColor: 'rgba(245, 158, 11, 0.15)',
     borderWidth: 1,
-    borderColor: '#F59E0B'
+    borderColor: '#C8A96E'
   },
   statusBadgeSuspended: {
     backgroundColor: 'rgba(239, 68, 68, 0.15)',
@@ -2372,7 +2372,7 @@ const styles = StyleSheet.create({
     fontWeight: '800'
   },
   statusTextApproved: { color: '#10B981' },
-  statusTextPending: { color: '#F59E0B' },
+  statusTextPending: { color: '#C8A96E' },
   statusTextSuspended: { color: '#EF4444' },
 
   shopMetaRow: {
@@ -2401,7 +2401,7 @@ const styles = StyleSheet.create({
     alignItems: 'center'
   },
   approveBtnText: {
-    color: '#0F172A',
+    color: '#121110',
     fontWeight: '700',
     fontSize: 12
   },
@@ -2419,12 +2419,12 @@ const styles = StyleSheet.create({
   },
   pauseBtn: {
     flex: 1,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#1C1917',
     paddingVertical: 8,
     borderRadius: 8,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#334155'
+    borderColor: '#38322B'
   },
   pauseBtnText: {
     color: '#CBD5E1',
@@ -2453,7 +2453,7 @@ const styles = StyleSheet.create({
   metricValue: {
     fontSize: 26,
     fontWeight: '800',
-    color: '#F59E0B'
+    color: '#C8A96E'
   },
   metricLabel: {
     fontSize: 13,
@@ -2500,7 +2500,7 @@ const styles = StyleSheet.create({
     alignItems: 'center'
   },
   auditActionBadge: {
-    color: '#F59E0B',
+    color: '#C8A96E',
     fontWeight: '700',
     fontSize: 12
   },
@@ -2564,7 +2564,7 @@ const styles = StyleSheet.create({
     borderTopColor: '#1F2937'
   },
   ticketPriority: {
-    color: '#F59E0B',
+    color: '#C8A96E',
     fontSize: 11,
     fontWeight: '600'
   },
@@ -2575,7 +2575,7 @@ const styles = StyleSheet.create({
     borderRadius: 6
   },
   resolveBtnText: {
-    color: '#0F172A',
+    color: '#121110',
     fontWeight: '700',
     fontSize: 11
   },
@@ -2631,14 +2631,14 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#1C1917',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#334155'
+    borderColor: '#38322B'
   },
   roleSelectBtnActive: {
-    backgroundColor: '#F59E0B',
-    borderColor: '#F59E0B'
+    backgroundColor: '#C8A96E',
+    borderColor: '#C8A96E'
   },
   roleSelectText: {
     fontSize: 10,
@@ -2646,7 +2646,7 @@ const styles = StyleSheet.create({
     color: '#94A3B8'
   },
   roleSelectTextActive: {
-    color: '#0F172A'
+    color: '#121110'
   },
   modalButtons: {
     flexDirection: 'row',
@@ -2663,13 +2663,13 @@ const styles = StyleSheet.create({
     fontWeight: '600'
   },
   modalSave: {
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#C8A96E',
     paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: 8
   },
   modalSaveText: {
-    color: '#0F172A',
+    color: '#121110',
     fontWeight: '700'
   }
 });

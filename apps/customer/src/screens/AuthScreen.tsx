@@ -38,7 +38,7 @@ interface FloatingInputProps {
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   isPassword?: boolean;
   rightElement?: React.ReactNode;
-  iconName?: keyof typeof Ionicons.glyphMap;
+  iconName?: any;
 }
 
 function FloatingInput({

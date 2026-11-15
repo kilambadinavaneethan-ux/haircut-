@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+﻿import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   StyleSheet,
   Text,
@@ -778,7 +778,7 @@ export default function OwnerMobileApp() {
     return (
       <View style={styles.centerContainer}>
         <StatusBar style="light" />
-        <ActivityIndicator size="large" color="#3B82F6" />
+        <ActivityIndicator size="large" color="#C8A96E" />
         <Text style={styles.loadingText}>Loading QuickCut Owner App...</Text>
       </View>
     );
@@ -1200,7 +1200,7 @@ export default function OwnerMobileApp() {
       <ScrollView
         contentContainerStyle={styles.scrollBody}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor="#3B82F6" />
+          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor="#C8A96E" />
         }
       >
         {/* ======================================= */}
@@ -1214,7 +1214,7 @@ export default function OwnerMobileApp() {
             </View>
 
             {loadingData && !refreshing && (
-              <ActivityIndicator color="#3B82F6" style={{ marginVertical: 16 }} />
+              <ActivityIndicator color="#C8A96E" style={{ marginVertical: 16 }} />
             )}
 
             {waitingEntries.length === 0 ? (
@@ -1870,9 +1870,9 @@ const styles = StyleSheet.create({
     width: 68,
     height: 68,
     borderRadius: 34,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#1C1917',
     borderWidth: 2,
-    borderColor: '#3B82F6',
+    borderColor: '#C8A96E',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 10
@@ -1891,7 +1891,7 @@ const styles = StyleSheet.create({
     marginTop: 4
   },
   authCard: {
-    backgroundColor: '#111827',
+    backgroundColor: '#1C1917',
     borderRadius: 16,
     padding: 20,
     borderWidth: 1,
@@ -1899,7 +1899,7 @@ const styles = StyleSheet.create({
   },
   modeToggleRow: {
     flexDirection: 'row',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#1C1917',
     borderRadius: 10,
     padding: 4,
     marginBottom: 14
@@ -1911,7 +1911,7 @@ const styles = StyleSheet.create({
     borderRadius: 8
   },
   modeTabActive: {
-    backgroundColor: '#3B82F6'
+    backgroundColor: '#C8A96E'
   },
   modeTabText: {
     fontSize: 12,
@@ -1936,7 +1936,7 @@ const styles = StyleSheet.create({
   sectionDivider: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#60A5FA',
+    color: '#D4B87A',
     letterSpacing: 0.5,
     marginBottom: 10,
     marginTop: 4
@@ -1963,17 +1963,17 @@ const styles = StyleSheet.create({
     marginBottom: 5
   },
   formInput: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#1C1917',
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
     color: '#F8FAFC',
     borderWidth: 1,
-    borderColor: '#334155'
+    borderColor: '#38322B'
   },
   submitBtn: {
-    backgroundColor: '#3B82F6',
+    backgroundColor: '#C8A96E',
     borderRadius: 10,
     paddingVertical: 13,
     alignItems: 'center',
@@ -1985,16 +1985,16 @@ const styles = StyleSheet.create({
     fontSize: 15
   },
   seedButton: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#1C1917',
     borderRadius: 10,
     paddingVertical: 10,
     alignItems: 'center',
     marginTop: 10,
     borderWidth: 1,
-    borderColor: '#334155'
+    borderColor: '#38322B'
   },
   seedButtonText: {
-    color: '#60A5FA',
+    color: '#D4B87A',
     fontWeight: '600',
     fontSize: 12
   },
@@ -2011,7 +2011,7 @@ const styles = StyleSheet.create({
   },
   noShopCard: {
     width: '100%',
-    backgroundColor: '#111827',
+    backgroundColor: '#1C1917',
     borderRadius: 16,
     padding: 24,
     borderWidth: 1,
@@ -2043,14 +2043,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 18,
     paddingVertical: 12,
-    backgroundColor: '#111827',
+    backgroundColor: '#1C1917',
     borderBottomWidth: 1,
     borderBottomColor: '#1F2937'
   },
   navLogo: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#60A5FA'
+    color: '#D4B87A'
   },
   navUser: {
     fontSize: 11,
@@ -2058,7 +2058,7 @@ const styles = StyleSheet.create({
     marginTop: 2
   },
   addShopBtn: {
-    backgroundColor: '#3B82F6',
+    backgroundColor: '#C8A96E',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 6
@@ -2083,7 +2083,7 @@ const styles = StyleSheet.create({
   shopSelectorWrapper: {
     backgroundColor: '#0A0F1D',
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#1C1917',
     paddingVertical: 8
   },
   shopSelectorContent: {
@@ -2096,13 +2096,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 20,
-    backgroundColor: '#111827',
+    backgroundColor: '#1C1917',
     borderWidth: 1,
     borderColor: '#1F2937'
   },
   shopSelectChipActive: {
     backgroundColor: 'rgba(59, 130, 246, 0.2)',
-    borderColor: '#3B82F6'
+    borderColor: '#C8A96E'
   },
   shopSelectText: {
     fontSize: 11,
@@ -2110,7 +2110,7 @@ const styles = StyleSheet.create({
     color: '#94A3B8'
   },
   shopSelectTextActive: {
-    color: '#60A5FA'
+    color: '#D4B87A'
   },
 
   shopBar: {
@@ -2119,9 +2119,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 18,
     paddingVertical: 12,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#121110',
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B'
+    borderBottomColor: '#1C1917'
   },
   shopBarName: {
     fontSize: 16,
@@ -2141,7 +2141,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 4,
-    backgroundColor: '#1E293B'
+    backgroundColor: '#1C1917'
   },
   statusApproved: { backgroundColor: 'rgba(16, 185, 129, 0.15)' },
   statusPending: { backgroundColor: 'rgba(245, 158, 11, 0.15)' },
@@ -2151,7 +2151,7 @@ const styles = StyleSheet.create({
     fontWeight: '800'
   },
   pauseBtn: {
-    backgroundColor: '#334155',
+    backgroundColor: '#38322B',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 4
@@ -2164,9 +2164,9 @@ const styles = StyleSheet.create({
 
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: '#0F172A',
+    backgroundColor: '#121110',
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B'
+    borderBottomColor: '#1C1917'
   },
   tabItem: {
     flex: 1,
@@ -2175,7 +2175,7 @@ const styles = StyleSheet.create({
   },
   tabItemActive: {
     borderBottomWidth: 2,
-    borderBottomColor: '#3B82F6'
+    borderBottomColor: '#C8A96E'
   },
   tabItemText: {
     fontSize: 11,
@@ -2183,7 +2183,7 @@ const styles = StyleSheet.create({
     color: '#64748B'
   },
   tabItemTextActive: {
-    color: '#60A5FA'
+    color: '#D4B87A'
   },
 
   scrollBody: {
@@ -2206,7 +2206,7 @@ const styles = StyleSheet.create({
     color: '#94A3B8'
   },
   addBtn: {
-    backgroundColor: '#3B82F6',
+    backgroundColor: '#C8A96E',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 6
@@ -2219,7 +2219,7 @@ const styles = StyleSheet.create({
 
   // Queue Card
   queueCard: {
-    backgroundColor: '#111827',
+    backgroundColor: '#1C1917',
     borderRadius: 12,
     padding: 14,
     marginBottom: 10,
@@ -2234,16 +2234,16 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#1C1917',
     borderWidth: 1,
-    borderColor: '#3B82F6',
+    borderColor: '#C8A96E',
     justifyContent: 'center',
     alignItems: 'center'
   },
   queueNumText: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#60A5FA'
+    color: '#D4B87A'
   },
   customerName: {
     fontSize: 15,
@@ -2259,7 +2259,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
-    backgroundColor: '#1E293B'
+    backgroundColor: '#1C1917'
   },
   statusPillText: {
     fontSize: 10,
@@ -2308,7 +2308,7 @@ const styles = StyleSheet.create({
     fontWeight: '700'
   },
   actionSeatBtn: {
-    backgroundColor: '#3B82F6',
+    backgroundColor: '#C8A96E',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 6
@@ -2330,7 +2330,7 @@ const styles = StyleSheet.create({
     fontWeight: '700'
   },
   actionCancelBtn: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#1C1917',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 6
@@ -2350,7 +2350,7 @@ const styles = StyleSheet.create({
   },
   earningsCard: {
     width: '48%',
-    backgroundColor: '#111827',
+    backgroundColor: '#1C1917',
     borderRadius: 12,
     padding: 16,
     borderWidth: 1,
@@ -2359,7 +2359,7 @@ const styles = StyleSheet.create({
   earningsValue: {
     fontSize: 24,
     fontWeight: '800',
-    color: '#60A5FA'
+    color: '#D4B87A'
   },
   earningsLabel: {
     fontSize: 13,
@@ -2373,7 +2373,7 @@ const styles = StyleSheet.create({
     marginTop: 4
   },
   guaranteeBox: {
-    backgroundColor: '#111827',
+    backgroundColor: '#1C1917',
     borderRadius: 14,
     padding: 18,
     borderWidth: 1,
@@ -2396,7 +2396,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#111827',
+    backgroundColor: '#1C1917',
     borderRadius: 12,
     padding: 16,
     marginBottom: 10,
@@ -2423,7 +2423,7 @@ const styles = StyleSheet.create({
   emptyCard: {
     padding: 36,
     alignItems: 'center',
-    backgroundColor: '#111827',
+    backgroundColor: '#1C1917',
     borderRadius: 14,
     borderWidth: 1,
     borderColor: '#1F2937'
@@ -2452,7 +2452,7 @@ const styles = StyleSheet.create({
     padding: 20
   },
   modalContent: {
-    backgroundColor: '#111827',
+    backgroundColor: '#1C1917',
     borderRadius: 16,
     padding: 20,
     borderWidth: 1,
@@ -2479,7 +2479,7 @@ const styles = StyleSheet.create({
     fontWeight: '600'
   },
   modalSave: {
-    backgroundColor: '#3B82F6',
+    backgroundColor: '#C8A96E',
     paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: 8
@@ -2491,7 +2491,7 @@ const styles = StyleSheet.create({
 
   // Staff Management Styles
   addStaffHeaderBtn: {
-    backgroundColor: '#3B82F6',
+    backgroundColor: '#C8A96E',
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 8
@@ -2502,15 +2502,15 @@ const styles = StyleSheet.create({
     fontSize: 12
   },
   staffNoticeBanner: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#121110',
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#1C1917',
     padding: 12,
     borderRadius: 10,
     marginBottom: 14
   },
   staffNoticeTitle: {
-    color: '#60A5FA',
+    color: '#D4B87A',
     fontSize: 12,
     fontWeight: '700',
     marginBottom: 3
@@ -2521,12 +2521,12 @@ const styles = StyleSheet.create({
     lineHeight: 16
   },
   ownerReferralCard: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#121110',
     borderRadius: 12,
     padding: 14,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#1C1917',
     borderLeftWidth: 4,
     borderLeftColor: '#F59E0B'
   },
@@ -2571,13 +2571,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#0F172A',
+    backgroundColor: '#121110',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
     marginTop: 8,
     borderWidth: 1,
-    borderColor: '#1E293B'
+    borderColor: '#1C1917'
   },
   barberReferralPill: {
     flexDirection: 'row',
@@ -2599,7 +2599,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 4,
-    backgroundColor: '#1E293B'
+    backgroundColor: '#1C1917'
   },
   barberCopyText: {
     fontSize: 10,
@@ -2607,7 +2607,7 @@ const styles = StyleSheet.create({
     fontWeight: '600'
   },
   staffCard: {
-    backgroundColor: '#111827',
+    backgroundColor: '#1C1917',
     borderRadius: 12,
     padding: 14,
     marginBottom: 10,
@@ -2622,9 +2622,9 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#1C1917',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#38322B',
     justifyContent: 'center',
     alignItems: 'center'
   },
@@ -2643,7 +2643,7 @@ const styles = StyleSheet.create({
     borderRadius: 4
   },
   staffRolePillText: {
-    color: '#60A5FA',
+    color: '#D4B87A',
     fontSize: 9,
     fontWeight: '800'
   },
@@ -2690,7 +2690,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 6,
-    backgroundColor: '#1E293B'
+    backgroundColor: '#1C1917'
   },
   staffActionBtnText: {
     fontSize: 11,
@@ -2708,14 +2708,14 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#1C1917',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#38322B',
     alignItems: 'center'
   },
   roleChipActive: {
     backgroundColor: 'rgba(59, 130, 246, 0.2)',
-    borderColor: '#3B82F6'
+    borderColor: '#C8A96E'
   },
   roleChipText: {
     fontSize: 11,
@@ -2723,13 +2723,13 @@ const styles = StyleSheet.create({
     color: '#94A3B8'
   },
   roleChipTextActive: {
-    color: '#60A5FA',
+    color: '#D4B87A',
     fontWeight: '700'
   },
 
   // Issued Credentials Receipt
   credentialsModalContent: {
-    backgroundColor: '#111827',
+    backgroundColor: '#1C1917',
     borderRadius: 16,
     padding: 22,
     borderWidth: 1,
@@ -2750,11 +2750,11 @@ const styles = StyleSheet.create({
     marginBottom: 16
   },
   credentialsBox: {
-    backgroundColor: '#0B0F19',
+    backgroundColor: '#121110',
     borderRadius: 10,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#1C1917',
     marginBottom: 14
   },
   credRow: {
@@ -2775,7 +2775,7 @@ const styles = StyleSheet.create({
   credHighlight: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#60A5FA',
+    color: '#D4B87A',
     marginTop: 2
   },
   credentialsTipBox: {
@@ -2788,11 +2788,11 @@ const styles = StyleSheet.create({
   },
   credentialsTipText: {
     fontSize: 11,
-    color: '#93C5FD',
+    color: '#E6D3A7',
     lineHeight: 16
   },
   credentialsDoneBtn: {
-    backgroundColor: '#3B82F6',
+    backgroundColor: '#C8A96E',
     borderRadius: 10,
     paddingVertical: 12,
     alignItems: 'center'
