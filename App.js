@@ -11,7 +11,6 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import CustomerApp from './apps/customer/App';
 import StaffApp from './apps/staff/App';
-import AdminMobileApp from './apps/admin/mobile/App';
 import OwnerMobileApp from './apps/owner/mobile/App';
 
 /**
@@ -20,13 +19,11 @@ import OwnerMobileApp from './apps/owner/mobile/App';
  * Each application is a complete, standalone mobile app:
  * - 📱 Customer App (apps/customer)
  * - 💈 Staff App (apps/staff)
- * - 👑 Admin Mobile App (apps/admin/mobile)
  * - 🏪 Owner Mobile App (apps/owner/mobile)
  *
  * To launch any app directly without this selector:
  *   npm run customer       (or npm run dev:customer)
  *   npm run staff          (or npm run dev:staff)
- *   npm run admin:mobile   (or npm run dev:admin:mobile)
  *   npm run owner:mobile   (or npm run dev:owner:mobile)
  */
 export default function RootMonorepoApp() {
@@ -65,23 +62,7 @@ export default function RootMonorepoApp() {
     );
   }
 
-  // 3. Standalone Admin Mobile App (100% full screen, zero switcher tabs)
-  if (selectedApp === 'admin') {
-    return (
-      <View style={styles.fullScreenWrapper}>
-        <AdminMobileApp />
-        <TouchableOpacity
-          style={styles.exitPill}
-          onPress={() => setSelectedApp(null)}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.exitPillText}>⎋ Switch App</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
-
-  // 4. Standalone Owner Mobile App (100% full screen, zero switcher tabs)
+  // 3. Standalone Owner Mobile App (100% full screen, zero switcher tabs)
   if (selectedApp === 'owner') {
     return (
       <View style={styles.fullScreenWrapper}>
@@ -97,7 +78,7 @@ export default function RootMonorepoApp() {
     );
   }
 
-  // 5. Clean App Selector (Shown when root `expo start` is run without target)
+  // 4. Clean App Selector (Shown when root `expo start` is run without target)
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar style="light" />
@@ -149,27 +130,7 @@ export default function RootMonorepoApp() {
           </View>
         </TouchableOpacity>
 
-        {/* Option 3: Admin Mobile App */}
-        <TouchableOpacity
-          style={styles.appCard}
-          onPress={() => setSelectedApp('admin')}
-          activeOpacity={0.85}
-        >
-          <View style={[styles.iconCircle, { borderColor: '#F59E0B' }]}>
-            <Text style={styles.cardEmoji}>👑</Text>
-          </View>
-          <View style={styles.cardDetails}>
-            <Text style={styles.cardTitle}>Super Admin Mobile App</Text>
-            <Text style={styles.cardDesc}>
-              Approve new barbershops, live platform analytics, tamper audit logs, and tickets.
-            </Text>
-            <View style={styles.badgeRow}>
-              <Text style={styles.badgeAdmin}>Separate Admin App</Text>
-            </View>
-          </View>
-        </TouchableOpacity>
-
-        {/* Option 4: Owner Mobile App */}
+        {/* Option 3: Owner Mobile App */}
         <TouchableOpacity
           style={styles.appCard}
           onPress={() => setSelectedApp('owner')}
@@ -194,7 +155,6 @@ export default function RootMonorepoApp() {
           <Text style={styles.terminalTitle}>💻 Run Separately From Terminal:</Text>
           <Text style={styles.terminalCode}>npm run customer  # Customer App (Port 8081)</Text>
           <Text style={styles.terminalCode}>npm run staff     # Staff Barber App (Port 8082)</Text>
-          <Text style={styles.terminalCode}>npm run admin:mobile  # Admin Mobile App (Port 8083)</Text>
           <Text style={styles.terminalCode}>npm run owner:mobile  # Owner Mobile App (Port 8084)</Text>
         </View>
       </ScrollView>
@@ -295,12 +255,6 @@ const styles = StyleSheet.create({
   },
   badgeStaff: {
     color: '#60A5FA',
-    fontSize: 10,
-    fontWeight: '700',
-    textTransform: 'uppercase'
-  },
-  badgeAdmin: {
-    color: '#F59E0B',
     fontSize: 10,
     fontWeight: '700',
     textTransform: 'uppercase'
