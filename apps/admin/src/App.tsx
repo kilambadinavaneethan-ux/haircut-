@@ -697,6 +697,30 @@ export default function AdminApp() {
             padding: '28px 32px'
           }}
         >
+          {activeTab !== 'overview' && (
+            <div style={{ marginBottom: 20 }}>
+              <button
+                type="button"
+                onClick={() => setActiveTab('overview')}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 14px',
+                  backgroundColor: 'rgba(200, 169, 110, 0.12)',
+                  border: '1px solid rgba(200, 169, 110, 0.3)',
+                  borderRadius: 6,
+                  color: '#9E7D3B',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: 'pointer'
+                }}
+              >
+                ← Back to Platform Overview
+              </button>
+            </div>
+          )}
+
           {activeTab === 'overview' && (
             <Overview
               shops={shops}

@@ -16,9 +16,10 @@ import { getSupabaseClient } from '@quickcut/shared';
 
 interface StaffAuthScreenProps {
   onLoginSuccess: () => void;
+  onBack?: () => void;
 }
 
-export function StaffAuthScreen({ onLoginSuccess }: StaffAuthScreenProps) {
+export function StaffAuthScreen({ onLoginSuccess, onBack }: StaffAuthScreenProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -69,6 +70,18 @@ export function StaffAuthScreen({ onLoginSuccess }: StaffAuthScreenProps) {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        {onBack && (
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={onBack}
+            activeOpacity={0.7}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Ionicons name="arrow-back" size={18} color="#C8A96E" />
+            <Text style={styles.backButtonText}>Back to All Apps</Text>
+          </TouchableOpacity>
+        )}
+
         {/* Brand Area */}
         <View style={styles.brandArea}>
           <View style={styles.iconCircle}>
@@ -362,5 +375,23 @@ const styles = StyleSheet.create({
     color: '#6B7280',
     fontSize: 12,
     fontWeight: '500'
+  },
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    marginBottom: 20,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    backgroundColor: 'rgba(200, 169, 110, 0.1)',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(200, 169, 110, 0.25)',
+    gap: 6
+  },
+  backButtonText: {
+    fontSize: 13,
+    color: '#C8A96E',
+    fontWeight: '600'
   }
 });

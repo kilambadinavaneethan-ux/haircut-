@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Modal,
   StyleSheet,
@@ -93,6 +93,14 @@ export function AddWalkinModal({
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
+              <TouchableOpacity
+                onPress={onClose}
+                style={styles.modalBackBtn}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="arrow-back" size={18} color="#C8A96E" />
+              </TouchableOpacity>
               <View style={styles.iconContainer}>
                 <Ionicons name="person-add-outline" size={20} color="#C8A96E" />
               </View>
@@ -304,6 +312,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12
+  },
+  modalBackBtn: {
+    padding: 6,
+    marginRight: 4,
+    borderRadius: 6,
+    backgroundColor: 'rgba(200, 169, 110, 0.12)'
   },
   iconContainer: {
     width: 40,

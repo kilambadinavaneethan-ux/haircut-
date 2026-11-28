@@ -28,6 +28,7 @@ declare const __DEV__: boolean | undefined;
 
 interface AuthScreenProps {
   onAuthSuccess: (user?: { id: string; email: string }) => void;
+  onBack?: () => void;
 }
 
 interface FloatingInputProps {
@@ -112,7 +113,7 @@ function FloatingInput({
   );
 }
 
-export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
+export function AuthScreen({ onAuthSuccess, onBack }: AuthScreenProps) {
   const [isSignUp, setIsSignUp] = useState(false);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -298,6 +299,18 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        {onBack && (
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={onBack}
+            activeOpacity={0.7}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Ionicons name="arrow-back" size={18} color={COLORS.brand.gold} />
+            <Text style={styles.backButtonText}>Back to All Apps</Text>
+          </TouchableOpacity>
+        )}
+
         {/* Brand Logo Header */}
         <View style={styles.brandContainer}>
           <View style={styles.logoCircle}>
@@ -724,5 +737,23 @@ const styles = StyleSheet.create({
     fontSize: TYPOGRAPHY.micro.fontSize,
     color: COLORS.dark.text.muted,
     textDecorationLine: 'underline'
+  },
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    marginBottom: SPACING.md,
+    paddingVertical: SPACING.xs,
+    paddingHorizontal: SPACING.sm,
+    backgroundColor: 'rgba(200, 169, 110, 0.1)',
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(200, 169, 110, 0.25)',
+    gap: 6
+  },
+  backButtonText: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    color: COLORS.brand.gold,
+    fontWeight: '600'
   }
 });

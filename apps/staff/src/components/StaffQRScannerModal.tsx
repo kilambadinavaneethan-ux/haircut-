@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Modal,
   StyleSheet,
@@ -90,16 +90,26 @@ export function StaffQRScannerModal({
 
         {/* Top Header Bar */}
         <View style={styles.header}>
+          <TouchableOpacity
+            style={styles.backBtn}
+            onPress={onClose}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="arrow-back" size={18} color="#C8A96E" />
+            <Text style={styles.backBtnText}>Back</Text>
+          </TouchableOpacity>
+
           <View style={styles.headerTitleContainer}>
-            <Ionicons name="qr-code-outline" size={20} color="#C8A96E" />
-            <Text style={styles.headerTitle}>Scan Customer QR Code</Text>
+            <Ionicons name="qr-code-outline" size={18} color="#C8A96E" />
+            <Text style={styles.headerTitle}>Scan Arrival QR</Text>
           </View>
           <TouchableOpacity
             onPress={onClose}
             style={styles.closeBtn}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <Ionicons name="close" size={24} color="#F5F5F5" />
+            <Ionicons name="close" size={22} color="#F5F5F5" />
           </TouchableOpacity>
         </View>
 
@@ -257,6 +267,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 8
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: 'rgba(200, 169, 110, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(200, 169, 110, 0.25)',
+    gap: 4
+  },
+  backBtnText: {
+    color: '#C8A96E',
+    fontSize: 13,
+    fontWeight: '600'
   },
   headerTitleContainer: {
     flexDirection: 'row',

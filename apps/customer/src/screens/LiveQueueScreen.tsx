@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet,
   Text,
@@ -236,6 +236,19 @@ export function LiveQueueScreen({
         />
       }
     >
+      {/* Top Back Action Bar */}
+      <View style={styles.topBackBar}>
+        <TouchableOpacity
+          style={styles.backToShopsBtn}
+          onPress={onNavigateToShops}
+          activeOpacity={0.7}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <Ionicons name="arrow-back" size={16} color={COLORS.brand.gold} />
+          <Text style={styles.backToShopsText}>Back to Barbershops</Text>
+        </TouchableOpacity>
+      </View>
+
       {/* Top Status Header */}
       <View
         style={[
@@ -379,7 +392,7 @@ export function LiveQueueScreen({
 const styles = StyleSheet.create({
   container: {
     padding: SPACING.lg,
-    paddingBottom: SPACING['4xl'],
+    paddingBottom: 112,
     backgroundColor: COLORS.dark.bg.primary
   },
   emptyContainer: {
@@ -387,6 +400,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: SPACING['2xl'],
+    paddingBottom: 112,
     backgroundColor: COLORS.dark.bg.primary
   },
   emptyIconCircle: {
@@ -664,5 +678,27 @@ const styles = StyleSheet.create({
     fontSize: TYPOGRAPHY.caption.fontSize,
     fontWeight: '600',
     color: COLORS.dark.text.muted
+  },
+  topBackBar: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: SPACING.md
+  },
+  backToShopsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: SPACING.xs,
+    paddingHorizontal: SPACING.sm,
+    backgroundColor: 'rgba(200, 169, 110, 0.1)',
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(200, 169, 110, 0.25)',
+    gap: 6
+  },
+  backToShopsText: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    color: COLORS.brand.gold,
+    fontWeight: '600'
   }
 });

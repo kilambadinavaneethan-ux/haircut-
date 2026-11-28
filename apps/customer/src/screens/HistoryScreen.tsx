@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   StyleSheet,
   Text,
@@ -151,6 +151,17 @@ export function HistoryScreen({ customerId, onBrowseShops }: HistoryScreenProps)
       }
     >
       <View style={styles.headerArea}>
+        {onBrowseShops && (
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={onBrowseShops}
+            activeOpacity={0.7}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Ionicons name="arrow-back" size={16} color={COLORS.brand.gold} />
+            <Text style={styles.backButtonText}>Back to Barbershops</Text>
+          </TouchableOpacity>
+        )}
         <Text style={styles.screenTitle}>Visit History</Text>
         <Text style={styles.screenSubtitle}>
           Past haircuts, styling sessions, and queue receipts
@@ -248,7 +259,7 @@ export function HistoryScreen({ customerId, onBrowseShops }: HistoryScreenProps)
 const styles = StyleSheet.create({
   container: {
     padding: SPACING.lg,
-    paddingBottom: SPACING['4xl'],
+    paddingBottom: 112,
     backgroundColor: COLORS.dark.bg.primary
   },
   headerArea: {
@@ -456,5 +467,23 @@ const styles = StyleSheet.create({
     fontSize: TYPOGRAPHY.body.fontSize,
     fontWeight: '700',
     color: COLORS.brand.espresso
+  },
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    marginBottom: SPACING.md,
+    paddingVertical: SPACING.xs,
+    paddingHorizontal: SPACING.sm,
+    backgroundColor: 'rgba(200, 169, 110, 0.1)',
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(200, 169, 110, 0.25)',
+    gap: 6
+  },
+  backButtonText: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    color: COLORS.brand.gold,
+    fontWeight: '600'
   }
 });

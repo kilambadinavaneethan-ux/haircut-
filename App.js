@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar';
 import CustomerApp from './apps/customer/App';
 import StaffApp from './apps/staff/App';
 import OwnerMobileApp from './apps/owner/mobile/App';
+import AdminMobileApp from './apps/admin/mobile/App';
 
 /**
  * QuickCut Monorepo Unified Root Entry Point
@@ -20,65 +21,95 @@ import OwnerMobileApp from './apps/owner/mobile/App';
  * - 📱 Customer App (apps/customer)
  * - 💈 Staff App (apps/staff)
  * - 🏪 Owner Mobile App (apps/owner/mobile)
+ * - 👑 Admin Mobile App (apps/admin/mobile)
  *
  * To launch any app directly without this selector:
  *   npm run customer       (or npm run dev:customer)
  *   npm run staff          (or npm run dev:staff)
  *   npm run owner:mobile   (or npm run dev:owner:mobile)
+ *   npm run admin:mobile   (or npm run dev:admin:mobile)
  */
 export default function RootMonorepoApp() {
   const target = process.env.EXPO_PUBLIC_APP_TARGET;
   const [selectedApp, setSelectedApp] = useState(target || null);
 
-  // 1. Standalone Customer App (100% full screen, zero switcher tabs)
+  const handleBackToApps = () => {
+    setSelectedApp(null);
+  };
+
+  // 1. Standalone Customer App
   if (selectedApp === 'customer') {
     return (
       <View style={styles.fullScreenWrapper}>
-        <CustomerApp />
+        <CustomerApp onBack={handleBackToApps} />
         <TouchableOpacity
-          style={styles.exitPill}
-          onPress={() => setSelectedApp(null)}
+          style={styles.floatingBackButton}
+          onPress={handleBackToApps}
           activeOpacity={0.8}
+          accessibilityLabel="Back to All Apps"
         >
-          <Text style={styles.exitPillText}>⎋ Switch App</Text>
+          <Text style={styles.floatingBackButtonArrow}>←</Text>
+          <Text style={styles.floatingBackButtonText}>Back to All Apps</Text>
         </TouchableOpacity>
       </View>
     );
   }
 
-  // 2. Standalone Staff App (100% full screen, zero switcher tabs)
+  // 2. Standalone Staff App
   if (selectedApp === 'staff') {
     return (
       <View style={styles.fullScreenWrapper}>
-        <StaffApp />
+        <StaffApp onBack={handleBackToApps} />
         <TouchableOpacity
-          style={styles.exitPill}
-          onPress={() => setSelectedApp(null)}
+          style={styles.floatingBackButton}
+          onPress={handleBackToApps}
           activeOpacity={0.8}
+          accessibilityLabel="Back to All Apps"
         >
-          <Text style={styles.exitPillText}>⎋ Switch App</Text>
+          <Text style={styles.floatingBackButtonArrow}>←</Text>
+          <Text style={styles.floatingBackButtonText}>Back to All Apps</Text>
         </TouchableOpacity>
       </View>
     );
   }
 
-  // 3. Standalone Owner Mobile App (100% full screen, zero switcher tabs)
+  // 3. Standalone Owner Mobile App
   if (selectedApp === 'owner') {
     return (
       <View style={styles.fullScreenWrapper}>
-        <OwnerMobileApp />
+        <OwnerMobileApp onBack={handleBackToApps} />
         <TouchableOpacity
-          style={styles.exitPill}
-          onPress={() => setSelectedApp(null)}
+          style={styles.floatingBackButton}
+          onPress={handleBackToApps}
           activeOpacity={0.8}
+          accessibilityLabel="Back to All Apps"
         >
-          <Text style={styles.exitPillText}>⎋ Switch App</Text>
+          <Text style={styles.floatingBackButtonArrow}>←</Text>
+          <Text style={styles.floatingBackButtonText}>Back to All Apps</Text>
         </TouchableOpacity>
       </View>
     );
   }
 
-  // 4. Clean App Selector (Shown when root `expo start` is run without target)
+  // 4. Standalone Admin Mobile App
+  if (selectedApp === 'admin') {
+    return (
+      <View style={styles.fullScreenWrapper}>
+        <AdminMobileApp onBack={handleBackToApps} />
+        <TouchableOpacity
+          style={styles.floatingBackButton}
+          onPress={handleBackToApps}
+          activeOpacity={0.8}
+          accessibilityLabel="Back to All Apps"
+        >
+          <Text style={styles.floatingBackButtonArrow}>←</Text>
+          <Text style={styles.floatingBackButtonText}>Back to All Apps</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  // 5. Clean App Selector (Shown when root `expo start` is run without target)
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar style="light" />
@@ -150,12 +181,33 @@ export default function RootMonorepoApp() {
           </View>
         </TouchableOpacity>
 
+        {/* Option 4: Admin Mobile App */}
+        <TouchableOpacity
+          style={styles.appCard}
+          onPress={() => setSelectedApp('admin')}
+          activeOpacity={0.85}
+        >
+          <View style={[styles.iconCircle, { borderColor: '#EAB308' }]}>
+            <Text style={styles.cardEmoji}>👑</Text>
+          </View>
+          <View style={styles.cardDetails}>
+            <Text style={styles.cardTitle}>Platform Admin Console</Text>
+            <Text style={styles.cardDesc}>
+              Approve barbershops, provision accounts, audit platform actions, and review tickets.
+            </Text>
+            <View style={styles.badgeRow}>
+              <Text style={[styles.badgeStaff, { color: '#EAB308' }]}>Separate Admin App</Text>
+            </View>
+          </View>
+        </TouchableOpacity>
+
         {/* Terminal Commands Guide */}
         <View style={styles.terminalBox}>
           <Text style={styles.terminalTitle}>💻 Run Separately From Terminal:</Text>
           <Text style={styles.terminalCode}>npm run customer  # Customer App (Port 8081)</Text>
           <Text style={styles.terminalCode}>npm run staff     # Staff Barber App (Port 8082)</Text>
           <Text style={styles.terminalCode}>npm run owner:mobile  # Owner Mobile App (Port 8084)</Text>
+          <Text style={styles.terminalCode}>npm run admin:mobile  # Admin Console (Port 8083)</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -167,21 +219,34 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#090D16'
   },
-  exitPill: {
+  floatingBackButton: {
     position: 'absolute',
-    top: 50,
-    right: 16,
-    backgroundColor: 'rgba(15, 23, 42, 0.88)',
+    top: Platform.OS === 'ios' ? 52 : 36,
+    right: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(15, 23, 42, 0.92)',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#475569',
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: 20,
-    zIndex: 9999
+    zIndex: 99999,
+    elevation: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.35,
+    shadowRadius: 4,
+    gap: 5
   },
-  exitPillText: {
-    color: '#CBD5E1',
-    fontSize: 11,
+  floatingBackButtonArrow: {
+    color: '#F8FAFC',
+    fontSize: 14,
+    fontWeight: '800'
+  },
+  floatingBackButtonText: {
+    color: '#F8FAFC',
+    fontSize: 12,
     fontWeight: '700'
   },
   container: {

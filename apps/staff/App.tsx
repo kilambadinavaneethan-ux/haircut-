@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   StyleSheet,
   Text,
@@ -25,7 +25,11 @@ import { StaffQRScannerModal } from './src/components/StaffQRScannerModal';
 import { AddWalkinModal } from './src/components/AddWalkinModal';
 import { QueueItemCard } from './src/components/QueueItemCard';
 
-export default function StaffApp() {
+interface StaffAppProps {
+  onBack?: () => void;
+}
+
+export default function StaffApp({ onBack }: StaffAppProps) {
   const [sessionUser, setSessionUser] = useState<{ id: string; email: string } | null>(null);
   const [assignedShop, setAssignedShop] = useState<Shop | null>(null);
   const [services, setServices] = useState<Service[]>([]);
@@ -556,6 +560,7 @@ export default function StaffApp() {
       <SafeAreaView style={styles.container}>
         <StatusBar style="light" />
         <StaffAuthScreen
+          onBack={onBack}
           onLoginSuccess={async () => {
             const { data: { session } } = await supabase.auth.getSession();
             if (session?.user) {
@@ -574,6 +579,17 @@ export default function StaffApp() {
       <SafeAreaView style={styles.container}>
         <StatusBar style="light" />
         <View style={styles.unassignedContainer}>
+          {onBack && (
+            <TouchableOpacity
+              style={styles.unassignedBackBtn}
+              onPress={onBack}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="arrow-back" size={16} color="#C8A96E" />
+              <Text style={styles.unassignedBackBtnText}>Back to All Apps</Text>
+            </TouchableOpacity>
+          )}
+
           <View style={styles.unassignedIconWrapper}>
             <Ionicons name="storefront-outline" size={32} color="#FACC15" />
           </View>
@@ -711,12 +727,25 @@ export default function StaffApp() {
 
       {/* Top Header */}
       <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <Text style={styles.shopName} numberOfLines={1}>
-            {assignedShop.name}
-          </Text>
-          <View style={styles.stationBadge}>
-            <Text style={styles.stationBadgeText}>STAFF STATION</Text>
+        <View style={styles.headerLeftRow}>
+          {onBack && (
+            <TouchableOpacity
+              style={styles.headerBackBtn}
+              onPress={onBack}
+              activeOpacity={0.7}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Ionicons name="arrow-back" size={18} color="#C8A96E" />
+              <Text style={styles.headerBackBtnText}>Apps</Text>
+            </TouchableOpacity>
+          )}
+          <View style={styles.headerLeft}>
+            <Text style={styles.shopName} numberOfLines={1}>
+              {assignedShop.name}
+            </Text>
+            <View style={styles.stationBadge}>
+              <Text style={styles.stationBadgeText}>STAFF STATION</Text>
+            </View>
           </View>
         </View>
 
@@ -852,7 +881,16 @@ export default function StaffApp() {
 
             {/* Sheet Header */}
             <View style={styles.sheetHeader}>
-              <View>
+              <TouchableOpacity
+                onPress={() => setSettingsVisible(false)}
+                style={styles.sheetBackBtn}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="arrow-back" size={18} color="#C8A96E" />
+                <Text style={styles.sheetBackBtnText}>Back</Text>
+              </TouchableOpacity>
+              <View style={{ flex: 1, marginLeft: 8 }}>
                 <Text style={styles.sheetTitle}>Station Settings</Text>
                 <Text style={styles.sheetSubtitle}>{assignedShop.name}</Text>
               </View>
@@ -1059,6 +1097,23 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600'
   },
+  unassignedBackBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: 'rgba(200, 169, 110, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(200, 169, 110, 0.25)',
+    gap: 6,
+    marginBottom: 20
+  },
+  unassignedBackBtnText: {
+    color: '#C8A96E',
+    fontSize: 13,
+    fontWeight: '600'
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1068,6 +1123,45 @@ const styles = StyleSheet.create({
     backgroundColor: '#1A1A1A',
     borderBottomWidth: 1,
     borderBottomColor: '#242424'
+  },
+  headerLeftRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginRight: 12
+  },
+  headerBackBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 5,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    backgroundColor: 'rgba(200, 169, 110, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(200, 169, 110, 0.25)',
+    gap: 4
+  },
+  headerBackBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#C8A96E'
+  },
+  sheetBackBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 5,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+    backgroundColor: 'rgba(200, 169, 110, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(200, 169, 110, 0.25)',
+    gap: 4
+  },
+  sheetBackBtnText: {
+    color: '#C8A96E',
+    fontSize: 12,
+    fontWeight: '600'
   },
   headerLeft: {
     flex: 1,

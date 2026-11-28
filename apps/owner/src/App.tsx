@@ -813,6 +813,28 @@ export default function OwnerApp() {
               <IconMenu size={22} />
             </button>
 
+            {activeTab !== 'overview' && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('overview')}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 12px',
+                  backgroundColor: 'rgba(200, 169, 110, 0.1)',
+                  border: '1px solid rgba(200, 169, 110, 0.3)',
+                  borderRadius: 6,
+                  color: THEME.colors.brandGold,
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: 'pointer'
+                }}
+              >
+                ← Back to Overview
+              </button>
+            )}
+
             <div>
               <h2
                 style={{

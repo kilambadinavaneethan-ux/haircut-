@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -28,13 +28,15 @@ interface ProfileScreenProps {
   email: string | null;
   onSignOut: () => void;
   onProfileUpdated?: (updated: Profile) => void;
+  onBack?: () => void;
 }
 
 export function ProfileScreen({
   profile,
   email,
   onSignOut,
-  onProfileUpdated
+  onProfileUpdated,
+  onBack
 }: ProfileScreenProps) {
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [editModalVisible, setEditModalVisible] = useState(false);
@@ -111,6 +113,17 @@ export function ProfileScreen({
   return (
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
       <View style={styles.headerArea}>
+        {onBack && (
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={onBack}
+            activeOpacity={0.7}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Ionicons name="arrow-back" size={16} color={COLORS.brand.gold} />
+            <Text style={styles.backButtonText}>Back to Barbershops</Text>
+          </TouchableOpacity>
+        )}
         <Text style={styles.screenTitle}>Customer Profile</Text>
         <Text style={styles.screenSubtitle}>Manage your account preferences and queue settings</Text>
       </View>
@@ -337,7 +350,7 @@ export function ProfileScreen({
 const styles = StyleSheet.create({
   container: {
     padding: SPACING.lg,
-    paddingBottom: SPACING['5xl'],
+    paddingBottom: 112,
     backgroundColor: COLORS.dark.bg.primary
   },
   headerArea: {
@@ -607,5 +620,23 @@ const styles = StyleSheet.create({
     color: COLORS.brand.espresso,
     fontWeight: '700',
     fontSize: TYPOGRAPHY.body.fontSize
+  },
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    marginBottom: SPACING.md,
+    paddingVertical: SPACING.xs,
+    paddingHorizontal: SPACING.sm,
+    backgroundColor: 'rgba(200, 169, 110, 0.1)',
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(200, 169, 110, 0.25)',
+    gap: 6
+  },
+  backButtonText: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    color: COLORS.brand.gold,
+    fontWeight: '600'
   }
 });

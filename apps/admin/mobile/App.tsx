@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   Text,
@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   Shop,
   Profile,
@@ -59,7 +60,11 @@ const SEED_SHOPS: Shop[] = [
   }
 ];
 
-export default function AdminMobileApp() {
+interface AdminMobileAppProps {
+  onBack?: () => void;
+}
+
+export default function AdminMobileApp({ onBack }: AdminMobileAppProps) {
   const [adminUser, setAdminUser] = useState<{ id: string; email: string; name: string } | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
 
@@ -623,6 +628,18 @@ export default function AdminMobileApp() {
       <SafeAreaView style={styles.authContainer}>
         <StatusBar style="light" />
         <ScrollView contentContainerStyle={styles.authScroll}>
+          {onBack && (
+            <TouchableOpacity
+              style={styles.authBackBtn}
+              onPress={onBack}
+              activeOpacity={0.7}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Ionicons name="arrow-back" size={18} color="#C8A96E" />
+              <Text style={styles.authBackBtnText}>Back to All Apps</Text>
+            </TouchableOpacity>
+          )}
+
           <View style={styles.authHeader}>
             <View style={styles.crownCircle}>
               <Text style={styles.crownEmoji}>👑</Text>
@@ -797,6 +814,17 @@ export default function AdminMobileApp() {
 
       {/* Top Navbar */}
       <View style={styles.navbar}>
+        {onBack && (
+          <TouchableOpacity
+            style={styles.navBackBtn}
+            onPress={onBack}
+            activeOpacity={0.7}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Ionicons name="arrow-back" size={18} color="#C8A96E" />
+            <Text style={styles.navBackBtnText}>Apps</Text>
+          </TouchableOpacity>
+        )}
         <View style={styles.navLeft}>
           <Text style={styles.navLogo}>👑 QuickCut Admin</Text>
           <Text style={styles.navUser}>{adminUser.name} ({adminUser.email})</Text>
@@ -904,6 +932,17 @@ export default function AdminMobileApp() {
           <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor="#C8A96E" />
         }
       >
+        {activeTab !== 'shops' && (
+          <TouchableOpacity
+            style={styles.tabBackBar}
+            onPress={() => setActiveTab('shops')}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="arrow-back" size={16} color="#C8A96E" />
+            <Text style={styles.tabBackBarText}>Back to Shops Management</Text>
+          </TouchableOpacity>
+        )}
+
         {/* ======================================= */}
         {/* TAB 1: SHOPS MANAGEMENT                 */}
         {/* ======================================= */}
@@ -1528,7 +1567,17 @@ export default function AdminMobileApp() {
       <Modal visible={createAccountModalVisible} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Provision New Account</Text>
+            <View style={styles.modalHeaderRow}>
+              <TouchableOpacity
+                style={styles.modalBackBtn}
+                onPress={() => setCreateAccountModalVisible(false)}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="arrow-back" size={16} color="#C8A96E" />
+                <Text style={styles.modalBackBtnText}>Back</Text>
+              </TouchableOpacity>
+              <Text style={styles.modalTitle}>Provision New Account</Text>
+            </View>
             <Text style={styles.modalSubtitle}>
               Create a new user account and assign its platform security role.
             </Text>
@@ -1630,7 +1679,17 @@ export default function AdminMobileApp() {
       <Modal visible={!!roleEditProfile} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Change User Role</Text>
+            <View style={styles.modalHeaderRow}>
+              <TouchableOpacity
+                style={styles.modalBackBtn}
+                onPress={() => setRoleEditProfile(null)}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="arrow-back" size={16} color="#C8A96E" />
+                <Text style={styles.modalBackBtnText}>Back</Text>
+              </TouchableOpacity>
+              <Text style={styles.modalTitle}>Change User Role</Text>
+            </View>
             <Text style={styles.modalSubtitle}>
               Reassign platform permissions for &ldquo;{roleEditProfile?.full_name}&rdquo;.
             </Text>
@@ -2671,5 +2730,80 @@ const styles = StyleSheet.create({
   modalSaveText: {
     color: '#121110',
     fontWeight: '700'
+  },
+  authBackBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    marginBottom: 16,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    backgroundColor: 'rgba(200, 169, 110, 0.12)',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(200, 169, 110, 0.25)',
+    gap: 6
+  },
+  authBackBtnText: {
+    fontSize: 13,
+    color: '#C8A96E',
+    fontWeight: '600'
+  },
+  navBackBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    backgroundColor: 'rgba(200, 169, 110, 0.12)',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(200, 169, 110, 0.25)',
+    marginRight: 10,
+    gap: 4
+  },
+  navBackBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#C8A96E'
+  },
+  tabBackBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    marginBottom: 16,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    backgroundColor: 'rgba(200, 169, 110, 0.1)',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(200, 169, 110, 0.2)',
+    gap: 6
+  },
+  tabBackBarText: {
+    fontSize: 13,
+    color: '#C8A96E',
+    fontWeight: '600'
+  },
+  modalHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+    gap: 10
+  },
+  modalBackBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 5,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+    backgroundColor: 'rgba(200, 169, 110, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(200, 169, 110, 0.25)',
+    gap: 4
+  },
+  modalBackBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#C8A96E'
   }
 });

@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Modal,
   StyleSheet,
@@ -219,6 +219,17 @@ export function ShopDetailModal({
           <View style={styles.dragHandleContainer}>
             <View style={styles.dragHandle} />
           </View>
+
+          {/* Back button in top left */}
+          <TouchableOpacity
+            style={styles.backBtn}
+            onPress={onClose}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="arrow-back" size={18} color={COLORS.brand.gold} />
+            <Text style={styles.backBtnText}>Back</Text>
+          </TouchableOpacity>
 
           {/* Close button in top right */}
           <TouchableOpacity
@@ -523,6 +534,26 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: 2,
     backgroundColor: COLORS.dark.border.strong
+  },
+  backBtn: {
+    position: 'absolute',
+    top: SPACING.md,
+    left: SPACING.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.sm,
+    backgroundColor: 'rgba(200, 169, 110, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(200, 169, 110, 0.25)',
+    gap: 4,
+    zIndex: 10
+  },
+  backBtnText: {
+    color: COLORS.brand.gold,
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    fontWeight: '600'
   },
   closeBtn: {
     position: 'absolute',
