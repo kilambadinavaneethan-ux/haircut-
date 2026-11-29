@@ -11,7 +11,12 @@ import {
   View
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Profile, Shop } from '@quickcut/shared';
+import {
+  PlatformSettings,
+  Profile,
+  Shop,
+  formatCommissionNoticeForApp
+} from '@quickcut/shared';
 import { ownerTheme } from '../theme';
 import { FLOATING_TAB_BAR_HEIGHT } from '../components/FloatingTabBar';
 import { DetailRow } from '../components/DetailRow';
@@ -25,6 +30,8 @@ export interface ProfileScreenProps {
   ownerProfile: Profile | null;
   shops: Shop[];
   activeShop: Shop;
+  platformSettings: PlatformSettings;
+  commissionThisMonth: number;
   bottomInset: number;
   scrollToLocationSignal: number;
   onSelectShop: (shopId: string) => void;
@@ -79,6 +86,8 @@ export function ProfileScreen({
   ownerProfile,
   shops,
   activeShop,
+  platformSettings,
+  commissionThisMonth,
   bottomInset,
   scrollToLocationSignal,
   onSelectShop,
@@ -450,7 +459,7 @@ export function ProfileScreen({
         </View>
       </SectionCard>
 
-      {/* f. QuickCut Zero-Fee Guarantee */}
+      {/* f. Platform Commission / Zero-Fee Guarantee */}
       <View style={styles.guaranteeBox}>
         <View style={styles.guaranteeHeader}>
           <Ionicons
@@ -459,11 +468,28 @@ export function ProfileScreen({
             color={ownerTheme.success}
           />
           <Text style={styles.guaranteeTitle}>
-            QuickCut Zero-Fee Guarantee
+            {platformSettings.commission_value > 0
+              ? 'Platform Commission Policy'
+              : 'QuickCut Zero-Fee Guarantee'}
           </Text>
         </View>
         <Text style={styles.guaranteeDesc}>
-          QuickCut operates on a strict ₹0 platform fee model. Every rupee paid by customers belongs 100% to your barbershop. There are no hidden fees, cuts, or percentages deducted.
+          {platformSettings.commission_value > 0
+            ? formatCommissionNoticeForApp(platformSettings)
+            : 'QuickCut operates on a strict ₹0 platform fee model. Every rupee paid by customers belongs 100% to your barbershop. There are no hidden fees, cuts, or percentages deducted.'}
+        </Text>
+        <Text
+          style={{
+            marginTop: 8,
+            fontSize: 12,
+            fontWeight: '700',
+            color: ownerTheme.accent
+          }}
+        >
+          Commission this month: Rs{' '}
+          {Number.isInteger(commissionThisMonth)
+            ? commissionThisMonth
+            : commissionThisMonth.toFixed(2)}
         </Text>
       </View>
 

@@ -15,6 +15,9 @@ import {
   applyMyReferral,
   normalizeShopJoinCode,
   formatShopJoinCode,
+  calculateCommission,
+  formatCommissionRule,
+  formatCommissionNoticeForApp,
   PLATFORM_CONFIG
 } from '../src/index';
 
@@ -2352,6 +2355,52 @@ test('QuickCut Test Suite - Core Business Rules, Security & Invariants', async (
       assert.strictEqual(formatShopJoinCode('ab2c'), 'AB2C');
       assert.strictEqual(formatShopJoinCode('ab2cd'), 'AB2C-D');
       assert.strictEqual(formatShopJoinCode('   '), '');
+    });
+  });
+
+  // =========================================================================
+  // 20. Editable Platform Commission Helpers
+  // =========================================================================
+  await t.test('20. Platform Commission Calculation & Plain-English Formatting', async (suite) => {
+    await suite.test('20a. calculateCommission handles zero, flat, and percent rules accurately', () => {
+      const zero = calculateCommission(300, 'flat', 0);
+      assert.strictEqual(zero.commissionAmount, 0);
+      assert.strictEqual(zero.shopKeepsAmount, 300);
+
+      const flat5 = calculateCommission(300, 'flat', 5);
+      assert.strictEqual(flat5.commissionAmount, 5);
+      assert.strictEqual(flat5.shopKeepsAmount, 295);
+
+      const pct5 = calculateCommission(300, 'percent', 5);
+      assert.strictEqual(pct5.commissionAmount, 15);
+      assert.strictEqual(pct5.shopKeepsAmount, 285);
+
+      const pctfractional = calculateCommission(249, 'percent', 7.5);
+      assert.strictEqual(pctfractional.commissionAmount, 18.68);
+      assert.strictEqual(pctfractional.shopKeepsAmount, 230.32);
+    });
+
+    await suite.test('20b. formatCommissionRule & notice produce clear human-readable text', () => {
+      assert.strictEqual(
+        formatCommissionRule({ commission_type: 'flat', commission_value: 0 }),
+        'Zero fee'
+      );
+      assert.strictEqual(
+        formatCommissionRule({ commission_type: 'flat', commission_value: 5 }),
+        'Rs 5 per app-booked service'
+      );
+      assert.strictEqual(
+        formatCommissionRule({ commission_type: 'percent', commission_value: 5 }),
+        '5% of the service price'
+      );
+      assert.strictEqual(
+        formatCommissionNoticeForApp({ commission_type: 'flat', commission_value: 0 }),
+        'Rs 0 platform fee. You keep 100%.'
+      );
+      assert.strictEqual(
+        formatCommissionNoticeForApp({ commission_type: 'flat', commission_value: 5 }),
+        'Platform commission: Rs 5 per app-booked service. Walk-ins are free.'
+      );
     });
   });
 });

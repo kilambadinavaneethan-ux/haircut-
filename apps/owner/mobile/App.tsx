@@ -24,6 +24,7 @@ import {
   Service,
   Shop,
   createIsolatedAuthClient,
+  formatCommissionNoticeForApp,
   getSupabaseClient
 } from '@quickcut/shared';
 import { ownerTheme } from './src/theme';
@@ -153,6 +154,8 @@ function OwnerMobileAppContent({ onBack }: OwnerMobileAppProps) {
     barbers,
     setBarbers,
     staffList,
+    platformSettings,
+    commissionThisMonth,
     loadingData,
     refreshing,
     dataError,
@@ -703,7 +706,11 @@ function OwnerMobileAppContent({ onBack }: OwnerMobileAppProps) {
 
       Alert.alert(
         'Service Completed',
-        `Haircut for #${entry.queue_number} completed. Revenue added (Rs 0 platform fee).`
+        platformSettings.commission_value > 0
+          ? `Haircut for #${entry.queue_number} completed. ${formatCommissionNoticeForApp(
+              platformSettings
+            )}`
+          : `Haircut for #${entry.queue_number} completed. Revenue added (Rs 0 platform fee).`
       );
       await loadOwnerData();
     } catch (err: unknown) {
@@ -1339,6 +1346,8 @@ function OwnerMobileAppContent({ onBack }: OwnerMobileAppProps) {
           activeQueueEntries={activeQueueEntries}
           completedEntries30d={completedEntries30d}
           barbers={barbers}
+          platformSettings={platformSettings}
+          commissionThisMonth={commissionThisMonth}
           loadingData={loadingData}
           refreshing={refreshing}
           dataError={dataError}
@@ -1418,6 +1427,8 @@ function OwnerMobileAppContent({ onBack }: OwnerMobileAppProps) {
           ownerProfile={ownerProfile}
           shops={shops}
           activeShop={activeShop}
+          platformSettings={platformSettings}
+          commissionThisMonth={commissionThisMonth}
           bottomInset={insets.bottom}
           scrollToLocationSignal={scrollToLocationSignal}
           onSelectShop={selectShop}

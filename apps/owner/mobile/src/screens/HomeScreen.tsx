@@ -9,7 +9,13 @@ import {
   View
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Barber, QueueEntryWithDetails, Shop } from '@quickcut/shared';
+import {
+  Barber,
+  PlatformSettings,
+  QueueEntryWithDetails,
+  Shop,
+  formatCommissionNoticeForApp
+} from '@quickcut/shared';
 import { ownerTheme } from '../theme';
 import { FLOATING_TAB_BAR_HEIGHT } from '../components/FloatingTabBar';
 import { SectionCard } from '../components/SectionCard';
@@ -26,6 +32,8 @@ export interface HomeScreenProps {
   activeQueueEntries: QueueEntryWithDetails[];
   completedEntries30d: QueueEntryWithDetails[];
   barbers: Barber[];
+  platformSettings: PlatformSettings;
+  commissionThisMonth: number;
   loadingData: boolean;
   refreshing: boolean;
   dataError: string | null;
@@ -51,6 +59,8 @@ export function HomeScreen({
   activeQueueEntries,
   completedEntries30d,
   barbers,
+  platformSettings,
+  commissionThisMonth,
   loadingData,
   refreshing,
   dataError,
@@ -398,16 +408,31 @@ export function HomeScreen({
         </View>
       </SectionCard>
 
-      {/* Zero Fee Card */}
+      {/* Platform Commission / Fee Card */}
       <View style={styles.zeroFeeCard}>
         <Ionicons
           name="shield-checkmark-outline"
           size={20}
           color={ownerTheme.success}
         />
-        <Text style={styles.zeroFeeText}>
-          Rs 0 platform fee. You keep 100%.
-        </Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.zeroFeeText}>
+            {formatCommissionNoticeForApp(platformSettings)}
+          </Text>
+          <Text
+            style={{
+              fontSize: 12,
+              fontWeight: '700',
+              color: ownerTheme.textSecondary,
+              marginTop: 2
+            }}
+          >
+            Commission this month: Rs{' '}
+            {Number.isInteger(commissionThisMonth)
+              ? commissionThisMonth
+              : commissionThisMonth.toFixed(2)}
+          </Text>
+        </View>
       </View>
     </ScrollView>
   );

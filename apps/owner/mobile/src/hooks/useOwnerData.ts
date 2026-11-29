@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Barber,
+  PlatformSettings,
   Profile,
   QueueEntryWithDetails,
   Service,
   Shop,
   ShopStaff,
+  getCommissionSummary,
+  getPlatformSettings,
   getSupabaseClient
 } from '@quickcut/shared';
 
@@ -63,6 +66,16 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
   >([]);
   const [barbers, setBarbers] = useState<Barber[]>([]);
   const [staffList, setStaffList] = useState<StaffMemberWithProfile[]>([]);
+  const [platformSettings, setPlatformSettings] = useState<PlatformSettings>({
+    id: 1,
+    commission_type: 'flat',
+    commission_value: 0,
+    reason: null,
+    updated_by: null,
+    updated_by_name: null,
+    updated_at: new Date().toISOString()
+  });
+  const [commissionThisMonth, setCommissionThisMonth] = useState<number>(0);
 
   const [loadingData, setLoadingData] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -88,6 +101,7 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
     setCompletedEntries30d([]);
     setBarbers([]);
     setStaffList([]);
+    setCommissionThisMonth(0);
     setDataError(null);
     setIsLive(false);
     setLoadingData(false);
@@ -107,7 +121,7 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
       setDataError(null);
 
       try {
-        const [shopsRes, profileRes] = await Promise.all([
+        const [shopsRes, profileRes, settingsRes] = await Promise.all([
           supabase
             .from('shops')
             .select('*')
@@ -117,11 +131,13 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
             .from('profiles')
             .select('*')
             .eq('id', ownerUser.id)
-            .maybeSingle()
+            .maybeSingle(),
+          getPlatformSettings()
         ]);
 
         if (isStale()) return;
 
+        setPlatformSettings(settingsRes);
         if (profileRes.data) {
           setOwnerProfile(profileRes.data as Profile);
         }
@@ -170,13 +186,18 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
         }
 
         const thirtyDaysAgoIso = getThirtyDaysStartIso();
+        const now = new Date();
+        const currentMonthStr = `${now.getFullYear()}-${String(
+          now.getMonth() + 1
+        ).padStart(2, '0')}`;
 
         const [
           servicesRes,
           activeQueueRes,
           completedQueueRes,
           barbersRes,
-          staffRes
+          staffRes,
+          commissionRes
         ] = await Promise.all([
           supabase
             .from('services')
@@ -210,7 +231,8 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
           supabase
             .from('shop_staff')
             .select('*, profile:profiles(*)')
-            .eq('shop_id', targetId)
+            .eq('shop_id', targetId),
+          getCommissionSummary(currentMonthStr, targetId)
         ]);
 
         if (isStale()) return;
@@ -228,11 +250,31 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
             activeQueueRes.data as unknown as QueueEntryWithDetails[]
           );
         }
+        const completedRows =
+          (completedQueueRes.data as unknown as QueueEntryWithDetails[]) || [];
         if (completedQueueRes.data) {
-          setCompletedEntries30d(
-            completedQueueRes.data as unknown as QueueEntryWithDetails[]
-          );
+          setCompletedEntries30d(completedRows);
         }
+
+        if (commissionRes.success) {
+          setCommissionThisMonth(commissionRes.total_commission);
+        } else {
+          const monthStartMs = new Date(
+            now.getFullYear(),
+            now.getMonth(),
+            1
+          ).getTime();
+          const fallbackTotal = completedRows
+            .filter((row) => {
+              const ts = new Date(
+                row.completed_at || row.updated_at || row.created_at
+              ).getTime();
+              return !Number.isNaN(ts) && ts >= monthStartMs;
+            })
+            .reduce((sum, row) => sum + Number(row.platform_fee_inr || 0), 0);
+          setCommissionThisMonth(Math.round(fallbackTotal * 100) / 100);
+        }
+
         if (barbersRes.data) setBarbers(barbersRes.data as Barber[]);
         if (staffRes.data) {
           setStaffList(staffRes.data as unknown as StaffMemberWithProfile[]);
@@ -343,6 +385,8 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
     barbers,
     setBarbers,
     staffList,
+    platformSettings,
+    commissionThisMonth,
     loadingData,
     refreshing,
     dataError,

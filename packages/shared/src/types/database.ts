@@ -227,6 +227,7 @@ export interface Database {
           completed_at: string | null;
           is_walkin: boolean;
           is_billable: boolean;
+          platform_fee_inr?: number;
           queue_date: string;
           created_at: string;
           updated_at: string;
@@ -247,6 +248,7 @@ export interface Database {
           completed_at?: string | null;
           is_walkin?: boolean;
           is_billable?: boolean;
+          platform_fee_inr?: number;
           queue_date?: string;
           created_at?: string;
           updated_at?: string;
@@ -267,6 +269,7 @@ export interface Database {
           completed_at?: string | null;
           is_walkin?: boolean;
           is_billable?: boolean;
+          platform_fee_inr?: number;
           queue_date?: string;
           created_at?: string;
           updated_at?: string;
@@ -283,6 +286,7 @@ export interface Database {
           status: 'pending' | 'paid' | 'disputed' | 'waived';
           disputed_until: string;
           dispute_reason: string | null;
+          admin_note?: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -294,8 +298,9 @@ export interface Database {
           rate_per_service?: number;
           amount?: number;
           status?: 'pending' | 'paid' | 'disputed' | 'waived';
-          disputed_until: string;
+          disputed_until?: string;
           dispute_reason?: string | null;
+          admin_note?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -309,6 +314,7 @@ export interface Database {
           status?: 'pending' | 'paid' | 'disputed' | 'waived';
           disputed_until?: string;
           dispute_reason?: string | null;
+          admin_note?: string | null;
           created_at?: string;
           updated_at?: string;
         };
