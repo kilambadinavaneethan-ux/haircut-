@@ -1,241 +1,206 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  Share,
   StyleSheet,
   Text,
-  View,
-  ScrollView,
-  TouchableOpacity,
   TextInput,
-  ActivityIndicator,
-  RefreshControl,
-  Alert,
-  Modal,
-  Platform
+  TouchableOpacity,
+  View
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaProvider,
+  SafeAreaView,
+  useSafeAreaInsets
+} from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
-  Shop,
-  Service,
-  QueueEntryWithDetails,
   Barber,
-  ShopStaff,
   Profile,
-  getSupabaseClient,
-  createIsolatedAuthClient
+  QueueEntryWithDetails,
+  Service,
+  Shop,
+  createIsolatedAuthClient,
+  getSupabaseClient
 } from '@quickcut/shared';
-
-// Seed shop for Alex Rivera (only used if logging in as demo seed owner and offline)
-const SEED_ALEX_SHOP: Shop = {
-  id: '10000000-0000-0000-0000-000000000001',
-  owner_id: '00000000-0000-0000-0000-000000000002',
-  name: 'Crown & Blade Barbershop',
-  address: '42 Brigade Road, Indiranagar, Bengaluru',
-  phone: '+91 80 4123 4567',
-  latitude: 12.9716,
-  longitude: 77.5946,
-  status: 'approved',
-  is_queue_paused: false,
-  opening_time: '09:00:00',
-  closing_time: '21:00:00',
-  created_at: new Date().toISOString(),
-  updated_at: new Date().toISOString()
-};
+import { ownerTheme } from './src/theme';
+import { OwnerUser, useOwnerData } from './src/hooks/useOwnerData';
+import { FloatingTabBar, OwnerTabKey } from './src/components/FloatingTabBar';
+import { ShopSwitcher } from './src/components/ShopSwitcher';
+import { LatLngPoint, LocationPicker } from './src/components/LocationPicker';
+import { ServiceModal } from './src/components/ServiceModal';
+import { AddShopModal } from './src/components/AddShopModal';
+import { EditShopModal } from './src/components/EditShopModal';
+import {
+  IssuedStaffCredentials,
+  ProvisionableStaffRole,
+  StaffAccountModal,
+  StaffCredentialsReceiptModal
+} from './src/components/StaffAccountModal';
+import { AuthScreen, AuthSignUpPayload } from './src/screens/AuthScreen';
+import { HomeScreen } from './src/screens/HomeScreen';
+import { QueueScreen } from './src/screens/QueueScreen';
+import { StaffScreen } from './src/screens/StaffScreen';
+import { ServicesScreen } from './src/screens/ServicesScreen';
+import { ProfileScreen } from './src/screens/ProfileScreen';
 
 interface OwnerMobileAppProps {
   onBack?: () => void;
 }
 
-export default function OwnerMobileApp({ onBack }: OwnerMobileAppProps) {
-  const [ownerUser, setOwnerUser] = useState<{ id: string; email: string; name: string } | null>(null);
+interface SupabaseMutationError {
+  message?: string;
+  code?: string;
+}
+
+interface RpcClient {
+  rpc: (
+    fn: string,
+    args?: Record<string, unknown>
+  ) => Promise<{ data: unknown; error: SupabaseMutationError | null }>;
+}
+
+interface TableClient<TRow> {
+  insert: (
+    values: Record<string, unknown> | Record<string, unknown>[]
+  ) => {
+    select: () => {
+      single: () => Promise<{
+        data: TRow | null;
+        error: SupabaseMutationError | null;
+      }>;
+    };
+  } & Promise<{ data: TRow[] | null; error: SupabaseMutationError | null }>;
+  upsert: (
+    values: Record<string, unknown>
+  ) => Promise<{ error: SupabaseMutationError | null }>;
+  update: (values: Record<string, unknown>) => {
+    eq: (
+      col: string,
+      val: string
+    ) => {
+      eq: (
+        col2: string,
+        val2: string
+      ) => {
+        select: () => {
+          single: () => Promise<{
+            data: TRow | null;
+            error: SupabaseMutationError | null;
+          }>;
+        };
+      } & Promise<{ error: SupabaseMutationError | null }>;
+      select: () => {
+        single: () => Promise<{
+          data: TRow | null;
+          error: SupabaseMutationError | null;
+        }>;
+      };
+    } & Promise<{ error: SupabaseMutationError | null }>;
+  };
+  delete: () => {
+    eq: (col: string, val: string) => Promise<{
+      error: SupabaseMutationError | null;
+    }>;
+  };
+}
+
+function OwnerMobileAppContent({ onBack }: OwnerMobileAppProps) {
+  const insets = useSafeAreaInsets();
+  const supabase = getSupabaseClient();
+  const rpcClient = supabase as unknown as RpcClient;
+
+  const [ownerUser, setOwnerUser] = useState<OwnerUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
-
-  // Auth form state (Supports Sign In & Sign Up with Shop Creation)
-  const [isSignUp, setIsSignUp] = useState(false);
-  const [authEmail, setAuthEmail] = useState('');
-  const [authPassword, setAuthPassword] = useState('');
-  const [authFullName, setAuthFullName] = useState('');
-  const [authPhone, setAuthPhone] = useState('');
-
-  // New Shop Details (for sign-up onboarding)
-  const [signupShopName, setSignupShopName] = useState('');
-  const [signupShopAddress, setSignupShopAddress] = useState('');
-  const [signupShopPhone, setSignupShopPhone] = useState('');
-  const [signupOpeningTime, setSignupOpeningTime] = useState('09:00:00');
-  const [signupClosingTime, setSignupClosingTime] = useState('21:00:00');
-
   const [loggingIn, setLoggingIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<OwnerTabKey>('home');
+  const [scrollToLocationSignal, setScrollToLocationSignal] = useState(0);
 
-  // Isolated Shop State (Only shops owned by this user)
-  const [shops, setShops] = useState<Shop[]>([]);
-  const [activeShopId, setActiveShopId] = useState<string>('');
-  const [services, setServices] = useState<Service[]>([]);
-  const [queueEntries, setQueueEntries] = useState<QueueEntryWithDetails[]>([]);
-  const [barbers, setBarbers] = useState<Barber[]>([]);
-  const [staffList, setStaffList] = useState<(ShopStaff & { profile?: Profile })[]>([]);
-  const [activeTab, setActiveTab] = useState<'queue' | 'staff' | 'services' | 'earnings'>('queue');
-  const [loadingData, setLoadingData] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
+  // No-shop onboarding state (when logged-in owner has 0 shops)
+  const [firstShopName, setFirstShopName] = useState('');
+  const [firstShopAddress, setFirstShopAddress] = useState('');
+  const [firstShopPhone, setFirstShopPhone] = useState('');
+  const [firstShopLocation, setFirstShopLocation] =
+    useState<LatLngPoint | null>(null);
+  const [showFirstShopLocation, setShowFirstShopLocation] = useState(true);
+  const [creatingFirstShop, setCreatingFirstShop] = useState(false);
 
-  // Standalone Shop Registration Modal
-  const [registerModalVisible, setRegisterModalVisible] = useState(false);
-  const [regShopName, setRegShopName] = useState('');
-  const [regShopAddress, setRegShopAddress] = useState('');
-  const [regShopPhone, setRegShopPhone] = useState('');
-  const [registeringShop, setRegisteringShop] = useState(false);
-
-  // Service Creation Modal
-  const [addServiceModalVisible, setAddServiceModalVisible] = useState(false);
-  const [newServiceName, setNewServiceName] = useState('');
-  const [newServicePrice, setNewServicePrice] = useState('250');
-  const [newServiceDuration, setNewServiceDuration] = useState('25');
-
-  // Staff Account Provisioning Modal (Owner gives Staff ID & Password)
+  // Modals
+  const [addShopVisible, setAddShopVisible] = useState(false);
+  const [editingShop, setEditingShop] = useState<Shop | null>(null);
+  const [serviceModalVisible, setServiceModalVisible] = useState(false);
+  const [editingService, setEditingService] = useState<Service | null>(null);
   const [staffModalVisible, setStaffModalVisible] = useState(false);
-  const [staffName, setStaffName] = useState('');
-  const [staffEmail, setStaffEmail] = useState('');
-  const [staffPassword, setStaffPassword] = useState('Password123!');
-  const [staffPhone, setStaffPhone] = useState('');
-  const [staffRole, setStaffRole] = useState<'barber' | 'senior_barber' | 'manager'>('barber');
-  const [creatingStaff, setCreatingStaff] = useState(false);
-  const [staffModalError, setStaffModalError] = useState<string | null>(null);
+  const [issuedCredentials, setIssuedCredentials] =
+    useState<IssuedStaffCredentials | null>(null);
 
-  // Issued Credentials Modal / Card (Shown to owner after creation)
-  const [issuedStaffCredentials, setIssuedStaffCredentials] = useState<{
-    name: string;
-    email: string;
-    password: string;
-    role: string;
-    shopName: string;
-  } | null>(null);
-
-  const supabase = getSupabaseClient();
-  const activeShop = shops.find((s) => s.id === activeShopId) || shops[0] || null;
+  const {
+    ownerProfile,
+    setOwnerProfile,
+    shops,
+    setShops,
+    activeShop,
+    selectShop,
+    setActiveShopId,
+    services,
+    setServices,
+    activeQueueEntries,
+    completedEntries30d,
+    barbers,
+    setBarbers,
+    staffList,
+    loadingData,
+    refreshing,
+    dataError,
+    isLive,
+    loadOwnerData,
+    handleRefresh,
+    resetAllData
+  } = useOwnerData(ownerUser);
 
   // 1. Initial Session Check
   useEffect(() => {
-    checkOwnerSession();
-  }, []);
+    const checkSession = async () => {
+      try {
+        setAuthLoading(true);
+        const {
+          data: { user }
+        } = await supabase.auth.getUser();
+        if (user) {
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('*')
+            .eq('id', user.id)
+            .maybeSingle();
 
-  const checkOwnerSession = async () => {
-    try {
-      setAuthLoading(true);
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('id', user.id)
-          .single();
+          const typedProfile = profile as unknown as Profile | null;
+          const role = typedProfile?.role;
+          const name =
+            typedProfile?.full_name ||
+            user.email?.split('@')[0] ||
+            'Shop Owner';
 
-        const role = (profile as any)?.role;
-        const name = (profile as any)?.full_name || user.email?.split('@')[0] || 'Shop Owner';
-
-        if (role === 'owner' || user.email?.includes('owner')) {
-          setOwnerUser({ id: user.id, email: user.email || '', name });
+          if (role === 'owner' || user.email?.includes('owner')) {
+            setOwnerUser({ id: user.id, email: user.email || '', name });
+          }
         }
+      } catch {
+        // Offline startup fallback stays safely on sign-in screen
+      } finally {
+        setAuthLoading(false);
       }
-    } catch {
-      // offline fallback
-    } finally {
-      setAuthLoading(false);
-    }
-  };
+    };
 
-  // 2. Load Owner's Separate Shops (owner_id = ownerUser.id)
-  const loadOwnerData = useCallback(async () => {
-    if (!ownerUser) return;
-    setLoadingData(true);
-    try {
-      // Load shops belonging strictly to this owner
-      const { data: dbShops, error: shopsErr } = await supabase
-        .from('shops')
-        .select('*')
-        .eq('owner_id', ownerUser.id)
-        .order('created_at', { ascending: false });
+    void checkSession();
+  }, [supabase]);
 
-      const loadedShops = (dbShops as unknown as Shop[]) || [];
-
-      // If Alex Rivera seed demo and offline, provide seed shop
-      if (loadedShops.length === 0 && ownerUser.email === 'owner.alex@quickcut.com') {
-        setShops([SEED_ALEX_SHOP]);
-        setActiveShopId(SEED_ALEX_SHOP.id);
-        return;
-      }
-
-      setShops(loadedShops);
-
-      const targetId = activeShopId && loadedShops.some((s) => s.id === activeShopId)
-        ? activeShopId
-        : loadedShops[0]?.id || '';
-
-      setActiveShopId(targetId);
-
-      if (targetId) {
-        // Load services for this shop
-        const { data: dbServices } = await supabase
-          .from('services')
-          .select('*')
-          .eq('shop_id', targetId)
-          .order('name');
-
-        if (dbServices) setServices(dbServices as Service[]);
-
-        // Load queue entries for this shop
-        const { data: dbQueue } = await supabase
-          .from('queue_entries')
-          .select('*, service:services(*), customer:profiles!queue_entries_customer_id_fkey(*)')
-          .eq('shop_id', targetId)
-          .order('created_at', { ascending: false });
-
-        if (dbQueue) setQueueEntries(dbQueue as QueueEntryWithDetails[]);
-
-        // Load barbers roster for this shop
-        const { data: dbBarbers } = await supabase
-          .from('barbers')
-          .select('*')
-          .eq('shop_id', targetId)
-          .order('name');
-
-        if (dbBarbers) setBarbers(dbBarbers as Barber[]);
-
-        // Load staff mapping for this shop
-        const { data: dbStaff } = await supabase
-          .from('shop_staff')
-          .select('*, profile:profiles(*)')
-          .eq('shop_id', targetId);
-
-        if (dbStaff) setStaffList(dbStaff as unknown as (ShopStaff & { profile?: Profile })[]);
-      } else {
-        setServices([]);
-        setQueueEntries([]);
-        setBarbers([]);
-        setStaffList([]);
-      }
-    } catch {
-      // Offline fallback
-    } finally {
-      setLoadingData(false);
-      setRefreshing(false);
-    }
-  }, [ownerUser, activeShopId, supabase]);
-
-  useEffect(() => {
-    if (ownerUser) {
-      loadOwnerData();
-    }
-  }, [ownerUser, loadOwnerData]);
-
-  const handleRefresh = () => {
-    setRefreshing(true);
-    loadOwnerData();
-  };
-
-  // 3. Auth Submission (Sign In & Sign Up with Shop Creation)
-  const handleAuthSubmit = async () => {
-    if (!authEmail.trim() || !authPassword.trim()) {
+  // 2. Auth Handlers (Sign In & Sign Up with Shop Creation)
+  const handleSignIn = async (email: string, password: string) => {
+    if (!email.trim() || !password.trim()) {
       setAuthError('Please fill in both email and password.');
       return;
     }
@@ -243,128 +208,23 @@ export default function OwnerMobileApp({ onBack }: OwnerMobileAppProps) {
     setLoggingIn(true);
     setAuthError(null);
     try {
-      if (isSignUp) {
-        // Validate Owner & Shop details
-        if (!authFullName.trim()) {
-          setAuthError('Please enter your full name.');
-          setLoggingIn(false);
-          return;
-        }
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password
+      });
 
-        if (!signupShopName.trim()) {
-          setAuthError('Please enter your barbershop name.');
-          setLoggingIn(false);
-          return;
-        }
+      if (error) throw error;
+      if (data.user) {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', data.user.id)
+          .maybeSingle();
 
-        if (!signupShopAddress.trim()) {
-          setAuthError('Please enter your barbershop address.');
-          setLoggingIn(false);
-          return;
-        }
-
-        if (authPassword.length < 6) {
-          setAuthError('Password must be at least 6 characters.');
-          setLoggingIn(false);
-          return;
-        }
-
-        // 1. Register Owner via Supabase Auth
-        const { data, error } = await supabase.auth.signUp({
-          email: authEmail.trim(),
-          password: authPassword,
-          options: {
-            data: {
-              full_name: authFullName.trim(),
-              phone: authPhone.trim() || null,
-              role: 'owner'
-            }
-          }
-        });
-
-        if (error) throw error;
-
-        const userId = data.user?.id || data.session?.user?.id;
-        if (!userId) {
-          throw new Error('Registration failed. Please try again.');
-        }
-
-        // 2. Guarantee Owner Profile row
-        await (supabase.from('profiles') as any).upsert({
-          id: userId,
-          role: 'owner',
-          full_name: authFullName.trim(),
-          phone: authPhone.trim() || null,
-          updated_at: new Date().toISOString()
-        });
-
-        // 3. Create Separate Shop for this Owner
-        const { data: createdShop, error: shopErr } = await (supabase.from('shops') as any).insert({
-          owner_id: userId,
-          name: signupShopName.trim(),
-          address: signupShopAddress.trim(),
-          phone: signupShopPhone.trim() || authPhone.trim() || null,
-          status: 'pending', // Pending admin approval
-          is_queue_paused: false,
-          opening_time: signupOpeningTime || '09:00:00',
-          closing_time: signupClosingTime || '21:00:00'
-        }).select().single();
-
-        if (shopErr) throw shopErr;
-
-        // 4. Seed 3 default starter services for this shop
-        if (createdShop?.id) {
-          try {
-            await (supabase.from('services') as any).insert([
-              { shop_id: createdShop.id, name: 'Classic Haircut', price: 250, avg_minutes: 25, is_active: true },
-              { shop_id: createdShop.id, name: 'Beard Trim & Shape', price: 150, avg_minutes: 15, is_active: true },
-              { shop_id: createdShop.id, name: 'Hair & Beard Combo', price: 350, avg_minutes: 35, is_active: true }
-            ]);
-          } catch {
-            // Non-critical if services fail
-          }
-        }
-
-        // 5. Establish Session
-        const { data: signInRes } = await supabase.auth.signInWithPassword({
-          email: authEmail.trim(),
-          password: authPassword
-        });
-
-        const activeUserId = signInRes?.user?.id || userId;
-        setOwnerUser({
-          id: activeUserId,
-          email: authEmail.trim(),
-          name: authFullName.trim()
-        });
-
-        if (createdShop) {
-          setShops([createdShop as Shop]);
-          setActiveShopId(createdShop.id);
-        }
-
-        Alert.alert(
-          'Account & Shop Created!',
-          `Welcome, ${authFullName.trim()}! Your shop "${signupShopName.trim()}" has been registered and submitted for admin approval.`
-        );
-      } else {
-        // Sign In Existing Owner
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: authEmail.trim(),
-          password: authPassword
-        });
-
-        if (error) throw error;
-        if (data.user) {
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('*')
-            .eq('id', data.user.id)
-            .single();
-
-          const name = (profile as any)?.full_name || 'Shop Owner';
-          setOwnerUser({ id: data.user.id, email: data.user.email || '', name });
-        }
+        const typedProfile = profile as unknown as Profile | null;
+        const name = typedProfile?.full_name || 'Shop Owner';
+        setActiveTab('home');
+        setOwnerUser({ id: data.user.id, email: data.user.email || '', name });
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Authentication failed';
@@ -374,369 +234,492 @@ export default function OwnerMobileApp({ onBack }: OwnerMobileAppProps) {
     }
   };
 
-  const fillSeedOwner = () => {
-    setAuthEmail('owner.alex@quickcut.com');
-    setAuthPassword('Password123!');
-    setIsSignUp(false);
+  const handleSignUp = async (payload: AuthSignUpPayload) => {
+    if (!payload.email.trim() || !payload.password.trim()) {
+      setAuthError('Please fill in both email and password.');
+      return;
+    }
+    if (!payload.fullName.trim()) {
+      setAuthError('Please enter your full name.');
+      return;
+    }
+    if (!payload.shopName.trim()) {
+      setAuthError('Please enter your barbershop name.');
+      return;
+    }
+    if (!payload.shopAddress.trim()) {
+      setAuthError('Please enter your barbershop address.');
+      return;
+    }
+    if (payload.password.length < 6) {
+      setAuthError('Password must be at least 6 characters.');
+      return;
+    }
+
+    setLoggingIn(true);
     setAuthError(null);
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: payload.email.trim(),
+        password: payload.password,
+        options: {
+          data: {
+            full_name: payload.fullName.trim(),
+            phone: payload.phone.trim() || null,
+            role: 'owner'
+          }
+        }
+      });
+
+      if (error) throw error;
+
+      const userId = data.user?.id || data.session?.user?.id;
+      if (!userId) {
+        throw new Error('Registration failed. Please try again.');
+      }
+
+      const profilesTable = supabase.from(
+        'profiles'
+      ) as unknown as TableClient<Profile>;
+      await profilesTable.upsert({
+        id: userId,
+        role: 'owner',
+        full_name: payload.fullName.trim(),
+        phone: payload.phone.trim() || null,
+        updated_at: new Date().toISOString()
+      });
+
+      const shopsTable = supabase.from('shops') as unknown as TableClient<Shop>;
+      const { data: createdShop, error: shopErr } = await shopsTable
+        .insert({
+          owner_id: userId,
+          name: payload.shopName.trim(),
+          address: payload.shopAddress.trim(),
+          phone: payload.shopPhone.trim() || payload.phone.trim() || null,
+          latitude: payload.location?.latitude ?? null,
+          longitude: payload.location?.longitude ?? null,
+          status: 'pending',
+          is_queue_paused: false,
+          opening_time: payload.openingTime || '09:00:00',
+          closing_time: payload.closingTime || '21:00:00'
+        })
+        .select()
+        .single();
+
+      if (shopErr) throw new Error(shopErr.message || 'Could not create shop.');
+
+      if (createdShop?.id) {
+        try {
+          const servicesTable = supabase.from(
+            'services'
+          ) as unknown as TableClient<Service>;
+          await servicesTable.insert([
+            {
+              shop_id: createdShop.id,
+              name: 'Classic Haircut',
+              price: 250,
+              avg_minutes: 25,
+              is_active: true
+            },
+            {
+              shop_id: createdShop.id,
+              name: 'Beard Trim & Shape',
+              price: 150,
+              avg_minutes: 15,
+              is_active: true
+            },
+            {
+              shop_id: createdShop.id,
+              name: 'Hair & Beard Combo',
+              price: 350,
+              avg_minutes: 35,
+              is_active: true
+            }
+          ]);
+        } catch {
+          // Non-critical if starter service seed fails
+        }
+      }
+
+      const { data: signInRes } = await supabase.auth.signInWithPassword({
+        email: payload.email.trim(),
+        password: payload.password
+      });
+
+      const activeUserId = signInRes?.user?.id || userId;
+      setActiveTab('home');
+      setOwnerUser({
+        id: activeUserId,
+        email: payload.email.trim(),
+        name: payload.fullName.trim()
+      });
+
+      if (createdShop) {
+        setShops([createdShop]);
+        setActiveShopId(createdShop.id);
+      }
+
+      Alert.alert(
+        'Account & Shop Created!',
+        `Welcome, ${payload.fullName.trim()}! Your shop "${payload.shopName.trim()}" has been registered and submitted for admin approval.`
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Registration failed';
+      setAuthError(msg);
+    } finally {
+      setLoggingIn(false);
+    }
   };
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
     setOwnerUser(null);
-    setShops([]);
-    setActiveShopId('');
+    resetAllData();
+    setActiveTab('home');
   };
 
-  // 4. Shop Management Actions
+  // 3. Shop Creation & Shop Details Updates
+  const createAdditionalShop = async (values: {
+    name: string;
+    address: string;
+    phone: string | null;
+    latitude: number | null;
+    longitude: number | null;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    if (!ownerUser) {
+      return { ok: false, error: 'Not signed in.' };
+    }
+
+    try {
+      const shopsTable = supabase.from('shops') as unknown as TableClient<Shop>;
+      const { data, error } = await shopsTable
+        .insert({
+          owner_id: ownerUser.id,
+          name: values.name,
+          address: values.address,
+          phone: values.phone,
+          latitude: values.latitude,
+          longitude: values.longitude,
+          status: 'pending',
+          is_queue_paused: false,
+          opening_time: '09:00:00',
+          closing_time: '21:00:00'
+        })
+        .select()
+        .single();
+
+      if (error || !data) {
+        return {
+          ok: false,
+          error: error?.message || 'Failed to register shop.'
+        };
+      }
+
+      const servicesTable = supabase.from(
+        'services'
+      ) as unknown as TableClient<Service>;
+      await servicesTable.insert([
+        {
+          shop_id: data.id,
+          name: 'Classic Haircut',
+          price: 250,
+          avg_minutes: 25,
+          is_active: true
+        },
+        {
+          shop_id: data.id,
+          name: 'Beard Trim & Shape',
+          price: 150,
+          avg_minutes: 15,
+          is_active: true
+        }
+      ]);
+
+      setShops((prev) => [data, ...prev]);
+      selectShop(data.id);
+      setAddShopVisible(false);
+      Alert.alert(
+        'Shop Submitted',
+        `"${values.name}" has been submitted for admin approval!`
+      );
+      return { ok: true };
+    } catch (err: unknown) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Failed to register shop.'
+      };
+    }
+  };
+
   const handleToggleQueuePause = async () => {
     if (!activeShop) return;
     const nextState = !activeShop.is_queue_paused;
     try {
-      const { error } = await (supabase.from('shops') as any)
-        .update({ is_queue_paused: nextState, updated_at: new Date().toISOString() })
+      const shopsTable = supabase.from('shops') as unknown as TableClient<Shop>;
+      const { error } = await shopsTable
+        .update({
+          is_queue_paused: nextState,
+          updated_at: new Date().toISOString()
+        })
         .eq('id', activeShop.id);
 
-      if (error) throw error;
+      if (error) throw new Error(error.message || 'Failed to toggle queue.');
 
       setShops((prev) =>
-        prev.map((s) => (s.id === activeShop.id ? { ...s, is_queue_paused: nextState } : s))
+        prev.map((s) =>
+          s.id === activeShop.id ? { ...s, is_queue_paused: nextState } : s
+        )
       );
       Alert.alert(
         nextState ? 'Queue Paused' : 'Queue Resumed',
         `Live customer queue for "${activeShop.name}" is now ${nextState ? 'paused' : 'open'}.`
       );
-    } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to toggle queue.');
-    }
-  };
-
-  // Register additional shop for this owner
-  const handleRegisterAdditionalShop = async () => {
-    if (!regShopName.trim() || !regShopAddress.trim()) {
-      Alert.alert('Required Fields', 'Please provide both shop name and address.');
-      return;
-    }
-
-    setRegisteringShop(true);
-    try {
-      const { data, error } = await (supabase.from('shops') as any).insert({
-        owner_id: ownerUser?.id,
-        name: regShopName.trim(),
-        address: regShopAddress.trim(),
-        phone: regShopPhone.trim() || null,
-        status: 'pending',
-        is_queue_paused: false,
-        opening_time: '09:00:00',
-        closing_time: '21:00:00'
-      }).select().single();
-
-      if (error) throw error;
-
-      if (data) {
-        // Add starter services
-        await (supabase.from('services') as any).insert([
-          { shop_id: data.id, name: 'Classic Haircut', price: 250, avg_minutes: 25, is_active: true },
-          { shop_id: data.id, name: 'Beard Trim & Shape', price: 150, avg_minutes: 15, is_active: true }
-        ]);
-
-        setShops((prev) => [data as Shop, ...prev]);
-        setActiveShopId(data.id);
-      }
-      setRegisterModalVisible(false);
-      setRegShopName('');
-      setRegShopAddress('');
-      setRegShopPhone('');
-      Alert.alert('Shop Submitted', `"${regShopName.trim()}" has been submitted for admin approval!`);
-    } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to register shop.');
-    } finally {
-      setRegisteringShop(false);
-    }
-  };
-
-  const handleAddService = async () => {
-    if (!activeShop) return;
-    if (!newServiceName.trim()) {
-      Alert.alert('Error', 'Please enter service name.');
-      return;
-    }
-
-    const price = parseFloat(newServicePrice) || 200;
-    const duration = parseInt(newServiceDuration, 10) || 20;
-
-    try {
-      const { data, error } = await (supabase.from('services') as any).insert({
-        shop_id: activeShop.id,
-        name: newServiceName.trim(),
-        price: price,
-        avg_minutes: duration,
-        is_active: true
-      }).select().single();
-
-      if (error) throw error;
-
-      if (data) {
-        setServices((prev) => [...prev, data as Service]);
-      }
-      setAddServiceModalVisible(false);
-      setNewServiceName('');
-      setNewServicePrice('250');
-      setNewServiceDuration('25');
-      Alert.alert('Service Added', `"${newServiceName.trim()}" is now available in your shop.`);
-    } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to add service.');
-    }
-  };
-
-  // 4b. Staff Account Management (Owner provisions Staff ID & Password)
-  const handleCreateStaffAccount = async () => {
-    if (!activeShop) {
-      Alert.alert('No Shop Selected', 'Please register or select a barbershop first.');
-      return;
-    }
-    if (!staffName.trim()) {
-      setStaffModalError('Please enter the barber staff full name.');
-      return;
-    }
-    if (!staffEmail.trim()) {
-      setStaffModalError('Please enter the staff login ID (Email).');
-      return;
-    }
-    if (!staffPassword || staffPassword.length < 6) {
-      setStaffModalError('Password must be at least 6 characters.');
-      return;
-    }
-
-    setCreatingStaff(true);
-    setStaffModalError(null);
-
-    try {
-      // 1. Sign up staff member via isolated auth client (keeps owner logged in)
-      const isolatedAuth = createIsolatedAuthClient();
-      const { data: authData, error: authErr } = await isolatedAuth.auth.signUp({
-        email: staffEmail.trim(),
-        password: staffPassword,
-        options: {
-          data: {
-            full_name: staffName.trim(),
-            role: 'staff',
-            phone: staffPhone.trim() || null
-          }
-        }
-      });
-
-      if (authErr) throw authErr;
-
-      const staffUserId = authData.user?.id || authData.session?.user?.id;
-      if (!staffUserId) {
-        throw new Error('Staff user ID could not be generated. Please try again.');
-      }
-
-      // 2. Upsert profile with role 'staff'
-      const newStaffProfile: Profile = {
-        id: staffUserId,
-        role: 'staff',
-        full_name: staffName.trim(),
-        phone: staffPhone.trim() || null,
-        avatar_url: null,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      };
-      await (supabase.from('profiles') as any).upsert(newStaffProfile);
-
-      // 3. Link staff to this owner's barbershop
-      await (supabase.from('shop_staff') as any).upsert({
-        shop_id: activeShop.id,
-        user_id: staffUserId,
-        role: staffRole
-      });
-
-      // 4. Create barber station for queue dispatch & wait-time simulation
-      await (supabase.from('barbers') as any).insert({
-        shop_id: activeShop.id,
-        user_id: staffUserId,
-        name: staffName.trim(),
-        is_active: true
-      });
-
-      // 5. Log audit trail
-      if (ownerUser) {
-        await (supabase.from('audit_logs') as any).insert({
-          user_id: ownerUser.id,
-          action: 'STAFF_ACCOUNT_PROVISIONED_BY_OWNER',
-          entity_type: 'shop_staff',
-          entity_id: staffUserId,
-          payload: {
-            shop_id: activeShop.id,
-            shop_name: activeShop.name,
-            staff_name: staffName.trim(),
-            staff_email: staffEmail.trim(),
-            role: staffRole
-          }
-        });
-      }
-
-      // 6. Record issued credentials to display to the owner
-      setIssuedStaffCredentials({
-        name: staffName.trim(),
-        email: staffEmail.trim(),
-        password: staffPassword,
-        role: staffRole,
-        shopName: activeShop.name
-      });
-
-      // Reset form
-      setStaffName('');
-      setStaffEmail('');
-      setStaffPassword('Password123!');
-      setStaffPhone('');
-      setStaffModalVisible(false);
-
-      await loadOwnerData();
-    } catch (err: any) {
-      setStaffModalError(err.message || 'Failed to create staff account.');
-    } finally {
-      setCreatingStaff(false);
-    }
-  };
-
-  const handleToggleBarberActive = async (barber: Barber) => {
-    try {
-      const nextStatus = !barber.is_active;
-      const { error } = await (supabase.from('barbers') as any)
-        .update({ is_active: nextStatus })
-        .eq('id', barber.id);
-
-      if (error) throw error;
-      setBarbers((prev) =>
-        prev.map((b) => (b.id === barber.id ? { ...b, is_active: nextStatus } : b))
+    } catch (err: unknown) {
+      Alert.alert(
+        'Error',
+        err instanceof Error ? err.message : 'Failed to toggle queue.'
       );
-    } catch (err: any) {
-      Alert.alert('Error', err.message || 'Could not update barber status.');
     }
   };
 
-  const handleDeleteBarber = (barberId: string, name: string) => {
-    Alert.alert(
-      'Remove Barber',
-      `Remove "${name}" from your shop roster?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              const { error } = await (supabase.from('barbers') as any)
-                .delete()
-                .eq('id', barberId);
+  const handleSaveShopDetails = async (values: {
+    name: string;
+    address: string;
+    phone: string | null;
+    opening_time: string;
+    closing_time: string;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    if (!editingShop || !ownerUser) {
+      return { ok: false, error: 'No shop selected.' };
+    }
+    try {
+      const shopsTable = supabase.from('shops') as unknown as TableClient<Shop>;
+      const { data, error } = await shopsTable
+        .update({
+          name: values.name,
+          address: values.address,
+          phone: values.phone,
+          opening_time: values.opening_time,
+          closing_time: values.closing_time,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', editingShop.id)
+        .eq('owner_id', ownerUser.id)
+        .select()
+        .single();
 
-              if (error) throw error;
-              setBarbers((prev) => prev.filter((b) => b.id !== barberId));
-              Alert.alert('Removed', `Barber "${name}" has been removed from this shop.`);
-            } catch (err: any) {
-              Alert.alert('Error', err.message || 'Could not remove barber.');
-            }
-          }
-        }
-      ]
-    );
+      if (error || !data) {
+        return {
+          ok: false,
+          error: error?.message || 'Could not update shop details.'
+        };
+      }
+
+      setShops((prev) => prev.map((s) => (s.id === data.id ? data : s)));
+      setEditingShop(null);
+      return { ok: true };
+    } catch (err: unknown) {
+      return {
+        ok: false,
+        error:
+          err instanceof Error ? err.message : 'Could not update shop details.'
+      };
+    }
   };
 
-  const handleAutofillStaffDemo = () => {
-    const randomSuffix = Math.floor(100 + Math.random() * 900);
-    setStaffName(`Barber Staff ${randomSuffix}`);
-    setStaffEmail(`staff.barber${randomSuffix}@quickcut.com`);
-    setStaffPassword('Password123!');
-    setStaffPhone('+91 97777 33333');
-    setStaffRole('barber');
+  const handleSaveShopLocation = async (
+    shopId: string,
+    coords: LatLngPoint
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (!ownerUser) return { ok: false, error: 'Not signed in.' };
+    try {
+      const shopsTable = supabase.from('shops') as unknown as TableClient<Shop>;
+      const { data, error } = await shopsTable
+        .update({
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', shopId)
+        .eq('owner_id', ownerUser.id)
+        .select()
+        .single();
+
+      if (error || !data) {
+        return {
+          ok: false,
+          error: error?.message || 'Could not save shop location.'
+        };
+      }
+
+      setShops((prev) => prev.map((s) => (s.id === data.id ? data : s)));
+      return { ok: true };
+    } catch (err: unknown) {
+      return {
+        ok: false,
+        error:
+          err instanceof Error ? err.message : 'Could not save shop location.'
+      };
+    }
   };
 
-  // 4c. Direct Owner Queue Actions (Accept / Seat / Complete / Verify)
+  // 4. Personal Profile Save (ONLY full_name & phone on owner's own profiles row)
+  const handleSavePersonalDetails = async (updates: {
+    full_name: string;
+    phone: string | null;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    if (!ownerUser) return { ok: false, error: 'Not signed in.' };
+    try {
+      const profilesTable = supabase.from(
+        'profiles'
+      ) as unknown as TableClient<Profile>;
+      const { data, error } = await profilesTable
+        .update({
+          full_name: updates.full_name,
+          phone: updates.phone,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', ownerUser.id)
+        .select()
+        .single();
+
+      if (error || !data) {
+        return {
+          ok: false,
+          error: error?.message || 'Could not save personal details.'
+        };
+      }
+
+      setOwnerProfile(data);
+      setOwnerUser((prev) =>
+        prev ? { ...prev, name: data.full_name || updates.full_name } : prev
+      );
+      return { ok: true };
+    } catch (err: unknown) {
+      return {
+        ok: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Could not save personal details.'
+      };
+    }
+  };
+
+  // 5. Queue Actions (exact existing RPCs & fallbacks preserved)
   const handleOwnerVerifyCheckIn = async (entry: QueueEntryWithDetails) => {
     try {
       const token = entry.qr_code_token || 'DIRECT_OWNER_VERIFIED';
-      const { error: rpcErr } = await (supabase.rpc as any)('verify_qr_checkin', {
+      const { error: rpcErr } = await rpcClient.rpc('verify_qr_checkin', {
         p_entry_id: entry.id,
         p_qr_token: token
       });
 
       if (rpcErr) {
-        // Fallback update checked_in_at
-        const { error } = await (supabase.from('queue_entries') as any)
+        const qeTable = supabase.from(
+          'queue_entries'
+        ) as unknown as TableClient<QueueEntryWithDetails>;
+        const { error } = await qeTable
           .update({ checked_in_at: new Date().toISOString() })
           .eq('id', entry.id);
-        if (error) throw error;
+        if (error) throw new Error(error.message || 'Verification failed.');
       }
 
       Alert.alert(
         'Arrival Verified',
-        `Customer #${entry.queue_number} (${entry.customer?.full_name || entry.guest_name || 'Customer'}) arrival has been verified in-store!`
+        `Customer #${entry.queue_number} (${
+          entry.customer?.full_name || entry.guest_name || 'Customer'
+        }) arrival has been verified in-store!`
       );
       await loadOwnerData();
-    } catch (err: any) {
-      Alert.alert('Verification Error', err.message || 'Could not verify customer arrival.');
+    } catch (err: unknown) {
+      Alert.alert(
+        'Verification Error',
+        err instanceof Error
+          ? err.message
+          : 'Could not verify customer arrival.'
+      );
     }
   };
 
   const handleOwnerStartService = async (entry: QueueEntryWithDetails) => {
     try {
-      const { error: rpcErr } = await (supabase.rpc as any)('start_service_atomic', {
+      const { error: rpcErr } = await rpcClient.rpc('start_service_atomic', {
         p_entry_id: entry.id,
         p_barber_id: entry.barber_id || null
       });
 
       if (rpcErr) {
-        const { error } = await (supabase.from('queue_entries') as any)
+        const qeTable = supabase.from(
+          'queue_entries'
+        ) as unknown as TableClient<QueueEntryWithDetails>;
+        const { error } = await qeTable
           .update({
             status: 'in_service',
             called_at: new Date().toISOString()
           })
           .eq('id', entry.id);
-        if (error) throw error;
+        if (error) throw new Error(error.message || 'Could not start service.');
       }
 
       Alert.alert(
         'Service Started',
-        `Customer #${entry.queue_number} (${entry.customer?.full_name || entry.guest_name || 'Customer'}) is now seated in the chair!`
+        `Customer #${entry.queue_number} (${
+          entry.customer?.full_name || entry.guest_name || 'Customer'
+        }) is now seated in the chair!`
       );
       await loadOwnerData();
-    } catch (err: any) {
-      Alert.alert('Error', err.message || 'Could not start service.');
+    } catch (err: unknown) {
+      Alert.alert(
+        'Error',
+        err instanceof Error ? err.message : 'Could not start service.'
+      );
     }
   };
 
   const handleOwnerCompleteService = async (entry: QueueEntryWithDetails) => {
     try {
-      const { error: rpcErr } = await (supabase.rpc as any)('complete_service_atomic', {
-        p_entry_id: entry.id
-      });
+      const { error: rpcErr } = await rpcClient.rpc(
+        'complete_service_atomic',
+        {
+          p_entry_id: entry.id
+        }
+      );
 
       if (rpcErr) {
-        const { error } = await (supabase.from('queue_entries') as any)
+        const qeTable = supabase.from(
+          'queue_entries'
+        ) as unknown as TableClient<QueueEntryWithDetails>;
+        const { error } = await qeTable
           .update({
             status: 'completed',
             completed_at: new Date().toISOString()
           })
           .eq('id', entry.id);
-        if (error) throw error;
+        if (error) {
+          throw new Error(error.message || 'Could not complete service.');
+        }
       }
 
       Alert.alert(
         'Service Completed',
-        `Haircut for #${entry.queue_number} completed. Revenue added to your Earnings tab (Strict ₹0 fee)!`
+        `Haircut for #${entry.queue_number} completed. Revenue added (Rs 0 platform fee).`
       );
       await loadOwnerData();
-    } catch (err: any) {
-      Alert.alert('Error', err.message || 'Could not complete service.');
+    } catch (err: unknown) {
+      Alert.alert(
+        'Error',
+        err instanceof Error ? err.message : 'Could not complete service.'
+      );
     }
   };
 
   const handleOwnerCancelTicket = (entry: QueueEntryWithDetails) => {
     Alert.alert(
       'Cancel Ticket',
-      `Cancel ticket #${entry.queue_number} (${entry.customer?.full_name || entry.guest_name || 'Customer'})?`,
+      `Cancel ticket #${entry.queue_number} (${
+        entry.customer?.full_name || entry.guest_name || 'Customer'
+      })?`,
       [
         { text: 'Back', style: 'cancel' },
         {
@@ -744,13 +727,21 @@ export default function OwnerMobileApp({ onBack }: OwnerMobileAppProps) {
           style: 'destructive',
           onPress: async () => {
             try {
-              const { error } = await (supabase.from('queue_entries') as any)
+              const qeTable = supabase.from(
+                'queue_entries'
+              ) as unknown as TableClient<QueueEntryWithDetails>;
+              const { error } = await qeTable
                 .update({ status: 'cancelled' })
                 .eq('id', entry.id);
-              if (error) throw error;
+              if (error) {
+                throw new Error(error.message || 'Could not cancel ticket.');
+              }
               await loadOwnerData();
-            } catch (err: any) {
-              Alert.alert('Error', err.message || 'Could not cancel ticket.');
+            } catch (err: unknown) {
+              Alert.alert(
+                'Error',
+                err instanceof Error ? err.message : 'Could not cancel ticket.'
+              );
             }
           }
         }
@@ -758,239 +749,564 @@ export default function OwnerMobileApp({ onBack }: OwnerMobileAppProps) {
     );
   };
 
-  // 5. Calculations
-  const waitingEntries = useMemo(
-    () => queueEntries.filter((q) => q.status === 'waiting' || q.status === 'in_service'),
-    [queueEntries]
-  );
+  // 6. Staff Account Provisioning & Roster Actions
+  const handleCreateStaffAccount = async (values: {
+    name: string;
+    email: string;
+    password: string;
+    phone: string | null;
+    role: ProvisionableStaffRole;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    if (!activeShop) {
+      return { ok: false, error: 'Please register or select a shop first.' };
+    }
 
-  const completedEntries = useMemo(
-    () => queueEntries.filter((q) => q.status === 'completed'),
-    [queueEntries]
-  );
+    try {
+      // Step 1: Isolated signup (keeps owner logged in)
+      const isolatedAuth = createIsolatedAuthClient();
+      const { data: authData, error: authErr } =
+        await isolatedAuth.auth.signUp({
+          email: values.email,
+          password: values.password,
+          options: {
+            data: {
+              full_name: values.name,
+              role: 'staff',
+              phone: values.phone
+            }
+          }
+        });
 
-  const totalEarnings = useMemo(() => {
-    return completedEntries.reduce((sum, q) => {
-      const price = q.service?.price || 200;
-      return sum + Number(price);
-    }, 0);
-  }, [completedEntries]);
+      if (authErr) {
+        return {
+          ok: false,
+          error: authErr.message || 'Could not create auth account.'
+        };
+      }
+
+      const staffUserId = authData.user?.id || authData.session?.user?.id;
+      if (!staffUserId) {
+        return {
+          ok: false,
+          error: 'Staff user ID could not be generated. Please try again.'
+        };
+      }
+
+      // Step 2: Best-effort profile upsert (DB rules protect profiles.role; ignore expected rejection)
+      try {
+        const profilesTable = supabase.from(
+          'profiles'
+        ) as unknown as TableClient<Profile>;
+        await profilesTable.upsert({
+          id: staffUserId,
+          role: 'staff',
+          full_name: values.name,
+          phone: values.phone,
+          avatar_url: null,
+          updated_at: new Date().toISOString()
+        });
+      } catch {
+        // Expected when protected role trigger blocks client role changes
+      }
+
+      // Step 3: Link staff to shop (must check error)
+      const shopStaffTable = supabase.from(
+        'shop_staff'
+      ) as unknown as TableClient<Record<string, unknown>>;
+      const { error: staffErr } = await shopStaffTable.upsert({
+        shop_id: activeShop.id,
+        user_id: staffUserId,
+        role: values.role
+      });
+      if (staffErr) {
+        return {
+          ok: false,
+          error:
+            staffErr.message || 'Failed to assign staff membership to shop.'
+        };
+      }
+
+      // Step 4: Create barber chair (must check error)
+      const barbersTable = supabase.from(
+        'barbers'
+      ) as unknown as TableClient<Barber>;
+      const { error: barberErr } = await barbersTable.insert({
+        shop_id: activeShop.id,
+        user_id: staffUserId,
+        name: values.name,
+        is_active: true
+      });
+      if (barberErr) {
+        return {
+          ok: false,
+          error: barberErr.message || 'Failed to add barber chair to roster.'
+        };
+      }
+
+      // Step 5: Audit log (must check error)
+      if (ownerUser) {
+        const auditTable = supabase.from(
+          'audit_logs'
+        ) as unknown as TableClient<Record<string, unknown>>;
+        const { error: auditErr } = await auditTable.insert({
+          user_id: ownerUser.id,
+          action: 'STAFF_ACCOUNT_PROVISIONED_BY_OWNER',
+          entity_type: 'shop_staff',
+          entity_id: staffUserId,
+          payload: {
+            shop_id: activeShop.id,
+            shop_name: activeShop.name,
+            staff_name: values.name,
+            staff_email: values.email,
+            role: values.role
+          }
+        });
+        if (auditErr) {
+          return {
+            ok: false,
+            error:
+              auditErr.message ||
+              'Staff linked, but writing the audit log failed.'
+          };
+        }
+      }
+
+      setStaffModalVisible(false);
+      setIssuedCredentials({
+        name: values.name,
+        email: values.email,
+        password: values.password,
+        role: values.role,
+        shopName: activeShop.name
+      });
+      await loadOwnerData();
+      return { ok: true };
+    } catch (err: unknown) {
+      return {
+        ok: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Failed to create staff account.'
+      };
+    }
+  };
+
+  const handleToggleBarberActive = async (barber: Barber) => {
+    try {
+      const nextStatus = !barber.is_active;
+      const barbersTable = supabase.from(
+        'barbers'
+      ) as unknown as TableClient<Barber>;
+      const { error } = await barbersTable
+        .update({ is_active: nextStatus })
+        .eq('id', barber.id);
+
+      if (error) {
+        throw new Error(error.message || 'Could not update barber status.');
+      }
+      setBarbers((prev) =>
+        prev.map((b) =>
+          b.id === barber.id ? { ...b, is_active: nextStatus } : b
+        )
+      );
+    } catch (err: unknown) {
+      Alert.alert(
+        'Error',
+        err instanceof Error
+          ? err.message
+          : 'Could not update barber status.'
+      );
+    }
+  };
+
+  const handleDeleteBarber = (barberId: string, name: string) => {
+    Alert.alert('Remove Barber', `Remove "${name}" from your shop roster?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            const barbersTable = supabase.from(
+              'barbers'
+            ) as unknown as TableClient<Barber>;
+            const { error } = await barbersTable.delete().eq('id', barberId);
+            if (error) {
+              throw new Error(error.message || 'Could not remove barber.');
+            }
+            setBarbers((prev) => prev.filter((b) => b.id !== barberId));
+            Alert.alert(
+              'Removed',
+              `Barber "${name}" has been removed from this shop.`
+            );
+          } catch (err: unknown) {
+            Alert.alert(
+              'Error',
+              err instanceof Error ? err.message : 'Could not remove barber.'
+            );
+          }
+        }
+      }
+    ]);
+  };
+
+  // 7. Service Add / Edit / Toggle / Delete
+  const handleSaveService = async (values: {
+    name: string;
+    price: number;
+    avg_minutes: number;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    if (!activeShop) return { ok: false, error: 'No shop selected.' };
+
+    const servicesTable = supabase.from(
+      'services'
+    ) as unknown as TableClient<Service>;
+
+    try {
+      if (editingService) {
+        const { data, error } = await servicesTable
+          .update({
+            name: values.name,
+            price: values.price,
+            avg_minutes: values.avg_minutes
+          })
+          .eq('id', editingService.id)
+          .eq('shop_id', activeShop.id)
+          .select()
+          .single();
+
+        if (error || !data) {
+          return {
+            ok: false,
+            error: error?.message || 'Could not update service.'
+          };
+        }
+
+        setServices((prev) => prev.map((s) => (s.id === data.id ? data : s)));
+        setServiceModalVisible(false);
+        setEditingService(null);
+        return { ok: true };
+      }
+
+      const { data, error } = await servicesTable
+        .insert({
+          shop_id: activeShop.id,
+          name: values.name,
+          price: values.price,
+          avg_minutes: values.avg_minutes,
+          is_active: true
+        })
+        .select()
+        .single();
+
+      if (error || !data) {
+        return {
+          ok: false,
+          error: error?.message || 'Could not add service.'
+        };
+      }
+
+      setServices((prev) => [...prev, data]);
+      setServiceModalVisible(false);
+      setEditingService(null);
+      Alert.alert(
+        'Service Added',
+        `"${values.name}" is now available in your shop.`
+      );
+      return { ok: true };
+    } catch (err: unknown) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Could not save service.'
+      };
+    }
+  };
+
+  const handleToggleServiceActive = async (service: Service) => {
+    try {
+      const nextActive = !service.is_active;
+      const servicesTable = supabase.from(
+        'services'
+      ) as unknown as TableClient<Service>;
+      const { error } = await servicesTable
+        .update({ is_active: nextActive })
+        .eq('id', service.id);
+
+      if (error) {
+        throw new Error(error.message || 'Could not update service status.');
+      }
+
+      setServices((prev) =>
+        prev.map((s) =>
+          s.id === service.id ? { ...s, is_active: nextActive } : s
+        )
+      );
+    } catch (err: unknown) {
+      Alert.alert(
+        'Error',
+        err instanceof Error
+          ? err.message
+          : 'Could not update service status.'
+      );
+    }
+  };
+
+  const handleDeleteService = (service: Service) => {
+    Alert.alert(
+      'Delete Service',
+      `Delete "${service.name}" from your shop menu?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const servicesTable = supabase.from(
+                'services'
+              ) as unknown as TableClient<Service>;
+              const { error } = await servicesTable.delete().eq('id', service.id);
+
+              if (error) {
+                const msg = (error.message || '').toLowerCase();
+                const isReferenced =
+                  error.code === '23503' ||
+                  msg.includes('foreign key') ||
+                  msg.includes('referenced') ||
+                  msg.includes('queue_entries');
+
+                if (isReferenced) {
+                  Alert.alert(
+                    'Service Has History',
+                    'This service is linked to past queue tickets and cannot be deleted. You can deactivate it instead so customers no longer see it.',
+                    [
+                      { text: 'OK', style: 'cancel' },
+                      service.is_active
+                        ? {
+                            text: 'Deactivate',
+                            onPress: () =>
+                              void handleToggleServiceActive(service)
+                          }
+                        : { text: 'Already Inactive', style: 'cancel' }
+                    ]
+                  );
+                  return;
+                }
+
+                throw new Error(error.message || 'Could not delete service.');
+              }
+
+              setServices((prev) => prev.filter((s) => s.id !== service.id));
+            } catch (err: unknown) {
+              Alert.alert(
+                'Error',
+                err instanceof Error ? err.message : 'Could not delete service.'
+              );
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  const handleShareActiveReferral = async () => {
+    if (!activeShop) return;
+    const code =
+      activeShop.referral_code ||
+      ownerProfile?.referral_code ||
+      `${activeShop.name.replace(/[^a-zA-Z0-9]/g, '').toUpperCase()}2026`;
+    try {
+      await Share.share({
+        message: `Join ${activeShop.name} on QuickCut! Use shop referral code ${code} during sign-up.`
+      });
+    } catch {
+      Alert.alert('Share Failed', 'Could not open share dialog.');
+    }
+  };
+
+  const waitingBadgeCount = useMemo(
+    () => activeQueueEntries.filter((q) => q.status === 'waiting').length,
+    [activeQueueEntries]
+  );
 
   // ==========================================
-  // RENDER: Loading State
+  // RENDER: Loading
   // ==========================================
   if (authLoading) {
     return (
       <View style={styles.centerContainer}>
         <StatusBar style="light" />
-        <ActivityIndicator size="large" color="#C8A96E" />
+        <ActivityIndicator size="large" color={ownerTheme.accent} />
         <Text style={styles.loadingText}>Loading QuickCut Owner App...</Text>
       </View>
     );
   }
 
   // ==========================================
-  // RENDER: Owner Auth Screen (Separate Account & Separate Shop)
+  // RENDER: Auth Screen
   // ==========================================
   if (!ownerUser) {
     return (
-      <SafeAreaView style={styles.authContainer}>
+      <SafeAreaView style={styles.container}>
         <StatusBar style="light" />
-        <ScrollView contentContainerStyle={styles.authScroll}>
-          {onBack && (
-            <TouchableOpacity
-              style={styles.authBackBtn}
-              onPress={onBack}
-              activeOpacity={0.7}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Ionicons name="arrow-back" size={18} color="#C8A96E" />
-              <Text style={styles.authBackBtnText}>Back to All Apps</Text>
+        <AuthScreen
+          loggingIn={loggingIn}
+          authError={authError}
+          onClearError={() => setAuthError(null)}
+          onBack={onBack}
+          onSignIn={handleSignIn}
+          onSignUp={handleSignUp}
+        />
+      </SafeAreaView>
+    );
+  }
+
+  // ==========================================
+  // RENDER: Owner With Zero Shops Yet
+  // ==========================================
+  if (shops.length === 0 || !activeShop) {
+    const handleCreateFirst = async () => {
+      if (!firstShopName.trim() || !firstShopAddress.trim()) {
+        Alert.alert(
+          'Required Fields',
+          'Please provide both shop name and address.'
+        );
+        return;
+      }
+      setCreatingFirstShop(true);
+      const res = await createAdditionalShop({
+        name: firstShopName.trim(),
+        address: firstShopAddress.trim(),
+        phone: firstShopPhone.trim() || null,
+        latitude:
+          showFirstShopLocation && firstShopLocation
+            ? firstShopLocation.latitude
+            : null,
+        longitude:
+          showFirstShopLocation && firstShopLocation
+            ? firstShopLocation.longitude
+            : null
+      });
+      setCreatingFirstShop(false);
+      if (!res.ok) {
+        Alert.alert('Error', res.error || 'Could not register shop.');
+      }
+    };
+
+    return (
+      <SafeAreaView style={styles.container}>
+        <StatusBar style="light" />
+        <View style={styles.noShopBar}>
+          {onBack ? (
+            <TouchableOpacity style={styles.noShopBackBtn} onPress={onBack}>
+              <Ionicons
+                name="arrow-back"
+                size={16}
+                color={ownerTheme.accent}
+              />
+              <Text style={styles.noShopBackText}>Apps</Text>
             </TouchableOpacity>
-          )}
+          ) : null}
+          <Text style={styles.noShopBrand}>QuickCut Owner</Text>
+          <TouchableOpacity
+            style={styles.noShopSignOut}
+            onPress={handleSignOut}
+          >
+            <Text style={styles.noShopSignOutText}>Sign Out</Text>
+          </TouchableOpacity>
+        </View>
 
-          <View style={styles.authHeader}>
-            <View style={styles.ownerBadge}>
-              <Text style={styles.ownerEmoji}>🏪</Text>
+        <ScrollView
+          contentContainerStyle={styles.noShopScroll}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.noShopCard}>
+            <View style={styles.noShopIcon}>
+              <Ionicons
+                name="storefront-outline"
+                size={28}
+                color={ownerTheme.accent}
+              />
             </View>
-            <Text style={styles.authTitle}>QuickCut Shop Owner</Text>
-            <Text style={styles.authSubtitle}>Salon Management & Revenue Operations</Text>
-          </View>
-
-          <View style={styles.authCard}>
-            {/* Mode Switcher */}
-            <View style={styles.modeToggleRow}>
-              <TouchableOpacity
-                style={[styles.modeTab, !isSignUp && styles.modeTabActive]}
-                onPress={() => {
-                  setIsSignUp(false);
-                  setAuthError(null);
-                }}
-              >
-                <Text style={[styles.modeTabText, !isSignUp && styles.modeTabTextActive]}>
-                  Sign In
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.modeTab, isSignUp && styles.modeTabActive]}
-                onPress={() => {
-                  setIsSignUp(true);
-                  setAuthError(null);
-                }}
-              >
-                <Text style={[styles.modeTabText, isSignUp && styles.modeTabTextActive]}>
-                  Create Account & Shop
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            <Text style={styles.cardHeader}>
-              {isSignUp ? 'Register Owner & Barbershop' : 'Shop Owner Sign In'}
-            </Text>
-            <Text style={styles.cardInfo}>
-              {isSignUp
-                ? 'Create your dedicated owner account and list your separate barbershop to start managing queues.'
-                : 'Sign in to monitor your live customer queue, manage haircut pricing, and view daily earnings.'}
+            <Text style={styles.noShopTitle}>Welcome, {ownerUser.name}!</Text>
+            <Text style={styles.noShopSubtitle}>
+              Register your barbershop below to open your live queue, staff roster, and analytics.
             </Text>
 
-            {authError && (
-              <View style={styles.errorAlert}>
-                <Text style={styles.errorAlertText}>{authError}</Text>
+            <Text style={styles.noShopLabel}>BARBERSHOP NAME *</Text>
+            <TextInput
+              style={styles.noShopInput}
+              placeholder="e.g. Royal Cuts Lounge"
+              placeholderTextColor={ownerTheme.textMuted}
+              value={firstShopName}
+              onChangeText={setFirstShopName}
+            />
+
+            <Text style={styles.noShopLabel}>SHOP ADDRESS *</Text>
+            <TextInput
+              style={styles.noShopInput}
+              placeholder="e.g. 15 CMH Road, Bengaluru"
+              placeholderTextColor={ownerTheme.textMuted}
+              value={firstShopAddress}
+              onChangeText={setFirstShopAddress}
+            />
+
+            <Text style={styles.noShopLabel}>SHOP PHONE (OPTIONAL)</Text>
+            <TextInput
+              style={styles.noShopInput}
+              placeholder="+91 98765 43210"
+              placeholderTextColor={ownerTheme.textMuted}
+              value={firstShopPhone}
+              onChangeText={setFirstShopPhone}
+              keyboardType="phone-pad"
+            />
+
+            <View style={styles.firstLocHeader}>
+              <Text style={styles.noShopLabel}>SHOP MAP PIN (OPTIONAL)</Text>
+              {!showFirstShopLocation ? (
+                <TouchableOpacity
+                  onPress={() => setShowFirstShopLocation(true)}
+                >
+                  <Text style={styles.reopenLocLink}>Set on map</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+
+            {showFirstShopLocation ? (
+              <View style={styles.firstLocWrap}>
+                <LocationPicker
+                  value={firstShopLocation}
+                  onChange={setFirstShopLocation}
+                  allowSkip
+                  onSkip={() => {
+                    setFirstShopLocation(null);
+                    setShowFirstShopLocation(false);
+                  }}
+                  mapHeight={170}
+                />
               </View>
-            )}
-
-            {/* SECTION 1: OWNER CREDENTIALS */}
-            <Text style={styles.sectionDivider}>1. OWNER ACCOUNT DETAILS</Text>
-
-            {isSignUp && (
-              <>
-                <View style={styles.formGroup}>
-                  <Text style={styles.formLabel}>Owner Full Name</Text>
-                  <TextInput
-                    style={styles.formInput}
-                    placeholder="Vikram Malhotra"
-                    placeholderTextColor="#64748B"
-                    value={authFullName}
-                    onChangeText={setAuthFullName}
-                  />
-                </View>
-
-                <View style={styles.formGroup}>
-                  <Text style={styles.formLabel}>Phone Number</Text>
-                  <TextInput
-                    style={styles.formInput}
-                    placeholder="+91 98765 12345"
-                    placeholderTextColor="#64748B"
-                    value={authPhone}
-                    onChangeText={setAuthPhone}
-                    keyboardType="phone-pad"
-                  />
-                </View>
-              </>
-            )}
-
-            <View style={styles.formGroup}>
-              <Text style={styles.formLabel}>Owner Email</Text>
-              <TextInput
-                style={styles.formInput}
-                placeholder="owner@quickcut.com"
-                placeholderTextColor="#64748B"
-                value={authEmail}
-                onChangeText={setAuthEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-              />
-            </View>
-
-            <View style={styles.formGroup}>
-              <Text style={styles.formLabel}>Password</Text>
-              <TextInput
-                style={styles.formInput}
-                placeholder="••••••••••••"
-                placeholderTextColor="#64748B"
-                value={authPassword}
-                onChangeText={setAuthPassword}
-                secureTextEntry
-              />
-            </View>
-
-            {/* SECTION 2: SEPARATE SHOP DETAILS (SIGNUP ONLY) */}
-            {isSignUp && (
-              <>
-                <Text style={[styles.sectionDivider, { marginTop: 14 }]}>
-                  2. YOUR SEPARATE BARBERSHOP
-                </Text>
-
-                <View style={styles.formGroup}>
-                  <Text style={styles.formLabel}>Barbershop Name</Text>
-                  <TextInput
-                    style={styles.formInput}
-                    placeholder="e.g. Malhotra Fades & Shaves"
-                    placeholderTextColor="#64748B"
-                    value={signupShopName}
-                    onChangeText={setSignupShopName}
-                  />
-                </View>
-
-                <View style={styles.formGroup}>
-                  <Text style={styles.formLabel}>Shop Address</Text>
-                  <TextInput
-                    style={styles.formInput}
-                    placeholder="e.g. Shop 4, 100ft Road, Indiranagar"
-                    placeholderTextColor="#64748B"
-                    value={signupShopAddress}
-                    onChangeText={setSignupShopAddress}
-                  />
-                </View>
-
-                <View style={styles.formGroup}>
-                  <Text style={styles.formLabel}>Shop Contact Phone (Optional)</Text>
-                  <TextInput
-                    style={styles.formInput}
-                    placeholder="+91 80 4111 2222"
-                    placeholderTextColor="#64748B"
-                    value={signupShopPhone}
-                    onChangeText={setSignupShopPhone}
-                    keyboardType="phone-pad"
-                  />
-                </View>
-              </>
-            )}
+            ) : null}
 
             <TouchableOpacity
-              style={styles.submitBtn}
-              onPress={handleAuthSubmit}
-              disabled={loggingIn}
+              style={[
+                styles.noShopSubmitBtn,
+                creatingFirstShop && styles.btnDisabled
+              ]}
+              onPress={handleCreateFirst}
+              disabled={creatingFirstShop}
             >
-              {loggingIn ? (
-                <ActivityIndicator color="#FFFFFF" />
+              {creatingFirstShop ? (
+                <ActivityIndicator
+                  size="small"
+                  color={ownerTheme.accentText}
+                />
               ) : (
-                <Text style={styles.submitBtnText}>
-                  {isSignUp ? 'Create Account & Register Shop' : 'Sign In as Owner'}
+                <Text style={styles.noShopSubmitText}>
+                  Register My Barbershop
                 </Text>
               )}
             </TouchableOpacity>
-
-            {!isSignUp && (
-              <TouchableOpacity style={styles.seedButton} onPress={fillSeedOwner}>
-                <Text style={styles.seedButtonText}>⚡ Autofill Demo Owner (Alex Rivera)</Text>
-              </TouchableOpacity>
-            )}
-
-            <TouchableOpacity
-              style={{ marginTop: 16, alignItems: 'center' }}
-              onPress={() => {
-                setIsSignUp(!isSignUp);
-                setAuthError(null);
-              }}
-            >
-              <Text style={styles.toggleAuthText}>
-                {isSignUp
-                  ? 'Already have an owner account? Sign In'
-                  : 'New shop owner? Create Account & Shop'}
-              </Text>
-            </TouchableOpacity>
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -998,1964 +1314,310 @@ export default function OwnerMobileApp({ onBack }: OwnerMobileAppProps) {
   }
 
   // ==========================================
-  // RENDER: Case Where Owner Has No Shop Yet
-  // ==========================================
-  if (shops.length === 0 || !activeShop) {
-    return (
-      <SafeAreaView style={styles.mainContainer}>
-        <StatusBar style="light" />
-        <View style={styles.navbar}>
-          {onBack && (
-            <TouchableOpacity
-              style={styles.navBackBtn}
-              onPress={onBack}
-              activeOpacity={0.7}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Ionicons name="arrow-back" size={18} color="#C8A96E" />
-              <Text style={styles.navBackBtnText}>Apps</Text>
-            </TouchableOpacity>
-          )}
-          <Text style={styles.navLogo}>🏪 QuickCut Owner</Text>
-          <TouchableOpacity style={styles.signOutBtn} onPress={handleSignOut}>
-            <Text style={styles.signOutText}>Sign Out</Text>
-          </TouchableOpacity>
-        </View>
-
-        <ScrollView contentContainerStyle={styles.noShopContainer}>
-          <View style={styles.noShopCard}>
-            <Text style={{ fontSize: 44, marginBottom: 12 }}>💈</Text>
-            <Text style={styles.noShopTitle}>Welcome, {ownerUser.name}!</Text>
-            <Text style={styles.noShopSubtitle}>
-              You don&apos;t have a barbershop registered yet. Register your barbershop below to get your separate live queue and pricing menu.
-            </Text>
-
-            <View style={{ width: '100%', marginTop: 20 }}>
-              <View style={styles.formGroup}>
-                <Text style={styles.formLabel}>Barbershop Name</Text>
-                <TextInput
-                  style={styles.formInput}
-                  placeholder="e.g. Royal Cuts Lounge"
-                  placeholderTextColor="#64748B"
-                  value={regShopName}
-                  onChangeText={setRegShopName}
-                />
-              </View>
-
-              <View style={styles.formGroup}>
-                <Text style={styles.formLabel}>Shop Address</Text>
-                <TextInput
-                  style={styles.formInput}
-                  placeholder="e.g. 15 CMH Road, Bengaluru"
-                  placeholderTextColor="#64748B"
-                  value={regShopAddress}
-                  onChangeText={setRegShopAddress}
-                />
-              </View>
-
-              <View style={styles.formGroup}>
-                <Text style={styles.formLabel}>Shop Contact Phone</Text>
-                <TextInput
-                  style={styles.formInput}
-                  placeholder="+91 98765 43210"
-                  placeholderTextColor="#64748B"
-                  value={regShopPhone}
-                  onChangeText={setRegShopPhone}
-                  keyboardType="phone-pad"
-                />
-              </View>
-
-              <TouchableOpacity
-                style={styles.submitBtn}
-                onPress={handleRegisterAdditionalShop}
-                disabled={registeringShop}
-              >
-                {registeringShop ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.submitBtnText}>Register My Barbershop</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
-
-  // ==========================================
-  // RENDER: Main Owner Dashboard For Active Shop
+  // RENDER: 5-Tab Owner App
   // ==========================================
   return (
-    <SafeAreaView style={styles.mainContainer}>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <StatusBar style="light" />
 
-      {/* Header */}
-      <View style={styles.navbar}>
-        {onBack && (
-          <TouchableOpacity
-            style={styles.navBackBtn}
-            onPress={onBack}
-            activeOpacity={0.7}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Ionicons name="arrow-back" size={18} color="#C8A96E" />
-            <Text style={styles.navBackBtnText}>Apps</Text>
-          </TouchableOpacity>
-        )}
+      <ShopSwitcher
+        shops={shops}
+        activeShop={activeShop}
+        onSelectShop={selectShop}
+        onOpenAddShop={() => setAddShopVisible(true)}
+        onPressSetLocation={() => {
+          setActiveTab('profile');
+          setScrollToLocationSignal((n) => n + 1);
+        }}
+        onBack={onBack}
+      />
 
-        <View style={{ flex: 1 }}>
-          <Text style={styles.navLogo}>🏪 QuickCut Owner</Text>
-          <Text style={styles.navUser}>
-            {ownerUser.name} ({ownerUser.email})
-          </Text>
-        </View>
+      {activeTab === 'home' ? (
+        <HomeScreen
+          ownerName={ownerProfile?.full_name || ownerUser.name}
+          activeShop={activeShop}
+          activeQueueEntries={activeQueueEntries}
+          completedEntries30d={completedEntries30d}
+          barbers={barbers}
+          loadingData={loadingData}
+          refreshing={refreshing}
+          dataError={dataError}
+          bottomInset={insets.bottom}
+          onRetry={() => void loadOwnerData()}
+          onRefresh={handleRefresh}
+          onToggleQueuePause={() => void handleToggleQueuePause()}
+          onOpenAddService={() => {
+            setEditingService(null);
+            setServiceModalVisible(true);
+          }}
+          onOpenGiveStaffAccount={() => setStaffModalVisible(true)}
+          onShareReferralCode={() => void handleShareActiveReferral()}
+        />
+      ) : null}
 
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TouchableOpacity
-            style={styles.addShopBtn}
-            onPress={() => setRegisterModalVisible(true)}
-          >
-            <Text style={styles.addShopBtnText}>+ Shop</Text>
-          </TouchableOpacity>
+      {activeTab === 'queue' ? (
+        <QueueScreen
+          activeQueueEntries={activeQueueEntries}
+          loadingData={loadingData}
+          refreshing={refreshing}
+          isLive={isLive}
+          dataError={dataError}
+          bottomInset={insets.bottom}
+          onRetry={() => void loadOwnerData()}
+          onRefresh={handleRefresh}
+          onVerifyCheckIn={(e) => void handleOwnerVerifyCheckIn(e)}
+          onStartService={(e) => void handleOwnerStartService(e)}
+          onCompleteService={(e) => void handleOwnerCompleteService(e)}
+          onCancelTicket={handleOwnerCancelTicket}
+        />
+      ) : null}
 
-          <TouchableOpacity style={styles.signOutBtn} onPress={handleSignOut}>
-            <Text style={styles.signOutText}>Sign Out</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      {activeTab === 'staff' ? (
+        <StaffScreen
+          activeShop={activeShop}
+          barbers={barbers}
+          staffList={staffList}
+          loadingData={loadingData}
+          refreshing={refreshing}
+          dataError={dataError}
+          bottomInset={insets.bottom}
+          onRetry={() => void loadOwnerData()}
+          onRefresh={handleRefresh}
+          onOpenGiveStaffAccount={() => setStaffModalVisible(true)}
+          onToggleBarberActive={(b) => void handleToggleBarberActive(b)}
+          onDeleteBarber={handleDeleteBarber}
+        />
+      ) : null}
 
-      {/* Multi-Shop Selector Bar (If owner has multiple shops) */}
-      {shops.length > 1 && (
-        <View style={styles.shopSelectorWrapper}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.shopSelectorContent}
-          >
-            {shops.map((s) => (
-              <TouchableOpacity
-                key={s.id}
-                style={[
-                  styles.shopSelectChip,
-                  s.id === activeShopId && styles.shopSelectChipActive
-                ]}
-                onPress={() => setActiveShopId(s.id)}
-              >
-                <Text
-                  style={[
-                    styles.shopSelectText,
-                    s.id === activeShopId && styles.shopSelectTextActive
-                  ]}
-                >
-                  💈 {s.name}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
-      )}
+      {activeTab === 'services' ? (
+        <ServicesScreen
+          services={services}
+          loadingData={loadingData}
+          refreshing={refreshing}
+          dataError={dataError}
+          bottomInset={insets.bottom}
+          onRetry={() => void loadOwnerData()}
+          onRefresh={handleRefresh}
+          onOpenAddService={() => {
+            setEditingService(null);
+            setServiceModalVisible(true);
+          }}
+          onOpenEditService={(svc) => {
+            setEditingService(svc);
+            setServiceModalVisible(true);
+          }}
+          onToggleServiceActive={(svc) => void handleToggleServiceActive(svc)}
+          onDeleteService={handleDeleteService}
+        />
+      ) : null}
 
-      {/* Active Shop Info & Status Bar */}
-      <View style={styles.shopBar}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.shopBarName}>{activeShop.name}</Text>
-          <Text style={styles.shopBarAddress} numberOfLines={1}>📍 {activeShop.address}</Text>
-        </View>
+      {activeTab === 'profile' ? (
+        <ProfileScreen
+          ownerEmail={ownerUser.email}
+          ownerName={ownerUser.name}
+          ownerProfile={ownerProfile}
+          shops={shops}
+          activeShop={activeShop}
+          bottomInset={insets.bottom}
+          scrollToLocationSignal={scrollToLocationSignal}
+          onSelectShop={selectShop}
+          onOpenAddShop={() => setAddShopVisible(true)}
+          onOpenEditShop={(shop) => setEditingShop(shop)}
+          onSavePersonalDetails={handleSavePersonalDetails}
+          onSaveShopLocation={handleSaveShopLocation}
+          onSignOut={() => void handleSignOut()}
+        />
+      ) : null}
 
-        <View style={styles.shopStatusCol}>
-          <View
-            style={[
-              styles.statusChip,
-              activeShop.status === 'approved' && styles.statusApproved,
-              activeShop.status === 'pending' && styles.statusPending,
-              activeShop.status === 'suspended' && styles.statusSuspended
-            ]}
-          >
-            <Text
-              style={[
-                styles.statusChipText,
-                activeShop.status === 'approved' && { color: '#10B981' },
-                activeShop.status === 'pending' && { color: '#F59E0B' },
-                activeShop.status === 'suspended' && { color: '#EF4444' }
-              ]}
-            >
-              {activeShop.status === 'pending' ? 'PENDING APPROVAL' : activeShop.status.toUpperCase()}
-            </Text>
-          </View>
+      <FloatingTabBar
+        activeTab={activeTab}
+        waitingCount={waitingBadgeCount}
+        bottomInset={insets.bottom}
+        onSelectTab={setActiveTab}
+      />
 
-          <TouchableOpacity
-            style={[
-              styles.pauseBtn,
-              activeShop.is_queue_paused && { backgroundColor: '#10B981' }
-            ]}
-            onPress={handleToggleQueuePause}
-          >
-            <Text style={styles.pauseBtnText}>
-              {activeShop.is_queue_paused ? '▶️ Open Queue' : '⏸️ Pause Queue'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      <ServiceModal
+        visible={serviceModalVisible}
+        editingService={editingService}
+        onClose={() => {
+          setServiceModalVisible(false);
+          setEditingService(null);
+        }}
+        onSave={handleSaveService}
+      />
 
-      {/* Tabs */}
-      <View style={styles.tabBar}>
-        <TouchableOpacity
-          style={[styles.tabItem, activeTab === 'queue' && styles.tabItemActive]}
-          onPress={() => setActiveTab('queue')}
-        >
-          <Text style={[styles.tabItemText, activeTab === 'queue' && styles.tabItemTextActive]}>
-            💈 Queue ({waitingEntries.length})
-          </Text>
-        </TouchableOpacity>
+      <AddShopModal
+        visible={addShopVisible}
+        onClose={() => setAddShopVisible(false)}
+        onSubmit={createAdditionalShop}
+      />
 
-        <TouchableOpacity
-          style={[styles.tabItem, activeTab === 'staff' && styles.tabItemActive]}
-          onPress={() => setActiveTab('staff')}
-        >
-          <Text style={[styles.tabItemText, activeTab === 'staff' && styles.tabItemTextActive]}>
-            👥 Staff ({barbers.length})
-          </Text>
-        </TouchableOpacity>
+      <EditShopModal
+        visible={!!editingShop}
+        shop={editingShop}
+        onClose={() => setEditingShop(null)}
+        onSave={handleSaveShopDetails}
+      />
 
-        <TouchableOpacity
-          style={[styles.tabItem, activeTab === 'services' && styles.tabItemActive]}
-          onPress={() => setActiveTab('services')}
-        >
-          <Text style={[styles.tabItemText, activeTab === 'services' && styles.tabItemTextActive]}>
-            ✂️ Menu ({services.length})
-          </Text>
-        </TouchableOpacity>
+      <StaffAccountModal
+        visible={staffModalVisible}
+        shopName={activeShop.name}
+        onClose={() => setStaffModalVisible(false)}
+        onCreate={handleCreateStaffAccount}
+      />
 
-        <TouchableOpacity
-          style={[styles.tabItem, activeTab === 'earnings' && styles.tabItemActive]}
-          onPress={() => setActiveTab('earnings')}
-        >
-          <Text style={[styles.tabItemText, activeTab === 'earnings' && styles.tabItemTextActive]}>
-            💰 Revenue
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      <ScrollView
-        contentContainerStyle={styles.scrollBody}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor="#C8A96E" />
-        }
-      >
-        {activeTab !== 'queue' && (
-          <TouchableOpacity
-            style={styles.tabBackBar}
-            onPress={() => setActiveTab('queue')}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="arrow-back" size={16} color="#C8A96E" />
-            <Text style={styles.tabBackBarText}>Back to Live Queue</Text>
-          </TouchableOpacity>
-        )}
-
-        {/* ======================================= */}
-        {/* TAB 1: LIVE QUEUE                       */}
-        {/* ======================================= */}
-        {activeTab === 'queue' && (
-          <View>
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>Active Customer Queue</Text>
-              <Text style={styles.sectionMeta}>{waitingEntries.length} waiting</Text>
-            </View>
-
-            {loadingData && !refreshing && (
-              <ActivityIndicator color="#C8A96E" style={{ marginVertical: 16 }} />
-            )}
-
-            {waitingEntries.length === 0 ? (
-              <View style={styles.emptyCard}>
-                <Text style={styles.emptyEmoji}>🛋️</Text>
-                <Text style={styles.emptyTitle}>Queue Is Currently Clear</Text>
-                <Text style={styles.emptySubtitle}>
-                  Customers who join your queue via the Customer App will appear here in real-time.
-                </Text>
-              </View>
-            ) : (
-              waitingEntries.map((entry) => {
-                const isCheckedIn = !!entry.checked_in_at;
-                const isInChair = entry.status === 'in_service';
-                return (
-                  <View key={entry.id} style={[styles.queueCard, isInChair && styles.queueCardInChair]}>
-                    <View style={styles.queueCardTop}>
-                      <View style={[styles.queueNumBadge, isInChair && { backgroundColor: '#10B981' }]}>
-                        <Text style={styles.queueNumText}>#{entry.queue_number}</Text>
-                      </View>
-                      <View style={{ flex: 1, marginLeft: 12 }}>
-                        <Text style={styles.customerName}>
-                          {entry.customer?.full_name || entry.guest_name || 'Walk-in Guest'}
-                        </Text>
-                        <Text style={styles.serviceName}>
-                          ✂️ {entry.service?.name || 'Haircut Service'} (₹{entry.service?.price || 200})
-                        </Text>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
-                          <View
-                            style={[
-                              styles.arrivalStatusPill,
-                              isCheckedIn ? styles.arrivalStatusPillVerified : styles.arrivalStatusPillWaiting
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.arrivalStatusText,
-                                isCheckedIn ? { color: '#10B981' } : { color: '#F59E0B' }
-                              ]}
-                            >
-                              {isCheckedIn ? '✓ Arrival Verified' : '⏳ Waiting Arrival Pass'}
-                            </Text>
-                          </View>
-                        </View>
-                      </View>
-                      <View style={[styles.statusPill, isInChair && { backgroundColor: 'rgba(16, 185, 129, 0.2)' }]}>
-                        <Text style={[styles.statusPillText, isInChair && { color: '#10B981' }]}>
-                          {isInChair ? 'IN CHAIR' : entry.status.toUpperCase()}
-                        </Text>
-                      </View>
-                    </View>
-
-                    {/* Quick Action Buttons for Owner */}
-                    <View style={styles.queueActionsRow}>
-                      {!isCheckedIn && (
-                        <TouchableOpacity
-                          style={styles.actionVerifyBtn}
-                          onPress={() => handleOwnerVerifyCheckIn(entry)}
-                        >
-                          <Text style={styles.actionVerifyText}>✓ Accept Arrival</Text>
-                        </TouchableOpacity>
-                      )}
-
-                      {!isInChair ? (
-                        <TouchableOpacity
-                          style={styles.actionSeatBtn}
-                          onPress={() => handleOwnerStartService(entry)}
-                        >
-                          <Text style={styles.actionSeatText}>▶ Seat / Start Service</Text>
-                        </TouchableOpacity>
-                      ) : (
-                        <TouchableOpacity
-                          style={styles.actionCompleteBtn}
-                          onPress={() => handleOwnerCompleteService(entry)}
-                        >
-                          <Text style={styles.actionCompleteText}>✓ Complete Cut</Text>
-                        </TouchableOpacity>
-                      )}
-
-                      <TouchableOpacity
-                        style={styles.actionCancelBtn}
-                        onPress={() => handleOwnerCancelTicket(entry)}
-                      >
-                        <Text style={styles.actionCancelText}>Cancel</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                );
-              })
-            )}
-          </View>
-        )}
-
-        {/* ======================================= */}
-        {/* TAB 2: STAFF BARBERS & ACCOUNTS        */}
-        {/* ======================================= */}
-        {activeTab === 'staff' && (
-          <View>
-            <View style={styles.sectionHeaderRow}>
-              <View>
-                <Text style={styles.sectionTitle}>Staff Barbers & Accounts</Text>
-                <Text style={styles.sectionMeta}>{barbers.length} Barbers Assigned</Text>
-              </View>
-              <TouchableOpacity
-                style={styles.addStaffHeaderBtn}
-                onPress={() => {
-                  setStaffModalError(null);
-                  setStaffModalVisible(true);
-                }}
-              >
-                <Text style={styles.addStaffHeaderBtnText}>+ Give Staff Account</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Instruction banner */}
-            <View style={styles.staffNoticeBanner}>
-              <Text style={styles.staffNoticeTitle}>🔑 Barber Staff Login Access</Text>
-              <Text style={styles.staffNoticeDesc}>
-                Create login IDs and passwords below. Your staff barbers use these credentials to log into the QuickCut Staff App to call customers, update queue status, and scan arrival passes.
-              </Text>
-            </View>
-
-            {/* Shop Owner Referral Code Card */}
-            <View style={styles.ownerReferralCard}>
-              <View style={styles.ownerReferralHeader}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.ownerReferralTag}>🏬 SHOP OWNER REFERRAL CODE</Text>
-                  <Text style={styles.ownerReferralCode}>
-                    {activeShop.referral_code || `${activeShop.name.replace(/[^a-zA-Z0-9]/g, '').toUpperCase()}2026`}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  style={styles.ownerReferralCopyBtn}
-                  onPress={() => {
-                    const code = activeShop.referral_code || `${activeShop.name.replace(/[^a-zA-Z0-9]/g, '').toUpperCase()}2026`;
-                    Alert.alert(
-                      'Shop Referral Code',
-                      `Give this code to new customers:\n\n${code}\n\nCustomers enter this code when creating their account in the Customer App to link with ${activeShop.name}.`
-                    );
-                  }}
-                >
-                  <Text style={styles.ownerReferralCopyText}>📋 Share Code</Text>
-                </TouchableOpacity>
-              </View>
-              <Text style={styles.ownerReferralDesc}>
-                Give this code to customers when they register in the Customer App. You can also give any barber&apos;s individual code below!
-              </Text>
-            </View>
-
-            {barbers.length === 0 ? (
-              <View style={styles.emptyCard}>
-                <Text style={styles.emptyEmoji}>💈</Text>
-                <Text style={styles.emptyTitle}>No Staff Barbers Added Yet</Text>
-                <Text style={styles.emptySubtitle}>
-                  Give your barbers their login credentials so they can access this shop&apos;s queue.
-                </Text>
-                <TouchableOpacity
-                  style={[styles.addStaffHeaderBtn, { marginTop: 14, alignSelf: 'center' }]}
-                  onPress={() => {
-                    setStaffModalError(null);
-                    setStaffModalVisible(true);
-                  }}
-                >
-                  <Text style={styles.addStaffHeaderBtnText}>+ Create Staff Account (ID & Password)</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              barbers.map((b) => {
-                const linkedStaff = staffList.find((s) => s.user_id === b.user_id);
-                const staffProfile = linkedStaff?.profile;
-                return (
-                  <View key={b.id} style={styles.staffCard}>
-                    <View style={styles.staffCardTop}>
-                      <View style={styles.staffAvatar}>
-                        <Text style={styles.staffAvatarEmoji}>💈</Text>
-                      </View>
-                      <View style={{ flex: 1, marginLeft: 12 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <Text style={styles.staffNameText}>{b.name}</Text>
-                          <View style={styles.staffRolePill}>
-                            <Text style={styles.staffRolePillText}>
-                              {(linkedStaff?.role || 'BARBER').toUpperCase()}
-                            </Text>
-                          </View>
-                        </View>
-                        <Text style={styles.staffEmailText}>
-                          🆔 {b.user_id ? `User: ${b.user_id.slice(0, 8)}...` : 'Local Station'}
-                          {staffProfile?.phone ? ` • 📞 ${staffProfile.phone}` : ''}
-                        </Text>
-                      </View>
-
-                      {/* Active Status Badge */}
-                      <TouchableOpacity
-                        style={[
-                          styles.staffStatusBadge,
-                          b.is_active ? styles.staffStatusActive : styles.staffStatusInactive
-                        ]}
-                        onPress={() => handleToggleBarberActive(b)}
-                      >
-                        <Text
-                          style={[
-                            styles.staffStatusText,
-                            b.is_active ? styles.staffStatusTextActive : styles.staffStatusTextInactive
-                          ]}
-                        >
-                          {b.is_active ? '🟢 Serving' : '⚪ On Break'}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-
-                    {/* Barber Personal Referral Code */}
-                    <View style={styles.barberReferralRow}>
-                      <View style={styles.barberReferralPill}>
-                        <Text style={styles.barberReferralLabel}>🎁 Referral Code:</Text>
-                        <Text style={styles.barberReferralCodeText}>
-                          {b.referral_code || `STF-${b.name.replace(/[^a-zA-Z0-9 ]/g, '').split(' ')[0].toUpperCase()}`}
-                        </Text>
-                      </View>
-                      <TouchableOpacity
-                        style={styles.barberCopyBtn}
-                        onPress={() => {
-                          const code = b.referral_code || `STF-${b.name.replace(/[^a-zA-Z0-9 ]/g, '').split(' ')[0].toUpperCase()}`;
-                          Alert.alert(
-                            'Staff Referral Code',
-                            `Share this code with customers for ${b.name}:\n\n${code}\n\nCustomers enter this code when signing up in the Customer App.`
-                          );
-                        }}
-                      >
-                        <Text style={styles.barberCopyText}>📋 Copy Code</Text>
-                      </TouchableOpacity>
-                    </View>
-
-                    <View style={styles.staffCardActions}>
-                      <TouchableOpacity
-                        style={styles.staffActionBtn}
-                        onPress={() => handleToggleBarberActive(b)}
-                      >
-                        <Text style={styles.staffActionBtnText}>
-                          {b.is_active ? 'Set to Break' : 'Set to Serving'}
-                        </Text>
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        style={[styles.staffActionBtn, styles.staffDeleteBtn]}
-                        onPress={() => handleDeleteBarber(b.id, b.name)}
-                      >
-                        <Text style={[styles.staffActionBtnText, { color: '#EF4444' }]}>
-                          Remove
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                );
-              })
-            )}
-          </View>
-        )}
-
-        {/* ======================================= */}
-        {/* TAB 3: EARNINGS & ZERO FEE POLICY       */}
-        {/* ======================================= */}
-        {activeTab === 'earnings' && (
-          <View>
-            <View style={styles.earningsGrid}>
-              <View style={styles.earningsCard}>
-                <Text style={styles.earningsValue}>₹{totalEarnings.toLocaleString()}</Text>
-                <Text style={styles.earningsLabel}>Gross Revenue</Text>
-                <Text style={styles.earningsSub}>100% Retained by Shop</Text>
-              </View>
-
-              <View style={[styles.earningsCard, { borderColor: '#10B981' }]}>
-                <Text style={[styles.earningsValue, { color: '#10B981' }]}>₹0.00</Text>
-                <Text style={styles.earningsLabel}>Platform Fee (Strict ₹0)</Text>
-                <Text style={styles.earningsSub}>No commissions charged</Text>
-              </View>
-
-              <View style={styles.earningsCard}>
-                <Text style={styles.earningsValue}>{completedEntries.length}</Text>
-                <Text style={styles.earningsLabel}>Completed Services</Text>
-                <Text style={styles.earningsSub}>Customers served</Text>
-              </View>
-
-              <View style={styles.earningsCard}>
-                <Text style={styles.earningsValue}>{services.length}</Text>
-                <Text style={styles.earningsLabel}>Menu Services</Text>
-                <Text style={styles.earningsSub}>Haircuts & styling</Text>
-              </View>
-            </View>
-
-            <View style={styles.guaranteeBox}>
-              <Text style={styles.guaranteeTitle}>🛡️ QuickCut Zero-Fee Guarantee</Text>
-              <Text style={styles.guaranteeDesc}>
-                QuickCut operates on a strict ₹0 platform fee model. Every rupee paid by customers belongs 100% to your barbershop. There are no hidden fees, cuts, or percentages deducted.
-              </Text>
-            </View>
-          </View>
-        )}
-
-        {/* ======================================= */}
-        {/* TAB 3: SERVICES                         */}
-        {/* ======================================= */}
-        {activeTab === 'services' && (
-          <View>
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>Shop Services & Pricing</Text>
-              <TouchableOpacity
-                style={styles.addBtn}
-                onPress={() => setAddServiceModalVisible(true)}
-              >
-                <Text style={styles.addBtnText}>+ Add Service</Text>
-              </TouchableOpacity>
-            </View>
-
-            {services.length === 0 ? (
-              <View style={styles.emptyCard}>
-                <Text style={styles.emptyTitle}>No Services Added</Text>
-                <Text style={styles.emptySubtitle}>
-                  Add services so customers can see prices and join your queue.
-                </Text>
-              </View>
-            ) : (
-              services.map((srv) => (
-                <View key={srv.id} style={styles.serviceCard}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.serviceTitle}>{srv.name}</Text>
-                    <Text style={styles.serviceMeta}>
-                      ⏱️ {srv.avg_minutes} mins • 🟢 Active
-                    </Text>
-                  </View>
-                  <Text style={styles.servicePrice}>₹{srv.price}</Text>
-                </View>
-              ))
-            )}
-          </View>
-        )}
-      </ScrollView>
-
-      {/* Add Service Modal */}
-      <Modal visible={addServiceModalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeaderRow}>
-              <TouchableOpacity
-                style={styles.modalBackBtn}
-                onPress={() => setAddServiceModalVisible(false)}
-                activeOpacity={0.7}
-              >
-                <Ionicons name="arrow-back" size={16} color="#C8A96E" />
-                <Text style={styles.modalBackBtnText}>Back</Text>
-              </TouchableOpacity>
-              <Text style={styles.modalTitle}>Add Haircut Service</Text>
-            </View>
-
-            <View style={styles.formGroup}>
-              <Text style={styles.formLabel}>Service Name</Text>
-              <TextInput
-                style={styles.formInput}
-                placeholder="Classic Fade & Beard Trim"
-                placeholderTextColor="#64748B"
-                value={newServiceName}
-                onChangeText={setNewServiceName}
-              />
-            </View>
-
-            <View style={styles.formGroup}>
-              <Text style={styles.formLabel}>Price (₹ INR)</Text>
-              <TextInput
-                style={styles.formInput}
-                placeholder="300"
-                placeholderTextColor="#64748B"
-                value={newServicePrice}
-                onChangeText={setNewServicePrice}
-                keyboardType="numeric"
-              />
-            </View>
-
-            <View style={styles.formGroup}>
-              <Text style={styles.formLabel}>Estimated Duration (Minutes)</Text>
-              <TextInput
-                style={styles.formInput}
-                placeholder="30"
-                placeholderTextColor="#64748B"
-                value={newServiceDuration}
-                onChangeText={setNewServiceDuration}
-                keyboardType="numeric"
-              />
-            </View>
-
-            <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={styles.modalCancel}
-                onPress={() => setAddServiceModalVisible(false)}
-              >
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.modalSave} onPress={handleAddService}>
-                <Text style={styles.modalSaveText}>Save Service</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Register Additional Shop Modal */}
-      <Modal visible={registerModalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeaderRow}>
-              <TouchableOpacity
-                style={styles.modalBackBtn}
-                onPress={() => setRegisterModalVisible(false)}
-                activeOpacity={0.7}
-              >
-                <Ionicons name="arrow-back" size={16} color="#C8A96E" />
-                <Text style={styles.modalBackBtnText}>Back</Text>
-              </TouchableOpacity>
-              <Text style={styles.modalTitle}>Register Another Barbershop</Text>
-            </View>
-            <Text style={{ fontSize: 12, color: '#94A3B8', marginBottom: 16 }}>
-              Add a second salon or branch location to your owner account.
-            </Text>
-
-            <View style={styles.formGroup}>
-              <Text style={styles.formLabel}>Barbershop Name</Text>
-              <TextInput
-                style={styles.formInput}
-                placeholder="Crown & Blade - Indiranagar Branch"
-                placeholderTextColor="#64748B"
-                value={regShopName}
-                onChangeText={setRegShopName}
-              />
-            </View>
-
-            <View style={styles.formGroup}>
-              <Text style={styles.formLabel}>Shop Address</Text>
-              <TextInput
-                style={styles.formInput}
-                placeholder="100ft Road, Indiranagar"
-                placeholderTextColor="#64748B"
-                value={regShopAddress}
-                onChangeText={setRegShopAddress}
-              />
-            </View>
-
-            <View style={styles.formGroup}>
-              <Text style={styles.formLabel}>Phone Number</Text>
-              <TextInput
-                style={styles.formInput}
-                placeholder="+91 80 4999 8888"
-                placeholderTextColor="#64748B"
-                value={regShopPhone}
-                onChangeText={setRegShopPhone}
-                keyboardType="phone-pad"
-              />
-            </View>
-
-            <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={styles.modalCancel}
-                onPress={() => setRegisterModalVisible(false)}
-              >
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.modalSave}
-                onPress={handleRegisterAdditionalShop}
-                disabled={registeringShop}
-              >
-                {registeringShop ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.modalSaveText}>Submit Shop</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* ======================================= */}
-      {/* MODAL: CREATE STAFF ACCOUNT (ID & PWD)  */}
-      {/* ======================================= */}
-      <Modal visible={staffModalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeaderRow}>
-              <TouchableOpacity
-                style={styles.modalBackBtn}
-                onPress={() => setStaffModalVisible(false)}
-                activeOpacity={0.7}
-              >
-                <Ionicons name="arrow-back" size={16} color="#C8A96E" />
-                <Text style={styles.modalBackBtnText}>Back</Text>
-              </TouchableOpacity>
-              <Text style={styles.modalTitle}>Give Staff Account (ID & Password)</Text>
-            </View>
-            <Text style={{ fontSize: 12, color: '#94A3B8', marginBottom: 14 }}>
-              Set up a barber staff login for &quot;{activeShop?.name}&quot;. They will use this Email/ID and Password to log in on the Staff Barber App.
-            </Text>
-
-            {staffModalError && (
-              <View style={styles.errorAlert}>
-                <Text style={styles.errorAlertText}>⚠️ {staffModalError}</Text>
-              </View>
-            )}
-
-            <View style={styles.formGroup}>
-              <Text style={styles.formLabel}>Staff Barber Full Name *</Text>
-              <TextInput
-                style={styles.formInput}
-                placeholder="e.g. Sam Wilson"
-                placeholderTextColor="#64748B"
-                value={staffName}
-                onChangeText={setStaffName}
-              />
-            </View>
-
-            <View style={styles.formGroup}>
-              <Text style={styles.formLabel}>Staff Login ID (Email) *</Text>
-              <TextInput
-                style={styles.formInput}
-                placeholder="staff.sam@quickcut.com"
-                placeholderTextColor="#64748B"
-                value={staffEmail}
-                onChangeText={setStaffEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-              />
-            </View>
-
-            <View style={styles.formGroup}>
-              <Text style={styles.formLabel}>Staff Password *</Text>
-              <TextInput
-                style={styles.formInput}
-                placeholder="Password123!"
-                placeholderTextColor="#64748B"
-                value={staffPassword}
-                onChangeText={setStaffPassword}
-                secureTextEntry
-              />
-            </View>
-
-            <View style={styles.formGroup}>
-              <Text style={styles.formLabel}>Staff Phone Number (Optional)</Text>
-              <TextInput
-                style={styles.formInput}
-                placeholder="+91 97777 33333"
-                placeholderTextColor="#64748B"
-                value={staffPhone}
-                onChangeText={setStaffPhone}
-                keyboardType="phone-pad"
-              />
-            </View>
-
-            <View style={styles.formGroup}>
-              <Text style={styles.formLabel}>Role / Position</Text>
-              <View style={styles.rolePickerRow}>
-                {(['barber', 'senior_barber', 'manager'] as const).map((r) => (
-                  <TouchableOpacity
-                    key={r}
-                    style={[styles.roleChip, staffRole === r && styles.roleChipActive]}
-                    onPress={() => setStaffRole(r)}
-                  >
-                    <Text style={[styles.roleChipText, staffRole === r && styles.roleChipTextActive]}>
-                      {r === 'barber' ? 'Barber' : r === 'senior_barber' ? 'Senior Stylist' : 'Manager'}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-
-            {/* Autofill Demo Button */}
-            <TouchableOpacity style={styles.seedButton} onPress={handleAutofillStaffDemo}>
-              <Text style={styles.seedButtonText}>⚡ Autofill Staff Credentials (staff.sam@quickcut.com)</Text>
-            </TouchableOpacity>
-
-            <View style={[styles.modalButtons, { marginTop: 16 }]}>
-              <TouchableOpacity
-                style={styles.modalCancel}
-                onPress={() => setStaffModalVisible(false)}
-                disabled={creatingStaff}
-              >
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.modalSave}
-                onPress={handleCreateStaffAccount}
-                disabled={creatingStaff}
-              >
-                {creatingStaff ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.modalSaveText}>Create Staff Account</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* ======================================= */}
-      {/* MODAL: ISSUED CREDENTIALS RECEIPT       */}
-      {/* ======================================= */}
-      <Modal visible={!!issuedStaffCredentials} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          <View style={styles.credentialsModalContent}>
-            <Text style={styles.credentialsTitle}>🎉 Staff Account Ready!</Text>
-            <Text style={styles.credentialsSubtitle}>
-              Give these login credentials to your staff barber so they can access the QuickCut Staff App:
-            </Text>
-
-            <View style={styles.credentialsBox}>
-              <View style={styles.credRow}>
-                <Text style={styles.credLabel}>BARBER NAME:</Text>
-                <Text style={styles.credValue}>{issuedStaffCredentials?.name}</Text>
-              </View>
-              <View style={styles.credRow}>
-                <Text style={styles.credLabel}>STAFF LOGIN ID (EMAIL):</Text>
-                <Text style={styles.credHighlight}>{issuedStaffCredentials?.email}</Text>
-              </View>
-              <View style={styles.credRow}>
-                <Text style={styles.credLabel}>STAFF PASSWORD:</Text>
-                <Text style={styles.credHighlight}>{issuedStaffCredentials?.password}</Text>
-              </View>
-              <View style={styles.credRow}>
-                <Text style={styles.credLabel}>ASSIGNED SHOP:</Text>
-                <Text style={styles.credValue}>{issuedStaffCredentials?.shopName}</Text>
-              </View>
-              <View style={styles.credRow}>
-                <Text style={styles.credLabel}>ROLE:</Text>
-                <Text style={styles.credValue}>
-                  {issuedStaffCredentials?.role.toUpperCase()}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.credentialsTipBox}>
-              <Text style={styles.credentialsTipText}>
-                💡 Barber instructions: Open the QuickCut Staff App, enter the Login ID and Password above, and tap &quot;Staff Sign In&quot;.
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              style={styles.credentialsDoneBtn}
-              onPress={() => setIssuedStaffCredentials(null)}
-            >
-              <Text style={styles.credentialsDoneBtnText}>Done</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+      <StaffCredentialsReceiptModal
+        credentials={issuedCredentials}
+        onClose={() => setIssuedCredentials(null)}
+      />
     </SafeAreaView>
   );
 }
 
+export default function OwnerMobileApp({ onBack }: OwnerMobileAppProps) {
+  return (
+    <SafeAreaProvider>
+      <OwnerMobileAppContent onBack={onBack} />
+    </SafeAreaProvider>
+  );
+}
+
 const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: ownerTheme.background
+  },
   centerContainer: {
     flex: 1,
-    backgroundColor: '#090D16',
-    justifyContent: 'center',
+    backgroundColor: ownerTheme.background,
     alignItems: 'center',
-    padding: 24
+    justifyContent: 'center',
+    gap: 12
   },
   loadingText: {
-    color: '#94A3B8',
-    marginTop: 16,
-    fontSize: 15
-  },
-  authContainer: {
-    flex: 1,
-    backgroundColor: '#090D16'
-  },
-  authScroll: {
-    padding: 20,
-    justifyContent: 'center'
-  },
-  authHeader: {
-    alignItems: 'center',
-    marginTop: 16,
-    marginBottom: 20
-  },
-  ownerBadge: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: '#1C1917',
-    borderWidth: 2,
-    borderColor: '#C8A96E',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 10
-  },
-  ownerEmoji: {
-    fontSize: 32
-  },
-  authTitle: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: '#F8FAFC'
-  },
-  authSubtitle: {
-    fontSize: 13,
-    color: '#94A3B8',
-    marginTop: 4
-  },
-  authCard: {
-    backgroundColor: '#1C1917',
-    borderRadius: 16,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: '#1F2937'
-  },
-  modeToggleRow: {
-    flexDirection: 'row',
-    backgroundColor: '#1C1917',
-    borderRadius: 10,
-    padding: 4,
-    marginBottom: 14
-  },
-  modeTab: {
-    flex: 1,
-    paddingVertical: 8,
-    alignItems: 'center',
-    borderRadius: 8
-  },
-  modeTabActive: {
-    backgroundColor: '#C8A96E'
-  },
-  modeTabText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#94A3B8'
-  },
-  modeTabTextActive: {
-    color: '#FFFFFF'
-  },
-  cardHeader: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#F8FAFC',
-    marginBottom: 6
-  },
-  cardInfo: {
-    fontSize: 12,
-    color: '#94A3B8',
-    lineHeight: 17,
-    marginBottom: 14
-  },
-  sectionDivider: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#D4B87A',
-    letterSpacing: 0.5,
-    marginBottom: 10,
-    marginTop: 4
-  },
-  errorAlert: {
-    backgroundColor: '#450A0A',
-    borderWidth: 1,
-    borderColor: '#EF4444',
-    padding: 10,
-    borderRadius: 8,
-    marginBottom: 14
-  },
-  errorAlertText: {
-    color: '#FCA5A5',
-    fontSize: 12
-  },
-  formGroup: {
-    marginBottom: 12
-  },
-  formLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#CBD5E1',
-    marginBottom: 5
-  },
-  formInput: {
-    backgroundColor: '#1C1917',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
     fontSize: 14,
-    color: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#38322B'
+    color: ownerTheme.textSecondary
   },
-  submitBtn: {
-    backgroundColor: '#C8A96E',
-    borderRadius: 10,
-    paddingVertical: 13,
+  noShopBar: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 8
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: ownerTheme.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: ownerTheme.border
   },
-  submitBtnText: {
-    color: '#FFFFFF',
+  noShopBackBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: ownerTheme.radii.sm,
+    backgroundColor: ownerTheme.accentSoft
+  },
+  noShopBackText: {
+    fontSize: 12,
     fontWeight: '700',
-    fontSize: 15
+    color: ownerTheme.accent
   },
-  seedButton: {
-    backgroundColor: '#1C1917',
-    borderRadius: 10,
-    paddingVertical: 10,
-    alignItems: 'center',
-    marginTop: 10,
-    borderWidth: 1,
-    borderColor: '#38322B'
+  noShopBrand: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: ownerTheme.accent
   },
-  seedButtonText: {
-    color: '#D4B87A',
-    fontWeight: '600',
-    fontSize: 12
+  noShopSignOut: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: ownerTheme.radii.sm,
+    backgroundColor: ownerTheme.dangerBg
   },
-  toggleAuthText: {
-    color: '#94A3B8',
-    fontSize: 12
+  noShopSignOutText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: ownerTheme.danger
   },
-
-  // No Shop Container
-  noShopContainer: {
-    padding: 24,
-    justifyContent: 'center',
-    alignItems: 'center'
+  noShopScroll: {
+    padding: 18
   },
   noShopCard: {
-    width: '100%',
-    backgroundColor: '#1C1917',
-    borderRadius: 16,
-    padding: 24,
+    backgroundColor: ownerTheme.surface,
+    borderRadius: ownerTheme.radii.xl,
     borderWidth: 1,
-    borderColor: '#1F2937',
-    alignItems: 'center'
+    borderColor: ownerTheme.border,
+    padding: 18
+  },
+  noShopIcon: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    backgroundColor: ownerTheme.background,
+    borderWidth: 1,
+    borderColor: ownerTheme.accentBorder,
+    alignSelf: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10
   },
   noShopTitle: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#F8FAFC',
+    color: ownerTheme.textPrimary,
     textAlign: 'center'
   },
   noShopSubtitle: {
-    fontSize: 13,
-    color: '#94A3B8',
+    fontSize: 12,
+    color: ownerTheme.textSecondary,
     textAlign: 'center',
     marginTop: 6,
+    marginBottom: 16,
     lineHeight: 18
   },
-
-  // Main Container
-  mainContainer: {
-    flex: 1,
-    backgroundColor: '#090D16'
-  },
-  navbar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    backgroundColor: '#1C1917',
-    borderBottomWidth: 1,
-    borderBottomColor: '#1F2937'
-  },
-  navLogo: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#D4B87A'
-  },
-  navUser: {
-    fontSize: 11,
-    color: '#94A3B8',
-    marginTop: 2
-  },
-  addShopBtn: {
-    backgroundColor: '#C8A96E',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 6
-  },
-  addShopBtnText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 11
-  },
-  signOutBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    backgroundColor: '#1F2937',
-    borderRadius: 6
-  },
-  signOutText: {
-    color: '#EF4444',
-    fontSize: 11,
-    fontWeight: '600'
-  },
-
-  shopSelectorWrapper: {
-    backgroundColor: '#0A0F1D',
-    borderBottomWidth: 1,
-    borderBottomColor: '#1C1917',
-    paddingVertical: 8
-  },
-  shopSelectorContent: {
-    paddingHorizontal: 16,
-    gap: 8,
-    flexDirection: 'row',
-    alignItems: 'center'
-  },
-  shopSelectChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 20,
-    backgroundColor: '#1C1917',
-    borderWidth: 1,
-    borderColor: '#1F2937'
-  },
-  shopSelectChipActive: {
-    backgroundColor: 'rgba(59, 130, 246, 0.2)',
-    borderColor: '#C8A96E'
-  },
-  shopSelectText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#94A3B8'
-  },
-  shopSelectTextActive: {
-    color: '#D4B87A'
-  },
-
-  shopBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    backgroundColor: '#121110',
-    borderBottomWidth: 1,
-    borderBottomColor: '#1C1917'
-  },
-  shopBarName: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#F8FAFC'
-  },
-  shopBarAddress: {
-    fontSize: 11,
-    color: '#94A3B8',
-    marginTop: 2
-  },
-  shopStatusCol: {
-    alignItems: 'flex-end',
-    gap: 4
-  },
-  statusChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 4,
-    backgroundColor: '#1C1917'
-  },
-  statusApproved: { backgroundColor: 'rgba(16, 185, 129, 0.15)' },
-  statusPending: { backgroundColor: 'rgba(245, 158, 11, 0.15)' },
-  statusSuspended: { backgroundColor: 'rgba(239, 68, 68, 0.15)' },
-  statusChipText: {
-    fontSize: 9,
-    fontWeight: '800'
-  },
-  pauseBtn: {
-    backgroundColor: '#38322B',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 4
-  },
-  pauseBtnText: {
-    color: '#F8FAFC',
+  noShopLabel: {
     fontSize: 10,
-    fontWeight: '700'
+    fontWeight: '800',
+    color: ownerTheme.textMuted,
+    letterSpacing: 0.6,
+    marginBottom: 5
   },
-
-  tabBar: {
-    flexDirection: 'row',
-    backgroundColor: '#121110',
-    borderBottomWidth: 1,
-    borderBottomColor: '#1C1917'
-  },
-  tabItem: {
-    flex: 1,
+  noShopInput: {
+    backgroundColor: ownerTheme.background,
+    borderWidth: 1,
+    borderColor: ownerTheme.borderStrong,
+    borderRadius: ownerTheme.radii.md,
+    paddingHorizontal: 12,
     paddingVertical: 11,
-    alignItems: 'center'
-  },
-  tabItemActive: {
-    borderBottomWidth: 2,
-    borderBottomColor: '#C8A96E'
-  },
-  tabItemText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#64748B'
-  },
-  tabItemTextActive: {
-    color: '#D4B87A'
-  },
-
-  scrollBody: {
-    padding: 16,
-    paddingBottom: 40
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    fontSize: 14,
+    color: ownerTheme.textPrimary,
     marginBottom: 12
   },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#F8FAFC'
-  },
-  sectionMeta: {
-    fontSize: 12,
-    color: '#94A3B8'
-  },
-  addBtn: {
-    backgroundColor: '#C8A96E',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6
-  },
-  addBtnText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 12
-  },
-
-  // Queue Card
-  queueCard: {
-    backgroundColor: '#1C1917',
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#1F2937'
-  },
-  queueCardTop: {
-    flexDirection: 'row',
-    alignItems: 'center'
-  },
-  queueNumBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#1C1917',
-    borderWidth: 1,
-    borderColor: '#C8A96E',
-    justifyContent: 'center',
-    alignItems: 'center'
-  },
-  queueNumText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#D4B87A'
-  },
-  customerName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#F8FAFC'
-  },
-  serviceName: {
-    fontSize: 12,
-    color: '#94A3B8',
-    marginTop: 2
-  },
-  statusPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    backgroundColor: '#1C1917'
-  },
-  statusPillText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#F59E0B'
-  },
-
-  queueCardInChair: {
-    borderColor: '#10B981',
-    backgroundColor: '#0A1820'
-  },
-  arrivalStatusPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8
-  },
-  arrivalStatusPillVerified: {
-    backgroundColor: 'rgba(16, 185, 129, 0.15)'
-  },
-  arrivalStatusPillWaiting: {
-    backgroundColor: 'rgba(245, 158, 11, 0.15)'
-  },
-  arrivalStatusText: {
-    fontSize: 10,
-    fontWeight: '700'
-  },
-  queueActionsRow: {
+  firstLocHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#1F2937',
-    paddingTop: 10,
-    flexWrap: 'wrap'
+    justifyContent: 'space-between'
   },
-  actionVerifyBtn: {
-    backgroundColor: '#10B981',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6
-  },
-  actionVerifyText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '700'
-  },
-  actionSeatBtn: {
-    backgroundColor: '#C8A96E',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6
-  },
-  actionSeatText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '700'
-  },
-  actionCompleteBtn: {
-    backgroundColor: '#10B981',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6
-  },
-  actionCompleteText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '700'
-  },
-  actionCancelBtn: {
-    backgroundColor: '#1C1917',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6
-  },
-  actionCancelText: {
-    color: '#94A3B8',
-    fontSize: 11,
-    fontWeight: '600'
-  },
-
-  // Earnings
-  earningsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    marginBottom: 16
-  },
-  earningsCard: {
-    width: '48%',
-    backgroundColor: '#1C1917',
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#1F2937'
-  },
-  earningsValue: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: '#D4B87A'
-  },
-  earningsLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#F8FAFC',
-    marginTop: 4
-  },
-  earningsSub: {
-    fontSize: 10,
-    color: '#64748B',
-    marginTop: 4
-  },
-  guaranteeBox: {
-    backgroundColor: '#1C1917',
-    borderRadius: 14,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: '#1F2937'
-  },
-  guaranteeTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#10B981',
-    marginBottom: 6
-  },
-  guaranteeDesc: {
+  reopenLocLink: {
     fontSize: 12,
-    color: '#94A3B8',
-    lineHeight: 18
-  },
-
-  // Service Card
-  serviceCard: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#1C1917',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#1F2937'
-  },
-  serviceTitle: {
-    fontSize: 15,
     fontWeight: '700',
-    color: '#F8FAFC'
+    color: ownerTheme.accent
   },
-  serviceMeta: {
-    fontSize: 11,
-    color: '#94A3B8',
-    marginTop: 2
-  },
-  servicePrice: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#10B981'
-  },
-
-  // Empty Card
-  emptyCard: {
-    padding: 36,
-    alignItems: 'center',
-    backgroundColor: '#1C1917',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#1F2937'
-  },
-  emptyEmoji: {
-    fontSize: 40,
-    marginBottom: 8
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#94A3B8'
-  },
-  emptySubtitle: {
-    fontSize: 12,
-    color: '#64748B',
-    textAlign: 'center',
-    marginTop: 4
-  },
-
-  // Modal
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.75)',
-    justifyContent: 'center',
-    padding: 20
-  },
-  modalContent: {
-    backgroundColor: '#1C1917',
-    borderRadius: 16,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: '#1F2937'
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#F8FAFC',
-    marginBottom: 16
-  },
-  modalButtons: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 12,
-    marginTop: 12
-  },
-  modalCancel: {
-    paddingHorizontal: 16,
-    paddingVertical: 10
-  },
-  modalCancelText: {
-    color: '#94A3B8',
-    fontWeight: '600'
-  },
-  modalSave: {
-    backgroundColor: '#C8A96E',
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 8
-  },
-  modalSaveText: {
-    color: '#FFFFFF',
-    fontWeight: '700'
-  },
-
-  // Staff Management Styles
-  addStaffHeaderBtn: {
-    backgroundColor: '#C8A96E',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 8
-  },
-  addStaffHeaderBtnText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 12
-  },
-  staffNoticeBanner: {
-    backgroundColor: '#121110',
-    borderWidth: 1,
-    borderColor: '#1C1917',
-    padding: 12,
-    borderRadius: 10,
+  firstLocWrap: {
     marginBottom: 14
   },
-  staffNoticeTitle: {
-    color: '#D4B87A',
-    fontSize: 12,
-    fontWeight: '700',
-    marginBottom: 3
-  },
-  staffNoticeDesc: {
-    color: '#94A3B8',
-    fontSize: 11,
-    lineHeight: 16
-  },
-  ownerReferralCard: {
-    backgroundColor: '#121110',
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#1C1917',
-    borderLeftWidth: 4,
-    borderLeftColor: '#F59E0B'
-  },
-  ownerReferralHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  noShopSubmitBtn: {
+    backgroundColor: ownerTheme.accent,
+    borderRadius: ownerTheme.radii.md,
+    paddingVertical: 14,
     alignItems: 'center',
-    marginBottom: 6
+    marginTop: 8
   },
-  ownerReferralTag: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#F59E0B',
-    letterSpacing: 0.5
-  },
-  ownerReferralCode: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#F8FAFC',
-    marginTop: 2,
-    letterSpacing: 1
-  },
-  ownerReferralCopyBtn: {
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.4)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 6
-  },
-  ownerReferralCopyText: {
-    color: '#F59E0B',
-    fontSize: 11,
-    fontWeight: '700'
-  },
-  ownerReferralDesc: {
-    color: '#94A3B8',
-    fontSize: 11,
-    lineHeight: 15
-  },
-  barberReferralRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#121110',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    marginTop: 8,
-    borderWidth: 1,
-    borderColor: '#1C1917'
-  },
-  barberReferralPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6
-  },
-  barberReferralLabel: {
-    fontSize: 10,
-    color: '#94A3B8',
-    fontWeight: '600'
-  },
-  barberReferralCodeText: {
-    fontSize: 12,
-    color: '#38BDF8',
-    fontWeight: '800',
-    letterSpacing: 0.5
-  },
-  barberCopyBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 4,
-    backgroundColor: '#1C1917'
-  },
-  barberCopyText: {
-    fontSize: 10,
-    color: '#CBD5E1',
-    fontWeight: '600'
-  },
-  staffCard: {
-    backgroundColor: '#1C1917',
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#1F2937'
-  },
-  staffCardTop: {
-    flexDirection: 'row',
-    alignItems: 'center'
-  },
-  staffAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#1C1917',
-    borderWidth: 1,
-    borderColor: '#38322B',
-    justifyContent: 'center',
-    alignItems: 'center'
-  },
-  staffAvatarEmoji: {
-    fontSize: 18
-  },
-  staffNameText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#F8FAFC'
-  },
-  staffRolePill: {
-    backgroundColor: 'rgba(59, 130, 246, 0.15)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4
-  },
-  staffRolePillText: {
-    color: '#D4B87A',
-    fontSize: 9,
-    fontWeight: '800'
-  },
-  staffEmailText: {
-    fontSize: 11,
-    color: '#94A3B8',
-    marginTop: 3
-  },
-  staffStatusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12
-  },
-  staffStatusActive: {
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.4)'
-  },
-  staffStatusInactive: {
-    backgroundColor: 'rgba(148, 163, 184, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(148, 163, 184, 0.4)'
-  },
-  staffStatusText: {
-    fontSize: 10,
-    fontWeight: '700'
-  },
-  staffStatusTextActive: {
-    color: '#10B981'
-  },
-  staffStatusTextInactive: {
-    color: '#94A3B8'
-  },
-  staffCardActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 8,
-    marginTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#1F2937',
-    paddingTop: 8
-  },
-  staffActionBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 6,
-    backgroundColor: '#1C1917'
-  },
-  staffActionBtnText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#CBD5E1'
-  },
-  staffDeleteBtn: {
-    backgroundColor: 'rgba(239, 68, 68, 0.1)'
-  },
-  rolePickerRow: {
-    flexDirection: 'row',
-    gap: 8
-  },
-  roleChip: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 8,
-    backgroundColor: '#1C1917',
-    borderWidth: 1,
-    borderColor: '#38322B',
-    alignItems: 'center'
-  },
-  roleChipActive: {
-    backgroundColor: 'rgba(59, 130, 246, 0.2)',
-    borderColor: '#C8A96E'
-  },
-  roleChipText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#94A3B8'
-  },
-  roleChipTextActive: {
-    color: '#D4B87A',
-    fontWeight: '700'
-  },
-
-  // Issued Credentials Receipt
-  credentialsModalContent: {
-    backgroundColor: '#1C1917',
-    borderRadius: 16,
-    padding: 22,
-    borderWidth: 1,
-    borderColor: '#1F2937'
-  },
-  credentialsTitle: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: '#10B981',
-    textAlign: 'center',
-    marginBottom: 6
-  },
-  credentialsSubtitle: {
-    fontSize: 12,
-    color: '#94A3B8',
-    textAlign: 'center',
-    lineHeight: 17,
-    marginBottom: 16
-  },
-  credentialsBox: {
-    backgroundColor: '#121110',
-    borderRadius: 10,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#1C1917',
-    marginBottom: 14
-  },
-  credRow: {
-    marginBottom: 8
-  },
-  credLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#64748B',
-    letterSpacing: 0.5
-  },
-  credValue: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#F8FAFC',
-    marginTop: 2
-  },
-  credHighlight: {
+  noShopSubmitText: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#D4B87A',
-    marginTop: 2
+    color: ownerTheme.accentText
   },
-  credentialsTipBox: {
-    backgroundColor: 'rgba(59, 130, 246, 0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(59, 130, 246, 0.3)',
-    borderRadius: 8,
-    padding: 10,
-    marginBottom: 16
-  },
-  credentialsTipText: {
-    fontSize: 11,
-    color: '#E6D3A7',
-    lineHeight: 16
-  },
-  credentialsDoneBtn: {
-    backgroundColor: '#C8A96E',
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: 'center'
-  },
-  credentialsDoneBtnText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700'
-  },
-  authBackBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    marginBottom: 16,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    backgroundColor: 'rgba(200, 169, 110, 0.12)',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(200, 169, 110, 0.25)',
-    gap: 6
-  },
-  authBackBtnText: {
-    fontSize: 13,
-    color: '#C8A96E',
-    fontWeight: '600'
-  },
-  navBackBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    backgroundColor: 'rgba(200, 169, 110, 0.12)',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(200, 169, 110, 0.25)',
-    marginRight: 10,
-    gap: 4
-  },
-  navBackBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#C8A96E'
-  },
-  tabBackBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    marginBottom: 16,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    backgroundColor: 'rgba(200, 169, 110, 0.1)',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(200, 169, 110, 0.2)',
-    gap: 6
-  },
-  tabBackBarText: {
-    fontSize: 13,
-    color: '#C8A96E',
-    fontWeight: '600'
-  },
-  modalHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 14,
-    gap: 10
-  },
-  modalBackBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 5,
-    paddingHorizontal: 8,
-    borderRadius: 6,
-    backgroundColor: 'rgba(200, 169, 110, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(200, 169, 110, 0.25)',
-    gap: 4
-  },
-  modalBackBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#C8A96E'
+  btnDisabled: {
+    opacity: 0.6
   }
 });
