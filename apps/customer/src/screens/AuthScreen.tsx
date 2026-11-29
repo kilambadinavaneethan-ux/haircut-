@@ -15,7 +15,6 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   getSupabaseClient,
   validateReferralCode,
-  applyCustomerReferral,
   ReferralValidationResult,
   COLORS,
   TYPOGRAPHY,
@@ -192,15 +191,6 @@ export function AuthScreen({ onAuthSuccess, onBack }: AuthScreenProps) {
 
         if (error) throw error;
 
-        const registeredUserId = data.session?.user?.id || data.user?.id;
-        if (registeredUserId && referralValidation?.valid && referralValidation.referral_code) {
-          try {
-            await applyCustomerReferral(registeredUserId, referralValidation.referral_code);
-          } catch (refErr) {
-            console.warn('Could not apply customer referral:', refErr);
-          }
-        }
-
         if (data.session?.user) {
           onAuthSuccess({ id: data.session.user.id, email: data.session.user.email || '' });
           return;
@@ -218,13 +208,6 @@ export function AuthScreen({ onAuthSuccess, onBack }: AuthScreenProps) {
         });
 
         if (signInData?.session?.user) {
-          if (referralValidation?.valid && referralValidation.referral_code) {
-            try {
-              await applyCustomerReferral(signInData.session.user.id, referralValidation.referral_code);
-            } catch (refErr) {
-              console.warn('Could not apply customer referral on signin:', refErr);
-            }
-          }
           onAuthSuccess({ id: signInData.session.user.id, email: signInData.session.user.email || '' });
           return;
         }

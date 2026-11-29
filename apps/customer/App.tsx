@@ -457,7 +457,7 @@ function CustomerAppContent({ onBack }: CustomerAppProps) {
     );
   }
 
-  const topOverlayOffset = insets.top + 8;
+  const topOverlayOffset = insets.top + (onBack ? 42 : 8);
   const topMapPadding = topOverlayOffset + (activeQueueEntry || locationBannerText ? 144 : 112);
   const carouselTopClearance = Math.max(insets.bottom, 10) + 290;
 

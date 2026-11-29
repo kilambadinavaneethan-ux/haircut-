@@ -220,25 +220,26 @@ export function ShopDetailModal({
             <View style={styles.dragHandle} />
           </View>
 
-          {/* Back button in top left */}
-          <TouchableOpacity
-            style={styles.backBtn}
-            onPress={onClose}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="arrow-back" size={18} color={COLORS.brand.gold} />
-            <Text style={styles.backBtnText}>Back</Text>
-          </TouchableOpacity>
+          {/* Top Bar: Back + Close */}
+          <View style={styles.sheetTopBar}>
+            <TouchableOpacity
+              style={styles.backBtn}
+              onPress={onClose}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="arrow-back" size={18} color={COLORS.brand.gold} />
+              <Text style={styles.backBtnText}>Back</Text>
+            </TouchableOpacity>
 
-          {/* Close button in top right */}
-          <TouchableOpacity
-            style={styles.closeBtn}
-            onPress={onClose}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          >
-            <Ionicons name="close" size={20} color={COLORS.dark.text.muted} />
-          </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.closeBtn}
+              onPress={onClose}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
+              <Ionicons name="close" size={20} color={COLORS.dark.text.muted} />
+            </TouchableOpacity>
+          </View>
 
           {/* Hero Section */}
           <View style={styles.heroSection}>
@@ -535,10 +536,14 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: COLORS.dark.border.strong
   },
+  sheetTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.xl,
+    paddingBottom: SPACING.sm
+  },
   backBtn: {
-    position: 'absolute',
-    top: SPACING.md,
-    left: SPACING.lg,
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 5,
@@ -547,8 +552,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(200, 169, 110, 0.1)',
     borderWidth: 1,
     borderColor: 'rgba(200, 169, 110, 0.25)',
-    gap: 4,
-    zIndex: 10
+    gap: 4
   },
   backBtnText: {
     color: COLORS.brand.gold,
@@ -556,16 +560,12 @@ const styles = StyleSheet.create({
     fontWeight: '600'
   },
   closeBtn: {
-    position: 'absolute',
-    top: SPACING.md,
-    right: SPACING.lg,
     width: 30,
     height: 30,
     borderRadius: 15,
     backgroundColor: COLORS.dark.bg.tertiary,
     alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 10
+    justifyContent: 'center'
   },
   heroSection: {
     paddingHorizontal: SPACING.xl,
@@ -575,7 +575,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingRight: SPACING['2xl'],
     marginBottom: 4
   },
   shopName: {

@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -13,6 +13,8 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { getSupabaseClient } from '@quickcut/shared';
+
+declare const __DEV__: boolean | undefined;
 
 interface StaffAuthScreenProps {
   onLoginSuccess: () => void;
@@ -192,6 +194,20 @@ export function StaffAuthScreen({ onLoginSuccess, onBack }: StaffAuthScreenProps
               </View>
             )}
           </TouchableOpacity>
+
+          {/* Dev helper toggle for local testing */}
+          {__DEV__ && (
+            <TouchableOpacity
+              onPress={() => {
+                setEmail('staff.sam@quickcut.com');
+                setPassword('Password123!');
+                if (errorMessage) setErrorMessage(null);
+              }}
+              style={styles.devAutoFillBtn}
+            >
+              <Text style={styles.devAutoFillText}>Fill Dev Test Credentials</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Footer info */}
@@ -363,6 +379,16 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     letterSpacing: 0.3
+  },
+  devAutoFillBtn: {
+    alignSelf: 'center',
+    marginTop: 14,
+    padding: 4
+  },
+  devAutoFillText: {
+    fontSize: 11,
+    color: '#6B7280',
+    textDecorationLine: 'underline'
   },
   footer: {
     flexDirection: 'row',

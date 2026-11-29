@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import {
   StyleSheet,
   Text,
@@ -12,6 +12,7 @@ interface QueueItemCardProps {
   entry: QueueEntryWithDetails;
   isNextUp: boolean;
   isInChair: boolean;
+  queuePosition?: number;
   onStartService: (entry: QueueEntryWithDetails) => void;
   onCompleteService: (entry: QueueEntryWithDetails) => void;
   onMarkCancelled: (entry: QueueEntryWithDetails) => void;
@@ -19,10 +20,22 @@ interface QueueItemCardProps {
   onOpenQRCheckIn: (entry: QueueEntryWithDetails) => void;
 }
 
+function formatWaitedDuration(createdAt: string): string {
+  const createdMs = new Date(createdAt).getTime();
+  if (Number.isNaN(createdMs)) return 'Just joined';
+  const mins = Math.max(0, Math.floor((Date.now() - createdMs) / 60000));
+  if (mins < 1) return 'Just joined';
+  if (mins < 60) return `Waited ${mins}m`;
+  const hrs = Math.floor(mins / 60);
+  const rem = mins % 60;
+  return rem > 0 ? `Waited ${hrs}h ${rem}m` : `Waited ${hrs}h`;
+}
+
 export function QueueItemCard({
   entry,
   isNextUp,
   isInChair,
+  queuePosition,
   onStartService,
   onCompleteService,
   onMarkCancelled,
@@ -87,6 +100,11 @@ export function QueueItemCard({
           {/* Service details row */}
           <Text style={styles.serviceMeta} numberOfLines={1}>
             {entry.service?.name || 'Standard Service'} • ~{entry.service?.avg_minutes || 20}m • ₹{entry.service?.price || 0}
+          </Text>
+          <Text style={styles.waitPositionMeta} numberOfLines={1}>
+            {isInChair
+              ? 'Status: In Service'
+              : `${queuePosition ? `Position #${queuePosition} • ` : ''}${formatWaitedDuration(entry.created_at)}`}
           </Text>
         </View>
 
@@ -309,6 +327,12 @@ const styles = StyleSheet.create({
   serviceMeta: {
     fontSize: 13,
     color: '#A0A0A0',
+    marginTop: 2
+  },
+  waitPositionMeta: {
+    fontSize: 11,
+    color: '#C8A96E',
+    fontWeight: '600',
     marginTop: 2
   },
   qrVerifiedBadge: {

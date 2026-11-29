@@ -25,6 +25,15 @@ export interface ReferralValidationResult {
   message?: string;
 }
 
+export interface ApplyReferralResult {
+  success: boolean;
+  already_applied?: boolean;
+  referral_code?: string;
+  error?: string;
+  message?: string;
+  info?: ReferralValidationResult;
+}
+
 // Extended interfaces with joins for frontend views
 export interface QueueEntryWithDetails extends QueueEntry {
   service?: Service;

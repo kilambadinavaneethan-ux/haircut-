@@ -450,6 +450,67 @@ export interface Database {
           created_at?: string;
         };
       };
+      staff_join_codes: {
+        Row: {
+          id: string;
+          shop_id: string;
+          created_by: string;
+          code_hash: string;
+          label: string | null;
+          staff_role: string;
+          expires_at: string;
+          used_at: string | null;
+          used_by: string | null;
+          revoked_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          created_by: string;
+          code_hash: string;
+          label?: string | null;
+          staff_role?: string;
+          expires_at: string;
+          used_at?: string | null;
+          used_by?: string | null;
+          revoked_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          shop_id?: string;
+          created_by?: string;
+          code_hash?: string;
+          label?: string | null;
+          staff_role?: string;
+          expires_at?: string;
+          used_at?: string | null;
+          used_by?: string | null;
+          revoked_at?: string | null;
+          created_at?: string;
+        };
+      };
+      staff_code_attempts: {
+        Row: {
+          user_id: string;
+          failed_count: number;
+          locked_until: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          failed_count?: number;
+          locked_until?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          failed_count?: number;
+          locked_until?: string | null;
+          updated_at?: string;
+        };
+      };
     };
     Functions: {
       get_shops_queue_summary: {
@@ -548,6 +609,45 @@ export interface Database {
           p_new_status: 'pending' | 'paid' | 'disputed' | 'waived';
           p_adjusted_amount: number;
           p_admin_note: string;
+        };
+        Returns: Json;
+      };
+      owner_create_staff_join_code: {
+        Args: {
+          p_shop_id: string;
+          p_valid_minutes?: number;
+          p_label?: string | null;
+          p_staff_role?: string;
+        };
+        Returns: Json;
+      };
+      owner_revoke_staff_join_code: {
+        Args: {
+          p_code_id: string;
+        };
+        Returns: Json;
+      };
+      owner_list_staff_join_codes: {
+        Args: {
+          p_shop_id: string;
+        };
+        Returns: Json;
+      };
+      staff_redeem_shop_join_code: {
+        Args: {
+          p_code: string;
+        };
+        Returns: Json;
+      };
+      validate_referral_code: {
+        Args: {
+          p_code: string;
+        };
+        Returns: Json;
+      };
+      apply_my_referral: {
+        Args: {
+          p_code: string;
         };
         Returns: Json;
       };

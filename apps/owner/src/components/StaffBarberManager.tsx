@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Barber, ShopStaff, getSupabaseClient, createIsolatedAuthClient } from '@quickcut/shared';
 import { THEME } from '../theme';
+import { StaffJoinCodes } from './StaffJoinCodes';
 import {
   IconStaff,
   IconPlus,
@@ -700,6 +701,9 @@ export function StaffBarberManager({
           </div>
         </div>
       </div>
+
+      {/* Shop Switch Codes (One-Time Staff Transfer Codes) */}
+      <StaffJoinCodes shopId={shopId} />
 
       {/* Confirmation Modal for Revoke / Delete */}
       {confirmDeleteId && (

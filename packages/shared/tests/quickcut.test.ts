@@ -12,6 +12,9 @@ import {
   generateQueueQRPayload,
   parseQueueQRPayload,
   validateReferralCode,
+  applyMyReferral,
+  normalizeShopJoinCode,
+  formatShopJoinCode,
   PLATFORM_CONFIG
 } from '../src/index';
 
@@ -2299,64 +2302,56 @@ test('QuickCut Test Suite - Core Business Rules, Security & Invariants', async (
   });
 
   // =========================================================================
-  // 18. Customer Referral Code System (Staff & Owner Attribution Invariants)
+  // 18. Customer Referral Code System (Locked-Down RPC & Invariants)
   // =========================================================================
-  await t.test('18. Customer Referral Code System (Staff & Owner Attribution)', async (suite) => {
-    // 18a. Staff referral code validation
-    await suite.test('18a. Staff barber code STF-SAM resolves to Sam Wilson and Crown & Blade', async () => {
-      const res = await validateReferralCode('STF-SAM');
-      assert.strictEqual(res.valid, true);
-      assert.strictEqual(res.referrer_type, 'staff');
-      assert.strictEqual(res.referrer_name, 'Sam Wilson (Master Stylist)');
-      assert.strictEqual(res.shop_name, 'Crown & Blade Barbershop');
-    });
-
-    // 18b. Staff barber code STF-NAVA resolves to Nava ee
-    await suite.test('18b. Staff barber code STF-NAVA resolves to Nava ee', async () => {
-      const res = await validateReferralCode('STF-NAVA');
-      assert.strictEqual(res.valid, true);
-      assert.strictEqual(res.referrer_type, 'staff');
-      assert.strictEqual(res.referrer_name, 'Nava ee');
-      assert.strictEqual(res.shop_name, 'Crown & Blade Barbershop');
-    });
-
-    // 18c. Shop Owner referral code validation
-    await suite.test('18c. Shop Owner code CROWN2026 resolves to Alex Miller and Crown & Blade', async () => {
-      const res = await validateReferralCode('CROWN2026');
-      assert.strictEqual(res.valid, true);
-      assert.strictEqual(res.referrer_type, 'owner');
-      assert.strictEqual(res.referrer_name, 'Alex Miller');
-      assert.strictEqual(res.shop_name, 'Crown & Blade Barbershop');
-    });
-
-    // 18d. Short code and case-insensitivity
-    await suite.test('18d. Short codes and lower case input resolve properly', async () => {
-      const resShortShop = await validateReferralCode('crown');
-      assert.strictEqual(resShortShop.valid, true);
-      assert.strictEqual(resShortShop.referrer_type, 'owner');
-
-      const resShortStaff = await validateReferralCode('sam');
-      assert.strictEqual(resShortStaff.valid, true);
-      assert.strictEqual(resShortStaff.referrer_type, 'staff');
-
-      const resLowerNava = await validateReferralCode('stf-nava');
-      assert.strictEqual(resLowerNava.valid, true);
-      assert.strictEqual(resLowerNava.referrer_type, 'staff');
-    });
-
-    // 18e. Invalid and blank code rejection
-    await suite.test('18e. Invalid or blank referral code is safely rejected', async () => {
+  await t.test('18. Customer Referral Code System (Locked-Down RPC & Invariants)', async (suite) => {
+    // 18a. Blank referral code is rejected cleanly without RPC call
+    await suite.test('18a. Blank referral code is safely rejected', async () => {
       const resBlank = await validateReferralCode('');
       assert.strictEqual(resBlank.valid, false);
 
-      const resInvalid = await validateReferralCode('NONEXISTENT_CODE_XYZ');
-      assert.strictEqual(resInvalid.valid, false);
-      assert.match(resInvalid.message || '', /not found|verify/i);
+      const resSpaces = await validateReferralCode('   ');
+      assert.strictEqual(resSpaces.valid, false);
     });
 
-    // 18f. Platform Fee Invariant (Referral system operates strictly at ₹0 fee)
-    await suite.test('18f. Platform fee remains strictly ₹0 with referral codes', () => {
+    // 18b. Nonexistent or unseeded code is never accepted via hard-coded fallback
+    await suite.test('18b. Nonexistent referral code is rejected (no hard-coded fallback)', async () => {
+      const resInvalid = await validateReferralCode('NONEXISTENT_CODE_XYZ');
+      assert.strictEqual(resInvalid.valid, false);
+      assert.ok((resInvalid.message || '').length > 0);
+    });
+
+    // 18c. applyMyReferral rejects blank input cleanly
+    await suite.test('18c. applyMyReferral rejects blank code without calling RPC', async () => {
+      const resBlank = await applyMyReferral('   ');
+      assert.strictEqual(resBlank.success, false);
+      assert.strictEqual(resBlank.error, 'INVALID_INPUT');
+    });
+
+    // 18d. Platform Fee Invariant (Referral system operates strictly at ₹0 fee)
+    await suite.test('18d. Platform fee remains strictly ₹0 with referral codes', () => {
       assert.strictEqual(PLATFORM_CONFIG.BILLABLE_FEE_PER_SERVICE, 0.0);
+    });
+  });
+
+  // =========================================================================
+  // 19. Staff Shop Join Code Normalization & Formatting
+  // =========================================================================
+  await t.test('19. Staff Shop Join Code Normalization & Formatting', async (suite) => {
+    await suite.test('19a. normalizeShopJoinCode trims, uppercases, and strips dashes/spaces', () => {
+      assert.strictEqual(normalizeShopJoinCode('  ab2c-3d4e  '), 'AB2C3D4E');
+      assert.strictEqual(normalizeShopJoinCode('ab2c 3d4e'), 'AB2C3D4E');
+      assert.strictEqual(normalizeShopJoinCode('a-b 2 c - 3 d 4 e'), 'AB2C3D4E');
+      assert.strictEqual(normalizeShopJoinCode(''), '');
+    });
+
+    await suite.test('19b. formatShopJoinCode formats 8-char codes as XXXX-XXXX', () => {
+      assert.strictEqual(formatShopJoinCode('ab2c3d4e'), 'AB2C-3D4E');
+      assert.strictEqual(formatShopJoinCode('ab2c-3d4e'), 'AB2C-3D4E');
+      assert.strictEqual(formatShopJoinCode('ab2c 3d4e xyz'), 'AB2C-3D4E');
+      assert.strictEqual(formatShopJoinCode('ab2c'), 'AB2C');
+      assert.strictEqual(formatShopJoinCode('ab2cd'), 'AB2C-D');
+      assert.strictEqual(formatShopJoinCode('   '), '');
     });
   });
 });
