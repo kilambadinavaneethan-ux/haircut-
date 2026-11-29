@@ -30,9 +30,12 @@ export function AuthScreen({
 }: AuthScreenProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleFillDevAdmin = () => {
+    if (!__DEV__) return;
     setEmail('admin@quickcut.com');
+    setPassword('Password123!');
     onClearError();
   };
 
@@ -101,22 +104,38 @@ export function AuthScreen({
             }}
             keyboardType="email-address"
             autoCapitalize="none"
+            autoCorrect={false}
             editable={!loggingIn}
           />
 
           <Text style={styles.label}>PASSWORD</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="••••••••••••"
-            placeholderTextColor={adminTheme.textMuted}
-            value={password}
-            onChangeText={(text) => {
-              setPassword(text);
-              if (authError) onClearError();
-            }}
-            secureTextEntry
-            editable={!loggingIn}
-          />
+          <View style={styles.passwordRow}>
+            <TextInput
+              style={styles.passwordInput}
+              placeholder="••••••••••••"
+              placeholderTextColor={adminTheme.textMuted}
+              value={password}
+              onChangeText={(text) => {
+                setPassword(text);
+                if (authError) onClearError();
+              }}
+              secureTextEntry={!showPassword}
+              autoCapitalize="none"
+              autoCorrect={false}
+              editable={!loggingIn}
+            />
+            <TouchableOpacity
+              onPress={() => setShowPassword((prev) => !prev)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              disabled={loggingIn}
+            >
+              <Ionicons
+                name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                size={18}
+                color={adminTheme.textMuted}
+              />
+            </TouchableOpacity>
+          </View>
 
           <TouchableOpacity
             style={[styles.submitBtn, loggingIn && styles.btnDisabled]}
@@ -144,7 +163,7 @@ export function AuthScreen({
                 color={adminTheme.accent}
               />
               <Text style={styles.devBtnText}>
-                Autofill Dev Admin Email
+                Autofill Dev Admin Credentials
               </Text>
             </TouchableOpacity>
           ) : null}
@@ -261,6 +280,22 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: adminTheme.textPrimary,
     marginBottom: 14
+  },
+  passwordRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: adminTheme.background,
+    borderWidth: 1,
+    borderColor: adminTheme.borderStrong,
+    borderRadius: adminTheme.radii.md,
+    paddingHorizontal: 13,
+    marginBottom: 14
+  },
+  passwordInput: {
+    flex: 1,
+    paddingVertical: 11,
+    fontSize: 14,
+    color: adminTheme.textPrimary
   },
   submitBtn: {
     backgroundColor: adminTheme.accent,
