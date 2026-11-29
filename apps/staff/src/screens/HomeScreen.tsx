@@ -1,23 +1,24 @@
 import React from 'react';
 import {
   ActivityIndicator,
-  FlatList,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View
 } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { Ionicons } from '@expo/vector-icons';
 import { QueueEntryWithDetails, Shop } from '@quickcut/shared';
-import { QueueItemCard } from '../components/QueueItemCard';
 import { staffTheme } from '../theme';
+import { FLOATING_TAB_BAR_HEIGHT } from '../components/FloatingTabBar';
+import { QueueItemCard } from '../components/QueueItemCard';
+import { StatCard } from '../components/StatCard';
 
-interface HomeScreenProps {
+export interface HomeScreenProps {
   staffName: string;
   assignedShop: Shop;
-  queue: QueueEntryWithDetails[];
-  inChairEntry: QueueEntryWithDetails | undefined;
+  inChairEntry: QueueEntryWithDetails | null;
   waitingEntries: QueueEntryWithDetails[];
   estimatedWaitLabel: string;
   servedTodayCount: number;
@@ -26,7 +27,6 @@ interface HomeScreenProps {
   refreshing: boolean;
   bottomInset: number;
   onBack?: () => void;
-  onOpenProfile: () => void;
   onRefresh: () => void;
   onTogglePauseQueue: () => void;
   onOpenQRScanner: (entry: QueueEntryWithDetails | null) => void;
@@ -37,19 +37,73 @@ interface HomeScreenProps {
   onMarkNoShow: (entry: QueueEntryWithDetails) => void;
 }
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'QC';
-  return parts
-    .slice(0, 2)
-    .map((p) => p[0].toUpperCase())
-    .join('');
+function getTimeOfDayGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+function getFirstName(fullName: string): string {
+  const trimmed = fullName.trim();
+  if (!trimmed) return 'Barber';
+  const [first] = trimmed.split(/\s+/);
+  return first || 'Barber';
+}
+
+function parseTimeToMinutes(timeStr?: string | null): number | null {
+  if (!timeStr) return null;
+  const parts = timeStr.split(':');
+  if (parts.length < 2) return null;
+  const h = Number(parts[0]);
+  const m = Number(parts[1]);
+  if (Number.isNaN(h) || Number.isNaN(m)) return null;
+  return h * 60 + m;
+}
+
+function getShopCurrentMinutes(timezone?: string | null): number {
+  try {
+    const formatter = new Intl.DateTimeFormat('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone: timezone || undefined
+    });
+    const parts = formatter.formatToParts(new Date());
+    const h = Number(parts.find((p) => p.type === 'hour')?.value ?? '0');
+    const m = Number(parts.find((p) => p.type === 'minute')?.value ?? '0');
+    return (h % 24) * 60 + m;
+  } catch {
+    const now = new Date();
+    return now.getHours() * 60 + now.getMinutes();
+  }
+}
+
+export function getShopOperationalStatus(
+  shop: Shop,
+  isQueuePaused: boolean
+): 'open' | 'paused' | 'closed' {
+  const openMins = parseTimeToMinutes(shop.opening_time);
+  const closeMins = parseTimeToMinutes(shop.closing_time);
+
+  if (openMins !== null && closeMins !== null) {
+    const currentMins = getShopCurrentMinutes(shop.timezone);
+    const isOpenNow =
+      closeMins >= openMins
+        ? currentMins >= openMins && currentMins < closeMins
+        : currentMins >= openMins || currentMins < closeMins;
+
+    if (!isOpenNow) {
+      return 'closed';
+    }
+  }
+
+  return isQueuePaused ? 'paused' : 'open';
 }
 
 export function HomeScreen({
   staffName,
   assignedShop,
-  queue,
   inChairEntry,
   waitingEntries,
   estimatedWaitLabel,
@@ -59,7 +113,6 @@ export function HomeScreen({
   refreshing,
   bottomInset,
   onBack,
-  onOpenProfile,
   onRefresh,
   onTogglePauseQueue,
   onOpenQRScanner,
@@ -69,137 +122,211 @@ export function HomeScreen({
   onMarkCancelled,
   onMarkNoShow
 }: HomeScreenProps) {
-  const firstName = staffName.trim().split(/\s+/)[0] || 'Barber';
-  const initials = getInitials(staffName);
+  const greeting = getTimeOfDayGreeting();
+  const firstName = getFirstName(staffName);
+  const shopStatus = getShopOperationalStatus(assignedShop, isQueuePaused);
 
-  const renderListHeader = () => (
-    <View style={styles.listHeaderWrapper}>
-      {/* 2x2 Live Dashboard Statistics */}
-      <View style={styles.statsGrid}>
-        <View style={styles.statCard}>
-          <View style={styles.statIconRow}>
-            <Ionicons name="people-outline" size={16} color={staffTheme.accent} />
-            <Text style={styles.statLabel}>Customers Waiting</Text>
-          </View>
-          <Text style={styles.statValue}>{waitingEntries.length}</Text>
-        </View>
+  const statusConfig =
+    shopStatus === 'closed'
+      ? {
+          label: 'Closed',
+          dotColor: staffTheme.textMuted,
+          textColor: staffTheme.textSecondary,
+          bgColor: staffTheme.surface2,
+          borderColor: staffTheme.border
+        }
+      : shopStatus === 'paused'
+      ? {
+          label: 'Paused',
+          dotColor: staffTheme.warning,
+          textColor: staffTheme.warning,
+          bgColor: staffTheme.warningBg,
+          borderColor: staffTheme.warningBorder
+        }
+      : {
+          label: 'Open',
+          dotColor: staffTheme.success,
+          textColor: staffTheme.success,
+          bgColor: staffTheme.successBg,
+          borderColor: staffTheme.successBorder
+        };
 
-        <View style={styles.statCard}>
-          <View style={styles.statIconRow}>
-            <Ionicons name="time-outline" size={16} color={staffTheme.accent} />
-            <Text style={styles.statLabel}>Est. Wait Time</Text>
-          </View>
-          <Text style={styles.statValueSmall} numberOfLines={1}>
-            {estimatedWaitLabel}
+  return (
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={[
+        styles.content,
+        { paddingBottom: FLOATING_TAB_BAR_HEIGHT + bottomInset + 28 }
+      ]}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          tintColor={staffTheme.accent}
+          colors={[staffTheme.accent]}
+        />
+      }
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Optional Dev Switcher */}
+      {onBack ? (
+        <TouchableOpacity
+          style={styles.devBackBtn}
+          onPress={onBack}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="arrow-back" size={14} color={staffTheme.accent} />
+          <Text style={styles.devBackText}>All Apps</Text>
+        </TouchableOpacity>
+      ) : null}
+
+      {/* Header */}
+      <View style={styles.header}>
+        <View style={styles.headerLeft}>
+          <Text style={styles.greetingText} numberOfLines={1}>
+            {greeting}, {firstName}
           </Text>
-        </View>
+          <Text style={styles.shopName} numberOfLines={1}>
+            {assignedShop.name}
+          </Text>
 
-        <View style={styles.statCard}>
-          <View style={styles.statIconRow}>
-            <Ionicons name="checkmark-done-outline" size={16} color={staffTheme.success} />
-            <Text style={styles.statLabel}>Served Today</Text>
+          <View
+            style={[
+              styles.statusPill,
+              {
+                backgroundColor: statusConfig.bgColor,
+                borderColor: statusConfig.borderColor
+              }
+            ]}
+          >
+            <View
+              style={[
+                styles.statusDot,
+                { backgroundColor: statusConfig.dotColor }
+              ]}
+            />
+            <Text
+              style={[styles.statusPillText, { color: statusConfig.textColor }]}
+            >
+              {statusConfig.label}
+            </Text>
           </View>
-          <Text style={styles.statValue}>{servedTodayCount}</Text>
         </View>
 
         <TouchableOpacity
           style={[
-            styles.statCard,
-            isQueuePaused ? styles.statCardPaused : styles.statCardOpen
+            styles.pauseHeaderBtn,
+            isQueuePaused
+              ? styles.resumeHeaderBtn
+              : styles.pauseHeaderBtnActive
           ]}
           onPress={onTogglePauseQueue}
           activeOpacity={0.85}
         >
-          <View style={styles.statIconRow}>
-            <Ionicons
-              name={isQueuePaused ? 'pause-circle-outline' : 'radio-button-on'}
-              size={16}
-              color={isQueuePaused ? staffTheme.danger : staffTheme.success}
-            />
-            <Text style={styles.statLabel}>Queue Status</Text>
-          </View>
+          <Ionicons
+            name={isQueuePaused ? 'play' : 'pause'}
+            size={15}
+            color={
+              isQueuePaused ? staffTheme.accentText : staffTheme.warning
+            }
+          />
           <Text
             style={[
-              styles.statValueSmall,
-              { color: isQueuePaused ? staffTheme.danger : staffTheme.success }
+              styles.pauseHeaderBtnText,
+              isQueuePaused
+                ? styles.resumeHeaderBtnText
+                : styles.pauseHeaderBtnTextActive
             ]}
           >
-            {isQueuePaused ? 'Paused' : 'Open'}
+            {isQueuePaused ? 'Resume queue' : 'Pause queue'}
           </Text>
         </TouchableOpacity>
       </View>
 
-      {/* Quick Action Bar */}
-      <View style={styles.actionsGrid}>
-        <TouchableOpacity
-          style={styles.primaryActionBtn}
-          onPress={onOpenWalkinModal}
-          activeOpacity={0.85}
-        >
-          <Ionicons name="person-add-outline" size={17} color={staffTheme.accentText} />
-          <Text style={styles.primaryActionText}>Add Walk-in</Text>
-        </TouchableOpacity>
+      {/* Queue Paused Banner */}
+      {isQueuePaused ? (
+        <View style={styles.pausedBanner}>
+          <Ionicons
+            name="pause-circle"
+            size={18}
+            color={staffTheme.warning}
+          />
+          <Text style={styles.pausedBannerText}>
+            Queue is paused — new online check-ins are temporarily on hold.
+          </Text>
+        </View>
+      ) : null}
 
+      {/* Three Stat Cards */}
+      <View style={styles.statsRow}>
+        <StatCard
+          label="Waiting"
+          value={waitingEntries.length}
+          hint={estimatedWaitLabel}
+          accentColor={staffTheme.accent}
+          iconName="people-outline"
+        />
+        <StatCard
+          label="In chair"
+          value={inChairEntry ? 1 : 0}
+          hint={inChairEntry ? `#${inChairEntry.queue_number}` : 'Chair free'}
+          accentColor={
+            inChairEntry ? staffTheme.success : staffTheme.textSecondary
+          }
+          iconName="cut-outline"
+        />
+        <StatCard
+          label="Served today"
+          value={servedTodayCount}
+          hint="Since midnight"
+          accentColor={staffTheme.textPrimary}
+          iconName="checkmark-done-outline"
+          iconColor={staffTheme.success}
+        />
+      </View>
+
+      {/* Quick Actions */}
+      <View style={styles.quickActionsRow}>
         <TouchableOpacity
-          style={styles.secondaryActionBtn}
+          style={styles.quickActionPrimary}
           onPress={() => onOpenQRScanner(null)}
           activeOpacity={0.85}
         >
-          <Ionicons name="qr-code-outline" size={17} color={staffTheme.accent} />
-          <Text style={styles.secondaryActionText}>Scan QR</Text>
+          <View style={styles.quickActionIconPrimary}>
+            <Ionicons
+              name="qr-code-outline"
+              size={22}
+              color={staffTheme.accentText}
+            />
+          </View>
+          <Text style={styles.quickActionPrimaryText}>Scan customer QR</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.iconActionBtn}
-          onPress={onTogglePauseQueue}
+          style={styles.quickActionSecondary}
+          onPress={onOpenWalkinModal}
           activeOpacity={0.85}
-          accessibilityLabel={isQueuePaused ? 'Resume Queue' : 'Pause Queue'}
         >
-          <Ionicons
-            name={isQueuePaused ? 'play-outline' : 'pause-outline'}
-            size={18}
-            color={isQueuePaused ? staffTheme.success : staffTheme.warning}
-          />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.iconActionBtn}
-          onPress={onRefresh}
-          activeOpacity={0.85}
-          accessibilityLabel="Refresh Queue"
-        >
-          {refreshing || loadingQueue ? (
-            <ActivityIndicator size="small" color={staffTheme.accent} />
-          ) : (
-            <Ionicons name="refresh-outline" size={18} color={staffTheme.textPrimary} />
-          )}
+          <View style={styles.quickActionIconSecondary}>
+            <Ionicons
+              name="person-add-outline"
+              size={22}
+              color={staffTheme.accent}
+            />
+          </View>
+          <Text style={styles.quickActionSecondaryText}>Add walk-in</Text>
         </TouchableOpacity>
       </View>
 
-      {/* Paused Notice Banner */}
-      {isQueuePaused && (
-        <View style={styles.pausedBanner}>
-          <Ionicons name="pause-circle" size={18} color={staffTheme.danger} />
-          <Text style={styles.pausedBannerText}>
-            Queue is paused for incoming online bookings
-          </Text>
-          <TouchableOpacity
-            style={styles.resumeBannerBtn}
-            onPress={onTogglePauseQueue}
-          >
-            <Text style={styles.resumeBannerBtnText}>Resume</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* Currently In Chair */}
-      {inChairEntry && (
-        <View style={styles.sectionContainer}>
+      {/* In Chair Section */}
+      {inChairEntry ? (
+        <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <View style={styles.sectionTitleRow}>
-              <View style={styles.greenDot} />
-              <Text style={styles.sectionTitle}>CURRENTLY IN CHAIR</Text>
+              <View style={styles.inChairDot} />
+              <Text style={styles.sectionTitle}>In chair</Text>
             </View>
+            <Text style={styles.sectionMeta}>Active service</Text>
           </View>
           <QueueItemCard
             entry={inChairEntry}
@@ -212,455 +339,330 @@ export function HomeScreen({
             onOpenQRCheckIn={(entry) => onOpenQRScanner(entry)}
           />
         </View>
-      )}
+      ) : null}
 
-      {/* Waiting Queue Header */}
-      <View style={styles.sectionHeader}>
-        <View style={styles.sectionTitleRow}>
-          <View style={styles.goldDot} />
-          <Text style={styles.sectionTitle}>TODAY&apos;S WAITING QUEUE</Text>
-          <View style={styles.countBadge}>
-            <Text style={styles.countBadgeText}>{waitingEntries.length}</Text>
+      {/* Waiting Queue Section */}
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <View style={styles.sectionTitleRow}>
+            <Text style={styles.sectionTitle}>
+              Waiting queue ({waitingEntries.length})
+            </Text>
+            <View style={styles.liveBadge}>
+              <View style={styles.liveDot} />
+              <Text style={styles.liveText}>Live</Text>
+            </View>
           </View>
-        </View>
-      </View>
-    </View>
-  );
 
-  const renderEmptyComponent = () => {
-    if (loadingQueue && queue.length === 0) {
-      return (
-        <View style={styles.skeletonContainer}>
-          <View style={styles.skeletonCard}>
-            <View style={styles.skeletonHeader} />
-            <View style={styles.skeletonLineShort} />
-            <View style={styles.skeletonLineLong} />
-          </View>
-          <Text style={styles.skeletonText}>Loading station queue...</Text>
-        </View>
-      );
-    }
-
-    if (!inChairEntry) {
-      return (
-        <View style={styles.emptyContainer}>
-          <View style={styles.emptyIconCircle}>
-            <Ionicons name="people-outline" size={34} color={staffTheme.textMuted} />
-          </View>
-          <Text style={styles.emptyTitle}>No customers waiting</Text>
-          <Text style={styles.emptySubtitle}>
-            Queue is clear. Add walk-ins or wait for incoming online bookings.
-          </Text>
           <TouchableOpacity
-            style={styles.emptyAddBtn}
-            onPress={onOpenWalkinModal}
-            activeOpacity={0.85}
+            style={styles.refreshBtn}
+            onPress={onRefresh}
+            activeOpacity={0.8}
+            accessibilityLabel="Refresh queue"
           >
-            <Ionicons name="person-add-outline" size={16} color={staffTheme.accent} />
-            <Text style={styles.emptyAddBtnText}>Add Walk-in</Text>
+            <Ionicons name="refresh" size={16} color={staffTheme.textSecondary} />
           </TouchableOpacity>
         </View>
-      );
-    }
 
-    return null;
-  };
-
-  return (
-    <View style={styles.screen}>
-      {/* Brand + Greeting Header */}
-      <View style={styles.header}>
-        <View style={styles.headerLeftRow}>
-          {onBack && (
-            <TouchableOpacity
-              style={styles.headerBackBtn}
-              onPress={onBack}
-              activeOpacity={0.75}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Ionicons name="arrow-back" size={16} color={staffTheme.accent} />
-              <Text style={styles.headerBackBtnText}>Apps</Text>
-            </TouchableOpacity>
-          )}
-
-          <View style={styles.headerTextCol}>
-            <View style={styles.brandRow}>
-              <Text style={styles.brandText}>QuickCut</Text>
-              <View style={styles.brandDot} />
-              <View
-                style={[
-                  styles.statusBadge,
-                  isQueuePaused ? styles.statusBadgePaused : styles.statusBadgeOpen
-                ]}
-              >
-                <View
-                  style={[
-                    styles.statusDot,
-                    { backgroundColor: isQueuePaused ? staffTheme.danger : staffTheme.success }
-                  ]}
-                />
-                <Text
-                  style={[
-                    styles.statusBadgeText,
-                    { color: isQueuePaused ? staffTheme.danger : staffTheme.success }
-                  ]}
-                >
-                  {isQueuePaused ? 'Paused' : 'Active'}
-                </Text>
-              </View>
-            </View>
-            <Text style={styles.greetingText} numberOfLines={1}>
-              Hello, {firstName}
+        {loadingQueue && waitingEntries.length === 0 && !inChairEntry ? (
+          <View style={styles.centerBox}>
+            <ActivityIndicator size="large" color={staffTheme.accent} />
+            <Text style={styles.centerBoxText}>Loading queue...</Text>
+          </View>
+        ) : waitingEntries.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Ionicons
+              name="calendar-clear-outline"
+              size={34}
+              color={staffTheme.textMuted}
+            />
+            <Text style={styles.emptyTitle}>
+              {inChairEntry ? 'No one else waiting' : 'Queue is clear'}
             </Text>
-            <Text style={styles.shopSubtitle} numberOfLines={1}>
-              {assignedShop.name}
+            <Text style={styles.emptySubtitle}>
+              {inChairEntry
+                ? 'New online bookings and walk-ins will appear here right away.'
+                : 'Tap "Add walk-in" or scan a customer QR code to get started.'}
             </Text>
           </View>
-        </View>
-
-        <TouchableOpacity
-          style={styles.avatarBtn}
-          onPress={onOpenProfile}
-          activeOpacity={0.8}
-          accessibilityLabel="Open Staff Profile"
-        >
-          <Text style={styles.avatarText}>{initials}</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Queue List */}
-      <FlatList
-        data={waitingEntries}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item, index }) => (
-          <QueueItemCard
-            entry={item}
-            isNextUp={index === 0 && !inChairEntry}
-            isInChair={false}
-            queuePosition={index + 1}
-            onStartService={onStartService}
-            onCompleteService={onCompleteService}
-            onMarkCancelled={onMarkCancelled}
-            onMarkNoShow={onMarkNoShow}
-            onOpenQRCheckIn={(entry) => onOpenQRScanner(entry)}
-          />
+        ) : (
+          waitingEntries.map((entry, index) => (
+            <QueueItemCard
+              key={entry.id}
+              entry={entry}
+              isNextUp={index === 0}
+              isInChair={false}
+              queuePosition={index + 1}
+              onStartService={onStartService}
+              onCompleteService={onCompleteService}
+              onMarkCancelled={onMarkCancelled}
+              onMarkNoShow={onMarkNoShow}
+              onOpenQRCheckIn={(item) => onOpenQRScanner(item)}
+            />
+          ))
         )}
-        ListHeaderComponent={renderListHeader}
-        ListEmptyComponent={renderEmptyComponent}
-        ListFooterComponent={<View style={{ height: Math.max(bottomInset, 10) + 96 }} />}
-        contentContainerStyle={styles.listContent}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={staffTheme.accent}
-            colors={[staffTheme.accent]}
-          />
-        }
-        showsVerticalScrollIndicator={false}
-      />
-    </View>
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
+  container: {
     flex: 1,
     backgroundColor: staffTheme.background
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  content: {
     paddingHorizontal: 16,
-    paddingVertical: 14,
-    backgroundColor: staffTheme.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: staffTheme.borderSubtle
+    paddingTop: 12
   },
-  headerLeftRow: {
-    flex: 1,
+  devBackBtn: {
+    alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginRight: 12
-  },
-  headerBackBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 9,
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: staffTheme.radii.sm,
     backgroundColor: staffTheme.accentSoft,
     borderWidth: 1,
     borderColor: staffTheme.accentBorder,
-    gap: 4
+    marginBottom: 10
   },
-  headerBackBtnText: {
-    fontSize: 12,
+  devBackText: {
+    fontSize: 11,
     fontWeight: '700',
     color: staffTheme.accent
   },
-  headerTextCol: {
-    flex: 1
-  },
-  brandRow: {
+  header: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: 16
   },
-  brandText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: staffTheme.accent,
-    letterSpacing: 0.4
-  },
-  brandDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: staffTheme.accent
-  },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: staffTheme.radii.pill,
-    borderWidth: 1,
-    gap: 5
-  },
-  statusBadgeOpen: {
-    backgroundColor: staffTheme.successBg,
-    borderColor: staffTheme.successBorder
-  },
-  statusBadgePaused: {
-    backgroundColor: staffTheme.dangerBg,
-    borderColor: staffTheme.dangerBorder
-  },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3
-  },
-  statusBadgeText: {
-    fontSize: 10,
-    fontWeight: '700'
+  headerLeft: {
+    flex: 1,
+    minWidth: 0
   },
   greetingText: {
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: '800',
     color: staffTheme.textPrimary,
+    letterSpacing: -0.3
+  },
+  shopName: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: staffTheme.textSecondary,
     marginTop: 2
   },
-  shopSubtitle: {
-    fontSize: 12,
-    color: staffTheme.textSecondary,
-    marginTop: 1
-  },
-  avatarBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: staffTheme.surface2,
-    borderWidth: 1.5,
-    borderColor: staffTheme.accent,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  avatarText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: staffTheme.accent
-  },
-  listContent: {
-    paddingHorizontal: 16,
-    paddingTop: 14
-  },
-  listHeaderWrapper: {
-    marginBottom: 4
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    marginBottom: 14
-  },
-  statCard: {
-    width: '48%',
-    flexGrow: 1,
-    backgroundColor: staffTheme.surface,
-    borderRadius: staffTheme.radii.lg,
-    borderWidth: 1,
-    borderColor: staffTheme.border,
-    padding: 12,
-    ...staffTheme.shadow.sm
-  },
-  statCardOpen: {
-    borderColor: staffTheme.successBorder
-  },
-  statCardPaused: {
-    borderColor: staffTheme.dangerBorder
-  },
-  statIconRow: {
+  statusPill: {
+    alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginBottom: 6
+    marginTop: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: staffTheme.radii.pill,
+    borderWidth: 1
   },
-  statLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: staffTheme.textMuted
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4
   },
-  statValue: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: staffTheme.textPrimary
+  statusPillText: {
+    fontSize: 12,
+    fontWeight: '700'
   },
-  statValueSmall: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: staffTheme.textPrimary,
+  pauseHeaderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: staffTheme.radii.md,
+    borderWidth: 1,
     marginTop: 2
   },
-  actionsGrid: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 14
+  pauseHeaderBtnActive: {
+    backgroundColor: staffTheme.warningBg,
+    borderColor: staffTheme.warningBorder
   },
-  primaryActionBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+  resumeHeaderBtn: {
     backgroundColor: staffTheme.accent,
-    borderRadius: staffTheme.radii.md,
-    paddingVertical: 11,
-    paddingHorizontal: 10,
-    gap: 6
+    borderColor: staffTheme.accent
   },
-  primaryActionText: {
-    fontSize: 13,
-    fontWeight: '700',
+  pauseHeaderBtnText: {
+    fontSize: 12,
+    fontWeight: '700'
+  },
+  pauseHeaderBtnTextActive: {
+    color: staffTheme.warning
+  },
+  resumeHeaderBtnText: {
     color: staffTheme.accentText
-  },
-  secondaryActionBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: staffTheme.surface,
-    borderRadius: staffTheme.radii.md,
-    borderWidth: 1,
-    borderColor: staffTheme.accentBorder,
-    paddingVertical: 11,
-    paddingHorizontal: 10,
-    gap: 6
-  },
-  secondaryActionText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: staffTheme.accent
-  },
-  iconActionBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: staffTheme.radii.md,
-    backgroundColor: staffTheme.surface,
-    borderWidth: 1,
-    borderColor: staffTheme.border,
-    alignItems: 'center',
-    justifyContent: 'center'
   },
   pausedBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: staffTheme.dangerBg,
+    gap: 10,
+    backgroundColor: staffTheme.warningBg,
     borderWidth: 1,
-    borderColor: staffTheme.dangerBorder,
+    borderColor: staffTheme.warningBorder,
     borderRadius: staffTheme.radii.md,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 14,
-    gap: 8
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    marginBottom: 16
   },
   pausedBannerText: {
     flex: 1,
-    color: staffTheme.danger,
     fontSize: 12,
-    fontWeight: '600'
+    fontWeight: '600',
+    color: staffTheme.warning,
+    lineHeight: 17
   },
-  resumeBannerBtn: {
-    backgroundColor: staffTheme.danger,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 6
+  statsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 16
   },
-  resumeBannerBtnText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '700'
+  quickActionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 22
   },
-  sectionContainer: {
-    marginBottom: 14
+  quickActionPrimary: {
+    flex: 1,
+    backgroundColor: staffTheme.accent,
+    borderRadius: staffTheme.radii.lg,
+    paddingVertical: 15,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8
+  },
+  quickActionIconPrimary: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: 'rgba(18, 17, 16, 0.14)',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  quickActionPrimaryText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: staffTheme.accentText
+  },
+  quickActionSecondary: {
+    flex: 1,
+    backgroundColor: staffTheme.surface,
+    borderWidth: 1,
+    borderColor: staffTheme.borderStrong,
+    borderRadius: staffTheme.radii.lg,
+    paddingVertical: 15,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8
+  },
+  quickActionIconSecondary: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: staffTheme.accentSoft,
+    borderWidth: 1,
+    borderColor: staffTheme.accentBorder,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  quickActionSecondaryText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: staffTheme.textPrimary
+  },
+  section: {
+    marginBottom: 20
   },
   sectionHeader: {
-    marginBottom: 10,
-    marginTop: 4
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12
   },
   sectionTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8
   },
-  greenDot: {
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: staffTheme.textPrimary
+  },
+  sectionMeta: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: staffTheme.success
+  },
+  inChairDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
     backgroundColor: staffTheme.success
   },
-  goldDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: staffTheme.accent
-  },
-  sectionTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: staffTheme.textSecondary,
-    letterSpacing: 1
-  },
-  countBadge: {
-    backgroundColor: staffTheme.surface2,
+  liveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     paddingHorizontal: 8,
-    paddingVertical: 1,
-    borderRadius: 10
+    paddingVertical: 3,
+    borderRadius: staffTheme.radii.pill,
+    backgroundColor: staffTheme.successBg,
+    borderWidth: 1,
+    borderColor: staffTheme.successBorder
   },
-  countBadgeText: {
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: staffTheme.success
+  },
+  liveText: {
     fontSize: 11,
     fontWeight: '700',
-    color: staffTheme.accent
+    color: staffTheme.success
   },
-  emptyContainer: {
+  refreshBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: staffTheme.radii.sm,
+    backgroundColor: staffTheme.surface,
+    borderWidth: 1,
+    borderColor: staffTheme.border,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  centerBox: {
+    paddingVertical: 36,
+    alignItems: 'center',
+    gap: 10
+  },
+  centerBoxText: {
+    fontSize: 13,
+    color: staffTheme.textSecondary
+  },
+  emptyCard: {
     backgroundColor: staffTheme.surface,
     borderRadius: staffTheme.radii.lg,
     borderWidth: 1,
     borderColor: staffTheme.border,
-    padding: 28,
+    paddingVertical: 32,
+    paddingHorizontal: 20,
     alignItems: 'center',
-    marginTop: 4
-  },
-  emptyIconCircle: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    backgroundColor: staffTheme.surface2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12
+    gap: 8
   },
   emptyTitle: {
     fontSize: 16,
@@ -669,65 +671,8 @@ const styles = StyleSheet.create({
   },
   emptySubtitle: {
     fontSize: 13,
-    color: staffTheme.textMuted,
+    color: staffTheme.textSecondary,
     textAlign: 'center',
-    marginTop: 6,
-    lineHeight: 18,
-    maxWidth: 260
-  },
-  emptyAddBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: staffTheme.accentSoft,
-    borderWidth: 1,
-    borderColor: staffTheme.accentBorder,
-    borderRadius: staffTheme.radii.sm,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    marginTop: 16,
-    gap: 6
-  },
-  emptyAddBtnText: {
-    color: staffTheme.accent,
-    fontSize: 13,
-    fontWeight: '700'
-  },
-  skeletonContainer: {
-    gap: 12,
-    marginTop: 8,
-    alignItems: 'center'
-  },
-  skeletonCard: {
-    width: '100%',
-    backgroundColor: staffTheme.surface,
-    borderRadius: staffTheme.radii.lg,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: staffTheme.border,
-    gap: 10
-  },
-  skeletonHeader: {
-    width: '40%',
-    height: 16,
-    backgroundColor: staffTheme.surface2,
-    borderRadius: 4
-  },
-  skeletonLineShort: {
-    width: '60%',
-    height: 12,
-    backgroundColor: staffTheme.surface2,
-    borderRadius: 4
-  },
-  skeletonLineLong: {
-    width: '100%',
-    height: 36,
-    backgroundColor: staffTheme.surface2,
-    borderRadius: 8,
-    marginTop: 6
-  },
-  skeletonText: {
-    fontSize: 13,
-    color: staffTheme.textMuted,
-    marginTop: 8
+    lineHeight: 19
   }
 });

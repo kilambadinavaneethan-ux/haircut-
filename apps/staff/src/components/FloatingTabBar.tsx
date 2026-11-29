@@ -5,6 +5,8 @@ import { staffTheme } from '../theme';
 
 export type StaffTabKey = 'home' | 'profile';
 
+export const FLOATING_TAB_BAR_HEIGHT = 72;
+
 interface TabItemConfig {
   key: StaffTabKey;
   label: string;

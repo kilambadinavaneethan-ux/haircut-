@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Platform,
   ScrollView,
   Share,
   StyleSheet,
@@ -11,407 +10,511 @@ import {
   TouchableOpacity,
   View
 } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { Ionicons } from '@expo/vector-icons';
 import { Profile, Shop } from '@quickcut/shared';
 import { staffTheme } from '../theme';
+import { FLOATING_TAB_BAR_HEIGHT } from '../components/FloatingTabBar';
+import { DetailRow } from '../components/DetailRow';
+import { StatCard } from '../components/StatCard';
+import { getShopOperationalStatus } from './HomeScreen';
 
-interface ProfileScreenProps {
+export interface StaffNumbers {
+  servedToday: number;
+  servedThisWeek: number;
+  isShopTotal: boolean;
+}
+
+export interface ProfileScreenProps {
   userId: string;
   email: string;
   profile: Profile | null;
   assignedShop: Shop;
   staffRole: string;
+  myBarberIsActive: boolean;
+  shopStaffCreatedAt: string | null;
   isQueuePaused: boolean;
-  staffReferralCode: string;
+  staffReferralCode: string | null;
   referralCount: number;
-  servedTodayCount: number;
+  staffNumbers: StaffNumbers;
   bottomInset: number;
-  onUpdateProfile: (fullName: string, phone: string | null) => Promise<void>;
+  onUpdateProfile: (updates: {
+    full_name: string;
+    phone: string | null;
+  }) => Promise<boolean>;
   onOpenSwitchShop: () => void;
-  onSignOut: () => Promise<void>;
-}
-
-function formatTime12h(timeStr: string | null | undefined): string {
-  if (!timeStr) return '--:--';
-  const parts = timeStr.split(':');
-  if (parts.length < 2) return timeStr;
-  const hours = Number(parts[0]);
-  const mins = Number(parts[1]);
-  if (!Number.isFinite(hours) || !Number.isFinite(mins)) return timeStr;
-  const period = hours >= 12 ? 'PM' : 'AM';
-  const h12 = hours % 12 === 0 ? 12 : hours % 12;
-  return `${h12}:${mins.toString().padStart(2, '0')} ${period}`;
-}
-
-function formatRoleLabel(role: string): string {
-  return role
-    .split('_')
-    .filter(Boolean)
-    .map((word) => word[0].toUpperCase() + word.slice(1).toLowerCase())
-    .join(' ');
+  onSignOut: () => void;
 }
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return 'QC';
-  return parts
-    .slice(0, 2)
-    .map((p) => p[0].toUpperCase())
-    .join('');
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function formatRoleLabel(role: string): string {
+  if (!role) return 'Barber';
+  return role
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(' ');
+}
+
+function formatShortDate(iso?: string | null): string {
+  if (!iso) return 'Not available';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'Not available';
+  return d.toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  });
+}
+
+function validateAndNormalizePhone(raw: string): {
+  valid: boolean;
+  normalized: string | null;
+  error?: string;
+} {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { valid: true, normalized: null };
+  }
+
+  const compact = trimmed.replace(/[\s()-]/g, '');
+  if (/^\+91\d{10}$/.test(compact)) {
+    return { valid: true, normalized: `+91 ${compact.slice(3)}` };
+  }
+  if (/^\d{10}$/.test(compact)) {
+    return { valid: true, normalized: compact };
+  }
+
+  return {
+    valid: false,
+    normalized: null,
+    error: 'Enter a 10-digit phone number (optional +91 prefix).'
+  };
 }
 
 export function ProfileScreen({
+  userId,
   email,
   profile,
   assignedShop,
   staffRole,
+  myBarberIsActive,
+  shopStaffCreatedAt,
   isQueuePaused,
   staffReferralCode,
   referralCount,
-  servedTodayCount,
+  staffNumbers,
   bottomInset,
   onUpdateProfile,
   onOpenSwitchShop,
   onSignOut
 }: ProfileScreenProps) {
-  const displayName = profile?.full_name?.trim() || email.split('@')[0] || 'Staff Member';
+  const displayName =
+    profile?.full_name?.trim() || email.split('@')[0] || 'Barber';
+
   const [editing, setEditing] = useState(false);
-  const [fullNameInput, setFullNameInput] = useState(displayName);
+  const [nameInput, setNameInput] = useState(displayName);
   const [phoneInput, setPhoneInput] = useState(profile?.phone || '');
   const [saving, setSaving] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!editing) {
-      setFullNameInput(profile?.full_name?.trim() || email.split('@')[0] || '');
+      setNameInput(displayName);
       setPhoneInput(profile?.phone || '');
+      setFormError(null);
     }
-  }, [profile?.full_name, profile?.phone, email, editing]);
+  }, [displayName, editing, profile?.phone]);
 
   const handleStartEdit = () => {
-    setFullNameInput(profile?.full_name?.trim() || '');
+    setNameInput(displayName);
     setPhoneInput(profile?.phone || '');
-    setFeedback(null);
+    setFormError(null);
     setEditing(true);
   };
 
   const handleCancelEdit = () => {
-    setFullNameInput(profile?.full_name?.trim() || '');
+    setNameInput(displayName);
     setPhoneInput(profile?.phone || '');
-    setFeedback(null);
+    setFormError(null);
     setEditing(false);
   };
 
   const handleSave = async () => {
-    const cleanName = fullNameInput.trim();
-    const cleanPhone = phoneInput.trim();
-
-    if (cleanName.length < 2) {
-      setFeedback({ type: 'error', text: 'Full name must be at least 2 characters.' });
+    const trimmedName = nameInput.trim();
+    if (trimmedName.length < 2) {
+      setFormError('Full name must be at least 2 characters.');
       return;
     }
 
-    if (cleanPhone.length > 0 && cleanPhone.replace(/\D/g, '').length < 7) {
-      setFeedback({ type: 'error', text: 'Please enter a valid phone number (at least 7 digits).' });
+    const phoneCheck = validateAndNormalizePhone(phoneInput);
+    if (!phoneCheck.valid) {
+      setFormError(phoneCheck.error || 'Invalid phone number.');
       return;
     }
 
     setSaving(true);
-    setFeedback(null);
+    setFormError(null);
     try {
-      await onUpdateProfile(cleanName, cleanPhone || null);
-      setEditing(false);
-      setFeedback({ type: 'success', text: 'Profile updated successfully.' });
-    } catch (err: unknown) {
-      setFeedback({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'Could not update profile.'
+      const ok = await onUpdateProfile({
+        full_name: trimmedName,
+        phone: phoneCheck.normalized
       });
+      if (ok) {
+        setEditing(false);
+      } else {
+        setFormError('Could not update profile. Please try again.');
+      }
     } finally {
       setSaving(false);
     }
   };
 
-  const handleShareReferral = async () => {
+  const handleShareStaffId = async () => {
     try {
       await Share.share({
-        message: `Join QuickCut using my barber referral code ${staffReferralCode} at ${assignedShop.name}!`
+        message: userId
       });
-    } catch (err: unknown) {
-      Alert.alert(
-        'Referral Code',
-        err instanceof Error ? err.message : `Share your code: ${staffReferralCode}`
-      );
+    } catch {
+      Alert.alert('Share Failed', 'Could not open share sheet for Staff ID.');
     }
   };
 
-  const confirmSignOut = () => {
-    if (Platform.OS === 'web') {
-      onSignOut();
-      return;
+  const handleShareReferral = async () => {
+    if (!staffReferralCode) return;
+    try {
+      await Share.share({
+        message: `Join QuickCut using my referral code ${staffReferralCode} at ${assignedShop.name}!`
+      });
+    } catch {
+      Alert.alert('Share Failed', 'Could not open share sheet.');
     }
-    Alert.alert('Sign Out', 'Are you sure you want to log out of your staff station?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Log Out',
-        style: 'destructive',
-        onPress: () => {
-          onSignOut();
-        }
-      }
-    ]);
   };
 
-  const roleText = `${formatRoleLabel(staffRole)} / Staff`;
+  const shopStatus = getShopOperationalStatus(assignedShop, isQueuePaused);
+  const shopStatusLabel =
+    shopStatus === 'closed'
+      ? 'Closed'
+      : shopStatus === 'paused'
+      ? 'Paused'
+      : 'Open';
+
+  const hoursLabel =
+    assignedShop.opening_time && assignedShop.closing_time
+      ? `${assignedShop.opening_time.slice(0, 5)} – ${assignedShop.closing_time.slice(0, 5)}`
+      : 'Not set';
 
   return (
     <ScrollView
-      style={styles.screen}
+      style={styles.container}
       contentContainerStyle={[
         styles.content,
-        { paddingBottom: Math.max(bottomInset, 10) + 104 }
+        { paddingBottom: FLOATING_TAB_BAR_HEIGHT + bottomInset + 28 }
       ]}
       showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
     >
-      <Text style={styles.pageTitle}>Staff Profile</Text>
-      <Text style={styles.pageSubtitle}>Manage your details, referrals, and assigned shop</Text>
+      {/* Identity Card */}
+      <View style={styles.identityCard}>
+        <View style={styles.avatarCircle}>
+          <Text style={styles.avatarInitials}>{getInitials(displayName)}</Text>
+        </View>
 
-      {feedback && (
-        <View
-          style={[
-            styles.feedbackBanner,
-            feedback.type === 'success' ? styles.feedbackSuccess : styles.feedbackError
-          ]}
-        >
-          <Ionicons
-            name={feedback.type === 'success' ? 'checkmark-circle' : 'alert-circle'}
-            size={18}
-            color={feedback.type === 'success' ? staffTheme.success : staffTheme.danger}
-          />
-          <Text
+        <Text style={styles.identityName}>{displayName}</Text>
+
+        <View style={styles.badgesRow}>
+          <View style={styles.roleBadge}>
+            <Ionicons
+              name="cut-outline"
+              size={12}
+              color={staffTheme.accent}
+            />
+            <Text style={styles.roleBadgeText}>
+              {formatRoleLabel(staffRole)}
+            </Text>
+          </View>
+
+          <View
             style={[
-              styles.feedbackText,
-              { color: feedback.type === 'success' ? staffTheme.success : staffTheme.danger }
+              styles.activeChip,
+              myBarberIsActive
+                ? styles.activeChipOn
+                : styles.activeChipOff
             ]}
           >
-            {feedback.text}
-          </Text>
-        </View>
-      )}
-
-      {/* A. Staff Profile Card */}
-      <View style={styles.card}>
-        <View style={styles.profileTop}>
-          <View style={styles.avatarCircle}>
-            <Text style={styles.avatarInitials}>{getInitials(displayName)}</Text>
-          </View>
-          <Text style={styles.profileName}>{displayName}</Text>
-          <Text style={styles.profileEmail}>{email}</Text>
-
-          <View style={styles.badgesRow}>
-            <View style={styles.roleBadge}>
-              <Ionicons name="cut-outline" size={12} color={staffTheme.accent} />
-              <Text style={styles.roleBadgeText}>{roleText}</Text>
-            </View>
-            <View style={styles.activeBadge}>
-              <View style={styles.activeDot} />
-              <Text style={styles.activeBadgeText}>Active</Text>
-            </View>
-          </View>
-        </View>
-
-        {!editing ? (
-          <View style={styles.detailsList}>
-            <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Full Name</Text>
-              <Text style={styles.detailValue}>{profile?.full_name || 'Not set'}</Text>
-            </View>
-            <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Email (Read-only)</Text>
-              <Text style={styles.detailValueMuted}>{email}</Text>
-            </View>
-            <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Phone Number</Text>
-              <Text style={styles.detailValue}>{profile?.phone || 'Not provided'}</Text>
-            </View>
-            <View style={[styles.detailRow, styles.detailRowLast]}>
-              <Text style={styles.detailLabel}>Role (Read-only)</Text>
-              <Text style={styles.detailValueMuted}>{roleText}</Text>
-            </View>
-
-            <TouchableOpacity
-              style={styles.editProfileBtn}
-              onPress={handleStartEdit}
-              activeOpacity={0.85}
+            <View
+              style={[
+                styles.activeDot,
+                {
+                  backgroundColor: myBarberIsActive
+                    ? staffTheme.success
+                    : staffTheme.textMuted
+                }
+              ]}
+            />
+            <Text
+              style={[
+                styles.activeChipText,
+                {
+                  color: myBarberIsActive
+                    ? staffTheme.success
+                    : staffTheme.textSecondary
+                }
+              ]}
             >
-              <Ionicons name="create-outline" size={16} color={staffTheme.accent} />
-              <Text style={styles.editProfileBtnText}>Edit Profile</Text>
-            </TouchableOpacity>
+              {myBarberIsActive ? 'Active' : 'Inactive'}
+            </Text>
           </View>
-        ) : (
-          <View style={styles.editForm}>
-            <Text style={styles.inputLabel}>FULL NAME *</Text>
-            <TextInput
-              style={styles.input}
-              value={fullNameInput}
-              onChangeText={(t) => {
-                setFullNameInput(t);
-                if (feedback) setFeedback(null);
-              }}
-              placeholder="Your full name"
-              placeholderTextColor={staffTheme.textMuted}
-              autoCapitalize="words"
-              editable={!saving}
-            />
+        </View>
+      </View>
 
-            <Text style={styles.inputLabel}>PHONE NUMBER</Text>
-            <TextInput
-              style={styles.input}
-              value={phoneInput}
-              onChangeText={(t) => {
-                setPhoneInput(t);
-                if (feedback) setFeedback(null);
-              }}
-              placeholder="+91 98765 43210"
-              placeholderTextColor={staffTheme.textMuted}
-              keyboardType="phone-pad"
-              editable={!saving}
-            />
-
-            <Text style={styles.inputLabel}>EMAIL ADDRESS (READ-ONLY)</Text>
-            <View style={styles.readOnlyField}>
-              <Text style={styles.readOnlyText}>{email}</Text>
-            </View>
-
-            <Text style={styles.inputLabel}>ROLE (READ-ONLY)</Text>
-            <View style={styles.readOnlyField}>
-              <Text style={styles.readOnlyText}>{roleText}</Text>
-            </View>
-
-            <View style={styles.editActions}>
+      {/* Personal Details */}
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <Text style={styles.cardTitle}>Personal details</Text>
+          {!editing ? (
+            <TouchableOpacity
+              style={styles.editBtn}
+              onPress={handleStartEdit}
+              activeOpacity={0.8}
+            >
+              <Ionicons
+                name="create-outline"
+                size={14}
+                color={staffTheme.accent}
+              />
+              <Text style={styles.editBtnText}>Edit</Text>
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.editActionGroup}>
               <TouchableOpacity
-                style={styles.cancelBtn}
+                style={styles.cancelEditBtn}
                 onPress={handleCancelEdit}
                 disabled={saving}
                 activeOpacity={0.8}
               >
-                <Text style={styles.cancelBtnText}>Cancel</Text>
+                <Text style={styles.cancelEditText}>Cancel</Text>
               </TouchableOpacity>
-
               <TouchableOpacity
-                style={[styles.saveBtn, saving && styles.btnDisabled]}
+                style={styles.saveEditBtn}
                 onPress={handleSave}
                 disabled={saving}
                 activeOpacity={0.85}
               >
                 {saving ? (
-                  <ActivityIndicator size="small" color={staffTheme.accentText} />
+                  <ActivityIndicator
+                    size="small"
+                    color={staffTheme.accentText}
+                  />
                 ) : (
-                  <Text style={styles.saveBtnText}>Save Changes</Text>
+                  <Text style={styles.saveEditText}>Save</Text>
                 )}
               </TouchableOpacity>
             </View>
+          )}
+        </View>
+
+        {formError ? (
+          <View style={styles.formErrorBox}>
+            <Ionicons
+              name="alert-circle-outline"
+              size={15}
+              color={staffTheme.danger}
+            />
+            <Text style={styles.formErrorText}>{formError}</Text>
           </View>
+        ) : null}
+
+        <DetailRow label="Full name" iconName="person-outline" value={displayName}>
+          {editing ? (
+            <TextInput
+              style={styles.input}
+              value={nameInput}
+              onChangeText={setNameInput}
+              placeholder="Your full name"
+              placeholderTextColor={staffTheme.textMuted}
+              autoCapitalize="words"
+              editable={!saving}
+            />
+          ) : undefined}
+        </DetailRow>
+
+        <DetailRow
+          label="Phone"
+          iconName="call-outline"
+          value={profile?.phone || 'Not set'}
+        >
+          {editing ? (
+            <TextInput
+              style={styles.input}
+              value={phoneInput}
+              onChangeText={setPhoneInput}
+              placeholder="10 digits or +91 9876543210"
+              placeholderTextColor={staffTheme.textMuted}
+              keyboardType="phone-pad"
+              editable={!saving}
+            />
+          ) : undefined}
+        </DetailRow>
+
+        <DetailRow
+          label="Email"
+          iconName="mail-outline"
+          value={email}
+          locked={true}
+        />
+
+        <DetailRow
+          label="Staff ID"
+          iconName="finger-print-outline"
+          value={userId.slice(0, 8).toUpperCase()}
+          actionLabel="Share"
+          actionIconName="share-outline"
+          onActionPress={handleShareStaffId}
+        />
+
+        <DetailRow
+          label="Member since"
+          iconName="calendar-outline"
+          value={formatShortDate(profile?.created_at)}
+        />
+
+        <DetailRow
+          label="At this shop since"
+          iconName="time-outline"
+          value={formatShortDate(shopStaffCreatedAt)}
+          isLast={true}
+        />
+      </View>
+
+      {/* Shop Details */}
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <Text style={styles.cardTitle}>Shop details</Text>
+        </View>
+
+        <DetailRow
+          label="Shop name"
+          iconName="storefront-outline"
+          value={assignedShop.name}
+        />
+        <DetailRow
+          label="Address"
+          iconName="location-outline"
+          value={assignedShop.address}
+        />
+        <DetailRow
+          label="Phone"
+          iconName="call-outline"
+          value={assignedShop.phone || 'Not set'}
+        />
+        <DetailRow
+          label="Hours"
+          iconName="time-outline"
+          value={hoursLabel}
+        />
+        <DetailRow
+          label="Queue status"
+          iconName="pulse-outline"
+          value={shopStatusLabel}
+          isLast={true}
+        />
+      </View>
+
+      {/* My Numbers */}
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <Text style={styles.cardTitle}>My numbers</Text>
+          {staffNumbers.isShopTotal ? (
+            <View style={styles.shopTotalPill}>
+              <Text style={styles.shopTotalPillText}>Shop total</Text>
+            </View>
+          ) : null}
+        </View>
+
+        <View style={styles.numbersGrid}>
+          <StatCard
+            label="Served today"
+            value={staffNumbers.servedToday}
+            hint={staffNumbers.isShopTotal ? 'Shop total' : 'My cuts'}
+            accentColor={staffTheme.success}
+            compact
+          />
+          <StatCard
+            label="Served this week"
+            value={staffNumbers.servedThisWeek}
+            hint={staffNumbers.isShopTotal ? 'Shop total' : 'My cuts'}
+            accentColor={staffTheme.textPrimary}
+            compact
+          />
+          <StatCard
+            label="Referred customers"
+            value={referralCount}
+            hint="Total signups"
+            accentColor={staffTheme.accent}
+            compact
+          />
+        </View>
+      </View>
+
+      {/* Referral Card */}
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <Text style={styles.cardTitle}>Referral code</Text>
+        </View>
+
+        {staffReferralCode ? (
+          <View style={styles.referralRow}>
+            <View style={styles.referralCodeBox}>
+              <Text style={styles.referralCodeText} selectable>
+                {staffReferralCode}
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.shareCodeBtn}
+              onPress={handleShareReferral}
+              activeOpacity={0.85}
+            >
+              <Ionicons
+                name="share-social-outline"
+                size={16}
+                color={staffTheme.accentText}
+              />
+              <Text style={styles.shareCodeBtnText}>Share code</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <Text style={styles.emptyReferralText}>
+            No referral code assigned to your chair yet.
+          </Text>
         )}
       </View>
 
-      {/* B. Current Shop Details */}
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>CURRENT SHOP DETAILS</Text>
-        <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Shop Name</Text>
-          <Text style={styles.detailValue}>{assignedShop.name}</Text>
-        </View>
-        <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Address</Text>
-          <Text style={styles.detailValueRight} numberOfLines={2}>
-            {assignedShop.address}
-          </Text>
-        </View>
-        <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Opening Hours</Text>
-          <Text style={styles.detailValue}>
-            {formatTime12h(assignedShop.opening_time)} – {formatTime12h(assignedShop.closing_time)}
-          </Text>
-        </View>
-        <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Queue Status</Text>
-          <Text
-            style={[
-              styles.detailValue,
-              { color: isQueuePaused ? staffTheme.danger : staffTheme.success }
-            ]}
-          >
-            {isQueuePaused ? 'Paused' : 'Open'}
-          </Text>
-        </View>
-        <View style={[styles.detailRow, styles.detailRowLast]}>
-          <Text style={styles.detailLabel}>Assigned Staff Role</Text>
-          <Text style={styles.detailValue}>{formatRoleLabel(staffRole)}</Text>
-        </View>
-      </View>
-
-      {/* C. Staff Statistics */}
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>STAFF STATISTICS</Text>
-        <View style={styles.statsRow}>
-          <View style={styles.statBox}>
-            <Text style={styles.statBoxValue}>{referralCount}</Text>
-            <Text style={styles.statBoxLabel}>Referred Customers</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statBoxValue}>{servedTodayCount}</Text>
-            <Text style={styles.statBoxLabel}>Served Today (Shop)</Text>
-          </View>
-        </View>
-      </View>
-
-      {/* D. Referral Information */}
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>REFERRAL CODE</Text>
-        <View style={styles.referralBox}>
-          <View style={styles.referralLeft}>
-            <Text style={styles.referralCode}>{staffReferralCode}</Text>
-            <Text style={styles.referralCountText}>
-              {referralCount} customer{referralCount === 1 ? '' : 's'} referred
-            </Text>
-          </View>
-          <TouchableOpacity
-            style={styles.shareBtn}
-            onPress={handleShareReferral}
-            activeOpacity={0.85}
-          >
-            <Ionicons name="share-social-outline" size={16} color={staffTheme.accentText} />
-            <Text style={styles.shareBtnText}>Share</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* E. Change Shop */}
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>CHANGE SHOP</Text>
-        <Text style={styles.changeShopTitle}>Change Shop</Text>
-        <Text style={styles.changeShopDesc}>
-          Have a one-time transfer code from a new shop owner? Enter it to move your station.
-        </Text>
-        <TouchableOpacity
-          style={styles.switchShopBtn}
-          onPress={onOpenSwitchShop}
-          activeOpacity={0.85}
-        >
-          <Ionicons name="swap-horizontal-outline" size={18} color={staffTheme.accent} />
-          <Text style={styles.switchShopBtnText}>Switch Shop Using Owner Code</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* F. Logout */}
+      {/* Actions */}
       <TouchableOpacity
-        style={styles.logoutBtn}
-        onPress={confirmSignOut}
+        style={styles.changeShopBtn}
+        onPress={onOpenSwitchShop}
         activeOpacity={0.85}
       >
-        <Ionicons name="log-out-outline" size={18} color={staffTheme.danger} />
+        <Ionicons name="key-outline" size={18} color={staffTheme.accent} />
+        <Text style={styles.changeShopBtnText}>
+          Change shop with owner code
+        </Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.logoutBtn}
+        onPress={onSignOut}
+        activeOpacity={0.85}
+      >
+        <Ionicons
+          name="log-out-outline"
+          size={18}
+          color={staffTheme.danger}
+        />
         <Text style={styles.logoutBtnText}>Log Out</Text>
       </TouchableOpacity>
     </ScrollView>
@@ -419,62 +522,23 @@ export function ProfileScreen({
 }
 
 const styles = StyleSheet.create({
-  screen: {
+  container: {
     flex: 1,
     backgroundColor: staffTheme.background
   },
   content: {
     paddingHorizontal: 16,
-    paddingTop: 16
+    paddingTop: 14
   },
-  pageTitle: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: staffTheme.textPrimary
-  },
-  pageSubtitle: {
-    fontSize: 13,
-    color: staffTheme.textMuted,
-    marginTop: 2,
-    marginBottom: 16
-  },
-  feedbackBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: staffTheme.radii.md,
-    borderWidth: 1,
-    marginBottom: 14,
-    gap: 8
-  },
-  feedbackSuccess: {
-    backgroundColor: staffTheme.successBg,
-    borderColor: staffTheme.successBorder
-  },
-  feedbackError: {
-    backgroundColor: staffTheme.dangerBg,
-    borderColor: staffTheme.dangerBorder
-  },
-  feedbackText: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '600'
-  },
-  card: {
+  identityCard: {
     backgroundColor: staffTheme.surface,
     borderRadius: staffTheme.radii.xl,
     borderWidth: 1,
     borderColor: staffTheme.border,
-    padding: 18,
-    marginBottom: 14,
-    ...staffTheme.shadow.sm
-  },
-  profileTop: {
+    paddingVertical: 22,
+    paddingHorizontal: 18,
     alignItems: 'center',
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: staffTheme.borderSubtle
+    marginBottom: 14
   },
   avatarCircle: {
     width: 72,
@@ -485,22 +549,18 @@ const styles = StyleSheet.create({
     borderColor: staffTheme.accent,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10
+    marginBottom: 12
   },
   avatarInitials: {
     fontSize: 24,
     fontWeight: '800',
     color: staffTheme.accent
   },
-  profileName: {
-    fontSize: 19,
-    fontWeight: '700',
-    color: staffTheme.textPrimary
-  },
-  profileEmail: {
-    fontSize: 13,
-    color: staffTheme.textMuted,
-    marginTop: 2
+  identityName: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: staffTheme.textPrimary,
+    textAlign: 'center'
   },
   badgesRow: {
     flexDirection: 'row',
@@ -511,260 +571,213 @@ const styles = StyleSheet.create({
   roleBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: staffTheme.accentSoft,
-    borderWidth: 1,
-    borderColor: staffTheme.accentBorder,
-    borderRadius: staffTheme.radii.pill,
+    gap: 5,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    gap: 5
+    borderRadius: staffTheme.radii.pill,
+    backgroundColor: staffTheme.accentSoft,
+    borderWidth: 1,
+    borderColor: staffTheme.accentBorder
   },
   roleBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: staffTheme.accent
   },
-  activeBadge: {
+  activeChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: staffTheme.successBg,
-    borderWidth: 1,
-    borderColor: staffTheme.successBorder,
-    borderRadius: staffTheme.radii.pill,
+    gap: 5,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    gap: 5
+    borderRadius: staffTheme.radii.pill,
+    borderWidth: 1
+  },
+  activeChipOn: {
+    backgroundColor: staffTheme.successBg,
+    borderColor: staffTheme.successBorder
+  },
+  activeChipOff: {
+    backgroundColor: staffTheme.surface2,
+    borderColor: staffTheme.border
   },
   activeDot: {
     width: 6,
     height: 6,
-    borderRadius: 3,
-    backgroundColor: staffTheme.success
+    borderRadius: 3
   },
-  activeBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: staffTheme.success
-  },
-  detailsList: {
-    marginTop: 8
-  },
-  detailRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: staffTheme.borderSubtle,
-    gap: 12
-  },
-  detailRowLast: {
-    borderBottomWidth: 0
-  },
-  detailLabel: {
+  activeChipText: {
     fontSize: 12,
-    color: staffTheme.textMuted,
-    fontWeight: '600'
+    fontWeight: '700'
   },
-  detailValue: {
-    fontSize: 13,
-    color: staffTheme.textPrimary,
-    fontWeight: '600'
+  card: {
+    backgroundColor: staffTheme.surface,
+    borderRadius: staffTheme.radii.lg,
+    borderWidth: 1,
+    borderColor: staffTheme.border,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginBottom: 14
   },
-  detailValueMuted: {
-    fontSize: 13,
-    color: staffTheme.textSecondary,
-    fontWeight: '500'
-  },
-  detailValueRight: {
-    fontSize: 13,
-    color: staffTheme.textPrimary,
-    fontWeight: '600',
-    flex: 1,
-    textAlign: 'right'
-  },
-  editProfileBtn: {
-    marginTop: 12,
+  cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8
+  },
+  cardTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: staffTheme.textPrimary
+  },
+  editBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: staffTheme.radii.sm,
     backgroundColor: staffTheme.accentSoft,
     borderWidth: 1,
-    borderColor: staffTheme.accentBorder,
-    borderRadius: staffTheme.radii.md,
-    paddingVertical: 11,
-    gap: 6
+    borderColor: staffTheme.accentBorder
   },
-  editProfileBtnText: {
-    fontSize: 13,
+  editBtnText: {
+    fontSize: 12,
     fontWeight: '700',
     color: staffTheme.accent
   },
-  editForm: {
-    marginTop: 12
+  editActionGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8
   },
-  inputLabel: {
-    fontSize: 10,
+  cancelEditBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: staffTheme.radii.sm,
+    backgroundColor: staffTheme.surface2,
+    borderWidth: 1,
+    borderColor: staffTheme.border
+  },
+  cancelEditText: {
+    fontSize: 12,
     fontWeight: '700',
-    color: staffTheme.textMuted,
-    letterSpacing: 0.8,
-    marginBottom: 6,
-    marginTop: 10
+    color: staffTheme.textSecondary
+  },
+  saveEditBtn: {
+    minWidth: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: staffTheme.radii.sm,
+    backgroundColor: staffTheme.accent
+  },
+  saveEditText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: staffTheme.accentText
+  },
+  formErrorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 10,
+    borderRadius: staffTheme.radii.md,
+    backgroundColor: staffTheme.dangerBg,
+    borderWidth: 1,
+    borderColor: staffTheme.dangerBorder,
+    marginBottom: 8
+  },
+  formErrorText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: staffTheme.danger
   },
   input: {
     backgroundColor: staffTheme.background,
     borderWidth: 1,
-    borderColor: staffTheme.border,
-    borderRadius: staffTheme.radii.md,
+    borderColor: staffTheme.borderStrong,
+    borderRadius: staffTheme.radii.sm,
     paddingHorizontal: 12,
-    paddingVertical: 11,
-    fontSize: 14,
-    color: staffTheme.textPrimary
-  },
-  readOnlyField: {
-    backgroundColor: staffTheme.surface2,
-    borderWidth: 1,
-    borderColor: staffTheme.borderSubtle,
-    borderRadius: staffTheme.radii.md,
-    paddingHorizontal: 12,
-    paddingVertical: 11
-  },
-  readOnlyText: {
-    fontSize: 13,
-    color: staffTheme.textMuted
-  },
-  editActions: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 16
-  },
-  cancelBtn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: staffTheme.surface2,
-    borderWidth: 1,
-    borderColor: staffTheme.border,
-    borderRadius: staffTheme.radii.md,
-    paddingVertical: 12
-  },
-  cancelBtnText: {
+    paddingVertical: 9,
     fontSize: 14,
     fontWeight: '600',
+    color: staffTheme.textPrimary
+  },
+  shopTotalPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: staffTheme.radii.pill,
+    backgroundColor: staffTheme.surface2,
+    borderWidth: 1,
+    borderColor: staffTheme.border
+  },
+  shopTotalPillText: {
+    fontSize: 10,
+    fontWeight: '700',
     color: staffTheme.textSecondary
   },
-  saveBtn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: staffTheme.accent,
-    borderRadius: staffTheme.radii.md,
-    paddingVertical: 12
-  },
-  saveBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: staffTheme.accentText
-  },
-  btnDisabled: {
-    opacity: 0.6
-  },
-  sectionTitle: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: staffTheme.textMuted,
-    letterSpacing: 1,
-    marginBottom: 8
-  },
-  statsRow: {
+  numbersGrid: {
     flexDirection: 'row',
-    gap: 10
+    gap: 8,
+    marginTop: 4
   },
-  statBox: {
+  referralRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 4
+  },
+  referralCodeBox: {
     flex: 1,
     backgroundColor: staffTheme.background,
     borderWidth: 1,
-    borderColor: staffTheme.borderSubtle,
-    borderRadius: staffTheme.radii.lg,
-    padding: 14,
-    alignItems: 'center'
-  },
-  statBoxValue: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: staffTheme.accent
-  },
-  statBoxLabel: {
-    fontSize: 11,
-    color: staffTheme.textSecondary,
-    marginTop: 4,
-    textAlign: 'center'
-  },
-  referralBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: staffTheme.background,
-    borderWidth: 1,
-    borderColor: staffTheme.borderSubtle,
-    borderRadius: staffTheme.radii.lg,
-    padding: 14,
-    gap: 10
-  },
-  referralLeft: {
-    flex: 1
-  },
-  referralCode: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: staffTheme.textPrimary,
-    letterSpacing: 1
-  },
-  referralCountText: {
-    fontSize: 12,
-    color: staffTheme.accent,
-    fontWeight: '600',
-    marginTop: 3
-  },
-  shareBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: staffTheme.accent,
+    borderColor: staffTheme.borderStrong,
     borderRadius: staffTheme.radii.md,
     paddingHorizontal: 14,
-    paddingVertical: 9,
-    gap: 6
+    paddingVertical: 11
   },
-  shareBtnText: {
+  referralCodeText: {
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: 1.5,
+    color: staffTheme.accent
+  },
+  shareCodeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: staffTheme.radii.md,
+    backgroundColor: staffTheme.accent
+  },
+  shareCodeBtnText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '800',
     color: staffTheme.accentText
   },
-  changeShopTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: staffTheme.textPrimary
+  emptyReferralText: {
+    fontSize: 13,
+    color: staffTheme.textMuted,
+    marginTop: 4
   },
-  changeShopDesc: {
-    fontSize: 12,
-    color: staffTheme.textSecondary,
-    lineHeight: 18,
-    marginTop: 4,
-    marginBottom: 12
-  },
-  switchShopBtn: {
+  changeShopBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: staffTheme.accentSoft,
+    gap: 8,
+    backgroundColor: staffTheme.surface,
     borderWidth: 1,
     borderColor: staffTheme.accentBorder,
     borderRadius: staffTheme.radii.md,
-    paddingVertical: 12,
-    gap: 8
+    paddingVertical: 14,
+    marginBottom: 12
   },
-  switchShopBtnText: {
-    fontSize: 13,
+  changeShopBtnText: {
+    fontSize: 14,
     fontWeight: '700',
     color: staffTheme.accent
   },
@@ -772,13 +785,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 8,
     backgroundColor: staffTheme.dangerBg,
     borderWidth: 1,
     borderColor: staffTheme.dangerBorder,
-    borderRadius: staffTheme.radii.lg,
-    paddingVertical: 14,
-    marginTop: 4,
-    gap: 8
+    borderRadius: staffTheme.radii.md,
+    paddingVertical: 14
   },
   logoutBtnText: {
     fontSize: 14,

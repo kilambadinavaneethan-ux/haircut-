@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -26,10 +29,13 @@ import {
 } from '@quickcut/shared';
 import { StaffAuthScreen } from './src/screens/StaffAuthScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
-import { ProfileScreen } from './src/screens/ProfileScreen';
+import { ProfileScreen, StaffNumbers } from './src/screens/ProfileScreen';
 import { StaffQRScannerModal } from './src/components/StaffQRScannerModal';
 import { AddWalkinModal } from './src/components/AddWalkinModal';
-import { JoinShopCodeModal } from './src/components/JoinShopCodeModal';
+import {
+  JoinShopCodeForm,
+  JoinShopCodeModal
+} from './src/components/JoinShopCodeModal';
 import { FloatingTabBar, StaffTabKey } from './src/components/FloatingTabBar';
 import { staffTheme } from './src/theme';
 
@@ -40,6 +46,7 @@ interface StaffAppProps {
 interface StaffMembershipRow {
   shop_id: string;
   role: string;
+  created_at?: string | null;
   shop: Shop | null;
 }
 
@@ -48,6 +55,8 @@ interface BarberMembershipRow {
   shop_id: string;
   name: string;
   referral_code?: string | null;
+  is_active?: boolean | null;
+  created_at?: string | null;
   shop?: Shop | null;
 }
 
@@ -58,14 +67,20 @@ interface RpcClient {
   ) => Promise<{ data: unknown; error: { message?: string } | null }>;
 }
 
-function getShopTodayDateString(timezone?: string): string {
-  try {
-    return new Intl.DateTimeFormat('en-CA', {
-      timeZone: timezone || 'Asia/Kolkata'
-    }).format(new Date());
-  } catch {
-    return new Date().toISOString().slice(0, 10);
-  }
+function getLocalMidnightIso(): string {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+}
+
+function getLocalWeekStartIso(): string {
+  const now = new Date();
+  const day = now.getDay();
+  const diffToMonday = day === 0 ? 6 : day - 1;
+  return new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - diffToMonday
+  ).toISOString();
 }
 
 function StaffAppContent({ onBack }: StaffAppProps) {
@@ -77,6 +92,9 @@ function StaffAppContent({ onBack }: StaffAppProps) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [assignedShop, setAssignedShop] = useState<Shop | null>(null);
   const [staffRole, setStaffRole] = useState<string>('barber');
+  const [myBarberId, setMyBarberId] = useState<string | null>(null);
+  const [myBarberIsActive, setMyBarberIsActive] = useState<boolean>(true);
+  const [shopStaffCreatedAt, setShopStaffCreatedAt] = useState<string | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [authLoading, setAuthLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<StaffTabKey>('home');
@@ -85,6 +103,11 @@ function StaffAppContent({ onBack }: StaffAppProps) {
   const [queue, setQueue] = useState<QueueEntryWithDetails[]>([]);
   const [activeBarbersCount, setActiveBarbersCount] = useState<number>(1);
   const [servedTodayCount, setServedTodayCount] = useState<number>(0);
+  const [staffNumbers, setStaffNumbers] = useState<StaffNumbers>({
+    servedToday: 0,
+    servedThisWeek: 0,
+    isShopTotal: true
+  });
   const [loadingQueue, setLoadingQueue] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [isQueuePaused, setIsQueuePaused] = useState(false);
@@ -96,19 +119,30 @@ function StaffAppContent({ onBack }: StaffAppProps) {
   const [targetEntryForQR, setTargetEntryForQR] = useState<QueueEntryWithDetails | null>(null);
 
   // Referral state
-  const [staffReferralCode, setStaffReferralCode] = useState<string>('STF-BARBER');
+  const [staffReferralCode, setStaffReferralCode] = useState<string | null>(null);
   const [referralCount, setReferralCount] = useState<number>(0);
 
   const clearShopScopedState = useCallback(() => {
     setAssignedShop(null);
+    setMyBarberId(null);
+    setMyBarberIsActive(true);
+    setShopStaffCreatedAt(null);
     setServices([]);
     setQueue([]);
     setServedTodayCount(0);
+    setStaffNumbers({
+      servedToday: 0,
+      servedThisWeek: 0,
+      isShopTotal: true
+    });
     setActiveBarbersCount(1);
     setIsQueuePaused(false);
+    setStaffReferralCode(null);
+    setReferralCount(0);
     setTargetEntryForQR(null);
     setScannerVisible(false);
     setWalkinModalVisible(false);
+    setJoinShopModalVisible(false);
   }, []);
 
   const logAudit = useCallback(
@@ -159,10 +193,14 @@ function StaffAppContent({ onBack }: StaffAppProps) {
   );
 
   const loadShopStats = useCallback(
-    async (shop: Shop) => {
+    async (shop: Shop, barberIdOverride?: string | null) => {
       try {
-        const todayStr = getShopTodayDateString(shop.timezone);
-        const [barbersRes, completedRes] = await Promise.all([
+        const todayIso = getLocalMidnightIso();
+        const weekIso = getLocalWeekStartIso();
+        const activeBarberId =
+          barberIdOverride !== undefined ? barberIdOverride : myBarberId;
+
+        const [barbersRes, shopTodayRes, shopWeekRes] = await Promise.all([
           supabase
             .from('barbers')
             .select('id', { count: 'exact', head: true })
@@ -173,106 +211,162 @@ function StaffAppContent({ onBack }: StaffAppProps) {
             .select('id', { count: 'exact', head: true })
             .eq('shop_id', shop.id)
             .eq('status', 'completed')
-            .eq('queue_date', todayStr)
+            .gte('completed_at', todayIso),
+          supabase
+            .from('queue_entries')
+            .select('id', { count: 'exact', head: true })
+            .eq('shop_id', shop.id)
+            .eq('status', 'completed')
+            .gte('completed_at', weekIso)
         ]);
 
+        const shopTodayCount = shopTodayRes.count ?? 0;
+        const shopWeekCount = shopWeekRes.count ?? 0;
+
         setActiveBarbersCount(barbersRes.count ?? 0);
-        setServedTodayCount(completedRes.count ?? 0);
+        setServedTodayCount(shopTodayCount);
+
+        if (activeBarberId) {
+          const [barberTodayRes, barberWeekRes] = await Promise.all([
+            supabase
+              .from('queue_entries')
+              .select('id', { count: 'exact', head: true })
+              .eq('shop_id', shop.id)
+              .eq('barber_id', activeBarberId)
+              .eq('status', 'completed')
+              .gte('completed_at', todayIso),
+            supabase
+              .from('queue_entries')
+              .select('id', { count: 'exact', head: true })
+              .eq('shop_id', shop.id)
+              .eq('barber_id', activeBarberId)
+              .eq('status', 'completed')
+              .gte('completed_at', weekIso)
+          ]);
+
+          const barberToday = barberTodayRes.count ?? 0;
+          const barberWeek = barberWeekRes.count ?? 0;
+          if (barberWeek > 0) {
+            setStaffNumbers({
+              servedToday: barberToday,
+              servedThisWeek: barberWeek,
+              isShopTotal: false
+            });
+            return;
+          }
+        }
+
+        setStaffNumbers({
+          servedToday: shopTodayCount,
+          servedThisWeek: shopWeekCount,
+          isShopTotal: true
+        });
       } catch (err) {
         console.warn('Error loading shop stats:', err);
       }
     },
-    [supabase]
+    [myBarberId, supabase]
   );
 
   const loadStaffShop = useCallback(
     async (userId: string) => {
       try {
-        const { data: staffData, error } = await supabase
+        const { data: staffRows, error } = await supabase
           .from('shop_staff')
-          .select('shop_id, role, shop:shops(*)')
+          .select('shop_id, role, created_at, shop:shops(*)')
           .eq('user_id', userId)
-          .maybeSingle();
+          .order('created_at', { ascending: false })
+          .limit(1);
 
         if (error) throw error;
 
-        const membership = staffData as unknown as StaffMembershipRow | null;
+        const membership =
+          ((staffRows as unknown as StaffMembershipRow[] | null) ?? [])[0] ??
+          null;
         let resolvedShop: Shop | null = membership?.shop ?? null;
-        let resolvedRole = membership?.role || 'barber';
+        const resolvedRole = membership?.role || 'barber';
+        let resolvedSince: string | null = membership?.created_at ?? null;
 
         if (!resolvedShop) {
-          const { data: barberData } = await supabase
+          const { data: barberRows } = await supabase
             .from('barbers')
-            .select('id, shop_id, name, shop:shops(*)')
+            .select('id, shop_id, name, created_at, shop:shops(*)')
             .eq('user_id', userId)
             .eq('is_active', true)
-            .maybeSingle();
+            .order('created_at', { ascending: false })
+            .limit(1);
 
-          const barberRow = barberData as unknown as BarberMembershipRow | null;
+          const barberRow =
+            ((barberRows as unknown as BarberMembershipRow[] | null) ?? [])[0] ??
+            null;
           if (barberRow?.shop) {
             resolvedShop = barberRow.shop;
+            if (!resolvedSince) {
+              resolvedSince = barberRow.created_at ?? null;
+            }
           }
         }
 
         setStaffRole(resolvedRole);
+        setShopStaffCreatedAt(resolvedSince);
 
-        if (resolvedShop) {
-          setAssignedShop(resolvedShop);
-          setIsQueuePaused(!!resolvedShop.is_queue_paused);
-          await Promise.all([
-            loadShopServices(resolvedShop.id),
-            loadShopStats(resolvedShop)
-          ]);
-        } else {
-          clearShopScopedState();
-        }
-
-        // Load staff profile and personal referral code + count
+        let bData: BarberMembershipRow | null = null;
         try {
-          const [bRes, profRes] = await Promise.all([
-            supabase
+          const barberQuery = resolvedShop
+            ? supabase
               .from('barbers')
-              .select('id, name, referral_code')
+              .select('id, shop_id, name, referral_code, is_active, created_at')
               .eq('user_id', userId)
-              .eq('is_active', true)
-              .maybeSingle(),
-            supabase
-              .from('profiles')
-              .select('*')
-              .eq('id', userId)
-              .maybeSingle()
+              .eq('shop_id', resolvedShop.id)
+              .order('created_at', { ascending: false })
+              .limit(1)
+            : supabase
+              .from('barbers')
+              .select('id, shop_id, name, referral_code, is_active, created_at')
+              .eq('user_id', userId)
+              .order('created_at', { ascending: false })
+              .limit(1);
+
+          const [bRes, profRes] = await Promise.all([
+            barberQuery,
+            supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
           ]);
 
-          const bData = bRes.data as unknown as {
-            id?: string;
-            name?: string;
-            referral_code?: string | null;
-          } | null;
+          bData =
+            ((bRes.data as unknown as BarberMembershipRow[] | null) ?? [])[0] ??
+            null;
           const profData = profRes.data as unknown as Profile | null;
 
           if (profData) {
             setProfile(profData);
           }
 
-          let code = bData?.referral_code || profData?.referral_code;
-          if (!code && bData?.name) {
-            code = `STF-${bData.name.split(' ')[0].toUpperCase()}`;
-          }
-          if (!code && profData?.full_name) {
-            code = `STF-${profData.full_name.split(' ')[0].toUpperCase()}`;
-          }
-          if (!code) {
-            code = `STF-${userId.slice(0, 4).toUpperCase()}`;
-          }
+          setMyBarberId(bData?.id ?? null);
+          setMyBarberIsActive(bData ? bData.is_active !== false : true);
+
+          const code = bData?.referral_code || profData?.referral_code || null;
           setStaffReferralCode(code);
 
-          const { count } = await supabase
+          const refQuery = supabase
             .from('referrals')
-            .select('*', { count: 'exact', head: true })
-            .or(`referrer_user_id.eq.${userId},referral_code.eq.${code}`);
+            .select('*', { count: 'exact', head: true });
+          const { count } = code
+            ? await refQuery.or(`referrer_user_id.eq.${userId},referral_code.eq.${code}`)
+            : await refQuery.eq('referrer_user_id', userId);
           setReferralCount(count || 0);
         } catch (refErr) {
           console.warn('Error loading staff profile/referrals:', refErr);
+        }
+
+        if (resolvedShop) {
+          setAssignedShop(resolvedShop);
+          setIsQueuePaused(!!resolvedShop.is_queue_paused);
+          await Promise.all([
+            loadShopServices(resolvedShop.id),
+            loadShopStats(resolvedShop, bData?.id ?? null)
+          ]);
+        } else {
+          clearShopScopedState();
         }
       } catch (err) {
         console.warn('Error loading staff shop:', err);
@@ -680,31 +774,39 @@ function StaffAppContent({ onBack }: StaffAppProps) {
   };
 
   // Profile self-update (ONLY full_name and phone on logged-in user's own profile)
-  const handleUpdateProfile = async (fullName: string, phone: string | null) => {
-    if (!sessionUser) return;
-    const { data, error } = await (supabase.from('profiles') as unknown as {
-      update: (values: Record<string, unknown>) => {
-        eq: (col: string, val: string) => {
-          select: () => {
-            single: () => Promise<{ data: Profile | null; error: { message?: string } | null }>;
+  const handleUpdateProfile = async (updates: {
+    full_name: string;
+    phone: string | null;
+  }): Promise<boolean> => {
+    if (!sessionUser) return false;
+    try {
+      const { data, error } = await (supabase.from('profiles') as unknown as {
+        update: (values: Record<string, unknown>) => {
+          eq: (col: string, val: string) => {
+            select: () => {
+              single: () => Promise<{ data: Profile | null; error: { message?: string } | null }>;
+            };
           };
         };
-      };
-    })
-      .update({
-        full_name: fullName,
-        phone,
-        updated_at: new Date().toISOString()
       })
-      .eq('id', sessionUser.id)
-      .select()
-      .single();
+        .update({
+          full_name: updates.full_name,
+          phone: updates.phone,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', sessionUser.id)
+        .select()
+        .single();
 
-    if (error || !data) {
-      throw new Error(error?.message || 'Could not update profile.');
+      if (error || !data) {
+        return false;
+      }
+
+      setProfile(data);
+      return true;
+    } catch {
+      return false;
     }
-
-    setProfile(data);
   };
 
   // Shop switch completion: clear old shop state, reload new shop, navigate to Home
@@ -715,8 +817,8 @@ function StaffAppContent({ onBack }: StaffAppProps) {
     await loadStaffShop(sessionUser.id);
     setActiveTab('home');
     Alert.alert(
-      'Shop Switched',
-      `You are now assigned to ${result.shop_name || 'your new shop'}.`
+      'Shop Updated',
+      `You're now at ${result.shop_name || 'your new shop'}`
     );
   };
 
@@ -767,61 +869,61 @@ function StaffAppContent({ onBack }: StaffAppProps) {
     return (
       <SafeAreaView style={styles.container}>
         <StatusBar style="light" />
-        <View style={styles.unassignedContainer}>
-          {onBack && (
+        <KeyboardAvoidingView
+          style={styles.container}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <ScrollView
+            contentContainerStyle={styles.unassignedScrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {onBack && (
+              <TouchableOpacity
+                style={styles.unassignedBackBtn}
+                onPress={onBack}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="arrow-back" size={16} color={staffTheme.accent} />
+                <Text style={styles.unassignedBackBtnText}>Back to All Apps</Text>
+              </TouchableOpacity>
+            )}
+
+            <View style={styles.unassignedIconWrapper}>
+              <Ionicons name="storefront-outline" size={30} color={staffTheme.accent} />
+            </View>
+            <Text style={styles.unassignedTitle}>Join your shop</Text>
+            <Text style={styles.unassignedSubtitle}>
+              Your account ({sessionUser.email}) isn't linked to a barbershop yet. Enter the one-time code from your shop owner.
+            </Text>
+
+            <View style={styles.joinShopCard}>
+              <JoinShopCodeForm
+                hasCurrentShop={false}
+                onSuccess={handleShopSwitchSuccess}
+              />
+            </View>
+
+            <View style={styles.userIdCard}>
+              <Text style={styles.userIdLabel}>YOUR STAFF USER ID (FALLBACK)</Text>
+              <Text style={styles.userIdValue} selectable>
+                {sessionUser.id}
+              </Text>
+              <Text style={styles.userIdHint}>
+                Or share this User ID with your shop owner to link your chair manually
+              </Text>
+            </View>
+
             <TouchableOpacity
-              style={styles.unassignedBackBtn}
-              onPress={onBack}
+              style={styles.unassignedSignOutBtn}
+              onPress={handleSignOut}
               activeOpacity={0.8}
             >
-              <Ionicons name="arrow-back" size={16} color={staffTheme.accent} />
-              <Text style={styles.unassignedBackBtnText}>Back to All Apps</Text>
+              <Ionicons name="log-out-outline" size={18} color={staffTheme.textSecondary} />
+              <Text style={styles.unassignedSignOutText}>Log Out</Text>
             </TouchableOpacity>
-          )}
-
-          <View style={styles.unassignedIconWrapper}>
-            <Ionicons name="storefront-outline" size={32} color={staffTheme.accent} />
-          </View>
-          <Text style={styles.unassignedTitle}>Join Your Shop</Text>
-          <Text style={styles.unassignedSubtitle}>
-            Your staff account ({sessionUser.email}) is not linked to an active barbershop yet.
-          </Text>
-
-          <TouchableOpacity
-            style={styles.joinCodePrimaryBtn}
-            onPress={() => setJoinShopModalVisible(true)}
-            activeOpacity={0.85}
-          >
-            <Ionicons name="key-outline" size={18} color={staffTheme.accentText} />
-            <Text style={styles.joinCodePrimaryBtnText}>Enter Owner Shop Code</Text>
-          </TouchableOpacity>
-
-          <View style={styles.userIdCard}>
-            <Text style={styles.userIdLabel}>YOUR USER ID (FALLBACK)</Text>
-            <Text style={styles.userIdValue} selectable>
-              {sessionUser.id}
-            </Text>
-            <Text style={styles.userIdHint}>
-              Or share this User ID with your shop owner to link your station
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            style={styles.unassignedSignOutBtn}
-            onPress={handleSignOut}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="log-out-outline" size={18} color={staffTheme.textSecondary} />
-            <Text style={styles.unassignedSignOutText}>Log Out</Text>
-          </TouchableOpacity>
-        </View>
-
-        <JoinShopCodeModal
-          visible={joinShopModalVisible}
-          hasCurrentShop={false}
-          onClose={() => setJoinShopModalVisible(false)}
-          onSuccess={handleShopSwitchSuccess}
-        />
+          </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     );
   }
@@ -838,8 +940,7 @@ function StaffAppContent({ onBack }: StaffAppProps) {
         <HomeScreen
           staffName={staffName}
           assignedShop={assignedShop}
-          queue={queue}
-          inChairEntry={inChairEntry}
+          inChairEntry={inChairEntry ?? null}
           waitingEntries={waitingEntries}
           estimatedWaitLabel={estimatedWaitLabel}
           servedTodayCount={servedTodayCount}
@@ -848,7 +949,6 @@ function StaffAppContent({ onBack }: StaffAppProps) {
           refreshing={refreshing}
           bottomInset={insets.bottom}
           onBack={onBack}
-          onOpenProfile={() => setActiveTab('profile')}
           onRefresh={handleRefresh}
           onTogglePauseQueue={handleTogglePauseQueue}
           onOpenQRScanner={(entry) => {
@@ -868,10 +968,12 @@ function StaffAppContent({ onBack }: StaffAppProps) {
           profile={profile}
           assignedShop={assignedShop}
           staffRole={staffRole}
+          myBarberIsActive={myBarberIsActive}
+          shopStaffCreatedAt={shopStaffCreatedAt}
           isQueuePaused={isQueuePaused}
           staffReferralCode={staffReferralCode}
           referralCount={referralCount}
-          servedTodayCount={servedTodayCount}
+          staffNumbers={staffNumbers}
           bottomInset={insets.bottom}
           onUpdateProfile={handleUpdateProfile}
           onOpenSwitchShop={() => setJoinShopModalVisible(true)}
@@ -950,11 +1052,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: staffTheme.textSecondary
   },
-  unassignedContainer: {
-    flex: 1,
+  unassignedScrollContent: {
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 28
+    paddingHorizontal: 24,
+    paddingVertical: 28
   },
   unassignedBackBtn: {
     flexDirection: 'row',
@@ -995,24 +1098,17 @@ const styles = StyleSheet.create({
     color: staffTheme.textSecondary,
     textAlign: 'center',
     marginTop: 8,
-    lineHeight: 20
+    lineHeight: 20,
+    marginBottom: 20
   },
-  joinCodePrimaryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: staffTheme.accent,
-    borderRadius: staffTheme.radii.md,
-    paddingVertical: 14,
-    paddingHorizontal: 22,
-    marginTop: 22,
+  joinShopCard: {
     width: '100%',
-    gap: 8
-  },
-  joinCodePrimaryBtnText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: staffTheme.accentText
+    maxWidth: 420,
+    backgroundColor: staffTheme.surface,
+    borderRadius: staffTheme.radii.xl,
+    borderWidth: 1,
+    borderColor: staffTheme.borderStrong,
+    padding: 18
   },
   userIdCard: {
     backgroundColor: staffTheme.surface,
@@ -1022,6 +1118,7 @@ const styles = StyleSheet.create({
     padding: 16,
     marginTop: 16,
     width: '100%',
+    maxWidth: 420,
     alignItems: 'center'
   },
   userIdLabel: {
