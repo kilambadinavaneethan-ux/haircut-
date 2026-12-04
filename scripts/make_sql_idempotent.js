@@ -5,9 +5,12 @@ function makeSqlIdempotent(filePath) {
 
   // Replace CREATE POLICY with DROP POLICY IF EXISTS + CREATE POLICY
   // Only if not already preceded by DROP POLICY IF EXISTS
-  content = content.replace(/CREATE POLICY "([^"]+)" ON (public\.[a-zA-Z0-9_]+)/g, (match, pName, tblName) => {
-    return `DROP POLICY IF EXISTS "${pName}" ON ${tblName};\nCREATE POLICY "${pName}" ON ${tblName}`;
-  });
+  content = content.replace(
+    /CREATE POLICY "([^"]+)" ON (public\.[a-zA-Z0-9_]+)/g,
+    (match, pName, tblName) => {
+      return `DROP POLICY IF EXISTS "${pName}" ON ${tblName};\nCREATE POLICY "${pName}" ON ${tblName}`;
+    }
+  );
 
   fs.writeFileSync(filePath, content, 'utf8');
   console.log(`Updated ${filePath}`);

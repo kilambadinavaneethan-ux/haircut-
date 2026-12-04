@@ -1,0 +1,76 @@
+import React from 'react';
+import { StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useTheme } from '../theme';
+import { AppText } from './AppText';
+
+export interface ErrorBannerProps {
+  message: string;
+  onRetry?: () => void;
+  retryLabel?: string;
+  style?: StyleProp<ViewStyle>;
+}
+
+export function ErrorBanner({ message, onRetry, retryLabel = 'Retry', style }: ErrorBannerProps) {
+  const theme = useTheme();
+
+  return (
+    <View
+      accessibilityRole="alert"
+      style={[
+        styles.banner,
+        {
+          backgroundColor: theme.colors.status.danger.bg,
+          borderColor: theme.colors.status.danger.border,
+          borderRadius: theme.radius.md
+        },
+        style
+      ]}
+    >
+      <Ionicons name="alert-circle-outline" size={18} color={theme.colors.status.danger.text} />
+      <AppText variant="caption" weight="600" color="danger" style={styles.msg}>
+        {message}
+      </AppText>
+      {onRetry ? (
+        <TouchableOpacity
+          onPress={onRetry}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={retryLabel}
+          style={[
+            styles.retryBtn,
+            {
+              backgroundColor: theme.colors.ink,
+              borderRadius: theme.radius.sm
+            }
+          ]}
+        >
+          <AppText variant="micro" weight="800" color="onInk">
+            {retryLabel}
+          </AppText>
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1
+  },
+  msg: {
+    flex: 1
+  },
+  retryBtn: {
+    minHeight: 44,
+    minWidth: 56,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center'
+  }
+});

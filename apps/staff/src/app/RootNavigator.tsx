@@ -1,0 +1,231 @@
+import React, { useEffect } from 'react';
+import { BackHandler, StyleSheet, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppText, FloatingTabBar, LoadingState, useTheme } from '@quickcut/ui';
+import { AddWalkinModal } from '../components/AddWalkinModal';
+import { JoinShopCodeModal } from '../components/JoinShopCodeModal';
+import { StaffQRScannerModal } from '../components/StaffQRScannerModal';
+import { STAFF_TABS } from '../constants/staff';
+import { useStaffStation } from '../hooks/useStaffStation';
+import { StaffAuthScreen } from '../screens/Auth/StaffAuthScreen';
+import { HomeScreen } from '../screens/Home/HomeScreen';
+import { ProfileScreen } from '../screens/Profile/ProfileScreen';
+import { JoinShopEmptyScreen } from '../screens/Unassigned/JoinShopEmptyScreen';
+
+interface RootNavigatorProps {
+  onBack?: () => void;
+}
+
+export function RootNavigator({ onBack }: RootNavigatorProps) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const station = useStaffStation();
+
+  // Android back: close open modal -> return to Home tab -> exit
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (station.scannerVisible) {
+        station.setScannerVisible(false);
+        station.setTargetEntryForQR(null);
+        return true;
+      }
+      if (station.walkinModalVisible) {
+        station.setWalkinModalVisible(false);
+        return true;
+      }
+      if (station.joinShopModalVisible) {
+        station.setJoinShopModalVisible(false);
+        return true;
+      }
+      if (station.sessionUser && station.assignedShop && station.activeTab !== 'home') {
+        station.setActiveTab('home');
+        return true;
+      }
+      if (onBack) {
+        onBack();
+        return true;
+      }
+      return false;
+    });
+
+    return () => subscription.remove();
+  }, [onBack, station]);
+
+  if (station.authLoading) {
+    return (
+      <View style={[styles.loadingScreen, { backgroundColor: theme.colors.background }]}>
+        <StatusBar style="dark" />
+        <View
+          style={[
+            styles.skeletonBrandCircle,
+            { backgroundColor: theme.colors.ink, borderColor: theme.colors.accent }
+          ]}
+        >
+          <AppText variant="heading" color="accent" weight="800">
+            QC
+          </AppText>
+        </View>
+        <LoadingState message="Loading Staff Station..." />
+      </View>
+    );
+  }
+
+  if (!station.sessionUser) {
+    return (
+      <SafeAreaView
+        style={[styles.container, { backgroundColor: theme.colors.background }]}
+        edges={['top', 'left', 'right']}
+      >
+        <StatusBar style="dark" />
+        <StaffAuthScreen onBack={onBack} onLoginSuccess={station.handleLoginSuccess} />
+      </SafeAreaView>
+    );
+  }
+
+  if (!station.assignedShop) {
+    return (
+      <SafeAreaView
+        style={[styles.container, { backgroundColor: theme.colors.background }]}
+        edges={['top', 'left', 'right']}
+      >
+        <StatusBar style="dark" />
+        <JoinShopEmptyScreen
+          userId={station.sessionUser.id}
+          email={station.sessionUser.email}
+          stationError={station.stationError}
+          onRetry={station.retryLoadShop}
+          onBack={onBack}
+          onShopSwitchSuccess={station.handleShopSwitchSuccess}
+          onSignOut={station.handleSignOut}
+        />
+      </SafeAreaView>
+    );
+  }
+
+  const staffName =
+    station.profile?.full_name?.trim() || station.sessionUser.email.split('@')[0] || 'Barber';
+
+  const tabsWithBadge = STAFF_TABS.map(tab =>
+    tab.key === 'home' && station.waitingEntries.length > 0
+      ? { ...tab, badge: station.waitingEntries.length }
+      : tab
+  );
+
+  return (
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
+      edges={['top', 'left', 'right']}
+    >
+      <StatusBar style="dark" />
+
+      {station.activeTab === 'home' ? (
+        <HomeScreen
+          staffName={staffName}
+          assignedShop={station.assignedShop}
+          inChairEntry={station.inChairEntry}
+          waitingEntries={station.waitingEntries}
+          estimatedWaitLabel={station.estimatedWaitLabel}
+          servedTodayCount={station.servedTodayCount}
+          isQueuePaused={station.isQueuePaused}
+          loadingQueue={station.loadingQueue}
+          refreshing={station.refreshing}
+          queueError={station.queueError}
+          onBack={onBack}
+          onRefresh={station.handleRefresh}
+          onTogglePauseQueue={station.handleTogglePauseQueue}
+          onOpenQRScanner={entry => {
+            station.setTargetEntryForQR(entry);
+            station.setScannerVisible(true);
+          }}
+          onOpenWalkinModal={() => station.setWalkinModalVisible(true)}
+          onStartService={station.handleStartService}
+          onCompleteService={station.handleCompleteService}
+          onMarkCancelled={station.handleMarkCancelled}
+          onMarkNoShow={station.handleMarkNoShow}
+        />
+      ) : (
+        <ProfileScreen
+          userId={station.sessionUser.id}
+          email={station.sessionUser.email}
+          profile={station.profile}
+          assignedShop={station.assignedShop}
+          staffRole={station.staffRole}
+          myBarberIsActive={station.myBarberIsActive}
+          shopStaffCreatedAt={station.shopStaffCreatedAt}
+          isQueuePaused={station.isQueuePaused}
+          staffReferralCode={station.staffReferralCode}
+          referralCount={station.referralCount}
+          staffNumbers={station.staffNumbers}
+          stationError={station.stationError}
+          onRetryLoadShop={station.retryLoadShop}
+          onUpdateProfile={station.handleUpdateProfile}
+          onOpenSwitchShop={() => station.setJoinShopModalVisible(true)}
+          onSignOut={station.handleSignOut}
+        />
+      )}
+
+      <View
+        pointerEvents="box-none"
+        style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 10) }]}
+      >
+        <FloatingTabBar
+          tabs={tabsWithBadge}
+          activeTab={station.activeTab}
+          onSelectTab={station.setActiveTab}
+          embedded
+        />
+      </View>
+
+      <StaffQRScannerModal
+        visible={station.scannerVisible}
+        onClose={() => {
+          station.setScannerVisible(false);
+          station.setTargetEntryForQR(null);
+        }}
+        onVerifyCode={station.handleVerifyQRScan}
+      />
+
+      <AddWalkinModal
+        visible={station.walkinModalVisible}
+        services={station.services}
+        onClose={() => station.setWalkinModalVisible(false)}
+        onAddWalkin={station.handleAddWalkin}
+      />
+
+      <JoinShopCodeModal
+        visible={station.joinShopModalVisible}
+        hasCurrentShop
+        currentShopName={station.assignedShop.name}
+        onClose={() => station.setJoinShopModalVisible(false)}
+        onSuccess={station.handleShopSwitchSuccess}
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1
+  },
+  loadingScreen: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12
+  },
+  skeletonBrandCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  tabBarWrap: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: 0
+  }
+});

@@ -21,14 +21,22 @@ export interface WaitTimeInput {
  *   uneven workloads, and in-chair service remaining time.
  */
 export function calculateEstimatedWaitTime(input: WaitTimeInput): EstimatedWaitCalculation {
-  const { targetEntryId, queueEntries, servicesMap, activeBarberCount = 1, activeBarberIds, currentTime } = input;
+  const {
+    targetEntryId,
+    queueEntries,
+    servicesMap,
+    activeBarberCount = 1,
+    activeBarberIds,
+    currentTime
+  } = input;
   const target = queueEntries.find(e => e.id === targetEntryId);
 
   const defaultResult: EstimatedWaitCalculation = {
     estimatedMinutes: 0,
     peopleAhead: 0,
     isEstimate: true,
-    disclaimer: 'Estimated wait is approximate and dynamically calculated based on queue progress and active barbers.'
+    disclaimer:
+      'Estimated wait is approximate and dynamically calculated based on queue progress and active barbers.'
   };
 
   if (!target || target.status !== 'waiting') {
@@ -38,11 +46,13 @@ export function calculateEstimatedWaitTime(input: WaitTimeInput): EstimatedWaitC
   // Handle zero active barbers edge case
   const effectiveBarberCount = activeBarberIds ? activeBarberIds.length : activeBarberCount;
   if (effectiveBarberCount <= 0) {
-    const peopleAheadCount = queueEntries.filter(e =>
-      e.shop_id === target.shop_id &&
-      e.status === 'waiting' &&
-      (new Date(e.created_at).getTime() < new Date(target.created_at).getTime() ||
-       (new Date(e.created_at).getTime() === new Date(target.created_at).getTime() && e.id < target.id))
+    const peopleAheadCount = queueEntries.filter(
+      e =>
+        e.shop_id === target.shop_id &&
+        e.status === 'waiting' &&
+        (new Date(e.created_at).getTime() < new Date(target.created_at).getTime() ||
+          (new Date(e.created_at).getTime() === new Date(target.created_at).getTime() &&
+            e.id < target.id))
     ).length;
 
     return {
@@ -74,9 +84,10 @@ export function calculateEstimatedWaitTime(input: WaitTimeInput): EstimatedWaitC
 
   const getEntryDuration = (entry: QueueEntry): number => {
     const service = servicesMap[entry.service_id];
-    const duration = (service && typeof service.avg_minutes === 'number' && service.avg_minutes > 0)
-      ? service.avg_minutes
-      : 20;
+    const duration =
+      service && typeof service.avg_minutes === 'number' && service.avg_minutes > 0
+        ? service.avg_minutes
+        : 20;
 
     if (entry.status === 'in_service') {
       const startIso = entry.called_at || entry.created_at;
@@ -89,8 +100,11 @@ export function calculateEstimatedWaitTime(input: WaitTimeInput): EstimatedWaitC
       }
 
       // Check for historical test mocks (> 12 hours difference)
-      const isHistoricalMock = currentTime === undefined && Math.abs(refTime - startTime) > 12 * 60 * 60 * 1000;
-      const elapsedMinutes = isHistoricalMock ? 0 : Math.max(0, Math.floor((refTime - startTime) / 60000));
+      const isHistoricalMock =
+        currentTime === undefined && Math.abs(refTime - startTime) > 12 * 60 * 60 * 1000;
+      const elapsedMinutes = isHistoricalMock
+        ? 0
+        : Math.max(0, Math.floor((refTime - startTime) / 60000));
       return Math.max(1, duration - elapsedMinutes);
     }
     return duration;
@@ -182,7 +196,8 @@ export function calculateEstimatedWaitTime(input: WaitTimeInput): EstimatedWaitC
     estimatedMinutes: Math.max(0, estimatedMinutes),
     peopleAhead: relevantPeopleAhead,
     isEstimate: true,
-    disclaimer: 'Estimated wait is approximate and dynamically calculated based on queue progress and active barbers.'
+    disclaimer:
+      'Estimated wait is approximate and dynamically calculated based on queue progress and active barbers.'
   };
 }
 
@@ -216,12 +231,18 @@ export function calculateShopCurrentWait(
   const inService = activeEntries.filter(e => e.status === 'in_service');
   for (const entry of inService) {
     const service = servicesMap[entry.service_id];
-    const duration = (service && typeof service.avg_minutes === 'number' && service.avg_minutes > 0) ? service.avg_minutes : 20;
+    const duration =
+      service && typeof service.avg_minutes === 'number' && service.avg_minutes > 0
+        ? service.avg_minutes
+        : 20;
     const startIso = entry.called_at || entry.created_at;
     const startTime = new Date(startIso).getTime();
     const refTime = currentTime ?? Date.now();
-    const isHistoricalMock = currentTime === undefined && Math.abs(refTime - startTime) > 12 * 60 * 60 * 1000;
-    const elapsedMinutes = isHistoricalMock ? 0 : Math.max(0, Math.floor((refTime - startTime) / 60000));
+    const isHistoricalMock =
+      currentTime === undefined && Math.abs(refTime - startTime) > 12 * 60 * 60 * 1000;
+    const elapsedMinutes = isHistoricalMock
+      ? 0
+      : Math.max(0, Math.floor((refTime - startTime) / 60000));
     const remaining = Math.max(1, duration - elapsedMinutes);
 
     channels.sort((a, b) => a - b);
@@ -235,7 +256,10 @@ export function calculateShopCurrentWait(
 
   for (const entry of waiting) {
     const service = servicesMap[entry.service_id];
-    const duration = (service && typeof service.avg_minutes === 'number' && service.avg_minutes > 0) ? service.avg_minutes : 20;
+    const duration =
+      service && typeof service.avg_minutes === 'number' && service.avg_minutes > 0
+        ? service.avg_minutes
+        : 20;
     channels.sort((a, b) => a - b);
     channels[0] += duration;
   }

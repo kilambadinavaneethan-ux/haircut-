@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { getSupabaseClient, Service } from '@quickcut/shared';
+import { Service } from '@quickcut/shared';
 import { THEME } from '../theme';
+import { saveShopService } from '../services/ownerWebShopService';
 import { IconClose, IconAlertCircle } from './Icons';
 
 interface ServiceModalProps {
@@ -24,8 +25,6 @@ export function ServiceModal({
   const [isActive, setIsActive] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  const supabase = getSupabaseClient();
 
   useEffect(() => {
     if (visible) {
@@ -70,32 +69,14 @@ export function ServiceModal({
 
     setSubmitting(true);
     try {
-      if (serviceToEdit) {
-        // Edit existing service
-        const { error } = await (supabase.from('services') as any)
-          .update({
-            name: cleanName,
-            price: numPrice,
-            avg_minutes: numDuration,
-            is_active: isActive
-          })
-          .eq('id', serviceToEdit.id);
-
-        if (error) throw error;
-      } else {
-        // Add new service
-        const { error } = await (supabase.from('services') as any)
-          .insert({
-            shop_id: shopId,
-            name: cleanName,
-            price: numPrice,
-            avg_minutes: numDuration,
-            is_active: isActive
-          });
-
-        if (error) throw error;
-      }
-
+      await saveShopService({
+        shopId,
+        serviceId: serviceToEdit?.id,
+        name: cleanName,
+        price: numPrice,
+        avgMinutes: numDuration,
+        isActive
+      });
       onSaved();
       onClose();
     } catch (err: unknown) {
@@ -109,7 +90,6 @@ export function ServiceModal({
   return (
     <div className="modal-overlay">
       <div className="modal-content" style={{ maxWidth: 500 }}>
-        {/* Modal Header */}
         <div
           style={{
             display: 'flex',
@@ -154,7 +134,6 @@ export function ServiceModal({
           </button>
         </div>
 
-        {/* Inline Error Alert */}
         {errorMsg && (
           <div
             style={{
@@ -170,13 +149,16 @@ export function ServiceModal({
               gap: 8
             }}
           >
-            <IconAlertCircle size={16} color={THEME.colors.status.error} style={{ flexShrink: 0 }} />
+            <IconAlertCircle
+              size={16}
+              color={THEME.colors.status.error}
+              style={{ flexShrink: 0 }}
+            />
             <span>{errorMsg}</span>
           </div>
         )}
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {/* Service Name */}
           <div>
             <label
               style={{
@@ -193,15 +175,13 @@ export function ServiceModal({
               type="text"
               placeholder="e.g. Classic Fade & Beard Sculpting"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={e => setName(e.target.value)}
               style={{ width: '100%', boxSizing: 'border-box' }}
               required
             />
           </div>
 
-          {/* Price & Duration Grid */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-            {/* Price with ₹ prefix */}
             <div>
               <label
                 style={{
@@ -221,12 +201,12 @@ export function ServiceModal({
                   borderRadius: THEME.radii.md,
                   border: `1px solid ${THEME.colors.border}`,
                   overflow: 'hidden',
-                  backgroundColor: '#FFFFFF'
+                  backgroundColor: THEME.colors.card
                 }}
               >
                 <span
                   style={{
-                    backgroundColor: '#F7F6F3',
+                    backgroundColor: THEME.colors.bgSubtle,
                     borderRight: `1px solid ${THEME.colors.border}`,
                     color: THEME.colors.textSecondary,
                     padding: '0 12px',
@@ -243,7 +223,7 @@ export function ServiceModal({
                   min="0"
                   step="10"
                   value={price}
-                  onChange={(e) => setPrice(e.target.value)}
+                  onChange={e => setPrice(e.target.value)}
                   style={{
                     flex: 1,
                     border: 'none',
@@ -256,7 +236,6 @@ export function ServiceModal({
               </div>
             </div>
 
-            {/* Duration with minutes suffix */}
             <div>
               <label
                 style={{
@@ -276,7 +255,7 @@ export function ServiceModal({
                   borderRadius: THEME.radii.md,
                   border: `1px solid ${THEME.colors.border}`,
                   overflow: 'hidden',
-                  backgroundColor: '#FFFFFF'
+                  backgroundColor: THEME.colors.card
                 }}
               >
                 <input
@@ -284,7 +263,7 @@ export function ServiceModal({
                   min="5"
                   step="5"
                   value={avgMinutes}
-                  onChange={(e) => setAvgMinutes(e.target.value)}
+                  onChange={e => setAvgMinutes(e.target.value)}
                   style={{
                     flex: 1,
                     border: 'none',
@@ -296,7 +275,7 @@ export function ServiceModal({
                 />
                 <span
                   style={{
-                    backgroundColor: '#F7F6F3',
+                    backgroundColor: THEME.colors.bgSubtle,
                     borderLeft: `1px solid ${THEME.colors.border}`,
                     color: THEME.colors.textSecondary,
                     padding: '0 12px',
@@ -312,11 +291,10 @@ export function ServiceModal({
             </div>
           </div>
 
-          {/* Active status checkbox */}
           <div
             style={{
               padding: '12px 14px',
-              backgroundColor: '#FAF9F6',
+              backgroundColor: THEME.colors.bg,
               borderRadius: THEME.radii.md,
               border: `1px solid ${THEME.colors.border}`,
               display: 'flex',
@@ -327,7 +305,14 @@ export function ServiceModal({
             onClick={() => setIsActive(!isActive)}
           >
             <div>
-              <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: THEME.colors.textPrimary }}>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: THEME.colors.textPrimary
+                }}
+              >
                 Active in Booking Menu
               </p>
               <p style={{ margin: '2px 0 0 0', fontSize: 12, color: THEME.colors.textSecondary }}>
@@ -337,18 +322,17 @@ export function ServiceModal({
             <input
               type="checkbox"
               checked={isActive}
-              onChange={(e) => setIsActive(e.target.checked)}
+              onChange={e => setIsActive(e.target.checked)}
               style={{
                 width: 18,
                 height: 18,
                 cursor: 'pointer',
                 accentColor: THEME.colors.brandGold
               }}
-              onClick={(e) => e.stopPropagation()}
+              onClick={e => e.stopPropagation()}
             />
           </div>
 
-          {/* Buttons */}
           <div
             style={{
               display: 'flex',
@@ -363,7 +347,7 @@ export function ServiceModal({
               type="button"
               onClick={onClose}
               style={{
-                backgroundColor: '#FFFFFF',
+                backgroundColor: THEME.colors.card,
                 border: `1px solid ${THEME.colors.border}`,
                 color: THEME.colors.textSecondary,
                 padding: '9px 18px',
@@ -384,7 +368,7 @@ export function ServiceModal({
                 borderRadius: THEME.radii.md,
                 fontSize: 13,
                 fontWeight: 700,
-                boxShadow: '0 1px 3px rgba(200, 169, 110, 0.3)'
+                boxShadow: THEME.shadows.goldGlow
               }}
             >
               {submitting ? 'Saving...' : serviceToEdit ? 'Save Changes' : 'Create Service'}

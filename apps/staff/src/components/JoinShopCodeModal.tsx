@@ -1,23 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   formatShopJoinCode,
   normalizeShopJoinCode,
-  redeemShopJoinCode,
   type RedeemShopJoinCodeResult
 } from '@quickcut/shared';
-import { staffTheme } from '../theme';
+import { AppText, Button, Card, ErrorBanner, Input, ModalSheet, useTheme } from '@quickcut/ui';
+import { redeemStaffShopCode } from '../services/staffShopService';
 
 function mapRedeemError(result: RedeemShopJoinCodeResult): string {
   switch (result.error) {
@@ -48,10 +38,6 @@ export interface JoinShopCodeFormProps {
   resetTrigger?: boolean;
 }
 
-/**
- * Reusable XXXX-XXXX owner shop-code form shared between the inline
- * unassigned "Join your shop" screen and the Profile switch-shop modal.
- */
 export function JoinShopCodeForm({
   hasCurrentShop,
   currentShopName,
@@ -59,6 +45,7 @@ export function JoinShopCodeForm({
   onCancel,
   resetTrigger
 }: JoinShopCodeFormProps) {
+  const theme = useTheme();
   const [code, setCode] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -95,7 +82,7 @@ export function JoinShopCodeForm({
     setSubmitting(true);
     setErrorMsg(null);
     try {
-      const result = await redeemShopJoinCode(normalized);
+      const result = await redeemStaffShopCode(normalized);
       if (!result.success) {
         setErrorMsg(mapRedeemError(result));
         setConfirming(false);
@@ -111,94 +98,74 @@ export function JoinShopCodeForm({
   };
 
   return (
-    <View>
-      <Text style={styles.inputLabel}>8-CHARACTER OWNER CODE</Text>
-      <TextInput
-        style={[styles.codeInput, errorMsg ? styles.codeInputError : null]}
+    <View style={styles.formGap}>
+      <Input
+        label="8-Character Owner Code"
+        placeholder="XXXX-XXXX"
         value={code}
         onChangeText={handleCodeChange}
-        placeholder="XXXX-XXXX"
-        placeholderTextColor={staffTheme.textMuted}
         autoCapitalize="characters"
         autoCorrect={false}
         autoComplete="off"
-        keyboardType="default"
+        leftIcon="key-outline"
         returnKeyType="done"
         onSubmitEditing={handlePrimaryPress}
         editable={!submitting}
         selectTextOnFocus
+        errorText={errorMsg ?? undefined}
       />
 
-      {errorMsg ? (
-        <View style={styles.errorBox}>
-          <Ionicons
-            name="alert-circle-outline"
-            size={16}
-            color={staffTheme.danger}
-          />
-          <Text style={styles.errorText}>{errorMsg}</Text>
-        </View>
-      ) : null}
+      {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
 
       {confirming && hasCurrentShop ? (
-        <View style={styles.confirmBox}>
+        <Card
+          style={{
+            backgroundColor: theme.colors.status.warning.bg,
+            borderColor: theme.colors.status.warning.border
+          }}
+        >
           <View style={styles.confirmHeader}>
-            <Ionicons
-              name="warning-outline"
-              size={18}
-              color={staffTheme.warning}
-            />
-            <Text style={styles.confirmTitle}>Confirm shop change</Text>
+            <Ionicons name="warning-outline" size={18} color={theme.colors.status.warning.text} />
+            <AppText variant="body" color="warning" weight="700">
+              Confirm shop change
+            </AppText>
           </View>
-          <Text style={styles.confirmBody}>
-            Switching shops removes you from{' '}
-            {currentShopName || 'your current shop'} right away. Continue?
-          </Text>
-        </View>
+          <AppText variant="caption" color="warning" style={styles.confirmBody}>
+            Switching shops removes you from {currentShopName || 'your current shop'} right away.
+            Continue?
+          </AppText>
+        </Card>
       ) : null}
 
       <View style={styles.actionsRow}>
         {confirming ? (
-          <TouchableOpacity
-            style={styles.cancelBtn}
+          <Button
+            label="Back"
+            variant="outline"
+            disabled={submitting}
             onPress={() => setConfirming(false)}
-            disabled={submitting}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.cancelBtnText}>Back</Text>
-          </TouchableOpacity>
+            style={styles.actionBtn}
+          />
         ) : onCancel ? (
-          <TouchableOpacity
-            style={styles.cancelBtn}
-            onPress={onCancel}
+          <Button
+            label="Cancel"
+            variant="outline"
             disabled={submitting}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.cancelBtnText}>Cancel</Text>
-          </TouchableOpacity>
+            onPress={onCancel}
+            style={styles.actionBtn}
+          />
         ) : null}
 
-        <TouchableOpacity
-          style={[
-            styles.submitBtn,
-            (!isComplete || submitting) && styles.submitBtnDisabled
-          ]}
+        <Button
+          label={
+            confirming ? 'Yes, Switch Shop' : hasCurrentShop ? 'Verify & Continue' : 'Join Shop'
+          }
+          variant="primary"
+          loading={submitting}
+          disabled={!isComplete}
           onPress={handlePrimaryPress}
-          disabled={!isComplete || submitting}
-          activeOpacity={0.85}
-        >
-          {submitting ? (
-            <ActivityIndicator size="small" color={staffTheme.accentText} />
-          ) : (
-            <Text style={styles.submitBtnText}>
-              {confirming
-                ? 'Yes, Switch Shop'
-                : hasCurrentShop
-                ? 'Verify & Continue'
-                : 'Join Shop'}
-            </Text>
-          )}
-        </TouchableOpacity>
+          style={styles.actionBtn}
+        />
       </View>
     </View>
   );
@@ -220,218 +187,45 @@ export function JoinShopCodeModal({
   onSuccess
 }: JoinShopCodeModalProps) {
   return (
-    <Modal
+    <ModalSheet
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
+      onClose={onClose}
+      title={hasCurrentShop ? 'Change Shop With Code' : 'Enter Owner Shop Code'}
+      subtitle={
+        hasCurrentShop
+          ? 'Enter the 8-character one-time code from your new shop owner.'
+          : 'Enter the 8-character one-time code from your shop owner to join.'
+      }
     >
-      <KeyboardAvoidingView
-        style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <View style={styles.card}>
-          <View style={styles.headerRow}>
-            <View style={styles.headerIcon}>
-              <Ionicons
-                name="key-outline"
-                size={20}
-                color={staffTheme.accent}
-              />
-            </View>
-            <View style={styles.headerTextWrap}>
-              <Text style={styles.title}>
-                {hasCurrentShop
-                  ? 'Change Shop With Code'
-                  : 'Enter Owner Shop Code'}
-              </Text>
-              <Text style={styles.subtitle}>
-                {hasCurrentShop
-                  ? 'Enter the 8-character one-time code from your new shop owner.'
-                  : 'Enter the 8-character one-time code from your shop owner to join.'}
-              </Text>
-            </View>
-            <TouchableOpacity
-              style={styles.closeBtn}
-              onPress={onClose}
-              accessibilityLabel="Close modal"
-            >
-              <Ionicons
-                name="close"
-                size={20}
-                color={staffTheme.textSecondary}
-              />
-            </TouchableOpacity>
-          </View>
-
-          <JoinShopCodeForm
-            hasCurrentShop={hasCurrentShop}
-            currentShopName={currentShopName}
-            onSuccess={onSuccess}
-            onCancel={onClose}
-            resetTrigger={visible}
-          />
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+      <JoinShopCodeForm
+        hasCurrentShop={hasCurrentShop}
+        currentShopName={currentShopName}
+        onSuccess={onSuccess}
+        onCancel={onClose}
+        resetTrigger={visible}
+      />
+    </ModalSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.78)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20
-  },
-  card: {
-    width: '100%',
-    maxWidth: 420,
-    backgroundColor: staffTheme.surface,
-    borderRadius: staffTheme.radii.xl,
-    borderWidth: 1,
-    borderColor: staffTheme.borderStrong,
-    padding: 20
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    marginBottom: 18
-  },
-  headerIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: staffTheme.radii.md,
-    backgroundColor: staffTheme.accentSoft,
-    borderWidth: 1,
-    borderColor: staffTheme.accentBorder,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  headerTextWrap: {
-    flex: 1
-  },
-  title: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: staffTheme.textPrimary
-  },
-  subtitle: {
-    fontSize: 12,
-    color: staffTheme.textSecondary,
-    marginTop: 4,
-    lineHeight: 17
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: staffTheme.radii.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: staffTheme.surface2
-  },
-  inputLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: staffTheme.textMuted,
-    letterSpacing: 0.7,
-    marginBottom: 8
-  },
-  codeInput: {
-    backgroundColor: staffTheme.background,
-    borderWidth: 1,
-    borderColor: staffTheme.borderStrong,
-    borderRadius: staffTheme.radii.md,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: 3,
-    textAlign: 'center',
-    color: staffTheme.textPrimary,
-    fontVariant: ['tabular-nums']
-  },
-  codeInputError: {
-    borderColor: staffTheme.dangerBorder
-  },
-  errorBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    marginTop: 12,
-    padding: 10,
-    borderRadius: staffTheme.radii.md,
-    backgroundColor: staffTheme.dangerBg,
-    borderWidth: 1,
-    borderColor: staffTheme.dangerBorder
-  },
-  errorText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    color: staffTheme.danger,
-    lineHeight: 17
-  },
-  confirmBox: {
-    marginTop: 14,
-    padding: 12,
-    borderRadius: staffTheme.radii.md,
-    backgroundColor: staffTheme.warningBg,
-    borderWidth: 1,
-    borderColor: staffTheme.warningBorder
+  formGap: {
+    gap: 12
   },
   confirmHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     marginBottom: 4
   },
-  confirmTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: staffTheme.warning
-  },
   confirmBody: {
-    fontSize: 12,
-    color: staffTheme.textSecondary,
     lineHeight: 18
   },
   actionsRow: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 18
+    gap: 10
   },
-  cancelBtn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 13,
-    borderRadius: staffTheme.radii.md,
-    backgroundColor: staffTheme.surface2,
-    borderWidth: 1,
-    borderColor: staffTheme.border
-  },
-  cancelBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: staffTheme.textSecondary
-  },
-  submitBtn: {
-    flex: 1.4,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 13,
-    borderRadius: staffTheme.radii.md,
-    backgroundColor: staffTheme.accent
-  },
-  submitBtnDisabled: {
-    opacity: 0.45
-  },
-  submitBtnText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: staffTheme.accentText
+  actionBtn: {
+    flex: 1
   }
 });

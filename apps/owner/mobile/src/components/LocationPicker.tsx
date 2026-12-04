@@ -1,27 +1,18 @@
-import React, { useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Platform,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View
-} from 'react-native';
-import MapView, {
-  MapPressEvent,
-  Marker,
-  MarkerDragStartEndEvent,
-  PROVIDER_GOOGLE,
-  Region
-} from 'react-native-maps';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Linking, StyleSheet, View } from 'react-native';
+import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import * as Location from 'expo-location';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { ownerTheme } from '../theme';
+import {
+  buildFreeMapCommandScript,
+  buildFreeMapHtml,
+  type FreeMapPickerState,
+  type FreeMapRegion
+} from '@quickcut/shared';
+import { AppText, Button, Card, ErrorBanner, useTheme } from '@quickcut/ui';
+import type { LatLngPoint } from '../services/ownerAuthService';
 
-export interface LatLngPoint {
-  latitude: number;
-  longitude: number;
-}
+export type { LatLngPoint };
 
 const DEFAULT_FALLBACK_COORDS: LatLngPoint = {
   latitude: 12.9716,
@@ -45,42 +36,104 @@ export function LocationPicker({
   onSkip,
   mapHeight = 200
 }: LocationPickerProps) {
-  const mapRef = useRef<MapView | null>(null);
+  const theme = useTheme();
+  const webViewRef = useRef<WebView<unknown> | null>(null);
+  const webReadyRef = useRef(false);
+  const pendingScriptsRef = useRef<string[]>([]);
+  const lastPickedFromMapRef = useRef<LatLngPoint | null>(null);
+
   const [locating, setLocating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [statusSuccess, setStatusSuccess] = useState<string | null>(null);
 
+  const pickerState = useMemo<FreeMapPickerState>(
+    () => ({
+      pin: value,
+      attributionBottomOffset: value ? 8 : 42
+    }),
+    [value]
+  );
+
+  const latestPickerStateRef = useRef<FreeMapPickerState>(pickerState);
+  latestPickerStateRef.current = pickerState;
+
+  const [webHtml] = useState(() => {
+    const initialRegion: FreeMapRegion = {
+      latitude: value?.latitude ?? DEFAULT_FALLBACK_COORDS.latitude,
+      longitude: value?.longitude ?? DEFAULT_FALLBACK_COORDS.longitude,
+      latitudeDelta: value ? 0.005 : 0.06,
+      longitudeDelta: value ? 0.005 : 0.06
+    };
+
+    return buildFreeMapHtml({
+      mode: 'picker',
+      initialRegion,
+      initialPickerState: latestPickerStateRef.current,
+      theme: {
+        background: theme.colors.background,
+        surface: theme.colors.surface,
+        ink: theme.colors.ink,
+        onInk: theme.colors.onInk,
+        accent: theme.colors.accent,
+        borderStrong: theme.colors.borderStrong,
+        textMuted: theme.colors.textMuted,
+        overlay: theme.colors.overlay
+      }
+    });
+  });
+
+  const runOrQueueScript = useCallback((script: string) => {
+    if (webReadyRef.current && webViewRef.current) {
+      webViewRef.current.injectJavaScript(script);
+    } else {
+      pendingScriptsRef.current.push(script);
+    }
+  }, []);
+
   useEffect(() => {
     setStatusError(null);
     setStatusSuccess(null);
-    if (value && mapRef.current) {
-      mapRef.current.animateToRegion(
-        {
-          latitude: value.latitude,
-          longitude: value.longitude,
-          latitudeDelta: 0.005,
-          longitudeDelta: 0.005
-        },
-        300
-      );
+
+    if (webReadyRef.current && webViewRef.current) {
+      webViewRef.current.injectJavaScript(buildFreeMapCommandScript('syncPicker', pickerState));
     }
-  }, [value?.latitude, value?.longitude]);
 
-  const initialRegion: Region = {
-    latitude: value?.latitude ?? DEFAULT_FALLBACK_COORDS.latitude,
-    longitude: value?.longitude ?? DEFAULT_FALLBACK_COORDS.longitude,
-    latitudeDelta: value ? 0.005 : 0.06,
-    longitudeDelta: value ? 0.005 : 0.06
-  };
+    if (value) {
+      const lastPicked = lastPickedFromMapRef.current;
+      const isFromMapInteraction =
+        lastPicked !== null &&
+        Math.abs(lastPicked.latitude - value.latitude) < 1e-6 &&
+        Math.abs(lastPicked.longitude - value.longitude) < 1e-6;
+      lastPickedFromMapRef.current = null;
 
-  const applyCoordinate = (coords: LatLngPoint) => {
+      if (!isFromMapInteraction) {
+        runOrQueueScript(
+          buildFreeMapCommandScript('animateToRegion', {
+            region: {
+              latitude: value.latitude,
+              longitude: value.longitude,
+              latitudeDelta: 0.005,
+              longitudeDelta: 0.005
+            },
+            durationMs: 300
+          })
+        );
+      }
+    }
+  }, [value, pickerState, runOrQueueScript]);
+
+  const applyCoordinate = (coords: LatLngPoint, fromMap = false) => {
     setStatusError(null);
     setStatusSuccess(null);
-    onChange({
+    const rounded: LatLngPoint = {
       latitude: Number(coords.latitude.toFixed(6)),
       longitude: Number(coords.longitude.toFixed(6))
-    });
+    };
+    if (fromMap) {
+      lastPickedFromMapRef.current = rounded;
+    }
+    onChange(rounded);
   };
 
   const handleUseCurrentLocation = async () => {
@@ -105,13 +158,15 @@ export function LocationPicker({
         longitude: Number(pos.coords.longitude.toFixed(6))
       };
       onChange(nextPoint);
-      mapRef.current?.animateToRegion(
-        {
-          ...nextPoint,
-          latitudeDelta: 0.004,
-          longitudeDelta: 0.004
-        },
-        350
+      runOrQueueScript(
+        buildFreeMapCommandScript('animateToRegion', {
+          region: {
+            ...nextPoint,
+            latitudeDelta: 0.004,
+            longitudeDelta: 0.004
+          },
+          durationMs: 350
+        })
       );
     } catch {
       setStatusError(
@@ -120,14 +175,6 @@ export function LocationPicker({
     } finally {
       setLocating(false);
     }
-  };
-
-  const handleMapPress = (event: MapPressEvent) => {
-    applyCoordinate(event.nativeEvent.coordinate);
-  };
-
-  const handleMarkerDragEnd = (event: MarkerDragStartEndEvent) => {
-    applyCoordinate(event.nativeEvent.coordinate);
   };
 
   const handleSavePress = async () => {
@@ -147,126 +194,170 @@ export function LocationPicker({
     }
   };
 
+  const handleWebMessage = (event: WebViewMessageEvent) => {
+    try {
+      const msg = JSON.parse(event.nativeEvent.data) as {
+        type?: string;
+        latitude?: number;
+        longitude?: number;
+        url?: string;
+        message?: string;
+      };
+      if (msg.type === 'ready') {
+        webReadyRef.current = true;
+        webViewRef.current?.injectJavaScript(
+          buildFreeMapCommandScript('syncPicker', latestPickerStateRef.current)
+        );
+        if (pendingScriptsRef.current.length > 0) {
+          const queued = pendingScriptsRef.current.splice(0);
+          queued.forEach(script => {
+            webViewRef.current?.injectJavaScript(script);
+          });
+        }
+        return;
+      }
+      if (
+        msg.type === 'pickCoordinate' &&
+        typeof msg.latitude === 'number' &&
+        typeof msg.longitude === 'number'
+      ) {
+        applyCoordinate({ latitude: msg.latitude, longitude: msg.longitude }, true);
+        return;
+      }
+      if (msg.type === 'openUrl' && msg.url) {
+        Linking.openURL(msg.url).catch(() => undefined);
+        return;
+      }
+      if (msg.type === 'error' && msg.message) {
+        setStatusError(msg.message);
+      }
+    } catch {
+      // Ignore malformed WebView bridge payloads
+    }
+  };
+
   return (
     <View style={styles.container}>
-      <TouchableOpacity
-        style={styles.gpsBtn}
+      <Button
+        label={locating ? 'Getting current location...' : 'Use my current location'}
+        variant="accent"
+        icon="locate-outline"
+        loading={locating}
+        disabled={saving}
+        fullWidth
         onPress={handleUseCurrentLocation}
-        disabled={locating || saving}
-        activeOpacity={0.85}
-      >
-        {locating ? (
-          <ActivityIndicator size="small" color={ownerTheme.accentText} />
-        ) : (
-          <Ionicons
-            name="locate-outline"
-            size={18}
-            color={ownerTheme.accentText}
-          />
-        )}
-        <Text style={styles.gpsBtnText}>
-          {locating ? 'Getting current location...' : 'Use my current location'}
-        </Text>
-      </TouchableOpacity>
+      />
 
-      <Text style={styles.hintText}>
+      <AppText variant="caption" color="secondary">
         Stand inside your shop for the best accuracy. Tap the map or drag the pin to adjust.
-      </Text>
+      </AppText>
 
-      <View style={[styles.mapWrap, { height: mapHeight }]}>
-        <MapView
-          ref={mapRef}
-          style={StyleSheet.absoluteFill}
-          provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
-          initialRegion={initialRegion}
-          onPress={handleMapPress}
-        >
-          {value ? (
-            <Marker
-              coordinate={value}
-              draggable
-              onDragEnd={handleMarkerDragEnd}
-              title="Shop Location"
-              description="Drag or tap map to adjust"
-            />
-          ) : null}
-        </MapView>
+      <View
+        style={[
+          styles.mapWrap,
+          {
+            height: mapHeight,
+            borderColor: theme.colors.border,
+            borderRadius: theme.radius.lg,
+            backgroundColor: theme.colors.background
+          }
+        ]}
+      >
+        <WebView<unknown>
+          ref={webViewRef}
+          source={{ html: webHtml }}
+          style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.background }]}
+          originWhitelist={['*']}
+          javaScriptEnabled
+          domStorageEnabled
+          mixedContentMode="compatibility"
+          androidLayerType="hardware"
+          nestedScrollEnabled
+          scrollEnabled={false}
+          bounces={false}
+          overScrollMode="never"
+          showsHorizontalScrollIndicator={false}
+          showsVerticalScrollIndicator={false}
+          setSupportMultipleWindows={false}
+          onMessage={handleWebMessage}
+          onError={() => setStatusError('Map tiles failed to load. Check your connection.')}
+        />
 
         {!value ? (
-          <View pointerEvents="none" style={styles.unpinnedOverlay}>
-            <Text style={styles.unpinnedText}>
+          <View
+            pointerEvents="none"
+            style={[styles.unpinnedOverlay, { backgroundColor: theme.colors.overlay }]}
+          >
+            <AppText variant="caption" color="onInk" weight="600">
               Tap map or use GPS above to drop pin
-            </Text>
+            </AppText>
           </View>
         ) : null}
       </View>
 
       <View style={styles.coordsRow}>
-        <View style={styles.coordBox}>
-          <Text style={styles.coordLabel}>LATITUDE</Text>
-          <Text style={styles.coordValue} selectable>
+        <Card muted padding={theme.spacing.sm} style={styles.coordBox}>
+          <AppText variant="micro" color="muted" weight="700">
+            LATITUDE
+          </AppText>
+          <AppText variant="caption" weight="700" selectable>
             {value ? value.latitude.toFixed(6) : 'Not set'}
-          </Text>
-        </View>
-        <View style={styles.coordBox}>
-          <Text style={styles.coordLabel}>LONGITUDE</Text>
-          <Text style={styles.coordValue} selectable>
+          </AppText>
+        </Card>
+        <Card muted padding={theme.spacing.sm} style={styles.coordBox}>
+          <AppText variant="micro" color="muted" weight="700">
+            LONGITUDE
+          </AppText>
+          <AppText variant="caption" weight="700" selectable>
             {value ? value.longitude.toFixed(6) : 'Not set'}
-          </Text>
-        </View>
+          </AppText>
+        </Card>
       </View>
 
-      {statusError ? (
-        <View style={styles.errorBox}>
-          <Ionicons
-            name="alert-circle-outline"
-            size={15}
-            color={ownerTheme.danger}
-          />
-          <Text style={styles.errorText}>{statusError}</Text>
-        </View>
-      ) : null}
+      {statusError ? <ErrorBanner message={statusError} /> : null}
 
       {statusSuccess ? (
-        <View style={styles.successBox}>
-          <Ionicons
-            name="checkmark-circle-outline"
-            size={15}
-            color={ownerTheme.success}
-          />
-          <Text style={styles.successText}>{statusSuccess}</Text>
-        </View>
+        <Card
+          padding={theme.spacing.sm}
+          style={{
+            backgroundColor: theme.colors.status.success.bg,
+            borderColor: theme.colors.status.success.border
+          }}
+        >
+          <View style={styles.successRow}>
+            <Ionicons
+              name="checkmark-circle-outline"
+              size={16}
+              color={theme.colors.status.success.text}
+            />
+            <AppText variant="caption" color="success" weight="600">
+              {statusSuccess}
+            </AppText>
+          </View>
+        </Card>
       ) : null}
 
       {onSave ? (
-        <TouchableOpacity
-          style={[
-            styles.saveBtn,
-            (!value || saving) && styles.saveBtnDisabled
-          ]}
+        <Button
+          label="Save Location"
+          variant="primary"
+          loading={saving}
+          disabled={!value}
+          fullWidth
           onPress={handleSavePress}
-          disabled={!value || saving}
-          activeOpacity={0.85}
-        >
-          {saving ? (
-            <ActivityIndicator size="small" color={ownerTheme.accentText} />
-          ) : (
-            <Text style={styles.saveBtnText}>Save Location</Text>
-          )}
-        </TouchableOpacity>
+        />
       ) : null}
 
       {allowSkip ? (
-        <TouchableOpacity
-          style={styles.skipBtn}
+        <Button
+          label="Skip location for now"
+          variant="ghost"
+          size="sm"
           onPress={() => {
             onChange(null);
             onSkip?.();
           }}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.skipBtnText}>Skip for now</Text>
-        </TouchableOpacity>
+        />
       ) : null}
     </View>
   );
@@ -276,130 +367,32 @@ const styles = StyleSheet.create({
   container: {
     gap: 10
   },
-  gpsBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: ownerTheme.radii.md,
-    backgroundColor: ownerTheme.accent
-  },
-  gpsBtnText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: ownerTheme.accentText
-  },
-  hintText: {
-    fontSize: 11,
-    color: ownerTheme.textSecondary,
-    lineHeight: 16
-  },
   mapWrap: {
-    borderRadius: ownerTheme.radii.md,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: ownerTheme.borderStrong,
-    backgroundColor: ownerTheme.background,
     position: 'relative'
   },
   unpinnedOverlay: {
     position: 'absolute',
+    left: 12,
+    right: 12,
     bottom: 10,
-    left: 10,
-    right: 10,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     alignItems: 'center'
-  },
-  unpinnedText: {
-    backgroundColor: 'rgba(18, 17, 16, 0.85)',
-    color: ownerTheme.textPrimary,
-    fontSize: 11,
-    fontWeight: '700',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: ownerTheme.radii.pill
   },
   coordsRow: {
     flexDirection: 'row',
-    gap: 8
+    gap: 10
   },
   coordBox: {
     flex: 1,
-    backgroundColor: ownerTheme.background,
-    borderRadius: ownerTheme.radii.sm,
-    borderWidth: 1,
-    borderColor: ownerTheme.border,
-    paddingHorizontal: 10,
-    paddingVertical: 8
+    gap: 2
   },
-  coordLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: ownerTheme.textMuted,
-    letterSpacing: 0.5
-  },
-  coordValue: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: ownerTheme.textPrimary,
-    marginTop: 2,
-    fontVariant: ['tabular-nums']
-  },
-  errorBox: {
+  successRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    padding: 10,
-    borderRadius: ownerTheme.radii.sm,
-    backgroundColor: ownerTheme.dangerBg,
-    borderWidth: 1,
-    borderColor: ownerTheme.dangerBorder
-  },
-  errorText: {
-    flex: 1,
-    fontSize: 12,
-    color: ownerTheme.danger,
-    fontWeight: '600'
-  },
-  successBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 10,
-    borderRadius: ownerTheme.radii.sm,
-    backgroundColor: ownerTheme.successBg,
-    borderWidth: 1,
-    borderColor: ownerTheme.successBorder
-  },
-  successText: {
-    flex: 1,
-    fontSize: 12,
-    color: ownerTheme.success,
-    fontWeight: '700'
-  },
-  saveBtn: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: ownerTheme.radii.md,
-    backgroundColor: ownerTheme.accent
-  },
-  saveBtnDisabled: {
-    opacity: 0.45
-  },
-  saveBtnText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: ownerTheme.accentText
-  },
-  skipBtn: {
-    alignItems: 'center',
-    paddingVertical: 6
-  },
-  skipBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: ownerTheme.textSecondary
+    gap: 8
   }
 });

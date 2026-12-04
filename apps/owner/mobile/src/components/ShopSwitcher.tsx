@@ -1,15 +1,8 @@
 import React, { useState } from 'react';
-import {
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View
-} from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Shop } from '@quickcut/shared';
-import { ownerTheme } from '../theme';
+import { AppText, Button, Card, IconButton, ModalSheet, StatusPill, useTheme } from '@quickcut/ui';
 
 export interface ShopSwitcherProps {
   shops: Shop[];
@@ -20,29 +13,14 @@ export interface ShopSwitcherProps {
   onBack?: () => void;
 }
 
-function getStatusBadge(status: Shop['status']) {
+function getStatusPillProps(status: Shop['status']) {
   if (status === 'approved') {
-    return {
-      label: 'Approved',
-      textColor: ownerTheme.success,
-      bgColor: ownerTheme.successBg,
-      borderColor: ownerTheme.successBorder
-    };
+    return { label: 'Approved', tone: 'success' as const };
   }
   if (status === 'suspended') {
-    return {
-      label: 'Suspended',
-      textColor: ownerTheme.danger,
-      bgColor: ownerTheme.dangerBg,
-      borderColor: ownerTheme.dangerBorder
-    };
+    return { label: 'Suspended', tone: 'danger' as const };
   }
-  return {
-    label: 'Pending',
-    textColor: ownerTheme.warning,
-    bgColor: ownerTheme.warningBg,
-    borderColor: ownerTheme.warningBorder
-  };
+  return { label: 'Pending', tone: 'warning' as const };
 }
 
 export function ShopSwitcher({
@@ -53,400 +31,207 @@ export function ShopSwitcher({
   onPressSetLocation,
   onBack
 }: ShopSwitcherProps) {
+  const theme = useTheme();
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  const badge = getStatusBadge(activeShop.status);
-  const missingLocation =
-    activeShop.latitude == null || activeShop.longitude == null;
+  const badge = getStatusPillProps(activeShop.status);
+  const missingLocation = activeShop.latitude == null || activeShop.longitude == null;
 
   return (
-    <View style={styles.wrapper}>
-      {/* Slim Top Bar */}
+    <View
+      style={[
+        styles.wrapper,
+        {
+          backgroundColor: theme.colors.surface,
+          borderBottomColor: theme.colors.borderSubtle
+        }
+      ]}
+    >
+      {/* Top Bar */}
       <View style={styles.topBar}>
         {onBack ? (
-          <TouchableOpacity
-            style={styles.backBtn}
+          <IconButton
+            icon="arrow-back"
+            variant="subtle"
+            accessibilityLabel="Back to All Apps"
             onPress={onBack}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="arrow-back" size={16} color={ownerTheme.accent} />
-          </TouchableOpacity>
+          />
         ) : null}
 
         <TouchableOpacity
-          style={styles.shopTrigger}
           onPress={() => setSheetOpen(true)}
           activeOpacity={0.8}
-        >
-          <Ionicons
-            name="storefront-outline"
-            size={16}
-            color={ownerTheme.accent}
-          />
-          <Text style={styles.shopName} numberOfLines={1}>
-            {activeShop.name}
-          </Text>
-          <Ionicons
-            name="chevron-down"
-            size={15}
-            color={ownerTheme.textSecondary}
-          />
-        </TouchableOpacity>
-
-        <View
+          accessibilityRole="button"
+          accessibilityLabel={`Active shop: ${activeShop.name}`}
           style={[
-            styles.statusPill,
+            styles.shopTrigger,
             {
-              backgroundColor: badge.bgColor,
-              borderColor: badge.borderColor
+              backgroundColor: theme.colors.surfaceMuted,
+              borderColor: theme.colors.border,
+              borderRadius: theme.radius.md
             }
           ]}
         >
-          <View
-            style={[styles.statusDot, { backgroundColor: badge.textColor }]}
-          />
-          <Text style={[styles.statusText, { color: badge.textColor }]}>
-            {badge.label}
-          </Text>
-        </View>
+          <Ionicons name="storefront-outline" size={16} color={theme.colors.accent} />
+          <AppText variant="body" weight="700" numberOfLines={1} style={styles.shopName}>
+            {activeShop.name}
+          </AppText>
+          <Ionicons name="chevron-down" size={15} color={theme.colors.textSecondary} />
+        </TouchableOpacity>
+
+        <StatusPill label={badge.label} tone={badge.tone} />
       </View>
 
-      {/* Pending approval banner */}
       {activeShop.status === 'pending' ? (
-        <View style={styles.bannerAmber}>
-          <Ionicons name="time-outline" size={15} color={ownerTheme.warning} />
-          <Text style={styles.bannerAmberText}>
+        <View
+          style={[
+            styles.bannerBox,
+            {
+              backgroundColor: theme.colors.status.warning.bg,
+              borderColor: theme.colors.status.warning.border,
+              borderRadius: theme.radius.md
+            }
+          ]}
+        >
+          <Ionicons name="time-outline" size={15} color={theme.colors.status.warning.text} />
+          <AppText variant="caption" color="warning" style={styles.bannerText}>
             Waiting for admin approval. Customers can&apos;t see your shop yet.
-          </Text>
+          </AppText>
         </View>
       ) : null}
 
-      {/* Location not set banner */}
       {missingLocation ? (
-        <View style={styles.bannerAmber}>
-          <Ionicons
-            name="location-outline"
-            size={15}
-            color={ownerTheme.warning}
-          />
-          <Text style={styles.bannerAmberText}>
+        <View
+          style={[
+            styles.bannerBox,
+            {
+              backgroundColor: theme.colors.status.warning.bg,
+              borderColor: theme.colors.status.warning.border,
+              borderRadius: theme.radius.md
+            }
+          ]}
+        >
+          <Ionicons name="location-outline" size={15} color={theme.colors.status.warning.text} />
+          <AppText variant="caption" color="warning" style={styles.bannerText}>
             Shop location not set. Customers can&apos;t find you on the map.
-          </Text>
-          <TouchableOpacity
-            style={styles.setLocationBtn}
-            onPress={onPressSetLocation}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.setLocationBtnText}>Set location</Text>
-          </TouchableOpacity>
+          </AppText>
+          <Button label="Set location" variant="accent" size="sm" onPress={onPressSetLocation} />
         </View>
       ) : null}
 
-      {/* Bottom Sheet Listing Shops */}
-      <Modal
+      <ModalSheet
         visible={sheetOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setSheetOpen(false)}
-      >
-        <View style={styles.sheetBackdrop}>
-          <TouchableOpacity
-            style={styles.backdropTouch}
-            activeOpacity={1}
-            onPress={() => setSheetOpen(false)}
+        onClose={() => setSheetOpen(false)}
+        title={`My Shops (${shops.length})`}
+        subtitle="Select active barbershop across the app"
+        footer={
+          <Button
+            label="Register Another Shop"
+            variant="primary"
+            icon="add"
+            fullWidth
+            onPress={() => {
+              setSheetOpen(false);
+              onOpenAddShop();
+            }}
           />
-          <View style={styles.sheetContainer}>
-            <View style={styles.sheetHandle} />
-            <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>My Shops ({shops.length})</Text>
-              <TouchableOpacity
-                style={styles.closeBtn}
-                onPress={() => setSheetOpen(false)}
+        }
+      >
+        <View style={styles.sheetList}>
+          {shops.map(shop => {
+            const isSelected = shop.id === activeShop.id;
+            const sBadge = getStatusPillProps(shop.status);
+            return (
+              <Card
+                key={shop.id}
+                highlighted={isSelected}
+                onPress={() => {
+                  setSheetOpen(false);
+                  onSelectShop(shop.id);
+                }}
+                style={[
+                  styles.sheetShopCard,
+                  isSelected && { borderColor: theme.colors.accent, borderWidth: 1.5 }
+                ]}
               >
-                <Ionicons
-                  name="close"
-                  size={18}
-                  color={ownerTheme.textSecondary}
-                />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView
-              style={styles.sheetScroll}
-              showsVerticalScrollIndicator={false}
-            >
-              {shops.map((shop) => {
-                const isSelected = shop.id === activeShop.id;
-                const sBadge = getStatusBadge(shop.status);
-                return (
-                  <TouchableOpacity
-                    key={shop.id}
-                    style={[
-                      styles.shopRow,
-                      isSelected && styles.shopRowSelected
-                    ]}
-                    onPress={() => {
-                      onSelectShop(shop.id);
-                      setSheetOpen(false);
-                    }}
-                    activeOpacity={0.85}
-                  >
-                    <View style={styles.shopRowInfo}>
-                      <View style={styles.shopRowTitleLine}>
-                        <Text style={styles.shopRowName} numberOfLines={1}>
-                          {shop.name}
-                        </Text>
-                        {isSelected ? (
-                          <Ionicons
-                            name="checkmark-circle"
-                            size={16}
-                            color={ownerTheme.accent}
-                          />
-                        ) : null}
-                      </View>
-                      <Text style={styles.shopRowAddress} numberOfLines={1}>
-                        {shop.address}
-                      </Text>
+                <View style={styles.sheetShopRow}>
+                  <View style={styles.sheetShopInfo}>
+                    <View style={styles.sheetTitleRow}>
+                      <AppText variant="subheading" weight="700" numberOfLines={1}>
+                        {shop.name}
+                      </AppText>
+                      {isSelected ? <StatusPill label="Active" tone="accent" /> : null}
                     </View>
-
-                    <View
-                      style={[
-                        styles.rowBadge,
-                        {
-                          backgroundColor: sBadge.bgColor,
-                          borderColor: sBadge.borderColor
-                        }
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.rowBadgeText,
-                          { color: sBadge.textColor }
-                        ]}
-                      >
-                        {sBadge.label}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-
-            <TouchableOpacity
-              style={styles.addShopSheetBtn}
-              onPress={() => {
-                setSheetOpen(false);
-                onOpenAddShop();
-              }}
-              activeOpacity={0.85}
-            >
-              <Ionicons
-                name="add-circle-outline"
-                size={18}
-                color={ownerTheme.accentText}
-              />
-              <Text style={styles.addShopSheetBtnText}>+ Add shop</Text>
-            </TouchableOpacity>
-          </View>
+                    <AppText variant="caption" color="muted" numberOfLines={1}>
+                      {shop.address}
+                    </AppText>
+                  </View>
+                  <StatusPill label={sBadge.label} tone={sBadge.tone} />
+                </View>
+              </Card>
+            );
+          })}
         </View>
-      </Modal>
+      </ModalSheet>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrapper: {
-    backgroundColor: ownerTheme.background,
+    paddingHorizontal: 14,
+    paddingTop: 8,
+    paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: ownerTheme.borderSubtle
+    gap: 8
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    gap: 10
-  },
-  backBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: ownerTheme.radii.sm,
-    backgroundColor: ownerTheme.accentSoft,
-    borderWidth: 1,
-    borderColor: ownerTheme.accentBorder,
-    alignItems: 'center',
-    justifyContent: 'center'
+    gap: 8
   },
   shopTrigger: {
     flex: 1,
+    minHeight: 44,
+    borderWidth: 1,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
-    paddingVertical: 4,
-    minWidth: 0
+    gap: 8
   },
   shopName: {
-    flexShrink: 1,
-    fontSize: 16,
-    fontWeight: '800',
-    color: ownerTheme.textPrimary
+    flex: 1
   },
-  statusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: ownerTheme.radii.pill,
-    borderWidth: 1
-  },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3
-  },
-  statusText: {
-    fontSize: 11,
-    fontWeight: '700'
-  },
-  bannerAmber: {
+  bannerBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginHorizontal: 14,
-    marginBottom: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: ownerTheme.radii.md,
-    backgroundColor: ownerTheme.warningBg,
     borderWidth: 1,
-    borderColor: ownerTheme.warningBorder
-  },
-  bannerAmberText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    color: ownerTheme.warning,
-    lineHeight: 16
-  },
-  setLocationBtn: {
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: ownerTheme.radii.sm,
-    backgroundColor: ownerTheme.accent
+    paddingVertical: 8
   },
-  setLocationBtnText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: ownerTheme.accentText
-  },
-  sheetBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.72)',
-    justifyContent: 'flex-end'
-  },
-  backdropTouch: {
+  bannerText: {
     flex: 1
   },
-  sheetContainer: {
-    backgroundColor: ownerTheme.surface,
-    borderTopLeftRadius: ownerTheme.radii.xl,
-    borderTopRightRadius: ownerTheme.radii.xl,
-    borderTopWidth: 1,
-    borderColor: ownerTheme.borderStrong,
-    paddingHorizontal: 18,
-    paddingTop: 10,
-    paddingBottom: 28,
-    maxHeight: '72%'
+  sheetList: {
+    gap: 10
   },
-  sheetHandle: {
-    alignSelf: 'center',
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: ownerTheme.borderStrong,
-    marginBottom: 14
+  sheetShopCard: {
+    padding: 14
   },
-  sheetHeader: {
+  sheetShopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 14
+    gap: 10
   },
-  sheetTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: ownerTheme.textPrimary
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: ownerTheme.radii.sm,
-    backgroundColor: ownerTheme.surface2,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  sheetScroll: {
-    maxHeight: 320,
-    marginBottom: 14
-  },
-  shopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 13,
-    borderRadius: ownerTheme.radii.md,
-    backgroundColor: ownerTheme.background,
-    borderWidth: 1,
-    borderColor: ownerTheme.border,
-    marginBottom: 10
-  },
-  shopRowSelected: {
-    borderColor: ownerTheme.accent,
-    backgroundColor: ownerTheme.accentSoft
-  },
-  shopRowInfo: {
+  sheetShopInfo: {
     flex: 1,
-    minWidth: 0
+    gap: 2
   },
-  shopRowTitleLine: {
+  sheetTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6
-  },
-  shopRowName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: ownerTheme.textPrimary
-  },
-  shopRowAddress: {
-    fontSize: 12,
-    color: ownerTheme.textSecondary,
-    marginTop: 2
-  },
-  rowBadge: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: ownerTheme.radii.pill,
-    borderWidth: 1
-  },
-  rowBadgeText: {
-    fontSize: 10,
-    fontWeight: '800'
-  },
-  addShopSheetBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: ownerTheme.radii.md,
-    backgroundColor: ownerTheme.accent
-  },
-  addShopSheetBtnText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: ownerTheme.accentText
   }
 });

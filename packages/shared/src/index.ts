@@ -7,5 +7,6 @@ export * from './utils/commission';
 export * from './utils/qr';
 export * from './utils/referral';
 export * from './utils/shopJoinCodes';
+export * from './utils/freeMapHtml';
 export * from './supabase/client';
 export * from './theme';

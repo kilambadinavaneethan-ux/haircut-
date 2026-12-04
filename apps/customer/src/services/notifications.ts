@@ -1,11 +1,50 @@
 import { Platform, Alert } from 'react-native';
+import { COLORS } from '@quickcut/shared';
 
-let Notifications: any = null;
+interface NotificationPermissionResponse {
+  status?: string;
+  granted?: boolean;
+}
+
+interface NotificationsModule {
+  setNotificationHandler: (handler: {
+    handleNotification: () => Promise<{
+      shouldShowAlert: boolean;
+      shouldPlaySound: boolean;
+      shouldSetBadge: boolean;
+      shouldShowBanner: boolean;
+      shouldShowList: boolean;
+    }>;
+  }) => void;
+  getPermissionsAsync: () => Promise<NotificationPermissionResponse>;
+  requestPermissionsAsync: () => Promise<NotificationPermissionResponse>;
+  setNotificationChannelAsync: (
+    id: string,
+    channel: {
+      name: string;
+      importance: number;
+      vibrationPattern: number[];
+      lightColor: string;
+    }
+  ) => Promise<void>;
+  scheduleNotificationAsync: (request: {
+    content: {
+      title: string;
+      body: string;
+      sound: boolean;
+      data: { queueNumber: number; shopName: string };
+    };
+    trigger: null;
+  }) => Promise<void>;
+  AndroidImportance: { MAX: number };
+}
+
+let Notifications: NotificationsModule | null = null;
 let isNotificationsSupported = false;
 
 try {
   // Dynamic require prevents crash in Expo Go on Android where ExpoTopicSubscriptionModule is absent
-  Notifications = require('expo-notifications');
+  Notifications = require('expo-notifications') as NotificationsModule;
   if (Notifications && typeof Notifications.setNotificationHandler === 'function') {
     Notifications.setNotificationHandler({
       handleNotification: async () => ({
@@ -18,10 +57,12 @@ try {
     });
     isNotificationsSupported = true;
   }
-} catch (error) {
+} catch {
   // Expo Go (SDK 53+) does not bundle native push/topic subscription modules.
   // Gracefully fallback to in-app alerts.
-  console.log('[QuickCut] Native push notifications not bundled in Expo Go. In-app alerts will be used.');
+  console.log(
+    '[QuickCut] Native push notifications not bundled in Expo Go. In-app alerts will be used.'
+  );
 }
 
 /**
@@ -46,7 +87,7 @@ export async function requestNotificationPermissions(): Promise<boolean> {
         name: 'QuickCut Queue Alerts',
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#F59E0B'
+        lightColor: COLORS.brand.gold
       });
     }
 

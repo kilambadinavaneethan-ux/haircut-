@@ -1,4 +1,9 @@
 {
   "extends": "./tsconfig.base.json",
-  "compilerOptions": {}
+  "compilerOptions": {
+    "paths": {
+      "@quickcut/shared": ["./packages/shared/src"],
+      "@quickcut/ui": ["./packages/ui/src"]
+    }
+  }
 }

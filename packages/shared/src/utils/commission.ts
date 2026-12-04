@@ -119,10 +119,7 @@ export function calculateCommission(
     };
   }
 
-  const rawCommission =
-    commissionType === 'percent'
-      ? (safePrice * safeVal) / 100
-      : safeVal;
+  const rawCommission = commissionType === 'percent' ? (safePrice * safeVal) / 100 : safeVal;
 
   const commissionAmount = roundCurrency(rawCommission);
   const shopKeepsAmount = roundCurrency(Math.max(0, safePrice - commissionAmount));
@@ -179,23 +176,19 @@ function normalizeSettingsPayload(raw: unknown): PlatformSettings {
     commission_value: Number.isFinite(value) ? value : 0,
     reason: typeof row.reason === 'string' ? row.reason : null,
     updated_by: typeof row.updated_by === 'string' ? row.updated_by : null,
-    updated_by_name:
-      typeof row.updated_by_name === 'string' ? row.updated_by_name : null,
-    updated_at:
-      typeof row.updated_at === 'string'
-        ? row.updated_at
-        : new Date().toISOString()
+    updated_by_name: typeof row.updated_by_name === 'string' ? row.updated_by_name : null,
+    updated_at: typeof row.updated_at === 'string' ? row.updated_at : new Date().toISOString()
   };
 }
 
 export async function getPlatformSettings(): Promise<PlatformSettings> {
   const supabase = getSupabaseClient();
   try {
-    const { data, error } = await (supabase.rpc as unknown as (
-      fn: string
-    ) => Promise<{ data: unknown; error: { message?: string } | null }>)(
-      'get_platform_settings'
-    );
+    const { data, error } = await (
+      supabase.rpc as unknown as (
+        fn: string
+      ) => Promise<{ data: unknown; error: { message?: string } | null }>
+    )('get_platform_settings');
 
     if (!error && data) {
       return normalizeSettingsPayload(data);
@@ -249,17 +242,16 @@ export async function updatePlatformSettings(
   }
 
   try {
-    const { data, error } = await (supabase.rpc as unknown as (
-      fn: string,
-      args: Record<string, unknown>
-    ) => Promise<{ data: unknown; error: { message?: string } | null }>)(
-      'update_platform_settings',
-      {
-        p_commission_type: commissionType,
-        p_commission_value: roundCurrency(commissionValue),
-        p_reason: trimmedReason
-      }
-    );
+    const { data, error } = await (
+      supabase.rpc as unknown as (
+        fn: string,
+        args: Record<string, unknown>
+      ) => Promise<{ data: unknown; error: { message?: string } | null }>
+    )('update_platform_settings', {
+      p_commission_type: commissionType,
+      p_commission_value: roundCurrency(commissionValue),
+      p_reason: trimmedReason
+    });
 
     if (error) {
       return {
@@ -289,8 +281,7 @@ export async function updatePlatformSettings(
     return {
       success: false,
       error: 'NETWORK_ERROR',
-      message:
-        err instanceof Error ? err.message : 'Network error updating commission settings.'
+      message: err instanceof Error ? err.message : 'Network error updating commission settings.'
     };
   }
 }
@@ -300,20 +291,18 @@ export async function getCommissionSummary(
   shopId?: string
 ): Promise<CommissionSummaryResult> {
   const supabase = getSupabaseClient();
-  const fallbackMonth =
-    month || new Date().toISOString().slice(0, 7);
+  const fallbackMonth = month || new Date().toISOString().slice(0, 7);
 
   try {
-    const { data, error } = await (supabase.rpc as unknown as (
-      fn: string,
-      args: Record<string, unknown>
-    ) => Promise<{ data: unknown; error: { message?: string } | null }>)(
-      'get_commission_summary',
-      {
-        p_month: month ?? null,
-        p_shop_id: shopId ?? null
-      }
-    );
+    const { data, error } = await (
+      supabase.rpc as unknown as (
+        fn: string,
+        args: Record<string, unknown>
+      ) => Promise<{ data: unknown; error: { message?: string } | null }>
+    )('get_commission_summary', {
+      p_month: month ?? null,
+      p_shop_id: shopId ?? null
+    });
 
     if (error) {
       return {
@@ -337,9 +326,7 @@ export async function getCommissionSummary(
         success: false,
         error: typeof raw.error === 'string' ? raw.error : 'SUMMARY_FAILED',
         message:
-          typeof raw.message === 'string'
-            ? raw.message
-            : 'Could not load commission summary.',
+          typeof raw.message === 'string' ? raw.message : 'Could not load commission summary.',
         month: fallbackMonth,
         total_commission: 0,
         completed_billable_count: 0,
@@ -366,8 +353,7 @@ export async function getCommissionSummary(
     return {
       success: false,
       error: 'NETWORK_ERROR',
-      message:
-        err instanceof Error ? err.message : 'Could not load commission summary.',
+      message: err instanceof Error ? err.message : 'Could not load commission summary.',
       month: fallbackMonth,
       total_commission: 0,
       completed_billable_count: 0,
@@ -380,18 +366,15 @@ export async function getCommissionSummary(
   }
 }
 
-export async function generateFeeStatements(
-  month: string
-): Promise<GenerateFeeStatementsResult> {
+export async function generateFeeStatements(month: string): Promise<GenerateFeeStatementsResult> {
   const supabase = getSupabaseClient();
   try {
-    const { data, error } = await (supabase.rpc as unknown as (
-      fn: string,
-      args: Record<string, unknown>
-    ) => Promise<{ data: unknown; error: { message?: string } | null }>)(
-      'generate_fee_statements',
-      { p_month: month }
-    );
+    const { data, error } = await (
+      supabase.rpc as unknown as (
+        fn: string,
+        args: Record<string, unknown>
+      ) => Promise<{ data: unknown; error: { message?: string } | null }>
+    )('generate_fee_statements', { p_month: month });
 
     if (error) {
       return {
@@ -401,41 +384,39 @@ export async function generateFeeStatements(
       };
     }
 
-    return (data as GenerateFeeStatementsResult) || {
-      success: false,
-      error: 'EMPTY_RESPONSE',
-      message: 'No response from server.'
-    };
+    return (
+      (data as GenerateFeeStatementsResult) || {
+        success: false,
+        error: 'EMPTY_RESPONSE',
+        message: 'No response from server.'
+      }
+    );
   } catch (err: unknown) {
     return {
       success: false,
       error: 'NETWORK_ERROR',
-      message:
-        err instanceof Error ? err.message : 'Could not generate monthly statements.'
+      message: err instanceof Error ? err.message : 'Could not generate monthly statements.'
     };
   }
 }
 
-export async function adjustFeeRecord(
-  input: AdjustFeeRecordInput
-): Promise<AdjustFeeRecordResult> {
+export async function adjustFeeRecord(input: AdjustFeeRecordInput): Promise<AdjustFeeRecordResult> {
   const supabase = getSupabaseClient();
   try {
-    const { data, error } = await (supabase.rpc as unknown as (
-      fn: string,
-      args: Record<string, unknown>
-    ) => Promise<{ data: unknown; error: { message?: string } | null }>)(
-      'adjust_fee_record',
-      {
-        p_fee_record_id: input.feeRecordId,
-        p_new_status: input.newStatus,
-        p_adjusted_amount:
-          input.adjustedAmount !== undefined && input.adjustedAmount !== null
-            ? roundCurrency(input.adjustedAmount)
-            : null,
-        p_admin_note: input.adminNote?.trim() || null
-      }
-    );
+    const { data, error } = await (
+      supabase.rpc as unknown as (
+        fn: string,
+        args: Record<string, unknown>
+      ) => Promise<{ data: unknown; error: { message?: string } | null }>
+    )('adjust_fee_record', {
+      p_fee_record_id: input.feeRecordId,
+      p_new_status: input.newStatus,
+      p_adjusted_amount:
+        input.adjustedAmount !== undefined && input.adjustedAmount !== null
+          ? roundCurrency(input.adjustedAmount)
+          : null,
+      p_admin_note: input.adminNote?.trim() || null
+    });
 
     if (error) {
       return {
@@ -445,17 +426,18 @@ export async function adjustFeeRecord(
       };
     }
 
-    return (data as AdjustFeeRecordResult) || {
-      success: false,
-      error: 'EMPTY_RESPONSE',
-      message: 'No response from server.'
-    };
+    return (
+      (data as AdjustFeeRecordResult) || {
+        success: false,
+        error: 'EMPTY_RESPONSE',
+        message: 'No response from server.'
+      }
+    );
   } catch (err: unknown) {
     return {
       success: false,
       error: 'NETWORK_ERROR',
-      message:
-        err instanceof Error ? err.message : 'Could not adjust fee statement.'
+      message: err instanceof Error ? err.message : 'Could not adjust fee statement.'
     };
   }
 }
@@ -466,16 +448,15 @@ export async function adminSetUserRole(
 ): Promise<AdminSetUserRoleResult> {
   const supabase = getSupabaseClient();
   try {
-    const { data, error } = await (supabase.rpc as unknown as (
-      fn: string,
-      args: Record<string, unknown>
-    ) => Promise<{ data: unknown; error: { message?: string } | null }>)(
-      'admin_set_user_role',
-      {
-        p_user_id: userId,
-        p_new_role: newRole
-      }
-    );
+    const { data, error } = await (
+      supabase.rpc as unknown as (
+        fn: string,
+        args: Record<string, unknown>
+      ) => Promise<{ data: unknown; error: { message?: string } | null }>
+    )('admin_set_user_role', {
+      p_user_id: userId,
+      p_new_role: newRole
+    });
 
     if (error) {
       return {
@@ -485,17 +466,18 @@ export async function adminSetUserRole(
       };
     }
 
-    return (data as AdminSetUserRoleResult) || {
-      success: false,
-      error: 'EMPTY_RESPONSE',
-      message: 'No response from server.'
-    };
+    return (
+      (data as AdminSetUserRoleResult) || {
+        success: false,
+        error: 'EMPTY_RESPONSE',
+        message: 'No response from server.'
+      }
+    );
   } catch (err: unknown) {
     return {
       success: false,
       error: 'NETWORK_ERROR',
-      message:
-        err instanceof Error ? err.message : 'Could not update user role.'
+      message: err instanceof Error ? err.message : 'Could not update user role.'
     };
   }
 }

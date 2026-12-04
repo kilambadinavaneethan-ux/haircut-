@@ -1,0 +1,355 @@
+import React from 'react';
+import { THEME } from '../theme';
+import { useOwnerWebDashboard } from '../hooks/useOwnerWebDashboard';
+import { OwnerAuthScreen } from '../screens/Auth/OwnerAuthScreen';
+import { SidebarNav, SidebarNavItem } from '../screens/Dashboard/SidebarNav';
+import { TopHeaderBar } from '../screens/Dashboard/TopHeaderBar';
+import { OverviewTab } from '../screens/Dashboard/OverviewTab';
+import { QueueMonitorTab } from '../screens/Dashboard/QueueMonitorTab';
+import { ServicesCatalogTab } from '../screens/Dashboard/ServicesCatalogTab';
+import { ShopSettingsTab } from '../screens/Dashboard/ShopSettingsTab';
+import { DeleteServiceConfirmModal } from '../screens/Dashboard/DeleteServiceConfirmModal';
+import { SubmitShopModal } from '../components/Shop/SubmitShopModal';
+import { ServiceModal } from '../components/ServiceModal';
+import { StaffBarberManager } from '../components/Staff/StaffBarberManager';
+import {
+  IconAlertCircle,
+  IconCheckCircle,
+  IconClock,
+  IconClose,
+  IconDashboard,
+  IconQueue,
+  IconServices,
+  IconSettings,
+  IconStaff
+} from '../components/Icons';
+
+export function OwnerWebShell() {
+  const {
+    sessionUser,
+    authLoading,
+    activeTab,
+    setActiveTab,
+    mobileSidebarOpen,
+    setMobileSidebarOpen,
+    shops,
+    activeShopId,
+    setActiveShopId,
+    activeShop,
+    services,
+    barbers,
+    staff,
+    liveQueue,
+    filteredLiveQueue,
+    isQueuePaused,
+    setIsQueuePaused,
+    queueFilter,
+    setQueueFilter,
+    submitShopModalOpen,
+    setSubmitShopModalOpen,
+    serviceModalOpen,
+    setServiceModalOpen,
+    serviceToEdit,
+    setServiceToEdit,
+    serviceToDelete,
+    setServiceToDelete,
+    toastMessage,
+    statistics,
+    showToast,
+    clearToast,
+    loadOwnerShops,
+    loadShopDetails,
+    handleUpdateQueueStatus,
+    handleConfirmDeleteService,
+    handleSignOut
+  } = useOwnerWebDashboard();
+
+  if (authLoading) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: THEME.colors.bg,
+          fontFamily: THEME.fonts.sans
+        }}
+      >
+        <div
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: THEME.radii.lg,
+            backgroundColor: THEME.colors.brandGold,
+            color: THEME.colors.brandEspresso,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontWeight: 800,
+            fontSize: 18,
+            marginBottom: 16
+          }}
+        >
+          QC
+        </div>
+        <p style={{ color: THEME.colors.textSecondary, fontSize: 14, fontWeight: 500 }}>
+          Initializing QuickCut Owner Portal...
+        </p>
+      </div>
+    );
+  }
+
+  if (!sessionUser) {
+    return <OwnerAuthScreen onAuthSuccess={loadOwnerShops} />;
+  }
+
+  const navItems: SidebarNavItem[] = [
+    { id: 'overview', label: 'Dashboard', icon: IconDashboard },
+    { id: 'queue', label: 'Live Queue', icon: IconQueue, count: liveQueue.length },
+    { id: 'services', label: 'Services', icon: IconServices, count: services.length },
+    { id: 'staff', label: 'Staff & Barbers', icon: IconStaff, count: barbers.length },
+    { id: 'settings', label: 'Shop Settings', icon: IconSettings }
+  ];
+
+  return (
+    <div
+      style={{
+        minHeight: '100vh',
+        display: 'flex',
+        backgroundColor: THEME.colors.bg,
+        fontFamily: THEME.fonts.sans,
+        color: THEME.colors.textPrimary
+      }}
+    >
+      {toastMessage && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 20,
+            right: 20,
+            zIndex: 1200,
+            backgroundColor:
+              toastMessage.type === 'success'
+                ? THEME.colors.status.successBg
+                : THEME.colors.status.errorBg,
+            border: `1px solid ${
+              toastMessage.type === 'success'
+                ? THEME.colors.status.successBorder
+                : THEME.colors.status.errorBorder
+            }`,
+            color:
+              toastMessage.type === 'success'
+                ? THEME.colors.status.success
+                : THEME.colors.status.error,
+            padding: '12px 18px',
+            borderRadius: THEME.radii.md,
+            boxShadow: THEME.shadows.lg,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            fontSize: 13,
+            fontWeight: 600,
+            animation: 'fadeIn 0.2s ease-out'
+          }}
+        >
+          {toastMessage.type === 'success' ? (
+            <IconCheckCircle size={18} />
+          ) : (
+            <IconAlertCircle size={18} />
+          )}
+          <span>{toastMessage.text}</span>
+          <button
+            type="button"
+            onClick={clearToast}
+            style={{ background: 'none', color: 'inherit', padding: 2, display: 'flex' }}
+          >
+            <IconClose size={14} />
+          </button>
+        </div>
+      )}
+
+      {mobileSidebarOpen && (
+        <div
+          onClick={() => setMobileSidebarOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: THEME.colors.overlay,
+            zIndex: 80,
+            display: 'block'
+          }}
+        />
+      )}
+
+      <SidebarNav
+        navItems={navItems}
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        mobileOpen={mobileSidebarOpen}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
+        shops={shops}
+        activeShop={activeShop}
+        activeShopId={activeShopId}
+        onSelectShop={setActiveShopId}
+        onOpenNewShop={() => setSubmitShopModalOpen(true)}
+        userEmail={sessionUser.email}
+        onSignOut={handleSignOut}
+      />
+
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+        <TopHeaderBar
+          activeTab={activeTab}
+          shopName={activeShop?.name}
+          isQueuePaused={isQueuePaused}
+          onOpenMobileMenu={() => setMobileSidebarOpen(true)}
+          onBackToOverview={() => setActiveTab('overview')}
+          onAddService={() => {
+            setServiceToEdit(null);
+            setServiceModalOpen(true);
+          }}
+          onToggleQueuePaused={() => setIsQueuePaused(!isQueuePaused)}
+          onRefresh={() => loadShopDetails()}
+        />
+
+        <main
+          style={{
+            maxWidth: 1200,
+            width: '100%',
+            margin: '0 auto',
+            padding: '24px',
+            boxSizing: 'border-box'
+          }}
+        >
+          {activeShop?.status === 'pending' && (
+            <div
+              style={{
+                backgroundColor: THEME.colors.status.warningBg,
+                border: `1px solid ${THEME.colors.status.warningBorder}`,
+                borderRadius: THEME.radii.lg,
+                padding: '16px 20px',
+                marginBottom: 24,
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 12,
+                boxShadow: THEME.shadows.card
+              }}
+            >
+              <IconClock
+                size={20}
+                color={THEME.colors.status.warning}
+                style={{ flexShrink: 0, marginTop: 2 }}
+              />
+              <div>
+                <h4
+                  style={{
+                    margin: 0,
+                    fontSize: 14,
+                    fontWeight: 700,
+                    color: THEME.colors.status.warning
+                  }}
+                >
+                  Shop Pending Platform Approval
+                </h4>
+                <p
+                  style={{
+                    margin: '4px 0 0 0',
+                    fontSize: 13,
+                    color: THEME.colors.textSecondary,
+                    lineHeight: 1.4
+                  }}
+                >
+                  &quot;{activeShop.name}&quot; has been submitted and is currently being reviewed
+                  by platform admins. Customers will be able to discover and join your live queue
+                  once approved.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'overview' && (
+            <OverviewTab
+              activeShop={activeShop}
+              liveQueueCount={liveQueue.length}
+              statistics={statistics}
+              onViewLiveQueue={() => setActiveTab('queue')}
+            />
+          )}
+
+          {activeTab === 'queue' && (
+            <QueueMonitorTab
+              entries={filteredLiveQueue}
+              queueFilter={queueFilter}
+              isQueuePaused={isQueuePaused}
+              onSelectFilter={setQueueFilter}
+              onToggleQueuePaused={() => setIsQueuePaused(!isQueuePaused)}
+              onUpdateStatus={handleUpdateQueueStatus}
+            />
+          )}
+
+          {activeTab === 'services' && (
+            <ServicesCatalogTab
+              services={services}
+              onAddService={() => {
+                setServiceToEdit(null);
+                setServiceModalOpen(true);
+              }}
+              onEditService={svc => {
+                setServiceToEdit(svc);
+                setServiceModalOpen(true);
+              }}
+              onDeleteService={setServiceToDelete}
+            />
+          )}
+
+          {activeTab === 'staff' && activeShop && (
+            <StaffBarberManager
+              shopId={activeShop.id}
+              barbers={barbers}
+              staff={staff}
+              onReload={loadShopDetails}
+            />
+          )}
+
+          {activeTab === 'settings' && activeShop && (
+            <ShopSettingsTab
+              activeShop={activeShop}
+              onOpenSubmitShop={() => setSubmitShopModalOpen(true)}
+            />
+          )}
+        </main>
+      </div>
+
+      <DeleteServiceConfirmModal
+        service={serviceToDelete}
+        onCancel={() => setServiceToDelete(null)}
+        onConfirm={handleConfirmDeleteService}
+      />
+
+      <SubmitShopModal
+        visible={submitShopModalOpen}
+        ownerId={sessionUser.id}
+        onClose={() => setSubmitShopModalOpen(false)}
+        onShopSubmitted={newShop => {
+          loadOwnerShops();
+          setActiveShopId(newShop.id);
+          showToast(`Shop "${newShop.name}" submitted for approval.`);
+        }}
+      />
+
+      {activeShop && (
+        <ServiceModal
+          visible={serviceModalOpen}
+          shopId={activeShop.id}
+          serviceToEdit={serviceToEdit}
+          onClose={() => setServiceModalOpen(false)}
+          onSaved={() => {
+            loadShopDetails();
+            showToast('Service catalog updated.');
+          }}
+        />
+      )}
+    </div>
+  );
+}

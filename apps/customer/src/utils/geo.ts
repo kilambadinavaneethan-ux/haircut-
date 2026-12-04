@@ -146,3 +146,11 @@ export function openShopDirections(
     () => undefined
   );
 }
+
+/**
+ * Map view uses OpenFreeMap / MapLibre inside react-native-webview on iOS and Android,
+ * requiring no native Google Maps API key in Expo Go or standalone builds.
+ */
+export function isMapViewSupported(): boolean {
+  return Platform.OS !== 'web';
+}

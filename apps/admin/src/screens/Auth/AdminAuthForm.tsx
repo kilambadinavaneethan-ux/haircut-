@@ -1,0 +1,191 @@
+import React from 'react';
+
+interface AdminAuthFormProps {
+  isSignUp: boolean;
+  fullName: string;
+  onChangeFullName: (value: string) => void;
+  phone: string;
+  onChangePhone: (value: string) => void;
+  email: string;
+  onChangeEmail: (value: string) => void;
+  password: string;
+  onChangePassword: (value: string) => void;
+  twoFactorCode: string;
+  onChangeTwoFactorCode: (value: string) => void;
+  securityKey: string;
+  onChangeSecurityKey: (value: string) => void;
+  loading: boolean;
+  onSubmit: (e: React.FormEvent) => void;
+}
+
+const darkFieldStyle: React.CSSProperties = {
+  width: '100%',
+  background: 'var(--bg-sidebar)',
+  border: '1px solid var(--border-dark)',
+  color: 'var(--text-inverse)'
+};
+
+const labelStyle: React.CSSProperties = {
+  display: 'block',
+  fontSize: 11,
+  fontWeight: 700,
+  textTransform: 'uppercase',
+  letterSpacing: '0.06em',
+  color: 'var(--text-sidebar)',
+  marginBottom: 6
+};
+
+export function AdminAuthForm({
+  isSignUp,
+  fullName,
+  onChangeFullName,
+  phone,
+  onChangePhone,
+  email,
+  onChangeEmail,
+  password,
+  onChangePassword,
+  twoFactorCode,
+  onChangeTwoFactorCode,
+  securityKey,
+  onChangeSecurityKey,
+  loading,
+  onSubmit
+}: AdminAuthFormProps) {
+  return (
+    <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {isSignUp && (
+        <>
+          <div>
+            <label style={labelStyle}>Full Legal Name</label>
+            <input
+              type="text"
+              required
+              placeholder="e.g. Elena Rostova"
+              value={fullName}
+              onChange={e => onChangeFullName(e.target.value)}
+              disabled={loading}
+              style={darkFieldStyle}
+            />
+          </div>
+
+          <div>
+            <label style={labelStyle}>Contact Phone</label>
+            <input
+              type="tel"
+              placeholder="+91 98000 12345"
+              value={phone}
+              onChange={e => onChangePhone(e.target.value)}
+              disabled={loading}
+              style={darkFieldStyle}
+            />
+          </div>
+        </>
+      )}
+
+      <div>
+        <label style={labelStyle}>Admin Email</label>
+        <input
+          type="email"
+          required
+          placeholder="admin@quickcut.com"
+          value={email}
+          onChange={e => onChangeEmail(e.target.value)}
+          disabled={loading}
+          style={darkFieldStyle}
+        />
+      </div>
+
+      <div>
+        <label style={labelStyle}>Password</label>
+        <input
+          type="password"
+          required
+          placeholder="••••••••••••"
+          value={password}
+          onChange={e => onChangePassword(e.target.value)}
+          disabled={loading}
+          style={darkFieldStyle}
+        />
+      </div>
+
+      <div>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: 6
+          }}
+        >
+          <label
+            style={{
+              fontSize: 11,
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.06em',
+              color: 'var(--text-sidebar)'
+            }}
+          >
+            Two-Factor Code (2FA)
+          </label>
+          <span style={{ fontSize: 10, color: 'var(--accent-gold)', fontWeight: 600 }}>
+            Enterprise TOTP
+          </span>
+        </div>
+        <input
+          type="text"
+          maxLength={6}
+          placeholder="000 000 (Optional for dev)"
+          value={twoFactorCode}
+          onChange={e => onChangeTwoFactorCode(e.target.value)}
+          disabled={loading}
+          style={{
+            ...darkFieldStyle,
+            letterSpacing: 2
+          }}
+        />
+        <p style={{ fontSize: 11, color: 'var(--text-sidebar-muted)', marginTop: 4 }}>
+          Hardware security key or authenticator app code.
+        </p>
+      </div>
+
+      {isSignUp && (
+        <div>
+          <label style={labelStyle}>Platform Authorization Key</label>
+          <input
+            type="text"
+            placeholder="Authorization Key"
+            value={securityKey}
+            onChange={e => onChangeSecurityKey(e.target.value)}
+            disabled={loading}
+            style={darkFieldStyle}
+          />
+        </div>
+      )}
+
+      <button
+        type="submit"
+        disabled={loading}
+        style={{
+          background: 'var(--accent-gold)',
+          color: 'var(--bg-sidebar)',
+          padding: '12px',
+          borderRadius: 8,
+          fontWeight: 700,
+          fontSize: 13.5,
+          marginTop: 6,
+          boxShadow: 'var(--shadow-gold-glow)'
+        }}
+      >
+        {loading
+          ? isSignUp
+            ? 'Provisioning Administrator...'
+            : 'Verifying Credentials...'
+          : isSignUp
+            ? 'Complete Admin Registration'
+            : 'Authenticate as Admin'}
+      </button>
+    </form>
+  );
+}

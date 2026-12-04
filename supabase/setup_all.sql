@@ -5522,14 +5522,30 @@ FOR SELECT USING (
 
 DROP POLICY IF EXISTS "audit_logs_insert_policy" ON public.audit_logs;
 CREATE POLICY "audit_logs_insert_policy" ON public.audit_logs
-FOR INSERT WITH CHECK (
+FOR INSERT
+TO authenticated
+WITH CHECK (
     public.is_admin()
     OR (
         user_id = (SELECT auth.uid())
-        AND EXISTS (
-            SELECT 1 FROM public.queue_entries qe
-            WHERE (qe.id)::text = audit_logs.entity_id
-              AND (public.is_shop_staff(qe.shop_id) OR public.is_shop_owner(qe.shop_id))
+        AND (
+            (
+                entity_type <> 'shop_staff'::text
+                AND EXISTS (
+                    SELECT 1 FROM public.queue_entries qe
+                    WHERE (qe.id)::text = audit_logs.entity_id
+                      AND (public.is_shop_staff(qe.shop_id) OR public.is_shop_owner(qe.shop_id))
+                )
+            )
+            OR (
+                entity_type = 'shop_staff'::text
+                AND EXISTS (
+                    SELECT 1 FROM public.shop_staff ss
+                    WHERE ((ss.user_id)::text = audit_logs.entity_id OR (ss.id)::text = audit_logs.entity_id)
+                      AND public.is_shop_owner(ss.shop_id)
+                      AND COALESCE(audit_logs.payload->>'shop_id', (ss.shop_id)::text) = (ss.shop_id)::text
+                )
+            )
         )
     )
 );

@@ -34,10 +34,15 @@
     "build:all": "npm run build:shared && npm run build:admin && npm run build:owner",
     "typecheck:customer": "npx tsc --noEmit -p apps/customer/tsconfig.json",
     "typecheck:staff": "npx tsc --noEmit -p apps/staff/tsconfig.json",
+    "typecheck:ui": "npm run typecheck --workspace=@quickcut/ui",
     "typecheck:admin": "npm run typecheck --workspace=@quickcut/admin",
+    "typecheck:admin-mobile": "npm run typecheck:mobile --workspace=@quickcut/admin",
     "typecheck:owner": "npm run typecheck --workspace=@quickcut/owner",
-    "typecheck:all": "npm run build:shared && npm run typecheck:admin && npm run typecheck:owner && npm run typecheck:customer && npm run typecheck:staff",
-    "validate:all": "npm run build:all && npm run typecheck:customer && npm run typecheck:staff && npm run typecheck:admin && npm run typecheck:owner && npm run test",
+    "typecheck:owner-mobile": "npm run typecheck:mobile --workspace=@quickcut/owner",
+    "typecheck:all": "npm run build:shared && npm run typecheck:ui && npm run typecheck:admin && npm run typecheck:owner && npm run typecheck:customer && npm run typecheck:staff",
+    "validate:all": "npm run build:all && npm run typecheck:ui && npm run typecheck:customer && npm run typecheck:staff && npm run typecheck:admin && npm run typecheck:owner && npm run lint && npm run test",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
     "test": "npx tsx --test packages/shared/tests/quickcut.test.ts",
     "test:integration": "npx tsx --test packages/shared/tests/concurrency.integration.test.ts",
     "db:start": "npx supabase start",
@@ -49,14 +54,21 @@
     "clean": "rimraf **/node_modules **/dist **/.expo"
   },
   "devDependencies": {
+    "@eslint/compat": "^1.2.9",
+    "@eslint/js": "^9.26.0",
     "@expo/ngrok": "^4.1.3",
-    "concurrently": "^10.0.7",
+    "concurrently": "^10.1.0",
     "cross-env": "^10.1.0",
-    "prettier": "^3.10.1",
+    "eslint": "^9.26.0",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-react-native": "^4.1.0",
+    "prettier": "^3.10.2",
     "qrcode-terminal": "^0.12.0",
     "rimraf": "^6.1.4",
     "tsx": "^4.23.15",
-    "typescript": "^5.4.5",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.32.1",
     "zod": "^4.6.7"
   },
   "overrides": {
@@ -64,6 +76,9 @@
     "react-dom": "19.3.0"
   },
   "dependencies": {
-    "@expo/vector-icons": "^15.1.1"
+    "@expo/vector-icons": "^15.1.1",
+    "expo-font": "~58.0.12",
+    "react": "19.3.0",
+    "react-native": "0.88.1"
   }
 }

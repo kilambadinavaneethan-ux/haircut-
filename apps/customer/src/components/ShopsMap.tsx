@@ -1,32 +1,56 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
 import {
   FlatList,
+  Linking,
   NativeScrollEvent,
   NativeSyntheticEvent,
   StyleSheet,
-  Text,
-  View,
-  useWindowDimensions
+  useWindowDimensions,
+  View
 } from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE, Region } from 'react-native-maps';
+import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { MAP_STYLE_DARK } from '../mapStyleDark';
-import { theme } from '../theme';
+import {
+  buildFreeMapCommandScript,
+  buildFreeMapHtml,
+  type FreeMapDiscoveryState,
+  type FreeMapRegion
+} from '@quickcut/shared';
+import { AppText, Card, EmptyState, UI_FLOATING_TAB_BAR_HEIGHT, useTheme } from '@quickcut/ui';
 import {
   Coordinates,
-  ShopWithQueueInfo,
   hasValidCoordinates,
-  isShopOpenNow
+  isMapViewSupported,
+  isShopOpenNow,
+  ShopWithQueueInfo
 } from '../utils/geo';
 import { ShopCard } from './ShopCard';
 
 export type { ShopWithQueueInfo } from '../utils/geo';
 
-// For Play Store / standalone builds, add your Google Maps API key in apps/customer/app.json
-// under `expo.android.config.googleMaps.apiKey` (Expo Go works without an API key).
+export type MapRegion = FreeMapRegion;
+
+export interface ShopsMapHandle {
+  animateToRegion: (region: MapRegion, durationMs?: number) => void;
+  fitToCoordinates: (
+    coordinates: Coordinates[],
+    options?: {
+      edgePadding?: { top: number; right: number; bottom: number; left: number };
+      animated?: boolean;
+    }
+  ) => void;
+  pulseUserLocation: () => void;
+}
 
 interface ShopsMapProps {
-  mapRef: React.RefObject<MapView | null>;
+  mapRef: React.RefObject<ShopsMapHandle | null>;
   shops: ShopWithQueueInfo[];
   selectedShopId: string | null;
   userLocation: Coordinates | null;
@@ -34,19 +58,14 @@ interface ShopsMapProps {
   topPadding: number;
   bottomInset: number;
   onMapReady: () => void;
+  onUserPan?: () => void;
   onSelectShop: (shopId: string) => void;
   onPressDirections: (shop: ShopWithQueueInfo) => void;
   onPressJoinQueue: (shop: ShopWithQueueInfo) => void;
+  onSwitchToList?: () => void;
 }
 
-interface ShopMarkerProps {
-  shop: ShopWithQueueInfo;
-  isSelected: boolean;
-  isDimmed: boolean;
-  onPress: () => void;
-}
-
-const DEFAULT_FALLBACK_REGION: Region = {
+const DEFAULT_FALLBACK_REGION: MapRegion = {
   latitude: 20.5937,
   longitude: 78.9629,
   latitudeDelta: 18,
@@ -55,67 +74,6 @@ const DEFAULT_FALLBACK_REGION: Region = {
 
 const CARD_GAP = 12;
 const CAROUSEL_SIDE_PADDING = 16;
-
-function ShopMarker({ shop, isSelected, isDimmed, onPress }: ShopMarkerProps) {
-  const [tracksViewChanges, setTracksViewChanges] = useState(true);
-
-  useEffect(() => {
-    setTracksViewChanges(true);
-    const timer = setTimeout(() => setTracksViewChanges(false), 250);
-    return () => clearTimeout(timer);
-  }, [isSelected, isDimmed]);
-
-  if (!hasValidCoordinates(shop)) return null;
-
-  return (
-    <Marker
-      coordinate={{ latitude: shop.latitude, longitude: shop.longitude }}
-      onPress={onPress}
-      anchor={{ x: 0.5, y: isSelected ? 0.94 : 0.5 }}
-      zIndex={isSelected ? 20 : isDimmed ? 1 : 10}
-      tracksViewChanges={tracksViewChanges}
-    >
-      <View
-        style={[
-          styles.markerWrap,
-          isSelected && styles.markerWrapSelected,
-          isDimmed && styles.markerDimmed
-        ]}
-      >
-        <View style={[styles.markerCircle, isSelected && styles.markerCircleSelected]}>
-          <Ionicons
-            name="cut"
-            size={isSelected ? 18 : 15}
-            color={isSelected ? theme.accent : theme.textPrimary}
-          />
-        </View>
-        {isSelected && <View style={styles.markerTail} />}
-      </View>
-    </Marker>
-  );
-}
-
-function UserPositionMarker({ coordinate }: { coordinate: Coordinates }) {
-  const [tracksViewChanges, setTracksViewChanges] = useState(true);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setTracksViewChanges(false), 250);
-    return () => clearTimeout(timer);
-  }, []);
-
-  return (
-    <Marker
-      coordinate={coordinate}
-      anchor={{ x: 0.5, y: 0.5 }}
-      zIndex={30}
-      tracksViewChanges={tracksViewChanges}
-    >
-      <View style={styles.userMarkerCircle}>
-        <Ionicons name="person" size={14} color={theme.textPrimary} />
-      </View>
-    </Marker>
-  );
-}
 
 export function ShopsMap({
   mapRef,
@@ -126,49 +84,156 @@ export function ShopsMap({
   topPadding,
   bottomInset,
   onMapReady,
+  onUserPan,
   onSelectShop,
   onPressDirections,
-  onPressJoinQueue
+  onPressJoinQueue,
+  onSwitchToList
 }: ShopsMapProps) {
+  const theme = useTheme();
+  const mapSupported = isMapViewSupported();
   const { width: screenWidth } = useWindowDimensions();
   const flatListRef = useRef<FlatList<ShopWithQueueInfo> | null>(null);
   const lastSwipedIdRef = useRef<string | null>(null);
 
+  const webViewRef = useRef<WebView<unknown> | null>(null);
+  const webReadyRef = useRef(false);
+  const pendingCameraScriptsRef = useRef<string[]>([]);
+  const [mapError, setMapError] = useState<string | null>(null);
+
   const cardWidth = Math.round(screenWidth * 0.85);
   const snapInterval = cardWidth + CARD_GAP;
 
-  const mappableShops = useMemo(
-    () => shops.filter((shop) => hasValidCoordinates(shop)),
-    [shops]
+  const mappableShops = useMemo(() => shops.filter(shop => hasValidCoordinates(shop)), [shops]);
+
+  const bottomBarOffset = Math.max(bottomInset, 10) + UI_FLOATING_TAB_BAR_HEIGHT + 12;
+  const mapBottomPadding = mappableShops.length > 0 ? bottomBarOffset + 205 : bottomBarOffset + 20;
+
+  const discoveryState = useMemo<FreeMapDiscoveryState>(
+    () => ({
+      shops: mappableShops.map(shop => ({
+        id: shop.id,
+        latitude: shop.latitude,
+        longitude: shop.longitude,
+        isSelected: shop.id === selectedShopId,
+        isDimmed: !isShopOpenNow(shop)
+      })),
+      userLocation,
+      padding: {
+        top: topPadding,
+        right: 16,
+        bottom: mapBottomPadding,
+        left: 16
+      },
+      attributionBottomOffset:
+        mappableShops.length > 0 ? bottomBarOffset + 206 : bottomBarOffset + 96
+    }),
+    [mappableShops, selectedShopId, userLocation, topPadding, mapBottomPadding, bottomBarOffset]
   );
 
-  const bottomBarOffset = Math.max(bottomInset, 10) + 74;
-  const mapBottomPadding = mappableShops.length > 0 ? bottomBarOffset + 195 : bottomBarOffset + 20;
+  const latestDiscoveryStateRef = useRef<FreeMapDiscoveryState>(discoveryState);
+  latestDiscoveryStateRef.current = discoveryState;
 
-  const initialRegion = useMemo<Region>(() => {
-    if (userLocation) {
-      return {
-        latitude: userLocation.latitude,
-        longitude: userLocation.longitude,
-        latitudeDelta: 0.03,
-        longitudeDelta: 0.03
-      };
-    }
+  const buildInitialHtml = () => {
+    const selectedShop = selectedShopId
+      ? mappableShops.find(s => s.id === selectedShopId)
+      : undefined;
     const first = mappableShops[0];
-    if (first && hasValidCoordinates(first)) {
-      return {
-        latitude: first.latitude,
-        longitude: first.longitude,
-        latitudeDelta: 0.06,
-        longitudeDelta: 0.06
-      };
+    const initialRegion: MapRegion = selectedShop
+      ? {
+          latitude: selectedShop.latitude,
+          longitude: selectedShop.longitude,
+          latitudeDelta: 0.025,
+          longitudeDelta: 0.025
+        }
+      : userLocation
+        ? {
+            latitude: userLocation.latitude,
+            longitude: userLocation.longitude,
+            latitudeDelta: 0.03,
+            longitudeDelta: 0.03
+          }
+        : first && hasValidCoordinates(first)
+          ? {
+              latitude: first.latitude,
+              longitude: first.longitude,
+              latitudeDelta: 0.06,
+              longitudeDelta: 0.06
+            }
+          : DEFAULT_FALLBACK_REGION;
+
+    return buildFreeMapHtml({
+      mode: 'discovery',
+      initialRegion,
+      initialDiscoveryState: latestDiscoveryStateRef.current,
+      theme: {
+        background: theme.colors.background,
+        surface: theme.colors.surface,
+        ink: theme.colors.ink,
+        onInk: theme.colors.onInk,
+        accent: theme.colors.accent,
+        borderStrong: theme.colors.borderStrong,
+        textMuted: theme.colors.textMuted,
+        overlay: theme.colors.overlay
+      }
+    });
+  };
+
+  const [webHtml, setWebHtml] = useState<string>(buildInitialHtml);
+
+  const runOrQueueCameraScript = useCallback((script: string) => {
+    if (webReadyRef.current && webViewRef.current) {
+      webViewRef.current.injectJavaScript(script);
+    } else {
+      pendingCameraScriptsRef.current.push(script);
     }
-    return DEFAULT_FALLBACK_REGION;
   }, []);
+
+  const animateToRegion = useCallback(
+    (region: MapRegion, durationMs = 350) => {
+      runOrQueueCameraScript(buildFreeMapCommandScript('animateToRegion', { region, durationMs }));
+    },
+    [runOrQueueCameraScript]
+  );
+
+  const fitToCoordinates = useCallback(
+    (
+      coordinates: Coordinates[],
+      options?: {
+        edgePadding?: { top: number; right: number; bottom: number; left: number };
+        animated?: boolean;
+      }
+    ) => {
+      runOrQueueCameraScript(
+        buildFreeMapCommandScript('fitToCoordinates', { coordinates, options })
+      );
+    },
+    [runOrQueueCameraScript]
+  );
+
+  const pulseUserLocation = useCallback(() => {
+    runOrQueueCameraScript(buildFreeMapCommandScript('pulseUserLocation', {}));
+  }, [runOrQueueCameraScript]);
+
+  useImperativeHandle(
+    mapRef,
+    () => ({
+      animateToRegion,
+      fitToCoordinates,
+      pulseUserLocation
+    }),
+    [animateToRegion, fitToCoordinates, pulseUserLocation]
+  );
+
+  useEffect(() => {
+    if (!webReadyRef.current || !webViewRef.current) return;
+    webViewRef.current.injectJavaScript(buildFreeMapCommandScript('syncDiscovery', discoveryState));
+  }, [discoveryState]);
 
   const animateToShop = (shop: ShopWithQueueInfo) => {
     if (!hasValidCoordinates(shop)) return;
-    mapRef.current?.animateToRegion(
+    onUserPan?.();
+    animateToRegion(
       {
         latitude: shop.latitude,
         longitude: shop.longitude,
@@ -185,7 +250,7 @@ export function ShopsMap({
       lastSwipedIdRef.current = null;
       return;
     }
-    const idx = mappableShops.findIndex((s) => s.id === selectedShopId);
+    const idx = mappableShops.findIndex(s => s.id === selectedShopId);
     if (idx >= 0) {
       flatListRef.current?.scrollToIndex({
         index: idx,
@@ -219,46 +284,124 @@ export function ShopsMap({
     }
   };
 
-  return (
-    <View style={styles.container}>
-      <MapView
-        ref={mapRef}
-        style={StyleSheet.absoluteFill}
-        provider={PROVIDER_GOOGLE}
-        customMapStyle={MAP_STYLE_DARK}
-        initialRegion={initialRegion}
-        mapPadding={{
-          top: topPadding,
-          right: 16,
-          bottom: mapBottomPadding,
-          left: 16
-        }}
-        toolbarEnabled={false}
-        showsCompass={false}
-        rotateEnabled={false}
-        pitchEnabled={false}
-        showsUserLocation={false}
-        showsMyLocationButton={false}
-        onMapReady={onMapReady}
+  const handleWebMessage = (event: WebViewMessageEvent) => {
+    try {
+      const msg = JSON.parse(event.nativeEvent.data) as {
+        type?: string;
+        shopId?: string;
+        url?: string;
+        message?: string;
+      };
+      if (msg.type === 'ready') {
+        webReadyRef.current = true;
+        setMapError(null);
+        webViewRef.current?.injectJavaScript(
+          buildFreeMapCommandScript('syncDiscovery', latestDiscoveryStateRef.current)
+        );
+        if (pendingCameraScriptsRef.current.length > 0) {
+          const queued = pendingCameraScriptsRef.current.splice(0);
+          queued.forEach(script => {
+            webViewRef.current?.injectJavaScript(script);
+          });
+        }
+        onMapReady();
+        return;
+      }
+      if (msg.type === 'markerPress' && msg.shopId) {
+        const idx = mappableShops.findIndex(s => s.id === msg.shopId);
+        if (idx >= 0) {
+          handleMarkerPress(mappableShops[idx], idx);
+        }
+        return;
+      }
+      if (msg.type === 'userPan') {
+        onUserPan?.();
+        return;
+      }
+      if (msg.type === 'openUrl' && msg.url) {
+        Linking.openURL(msg.url).catch(() => undefined);
+        return;
+      }
+      if (msg.type === 'error' && msg.message) {
+        setMapError(msg.message);
+      }
+    } catch {
+      // Ignore malformed WebView bridge payloads
+    }
+  };
+
+  const handleRetryMap = () => {
+    webReadyRef.current = false;
+    pendingCameraScriptsRef.current = [];
+    setMapError(null);
+    setWebHtml(buildInitialHtml());
+  };
+
+  if (!mapSupported) {
+    return (
+      <View
+        style={[
+          styles.unsupportedWrap,
+          {
+            paddingTop: topPadding + 16,
+            paddingBottom: bottomBarOffset + 16,
+            backgroundColor: theme.colors.background
+          }
+        ]}
       >
-        {userLocation && <UserPositionMarker coordinate={userLocation} />}
+        <EmptyState
+          icon="map-outline"
+          title="Map View Unavailable"
+          subtitle="Interactive map view is available on the mobile app. Browse all nearby barbershops in List view."
+          actionLabel={onSwitchToList ? 'Switch to List View' : undefined}
+          onAction={onSwitchToList}
+        />
+      </View>
+    );
+  }
 
-        {mappableShops.map((shop, index) => {
-          const isSelected = shop.id === selectedShopId;
-          const isDimmed = !isShopOpenNow(shop);
-          return (
-            <ShopMarker
-              key={shop.id}
-              shop={shop}
-              isSelected={isSelected}
-              isDimmed={isDimmed}
-              onPress={() => handleMarkerPress(shop, index)}
-            />
-          );
-        })}
-      </MapView>
+  return (
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      {mapError ? (
+        <View
+          style={[
+            styles.unsupportedWrap,
+            {
+              paddingTop: topPadding + 16,
+              paddingBottom: bottomBarOffset + 16,
+              backgroundColor: theme.colors.background
+            }
+          ]}
+        >
+          <EmptyState
+            icon="cloud-offline-outline"
+            title="Map Couldn't Load"
+            subtitle={mapError}
+            actionLabel={onSwitchToList ? 'Switch to List View' : 'Retry Map'}
+            onAction={onSwitchToList || handleRetryMap}
+          />
+        </View>
+      ) : (
+        <WebView<unknown>
+          ref={webViewRef}
+          source={{ html: webHtml }}
+          style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.background }]}
+          originWhitelist={['*']}
+          javaScriptEnabled
+          domStorageEnabled
+          mixedContentMode="compatibility"
+          androidLayerType="hardware"
+          scrollEnabled={false}
+          bounces={false}
+          overScrollMode="never"
+          showsHorizontalScrollIndicator={false}
+          showsVerticalScrollIndicator={false}
+          setSupportMultipleWindows={false}
+          onMessage={handleWebMessage}
+          onError={() => setMapError('Unable to load map tiles. Check your internet connection.')}
+        />
+      )}
 
-      {/* Bottom Horizontal Snap Carousel */}
       {mappableShops.length > 0 ? (
         <View
           pointerEvents="box-none"
@@ -268,13 +411,13 @@ export function ShopsMap({
             ref={flatListRef}
             horizontal
             data={mappableShops}
-            keyExtractor={(item) => item.id}
+            keyExtractor={item => item.id}
             showsHorizontalScrollIndicator={false}
             snapToInterval={snapInterval}
             snapToAlignment="start"
             decelerationRate="fast"
             contentContainerStyle={styles.carouselContent}
-            ItemSeparatorComponent={() => <View style={{ width: CARD_GAP }} />}
+            ItemSeparatorComponent={() => <View style={styles.cardGap} />}
             getItemLayout={(_data, index) => ({
               length: snapInterval,
               offset: snapInterval * index,
@@ -288,7 +431,7 @@ export function ShopsMap({
                 distanceKm={distancesMap[item.id] ?? null}
                 isSelected={item.id === selectedShopId}
                 cardWidth={cardWidth}
-                onPressCard={(pressed) => {
+                onPressCard={pressed => {
                   onSelectShop(pressed.id);
                   animateToShop(pressed);
                 }}
@@ -299,17 +442,16 @@ export function ShopsMap({
           />
         </View>
       ) : (
-        <View
-          pointerEvents="box-none"
-          style={[styles.emptyOverlay, { bottom: bottomBarOffset }]}
-        >
-          <View style={styles.emptyCard}>
-            <Ionicons name="storefront-outline" size={22} color={theme.accent} />
-            <Text style={styles.emptyTitle}>No matching shops on map</Text>
-            <Text style={styles.emptySubtitle}>
+        <View pointerEvents="box-none" style={[styles.emptyOverlay, { bottom: bottomBarOffset }]}>
+          <Card style={styles.emptyCard}>
+            <Ionicons name="storefront-outline" size={22} color={theme.colors.accent} />
+            <AppText variant="body" weight="700">
+              No matching shops on map
+            </AppText>
+            <AppText variant="caption" color="secondary" align="center">
               Try clearing your filters or switch to List view.
-            </Text>
-          </View>
+            </AppText>
+          </Card>
         </View>
       )}
     </View>
@@ -318,93 +460,31 @@ export function ShopsMap({
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    backgroundColor: theme.background
-  },
-  markerWrap: {
-    alignItems: 'center',
-    padding: 2
-  },
-  markerWrapSelected: {
-    paddingBottom: 3
-  },
-  markerDimmed: {
-    opacity: 0.45
-  },
-  markerCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: theme.surface,
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...theme.shadow.md
-  },
-  markerCircleSelected: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 2.5,
-    borderColor: theme.accent,
-    backgroundColor: theme.surface2
-  },
-  markerTail: {
-    width: 0,
-    height: 0,
-    borderLeftWidth: 7,
-    borderRightWidth: 7,
-    borderTopWidth: 9,
-    borderLeftColor: 'transparent',
-    borderRightColor: 'transparent',
-    borderTopColor: theme.accent,
-    marginTop: -1
-  },
-  userMarkerCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: theme.surface,
-    borderWidth: 2.5,
-    borderColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...theme.shadow.md
+    flex: 1
   },
   carouselContainer: {
     position: 'absolute',
     left: 0,
-    right: 0,
-    zIndex: 15
+    right: 0
   },
   carouselContent: {
     paddingHorizontal: CAROUSEL_SIDE_PADDING
   },
+  cardGap: {
+    width: CARD_GAP
+  },
   emptyOverlay: {
     position: 'absolute',
     left: 16,
-    right: 16,
-    zIndex: 15
+    right: 16
   },
   emptyCard: {
-    backgroundColor: theme.surface,
-    borderRadius: theme.radii.xl,
-    borderWidth: 1,
-    borderColor: theme.border,
-    padding: 16,
     alignItems: 'center',
-    gap: 4,
-    ...theme.shadow.lg
+    gap: 4
   },
-  emptyTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: theme.textPrimary
-  },
-  emptySubtitle: {
-    fontSize: 12,
-    color: theme.textMuted,
-    textAlign: 'center'
+  unsupportedWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 20
   }
 });

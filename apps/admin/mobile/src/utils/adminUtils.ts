@@ -43,11 +43,7 @@ export function getGreeting(): string {
 
 export function getLocalMidnightIso(daysAgo = 0): string {
   const now = new Date();
-  return new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate() - daysAgo
-  ).toISOString();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo).toISOString();
 }
 
 export function getCurrentMonthYYYYMM(): string {

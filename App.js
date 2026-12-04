@@ -14,6 +14,8 @@ import StaffApp from './apps/staff/App';
 import OwnerMobileApp from './apps/owner/mobile/App';
 import AdminMobileApp from './apps/admin/mobile/App';
 
+const ThemeGallery = __DEV__ ? require('./packages/ui/src/dev/ThemeGallery').default : null;
+
 /**
  * QuickCut Monorepo Unified Root Entry Point
  *
@@ -109,6 +111,11 @@ export default function RootMonorepoApp() {
     );
   }
 
+  // 5. Dev-only UI Gallery
+  if (__DEV__ && selectedApp === 'ui-gallery' && ThemeGallery) {
+    return <ThemeGallery onBack={handleBackToApps} />;
+  }
+
   // 5. Clean App Selector (Shown when root `expo start` is run without target)
   return (
     <SafeAreaView style={styles.container}>
@@ -116,9 +123,7 @@ export default function RootMonorepoApp() {
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.header}>
           <Text style={styles.brandTitle}>QuickCut Apps</Text>
-          <Text style={styles.brandSubtitle}>
-            Select which separate application to open:
-          </Text>
+          <Text style={styles.brandSubtitle}>Select which separate application to open:</Text>
         </View>
 
         {/* Option 1: Customer App */}
@@ -201,13 +206,39 @@ export default function RootMonorepoApp() {
           </View>
         </TouchableOpacity>
 
+        {/* Option 5 (Dev-only): UI Gallery */}
+        {__DEV__ ? (
+          <TouchableOpacity
+            style={styles.appCard}
+            onPress={() => setSelectedApp('ui-gallery')}
+            activeOpacity={0.85}
+          >
+            <View style={[styles.iconCircle, { borderColor: '#C8A96E' }]}>
+              <Text style={styles.cardEmoji}>🎨</Text>
+            </View>
+            <View style={styles.cardDetails}>
+              <Text style={styles.cardTitle}>UI Gallery</Text>
+              <Text style={styles.cardDesc}>
+                Review all white-mixed @quickcut/ui theme tokens and components in Expo Go.
+              </Text>
+              <View style={styles.badgeRow}>
+                <Text style={[styles.badgeStaff, { color: '#C8A96E' }]}>
+                  Dev Only • Design System
+                </Text>
+              </View>
+            </View>
+          </TouchableOpacity>
+        ) : null}
+
         {/* Terminal Commands Guide */}
         <View style={styles.terminalBox}>
           <Text style={styles.terminalTitle}>💻 Run Separately From Terminal:</Text>
-          <Text style={styles.terminalCode}>npm run customer  # Customer App (Port 8081)</Text>
-          <Text style={styles.terminalCode}>npm run staff     # Staff Barber App (Port 8082)</Text>
-          <Text style={styles.terminalCode}>npm run owner:mobile  # Owner Mobile App (Port 8084)</Text>
-          <Text style={styles.terminalCode}>npm run admin:mobile  # Admin Console (Port 8083)</Text>
+          <Text style={styles.terminalCode}>npm run customer # Customer App (Port 8081)</Text>
+          <Text style={styles.terminalCode}>npm run staff # Staff Barber App (Port 8082)</Text>
+          <Text style={styles.terminalCode}>
+            npm run owner:mobile # Owner Mobile App (Port 8084)
+          </Text>
+          <Text style={styles.terminalCode}>npm run admin:mobile # Admin Console (Port 8083)</Text>
         </View>
       </ScrollView>
     </SafeAreaView>

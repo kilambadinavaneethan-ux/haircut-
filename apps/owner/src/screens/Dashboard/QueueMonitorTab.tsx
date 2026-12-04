@@ -1,0 +1,310 @@
+import React from 'react';
+import { QueueEntryWithDetails } from '@quickcut/shared';
+import { THEME } from '../../theme';
+import { QueueStatusUpdate } from '../../services/ownerWebQueueService';
+import { QueueFilterKey } from '../../utils/ownerStats';
+import { IconClock, IconPause, IconPlay, IconQueue } from '../../components/Icons';
+
+interface QueueMonitorTabProps {
+  entries: QueueEntryWithDetails[];
+  queueFilter: QueueFilterKey;
+  isQueuePaused: boolean;
+  onSelectFilter: (filter: QueueFilterKey) => void;
+  onToggleQueuePaused: () => void;
+  onUpdateStatus: (entryId: string, newStatus: QueueStatusUpdate) => void;
+}
+
+export function QueueMonitorTab({
+  entries,
+  queueFilter,
+  isQueuePaused,
+  onSelectFilter,
+  onToggleQueuePaused,
+  onUpdateStatus
+}: QueueMonitorTabProps) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div
+        style={{
+          backgroundColor: THEME.colors.card,
+          border: `1px solid ${THEME.colors.border}`,
+          borderRadius: THEME.radii.xl,
+          padding: '16px 20px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 12,
+          boxShadow: THEME.shadows.card
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            gap: 6,
+            backgroundColor: THEME.colors.bgSubtle,
+            padding: 4,
+            borderRadius: THEME.radii.md
+          }}
+        >
+          {(['all', 'waiting', 'in_service'] as const).map(filterKey => (
+            <button
+              key={filterKey}
+              type="button"
+              onClick={() => onSelectFilter(filterKey)}
+              style={{
+                padding: '6px 14px',
+                borderRadius: THEME.radii.sm,
+                fontSize: 12,
+                fontWeight: 700,
+                backgroundColor: queueFilter === filterKey ? THEME.colors.brandGold : 'transparent',
+                color:
+                  queueFilter === filterKey
+                    ? THEME.colors.brandEspresso
+                    : THEME.colors.textSecondary,
+                textTransform: 'capitalize'
+              }}
+            >
+              {filterKey.replace('_', ' ')}
+            </button>
+          ))}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: THEME.radii.full,
+                backgroundColor: isQueuePaused
+                  ? THEME.colors.status.warning
+                  : THEME.colors.status.success
+              }}
+            />
+            <span style={{ fontSize: 13, fontWeight: 600, color: THEME.colors.textPrimary }}>
+              {isQueuePaused ? 'Queue Acceptance Paused' : 'Live Realtime Queue Active'}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={onToggleQueuePaused}
+            style={{
+              backgroundColor: THEME.colors.card,
+              border: `1px solid ${THEME.colors.border}`,
+              color: THEME.colors.textPrimary,
+              padding: '6px 12px',
+              borderRadius: THEME.radii.md,
+              fontSize: 12,
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6
+            }}
+          >
+            {isQueuePaused ? <IconPlay size={14} /> : <IconPause size={14} />}
+            <span>{isQueuePaused ? 'Resume Taking Guests' : 'Pause Queue'}</span>
+          </button>
+        </div>
+      </div>
+
+      <div
+        style={{
+          backgroundColor: THEME.colors.card,
+          border: `1px solid ${THEME.colors.border}`,
+          borderRadius: THEME.radii.xl,
+          overflow: 'hidden',
+          boxShadow: THEME.shadows.card
+        }}
+      >
+        <div className="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th style={{ width: 80 }}>#</th>
+                <th>Customer</th>
+                <th>Service</th>
+                <th>Status</th>
+                <th>Wait Time</th>
+                <th style={{ textAlign: 'right' }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {entries.map(entry => {
+                const minsWait = entry.service?.avg_minutes || 20;
+                return (
+                  <tr key={entry.id}>
+                    <td
+                      style={{ fontWeight: 800, color: THEME.colors.brandEspresso, fontSize: 15 }}
+                    >
+                      #{entry.queue_number}
+                    </td>
+
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span style={{ fontWeight: 700, color: THEME.colors.textPrimary }}>
+                          {entry.guest_name || 'App Customer'}
+                        </span>
+                        {entry.is_walkin && (
+                          <span
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 600,
+                              color: THEME.colors.status.info,
+                              backgroundColor: THEME.colors.status.infoBg,
+                              padding: '2px 6px',
+                              borderRadius: THEME.radii.sm
+                            }}
+                          >
+                            Walk-in
+                          </span>
+                        )}
+                      </div>
+                      <span style={{ fontSize: 11, color: THEME.colors.textMuted }}>
+                        Joined{' '}
+                        {new Date(entry.created_at).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })}
+                      </span>
+                    </td>
+
+                    <td>
+                      <p style={{ margin: 0, fontWeight: 600, color: THEME.colors.textPrimary }}>
+                        {entry.service?.name || 'Custom Cut'}
+                      </p>
+                      <span
+                        style={{
+                          fontSize: 12,
+                          color: THEME.colors.brandGoldHover,
+                          fontWeight: 700
+                        }}
+                      >
+                        ₹{entry.service?.price || 0}
+                      </span>
+                    </td>
+
+                    <td>
+                      <span className={`badge badge-${entry.status}`}>
+                        {entry.status.replace('_', ' ')}
+                      </span>
+                    </td>
+
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+                        <IconClock size={14} color={THEME.colors.textMuted} />
+                        <span style={{ color: THEME.colors.textPrimary, fontWeight: 600 }}>
+                          ~{minsWait} mins
+                        </span>
+                      </div>
+                    </td>
+
+                    <td style={{ textAlign: 'right' }}>
+                      <div style={{ display: 'inline-flex', gap: 8 }}>
+                        {entry.status === 'waiting' && (
+                          <button
+                            type="button"
+                            onClick={() => onUpdateStatus(entry.id, 'in_service')}
+                            style={{
+                              backgroundColor: THEME.colors.brandGold,
+                              color: THEME.colors.brandEspresso,
+                              padding: '6px 12px',
+                              borderRadius: THEME.radii.sm,
+                              fontSize: 12,
+                              fontWeight: 700
+                            }}
+                          >
+                            Seat / Start
+                          </button>
+                        )}
+
+                        {entry.status === 'in_service' && (
+                          <button
+                            type="button"
+                            onClick={() => onUpdateStatus(entry.id, 'completed')}
+                            style={{
+                              backgroundColor: THEME.colors.status.success,
+                              color: THEME.colors.textInverse,
+                              padding: '6px 12px',
+                              borderRadius: THEME.radii.sm,
+                              fontSize: 12,
+                              fontWeight: 700
+                            }}
+                          >
+                            Finish Cut
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => onUpdateStatus(entry.id, 'no_show')}
+                          style={{
+                            backgroundColor: 'transparent',
+                            border: `1px solid ${THEME.colors.border}`,
+                            color: THEME.colors.textSecondary,
+                            padding: '6px 10px',
+                            borderRadius: THEME.radii.sm,
+                            fontSize: 12,
+                            fontWeight: 600
+                          }}
+                          title="Mark as No-Show"
+                        >
+                          No-Show
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+
+              {entries.length === 0 && (
+                <tr>
+                  <td colSpan={6} style={{ textAlign: 'center', padding: '48px 16px' }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 8
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: 48,
+                          height: 48,
+                          borderRadius: THEME.radii.full,
+                          backgroundColor: THEME.colors.bgSubtle,
+                          color: THEME.colors.brandEspresso,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center'
+                        }}
+                      >
+                        <IconQueue size={24} />
+                      </div>
+                      <h4
+                        style={{
+                          margin: 0,
+                          fontSize: 16,
+                          fontWeight: 700,
+                          color: THEME.colors.textPrimary
+                        }}
+                      >
+                        No customers currently in queue
+                      </h4>
+                      <p style={{ margin: 0, fontSize: 13, color: THEME.colors.textSecondary }}>
+                        When guests walk in or book online, their queue tickets will appear here in
+                        real-time.
+                      </p>
+                    </div>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

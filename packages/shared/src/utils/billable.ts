@@ -29,7 +29,9 @@ export function calculatePlatformFee(
  * Checks if a fee invoice is currently within an active dispute window.
  * Deactivated under zero platform fee policy.
  */
-export function isFeeDisputable(_feeRecord?: Pick<FeeRecord, 'status' | 'disputed_until'> | null): boolean {
+export function isFeeDisputable(
+  _feeRecord?: Pick<FeeRecord, 'status' | 'disputed_until'> | null
+): boolean {
   return false;
 }
 

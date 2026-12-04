@@ -1,0 +1,11 @@
+node_modules/
+dist/
+build/
+.expo/
+.expo-shared/
+.expo-verify-*-tmp/
+web-build/
+android/
+ios/
+supabase/.temp/
+package-lock.json

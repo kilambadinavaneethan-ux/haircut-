@@ -36,11 +36,7 @@ export function getEntryRevenue(entry: QueueEntryWithDetails): number {
 
 export function getLocalMidnightMs(daysAgo = 0): number {
   const now = new Date();
-  return new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate() - daysAgo
-  ).getTime();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo).getTime();
 }
 
 export function getCompletionTimestampMs(entry: QueueEntryWithDetails): number {
@@ -61,19 +57,15 @@ export function computeDashboardStats(
   completedEntries30d: QueueEntryWithDetails[],
   period: StatsPeriod
 ): DashboardStats {
-  const waitingNow = activeEntries.filter((q) => q.status === 'waiting').length;
-  const inChairNow = activeEntries.filter((q) => q.status === 'in_service').length;
+  const waitingNow = activeEntries.filter(q => q.status === 'waiting').length;
+  const inChairNow = activeEntries.filter(q => q.status === 'in_service').length;
 
   const todayMidnightMs = getLocalMidnightMs(0);
   const sevenDaysStartMs = getLocalMidnightMs(6);
   const thirtyDaysStartMs = getLocalMidnightMs(29);
 
   const periodStartMs =
-    period === 'today'
-      ? todayMidnightMs
-      : period === '7d'
-      ? sevenDaysStartMs
-      : thirtyDaysStartMs;
+    period === 'today' ? todayMidnightMs : period === '7d' ? sevenDaysStartMs : thirtyDaysStartMs;
 
   let revenueToday = 0;
   let servedToday = 0;
@@ -125,11 +117,7 @@ export function computeDashboardStats(
   const now = new Date();
   const sevenDayBars: DailyRevenueBar[] = [];
   for (let offset = 6; offset >= 0; offset -= 1) {
-    const dayDate = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() - offset
-    );
+    const dayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
     const key = getLocalDayKey(dayDate);
     const stats = dayBuckets.get(key) ?? { revenue: 0, count: 0 };
     const label = dayDate.toLocaleDateString(undefined, { weekday: 'short' });

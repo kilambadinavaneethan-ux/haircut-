@@ -1,0 +1,157 @@
+import { useCallback } from 'react';
+import { Alert } from 'react-native';
+import { Barber, Shop, SupportTicket } from '@quickcut/shared';
+import { AdminUser, ShopDetailStats } from '../constants/admin';
+import {
+  fetchShopDetailStats,
+  setShopQueuePaused,
+  updateShopStatusWithAudit
+} from '../services/adminShopsService';
+import { markSupportTicketResolved, setBarberActiveStatus } from '../services/adminOpsService';
+
+export function useAdminActions(params: {
+  adminUser: AdminUser | null;
+  setShops: React.Dispatch<React.SetStateAction<Shop[]>>;
+  setTickets: React.Dispatch<React.SetStateAction<SupportTicket[]>>;
+  loadCoreDashboardData: () => Promise<void>;
+}) {
+  const { adminUser, setShops, setTickets, loadCoreDashboardData } = params;
+
+  const executeApproveShop = useCallback(
+    async (shop: Shop) => {
+      try {
+        await updateShopStatusWithAudit({
+          shop,
+          status: 'approved',
+          adminId: adminUser?.id
+        });
+        setShops(prev => prev.map(s => (s.id === shop.id ? { ...s, status: 'approved' } : s)));
+        void loadCoreDashboardData();
+        Alert.alert('Shop Approved', `"${shop.name}" is now live and accepting customer queues.`);
+      } catch (err: unknown) {
+        Alert.alert('Error', err instanceof Error ? err.message : 'Failed to approve shop.');
+      }
+    },
+    [adminUser?.id, loadCoreDashboardData, setShops]
+  );
+
+  const handleApproveShop = useCallback(
+    async (shop: Shop) => {
+      const missingCoords = shop.latitude == null || shop.longitude == null;
+      Alert.alert(
+        missingCoords ? 'Approve Without Map Location?' : 'Approve Shop',
+        missingCoords
+          ? 'It will not appear on the customer map until the owner sets a location. Approve anyway?'
+          : `Approve "${shop.name}" so customers can view and join its queue?`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Approve', onPress: () => void executeApproveShop(shop) }
+        ]
+      );
+    },
+    [executeApproveShop]
+  );
+
+  const handleSuspendShop = useCallback(
+    (shop: Shop) => {
+      Alert.alert(
+        'Suspend Shop',
+        `Are you sure you want to suspend "${shop.name}"? Customer queue access will be halted.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Suspend',
+            style: 'destructive',
+            onPress: async () => {
+              try {
+                await updateShopStatusWithAudit({
+                  shop,
+                  status: 'suspended',
+                  adminId: adminUser?.id
+                });
+                setShops(prev =>
+                  prev.map(s => (s.id === shop.id ? { ...s, status: 'suspended' } : s))
+                );
+                void loadCoreDashboardData();
+                Alert.alert('Shop Suspended', `"${shop.name}" has been suspended.`);
+              } catch (err: unknown) {
+                Alert.alert(
+                  'Error',
+                  err instanceof Error ? err.message : 'Failed to suspend shop.'
+                );
+              }
+            }
+          }
+        ]
+      );
+    },
+    [adminUser?.id, loadCoreDashboardData, setShops]
+  );
+
+  const handleToggleEmergencyPause = useCallback(
+    async (shop: Shop) => {
+      const nextState = !shop.is_queue_paused;
+      try {
+        await setShopQueuePaused(shop.id, nextState);
+        setShops(prev =>
+          prev.map(s => (s.id === shop.id ? { ...s, is_queue_paused: nextState } : s))
+        );
+        Alert.alert(
+          nextState ? 'Queue Paused' : 'Queue Resumed',
+          `Queue for "${shop.name}" is now ${nextState ? 'paused' : 'active'}.`
+        );
+      } catch (err: unknown) {
+        Alert.alert('Error', err instanceof Error ? err.message : 'Failed to toggle queue.');
+      }
+    },
+    [setShops]
+  );
+
+  const handleToggleBarberActive = useCallback(
+    async (barber: Barber) => {
+      try {
+        const nextActive = !barber.is_active;
+        await setBarberActiveStatus(barber.id, nextActive);
+        Alert.alert(
+          'Duty Status Updated',
+          `${barber.name} status is now ${nextActive ? 'Serving' : 'On Break'}.`
+        );
+        await loadCoreDashboardData();
+      } catch (err: unknown) {
+        Alert.alert(
+          'Error',
+          err instanceof Error ? err.message : 'Could not update barber status.'
+        );
+      }
+    },
+    [loadCoreDashboardData]
+  );
+
+  const handleResolveTicket = useCallback(
+    async (ticketId: string) => {
+      try {
+        await markSupportTicketResolved(ticketId);
+        setTickets(prev => prev.map(t => (t.id === ticketId ? { ...t, status: 'resolved' } : t)));
+        void loadCoreDashboardData();
+        Alert.alert('Ticket Resolved', 'The support ticket has been marked as resolved.');
+      } catch (err: unknown) {
+        Alert.alert('Error', err instanceof Error ? err.message : 'Could not resolve ticket.');
+      }
+    },
+    [loadCoreDashboardData, setTickets]
+  );
+
+  const loadShopDetail = useCallback(
+    (shop: Shop): Promise<ShopDetailStats> => fetchShopDetailStats(shop),
+    []
+  );
+
+  return {
+    loadShopDetail,
+    handleApproveShop,
+    handleSuspendShop,
+    handleToggleEmergencyPause,
+    handleToggleBarberActive,
+    handleResolveTicket
+  };
+}

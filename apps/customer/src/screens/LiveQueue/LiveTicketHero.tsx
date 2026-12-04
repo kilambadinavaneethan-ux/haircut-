@@ -1,0 +1,177 @@
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
+import { formatEstimatedWaitDisplay, QueueEntryWithDetails } from '@quickcut/shared';
+import { AppText, Card, useTheme } from '@quickcut/ui';
+
+interface LiveTicketHeroProps {
+  entry: QueueEntryWithDetails;
+  peopleAhead: number;
+  estimatedMinutes: number;
+}
+
+export function LiveTicketHero({ entry, peopleAhead, estimatedMinutes }: LiveTicketHeroProps) {
+  const theme = useTheme();
+  const waitPercentage = Math.max(
+    10,
+    Math.min(100, (1 - peopleAhead / Math.max(peopleAhead + 1, 5)) * 100)
+  );
+
+  return (
+    <Card
+      style={[
+        styles.heroCard,
+        {
+          backgroundColor: theme.colors.ink,
+          borderColor: theme.colors.accentBorder
+        },
+        theme.shadows.lg
+      ]}
+    >
+      {/* Ticket Header */}
+      <View style={styles.ticketHeader}>
+        <AppText variant="micro" color="onInk" weight="700" style={styles.ticketLabel}>
+          TICKET NUMBER
+        </AppText>
+        <View
+          style={[
+            styles.ticketBadge,
+            {
+              backgroundColor: theme.colors.accent,
+              borderRadius: theme.radius.md
+            }
+          ]}
+        >
+          <AppText variant="heading" color="onAccent" weight="800">
+            #{entry.queue_number}
+          </AppText>
+        </View>
+      </View>
+
+      {/* Shop & Service Info */}
+      <View style={styles.shopSection}>
+        <AppText variant="heading" color="onInk" weight="800">
+          {entry.shop?.name || 'QuickCut Barbershop'}
+        </AppText>
+        <View style={styles.serviceRow}>
+          <AppText variant="body" color="onInk" style={styles.serviceName}>
+            {entry.service?.name || 'Haircut & Styling'}
+          </AppText>
+          {entry.service?.price != null ? (
+            <AppText variant="subheading" color="accent" weight="800">
+              ₹{entry.service.price}
+            </AppText>
+          ) : null}
+        </View>
+      </View>
+
+      <View style={[styles.divider, { borderColor: theme.colors.accentBorder }]} />
+
+      {/* Position & Estimated Wait */}
+      <View style={styles.progressContainer}>
+        <View
+          style={[
+            styles.positionCircle,
+            {
+              backgroundColor: theme.colors.accentSoft,
+              borderColor: theme.colors.accent
+            }
+          ]}
+        >
+          <AppText variant="title" color="accent" weight="800">
+            {peopleAhead}
+          </AppText>
+          <AppText variant="micro" color="onInk" weight="600">
+            ahead
+          </AppText>
+        </View>
+
+        <View style={styles.progressInfo}>
+          <AppText variant="caption" color="onInk">
+            Estimated Wait Time
+          </AppText>
+          <AppText variant="subheading" color="accent" weight="800">
+            {formatEstimatedWaitDisplay(estimatedMinutes)}
+          </AppText>
+          <View style={[styles.progressTrack, { backgroundColor: theme.colors.onInkMuted }]}>
+            <View
+              style={[
+                styles.progressFill,
+                {
+                  width: `${waitPercentage}%`,
+                  backgroundColor: theme.colors.accent
+                }
+              ]}
+            />
+          </View>
+          <AppText variant="caption" color="onInk">
+            {peopleAhead === 0
+              ? "You're next in line! Head inside."
+              : `${peopleAhead} customers ahead of you`}
+          </AppText>
+        </View>
+      </View>
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  heroCard: {
+    padding: 18,
+    gap: 14
+  },
+  ticketHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between'
+  },
+  ticketLabel: {
+    letterSpacing: 1
+  },
+  ticketBadge: {
+    paddingHorizontal: 14,
+    paddingVertical: 6
+  },
+  shopSection: {
+    gap: 4
+  },
+  serviceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10
+  },
+  serviceName: {
+    flex: 1,
+    opacity: 0.9
+  },
+  divider: {
+    borderBottomWidth: 1,
+    borderStyle: 'dashed'
+  },
+  progressContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16
+  },
+  positionCircle: {
+    width: 78,
+    height: 78,
+    borderRadius: 39,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  progressInfo: {
+    flex: 1,
+    gap: 5
+  },
+  progressTrack: {
+    height: 7,
+    borderRadius: 999,
+    overflow: 'hidden'
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 999
+  }
+});

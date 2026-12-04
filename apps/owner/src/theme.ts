@@ -1,54 +1,134 @@
+import { COLORS, LIGHT_DERIVED_COLORS, RADIUS, TYPOGRAPHY } from '@quickcut/shared';
+
+const light = COLORS.light;
+
+const DERIVED_WEB_CSS_VARS: Record<string, string> = {
+  '--bg-page': light.bg.primary,
+  '--bg-card': light.bg.elevated,
+  '--bg-subtle': light.bg.secondary,
+  '--bg-muted': light.bg.tertiary,
+  '--bg-sidebar': light.brand.espresso,
+  '--bg-sidebar-hover': `color-mix(in srgb, ${light.bg.elevated} 8%, ${light.brand.espresso})`,
+  '--bg-sidebar-active': `color-mix(in srgb, ${light.brand.gold} 18%, ${light.brand.espresso})`,
+  '--bg-sidebar-card': `color-mix(in srgb, ${light.text.primary} 42%, ${light.brand.espresso})`,
+
+  '--text-primary': light.text.primary,
+  '--text-secondary': light.text.secondary,
+  '--text-muted': light.text.muted,
+  '--text-inverse': light.bg.elevated,
+  '--sidebar-text': light.brand.cream,
+  '--sidebar-text-muted': LIGHT_DERIVED_COLORS.inkMuted,
+  '--sidebar-text-active': light.bg.elevated,
+
+  '--brand-gold': light.brand.gold,
+  '--brand-gold-hover': `color-mix(in srgb, ${light.brand.gold} 88%, ${light.text.primary})`,
+  '--brand-gold-light': LIGHT_DERIVED_COLORS.accentSoft,
+  '--brand-gold-border': LIGHT_DERIVED_COLORS.accentBorder,
+  '--brand-espresso': light.brand.espresso,
+
+  '--border-color': light.border.default,
+  '--border-subtle': light.border.subtle,
+  '--border-strong': light.border.strong,
+  '--border-focus': light.brand.gold,
+
+  '--status-success': light.status.success.default,
+  '--status-success-bg': light.status.success.bg,
+  '--status-success-border': LIGHT_DERIVED_COLORS.statusBorders.success,
+
+  '--status-warning': light.status.warning.default,
+  '--status-warning-bg': light.status.warning.bg,
+  '--status-warning-border': LIGHT_DERIVED_COLORS.statusBorders.warning,
+
+  '--status-error': light.status.error.default,
+  '--status-error-bg': light.status.error.bg,
+  '--status-error-border': LIGHT_DERIVED_COLORS.statusBorders.danger,
+
+  '--status-info': light.status.info.default,
+  '--status-info-bg': light.status.info.bg,
+  '--status-info-border': LIGHT_DERIVED_COLORS.statusBorders.info,
+
+  '--overlay-bg': LIGHT_DERIVED_COLORS.overlay
+};
+
+/**
+ * Generates and applies web CSS custom properties directly from COLORS.light
+ * in @quickcut/shared so the web dashboard shares the exact mobile palette.
+ */
+export function applyOwnerWebThemeVariables(root?: HTMLElement | null): void {
+  const target = root ?? (typeof document !== 'undefined' ? document.documentElement : null);
+  if (!target) return;
+
+  for (const [token, value] of Object.entries(DERIVED_WEB_CSS_VARS)) {
+    target.style.setProperty(token, value);
+  }
+}
+
 export const THEME = {
   colors: {
-    bg: '#FAFAF8',
-    card: '#FFFFFF',
-    sidebar: '#2D1810',
-    sidebarHover: '#3C2415',
-    sidebarActive: '#43261B',
-    textPrimary: '#1A1A1A',
-    textSecondary: '#6B6B6B',
-    textMuted: '#9CA3AF',
-    textInverse: '#FFFFFF',
-    sidebarText: '#D6C7B2',
-    sidebarTextActive: '#FFFFFF',
-    brandGold: '#C8A96E',
-    brandGoldHover: '#B89758',
-    brandGoldLight: '#FAF4E8',
-    brandGoldBorder: '#E6D3A7',
-    brandEspresso: '#3C2415',
-    border: '#E5E7EB',
-    borderLight: '#F3F4F6',
-    borderFocus: '#C8A96E',
+    bg: light.bg.primary,
+    bgSubtle: light.bg.secondary,
+    bgMuted: light.bg.tertiary,
+    card: light.bg.elevated,
+    sidebar: light.brand.espresso,
+    sidebarCard: 'var(--bg-sidebar-card)',
+    sidebarHover: 'var(--bg-sidebar-hover)',
+    sidebarActive: 'var(--bg-sidebar-active)',
+    sidebarDivider: 'var(--sidebar-divider)',
+
+    textPrimary: light.text.primary,
+    textSecondary: light.text.secondary,
+    textMuted: light.text.muted,
+    textInverse: light.bg.elevated,
+    sidebarText: light.brand.cream,
+    sidebarTextMuted: LIGHT_DERIVED_COLORS.inkMuted,
+    sidebarTextActive: light.bg.elevated,
+
+    brandGold: light.brand.gold,
+    brandGoldHover: 'var(--brand-gold-hover)',
+    brandGoldLight: LIGHT_DERIVED_COLORS.accentSoft,
+    brandGoldBorder: LIGHT_DERIVED_COLORS.accentBorder,
+    brandEspresso: light.brand.espresso,
+
+    border: light.border.default,
+    borderLight: light.border.subtle,
+    borderStrong: light.border.strong,
+    borderFocus: light.brand.gold,
+
     status: {
-      success: '#16A34A',
-      successBg: '#F0FDF4',
-      successBorder: '#BBF7D0',
-      warning: '#EAB308',
-      warningBg: '#FEFCE8',
-      warningBorder: '#FEF08A',
-      error: '#DC2626',
-      errorBg: '#FEF2F2',
-      errorBorder: '#FECACA',
-      info: '#2563EB',
-      infoBg: '#EFF6FF',
-      infoBorder: '#BFDBFE',
-    }
+      success: light.status.success.default,
+      successBg: light.status.success.bg,
+      successBorder: LIGHT_DERIVED_COLORS.statusBorders.success,
+      warning: light.status.warning.default,
+      warningBg: light.status.warning.bg,
+      warningBorder: LIGHT_DERIVED_COLORS.statusBorders.warning,
+      error: light.status.error.default,
+      errorBg: light.status.error.bg,
+      errorBorder: LIGHT_DERIVED_COLORS.statusBorders.danger,
+      info: light.status.info.default,
+      infoBg: light.status.info.bg,
+      infoBorder: LIGHT_DERIVED_COLORS.statusBorders.info
+    },
+
+    overlay: LIGHT_DERIVED_COLORS.overlay
   },
   shadows: {
-    card: '0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04)',
-    elevated: '0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04)',
-    dropdown: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
-    modal: '0 20px 25px -5px rgba(0, 0, 0, 0.15), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
+    card: 'var(--shadow-card)',
+    md: 'var(--shadow-md)',
+    lg: 'var(--shadow-lg)',
+    modal: 'var(--shadow-modal)',
+    sidebar: 'var(--shadow-sidebar)',
+    goldGlow: 'var(--shadow-gold-glow)',
+    subtle: 'var(--shadow-sm)'
   },
   radii: {
-    xs: '4px',
-    sm: '6px',
-    md: '8px',
-    lg: '12px',
-    xl: '16px',
-    full: '9999px',
+    sm: `${RADIUS.sm}px`,
+    md: `${RADIUS.md}px`,
+    lg: `${RADIUS.lg}px`,
+    xl: `${RADIUS.xl}px`,
+    full: `${RADIUS.full}px`
   },
   fonts: {
-    sans: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    sans: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+    typography: TYPOGRAPHY
   }
-};
+} as const;

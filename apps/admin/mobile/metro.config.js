@@ -16,9 +16,10 @@ config.resolver.nodeModulesPaths = [
   path.resolve(monorepoRoot, 'node_modules')
 ];
 
-// 3. Resolve @quickcut/shared directly
+// 3. Resolve @quickcut/shared and @quickcut/ui directly
 config.resolver.extraNodeModules = {
-  '@quickcut/shared': path.resolve(monorepoRoot, 'packages/shared')
+  '@quickcut/shared': path.resolve(monorepoRoot, 'packages/shared'),
+  '@quickcut/ui': path.resolve(monorepoRoot, 'packages/ui')
 };
 
 module.exports = config;

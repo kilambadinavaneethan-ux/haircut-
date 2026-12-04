@@ -1,0 +1,146 @@
+import {
+  getSupabaseClient,
+  ReferralValidationResult,
+  validateReferralCode
+} from '@quickcut/shared';
+import { ensureCustomerSupabaseStorage } from './supabaseStorage';
+
+ensureCustomerSupabaseStorage();
+
+export interface SessionUser {
+  id: string;
+  email: string;
+}
+
+export interface SignUpCustomerParams {
+  email: string;
+  password: string;
+  fullName: string;
+  phone?: string;
+  referralCode?: string | null;
+}
+
+export interface SignUpCustomerResult {
+  user: SessionUser | null;
+  needsManualSignIn: boolean;
+  alreadyExists: boolean;
+}
+
+export async function getSessionUser(): Promise<SessionUser | null> {
+  const supabase = getSupabaseClient();
+  const {
+    data: { session }
+  } = await supabase.auth.getSession();
+  if (!session?.user) return null;
+  return { id: session.user.id, email: session.user.email || '' };
+}
+
+export function subscribeToAuthChanges(
+  onUserChange: (user: SessionUser | null) => void
+): () => void {
+  const supabase = getSupabaseClient();
+  const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+    if (session?.user) {
+      onUserChange({ id: session.user.id, email: session.user.email || '' });
+    } else {
+      onUserChange(null);
+    }
+  });
+  return () => {
+    authListener.subscription.unsubscribe();
+  };
+}
+
+export async function signInWithEmail(email: string, password: string): Promise<SessionUser> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email.trim(),
+    password
+  });
+
+  if (error) throw error;
+  if (!data.user) {
+    throw new Error('Authentication failed');
+  }
+  return { id: data.user.id, email: data.user.email || '' };
+}
+
+export async function signUpCustomerAccount(
+  params: SignUpCustomerParams
+): Promise<SignUpCustomerResult> {
+  const supabase = getSupabaseClient();
+  const trimmedEmail = params.email.trim();
+
+  const { data, error } = await supabase.auth.signUp({
+    email: trimmedEmail,
+    password: params.password,
+    options: {
+      data: {
+        full_name: params.fullName.trim(),
+        phone: params.phone?.trim() || null,
+        role: 'customer',
+        referral_code: params.referralCode || null
+      }
+    }
+  });
+
+  if (error) throw error;
+
+  if (data.session?.user) {
+    return {
+      user: { id: data.session.user.id, email: data.session.user.email || '' },
+      needsManualSignIn: false,
+      alreadyExists: false
+    };
+  }
+
+  if (data.user && data.user.identities && data.user.identities.length === 0) {
+    return { user: null, needsManualSignIn: false, alreadyExists: true };
+  }
+
+  const { data: signInData } = await supabase.auth.signInWithPassword({
+    email: trimmedEmail,
+    password: params.password
+  });
+
+  if (signInData?.session?.user) {
+    return {
+      user: {
+        id: signInData.session.user.id,
+        email: signInData.session.user.email || ''
+      },
+      needsManualSignIn: false,
+      alreadyExists: false
+    };
+  }
+
+  if (data.user) {
+    return { user: null, needsManualSignIn: true, alreadyExists: false };
+  }
+
+  return { user: null, needsManualSignIn: false, alreadyExists: false };
+}
+
+export async function sendPasswordResetEmail(email: string): Promise<void> {
+  const supabase = getSupabaseClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
+  if (error) throw error;
+}
+
+export async function signOutSession(): Promise<void> {
+  const supabase = getSupabaseClient();
+  await supabase.auth.signOut();
+}
+
+export function setAuthAutoRefreshActive(active: boolean): void {
+  const supabase = getSupabaseClient();
+  if (active) {
+    supabase.auth.startAutoRefresh();
+  } else {
+    supabase.auth.stopAutoRefresh();
+  }
+}
+
+export async function validateCustomerReferral(code: string): Promise<ReferralValidationResult> {
+  return validateReferralCode(code);
+}

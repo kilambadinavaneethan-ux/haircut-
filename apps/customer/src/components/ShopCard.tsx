@@ -1,14 +1,13 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { StyleSheet, View } from 'react-native';
 import { formatEstimatedWaitDisplay } from '@quickcut/shared';
-import { theme } from '../theme';
+import { AppText, Button, Card, StatusPill, useTheme } from '@quickcut/ui';
 import {
-  ShopWithQueueInfo,
   formatDistanceAndEta,
   formatTime12h,
   hasValidCoordinates,
-  isShopWithinHours
+  isShopWithinHours,
+  ShopWithQueueInfo
 } from '../utils/geo';
 
 interface ShopCardProps {
@@ -34,79 +33,59 @@ export function ShopCard({
   onPressDirections,
   onPressJoinQueue
 }: ShopCardProps) {
+  const theme = useTheme();
   const withinHours = isShopWithinHours(shop);
   const filledSegments = Math.min(Math.max(0, shop.queueLength), QUEUE_SEGMENTS);
   const missingCoords = !hasValidCoordinates(shop);
 
-  const statusTone = shop.is_queue_paused
-    ? 'paused'
-    : withinHours
-    ? 'open'
-    : 'closed';
+  const statusTone = shop.is_queue_paused ? 'warning' : withinHours ? 'success' : 'neutral';
 
-  const statusText =
-    statusTone === 'paused'
-      ? 'Queue paused'
-      : statusTone === 'open'
+  const statusLabel = shop.is_queue_paused
+    ? 'Queue paused'
+    : withinHours
       ? `Open till ${formatTime12h(shop.closing_time)}`
       : `Closed · opens ${formatTime12h(shop.opening_time)}`;
 
-  const statusDotColor =
-    statusTone === 'paused'
-      ? theme.warning
-      : statusTone === 'open'
-      ? theme.success
-      : theme.textMuted;
-
   return (
-    <TouchableOpacity
-      activeOpacity={0.92}
-      onPress={() => onPressCard?.(shop)}
-      disabled={!onPressCard}
+    <Card
+      onPress={onPressCard ? () => onPressCard(shop) : undefined}
+      highlighted={isSelected}
+      accessibilityLabel={`${shop.name}, ${statusLabel}`}
       style={[
         styles.card,
-        cardWidth !== undefined && { width: cardWidth },
-        isSelected && styles.cardSelected
+        isSelected && {
+          borderColor: theme.colors.accent,
+          borderWidth: 1.5
+        },
+        cardWidth !== undefined && { width: cardWidth }
       ]}
     >
       {/* Header: Shop Name + Distance/ETA */}
       <View style={styles.headerRow}>
-        <Text style={styles.shopName} numberOfLines={1}>
+        <AppText variant="subheading" weight="700" numberOfLines={1} style={styles.shopName}>
           {shop.name}
-        </Text>
+        </AppText>
 
         {distanceKm !== null ? (
-          <Text style={styles.distanceText} numberOfLines={1}>
+          <AppText variant="caption" color="accent" weight="700" numberOfLines={1}>
             {formatDistanceAndEta(distanceKm)}
-          </Text>
+          </AppText>
         ) : showMissingCoordsTag && missingCoords ? (
-          <View style={styles.noLocationTag}>
-            <Text style={styles.noLocationTagText}>Location not set</Text>
-          </View>
+          <StatusPill label="Location not set" tone="neutral" />
         ) : null}
       </View>
 
-      {/* Address (1 line, muted) */}
-      <Text style={styles.addressText} numberOfLines={1}>
+      {/* Address */}
+      <AppText variant="caption" color="muted" numberOfLines={1} style={styles.addressText}>
         {shop.address}
-      </Text>
+      </AppText>
 
-      {/* Status Row */}
+      {/* Status Pill */}
       <View style={styles.statusRow}>
-        <View style={[styles.statusDot, { backgroundColor: statusDotColor }]} />
-        <Text
-          style={[
-            styles.statusText,
-            statusTone === 'paused' && styles.statusTextPaused,
-            statusTone === 'open' && styles.statusTextOpen
-          ]}
-          numberOfLines={1}
-        >
-          {statusText}
-        </Text>
+        <StatusPill label={statusLabel} tone={statusTone} />
       </View>
 
-      {/* 8-segment Queue Bar + Counts */}
+      {/* 8-Segment Queue Bar + Wait Metadata */}
       <View style={styles.queueSection}>
         <View style={styles.segmentRow}>
           {Array.from({ length: QUEUE_SEGMENTS }).map((_, idx) => {
@@ -114,71 +93,53 @@ export function ShopCard({
             return (
               <View
                 key={idx}
-                style={[styles.segment, filled && styles.segmentFilled]}
+                style={[
+                  styles.segment,
+                  {
+                    backgroundColor: filled ? theme.colors.accent : theme.colors.surfaceMuted
+                  }
+                ]}
               />
             );
           })}
         </View>
 
         <View style={styles.queueMetaRow}>
-          <Text style={styles.queueCountText}>
+          <AppText variant="caption" weight="700">
             {shop.queueLength} in line
-          </Text>
-          <Text style={styles.estimatedWaitText} numberOfLines={1}>
+          </AppText>
+          <AppText variant="caption" color="secondary" numberOfLines={1}>
             {formatEstimatedWaitDisplay(shop.estimatedWaitMinutes)}
-          </Text>
+          </AppText>
         </View>
       </View>
 
       {/* Actions */}
       <View style={styles.actionsRow}>
-        <TouchableOpacity
-          style={styles.directionsBtn}
-          activeOpacity={0.8}
+        <Button
+          label="Directions"
+          variant="outline"
+          size="sm"
+          icon="navigate-outline"
           onPress={() => onPressDirections(shop)}
-        >
-          <Ionicons name="navigate-outline" size={15} color={theme.textPrimary} />
-          <Text style={styles.directionsText}>Directions</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[
-            styles.joinBtn,
-            shop.is_queue_paused && styles.joinBtnPaused
-          ]}
-          activeOpacity={0.85}
+          style={styles.directionBtn}
+        />
+        <Button
+          label="Join Queue"
+          variant={shop.is_queue_paused ? 'outline' : 'primary'}
+          size="sm"
+          iconRight="arrow-forward"
           onPress={() => onPressJoinQueue(shop)}
-        >
-          <Text
-            style={[
-              styles.joinText,
-              shop.is_queue_paused && styles.joinTextPaused
-            ]}
-          >
-            Join Queue
-          </Text>
-          <Ionicons
-            name="arrow-forward"
-            size={15}
-            color={shop.is_queue_paused ? theme.textPrimary : theme.accentText}
-          />
-        </TouchableOpacity>
+          style={styles.joinBtn}
+        />
       </View>
-    </TouchableOpacity>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: theme.surface,
-    borderRadius: theme.radii.xl,
-    padding: 14,
-    borderWidth: 1.5,
-    borderColor: theme.border,
-    ...theme.shadow.lg
-  },
-  cardSelected: {
-    borderColor: theme.accent
+    padding: 14
   },
   headerRow: {
     flexDirection: 'row',
@@ -187,64 +148,18 @@ const styles = StyleSheet.create({
     gap: 8
   },
   shopName: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '700',
-    color: theme.textPrimary
-  },
-  distanceText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: theme.accent
-  },
-  noLocationTag: {
-    backgroundColor: theme.surface2,
-    borderRadius: theme.radii.sm,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderWidth: 1,
-    borderColor: theme.border
-  },
-  noLocationTagText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: theme.textMuted
+    flex: 1
   },
   addressText: {
-    fontSize: 12,
-    color: theme.textMuted,
     marginTop: 2
   },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 8,
-    gap: 6
-  },
-  statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5
-  },
-  statusText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: theme.textMuted
-  },
-  statusTextOpen: {
-    color: theme.success
-  },
-  statusTextPaused: {
-    color: theme.warning
+    marginTop: 8
   },
   queueSection: {
-    marginTop: 10,
-    backgroundColor: theme.surface2,
-    borderRadius: theme.radii.md,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderColor: theme.borderSubtle
+    marginTop: 10
   },
   segmentRow: {
     flexDirection: 'row',
@@ -252,77 +167,25 @@ const styles = StyleSheet.create({
   },
   segment: {
     flex: 1,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: theme.border
-  },
-  segmentFilled: {
-    backgroundColor: theme.accent
+    height: 6,
+    borderRadius: 999
   },
   queueMetaRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 6,
-    gap: 8
-  },
-  queueCountText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: theme.textPrimary
-  },
-  estimatedWaitText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: theme.textSecondary,
-    flexShrink: 1,
-    textAlign: 'right'
+    marginTop: 6
   },
   actionsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
     gap: 8,
-    marginTop: 10
+    marginTop: 12
   },
-  directionsBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: theme.surface2,
-    borderWidth: 1,
-    borderColor: theme.borderStrong,
-    borderRadius: theme.radii.md,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    gap: 5
-  },
-  directionsText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: theme.textPrimary
+  directionBtn: {
+    minHeight: 44
   },
   joinBtn: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: theme.accent,
-    borderRadius: theme.radii.md,
-    paddingVertical: 9,
-    paddingHorizontal: 12,
-    gap: 5
-  },
-  joinBtnPaused: {
-    backgroundColor: theme.surface2,
-    borderWidth: 1,
-    borderColor: theme.borderStrong
-  },
-  joinText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: theme.accentText
-  },
-  joinTextPaused: {
-    color: theme.textPrimary
+    minHeight: 44
   }
 });

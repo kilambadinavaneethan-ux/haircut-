@@ -71,15 +71,15 @@ for (const app of apps) {
     env: { ...process.env, FORCE_COLOR: '1' }
   });
 
-  child.stdout.on('data', (data) => {
+  child.stdout.on('data', data => {
     process.stdout.write(`${app.color}${app.prefix}${resetColor} ${data}`);
   });
 
-  child.stderr.on('data', (data) => {
+  child.stderr.on('data', data => {
     process.stderr.write(`${app.color}${app.prefix} [ERR]${resetColor} ${data}`);
   });
 
-  child.on('exit', (code) => {
+  child.on('exit', code => {
     console.log(`${app.color}${app.prefix}${resetColor} exited with code ${code}`);
   });
 

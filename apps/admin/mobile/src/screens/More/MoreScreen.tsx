@@ -1,0 +1,176 @@
+import React from 'react';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import {
+  AppText,
+  Button,
+  Card,
+  IoniconName,
+  Screen,
+  StatusPill,
+  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTheme
+} from '@quickcut/ui';
+import { MoreSubScreenKey } from '../../constants/admin';
+
+export interface MoreScreenProps {
+  adminName: string;
+  adminEmail: string;
+  barbersCount: number;
+  openTicketsCount: number;
+  bottomInset: number;
+  onNavigateSubScreen: (sub: Exclude<MoreSubScreenKey, 'menu'>) => void;
+  onSignOut: () => void;
+}
+
+export function MoreScreen({
+  adminName,
+  adminEmail,
+  barbersCount,
+  openTicketsCount,
+  bottomInset,
+  onNavigateSubScreen,
+  onSignOut
+}: MoreScreenProps) {
+  const theme = useTheme();
+
+  const items: {
+    key: Exclude<MoreSubScreenKey, 'menu'>;
+    title: string;
+    subtitle: string;
+    icon: IoniconName;
+    badge?: string;
+    badgeDanger?: boolean;
+  }[] = [
+    {
+      key: 'staff',
+      title: 'Staff Barbers',
+      subtitle: `${barbersCount} barbers & chairs across shops`,
+      icon: 'cut-outline'
+    },
+    {
+      key: 'audit',
+      title: 'Audit Trail',
+      subtitle: 'Filter platform events & commission changes',
+      icon: 'document-text-outline'
+    },
+    {
+      key: 'tickets',
+      title: 'Support Desk',
+      subtitle: 'Disputes, shop inquiries & ticket resolution',
+      icon: 'help-buoy-outline',
+      badge: openTicketsCount > 0 ? `${openTicketsCount} open` : undefined,
+      badgeDanger: openTicketsCount > 0
+    },
+    {
+      key: 'profile',
+      title: 'My Profile',
+      subtitle: `${adminName} • ${adminEmail}`,
+      icon: 'person-outline'
+    }
+  ];
+
+  return (
+    <Screen
+      scroll
+      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + bottomInset}
+      edges={['left', 'right']}
+    >
+      <AppText variant="title" weight="800" color="primary">
+        More
+      </AppText>
+      <AppText variant="caption" color="secondary" style={styles.subtitle}>
+        Operations tools, logs, support tickets, and administrator profile.
+      </AppText>
+
+      <Card padding={0} style={styles.listCard}>
+        {items.map((item, idx) => (
+          <TouchableOpacity
+            key={item.key}
+            accessibilityRole="button"
+            accessibilityLabel={item.title}
+            activeOpacity={0.85}
+            onPress={() => onNavigateSubScreen(item.key)}
+            style={[
+              styles.row,
+              {
+                borderBottomWidth: idx === items.length - 1 ? 0 : 1,
+                borderBottomColor: theme.colors.borderSubtle
+              }
+            ]}
+          >
+            <View
+              style={[
+                styles.iconBox,
+                {
+                  backgroundColor: theme.colors.accentSoft,
+                  borderColor: theme.colors.accentBorder,
+                  borderRadius: theme.radius.md
+                }
+              ]}
+            >
+              <Ionicons name={item.icon} size={20} color={theme.colors.ink} />
+            </View>
+
+            <View style={styles.textCol}>
+              <AppText variant="body" weight="700" color="primary">
+                {item.title}
+              </AppText>
+              <AppText variant="caption" color="secondary" numberOfLines={1} style={styles.rowSub}>
+                {item.subtitle}
+              </AppText>
+            </View>
+
+            {item.badge ? (
+              <StatusPill label={item.badge} tone={item.badgeDanger ? 'danger' : 'accent'} />
+            ) : null}
+
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+          </TouchableOpacity>
+        ))}
+      </Card>
+
+      <Button
+        label="Sign Out"
+        icon="log-out-outline"
+        variant="danger"
+        size="lg"
+        fullWidth
+        onPress={onSignOut}
+      />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  subtitle: {
+    marginTop: 2,
+    marginBottom: 16
+  },
+  listCard: {
+    overflow: 'hidden',
+    marginBottom: 16
+  },
+  row: {
+    minHeight: 62,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12
+  },
+  iconBox: {
+    width: 38,
+    height: 38,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  textCol: {
+    flex: 1,
+    minWidth: 0
+  },
+  rowSub: {
+    marginTop: 2
+  }
+});

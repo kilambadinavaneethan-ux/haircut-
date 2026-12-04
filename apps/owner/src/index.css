@@ -1,50 +1,71 @@
+/* Base fallbacks mirror @quickcut/shared COLORS.light; applyOwnerWebThemeVariables() sets exact runtime tokens from COLORS.light. */
 :root {
-  --bg-page: #FAFAF8;
-  --bg-card: #FFFFFF;
-  --bg-sidebar: #2D1810;
-  --bg-sidebar-hover: #3C2415;
-  --bg-sidebar-active: #43261B;
-  
-  --text-primary: #1A1A1A;
-  --text-secondary: #6B6B6B;
-  --text-muted: #9CA3AF;
-  --text-inverse: #FFFFFF;
-  --sidebar-text: #D6C7B2;
-  --sidebar-text-active: #FFFFFF;
-  
-  --brand-gold: #C8A96E;
-  --brand-gold-hover: #B89758;
-  --brand-gold-light: #FAF4E8;
-  --brand-gold-border: #E6D3A7;
-  --brand-espresso: #3C2415;
-  
-  --border-color: #E5E7EB;
-  --border-subtle: #F3F4F6;
-  --border-focus: #C8A96E;
-  
-  --status-success: #16A34A;
-  --status-success-bg: #F0FDF4;
-  --status-success-border: #BBF7D0;
-  
-  --status-warning: #EAB308;
-  --status-warning-bg: #FEFCE8;
-  --status-warning-border: #FEF08A;
-  
-  --status-error: #DC2626;
-  --status-error-bg: #FEF2F2;
-  --status-error-border: #FECACA;
-  
-  --status-info: #2563EB;
-  --status-info-bg: #EFF6FF;
-  --status-info-border: #BFDBFE;
-  
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-  --shadow-modal: 0 20px 25px -5px rgba(0, 0, 0, 0.15), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-  
-  --font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --bg-page: #faf7f2;
+  --bg-card: #ffffff;
+  --bg-subtle: #f3ece2;
+  --bg-muted: #eae0d3;
+  --bg-sidebar: #3c2415;
+  --bg-sidebar-hover: color-mix(in srgb, #ffffff 8%, #3c2415);
+  --bg-sidebar-active: color-mix(in srgb, #c8a96e 18%, #3c2415);
+  --bg-sidebar-card: color-mix(in srgb, #1c1713 42%, #3c2415);
+  --sidebar-divider: color-mix(in srgb, #ffffff 10%, transparent);
+
+  --text-primary: #1c1713;
+  --text-secondary: #55483d;
+  --text-muted: #8c7d70;
+  --text-inverse: #ffffff;
+  --sidebar-text: #f5f0e8;
+  --sidebar-text-muted: rgba(245, 240, 232, 0.72);
+  --sidebar-text-active: #ffffff;
+
+  --brand-gold: #c8a96e;
+  --brand-gold-hover: color-mix(in srgb, #c8a96e 88%, #1c1713);
+  --brand-gold-light: rgba(200, 169, 110, 0.16);
+  --brand-gold-border: rgba(200, 169, 110, 0.42);
+  --brand-espresso: #3c2415;
+
+  --border-color: #e2d6c5;
+  --border-subtle: #efe7dc;
+  --border-strong: #c5b49e;
+  --border-focus: #c8a96e;
+
+  --status-success: #2e7d32;
+  --status-success-bg: #e8f5e9;
+  --status-success-border: rgba(46, 125, 50, 0.35);
+
+  --status-warning: #b45309;
+  --status-warning-bg: #fef3c7;
+  --status-warning-border: rgba(180, 83, 9, 0.35);
+
+  --status-error: #b91c1c;
+  --status-error-bg: #fee2e2;
+  --status-error-border: rgba(185, 28, 28, 0.35);
+
+  --status-info: #8c6d38;
+  --status-info-bg: #fdf8f0;
+  --status-info-border: rgba(140, 109, 56, 0.35);
+
+  --overlay-bg: rgba(28, 23, 19, 0.55);
+
+  --shadow-sm: 0 1px 2px 0 color-mix(in srgb, var(--brand-espresso) 6%, transparent);
+  --shadow-card:
+    0 1px 3px color-mix(in srgb, var(--brand-espresso) 8%, transparent),
+    0 1px 2px color-mix(in srgb, var(--brand-espresso) 4%, transparent);
+  --shadow-md:
+    0 4px 6px -1px color-mix(in srgb, var(--brand-espresso) 8%, transparent),
+    0 2px 4px -1px color-mix(in srgb, var(--brand-espresso) 4%, transparent);
+  --shadow-lg:
+    0 10px 15px -3px color-mix(in srgb, var(--brand-espresso) 10%, transparent),
+    0 4px 6px -2px color-mix(in srgb, var(--brand-espresso) 5%, transparent);
+  --shadow-modal:
+    0 20px 25px -5px color-mix(in srgb, var(--brand-espresso) 15%, transparent),
+    0 10px 10px -5px color-mix(in srgb, var(--brand-espresso) 5%, transparent);
+  --shadow-sidebar: 2px 0 8px color-mix(in srgb, var(--brand-espresso) 18%, transparent);
+  --shadow-gold-glow: 0 2px 4px color-mix(in srgb, var(--brand-gold) 28%, transparent);
+
+  --font-family:
+    system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif;
 }
 
 * {
@@ -61,7 +82,12 @@ body {
   min-height: 100vh;
 }
 
-h1, h2, h3, h4, h5, h6 {
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
   color: var(--text-primary);
   font-weight: 700;
   letter-spacing: -0.015em;
@@ -79,24 +105,31 @@ button:disabled {
   cursor: not-allowed;
 }
 
-input, select, textarea {
+input,
+select,
+textarea {
   font-family: inherit;
-  background-color: #FFFFFF;
+  background-color: var(--bg-card);
   border: 1px solid var(--border-color);
   color: var(--text-primary);
   padding: 10px 14px;
   border-radius: 8px;
   outline: none;
   font-size: 14px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
-input:focus, select:focus, textarea:focus {
+input:focus,
+select:focus,
+textarea:focus {
   border-color: var(--border-focus);
-  box-shadow: 0 0 0 3px rgba(200, 169, 110, 0.2);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-gold) 22%, transparent);
 }
 
-input::placeholder, textarea::placeholder {
+input::placeholder,
+textarea::placeholder {
   color: var(--text-muted);
 }
 
@@ -122,13 +155,17 @@ input::placeholder, textarea::placeholder {
   text-transform: capitalize;
 }
 
-.badge-approved, .badge-completed, .badge-active, .badge-paid {
+.badge-approved,
+.badge-completed,
+.badge-active,
+.badge-paid {
   background-color: var(--status-success-bg);
   color: var(--status-success);
   border: 1px solid var(--status-success-border);
 }
 
-.badge-pending, .badge-waiting {
+.badge-pending,
+.badge-waiting {
   background-color: var(--status-warning-bg);
   color: var(--status-warning);
   border: 1px solid var(--status-warning-border);
@@ -140,7 +177,10 @@ input::placeholder, textarea::placeholder {
   border: 1px solid var(--status-info-border);
 }
 
-.badge-suspended, .badge-rejected, .badge-no_show, .badge-cancelled {
+.badge-suspended,
+.badge-rejected,
+.badge-no_show,
+.badge-cancelled {
   background-color: var(--status-error-bg);
   color: var(--status-error);
   border: 1px solid var(--status-error-border);
@@ -168,7 +208,7 @@ th {
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  background-color: #FAF8F5;
+  background-color: var(--bg-subtle);
 }
 
 td {
@@ -183,14 +223,14 @@ tr:last-child td {
 }
 
 tr:hover td {
-  background-color: #FAF9F6;
+  background-color: var(--bg-page);
 }
 
 /* Modals */
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.45);
+  background: var(--overlay-bg);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
@@ -201,7 +241,7 @@ tr:hover td {
 }
 
 .modal-content {
-  background: #FFFFFF;
+  background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: 16px;
   width: 100%;
@@ -214,13 +254,23 @@ tr:hover td {
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes slideUp {
-  from { opacity: 0; transform: translateY(12px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 /* Responsive grid */
@@ -251,7 +301,7 @@ tr:hover td {
     left: 0;
     bottom: 0;
     transform: translateX(-100%);
-    box-shadow: 4px 0 20px rgba(0, 0, 0, 0.35) !important;
+    box-shadow: 4px 0 20px color-mix(in srgb, var(--brand-espresso) 35%, transparent) !important;
   }
   .sidebar-nav.sidebar-open {
     transform: translateX(0) !important;

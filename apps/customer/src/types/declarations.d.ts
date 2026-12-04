@@ -3,7 +3,7 @@ declare module '@expo/vector-icons' {
   import { TextProps } from 'react-native';
 
   export interface IconProps extends TextProps {
-    name: any;
+    name: string;
     size?: number;
     color?: string;
   }
@@ -18,7 +18,7 @@ declare module '@expo/vector-icons/Ionicons' {
   import { TextProps } from 'react-native';
 
   export interface IconProps extends TextProps {
-    name: any;
+    name: string;
     size?: number;
     color?: string;
   }

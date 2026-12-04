@@ -23,7 +23,8 @@ export async function validateReferralCode(code: string): Promise<ReferralValida
 
     return {
       valid: false,
-      message: error?.message || 'Referral code not found. Please verify with your barber or shop owner.'
+      message:
+        error?.message || 'Referral code not found. Please verify with your barber or shop owner.'
     };
   } catch (err) {
     console.warn('validate_referral_code RPC error:', err);

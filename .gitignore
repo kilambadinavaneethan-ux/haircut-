@@ -16,9 +16,12 @@ dist/
 build/
 .expo/
 .expo-shared/
+.expo-verify-*-tmp/
 web-build/
 *.tsbuildinfo
 supabase/.temp/
+android/
+ios/
 
 # Logs & temp
 npm-debug.log*

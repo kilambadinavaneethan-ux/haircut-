@@ -99,11 +99,13 @@ export async function createStaffJoinCode(
       };
     }
 
-    return (data as CreateStaffJoinCodeResult) || {
-      success: false,
-      error: 'EMPTY_RESPONSE',
-      message: 'No response from server.'
-    };
+    return (
+      (data as CreateStaffJoinCodeResult) || {
+        success: false,
+        error: 'EMPTY_RESPONSE',
+        message: 'No response from server.'
+      }
+    );
   } catch (err: unknown) {
     return {
       success: false,
@@ -128,11 +130,13 @@ export async function revokeStaffJoinCode(codeId: string): Promise<RevokeStaffJo
       };
     }
 
-    return (data as RevokeStaffJoinCodeResult) || {
-      success: false,
-      error: 'EMPTY_RESPONSE',
-      message: 'No response from server.'
-    };
+    return (
+      (data as RevokeStaffJoinCodeResult) || {
+        success: false,
+        error: 'EMPTY_RESPONSE',
+        message: 'No response from server.'
+      }
+    );
   } catch (err: unknown) {
     return {
       success: false,
@@ -198,11 +202,13 @@ export async function redeemShopJoinCode(code: string): Promise<RedeemShopJoinCo
       };
     }
 
-    return (data as RedeemShopJoinCodeResult) || {
-      success: false,
-      error: 'EMPTY_RESPONSE',
-      message: 'No response from server.'
-    };
+    return (
+      (data as RedeemShopJoinCodeResult) || {
+        success: false,
+        error: 'EMPTY_RESPONSE',
+        message: 'No response from server.'
+      }
+    );
   } catch (err: unknown) {
     return {
       success: false,

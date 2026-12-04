@@ -1,19 +1,11 @@
-import React, { useState, useEffect } from 'react';
-import {
-  Modal,
-  StyleSheet,
-  Text,
-  View,
-  TouchableOpacity,
-  TextInput,
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  SafeAreaView,
-  StatusBar
-} from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Modal, StyleSheet, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { AppText, EmptyState, ErrorBanner, IconButton, useTheme } from '@quickcut/ui';
+import { QRScannerManualEntry } from './QRScannerManualEntry';
 
 interface StaffQRScannerModalProps {
   visible: boolean;
@@ -21,11 +13,8 @@ interface StaffQRScannerModalProps {
   onVerifyCode: (tokenOrNumber: string) => Promise<void>;
 }
 
-export function StaffQRScannerModal({
-  visible,
-  onClose,
-  onVerifyCode
-}: StaffQRScannerModalProps) {
+export function StaffQRScannerModal({ visible, onClose, onVerifyCode }: StaffQRScannerModalProps) {
+  const theme = useTheme();
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
   const [manualCode, setManualCode] = useState('');
@@ -48,24 +37,12 @@ export function StaffQRScannerModal({
     }
   }, [visible, permission?.granted, requestPermission]);
 
-  const handleBarcodeScanned = async ({ data }: { data: string }) => {
-    if (scanned || verifying || success) return;
-    setScanned(true);
-    await processCode(data);
-  };
-
-  const handleManualSubmit = async () => {
-    if (!manualCode.trim() || verifying || success) return;
-    await processCode(manualCode.trim());
-  };
-
   const processCode = async (code: string) => {
     setVerifying(true);
     setErrorMessage(null);
     try {
       await onVerifyCode(code);
       setSuccess(true);
-      // Brief delay to showcase the verified state
       setTimeout(() => {
         onClose();
       }, 900);
@@ -78,6 +55,21 @@ export function StaffQRScannerModal({
     }
   };
 
+  const handleBarcodeScanned = async ({ data }: { data: string }) => {
+    if (scanned || verifying || success) return;
+    setScanned(true);
+    await processCode(data);
+  };
+
+  const handleManualSubmit = async () => {
+    if (!manualCode.trim() || verifying || success) return;
+    await processCode(manualCode.trim());
+  };
+
+  const accentBorder = {
+    borderColor: success ? theme.colors.status.success.solid : theme.colors.accent
+  };
+
   return (
     <Modal
       visible={visible}
@@ -85,171 +77,120 @@ export function StaffQRScannerModal({
       presentationStyle="fullScreen"
       onRequestClose={onClose}
     >
-      <SafeAreaView style={styles.container}>
-        <StatusBar barStyle="light-content" />
+      <SafeAreaView
+        style={[styles.container, { backgroundColor: theme.colors.background }]}
+        edges={['top', 'bottom', 'left', 'right']}
+      >
+        <StatusBar style="dark" />
 
-        {/* Top Header Bar */}
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.backBtn}
+        {/* Header */}
+        <View
+          style={[
+            styles.header,
+            {
+              backgroundColor: theme.colors.surface,
+              borderBottomColor: theme.colors.borderSubtle
+            }
+          ]}
+        >
+          <IconButton
+            icon="arrow-back"
+            variant="subtle"
+            accessibilityLabel="Back"
             onPress={onClose}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="arrow-back" size={18} color="#C8A96E" />
-            <Text style={styles.backBtnText}>Back</Text>
-          </TouchableOpacity>
-
+          />
           <View style={styles.headerTitleContainer}>
-            <Ionicons name="qr-code-outline" size={18} color="#C8A96E" />
-            <Text style={styles.headerTitle}>Scan Arrival QR</Text>
+            <Ionicons name="qr-code-outline" size={18} color={theme.colors.accent} />
+            <AppText variant="subheading" weight="700">
+              Scan Arrival QR
+            </AppText>
           </View>
-          <TouchableOpacity
+          <IconButton
+            icon="close"
+            variant="subtle"
+            accessibilityLabel="Close scanner"
             onPress={onClose}
-            style={styles.closeBtn}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          >
-            <Ionicons name="close" size={22} color="#F5F5F5" />
-          </TouchableOpacity>
+          />
         </View>
 
-        <Text style={styles.instructionsText}>
-          Align the customer&apos;s arrival pass QR code within the frame
-        </Text>
+        <View style={styles.instructionsWrap}>
+          <AppText variant="caption" color="secondary" align="center">
+            Align the customer&apos;s arrival pass QR code within the frame
+          </AppText>
+        </View>
 
-        {/* Error Notification */}
-        {errorMessage && (
-          <View style={styles.errorAlert}>
-            <Ionicons name="alert-circle-outline" size={18} color="#EF4444" />
-            <Text style={styles.errorAlertText}>{errorMessage}</Text>
+        {errorMessage ? (
+          <View style={styles.errorWrap}>
+            <ErrorBanner message={errorMessage} />
           </View>
-        )}
+        ) : null}
 
-        {/* Viewfinder Area */}
-        <View style={styles.cameraContainer}>
+        {/* Dark Camera Viewfinder using semantic overlay token */}
+        <View style={[styles.cameraContainer, { backgroundColor: theme.colors.overlay }]}>
           {permission?.granted ? (
             <CameraView
               style={StyleSheet.absoluteFill}
               facing="back"
-              barcodeScannerSettings={{
-                barcodeTypes: ['qr']
-              }}
+              barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
               onBarcodeScanned={scanned ? undefined : handleBarcodeScanned}
             >
-              {/* Darkened overlay surrounding the scan window */}
-              <View style={styles.overlay}>
-                {/* Target Scan Window */}
-                <View style={[styles.targetWindow, success && styles.targetWindowSuccess]}>
-                  {/* Corner Accent Markers */}
-                  <View style={[styles.corner, styles.cornerTopLeft, success && styles.cornerSuccess]} />
-                  <View style={[styles.corner, styles.cornerTopRight, success && styles.cornerSuccess]} />
-                  <View style={[styles.corner, styles.cornerBottomLeft, success && styles.cornerSuccess]} />
-                  <View style={[styles.corner, styles.cornerBottomRight, success && styles.cornerSuccess]} />
+              <View style={[styles.overlay, { backgroundColor: theme.colors.overlay }]}>
+                <View style={[styles.targetWindow, accentBorder]}>
+                  <View style={[styles.corner, styles.cornerTL, accentBorder]} />
+                  <View style={[styles.corner, styles.cornerTR, accentBorder]} />
+                  <View style={[styles.corner, styles.cornerBL, accentBorder]} />
+                  <View style={[styles.corner, styles.cornerBR, accentBorder]} />
 
-                  {/* Success checkmark badge */}
-                  {success && (
-                    <View style={styles.successBadge}>
-                      <Ionicons name="checkmark-circle" size={64} color="#22C55E" />
-                      <Text style={styles.successText}>Verified!</Text>
+                  {success ? (
+                    <View
+                      style={[
+                        styles.successBadge,
+                        { backgroundColor: theme.colors.status.success.bg }
+                      ]}
+                    >
+                      <Ionicons
+                        name="checkmark-circle"
+                        size={56}
+                        color={theme.colors.status.success.solid}
+                      />
+                      <AppText variant="heading" color="success" weight="800">
+                        Verified!
+                      </AppText>
                     </View>
-                  )}
+                  ) : null}
                 </View>
               </View>
             </CameraView>
           ) : (
-            <View style={styles.permissionContainer}>
-              <View style={styles.permissionIconCircle}>
-                <Ionicons name="camera-outline" size={32} color="#C8A96E" />
-              </View>
-              <Text style={styles.permissionHeading}>Camera Access Needed</Text>
-              <Text style={styles.permissionSubtext}>
-                QuickCut requires camera access to scan customer arrival passes.
-              </Text>
-              <TouchableOpacity
-                style={styles.permissionBtn}
-                onPress={requestPermission}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.permissionBtnText}>Enable Camera</Text>
-              </TouchableOpacity>
+            <View style={[styles.permissionBox, { backgroundColor: theme.colors.background }]}>
+              <EmptyState
+                icon="camera-outline"
+                title="Camera Access Needed"
+                subtitle="QuickCut requires camera access to scan customer arrival passes."
+                actionLabel="Enable Camera"
+                onAction={requestPermission}
+              />
             </View>
           )}
 
-          {/* Verifying Indicator */}
-          {verifying && (
-            <View style={styles.verifyingOverlay}>
-              <ActivityIndicator size="large" color="#C8A96E" />
-              <Text style={styles.verifyingText}>Verifying arrival pass...</Text>
+          {verifying ? (
+            <View style={[styles.verifyingOverlay, { backgroundColor: theme.colors.overlay }]}>
+              <ActivityIndicator size="large" color={theme.colors.accent} />
+              <AppText variant="body" color="onInk" weight="600">
+                Verifying arrival pass...
+              </AppText>
             </View>
-          )}
+          ) : null}
         </View>
 
-        {/* Manual Code Entry Section */}
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.bottomSection}
-        >
-          {!showManualInput ? (
-            <TouchableOpacity
-              style={styles.toggleManualBtn}
-              onPress={() => setShowManualInput(true)}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="keypad-outline" size={16} color="#C8A96E" />
-              <Text style={styles.toggleManualText}>Enter code manually</Text>
-            </TouchableOpacity>
-          ) : (
-            <View style={styles.manualInputCard}>
-              <View style={styles.manualCardHeader}>
-                <Text style={styles.manualCardTitle}>MANUAL CODE ENTRY</Text>
-                <TouchableOpacity
-                  onPress={() => setShowManualInput(false)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Ionicons name="close" size={18} color="#A0A0A0" />
-                </TouchableOpacity>
-              </View>
-
-              <View style={styles.manualRow}>
-                <View style={styles.inputWrapper}>
-                  <Ionicons
-                    name="ticket-outline"
-                    size={18}
-                    color="#A0A0A0"
-                    style={styles.manualInputIcon}
-                  />
-                  <TextInput
-                    style={styles.manualInput}
-                    placeholder="Enter pass token or ID"
-                    placeholderTextColor="#6B7280"
-                    value={manualCode}
-                    onChangeText={setManualCode}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    returnKeyType="done"
-                    onSubmitEditing={handleManualSubmit}
-                  />
-                </View>
-
-                <TouchableOpacity
-                  style={[
-                    styles.verifyBtn,
-                    (!manualCode.trim() || verifying) && styles.verifyBtnDisabled
-                  ]}
-                  onPress={handleManualSubmit}
-                  disabled={!manualCode.trim() || verifying}
-                  activeOpacity={0.85}
-                >
-                  {verifying ? (
-                    <ActivityIndicator color="#0F0F0F" size="small" />
-                  ) : (
-                    <Text style={styles.verifyBtnText}>Verify</Text>
-                  )}
-                </TouchableOpacity>
-              </View>
-            </View>
-          )}
-        </KeyboardAvoidingView>
+        <QRScannerManualEntry
+          showManualInput={showManualInput}
+          manualCode={manualCode}
+          verifying={verifying}
+          onShowManual={setShowManualInput}
+          onChangeManualCode={setManualCode}
+          onSubmitManual={handleManualSubmit}
+        />
       </SafeAreaView>
     </Modal>
   );
@@ -257,88 +198,36 @@ export function StaffQRScannerModal({
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    backgroundColor: '#0F0F0F'
+    flex: 1
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 8
-  },
-  backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 5,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    backgroundColor: 'rgba(200, 169, 110, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(200, 169, 110, 0.25)',
-    gap: 4
-  },
-  backBtnText: {
-    color: '#C8A96E',
-    fontSize: 13,
-    fontWeight: '600'
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: 1
   },
   headerTitleContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8
   },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#F5F5F5'
+  instructionsWrap: {
+    paddingHorizontal: 16,
+    paddingVertical: 10
   },
-  closeBtn: {
-    padding: 6,
-    borderRadius: 8,
-    backgroundColor: '#1A1A1A'
-  },
-  instructionsText: {
-    fontSize: 13,
-    color: '#A0A0A0',
-    textAlign: 'center',
-    marginTop: 4,
-    marginBottom: 12,
-    paddingHorizontal: 24
-  },
-  errorAlert: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(239, 68, 68, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.3)',
-    marginHorizontal: 20,
-    marginBottom: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 8,
-    gap: 8
-  },
-  errorAlertText: {
-    flex: 1,
-    color: '#EF4444',
-    fontSize: 13,
-    fontWeight: '500'
+  errorWrap: {
+    paddingHorizontal: 16,
+    paddingBottom: 10
   },
   cameraContainer: {
     flex: 1,
-    marginHorizontal: 16,
-    borderRadius: 16,
     overflow: 'hidden',
-    backgroundColor: '#1A1A1A',
-    borderWidth: 1,
-    borderColor: '#242424',
     position: 'relative'
   },
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
     alignItems: 'center',
     justifyContent: 'center'
   },
@@ -346,184 +235,64 @@ const styles = StyleSheet.create({
     width: 240,
     height: 240,
     borderRadius: 16,
-    position: 'relative',
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.03)'
-  },
-  targetWindowSuccess: {
-    backgroundColor: 'rgba(34, 197, 94, 0.15)'
+    position: 'relative'
   },
   corner: {
     position: 'absolute',
-    width: 32,
-    height: 32,
-    borderColor: '#C8A96E'
+    width: 28,
+    height: 28
   },
-  cornerSuccess: {
-    borderColor: '#22C55E'
+  cornerTL: {
+    top: -2,
+    left: -2,
+    borderTopWidth: 4,
+    borderLeftWidth: 4,
+    borderTopLeftRadius: 14
   },
-  cornerTopLeft: {
-    top: 0,
-    left: 0,
-    borderTopWidth: 3,
-    borderLeftWidth: 3,
-    borderTopLeftRadius: 12
+  cornerTR: {
+    top: -2,
+    right: -2,
+    borderTopWidth: 4,
+    borderRightWidth: 4,
+    borderTopRightRadius: 14
   },
-  cornerTopRight: {
-    top: 0,
-    right: 0,
-    borderTopWidth: 3,
-    borderRightWidth: 3,
-    borderTopRightRadius: 12
+  cornerBL: {
+    bottom: -2,
+    left: -2,
+    borderBottomWidth: 4,
+    borderLeftWidth: 4,
+    borderBottomLeftRadius: 14
   },
-  cornerBottomLeft: {
-    bottom: 0,
-    left: 0,
-    borderBottomWidth: 3,
-    borderLeftWidth: 3,
-    borderBottomLeftRadius: 12
-  },
-  cornerBottomRight: {
-    bottom: 0,
-    right: 0,
-    borderBottomWidth: 3,
-    borderRightWidth: 3,
-    borderBottomRightRadius: 12
+  cornerBR: {
+    bottom: -2,
+    right: -2,
+    borderBottomWidth: 4,
+    borderRightWidth: 4,
+    borderBottomRightRadius: 14
   },
   successBadge: {
+    paddingHorizontal: 24,
+    paddingVertical: 16,
+    borderRadius: 16,
     alignItems: 'center',
-    justifyContent: 'center',
     gap: 6
   },
-  successText: {
-    color: '#22C55E',
-    fontSize: 18,
-    fontWeight: '800',
-    letterSpacing: 0.5
-  },
-  permissionContainer: {
+  permissionBox: {
     flex: 1,
-    alignItems: 'center',
     justifyContent: 'center',
-    padding: 32
-  },
-  permissionIconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
-    backgroundColor: '#242424',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16
-  },
-  permissionHeading: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#F5F5F5',
-    marginBottom: 8
-  },
-  permissionSubtext: {
-    fontSize: 13,
-    color: '#A0A0A0',
-    textAlign: 'center',
-    lineHeight: 18,
-    marginBottom: 20
-  },
-  permissionBtn: {
-    backgroundColor: '#C8A96E',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 10
-  },
-  permissionBtnText: {
-    color: '#0F0F0F',
-    fontSize: 14,
-    fontWeight: '700'
+    padding: 20
   },
   verifyingOverlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(15, 15, 15, 0.85)',
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12
-  },
-  verifyingText: {
-    color: '#F5F5F5',
-    fontSize: 15,
-    fontWeight: '600'
-  },
-  bottomSection: {
-    paddingHorizontal: 16,
-    paddingVertical: 16
-  },
-  toggleManualBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 12
-  },
-  toggleManualText: {
-    color: '#C8A96E',
-    fontSize: 14,
-    fontWeight: '600'
-  },
-  manualInputCard: {
-    backgroundColor: '#1A1A1A',
-    borderRadius: 12,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#242424'
-  },
-  manualCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10
-  },
-  manualCardTitle: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#A0A0A0',
-    letterSpacing: 1
-  },
-  manualRow: {
-    flexDirection: 'row',
-    gap: 10
-  },
-  inputWrapper: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#0F0F0F',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#242424',
-    paddingHorizontal: 12
-  },
-  manualInputIcon: {
-    marginRight: 8
-  },
-  manualInput: {
-    flex: 1,
-    color: '#F5F5F5',
-    fontSize: 14,
-    paddingVertical: 10
-  },
-  verifyBtn: {
-    backgroundColor: '#C8A96E',
-    borderRadius: 8,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  verifyBtnDisabled: {
-    opacity: 0.5
-  },
-  verifyBtnText: {
-    color: '#0F0F0F',
-    fontSize: 14,
-    fontWeight: '700'
   }
 });

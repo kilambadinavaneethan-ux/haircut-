@@ -1,0 +1,248 @@
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
+import { QueueEntryWithDetails } from '@quickcut/shared';
+import {
+  AppText,
+  Button,
+  Card,
+  Chip,
+  EmptyState,
+  ErrorBanner,
+  LoadingState,
+  Screen,
+  StatusPill,
+  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTheme
+} from '@quickcut/ui';
+
+export interface QueueScreenProps {
+  activeQueueEntries: QueueEntryWithDetails[];
+  loadingData: boolean;
+  refreshing: boolean;
+  isLive: boolean;
+  dataError: string | null;
+  onRetry: () => void;
+  onRefresh: () => void;
+  onVerifyCheckIn: (entry: QueueEntryWithDetails) => void;
+  onStartService: (entry: QueueEntryWithDetails) => void;
+  onCompleteService: (entry: QueueEntryWithDetails) => void;
+  onCancelTicket: (entry: QueueEntryWithDetails) => void;
+}
+
+export function QueueScreen({
+  activeQueueEntries,
+  loadingData,
+  refreshing,
+  isLive,
+  dataError,
+  onRetry,
+  onRefresh,
+  onVerifyCheckIn,
+  onStartService,
+  onCompleteService,
+  onCancelTicket
+}: QueueScreenProps) {
+  const theme = useTheme();
+
+  return (
+    <Screen
+      scroll
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 32}
+    >
+      {dataError ? (
+        <View style={styles.sectionGap}>
+          <ErrorBanner message={dataError} onRetry={onRetry} />
+        </View>
+      ) : null}
+
+      <View style={[styles.headerRow, styles.sectionGap]}>
+        <View style={styles.headerLeft}>
+          <AppText variant="heading" weight="800">
+            Active Customer Queue
+          </AppText>
+          <StatusPill
+            label={isLive ? 'Live' : 'Connecting'}
+            tone={isLive ? 'success' : 'neutral'}
+          />
+        </View>
+        <AppText variant="caption" color="secondary" weight="700">
+          {activeQueueEntries.length} active
+        </AppText>
+      </View>
+
+      {loadingData && !refreshing ? (
+        <View style={styles.sectionGap}>
+          <LoadingState message="Loading live queue..." size="small" />
+        </View>
+      ) : null}
+
+      {activeQueueEntries.length === 0 ? (
+        <EmptyState
+          icon="calendar-clear-outline"
+          title="Queue Is Currently Clear"
+          subtitle="Customers who join your queue via the Customer App will appear here in real-time."
+        />
+      ) : (
+        <View style={styles.cardsGap}>
+          {activeQueueEntries.map(entry => {
+            const isCheckedIn = !!entry.checked_in_at;
+            const isInChair = entry.status === 'in_service';
+            const customerName = entry.customer?.full_name || entry.guest_name || 'Walk-in Guest';
+
+            return (
+              <Card
+                key={entry.id}
+                highlighted={isInChair}
+                style={[
+                  styles.queueCard,
+                  {
+                    borderLeftColor: isInChair
+                      ? theme.colors.status.success.solid
+                      : theme.colors.accent
+                  }
+                ]}
+              >
+                <View style={styles.cardTop}>
+                  <View
+                    style={[
+                      styles.numBadge,
+                      {
+                        backgroundColor: theme.colors.surfaceMuted,
+                        borderColor: isInChair
+                          ? theme.colors.status.success.solid
+                          : theme.colors.ink,
+                        borderRadius: theme.radius.md
+                      }
+                    ]}
+                  >
+                    <AppText
+                      variant="subheading"
+                      color={isInChair ? 'success' : 'primary'}
+                      weight="800"
+                    >
+                      #{entry.queue_number}
+                    </AppText>
+                  </View>
+
+                  <View style={styles.infoCol}>
+                    <AppText variant="subheading" weight="700" numberOfLines={1}>
+                      {customerName}
+                    </AppText>
+                    <AppText variant="caption" color="secondary" numberOfLines={1}>
+                      {entry.service?.name || 'Haircut Service'} • ₹{entry.service?.price || 200}
+                    </AppText>
+                    <View style={styles.arrivalRow}>
+                      <StatusPill
+                        label={isCheckedIn ? 'Arrival Verified' : 'Waiting Arrival Pass'}
+                        tone={isCheckedIn ? 'success' : 'warning'}
+                        icon={isCheckedIn ? 'checkmark-circle' : 'time-outline'}
+                      />
+                    </View>
+                  </View>
+
+                  <StatusPill
+                    label={isInChair ? 'IN CHAIR' : 'WAITING'}
+                    tone={isInChair ? 'success' : 'warning'}
+                  />
+                </View>
+
+                <View style={styles.actionsRow}>
+                  {!isCheckedIn ? (
+                    <Chip
+                      label="Accept Arrival"
+                      icon="qr-code-outline"
+                      onPress={() => onVerifyCheckIn(entry)}
+                    />
+                  ) : null}
+
+                  {!isInChair ? (
+                    <Button
+                      label="Seat / Start Service"
+                      variant="primary"
+                      size="sm"
+                      onPress={() => onStartService(entry)}
+                      style={styles.flexBtn}
+                    />
+                  ) : (
+                    <Button
+                      label="Complete Cut"
+                      variant="accent"
+                      size="sm"
+                      onPress={() => onCompleteService(entry)}
+                      style={styles.flexBtn}
+                    />
+                  )}
+
+                  <Button
+                    label="Cancel"
+                    variant="danger"
+                    size="sm"
+                    onPress={() => onCancelTicket(entry)}
+                  />
+                </View>
+              </Card>
+            );
+          })}
+        </View>
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  sectionGap: {
+    marginBottom: 14
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+    flexWrap: 'wrap'
+  },
+  cardsGap: {
+    gap: 12
+  },
+  queueCard: {
+    borderLeftWidth: 4,
+    gap: 12
+  },
+  cardTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10
+  },
+  numBadge: {
+    minWidth: 48,
+    height: 48,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6
+  },
+  infoCol: {
+    flex: 1,
+    gap: 4
+  },
+  arrivalRow: {
+    alignSelf: 'flex-start',
+    marginTop: 2
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    alignItems: 'center'
+  },
+  flexBtn: {
+    flex: 1
+  }
+});

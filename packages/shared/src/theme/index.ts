@@ -1,6 +1,6 @@
 /**
  * QuickCut Barber Shop Design System
- * 
+ *
  * Aesthetic: Premium Barbershop — warm, masculine, sophisticated.
  * Materials & Palette: Matte obsidian black, warm aged gold, rich dark espresso, clean vintage cream.
  */
@@ -55,21 +55,21 @@ export interface ThemeColors {
 export const COLORS = {
   light: {
     bg: {
-      primary: '#FAF7F2',     // Warm linen / off-white cream
-      secondary: '#F3ECE2',   // Warm parchment surface
-      tertiary: '#EAE0D3',    // Warm muted container surface
-      elevated: '#FFFFFF'     // Clean elevated card surface
+      primary: '#FAF7F2', // Warm linen / off-white cream
+      secondary: '#F3ECE2', // Warm parchment surface
+      tertiary: '#EAE0D3', // Warm muted container surface
+      elevated: '#FFFFFF' // Clean elevated card surface
     },
     text: {
-      primary: '#1C1713',     // Rich deep espresso-black
-      secondary: '#55483D',   // Roasted cocoa
-      muted: '#8C7D70',       // Warm taupe gray
-      inverse: '#FAF7F2'      // Clean cream for dark surfaces
+      primary: '#1C1713', // Rich deep espresso-black
+      secondary: '#55483D', // Roasted cocoa
+      muted: '#8C7D70', // Warm taupe gray
+      inverse: '#FAF7F2' // Clean cream for dark surfaces
     },
     brand: {
-      gold: '#C8A96E',        // Warm refined gold / brass
-      espresso: '#3C2415',    // Rich dark roasted espresso
-      cream: '#F5F0E8'        // Clean warm vintage cream
+      gold: '#C8A96E', // Warm refined gold / brass
+      espresso: '#3C2415', // Rich dark roasted espresso
+      cream: '#F5F0E8' // Clean warm vintage cream
     },
     status: {
       success: {
@@ -94,28 +94,28 @@ export const COLORS = {
       }
     },
     border: {
-      default: '#E2D6C5',     // Warm sand line
-      subtle: '#EFE7DC',      // Soft divider
-      strong: '#C5B49E'       // Distinct outline
+      default: '#E2D6C5', // Warm sand line
+      subtle: '#EFE7DC', // Soft divider
+      strong: '#C5B49E' // Distinct outline
     }
   },
   dark: {
     bg: {
-      primary: '#121110',     // Matte obsidian black
-      secondary: '#1C1917',   // Rich warm charcoal-espresso
-      tertiary: '#292524',    // Container surface
-      elevated: '#352F2B'     // Elevated card / modal surface
+      primary: '#121110', // Matte obsidian black
+      secondary: '#1C1917', // Rich warm charcoal-espresso
+      tertiary: '#292524', // Container surface
+      elevated: '#352F2B' // Elevated card / modal surface
     },
     text: {
-      primary: '#F5F0E8',     // Warm barbershop cream
-      secondary: '#C7BFB5',   // Muted warm parchment
-      muted: '#8E8478',       // Warm stone / taupe
-      inverse: '#121110'      // Matte obsidian for badges
+      primary: '#F5F0E8', // Warm barbershop cream
+      secondary: '#C7BFB5', // Muted warm parchment
+      muted: '#8E8478', // Warm stone / taupe
+      inverse: '#121110' // Matte obsidian for badges
     },
     brand: {
-      gold: '#C8A96E',        // Warm refined gold / brass
-      espresso: '#3C2415',    // Rich dark roasted espresso
-      cream: '#F5F0E8'        // Clean warm vintage cream
+      gold: '#C8A96E', // Warm refined gold / brass
+      espresso: '#3C2415', // Rich dark roasted espresso
+      cream: '#F5F0E8' // Clean warm vintage cream
     },
     status: {
       success: {
@@ -140,9 +140,9 @@ export const COLORS = {
       }
     },
     border: {
-      default: '#38322B',     // Warm dark border
-      subtle: '#26221D',      // Very soft separator
-      strong: '#544A3F'       // Pronounced outline
+      default: '#38322B', // Warm dark border
+      subtle: '#26221D', // Very soft separator
+      strong: '#544A3F' // Pronounced outline
     }
   },
   // Shared brand reference
@@ -151,6 +151,13 @@ export const COLORS = {
     espresso: '#3C2415',
     cream: '#F5F0E8'
   }
+} as const;
+
+export const MAP_LOCATE_COLORS = {
+  surface: '#FFFFFF',
+  border: 'rgba(0, 0, 0, 0.08)',
+  inactive: '#5F6368',
+  active: '#1A73E8'
 } as const;
 
 export const TYPOGRAPHY = {
@@ -205,6 +212,58 @@ export const SHADOWS = {
     shadowOpacity: 0.26,
     shadowRadius: 12,
     elevation: 8
+  }
+} as const;
+
+/**
+ * Soft, low-opacity espresso-tinted shadows tailored for the light / white-mixed theme.
+ */
+export const LIGHT_SHADOWS = {
+  sm: {
+    shadowColor: COLORS.brand.espresso,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 1
+  },
+  md: {
+    shadowColor: COLORS.brand.espresso,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.09,
+    shadowRadius: 10,
+    elevation: 3
+  },
+  lg: {
+    shadowColor: COLORS.brand.espresso,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.13,
+    shadowRadius: 18,
+    elevation: 6
+  }
+} as const;
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+/**
+ * Derived translucent surface/overlay tokens built strictly from COLORS.light.
+ */
+export const LIGHT_DERIVED_COLORS = {
+  accentSoft: hexToRgba(COLORS.light.brand.gold, 0.16),
+  accentBorder: hexToRgba(COLORS.light.brand.gold, 0.42),
+  inkMuted: hexToRgba(COLORS.light.brand.cream, 0.72),
+  overlay: hexToRgba(COLORS.light.text.primary, 0.55),
+  statusBorders: {
+    success: hexToRgba(COLORS.light.status.success.default, 0.35),
+    warning: hexToRgba(COLORS.light.status.warning.default, 0.35),
+    danger: hexToRgba(COLORS.light.status.error.default, 0.35),
+    info: hexToRgba(COLORS.light.status.info.default, 0.35),
+    neutral: COLORS.light.border.default
   }
 } as const;
 

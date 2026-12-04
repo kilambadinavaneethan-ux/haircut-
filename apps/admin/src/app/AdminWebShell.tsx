@@ -1,0 +1,297 @@
+import React from 'react';
+import { AccountManagement } from '../components/Accounts/AccountManagement';
+import { AuditLogViewer } from '../components/Audit/AuditLogViewer';
+import { AnomalyFraudWatch } from '../components/Fraud/AnomalyFraudWatch';
+import { PlatformActivity } from '../components/Activity/PlatformActivity';
+import { PlatformSettings } from '../components/Settings/PlatformSettings';
+import { ShopManagement } from '../components/Shops/ShopManagement';
+import { TicketsAndDisputes } from '../components/Tickets/TicketsAndDisputes';
+import { useAdminWebDashboard } from '../hooks/useAdminWebDashboard';
+import { AdminAuthScreen } from '../screens/Auth/AdminAuthScreen';
+import { AdminNavItem, AdminSidebar } from '../screens/Dashboard/AdminSidebar';
+import { AdminTopBar } from '../screens/Dashboard/AdminTopBar';
+import { Overview } from '../screens/Dashboard/Overview';
+
+export function AdminWebShell() {
+  const {
+    currentUser,
+    currentProfile,
+    authChecking,
+    activeTab,
+    setActiveTab,
+    mobileMenuOpen,
+    setMobileMenuOpen,
+    notificationsOpen,
+    setNotificationsOpen,
+    confirmSignOutOpen,
+    setConfirmSignOutOpen,
+    shops,
+    profiles,
+    services,
+    queueEntries,
+    tickets,
+    logs,
+    realtimeConnected,
+    bannerNotice,
+    setBannerNotice,
+    handleLoginSuccess,
+    handleSignOut,
+    handleShopUpdated,
+    handleProfileUpdated,
+    handleQueueEntryUpdated,
+    handleTicketUpdated,
+    handleSuspendShopFromAnomaly
+  } = useAdminWebDashboard();
+
+  if (authChecking) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          background: 'var(--bg-sidebar)',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          color: 'var(--accent-gold)'
+        }}
+      >
+        <div
+          style={{
+            width: 42,
+            height: 42,
+            borderRadius: '50%',
+            border: '3px solid var(--accent-gold-border)',
+            borderTopColor: 'var(--accent-gold)',
+            marginBottom: 16
+          }}
+        />
+        <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: '0.02em' }}>
+          Initializing QuickCut Admin Station...
+        </div>
+      </div>
+    );
+  }
+
+  if (!currentUser || !currentProfile) {
+    return <AdminAuthScreen onLoginSuccess={handleLoginSuccess} />;
+  }
+
+  const pendingApprovals = shops.filter(s => s.status === 'pending').length;
+  const openTickets = tickets.filter(t => t.status === 'open' || t.status === 'in_progress').length;
+  const completedCount = queueEntries.filter(e => e.status === 'completed').length;
+
+  const navItems: AdminNavItem[] = [
+    { id: 'overview', label: 'Overview' },
+    {
+      id: 'shops',
+      label: 'Shops',
+      count: pendingApprovals > 0 ? pendingApprovals : undefined
+    },
+    { id: 'accounts', label: 'Accounts' },
+    { id: 'activity', label: 'Live Activity' },
+    { id: 'fraud', label: 'Fraud & Safety' },
+    {
+      id: 'tickets',
+      label: 'Support Desk',
+      count: openTickets > 0 ? openTickets : undefined
+    },
+    { id: 'settings', label: 'Settings' },
+    { id: 'logs', label: 'Audit Logs' }
+  ];
+
+  return (
+    <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg-page)' }}>
+      <AdminSidebar
+        navItems={navItems}
+        activeTab={activeTab}
+        mobileMenuOpen={mobileMenuOpen}
+        currentProfile={currentProfile}
+        onSelectTab={setActiveTab}
+        onCloseMobileMenu={() => setMobileMenuOpen(false)}
+      />
+
+      {mobileMenuOpen && (
+        <div
+          onClick={() => setMobileMenuOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'var(--overlay-bg)',
+            zIndex: 85
+          }}
+        />
+      )}
+
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+        <AdminTopBar
+          activeTab={activeTab}
+          fullName={currentProfile.full_name}
+          pendingApprovals={pendingApprovals}
+          openTickets={openTickets}
+          notificationsOpen={notificationsOpen}
+          onToggleNotifications={() => setNotificationsOpen(prev => !prev)}
+          onCloseNotifications={() => setNotificationsOpen(false)}
+          onToggleMobileMenu={() => setMobileMenuOpen(prev => !prev)}
+          onSelectTab={setActiveTab}
+          onOpenSignOutConfirm={() => setConfirmSignOutOpen(true)}
+        />
+
+        {bannerNotice && (
+          <div
+            className="inline-alert inline-alert-warning"
+            style={{
+              borderRadius: 0,
+              margin: 0,
+              padding: '10px 28px',
+              borderLeft: 'none',
+              borderRight: 'none'
+            }}
+          >
+            <span>•</span>
+            <div style={{ flex: 1 }}>{bannerNotice}</div>
+            <button
+              type="button"
+              onClick={() => setBannerNotice(null)}
+              style={{ background: 'transparent', color: 'inherit', fontWeight: 700 }}
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        <main
+          style={{ flex: 1, width: '100%', maxWidth: 1400, margin: '0 auto', padding: '28px 32px' }}
+        >
+          {activeTab !== 'overview' && (
+            <div style={{ marginBottom: 18 }}>
+              <button
+                type="button"
+                onClick={() => setActiveTab('overview')}
+                style={{
+                  background: 'var(--accent-gold-light)',
+                  border: '1px solid var(--accent-gold-border)',
+                  color: 'var(--accent-gold-text)',
+                  padding: '6px 12px',
+                  borderRadius: 6,
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6
+                }}
+              >
+                ← Back to Platform Overview
+              </button>
+            </div>
+          )}
+
+          {activeTab === 'overview' && (
+            <Overview
+              shops={shops}
+              profiles={profiles}
+              queueEntries={queueEntries}
+              tickets={tickets}
+              logs={logs}
+              realtimeConnected={realtimeConnected}
+              onNavigate={setActiveTab}
+            />
+          )}
+
+          {activeTab === 'shops' && (
+            <ShopManagement
+              adminId={currentUser.id}
+              shops={shops}
+              profiles={profiles}
+              onShopUpdated={handleShopUpdated}
+            />
+          )}
+
+          {activeTab === 'accounts' && (
+            <AccountManagement
+              adminId={currentUser.id}
+              profiles={profiles}
+              onProfileUpdated={handleProfileUpdated}
+            />
+          )}
+
+          {activeTab === 'activity' && (
+            <PlatformActivity
+              shops={shops}
+              queueEntries={queueEntries}
+              services={services}
+              profiles={profiles}
+              realtimeConnected={realtimeConnected}
+            />
+          )}
+
+          {activeTab === 'fraud' && (
+            <AnomalyFraudWatch
+              adminId={currentUser.id}
+              shops={shops}
+              queueEntries={queueEntries}
+              profiles={profiles}
+              onQueueEntryUpdated={handleQueueEntryUpdated}
+              onSuspendShopRequest={handleSuspendShopFromAnomaly}
+            />
+          )}
+
+          {activeTab === 'tickets' && (
+            <TicketsAndDisputes
+              adminId={currentUser.id}
+              shops={shops}
+              tickets={tickets}
+              onTicketUpdated={handleTicketUpdated}
+            />
+          )}
+
+          {activeTab === 'settings' && <PlatformSettings adminId={currentUser.id} />}
+
+          {activeTab === 'logs' && <AuditLogViewer logs={logs} />}
+        </main>
+      </div>
+
+      {confirmSignOutOpen && (
+        <div className="modal-overlay">
+          <div className="modal-content" style={{ maxWidth: 420 }}>
+            <h3 style={{ fontSize: 18, marginBottom: 8 }}>Confirm Sign Out</h3>
+            <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', marginBottom: 20 }}>
+              End your administrative console session? Verified queue records ({completedCount}) and
+              active pending shops ({pendingApprovals}) remain securely stored.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button
+                type="button"
+                onClick={() => setConfirmSignOutOpen(false)}
+                style={{
+                  padding: '9px 16px',
+                  borderRadius: 8,
+                  background: 'var(--bg-subtle)',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: 'var(--text-secondary)'
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSignOut()}
+                style={{
+                  padding: '9px 18px',
+                  borderRadius: 8,
+                  background: 'var(--accent-rose)',
+                  color: 'var(--text-inverse)',
+                  fontSize: 13,
+                  fontWeight: 700
+                }}
+              >
+                Sign Out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

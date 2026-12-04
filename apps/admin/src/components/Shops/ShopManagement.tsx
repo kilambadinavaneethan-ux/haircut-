@@ -1,0 +1,232 @@
+import React, { useState } from 'react';
+import type { Profile, Shop } from '@quickcut/shared';
+import { updateWebShopStatus } from '../../services/adminWebShopService';
+import { ShopActionModal } from './ShopActionModal';
+import { ShopTableRow } from './ShopTableRow';
+
+interface ShopManagementProps {
+  adminId: string;
+  shops: Shop[];
+  profiles: Profile[];
+  onShopUpdated: (updatedShop: Shop) => void;
+}
+
+export function ShopManagement({ adminId, shops, profiles, onShopUpdated }: ShopManagementProps) {
+  const [filter, setFilter] = useState<'all' | 'pending' | 'approved' | 'suspended'>('all');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [expandedShopIds, setExpandedShopIds] = useState<Record<string, boolean>>({});
+  const [actionTarget, setActionTarget] = useState<{
+    shop: Shop;
+    nextStatus: Shop['status'];
+  } | null>(null);
+  const [actionReason, setActionReason] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [feedbackMessage, setFeedbackMessage] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  const getOwner = (ownerId: string) => profiles.find(p => p.id === ownerId);
+
+  const toggleExpand = (id: string) => {
+    setExpandedShopIds(prev => ({
+      ...prev,
+      [id]: !prev[id]
+    }));
+  };
+
+  const filteredShops = shops.filter(s => {
+    const matchesFilter = filter === 'all' || s.status === filter;
+    const owner = getOwner(s.owner_id);
+    const ownerName = owner?.full_name || '';
+    const query = searchTerm.toLowerCase();
+
+    const matchesSearch =
+      s.name.toLowerCase().includes(query) ||
+      s.address.toLowerCase().includes(query) ||
+      ownerName.toLowerCase().includes(query) ||
+      (s.phone && s.phone.toLowerCase().includes(query));
+
+    return matchesFilter && matchesSearch;
+  });
+
+  const confirmStatusChange = async () => {
+    if (!actionTarget) return;
+    const { shop, nextStatus } = actionTarget;
+    setLoading(true);
+    setFeedbackMessage(null);
+
+    try {
+      const updated = await updateWebShopStatus({
+        adminId,
+        shop,
+        nextStatus,
+        reason: actionReason
+      });
+
+      onShopUpdated(updated);
+      setFeedbackMessage({
+        type: 'success',
+        text: `Shop "${shop.name}" status updated to ${nextStatus.toUpperCase()}.`
+      });
+      setActionTarget(null);
+      setActionReason('');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Database error occurred';
+      setFeedbackMessage({
+        type: 'error',
+        text: `Failed to update status: ${msg}`
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div>
+      {feedbackMessage && (
+        <div
+          className={`inline-alert inline-alert-${feedbackMessage.type === 'success' ? 'success' : 'danger'}`}
+          style={{ marginBottom: 20 }}
+        >
+          <span style={{ fontWeight: 800 }}>{feedbackMessage.type === 'success' ? '✓' : '•'}</span>
+          <div style={{ flex: 1 }}>{feedbackMessage.text}</div>
+          <button
+            onClick={() => setFeedbackMessage(null)}
+            style={{ background: 'transparent', color: 'inherit', fontSize: 13, fontWeight: 700 }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: 20,
+          flexWrap: 'wrap',
+          gap: 16
+        }}
+      >
+        <div>
+          <h2 style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)' }}>
+            Barbershop Network Management
+          </h2>
+          <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
+            Review new shop onboarding applications, oversee operational status, and manage partner
+            permissions.
+          </p>
+        </div>
+
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <input
+            type="text"
+            placeholder="Search shops, address, or owner..."
+            value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value)}
+            style={{ width: 280 }}
+          />
+
+          <div
+            style={{
+              display: 'flex',
+              background: 'var(--bg-card)',
+              borderRadius: 8,
+              padding: 3,
+              border: '1px solid var(--border-color)',
+              boxShadow: 'var(--shadow-sm)'
+            }}
+          >
+            {(['all', 'pending', 'approved', 'suspended'] as const).map(tab => {
+              const count =
+                tab === 'all' ? shops.length : shops.filter(s => s.status === tab).length;
+              const isActive = filter === tab;
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setFilter(tab)}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 6,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    textTransform: 'capitalize',
+                    background: isActive ? 'var(--accent-gold)' : 'transparent',
+                    color: isActive ? 'var(--text-inverse)' : 'var(--text-secondary)',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  {tab} ({count})
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="admin-card" style={{ padding: 0, overflow: 'hidden' }}>
+        <div className="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th style={{ width: '28%' }}>Shop Name</th>
+                <th style={{ width: '26%' }}>Address</th>
+                <th style={{ width: '20%' }}>Owner</th>
+                <th style={{ width: '12%' }}>Status</th>
+                <th style={{ width: '14%', textAlign: 'right' }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredShops.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={5}
+                    style={{
+                      textAlign: 'center',
+                      padding: '48px 16px',
+                      color: 'var(--text-muted)'
+                    }}
+                  >
+                    <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                      No shops found
+                    </div>
+                    <p style={{ fontSize: 13, marginTop: 4 }}>
+                      There are no registered barbershops matching your current filter or search
+                      criteria.
+                    </p>
+                  </td>
+                </tr>
+              ) : (
+                filteredShops.map(shop => (
+                  <ShopTableRow
+                    key={shop.id}
+                    shop={shop}
+                    owner={getOwner(shop.owner_id)}
+                    isExpanded={!!expandedShopIds[shop.id]}
+                    onToggleExpand={() => toggleExpand(shop.id)}
+                    onSelectAction={nextStatus => setActionTarget({ shop, nextStatus })}
+                  />
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <ShopActionModal
+        actionTarget={actionTarget}
+        actionReason={actionReason}
+        loading={loading}
+        onChangeReason={setActionReason}
+        onCancel={() => {
+          setActionTarget(null);
+          setActionReason('');
+        }}
+        onConfirm={() => void confirmStatusChange()}
+      />
+    </div>
+  );
+}

@@ -1,18 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View
-} from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { ownerTheme } from '../theme';
+import { StyleSheet, View } from 'react-native';
+import { AppText, Button, ErrorBanner, Input, ModalSheet } from '@quickcut/ui';
 import { LatLngPoint, LocationPicker } from './LocationPicker';
 
 export interface AddShopModalProps {
@@ -27,11 +15,7 @@ export interface AddShopModalProps {
   }) => Promise<{ ok: boolean; error?: string }>;
 }
 
-export function AddShopModal({
-  visible,
-  onClose,
-  onSubmit
-}: AddShopModalProps) {
+export function AddShopModal({ visible, onClose, onSubmit }: AddShopModalProps) {
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [phone, setPhone] = useState('');
@@ -75,256 +59,107 @@ export function AddShopModal({
   };
 
   return (
-    <Modal
+    <ModalSheet
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <KeyboardAvoidingView
-        style={styles.overlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <View style={styles.card}>
-          <View style={styles.headerRow}>
-            <Text style={styles.title}>Register Another Barbershop</Text>
-            <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
-              <Ionicons
-                name="close"
-                size={18}
-                color={ownerTheme.textSecondary}
-              />
-            </TouchableOpacity>
-          </View>
-
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            <Text style={styles.subtitle}>
-              Add another branch to your owner account. Admin will approve it before customers can book.
-            </Text>
-
-            {errorMsg ? (
-              <View style={styles.errorBox}>
-                <Ionicons
-                  name="alert-circle-outline"
-                  size={15}
-                  color={ownerTheme.danger}
-                />
-                <Text style={styles.errorText}>{errorMsg}</Text>
-              </View>
-            ) : null}
-
-            <Text style={styles.label}>BARBERSHOP NAME *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Crown & Blade - Indiranagar"
-              placeholderTextColor={ownerTheme.textMuted}
-              value={name}
-              onChangeText={setName}
-              editable={!saving}
-            />
-
-            <Text style={styles.label}>SHOP ADDRESS *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="100ft Road, Indiranagar"
-              placeholderTextColor={ownerTheme.textMuted}
-              value={address}
-              onChangeText={setAddress}
-              editable={!saving}
-            />
-
-            <Text style={styles.label}>PHONE NUMBER (OPTIONAL)</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="+91 80 4999 8888"
-              placeholderTextColor={ownerTheme.textMuted}
-              value={phone}
-              onChangeText={setPhone}
-              keyboardType="phone-pad"
-              editable={!saving}
-            />
-
-            <View style={styles.locHeader}>
-              <Text style={styles.label}>SHOP LOCATION PIN</Text>
-              {!showLocationPicker ? (
-                <TouchableOpacity
-                  onPress={() => setShowLocationPicker(true)}
-                >
-                  <Text style={styles.reopenLocText}>Set on map</Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-
-            {showLocationPicker ? (
-              <LocationPicker
-                value={location}
-                onChange={setLocation}
-                allowSkip
-                onSkip={() => setShowLocationPicker(false)}
-                mapHeight={170}
-              />
-            ) : (
-              <Text style={styles.skippedText}>
-                Location skipped for now — you can set it anytime in Profile.
-              </Text>
-            )}
-
-            <View style={styles.btnRow}>
-              <TouchableOpacity
-                style={styles.cancelBtn}
-                onPress={onClose}
-                disabled={saving}
-              >
-                <Text style={styles.cancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.saveBtn, saving && styles.btnDisabled]}
-                onPress={handleSubmit}
-                disabled={saving}
-              >
-                {saving ? (
-                  <ActivityIndicator
-                    size="small"
-                    color={ownerTheme.accentText}
-                  />
-                ) : (
-                  <Text style={styles.saveText}>Submit Shop</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </ScrollView>
+      onClose={onClose}
+      title="Register Another Barbershop"
+      subtitle="Add another branch to your owner account. Admin approves before bookings open."
+      footer={
+        <View style={styles.footerRow}>
+          <Button
+            label="Cancel"
+            variant="outline"
+            disabled={saving}
+            onPress={onClose}
+            style={styles.footerBtn}
+          />
+          <Button
+            label="Register Shop"
+            variant="primary"
+            loading={saving}
+            onPress={handleSubmit}
+            style={styles.footerBtn}
+          />
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+      }
+    >
+      <View style={styles.formGap}>
+        {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
+
+        <Input
+          label="Barbershop Name *"
+          placeholder="Crown & Blade - Indiranagar"
+          value={name}
+          onChangeText={setName}
+          editable={!saving}
+          leftIcon="storefront-outline"
+        />
+
+        <Input
+          label="Shop Address *"
+          placeholder="100ft Road, Indiranagar"
+          value={address}
+          onChangeText={setAddress}
+          editable={!saving}
+          leftIcon="location-outline"
+        />
+
+        <Input
+          label="Phone Number (Optional)"
+          placeholder="+91 80 4999 8888"
+          value={phone}
+          onChangeText={setPhone}
+          keyboardType="phone-pad"
+          editable={!saving}
+          leftIcon="call-outline"
+        />
+
+        <View style={styles.locHeader}>
+          <AppText variant="micro" color="muted" weight="700">
+            SHOP LOCATION PIN
+          </AppText>
+          {!showLocationPicker ? (
+            <Button
+              label="Set on map"
+              variant="ghost"
+              size="sm"
+              onPress={() => setShowLocationPicker(true)}
+            />
+          ) : null}
+        </View>
+
+        {showLocationPicker ? (
+          <LocationPicker
+            value={location}
+            onChange={setLocation}
+            allowSkip
+            onSkip={() => setShowLocationPicker(false)}
+            mapHeight={170}
+          />
+        ) : (
+          <AppText variant="caption" color="muted">
+            Location skipped for now — you can set it anytime in Profile.
+          </AppText>
+        )}
+      </View>
+    </ModalSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.78)',
-    justifyContent: 'center',
-    padding: 16
-  },
-  card: {
-    maxHeight: '88%',
-    backgroundColor: ownerTheme.surface,
-    borderRadius: ownerTheme.radii.xl,
-    borderWidth: 1,
-    borderColor: ownerTheme.borderStrong,
-    padding: 18
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8
-  },
-  title: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: ownerTheme.textPrimary
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: ownerTheme.radii.sm,
-    backgroundColor: ownerTheme.surface2,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  subtitle: {
-    fontSize: 12,
-    color: ownerTheme.textSecondary,
-    lineHeight: 17,
-    marginBottom: 14
-  },
-  errorBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 10,
-    borderRadius: ownerTheme.radii.sm,
-    backgroundColor: ownerTheme.dangerBg,
-    borderWidth: 1,
-    borderColor: ownerTheme.dangerBorder,
-    marginBottom: 12
-  },
-  errorText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    color: ownerTheme.danger
-  },
-  label: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: ownerTheme.textMuted,
-    letterSpacing: 0.6,
-    marginBottom: 6
-  },
-  input: {
-    backgroundColor: ownerTheme.background,
-    borderWidth: 1,
-    borderColor: ownerTheme.borderStrong,
-    borderRadius: ownerTheme.radii.md,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    fontSize: 14,
-    color: ownerTheme.textPrimary,
-    marginBottom: 12
+  formGap: {
+    gap: 12
   },
   locHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between'
   },
-  reopenLocText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: ownerTheme.accent
-  },
-  skippedText: {
-    fontSize: 12,
-    color: ownerTheme.textMuted,
-    paddingVertical: 8
-  },
-  btnRow: {
+  footerRow: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 14
+    gap: 10
   },
-  cancelBtn: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderRadius: ownerTheme.radii.md,
-    backgroundColor: ownerTheme.surface2,
-    borderWidth: 1,
-    borderColor: ownerTheme.border
-  },
-  cancelText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: ownerTheme.textSecondary
-  },
-  saveBtn: {
-    flex: 1.4,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: ownerTheme.radii.md,
-    backgroundColor: ownerTheme.accent
-  },
-  btnDisabled: {
-    opacity: 0.55
-  },
-  saveText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: ownerTheme.accentText
+  footerBtn: {
+    flex: 1
   }
 });

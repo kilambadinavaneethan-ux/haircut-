@@ -1,0 +1,23 @@
+{
+  "name": "@quickcut/admin-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "start": "expo start --port 8083 --lan",
+    "android": "expo start --port 8083 --android"
+  },
+  "dependencies": {
+    "@expo/vector-icons": "^15.0.2",
+    "@quickcut/shared": "*",
+    "@quickcut/ui": "*",
+    "@supabase/supabase-js": "^2.120.0",
+    "expo": "~58.1.1",
+    "expo-clipboard": "~58.0.4",
+    "expo-status-bar": "~58.0.5",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1"
+  }
+}

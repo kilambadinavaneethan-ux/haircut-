@@ -1,19 +1,17 @@
-import React, { useState, useEffect } from 'react';
-import {
-  Modal,
-  StyleSheet,
-  Text,
-  View,
-  TouchableOpacity,
-  TextInput,
-  ScrollView,
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Alert
-} from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Service } from '@quickcut/shared';
+import {
+  AppText,
+  Button,
+  Card,
+  EmptyState,
+  ErrorBanner,
+  Input,
+  ModalSheet,
+  useTheme
+} from '@quickcut/ui';
 
 interface AddWalkinModalProps {
   visible: boolean;
@@ -22,12 +20,8 @@ interface AddWalkinModalProps {
   onAddWalkin: (guestName: string, serviceId: string) => Promise<void>;
 }
 
-export function AddWalkinModal({
-  visible,
-  services,
-  onClose,
-  onAddWalkin
-}: AddWalkinModalProps) {
+export function AddWalkinModal({ visible, services, onClose, onAddWalkin }: AddWalkinModalProps) {
+  const theme = useTheme();
   const [guestName, setGuestName] = useState('');
   const [selectedServiceId, setSelectedServiceId] = useState<string>('');
   const [loading, setLoading] = useState(false);
@@ -41,7 +35,7 @@ export function AddWalkinModal({
         setSelectedServiceId(services[0].id);
       }
     }
-  }, [visible, services]);
+  }, [visible, services, selectedServiceId]);
 
   const activeServiceId = selectedServiceId || (services.length > 0 ? services[0].id : '');
 
@@ -70,450 +64,159 @@ export function AddWalkinModal({
   };
 
   return (
-    <Modal
+    <ModalSheet
       visible={visible}
-      animationType="slide"
-      transparent
-      onRequestClose={onClose}
+      onClose={onClose}
+      title="Add Walk-in"
+      subtitle="Enqueue customer into live station queue"
+      footer={
+        <View style={styles.footerActions}>
+          <Button
+            label="Cancel"
+            variant="outline"
+            disabled={loading}
+            onPress={onClose}
+            style={styles.footerBtn}
+          />
+          <Button
+            label="Add to Queue"
+            variant="primary"
+            icon="checkmark"
+            loading={loading}
+            disabled={!guestName.trim()}
+            onPress={handleSubmit}
+            style={styles.footerBtn}
+          />
+        </View>
+      }
     >
-      <KeyboardAvoidingView
-        style={styles.overlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <TouchableOpacity
-          style={styles.backdrop}
-          activeOpacity={1}
-          onPress={onClose}
+      <View style={styles.contentGap}>
+        {errorNotice ? <ErrorBanner message={errorNotice} /> : null}
+
+        <Input
+          label="Customer Name"
+          placeholder="e.g. David Miller"
+          value={guestName}
+          onChangeText={text => {
+            setGuestName(text);
+            if (errorNotice) setErrorNotice(null);
+          }}
+          autoCapitalize="words"
+          leftIcon="person-outline"
+          returnKeyType="done"
         />
 
-        <View style={styles.sheet}>
-          {/* Drag Handle */}
-          <View style={styles.dragHandle} />
+        <View style={styles.serviceList}>
+          <AppText variant="micro" color="muted" weight="700" style={styles.sectionLabel}>
+            SELECT SERVICE
+          </AppText>
 
-          {/* Header */}
-          <View style={styles.header}>
-            <View style={styles.headerLeft}>
-              <TouchableOpacity
-                onPress={onClose}
-                style={styles.modalBackBtn}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                activeOpacity={0.7}
-              >
-                <Ionicons name="arrow-back" size={18} color="#C8A96E" />
-              </TouchableOpacity>
-              <View style={styles.iconContainer}>
-                <Ionicons name="person-add-outline" size={20} color="#C8A96E" />
-              </View>
-              <View>
-                <Text style={styles.title}>Add Walk-in</Text>
-                <Text style={styles.subtitle}>Enqueue customer into live station queue</Text>
-              </View>
-            </View>
-            <TouchableOpacity
-              onPress={onClose}
-              style={styles.closeBtn}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            >
-              <Ionicons name="close" size={22} color="#A0A0A0" />
-            </TouchableOpacity>
-          </View>
-
-          {/* Error Notice */}
-          {errorNotice && (
-            <View style={styles.errorAlert}>
-              <Ionicons name="alert-circle-outline" size={18} color="#EF4444" />
-              <Text style={styles.errorAlertText}>{errorNotice}</Text>
-            </View>
-          )}
-
-          {/* Guest Name Input */}
-          <View style={styles.inputSection}>
-            <Text style={styles.sectionLabel}>CUSTOMER NAME</Text>
-            <View style={styles.inputWrapper}>
-              <Ionicons
-                name="person-outline"
-                size={18}
-                color="#A0A0A0"
-                style={styles.inputIcon}
-              />
-              <TextInput
-                style={styles.textInput}
-                placeholder="e.g. David Miller"
-                placeholderTextColor="#6B7280"
-                value={guestName}
-                onChangeText={(text) => {
-                  setGuestName(text);
-                  if (errorNotice) setErrorNotice(null);
-                }}
-                autoCapitalize="words"
-                returnKeyType="done"
-              />
-              {guestName.length > 0 && (
-                <TouchableOpacity
-                  onPress={() => setGuestName('')}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          {services.length === 0 ? (
+            <EmptyState
+              icon="cut-outline"
+              title="No Services Configured"
+              subtitle="Ask your shop owner to add active services."
+            />
+          ) : (
+            services.map(svc => {
+              const isSelected = activeServiceId === svc.id;
+              return (
+                <Card
+                  key={svc.id}
+                  highlighted={isSelected}
+                  onPress={() => {
+                    setSelectedServiceId(svc.id);
+                    if (errorNotice) setErrorNotice(null);
+                  }}
+                  style={[
+                    styles.serviceCard,
+                    isSelected && { borderColor: theme.colors.accent, borderWidth: 1.5 }
+                  ]}
                 >
-                  <Ionicons name="close-circle" size={18} color="#6B7280" />
-                </TouchableOpacity>
-              )}
-            </View>
-          </View>
-
-          {/* Service Selection Radio Cards */}
-          <View style={styles.servicesSection}>
-            <Text style={styles.sectionLabel}>SELECT SERVICE</Text>
-            <ScrollView
-              style={styles.serviceScrollView}
-              contentContainerStyle={styles.serviceScrollContent}
-              showsVerticalScrollIndicator={false}
-            >
-              {services.map((svc) => {
-                const isSelected = activeServiceId === svc.id;
-                return (
-                  <TouchableOpacity
-                    key={svc.id}
+                  <View
                     style={[
-                      styles.serviceCard,
-                      isSelected && styles.serviceCardSelected
+                      styles.radioIndicator,
+                      {
+                        borderColor: isSelected ? theme.colors.ink : theme.colors.borderStrong,
+                        backgroundColor: isSelected ? theme.colors.ink : theme.colors.surface
+                      }
                     ]}
-                    onPress={() => {
-                      setSelectedServiceId(svc.id);
-                      if (errorNotice) setErrorNotice(null);
-                    }}
-                    activeOpacity={0.75}
                   >
-                    {/* Radio Indicator */}
-                    <View
-                      style={[
-                        styles.radioIndicator,
-                        isSelected && styles.radioIndicatorSelected
-                      ]}
-                    >
-                      {isSelected && (
-                        <View style={styles.radioInnerDot} />
-                      )}
+                    {isSelected ? (
+                      <View
+                        style={[styles.radioInnerDot, { backgroundColor: theme.colors.accent }]}
+                      />
+                    ) : null}
+                  </View>
+
+                  <View style={styles.serviceDetails}>
+                    <AppText variant="body" weight="700">
+                      {svc.name}
+                    </AppText>
+                    <View style={styles.durationRow}>
+                      <Ionicons name="time-outline" size={12} color={theme.colors.textMuted} />
+                      <AppText variant="caption" color="muted">
+                        {svc.avg_minutes} mins
+                      </AppText>
                     </View>
+                  </View>
 
-                    {/* Service Info */}
-                    <View style={styles.serviceDetails}>
-                      <Text
-                        style={[
-                          styles.serviceTitle,
-                          isSelected && styles.serviceTitleSelected
-                        ]}
-                      >
-                        {svc.name}
-                      </Text>
-                      <View style={styles.badgeRow}>
-                        <View style={styles.durationBadge}>
-                          <Ionicons name="time-outline" size={12} color="#A0A0A0" />
-                          <Text style={styles.durationBadgeText}>
-                            {svc.avg_minutes} mins
-                          </Text>
-                        </View>
-                      </View>
-                    </View>
-
-                    {/* Price */}
-                    <View style={styles.priceContainer}>
-                      <Text
-                        style={[
-                          styles.priceText,
-                          isSelected && styles.priceTextSelected
-                        ]}
-                      >
-                        ₹{svc.price}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-
-          {/* Action Row */}
-          <View style={styles.actionsRow}>
-            <TouchableOpacity
-              style={styles.cancelTextBtn}
-              onPress={onClose}
-              disabled={loading}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.cancelBtnText}>Cancel</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.submitBtn,
-                (!guestName.trim() || loading) && styles.submitBtnDisabled
-              ]}
-              onPress={handleSubmit}
-              disabled={loading || !guestName.trim()}
-              activeOpacity={0.85}
-            >
-              {loading ? (
-                <ActivityIndicator color="#0F0F0F" size="small" />
-              ) : (
-                <View style={styles.submitBtnInner}>
-                  <Text style={styles.submitBtnText}>Add to Queue</Text>
-                  <Ionicons name="checkmark" size={18} color="#0F0F0F" />
-                </View>
-              )}
-            </TouchableOpacity>
-          </View>
+                  <AppText variant="subheading" color="accent" weight="800">
+                    ₹{svc.price}
+                  </AppText>
+                </Card>
+              );
+            })
+          )}
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+      </View>
+    </ModalSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0, 0, 0, 0.75)'
+  contentGap: {
+    gap: 16
   },
-  backdrop: {
-    flex: 1
-  },
-  sheet: {
-    backgroundColor: '#1A1A1A',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 36 : 24,
-    maxHeight: '85%',
-    borderTopWidth: 1,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: '#242424',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    elevation: 8
-  },
-  dragHandle: {
-    width: 36,
-    height: 4,
-    backgroundColor: '#333333',
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 16
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 18
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12
-  },
-  modalBackBtn: {
-    padding: 6,
-    marginRight: 4,
-    borderRadius: 6,
-    backgroundColor: 'rgba(200, 169, 110, 0.12)'
-  },
-  iconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: '#242424',
-    borderWidth: 1,
-    borderColor: 'rgba(200, 169, 110, 0.3)',
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#F5F5F5'
-  },
-  subtitle: {
-    fontSize: 12,
-    color: '#A0A0A0',
-    marginTop: 2
-  },
-  closeBtn: {
-    padding: 6
-  },
-  errorAlert: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(239, 68, 68, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.3)',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 8,
-    marginBottom: 16,
-    gap: 8
-  },
-  errorAlertText: {
-    color: '#EF4444',
-    fontSize: 13,
-    fontWeight: '500',
-    flex: 1
-  },
-  inputSection: {
-    marginBottom: 18
+  serviceList: {
+    gap: 10
   },
   sectionLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#A0A0A0',
-    letterSpacing: 1,
-    marginBottom: 8
-  },
-  inputWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#0F0F0F',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#242424',
-    paddingHorizontal: 14
-  },
-  inputIcon: {
-    marginRight: 10
-  },
-  textInput: {
-    flex: 1,
-    color: '#F5F5F5',
-    fontSize: 15,
-    paddingVertical: 13
-  },
-  servicesSection: {
-    marginBottom: 20
-  },
-  serviceScrollView: {
-    maxHeight: 210
-  },
-  serviceScrollContent: {
-    gap: 8,
-    paddingBottom: 4
+    letterSpacing: 0.6
   },
   serviceCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0F0F0F',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: '#242424'
-  },
-  serviceCardSelected: {
-    borderColor: '#C8A96E',
-    backgroundColor: 'rgba(200, 169, 110, 0.08)'
+    gap: 12,
+    padding: 14
   },
   radioIndicator: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     borderWidth: 2,
-    borderColor: '#6B7280',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12
-  },
-  radioIndicatorSelected: {
-    borderColor: '#C8A96E'
+    justifyContent: 'center'
   },
   radioInnerDot: {
     width: 10,
     height: 10,
-    borderRadius: 5,
-    backgroundColor: '#C8A96E'
+    borderRadius: 5
   },
   serviceDetails: {
-    flex: 1
+    flex: 1,
+    gap: 3
   },
-  serviceTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#F5F5F5'
-  },
-  serviceTitleSelected: {
-    color: '#C8A96E'
-  },
-  badgeRow: {
+  durationRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 4
-  },
-  durationBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1A1A1A',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
     gap: 4
   },
-  durationBadgeText: {
-    fontSize: 11,
-    color: '#A0A0A0',
-    fontWeight: '500'
-  },
-  priceContainer: {
-    marginLeft: 12
-  },
-  priceText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#F5F5F5'
-  },
-  priceTextSelected: {
-    color: '#C8A96E'
-  },
-  actionsRow: {
+  footerActions: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingTop: 8
+    gap: 10
   },
-  cancelTextBtn: {
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  cancelBtnText: {
-    color: '#A0A0A0',
-    fontSize: 14,
-    fontWeight: '600'
-  },
-  submitBtn: {
-    flex: 1,
-    backgroundColor: '#C8A96E',
-    borderRadius: 10,
-    paddingVertical: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#C8A96E',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 2
-  },
-  submitBtnDisabled: {
-    opacity: 0.5
-  },
-  submitBtnInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6
-  },
-  submitBtnText: {
-    color: '#0F0F0F',
-    fontSize: 15,
-    fontWeight: '700'
+  footerBtn: {
+    flex: 1
   }
 });

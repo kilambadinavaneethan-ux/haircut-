@@ -7,13 +7,12 @@ const config = getDefaultConfig(__dirname);
 config.watchFolders = [__dirname];
 
 // Resolve node_modules from root
-config.resolver.nodeModulesPaths = [
-  path.resolve(__dirname, 'node_modules')
-];
+config.resolver.nodeModulesPaths = [path.resolve(__dirname, 'node_modules')];
 
-// Direct alias for shared monorepo package
+// Direct alias for shared monorepo packages
 config.resolver.extraNodeModules = {
-  '@quickcut/shared': path.resolve(__dirname, 'packages/shared')
+  '@quickcut/shared': path.resolve(__dirname, 'packages/shared'),
+  '@quickcut/ui': path.resolve(__dirname, 'packages/ui')
 };
 
 module.exports = config;

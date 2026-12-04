@@ -7,7 +7,7 @@ function crc32(buf) {
   for (let i = 0; i < buf.length; i++) {
     crc ^= buf[i];
     for (let j = 0; j < 8; j++) {
-      crc = (crc >>> 1) ^ (crc & 1 ? 0xEDB88320 : 0);
+      crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
     }
   }
   return (crc ^ -1) >>> 0;
@@ -89,8 +89,10 @@ function customerIconShader(x, y, w, h) {
     b = Math.min(255, 42 + Math.round((1 - rNorm) * 90));
 
     // Cross scissor emblem lines
-    const onDiag1 = Math.abs(dx - dy) < w * 0.025 && Math.abs(dx) < w * 0.22 && Math.abs(dy) < w * 0.22;
-    const onDiag2 = Math.abs(dx + dy) < w * 0.025 && Math.abs(dx) < w * 0.22 && Math.abs(dy) < w * 0.22;
+    const onDiag1 =
+      Math.abs(dx - dy) < w * 0.025 && Math.abs(dx) < w * 0.22 && Math.abs(dy) < w * 0.22;
+    const onDiag2 =
+      Math.abs(dx + dy) < w * 0.025 && Math.abs(dx) < w * 0.22 && Math.abs(dy) < w * 0.22;
     if (onDiag1 || onDiag2) {
       return [251, 191, 36, 255]; // Bright Gold
     }
@@ -217,5 +219,7 @@ for (const target of targets) {
   const favicon = createPng(48, 48, shader);
   fs.writeFileSync(path.join(target.dir, 'favicon.png'), favicon);
 
-  console.log(`✓ All assets created successfully for ${target.isStaff ? 'Staff' : 'Customer'} App.`);
+  console.log(
+    `✓ All assets created successfully for ${target.isStaff ? 'Staff' : 'Customer'} App.`
+  );
 }
