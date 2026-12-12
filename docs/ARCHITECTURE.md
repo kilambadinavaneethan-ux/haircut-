@@ -31,7 +31,7 @@
 └── supabase/
     ├── migrations/               # Ordered idempotent SQL migrations
     ├── seed.sql                  # Local development fixtures only
-    └── setup_all.sql             # Consolidated deployment script
+    └── setup_all.sql             # Historical snapshot only
 ```
 
 ---
@@ -84,3 +84,7 @@ apps/<app>/ (or apps/<app>/mobile/)
     ├── utils/                # Pure formatting and validation helpers
     └── constants/            # Feature constants and static options
 ```
+
+## Payment and queue boundary
+
+Mobile and web clients present prices and request checkout. The checkout function verifies Auth, reserves pricing, and calls the gateway. A signed webhook or a scheduled reconciliation request obtains captured status directly from the gateway. PostgreSQL serializes fulfillment and emits a ledger entry or schedules a refund. Shop staff separately record service payments. Customer and owner reads use scoped policies and RPCs. See [business rules](BUSINESS_RULES.md).

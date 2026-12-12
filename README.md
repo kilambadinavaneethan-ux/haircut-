@@ -11,7 +11,7 @@ QuickCut is an npm-workspaces monorepo for real-time barbershop queue management
 | `apps/customer` (`@quickcut/customer`) | Expo Mobile                            | `8081`                         | Barbershop discovery, map pins, live wait-time estimation, personal QR arrival pass, referral codes                                                                                        |
 | `apps/staff` (`@quickcut/staff`)       | Expo Mobile                            | `8082`                         | Barber queue station, QR check-in verification, walk-in registration, shop-switch join codes                                                                                               |
 | `apps/owner` (`@quickcut/owner`)       | Web (`src/`) + Expo Mobile (`mobile/`) | `3001` (web) / `8084` (mobile) | Barbershop onboarding, map location picker, live queue controls, staff & service management, join codes                                                                                    |
-| `apps/admin` (`@quickcut/admin`)       | Web (`src/`) + Expo Mobile (`mobile/`) | `3002` (web) / `8083` (mobile) | Server-verified admin console: shop moderation, account provisioning, editable commission & monthly fee statements, audit trail, support desk                                              |
+| `apps/admin` (`@quickcut/admin`)       | Web (`src/`) + Expo Mobile (`mobile/`) | `3002` (web) / `8083` (mobile) | Server-verified admin console: shop moderation, account provisioning, fee policy and settlement balances, audit trail, support desk                                                        |
 | `packages/shared` (`@quickcut/shared`) | Shared TS library                      | —                              | Supabase client, generated DB/domain types, commission & wait-time calculators, QR/referral/join-code helpers, theme tokens (`COLORS`, `TYPOGRAPHY`, `SPACING`, `RADIUS`, `LIGHT_SHADOWS`) |
 | `packages/ui` (`@quickcut/ui`)         | Shared RN UI kit                       | —                              | White-mixed theme (`ThemeProvider`, `useTheme`) and accessible mobile UI primitives built from `COLORS.light` (`ThemeGallery` in dev via root `App.js`)                                    |
 
@@ -23,14 +23,11 @@ For detailed system architecture, conventions, and schema documentation, see:
 
 ---
 
-## Platform Commission Model (Admin-Editable, Default Rs 0)
+## Customer convenience fees
 
-- Commission configuration is stored in `public.platform_settings` (`id = 1`), defaulting to `flat` `0.00` (Rs 0).
-- Platform administrators can update the global rule in Admin Mobile (**Fees** tab -> `update_platform_settings` RPC) within server-enforced caps:
-  - **Flat Rs per service:** `Rs 0 – Rs 100`
-  - **Percentage of service price:** `0% – 25%`
-- Commission applies **only** to app-booked customers who checked in via QR and were marked `completed` (`complete_service_atomic` / trigger snapshots `platform_fee_inr` at completion time). Walk-ins, cancelled tickets, no-shows, past services, and existing statements are never retroactively altered.
-- Customer-to-shop payments (cash, UPI, card) are tracked in `public.payments`.
+The local upgrade uses a ₹5 default per customer. Haircut revenue stays with the shop. Online checkout requires the test-only payment function and verified capture. Owners settle collected walk-in fees weekly by default. Apply all numbered migrations to disposable infrastructure before testing.
+
+Read [implementation status](docs/IMPLEMENTATION_STATUS.md), [database setup](docs/DATABASE_MIGRATIONS.md), [payment setup](docs/PAYMENT_SETUP.md) and [testing](docs/TESTING.md) first. This branch is under development.
 
 ---
 
@@ -95,7 +92,7 @@ npm run lint:fix
 npm run format:check
 
 # Unit & concurrency tests
-npm run test                  # Core business rules, security & commission suite (72 tests)
+npm run test                  # Business rules, security, checkout and reporting tests
 npm run test:integration      # PostgreSQL concurrency integration suite
 
 # Full workspace validation
