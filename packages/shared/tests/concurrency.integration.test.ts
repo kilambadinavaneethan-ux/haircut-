@@ -5,17 +5,18 @@
  * IMPORTANT:
  * This is an actual PostgreSQL database integration test that connects to an
  * active, disposable Supabase / PostgreSQL instance (e.g. `npx supabase start`
- * or an isolated disposable staging database).
+ * local only).
  *
  * Unlike in-memory unit simulations (Test Suite 14 in quickcut.test.ts), this suite
  * verifies PostgreSQL engine-level row locking on `shop_daily_counters`,
  * unique partial index `uq_active_customer_queue`, and RLS / RPC permissions.
  *
  * Requirements:
- *   1. A disposable local or staging Supabase database running with migrations applied.
+ *   1. A disposable local Supabase database running with migrations applied.
  *   2. `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`.
  *
  * Execution:
+ *   $env:QUICKCUT_DISPOSABLE="yes"
  *   $env:SUPABASE_URL="http://127.0.0.1:54321"
  *   $env:SUPABASE_ANON_KEY="<anon_key>"
  *   $env:SUPABASE_SERVICE_ROLE_KEY="<service_role_key>"
@@ -25,37 +26,11 @@
 
 import test from 'node:test';
 import assert from 'node:assert';
-import fs from 'node:fs';
-import path from 'node:path';
 import { createClient } from '@supabase/supabase-js';
-
-// Load .env if present
-function loadEnv() {
-  const envPath = path.resolve(process.cwd(), '.env');
-  if (fs.existsSync(envPath)) {
-    const lines = fs.readFileSync(envPath, 'utf-8').split(/\r?\n/);
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (trimmed && !trimmed.startsWith('#')) {
-        const eqIdx = trimmed.indexOf('=');
-        if (eqIdx !== -1) {
-          const key = trimmed.slice(0, eqIdx).trim();
-          const val = trimmed.slice(eqIdx + 1).trim();
-          if (!process.env[key]) {
-            process.env[key] = val;
-          }
-        }
-      }
-    }
-  }
-}
-
-loadEnv();
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'http://127.0.0.1:54321';
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const ANON_KEY = process.env.SUPABASE_ANON_KEY || '';
-const ALLOW_STAGING = process.env.QUICKCUT_ALLOW_STAGING_TEST === 'true';
 
 test('QuickCut Real PostgreSQL Concurrency & Isolation Integration Suite', async t => {
   // 1. Fail-closed safeguard: Missing required credentials
@@ -74,27 +49,14 @@ test('QuickCut Real PostgreSQL Concurrency & Isolation Integration Suite', async
         '  2. Export environment variables:\n' +
         '     $env:SUPABASE_SERVICE_ROLE_KEY="<service_role_key>"\n' +
         '     $env:SUPABASE_ANON_KEY="<anon_key>"\n' +
-        '  3. Run: npm run test:integration\n' +
+        '  3. Set QUICKCUT_DISPOSABLE=yes for disposable local tests and run npm run test:integration\n' +
         '============================================================\n'
     );
   }
 
   // 2. Fail-closed safeguard: Production Target Rejection
-  const isLoopback =
-    SUPABASE_URL.includes('127.0.0.1') ||
-    SUPABASE_URL.includes('localhost') ||
-    SUPABASE_URL.includes('[::1]');
-  if (!isLoopback && !ALLOW_STAGING) {
-    assert.fail(
-      `\n============================================================\n` +
-        `[SECURITY REJECTION] Target database is NOT local loopback:\n` +
-        `  Target URL: ${SUPABASE_URL}\n` +
-        `To prevent accidental destructive execution on non-local databases,\n` +
-        `you must explicitly export QUICKCUT_ALLOW_STAGING_TEST="true" to target an approved staging instance.\n` +
-        `============================================================\n`
-    );
-  }
-
+  assert.equal(SUPABASE_URL, 'http://127.0.0.1:54321');
+  assert.equal(process.env.QUICKCUT_DISPOSABLE, 'yes');
   if (process.env.NODE_ENV === 'production') {
     assert.fail('[SECURITY REJECTION] Integration tests cannot run in NODE_ENV=production.');
   }
@@ -116,7 +78,7 @@ test('QuickCut Real PostgreSQL Concurrency & Isolation Integration Suite', async
 
   // Helper to provision an isolated test customer
   async function provisionTestCustomer(label: string) {
-    const email = `test.${label}.${Date.now()}.${Math.floor(Math.random() * 10000)}@quickcut.test`;
+    const email = `test.${label.slice(0, 20)}.${Date.now()}.${Math.floor(Math.random() * 10000)}@quickcut.test`;
     const password = 'TestCustomer123!';
     const { data, error } = await adminClient.auth.admin.createUser({
       email,
@@ -128,16 +90,8 @@ test('QuickCut Real PostgreSQL Concurrency & Isolation Integration Suite', async
       throw new Error(`Failed to provision test customer: ${error?.message}`);
     }
 
-    // Insert profile
-    await adminClient.from('profiles').upsert({
-      id: data.user.id,
-      email,
-      full_name: `Test ${label}`,
-      role: 'customer'
-    });
-
     const client = createClient(SUPABASE_URL, ANON_KEY, { auth: { persistSession: false } });
-    await client.auth.signInWithPassword({ email, password });
+    assert.ifError((await client.auth.signInWithPassword({ email, password })).error);
 
     return { id: data.user.id, email, client };
   }
@@ -145,7 +99,6 @@ test('QuickCut Real PostgreSQL Concurrency & Isolation Integration Suite', async
   // Helper to provision an isolated test shop, owner, staff, and service
   async function provisionTestShop(shopName: string) {
     const owner = await provisionTestCustomer(`owner.${shopName}`);
-    await adminClient.from('profiles').update({ role: 'owner' }).eq('id', owner.id);
 
     const { data: shop, error: shopErr } = await adminClient
       .from('shops')
@@ -154,8 +107,7 @@ test('QuickCut Real PostgreSQL Concurrency & Isolation Integration Suite', async
         address: '123 Test Street',
         phone: '9999999999',
         owner_id: owner.id,
-        status: 'approved',
-        is_active: true
+        status: 'approved'
       })
       .select('id')
       .single();
@@ -182,13 +134,15 @@ test('QuickCut Real PostgreSQL Concurrency & Isolation Integration Suite', async
 
     // Provision a staff member
     const staff = await provisionTestCustomer(`staff.${shopName}`);
-    await adminClient.from('profiles').update({ role: 'staff' }).eq('id', staff.id);
-    await adminClient.from('shop_staff').insert({
-      shop_id: shop.id,
-      user_id: staff.id,
-      role: 'barber',
-      is_active: true
-    });
+    assert.ifError(
+      (
+        await adminClient.from('shop_staff').insert({
+          shop_id: shop.id,
+          user_id: staff.id,
+          role: 'barber'
+        })
+      ).error
+    );
 
     return {
       shopId: shop.id,

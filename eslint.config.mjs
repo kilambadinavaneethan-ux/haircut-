@@ -55,6 +55,7 @@ const fixedReactNative = fixupPluginRules(reactNativePlugin);
 export default tseslint.config(
   {
     ignores: [
+      '.system_generated/**',
       '**/node_modules/**',
       '**/dist/**',
       '**/build/**',

@@ -9,3 +9,5 @@ android/
 ios/
 supabase/.temp/
 package-lock.json
+
+.system_generated/

@@ -2,9 +2,9 @@ name: QuickCut CI
 
 on:
   push:
-    branches: ['*']
+    branches: ['**']
   pull_request:
-    branches: ['*']
+    branches: ['**']
 
 jobs:
   validate:
@@ -37,3 +37,32 @@ jobs:
 
       - name: Run unit test suite
         run: npm run test
+
+      - run: npm run build:owner && npm run build:admin
+      - name: Export Android bundles sequentially
+        run: |
+          for app in customer staff owner/mobile admin/mobile; do
+            (cd apps/$app && npx expo export --platform android --max-workers 1)
+          done
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci && npm run build:shared
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Allow the synthetic login burst in this disposable runner
+        run: printf '\n[auth.rate_limit]\nsign_in_sign_ups = 500\n' >> supabase/config.toml
+      - run: supabase start
+      - name: Disposable concurrency tests with zero online fee
+        run: |
+          eval "$(supabase status -o env | grep -E '^(ANON_KEY|SERVICE_ROLE_KEY|DB_URL)=')"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/finance.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c 'update public.platform_settings set online_paise=0 where id=1'
+          QUICKCUT_DISPOSABLE=yes SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SUPABASE_ANON_KEY="$ANON_KEY" npm run test:integration
+      - if: always()
+        run: supabase stop --no-backup

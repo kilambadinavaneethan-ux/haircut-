@@ -3323,8 +3323,8 @@ test('QuickCut Test Suite - Core Business Rules, Security & Invariants', async t
   // 25. Live Queue Auto-Refresh & Selective Summary Merging
   // =========================================================================
   await t.test('25. Live Queue Auto-Refresh & Selective Summary Merging', async suite => {
-    await suite.test('25a. Live queue auto-refresh cadence is fixed at 5 seconds', () => {
-      assert.strictEqual(LIVE_QUEUE_AUTO_REFRESH_MS, 5000);
+    await suite.test('25a. Live queue auto-refresh fallback is 30 seconds', () => {
+      assert.strictEqual(LIVE_QUEUE_AUTO_REFRESH_MS, 30000);
     });
 
     await suite.test(
