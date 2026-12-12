@@ -19,7 +19,7 @@ port = 54329
 
 [realtime]
 enabled = true
-port = 54323
+
 
 [studio]
 enabled = true
@@ -36,3 +36,12 @@ enable_signup = true
 enable_signup = true
 double_positive_sign_in = true
 enable_confirmations = false
+
+[db.seed]
+enabled = false
+
+[functions.checkout]
+verify_jwt = false # Route checks Auth, job secret or webhook HMAC itself.
+
+[functions.dispatch]
+verify_jwt = false # Requires x-quickcut-job.

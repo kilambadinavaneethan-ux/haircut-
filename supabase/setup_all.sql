@@ -1,3 +1,4 @@
+-- HISTORICAL SNAPSHOT ONLY. Includes development seed data and outdated account and billing logic. Use numbered migrations instead.
 -- QuickCut Platform - Initial Schema
 -- Migration: 20261022000001_initial_schema.sql
 

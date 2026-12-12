@@ -1,0 +1,83 @@
+-- Only run inside a disposable local test database.
+begin;
+do $$
+declare
+ a uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); h uuid; s uuid; q uuid; r uuid;
+begin
+ insert into auth.users(id,email,raw_user_meta_data) values(a,'testowner@example.invalid','{}'),(c,'testcustomer@example.invalid','{}');
+ insert into shops(owner_id,name,address,status) values(a,'Fixture','Test','approved') returning id into h;
+ insert into services(shop_id,name,price,avg_minutes) values(h,'Cut',150,15) returning id into s;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ perform register_push('ExpoPushToken[fixture]',true);
+ assert (select waiting_count from queue_summary_for(array[h]))=0;
+ for i in 1..21 loop
+ insert into queue_entries(shop_id,service_id,is_walkin,guest_name) values(h,s,true,'Guest') returning id into q;
+ update queue_entries set status='in_service' where id=q;
+ perform complete_with_collection(q,'cash',i<=20);
+ perform complete_with_collection(q,'cash',true);
+ end loop;
+ assert (settlement_summary(h)->>'balance_paise')::int=10000;
+ assert (settlement_summary(h)->>'uncollected_paise')::int=500;
+ assert (select sum(collected_paise) from queue_entries where shop_id=h)=315000;
+ for i in 1..2 loop
+ r:=(reserve_checkout(a,h,null,null,null,5000)->>'id')::uuid;
+ update payment_orders set provider_link='plink_'||i where id=r;
+ perform capture_checkout(r,'plink_'||i,'pay_'||i,5000,0);
+ assert (settlement_summary(h)->>'balance_paise')::int=10000-i*5000;
+ end loop;
+ r:=(reserve_checkout(c,h,s,null,500,null)->>'id')::uuid;
+ update payment_orders set provider_link='plink_online' where id=r;
+ update services set price=0 where id=s;
+ update platform_settings set online_paise=1000,walkin_paise=1000;
+ assert capture_checkout(r,'plink_online','pay_online',500,0)='paid';
+ assert capture_checkout(r,'plink_online','pay_online',500,0)='paid';
+ select queue_id into strict q from payment_orders where id=r;
+ assert (select final_price_paise=15000 and fee_paise=500 from queue_entries where id=q);
+ update queue_entries set status='cancelled' where id=q;
+ assert (select status='refund_pending' from payment_orders where id=r);
+ perform record_refund(r,'rfnd_test',true);
+ perform record_refund(r,'rfnd_test',true);
+ assert (select count(*) from financial_ledger where order_id=r)=2;
+ insert into queue_entries(shop_id,service_id,is_walkin,guest_name) values(h,s,true,'Guest') returning id into q;
+ assert (select final_price_paise=0 and fee_paise=1000 from queue_entries where id=q);
+ update queue_entries set status='cancelled' where id=q;
+ assert (settlement_summary(h)->>'balance_paise')::int=0;
+ r:=(reserve_checkout(c,h,s,null,1000,null)->>'id')::uuid;
+ update payment_orders set provider_link='plink_closed' where id=r;
+ update shops set is_queue_paused=true where id=h;
+ assert capture_checkout(r,'plink_closed','pay_closed',1000,0)='refund_pending';
+ perform set_config('request.jwt.claim.sub',c::text,true);
+ perform register_push('ExpoPushToken[fixture]',true);
+ insert into notifications(user_id,title,message,metadata) values(c,'QuickCut','Synthetic',jsonb_build_object('event_key',c::text));
+ assert (select count(*) from claim_push())=1;
+ assert (select count(*) from claim_push())=0;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ execute 'set local role authenticated';
+ assert not exists(select from payment_orders where customer_id=c);
+ assert (select count(*) from financial_ledger where shop_id=h)>0;
+ execute 'reset role';
+ perform set_config('request.jwt.claim.sub',c::text,true);
+ execute 'set local role authenticated';
+ assert exists(select from payment_orders where customer_id=c);
+ assert not exists(select from financial_ledger where shop_id=h);
+ execute 'reset role';
+ perform request_my_account_deletion();
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ -- Bootstrap the first synthetic administrator in this rolled-back test only.
+ alter table profiles disable trigger trg_prevent_profile_role_escalation;
+ update profiles set role='admin' where id=a;
+ alter table profiles enable trigger trg_prevent_profile_role_escalation;
+ perform raise_settlement_dispute(h,'Duplicate collection');
+ perform resolve_dispute((select id from settlement_disputes where shop_id=h),'resolved',(select id from financial_ledger where shop_id=h and kind='walkin' limit 1));
+ assert (settlement_summary(h)->>'balance_paise')::int=-500;
+ perform admin_set_account_state(c,'active','Restore after review');
+ assert (select account_state='active' from profiles where id=c);
+ perform admin_set_account_state(c,'suspended','Suspension test');
+ perform set_config('request.jwt.claim.sub',c::text,true);
+ assert not account_active();
+ assert exists(select from shops where id=h);
+ assert (select count(*) from queue_entries where shop_id=h)=23;
+ assert not has_function_privilege('authenticated','capture_checkout(uuid,text,text,integer,integer)','execute');
+ assert not has_table_privilege('authenticated','financial_ledger','insert');
+end $$;
+rollback;
