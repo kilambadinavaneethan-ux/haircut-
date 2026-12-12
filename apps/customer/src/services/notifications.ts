@@ -1,5 +1,5 @@
 import { Alert, Platform, Vibration } from 'react-native';
-import { COLORS } from '@quickcut/shared';
+import { getSupabaseClient, COLORS } from '@quickcut/shared';
 
 interface NotificationPermissionResponse {
   status?: string;
@@ -7,6 +7,9 @@ interface NotificationPermissionResponse {
 }
 
 interface NotificationsModule {
+  getExpoPushTokenAsync: (options: { projectId: string }) => Promise<{ data: string }>;
+  addPushTokenListener: (callback: () => void) => { remove: () => void };
+  addNotificationResponseReceivedListener: (callback: () => void) => { remove: () => void };
   setNotificationHandler: (handler: {
     handleNotification: () => Promise<{
       shouldShowAlert: boolean;
@@ -163,4 +166,58 @@ export async function notifyTwoAhead(
     'Your Turn is Approaching',
     `Only 2 customers ahead of ticket #${queueNumber} at ${shopName}. Please head to the shop for check-in!`
   );
+}
+
+let deviceToken: string | undefined;
+export async function unlinkDevice() {
+  if (!deviceToken) return;
+  try {
+    await registerToken(deviceToken, false);
+    deviceToken = undefined;
+  } catch {
+    /* Logout must still finish offline. */
+  }
+}
+async function registerToken(device: string, enabled: boolean) {
+  const { error } = await (
+    getSupabaseClient() as unknown as {
+      rpc: (name: string, body: Record<string, unknown>) => Promise<{ error: unknown }>;
+    }
+  ).rpc('register_push', { device, enabled });
+  if (error) throw Error('Push registration unavailable');
+}
+export function watchPush(enabled: boolean, open: () => void) {
+  const api = Notifications,
+    projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID;
+  if (!api || !projectId || Platform.OS === 'web' || !isNotificationsSupported) return;
+  let live = true;
+  async function sync() {
+    try {
+      if (!api || !projectId) return;
+      if (!enabled) {
+        if (!deviceToken && (await getNotificationPermissionStatus()) === 'granted') {
+          const { data } = await api.getExpoPushTokenAsync({ projectId });
+          if (live) await registerToken(data, false);
+        } else await unlinkDevice();
+        return;
+      }
+      if ((await getNotificationPermissionStatus()) !== 'granted') return;
+      const { data } = await api.getExpoPushTokenAsync({ projectId });
+      if (!live) return;
+      if (deviceToken && deviceToken !== data) await unlinkDevice();
+      if (!live) return;
+      deviceToken = data;
+      await registerToken(data, true);
+    } catch {
+      /* Local alerts remain available. */
+    }
+  }
+  void sync();
+  const refresh = api.addPushTokenListener(() => void sync());
+  const response = api.addNotificationResponseReceivedListener(open);
+  return () => {
+    live = false;
+    refresh.remove();
+    response.remove();
+  };
 }

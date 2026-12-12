@@ -1,3 +1,4 @@
+import type { QueueSnapshot } from './queueState';
 import { Linking, Platform } from 'react-native';
 import { formatShopTime12h, parseShopTimeToMinutes, type Shop } from '@quickcut/shared';
 
@@ -6,9 +7,8 @@ export interface Coordinates {
   longitude: number;
 }
 
-export interface ShopWithQueueInfo extends Shop {
-  queueLength: number;
-  estimatedWaitMinutes: number;
+export interface ShopWithQueueInfo extends Shop, QueueSnapshot {
+  minPrice?: number;
 }
 
 const EARTH_RADIUS_KM = 6371;
@@ -57,15 +57,15 @@ export function estimateTravelMinutes(distanceKm: number): number {
 }
 
 /**
- * Formats distance and approximate ETA as e.g. "1.7 km · ~4 min".
+ * Formats distance and approximate ETA as e.g. "1.7 km direct · est. 4 min".
  */
 export function formatDistanceAndEta(distanceKm: number, unit: 'km' | 'mi' = 'km'): string {
   const etaMins = estimateTravelMinutes(distanceKm);
   if (unit === 'mi') {
     const miles = distanceKm * 0.621371;
-    return `${miles.toFixed(1)} mi · ~${etaMins} min`;
+    return `${miles.toFixed(1)} mi direct · est. ${etaMins} min`;
   }
-  return `${distanceKm.toFixed(1)} km · ~${etaMins} min`;
+  return `${distanceKm.toFixed(1)} km direct · est. ${etaMins} min`;
 }
 
 /**

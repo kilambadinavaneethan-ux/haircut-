@@ -37,7 +37,7 @@ export function ShopCard({
 }: ShopCardProps) {
   const theme = useTheme();
   const withinHours = isShopWithinHours(shop);
-  const filledSegments = Math.min(Math.max(0, shop.queueLength), QUEUE_SEGMENTS);
+  const filledSegments = Math.min(Math.max(0, shop.queueLength ?? 0), QUEUE_SEGMENTS);
   const missingCoords = !hasValidCoordinates(shop);
 
   const statusTone = shop.is_queue_paused ? 'warning' : withinHours ? 'success' : 'neutral';
@@ -111,14 +111,21 @@ export function ShopCard({
 
         <View style={styles.queueMetaRow}>
           <AppText variant="caption" weight="700">
-            {shop.queueLength} in line
+            {shop.queueLength == null ? 'Queue unavailable' : shop.queueLength + ' in line'}
           </AppText>
           <AppText variant="caption" color="secondary" numberOfLines={1}>
-            {formatEstimatedWaitDisplay(shop.estimatedWaitMinutes)}
+            {shop.queueLength == null ? '' : formatEstimatedWaitDisplay(shop.estimatedWaitMinutes)}
           </AppText>
         </View>
       </View>
 
+      <AppText variant="micro" color="secondary">
+        {shop.minPrice != null ? 'From ₹' + shop.minPrice + ' · ' : ''}
+        {shop.syncedAt
+          ? (shop.stale ? 'Offline · Last synced ' : 'Synced ') +
+            new Date(shop.syncedAt).toLocaleTimeString()
+          : 'Waiting for updates'}
+      </AppText>
       {/* Actions */}
       <View style={styles.actionsRow}>
         <Button

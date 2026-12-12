@@ -66,9 +66,9 @@ export function LiveTicketHero({ entry, peopleAhead, estimatedMinutes }: LiveTic
           <AppText variant="body" color="onInk" style={styles.serviceName}>
             {entry.service?.name || 'Haircut & Styling'}
           </AppText>
-          {entry.service?.price != null ? (
+          {entry.final_price_paise != null ? (
             <AppText variant="subheading" color="accent" weight="800">
-              ₹{entry.service.price}
+              ₹{entry.final_price_paise / 100}
             </AppText>
           ) : null}
         </View>
@@ -76,50 +76,65 @@ export function LiveTicketHero({ entry, peopleAhead, estimatedMinutes }: LiveTic
 
       <View style={[styles.divider, { borderColor: theme.colors.accentBorder }]} />
 
-      {/* Position & Estimated Wait */}
-      <View style={styles.progressContainer}>
-        <View
-          style={[
-            styles.positionCircle,
-            {
-              backgroundColor: theme.colors.accentSoft,
-              borderColor: theme.colors.accent
-            }
-          ]}
-        >
-          <AppText variant="title" color="accent" weight="800">
-            {peopleAhead}
-          </AppText>
-          <AppText variant="micro" color="onInk" weight="600">
-            ahead
-          </AppText>
-        </View>
-
-        <View style={styles.progressInfo}>
-          <AppText variant="caption" color="onInk">
-            Estimated Wait Time
-          </AppText>
-          <AppText variant="subheading" color="accent" weight="800">
-            {formatEstimatedWaitDisplay(estimatedMinutes)}
-          </AppText>
-          <View style={[styles.progressTrack, { backgroundColor: theme.colors.onInkMuted }]}>
-            <View
-              style={[
-                styles.progressFill,
-                {
-                  width: `${waitPercentage}%`,
-                  backgroundColor: theme.colors.accent
-                }
-              ]}
-            />
+      <AppText variant="caption" color="onInk">
+        {entry.barber?.name ?? 'Any available barber'}
+        {entry.fee_paise != null
+          ? ' · QuickCut ₹' +
+            entry.fee_paise / 100 +
+            (entry.is_walkin ? ' at shop' : entry.fee_paise > 0 ? ' paid' : '')
+          : ''}
+      </AppText>
+      {entry.status === 'in_service' ? (
+        <AppText color="onInk">In service</AppText>
+      ) : peopleAhead < 0 ? (
+        <AppText color="onInk">Waiting for queue update</AppText>
+      ) : (
+        <View style={styles.progressContainer}>
+          <View
+            style={[
+              styles.positionCircle,
+              {
+                backgroundColor: theme.colors.accentSoft,
+                borderColor: theme.colors.accent
+              }
+            ]}
+          >
+            <AppText variant="title" color="accent" weight="800">
+              {peopleAhead}
+            </AppText>
+            <AppText variant="micro" color="onInk" weight="600">
+              ahead
+            </AppText>
           </View>
-          <AppText variant="caption" color="onInk">
-            {peopleAhead === 0
-              ? "You're next in line! Head inside."
-              : `${peopleAhead} customers ahead of you`}
-          </AppText>
+
+          <View style={styles.progressInfo}>
+            <AppText variant="caption" color="onInk">
+              Estimated Wait Time
+            </AppText>
+            <AppText variant="subheading" color="accent" weight="800">
+              {formatEstimatedWaitDisplay(estimatedMinutes)}
+            </AppText>
+            <View style={[styles.progressTrack, { backgroundColor: theme.colors.onInkMuted }]}>
+              <View
+                style={[
+                  styles.progressFill,
+                  {
+                    width: `${waitPercentage}%`,
+                    backgroundColor: theme.colors.accent
+                  }
+                ]}
+              />
+            </View>
+            <AppText variant="caption" color="onInk">
+              {estimatedMinutes < 0
+                ? 'Waiting for an available barber'
+                : peopleAhead === 0
+                  ? "You're next in line! Head inside."
+                  : `${peopleAhead} customers ahead of you`}
+            </AppText>
+          </View>
         </View>
-      </View>
+      )}
     </Card>
   );
 }

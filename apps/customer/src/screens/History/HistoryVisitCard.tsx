@@ -1,3 +1,4 @@
+import { Review } from './Review';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -81,9 +82,9 @@ export function HistoryVisitCard({ entry }: HistoryVisitCardProps) {
             {entry.service?.name || 'Standard Cut'}
           </AppText>
         </View>
-        {entry.service?.price != null ? (
+        {entry.final_price_paise != null ? (
           <AppText variant="body" color="accent" weight="800" style={styles.servicePrice}>
-            ₹{entry.service.price}
+            ₹{entry.final_price_paise / 100}
           </AppText>
         ) : null}
       </View>
@@ -99,6 +100,7 @@ export function HistoryVisitCard({ entry }: HistoryVisitCardProps) {
           <StatusPill label="QR Verified" tone="accent" icon="qr-code-outline" />
         ) : null}
       </View>
+      {entry.status === 'completed' ? <Review entry={entry} /> : null}
     </Card>
   );
 }

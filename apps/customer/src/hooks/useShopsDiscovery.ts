@@ -1,17 +1,20 @@
+import { customerSupabaseStorage } from '../services/supabaseStorage';
+import { queueSnapshot, retryDelay } from '../utils/queueState';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
-import { mergeShopQueueSummaries, resolveDeviceCoordinates } from '@quickcut/shared';
+import { resolveDeviceCoordinates } from '@quickcut/shared';
 import { openDeviceLocationSettings } from '@quickcut/ui';
 import type { ShopsMapHandle } from '../components/ShopsMap';
 import {
-  LIVE_QUEUE_POLL_INTERVAL_MS,
+  DISCOVERY_REFRESH_MS,
   NEARBY_RADIUS_KM,
   ShopFilterKey,
   ShopViewMode
 } from '../constants/customer';
-import { fetchApprovedShopsWithQueue, fetchShopsQueueSummary } from '../services/shopsService';
+import { fetchApprovedShops, fetchShopsQueueSummary } from '../services/shopsService';
 import {
+  estimateTravelMinutes,
   Coordinates,
   hasValidCoordinates,
   haversineDistanceKm,
@@ -44,6 +47,43 @@ export function useShopsDiscovery(
     isMapViewSupported() ? 'map' : 'list'
   );
   const [searchQuery, setSearchQuery] = useState('');
+  const [queryText, setQueryText] = useState('');
+  useEffect(() => {
+    const timeout = setTimeout(() => setQueryText(searchQuery), 220);
+    return () => clearTimeout(timeout);
+  }, [searchQuery]);
+  const [favourites, setFavourites] = useState<string[]>([]);
+  const favouritesKey = userId ? 'favourites-' + userId : null;
+  useEffect(() => {
+    let alive = true;
+    setFavourites([]);
+    if (favouritesKey)
+      void (async () => {
+        try {
+          const raw = await customerSupabaseStorage.getItem(favouritesKey);
+          const saved = raw ? JSON.parse(raw) : [];
+          if (alive && Array.isArray(saved))
+            setFavourites(saved.filter(id => typeof id === 'string'));
+        } catch {
+          if (alive) Alert.alert('Could not load favourites');
+        }
+      })();
+    return () => {
+      alive = false;
+    };
+  }, [favouritesKey]);
+  const toggleFavourite = async (shopId: string) => {
+    if (!favouritesKey) return;
+    const next = favourites.includes(shopId)
+      ? favourites.filter(id => id !== shopId)
+      : [...favourites, shopId];
+    try {
+      await customerSupabaseStorage.setItem(favouritesKey, JSON.stringify(next));
+      setFavourites(next);
+    } catch {
+      Alert.alert('Could not save favourites on this device');
+    }
+  };
   const [activeFilter, setActiveFilter] = useState<ShopFilterKey>('all');
   const [selectedShopId, setSelectedShopId] = useState<string | null>(null);
 
@@ -56,7 +96,9 @@ export function useShopsDiscovery(
   const mapReadyRef = useRef(false);
   const locatingRef = useRef(false);
   const pendingLocationResumeRef = useRef(false);
-  const queueSyncInFlightRef = useRef(false);
+  const generation = useRef(0);
+  const needsShops = useRef(true);
+  const [failures, setFailures] = useState(0);
   const userLocationRef = useRef<Coordinates | null>(null);
   userLocationRef.current = userLocation;
   const hasRequestedLocationRef = useRef(false);
@@ -64,77 +106,96 @@ export function useShopsDiscovery(
   const hasFittedLoadedShopsRef = useRef(false);
   const prevShopsTabActiveRef = useRef(isShopsTabActive);
 
-  const loadShops = useCallback(async () => {
-    setLoadingShops(true);
-    setErrorMessage(null);
-    try {
-      const formatted = await fetchApprovedShopsWithQueue();
-      setShops(formatted);
-    } catch (err: unknown) {
-      setErrorMessage(err instanceof Error ? err.message : 'Could not fetch shops');
-    } finally {
-      setLoadingShops(false);
-      setRefreshing(false);
-    }
-  }, []);
-
+  const shopIds = useRef<string[]>([]);
+  const scoped = activeFilter === 'nearest' ? userLocation : null;
+  const sync = useCallback(
+    async (full: boolean) => {
+      const id = ++generation.current;
+      if (full) setLoadingShops(true);
+      try {
+        const list = full ? await fetchApprovedShops(scoped, nearbyRadiusKm) : null;
+        if (id !== generation.current) return;
+        needsShops.current = false;
+        if (list) shopIds.current = list.map(shop => shop.id);
+        const summary = await fetchShopsQueueSummary(shopIds.current).catch(() => null);
+        if (id !== generation.current) return;
+        const now = Date.now();
+        setShops(prev => {
+          const cache = new Map(prev.map(s => [s.id, s]));
+          return (list ?? prev).map(shop => ({
+            ...shop,
+            ...queueSnapshot(summary?.[shop.id], cache.get(shop.id), now)
+          }));
+        });
+        setErrorMessage(
+          summary ? null : 'Queue offline. Showing last known counts where available.'
+        );
+        setFailures(n => (summary ? 0 : n + 1));
+      } catch {
+        if (id !== generation.current) return;
+        needsShops.current = true;
+        setShops(prev => prev.map(shop => ({ ...shop, stale: true })));
+        setErrorMessage('Shops offline. Check your connection.');
+        setFailures(n => n + 1);
+      } finally {
+        if (id === generation.current) {
+          setLoadingShops(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [scoped, nearbyRadiusKm]
+  );
+  const loadShops = useCallback(() => sync(true), [sync]);
   useEffect(() => {
-    if (userId) {
-      setShops([]);
-      setSelectedShopId(null);
-      loadShops();
-    } else {
-      setShops([]);
-      setSelectedShopId(null);
-    }
+    setShops([]);
+    setSelectedShopId(null);
+    needsShops.current = true;
+    if (userId) void loadShops();
+    return () => {
+      generation.current++;
+    };
   }, [userId, loadShops]);
-
   useEffect(() => {
     const wasActive = prevShopsTabActiveRef.current;
     prevShopsTabActiveRef.current = isShopsTabActive;
-    if (userId && !wasActive && isShopsTabActive) {
-      loadShops();
-    }
+    if (userId && !wasActive && isShopsTabActive) void loadShops();
   }, [userId, isShopsTabActive, loadShops]);
-
-  const refreshQueueSummariesOnly = useCallback(async () => {
-    if (!userId || queueSyncInFlightRef.current) return;
-    queueSyncInFlightRef.current = true;
-    try {
-      const summary = await fetchShopsQueueSummary();
-      setShops(prev => mergeShopQueueSummaries(prev, summary));
-    } catch {
-      // Ignore silent 5s poll failure to preserve current list and avoid spinner jitter
-    } finally {
-      queueSyncInFlightRef.current = false;
-    }
-  }, [userId]);
-
   useEffect(() => {
-    if (!userId || !autoRefreshQueue || (!isShopsTabActive && !isDetailModalVisible)) {
+    if (
+      !userId ||
+      loadingShops ||
+      !autoRefreshQueue ||
+      (!isShopsTabActive && !isDetailModalVisible)
+    )
       return;
-    }
-
-    let appActive = AppState.currentState === 'active';
-    const appStateSub = AppState.addEventListener('change', nextState => {
-      const becameActive = nextState === 'active' && !appActive;
-      appActive = nextState === 'active';
-      if (becameActive) {
-        void refreshQueueSummariesOnly();
+    let pending = false;
+    const refresh = async () => {
+      if (pending || AppState.currentState !== 'active') return;
+      pending = true;
+      try {
+        await sync(needsShops.current);
+      } finally {
+        pending = false;
       }
-    });
-
-    const pollInterval = setInterval(() => {
-      if (!appActive) return;
-      void refreshQueueSummariesOnly();
-    }, LIVE_QUEUE_POLL_INTERVAL_MS);
-
-    return () => {
-      appStateSub.remove();
-      clearInterval(pollInterval);
     };
-  }, [userId, autoRefreshQueue, isShopsTabActive, isDetailModalVisible, refreshQueueSummariesOnly]);
-
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') void refresh();
+    });
+    const timer = setInterval(refresh, failures ? retryDelay(failures - 1) : DISCOVERY_REFRESH_MS);
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [
+    autoRefreshQueue,
+    failures,
+    isDetailModalVisible,
+    isShopsTabActive,
+    loadingShops,
+    sync,
+    userId
+  ]);
   const centerMapOnUser = useCallback((coords: Coordinates, zoomIn = false) => {
     const delta = zoomIn ? 0.012 : 0.03;
     const duration = zoomIn ? 650 : 450;
@@ -334,22 +395,41 @@ export function useShopsDiscovery(
   }, [locationStatus, shops, hasNearbyShop, applyCameraPolicy, fitMapToShops]);
 
   const filteredShops = useMemo(() => {
-    const query = searchQuery.toLowerCase().trim();
+    const query = queryText.toLowerCase().trim();
     const list = shops.filter(shop => {
       if (query) {
         const nameMatch = shop.name.toLowerCase().includes(query);
         const addrMatch = shop.address?.toLowerCase().includes(query) ?? false;
         if (!nameMatch && !addrMatch) return false;
       }
+      if (activeFilter === 'favourites') return favourites.includes(shop.id);
+      if (activeFilter === 'nearest') return distancesMap[shop.id] <= nearbyRadiusKm;
+      if (activeFilter === 'fastest')
+        return (
+          !shop.stale &&
+          shop.estimatedWaitMinutes >= 0 &&
+          isShopOpenNow(shop) &&
+          Number.isFinite(distancesMap[shop.id])
+        );
+      if (activeFilter === 'wait') return !shop.stale && shop.estimatedWaitMinutes >= 0;
       if (activeFilter === 'open') return isShopOpenNow(shop);
       if (activeFilter === 'short_wait') {
-        return shop.estimatedWaitMinutes >= 0 && shop.estimatedWaitMinutes <= 15;
+        return !shop.stale && shop.estimatedWaitMinutes >= 0 && shop.estimatedWaitMinutes <= 15;
       }
-      if (activeFilter === 'no_wait') return shop.queueLength === 0;
+      if (activeFilter === 'no_wait') return !shop.stale && shop.queueLength === 0;
       return true;
     });
 
     return [...list].sort((a, b) => {
+      if (activeFilter === 'fastest')
+        return (
+          a.estimatedWaitMinutes +
+          estimateTravelMinutes(distancesMap[a.id]) -
+          b.estimatedWaitMinutes -
+          estimateTravelMinutes(distancesMap[b.id])
+        );
+      if (activeFilter === 'wait') return a.estimatedWaitMinutes - b.estimatedWaitMinutes;
+      if (activeFilter === 'price') return (a.minPrice ?? Infinity) - (b.minPrice ?? Infinity);
       if (userLocation) {
         const distA = distancesMap[a.id] ?? Infinity;
         const distB = distancesMap[b.id] ?? Infinity;
@@ -357,7 +437,7 @@ export function useShopsDiscovery(
       }
       return a.name.localeCompare(b.name);
     });
-  }, [shops, searchQuery, activeFilter, userLocation, distancesMap]);
+  }, [shops, queryText, favourites, activeFilter, userLocation, distancesMap, nearbyRadiusKm]);
 
   useEffect(() => {
     if (filteredShops.length === 0) {
@@ -403,6 +483,8 @@ export function useShopsDiscovery(
 
   return {
     shops,
+    favourites,
+    toggleFavourite,
     filteredShops,
     loadingShops,
     refreshing,

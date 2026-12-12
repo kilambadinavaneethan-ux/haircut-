@@ -5,7 +5,7 @@ import { AppText, Avatar, Card, DetailRow, StatCard, StatusPill } from '@quickcu
 import { formatTime12h, type ShopWithQueueInfo } from '../../utils/geo';
 
 interface ShopBarbersQueueSectionProps {
-  queueLength: number;
+  queueLength: number | null;
   estimatedWaitMinutes: number;
   barbers: Barber[];
 }
@@ -25,7 +25,7 @@ export function ShopBarbersQueueSection({
         <View style={styles.statFlex}>
           <StatCard
             label="Waiting"
-            value={queueLength}
+            value={queueLength ?? '—'}
             subLabel="Customers ahead"
             iconName="people-outline"
             tone="accent"
@@ -34,7 +34,11 @@ export function ShopBarbersQueueSection({
         <View style={styles.statFlex}>
           <StatCard
             label="Est. Wait"
-            value={formatEstimatedWaitDisplay(estimatedWaitMinutes)}
+            value={
+              queueLength == null
+                ? 'Wait unknown'
+                : formatEstimatedWaitDisplay(estimatedWaitMinutes)
+            }
             iconName="time-outline"
           />
         </View>

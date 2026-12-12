@@ -1,3 +1,4 @@
+import { DisplaySettings } from '@quickcut/ui';
 import React, { useEffect, useState } from 'react';
 import { Alert, Share, StyleSheet, Switch, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -293,6 +294,7 @@ export function ProfileScreen({
           onPress={handleLogOutPress}
         />
       </View>
+      <DisplaySettings />
     </Screen>
   );
 }

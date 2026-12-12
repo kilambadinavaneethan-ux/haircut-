@@ -8,7 +8,7 @@ import {
   signOutSession,
   subscribeToAuthChanges
 } from '../services/authService';
-import { requestNotificationPermissions } from '../services/notifications';
+import { unlinkDevice, requestNotificationPermissions } from '../services/notifications';
 import { fetchUserProfile } from '../services/profileService';
 
 export function useAuthSession() {
@@ -123,6 +123,7 @@ export function useAuthSession() {
 
   const signOut = useCallback(async () => {
     try {
+      await unlinkDevice();
       await signOutSession();
     } catch (err) {
       console.warn('Sign out error:', err);

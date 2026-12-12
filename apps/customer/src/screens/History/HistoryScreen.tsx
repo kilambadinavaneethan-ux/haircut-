@@ -1,3 +1,4 @@
+import { Payments } from './Payments';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -61,6 +62,7 @@ export function HistoryScreen({ customerId, onBrowseShops }: HistoryScreenProps)
         </AppText>
       </View>
 
+      <Payments customerId={customerId} refreshing={refreshing} />
       {errorMessage ? (
         <View style={styles.errorBox}>
           <ErrorBanner message={errorMessage} onRetry={reloadHistory} />

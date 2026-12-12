@@ -1,3 +1,4 @@
+import { openShopDirections } from '../../utils/geo';
 import React, { useMemo } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -22,6 +23,7 @@ import { LiveTicketHero } from './LiveTicketHero';
 
 interface LiveQueueScreenProps {
   activeEntry: QueueEntryWithDetails | null;
+  ticketError: boolean;
   loadingTicket?: boolean;
   autoRefreshEnabled?: boolean;
   alertOptions?: NotifyTurnOptions;
@@ -31,6 +33,7 @@ interface LiveQueueScreenProps {
 
 export function LiveQueueScreen({
   activeEntry,
+  ticketError,
   loadingTicket = false,
   autoRefreshEnabled = true,
   alertOptions,
@@ -88,6 +91,13 @@ export function LiveQueueScreen({
     );
   }
 
+  if (!activeEntry && ticketError)
+    return (
+      <ErrorBanner
+        message="Ticket unavailable. Check your connection."
+        onRetry={() => onRefresh()}
+      />
+    );
   if (!activeEntry) {
     return (
       <Screen edges={['left', 'right']} bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 32}>
@@ -145,7 +155,7 @@ export function LiveQueueScreen({
 
       <View style={styles.autoSyncRow}>
         <StatusPill
-          label={autoRefreshEnabled ? 'Live • Auto-refresh 5s ON' : 'Auto-refresh OFF'}
+          label={autoRefreshEnabled ? 'Auto-refresh on' : 'Auto-refresh OFF'}
           tone={autoRefreshEnabled ? 'success' : 'neutral'}
           icon={autoRefreshEnabled ? 'sync-outline' : 'pause-circle-outline'}
         />
@@ -161,6 +171,12 @@ export function LiveQueueScreen({
         ) : null}
       </View>
 
+      {ticketError ? (
+        <ErrorBanner
+          message="Ticket offline. Showing last known status."
+          onRetry={() => onRefresh()}
+        />
+      ) : null}
       {errorMessage ? (
         <View style={styles.sectionSpacing}>
           <ErrorBanner message={errorMessage} onRetry={retrySync} />
@@ -210,6 +226,16 @@ export function LiveQueueScreen({
         </SectionCard>
       </View>
 
+      {activeEntry.shop ? (
+        <Button
+          label="Directions to shop"
+          icon="navigate-outline"
+          variant="ghost"
+          onPress={() => {
+            if (activeEntry.shop) openShopDirections(activeEntry.shop);
+          }}
+        />
+      ) : null}
       {activeEntry.status === 'waiting' ? (
         <Button
           label="Leave Queue"

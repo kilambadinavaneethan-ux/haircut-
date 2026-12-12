@@ -1,6 +1,6 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { QueueEntryWithDetails, Shop } from '@quickcut/shared';
+import { Alert, StyleSheet, View } from 'react-native';
+import { getSupabaseClient, QueueEntryWithDetails, Shop } from '@quickcut/shared';
 import {
   AppText,
   Button,
@@ -16,6 +16,9 @@ import { QueueItemCard } from '../../components/QueueItemCard';
 import { HomeHeroCard } from './HomeHeroCard';
 
 export interface HomeScreenProps {
+  chair: string | null;
+  available: boolean;
+  reload: () => Promise<void>;
   staffName: string;
   assignedShop: Shop;
   inChairEntry: QueueEntryWithDetails | null;
@@ -38,6 +41,9 @@ export interface HomeScreenProps {
 }
 
 export function HomeScreen({
+  chair,
+  available,
+  reload,
   staffName,
   assignedShop,
   inChairEntry,
@@ -58,6 +64,23 @@ export function HomeScreen({
   onMarkCancelled,
   onMarkNoShow
 }: HomeScreenProps) {
+  async function changeShift(action: string) {
+    try {
+      const { error } = await (
+        getSupabaseClient() as unknown as {
+          rpc: (
+            fn: string,
+            p: Record<string, unknown>
+          ) => Promise<{ error: { message: string } | null }>;
+        }
+      ).rpc('set_chair_state', { chair, action });
+      if (error) throw Error(error.message);
+      await reload();
+      onRefresh();
+    } catch (e) {
+      Alert.alert('Chair unavailable', e instanceof Error ? e.message : 'Retry later');
+    }
+  }
   return (
     <Screen
       scroll
@@ -85,7 +108,29 @@ export function HomeScreen({
         />
       </View>
 
-      {/* Quick Actions */}
+      {chair ? (
+        <View style={[styles.quickActionsRow, styles.sectionGap]}>
+          <Button
+            label={available ? 'Take break' : 'Resume work'}
+            variant="ghost"
+            disabled={!!inChairEntry}
+            onPress={() => void changeShift(available ? 'break' : 'resume')}
+          />
+          {available ? (
+            <Button
+              label="End shift"
+              variant="ghost"
+              disabled={!!inChairEntry}
+              onPress={() =>
+                Alert.alert('End shift?', 'New bookings will pause for your chair.', [
+                  { text: 'Cancel' },
+                  { text: 'End shift', onPress: () => void changeShift('shift_end') }
+                ])
+              }
+            />
+          ) : null}
+        </View>
+      ) : null}
       <View style={[styles.quickActionsRow, styles.sectionGap]}>
         <Button
           label="Scan customer QR"

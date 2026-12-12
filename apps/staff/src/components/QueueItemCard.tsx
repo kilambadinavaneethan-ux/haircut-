@@ -112,7 +112,15 @@ export function QueueItemCard({
 
           <AppText variant="caption" color="secondary" numberOfLines={1}>
             {entry.service?.name || 'Standard Service'} • ~{entry.service?.avg_minutes || 20}m • ₹
-            {entry.service?.price || 0}
+            {entry.final_price_paise == null ? 'Unknown' : entry.final_price_paise / 100}
+          </AppText>
+          <AppText variant="caption" color="secondary">
+            {entry.fee_paise == null
+              ? 'Fee unknown'
+              : entry.is_walkin
+                ? 'Walk-in fee Rs ' + entry.fee_paise / 100
+                : 'No fee due at shop'}{' '}
+            · {entry.payment_status ?? 'Check payment'}
           </AppText>
 
           <AppText variant="caption" color="muted" numberOfLines={1}>

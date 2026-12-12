@@ -104,35 +104,19 @@ export async function startQueueService(
 
 export async function completeQueueService(
   userId: string,
-  entry: QueueEntryWithDetails
+  entry: QueueEntryWithDetails,
+  method: 'cash' | 'upi' | 'unpaid',
+  feeCollected: boolean
 ): Promise<void> {
   const supabase = getSupabaseClient();
   const rpcClient = supabase as unknown as RpcClient;
 
-  const { error: rpcError } = await rpcClient.rpc('complete_service_atomic', {
-    p_entry_id: entry.id
+  const { error } = await rpcClient.rpc('complete_with_collection', {
+    p_entry_id: entry.id,
+    p_method: method,
+    p_fee_collected: feeCollected
   });
-
-  if (rpcError) {
-    const completionTime = new Date().toISOString();
-    const { error } = await (
-      supabase.from('queue_entries') as unknown as {
-        update: (values: Record<string, unknown>) => {
-          eq: (col: string, val: string) => Promise<{ error: { message?: string } | null }>;
-        };
-      }
-    )
-      .update({
-        status: 'completed',
-        completed_at: completionTime
-      })
-      .eq('id', entry.id);
-
-    if (error) {
-      throw new Error(error.message || 'Could not complete service');
-    }
-  }
-
+  if (error) throw new Error(error.message || 'Collection failed');
   await logStaffAuditEvent(userId, 'SERVICE_COMPLETED', entry.id, {
     queue_number: entry.queue_number,
     is_walkin: entry.is_walkin,
@@ -182,7 +166,7 @@ export async function addWalkinCustomer(
 
   await logStaffAuditEvent(userId, 'WALKIN_CUSTOMER_ADDED', data.id, {
     queue_number: data.queue_number,
-    guest_name: data.guest_name,
+
     customer_id: data.customer_id,
     is_walkin: true,
     is_billable: false

@@ -1,3 +1,4 @@
+import { watchPush } from '../services/notifications';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, Easing, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -32,6 +33,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   const [currentTab, setCurrentTab] = useState<CustomerTabKey>('shops');
   const [detailShop, setDetailShop] = useState<ShopWithQueueInfo | null>(null);
   const [detailModalVisible, setDetailModalVisible] = useState(false);
+  const [preferencesLoaded, setLoaded] = useState(false);
   const [settings, setSettings] = useState<CustomerSettings>(DEFAULT_CUSTOMER_SETTINGS);
   const tabTransitionAnim = useRef(new Animated.Value(1)).current;
 
@@ -57,11 +59,17 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     signOut
   } = useAuthSession();
 
-  const { activeQueueEntry, loadingTicket, loadActiveTicket } = useActiveTicket(
+  const { activeQueueEntry, ticketError, loadingTicket, loadActiveTicket } = useActiveTicket(
     sessionUser?.id,
     settings.autoRefreshLiveQueue
   );
 
+  useEffect(() => {
+    if (sessionUser && preferencesLoaded)
+      return watchPush(settings.queueTurnAlerts && !settings.silentHoursEnabled, () =>
+        setCurrentTab('history')
+      );
+  }, [sessionUser, preferencesLoaded, settings.queueTurnAlerts, settings.silentHoursEnabled]);
   const discovery = useShopsDiscovery(sessionUser?.id, currentTab === 'shops', {
     nearbyRadiusKm: settings.nearbyRadiusKm,
     autoRefreshQueue: settings.autoRefreshLiveQueue,
@@ -74,6 +82,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     loadCustomerSettings().then(loaded => {
       if (!active) return;
       setSettings(loaded);
+      setLoaded(true);
       if (loaded.defaultDiscoverView === 'list' || isMapViewSupported()) {
         setDiscoveryViewMode(loaded.defaultDiscoverView);
       }
@@ -113,7 +122,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   if (authLoading) {
     return (
       <View style={[styles.loadingScreen, { backgroundColor: theme.colors.background }]}>
-        <StatusBar style="dark" />
+        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
         <View
           style={[
             styles.loadingLogoCircle,
@@ -135,7 +144,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         style={[styles.container, { backgroundColor: theme.colors.background }]}
         edges={['top', 'left', 'right']}
       >
-        <StatusBar style="dark" />
+        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
         <AuthScreen onBack={onBack} onAuthSuccess={completeAuthSession} />
       </SafeAreaView>
     );
@@ -187,7 +196,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <StatusBar style="dark" />
+      <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
 
       {currentTab === 'shops' ? (
         <DiscoverScreen
@@ -267,6 +276,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
               <LiveQueueScreen
                 activeEntry={activeQueueEntry}
                 loadingTicket={loadingTicket}
+                ticketError={ticketError}
                 autoRefreshEnabled={settings.autoRefreshLiveQueue}
                 alertOptions={{
                   enabled: settings.queueTurnAlerts,
@@ -321,11 +331,12 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       ) : null}
 
       <ShopDetailModal
+        favourite={!!activeDetailShop && discovery.favourites.includes(activeDetailShop.id)}
+        onFavourite={discovery.toggleFavourite}
         visible={detailModalVisible}
         shop={activeDetailShop}
-        queueLength={activeDetailShop?.queueLength || 0}
-        estimatedWaitMinutes={activeDetailShop?.estimatedWaitMinutes || 0}
-        customerId={sessionUser.id}
+        queueLength={activeDetailShop?.queueLength ?? null}
+        estimatedWaitMinutes={activeDetailShop?.estimatedWaitMinutes ?? -1}
         hasActiveTicket={!!activeQueueEntry}
         activeTicketNumber={activeQueueEntry?.queue_number}
         activeShopName={activeQueueEntry?.shop?.name}

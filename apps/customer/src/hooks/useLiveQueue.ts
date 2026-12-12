@@ -15,8 +15,8 @@ export function useLiveQueue(
   autoRefreshEnabled = true,
   alertOptions?: NotifyTurnOptions
 ) {
-  const [peopleAhead, setPeopleAhead] = useState<number>(0);
-  const [estimatedMinutes, setEstimatedMinutes] = useState<number>(0);
+  const [peopleAhead, setPeopleAhead] = useState<number>(-1);
+  const [estimatedMinutes, setEstimatedMinutes] = useState<number>(-1);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -36,8 +36,8 @@ export function useLiveQueue(
 
   useEffect(() => {
     notifiedTwoAheadRef.current = false;
-    setPeopleAhead(0);
-    setEstimatedMinutes(0);
+    setPeopleAhead(-1);
+    setEstimatedMinutes(-1);
     setLastUpdatedAt(null);
     setErrorMessage(null);
   }, [activeEntryId]);
@@ -60,6 +60,7 @@ export function useLiveQueue(
 
       try {
         const wait = await fetchEstimatedWait(currentEntry);
+        if (currentEntry.id !== activeEntryRef.current?.id) return;
         setPeopleAhead(wait.peopleAhead);
         setEstimatedMinutes(wait.estimatedMinutes);
         setLastUpdatedAt(Date.now());
@@ -69,12 +70,9 @@ export function useLiveQueue(
           notifiedTwoAheadRef.current = true;
           await notifyTwoAhead(shopName || 'the Barbershop', queueNumber, alertOptionsRef.current);
         }
-      } catch (err) {
-        if (!options?.silent) {
-          const message = err instanceof Error ? err.message : 'Could not refresh queue status';
-          console.warn('Error calculating live queue status:', err);
-          setErrorMessage(message);
-        }
+      } catch {
+        if (currentEntry.id === activeEntryRef.current?.id)
+          setErrorMessage('Queue offline. Check your connection and retry.');
       } finally {
         syncInFlightRef.current = false;
       }

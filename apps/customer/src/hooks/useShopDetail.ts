@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Alert } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Linking } from 'react-native';
 import { Barber, Service } from '@quickcut/shared';
 import { fetchShopCatalog, joinShopQueue } from '../services/shopsService';
 import type { ShopWithQueueInfo } from '../utils/geo';
@@ -7,8 +7,7 @@ import type { ShopWithQueueInfo } from '../utils/geo';
 interface UseShopDetailOptions {
   visible: boolean;
   shop: ShopWithQueueInfo | null;
-  customerId: string;
-  queueLength: number;
+
   hasActiveTicket: boolean;
   activeTicketNumber?: number;
   activeShopName?: string;
@@ -19,8 +18,7 @@ interface UseShopDetailOptions {
 export function useShopDetail({
   visible,
   shop,
-  customerId,
-  queueLength,
+
   hasActiveTicket,
   activeTicketNumber,
   activeShopName,
@@ -34,27 +32,42 @@ export function useShopDetail({
   const [isJoining, setIsJoining] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const loadCatalog = useCallback(async (shopId: string) => {
+  const [fee, setFee] = useState<number | null>(null);
+  const [barberId, setBarberId] = useState<string | null>(null);
+  const generation = useRef(0);
+  const shopId = shop?.id;
+  const loadCatalog = useCallback(async () => {
+    if (!shopId || !visible) return;
+    const id = ++generation.current;
     setLoadingServices(true);
     setErrorMsg(null);
-    const result = await fetchShopCatalog(shopId);
-    setServices(result.services);
-    setBarbers(result.barbers);
-    setSelectedServiceId(result.services.length > 0 ? result.services[0].id : null);
-    setLoadingServices(false);
-  }, []);
-
-  useEffect(() => {
-    if (visible && shop) {
-      loadCatalog(shop.id);
-    } else {
-      setSelectedServiceId(null);
-      setErrorMsg(null);
+    setBarberId(null);
+    setSelectedServiceId(null);
+    setFee(null);
+    setServices([]);
+    setBarbers([]);
+    try {
+      const result = await fetchShopCatalog(shopId);
+      if (id !== generation.current) return;
+      setServices(result.services);
+      setBarbers(result.barbers);
+      setFee(result.fee);
+      setSelectedServiceId(result.services[0]?.id ?? null);
+    } catch {
+      if (id === generation.current)
+        setErrorMsg('Unable to verify services and prices. Please retry.');
+    } finally {
+      if (id === generation.current) setLoadingServices(false);
     }
-  }, [visible, shop, loadCatalog]);
-
+  }, [visible, shopId]);
+  useEffect(() => {
+    void loadCatalog();
+    return () => {
+      generation.current++;
+    };
+  }, [loadCatalog]);
   const handleJoinQueue = useCallback(async () => {
-    if (!shop || !selectedServiceId) {
+    if (!shop || !selectedServiceId || fee == null || isJoining) {
       Alert.alert('Selection Required', 'Please select a service before joining.');
       return;
     }
@@ -80,18 +93,18 @@ export function useShopDetail({
 
     try {
       const result = await joinShopQueue({
-        shopId: shop.id,
-        customerId,
-        serviceId: selectedServiceId,
-        currentQueueLength: queueLength
+        shop_id: shop.id,
+        service_id: selectedServiceId,
+        barber_id: barberId,
+        expected_fee_paise: fee
       });
-
-      onJoinedQueueSuccess(result.entryId);
-      onClose();
-      Alert.alert(
-        'Queue Spot Secured!',
-        `Your ticket #${result.queueNumber} is confirmed at ${shop.name}. Track your live position on the Live Queue tab.`
-      );
+      if (result.url) {
+        await Linking.openURL(result.url);
+        onClose();
+      } else if (result.entryId) {
+        onJoinedQueueSuccess(result.entryId);
+        onClose();
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Could not join queue';
       setErrorMsg(msg);
@@ -105,8 +118,9 @@ export function useShopDetail({
     hasActiveTicket,
     activeTicketNumber,
     activeShopName,
-    customerId,
-    queueLength,
+    fee,
+    barberId,
+    isJoining,
     onJoinedQueueSuccess,
     onClose
   ]);
@@ -119,7 +133,10 @@ export function useShopDetail({
     setSelectedServiceId,
     isJoining,
     errorMsg,
-    reloadCatalog: () => (shop ? loadCatalog(shop.id) : Promise.resolve()),
+    fee,
+    barberId,
+    setBarberId,
+    reloadCatalog: loadCatalog,
     handleJoinQueue
   };
 }

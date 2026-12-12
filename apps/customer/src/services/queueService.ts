@@ -1,13 +1,7 @@
-import {
-  calculateEstimatedWaitTime,
-  Database,
-  getSupabaseClient,
-  QueueEntry,
-  QueueEntryWithDetails,
-  Service
-} from '@quickcut/shared';
+import { Database, getSupabaseClient, QueueEntryWithDetails } from '@quickcut/shared';
 
 interface EstimatedWaitRpcResponse {
+  status?: string;
   people_ahead?: number;
   estimated_minutes?: number;
 }
@@ -25,7 +19,7 @@ export async function fetchActiveQueueEntry(
   const supabase = getSupabaseClient();
   const { data, error } = await supabase
     .from('queue_entries')
-    .select('*, shop:shops(*), service:services(*)')
+    .select('*, shop:shops(*), service:services(*), barber:barbers(name)')
     .eq('customer_id', customerId)
     .in('status', ['waiting', 'in_service'])
     .order('created_at', { ascending: false })
@@ -52,41 +46,18 @@ export async function fetchEstimatedWait(
     target_queue_entry_id: activeEntry.id
   });
 
-  if (!rpcError && rpcData) {
-    return {
-      peopleAhead: rpcData.people_ahead || 0,
-      estimatedMinutes: rpcData.estimated_minutes ?? 0
-    };
-  }
-
-  const [{ data: queueData }, { data: servicesData }] = await Promise.all([
-    supabase
-      .from('queue_entries')
-      .select('*')
-      .eq('shop_id', activeEntry.shop_id)
-      .in('status', ['waiting', 'in_service']),
-    supabase.from('services').select('id, avg_minutes').eq('shop_id', activeEntry.shop_id)
-  ]);
-
-  const servicesMap: Record<string, Pick<Service, 'id' | 'avg_minutes'>> = {};
-  ((servicesData as Pick<Service, 'id' | 'avg_minutes'>[] | null) || []).forEach(service => {
-    servicesMap[service.id] = service;
-  });
-
-  const shopWithBarbers = activeEntry.shop as
-    (typeof activeEntry.shop & { active_barbers_count?: number }) | undefined;
-  const barberCount = shopWithBarbers?.active_barbers_count || 1;
-  const calc = calculateEstimatedWaitTime({
-    targetEntryId: activeEntry.id,
-    queueEntries: (queueData as unknown as QueueEntry[]) || [activeEntry],
-    servicesMap,
-    activeBarberCount: barberCount
-  });
-
-  return {
-    peopleAhead: calc.peopleAhead,
-    estimatedMinutes: calc.estimatedMinutes
-  };
+  if (
+    rpcError ||
+    !rpcData ||
+    !['waiting', 'no_active_barbers'].includes(rpcData.status ?? '') ||
+    rpcData.people_ahead == null ||
+    !Number.isSafeInteger(rpcData.people_ahead) ||
+    rpcData.people_ahead < 0 ||
+    rpcData.estimated_minutes == null ||
+    !Number.isFinite(rpcData.estimated_minutes)
+  )
+    throw new Error('Live wait unavailable');
+  return { peopleAhead: rpcData.people_ahead, estimatedMinutes: rpcData.estimated_minutes };
 }
 
 export function subscribeToShopQueue(shopId: string, onQueueChange: () => void): () => void {
@@ -169,7 +140,7 @@ export async function fetchVisitHistory(customerId: string): Promise<QueueEntryW
       completed_at,
       created_at,
       shop:shops(name, address),
-      service:services(name, price)
+      shop_reviews(rating),service:services(name), final_price_paise, fee_paise, shop_id, customer_id
     `
     )
     .eq('customer_id', customerId)

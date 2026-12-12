@@ -1,8 +1,9 @@
+import { DisplaySettings } from '@quickcut/ui';
 import React, { useState } from 'react';
 import { Alert, StyleSheet, TouchableOpacity, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Profile } from '@quickcut/shared';
+import { getSupabaseClient, Profile } from '@quickcut/shared';
 import { AppText, Avatar, ErrorBanner, Screen, showConfirmDialog, useTheme } from '@quickcut/ui';
 import {
   type CustomerSettings,
@@ -83,7 +84,7 @@ export function ProfileScreen({
     setSyncingData(true);
     try {
       await onSyncData();
-      Alert.alert('Synced', 'Latest barbershops and live queue wait times are up to date.');
+      Alert.alert('Refresh finished', 'Check Explore and Live Queue for sync status.');
     } finally {
       setSyncingData(false);
     }
@@ -346,6 +347,38 @@ export function ProfileScreen({
         onOpenGuide={setGuideTopic}
       />
 
+      <SettingsSection title="Account recovery">
+        <SettingsRow
+          title="Request account deletion"
+          subtitle="Disable access and start the recovery period"
+          icon="trash-outline"
+          onPress={() =>
+            showConfirmDialog({
+              title: 'Request deletion?',
+              message:
+                'Access will stop immediately. Business records are retained. Contact support during the recovery period to restore access.',
+              confirmLabel: 'Request deletion',
+              cancelLabel: 'Keep account',
+              destructive: true,
+              onConfirm: async () => {
+                const { data, error } = await getSupabaseClient().rpc(
+                  'request_my_account_deletion' as never
+                );
+                const result = data as { success: boolean; recovery_until: string } | null;
+                if (error || !result?.success) {
+                  Alert.alert('Could not confirm deletion request. Contact support.');
+                  return;
+                }
+                Alert.alert(
+                  'Request recorded',
+                  'Recovery available until ' + new Date(result.recovery_until).toLocaleString()
+                );
+                await onSignOut();
+              }
+            })
+          }
+        />
+      </SettingsSection>
       <EditProfileModal
         visible={editModalVisible}
         fullName={fullNameInput}
@@ -364,6 +397,7 @@ export function ProfileScreen({
       />
 
       <SettingsGuideModal topic={guideTopic} onClose={() => setGuideTopic(null)} />
+      <DisplaySettings />
     </Screen>
   );
 }

@@ -8,7 +8,7 @@ export type ShopDetailTabKey = 'services' | 'queue' | 'info';
 
 interface ShopDetailHeaderProps {
   shop: ShopWithQueueInfo;
-  queueLength: number;
+  queueLength: number | null;
   estimatedWaitMinutes: number;
   activeTab: ShopDetailTabKey;
   onChangeTab: (tab: ShopDetailTabKey) => void;
@@ -27,7 +27,7 @@ export function ShopDetailHeader({
 }: ShopDetailHeaderProps) {
   const tabOptions = [
     { key: 'services' as const, label: 'Services' },
-    { key: 'queue' as const, label: `Queue (${queueLength})` },
+    { key: 'queue' as const, label: `Queue (${queueLength ?? '—'})` },
     { key: 'info' as const, label: 'Shop Info' }
   ];
 
@@ -53,12 +53,14 @@ export function ShopDetailHeader({
           onPress={() => onChangeTab('info')}
         />
         <Chip
-          label={`${queueLength} in line`}
+          label={queueLength == null ? 'Queue unavailable' : `${queueLength} in line`}
           icon="people-outline"
           onPress={() => onChangeTab('queue')}
         />
         <Chip
-          label={formatEstimatedWaitDisplay(estimatedWaitMinutes)}
+          label={
+            queueLength == null ? 'Wait unknown' : formatEstimatedWaitDisplay(estimatedWaitMinutes)
+          }
           icon="time-outline"
           onPress={() => onChangeTab('queue')}
         />

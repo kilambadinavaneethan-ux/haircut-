@@ -54,7 +54,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   if (station.authLoading) {
     return (
       <View style={[styles.loadingScreen, { backgroundColor: theme.colors.background }]}>
-        <StatusBar style="dark" />
+        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
         <View
           style={[
             styles.skeletonBrandCircle,
@@ -76,7 +76,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         style={[styles.container, { backgroundColor: theme.colors.background }]}
         edges={['top', 'left', 'right']}
       >
-        <StatusBar style="dark" />
+        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
         <StaffAuthScreen onBack={onBack} onLoginSuccess={station.handleLoginSuccess} />
       </SafeAreaView>
     );
@@ -88,7 +88,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         style={[styles.container, { backgroundColor: theme.colors.background }]}
         edges={['top', 'left', 'right']}
       >
-        <StatusBar style="dark" />
+        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
         <JoinShopEmptyScreen
           userId={station.sessionUser.id}
           email={station.sessionUser.email}
@@ -116,10 +116,13 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       style={[styles.container, { backgroundColor: theme.colors.background }]}
       edges={['top', 'left', 'right']}
     >
-      <StatusBar style="dark" />
+      <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
 
       {station.activeTab === 'home' ? (
         <HomeScreen
+          chair={station.myBarberId}
+          available={station.myBarberIsActive}
+          reload={station.retryLoadShop}
           staffName={staffName}
           assignedShop={station.assignedShop}
           inChairEntry={station.inChairEntry}

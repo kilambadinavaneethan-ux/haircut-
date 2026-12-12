@@ -4,7 +4,7 @@ import {
   calculateShopCurrentWait,
   formatEstimatedWaitDisplay,
   getQueueEntryCustomerDisplayName,
-  LIVE_QUEUE_AUTO_REFRESH_MS,
+  PLATFORM_CONFIG,
   QueueEntryWithDetails,
   Service,
   Shop
@@ -21,6 +21,7 @@ import {
 import { toggleShopQueuePaused } from '../services/staffShopService';
 
 interface UseStaffQueueOptions {
+  chair: string | null;
   userId: string | undefined;
   assignedShop: Shop | null;
   setAssignedShop: React.Dispatch<React.SetStateAction<Shop | null>>;
@@ -36,6 +37,7 @@ interface UseStaffQueueOptions {
 }
 
 export function useStaffQueue({
+  chair,
   userId,
   assignedShop,
   setAssignedShop,
@@ -126,7 +128,7 @@ export function useStaffQueue({
           void loadTodayQueue({ silent: true });
           void refreshStats();
           setClockTick(Date.now());
-        }, LIVE_QUEUE_AUTO_REFRESH_MS)
+        }, PLATFORM_CONFIG.QUEUE_FALLBACK_POLL_INTERVAL_MS)
       : null;
 
     return () => {
@@ -145,7 +147,13 @@ export function useStaffQueue({
     setRefreshing(false);
   }, [assignedShop, loadTodayQueue, refreshStats]);
 
-  const inChairEntry = useMemo(() => queue.find(e => e.status === 'in_service') ?? null, [queue]);
+  const inChairEntry = useMemo(
+    () =>
+      queue.find(
+        e => e.status === 'in_service' && (!chair || !e.barber_id || e.barber_id === chair)
+      ) ?? null,
+    [queue, chair]
+  );
 
   const waitingEntries = useMemo(() => queue.filter(e => e.status === 'waiting'), [queue]);
 
@@ -162,14 +170,16 @@ export function useStaffQueue({
     async (entry: QueueEntryWithDetails) => {
       if (!userId) return;
       try {
-        await startQueueService(userId, entry);
+        if (chair && entry.barber_id && entry.barber_id !== chair)
+          throw new Error('This ticket is assigned to another barber.');
+        await startQueueService(userId, { ...entry, barber_id: entry.barber_id ?? chair });
         await handleRefresh();
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : 'Could not start service';
         Alert.alert('Cannot Start Service', msg);
       }
     },
-    [handleRefresh, userId]
+    [handleRefresh, userId, chair]
   );
 
   const handleCompleteService = useCallback(
@@ -178,9 +188,34 @@ export function useStaffQueue({
       const isCheckedIn = !!entry.checked_in_at;
       const isOnlineCustomer = !entry.is_walkin;
 
-      const performComplete = async () => {
+      const performComplete = () => {
+        const fee = entry.is_walkin ? (entry.fee_paise ?? 0) : 0;
+        const choose = (collect: boolean) =>
+          Alert.alert(
+            'Confirm service payment',
+            entry.final_price_paise == null
+              ? 'Unknown price. Reconcile separately.'
+              : 'Collect Rs ' + (entry.final_price_paise + (collect ? fee : 0)) / 100,
+            [
+              { text: 'Cash', onPress: () => void finish('cash', collect) },
+              { text: 'UPI', onPress: () => void finish('upi', collect) },
+              { text: 'Cancel', style: 'cancel' }
+            ]
+          );
+        Alert.alert(
+          'Complete ticket #' + entry.queue_number,
+          fee ? 'Walk-in fee Rs ' + fee / 100 : 'No additional convenience fee due',
+          [
+            { text: fee ? 'Service + fee' : 'Service paid', onPress: () => choose(fee > 0) },
+            ...(fee ? [{ text: 'Service only', onPress: () => choose(false) }] : []),
+            { text: 'Unpaid', onPress: () => void finish('unpaid', false) }
+          ],
+          { cancelable: true }
+        );
+      };
+      const finish = async (method: 'cash' | 'upi' | 'unpaid', collect: boolean) => {
         try {
-          await completeQueueService(userId, entry);
+          await completeQueueService(userId, entry, method, collect);
           await handleRefresh();
         } catch (err: unknown) {
           const msg = err instanceof Error ? err.message : 'Could not complete service';

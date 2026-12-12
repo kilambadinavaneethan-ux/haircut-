@@ -4,6 +4,7 @@ import { Service } from '@quickcut/shared';
 import { AppText, Button, Card } from '@quickcut/ui';
 
 interface JoinQueueFooterProps {
+  fee: number | null;
   hasActiveTicket: boolean;
   activeTicketNumber?: number;
   activeShopName?: string;
@@ -15,6 +16,7 @@ interface JoinQueueFooterProps {
 }
 
 export function JoinQueueFooter({
+  fee,
   hasActiveTicket,
   activeTicketNumber,
   activeShopName,
@@ -51,16 +53,31 @@ export function JoinQueueFooter({
   }
 
   return (
-    <Button
-      label={`Join Queue${selectedService ? ` • ₹${selectedService.price}` : ''}`}
-      variant="primary"
-      size="lg"
-      iconRight="arrow-forward"
-      loading={isJoining}
-      disabled={!selectedServiceId}
-      fullWidth
-      onPress={onJoinQueue}
-    />
+    <>
+      {selectedService && fee != null ? (
+        <AppText variant="caption" align="center">
+          Pay ₹{selectedService.price} at the shop + ₹{fee / 100} QuickCut fee now · ₹
+          {(Math.round(selectedService.price * 100) + fee) / 100} total. Your ticket appears in Live
+          Queue after verification.
+        </AppText>
+      ) : null}
+      <Button
+        label={
+          fee == null
+            ? 'Checkout unavailable'
+            : fee > 0
+              ? 'Pay ₹' + fee / 100 + ' via Razorpay'
+              : 'Join Queue'
+        }
+        variant="primary"
+        size="lg"
+        iconRight="arrow-forward"
+        loading={isJoining}
+        disabled={!selectedServiceId || fee == null || isJoining}
+        fullWidth
+        onPress={onJoinQueue}
+      />
+    </>
   );
 }
 

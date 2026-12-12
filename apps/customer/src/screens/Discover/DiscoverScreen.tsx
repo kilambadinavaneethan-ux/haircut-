@@ -133,7 +133,8 @@ export function DiscoverScreen({
   });
 
   const topOverlayOffset = insets.top + (onBack ? 42 : 8);
-  const topMapPadding = topOverlayOffset + (errorMessage && shopViewMode === 'map' ? 196 : 156);
+  const topMapPadding =
+    topOverlayOffset + (errorMessage && (shopViewMode === 'map' || shops.length > 0) ? 196 : 156);
   const carouselTopClearance = Math.max(insets.bottom, 10) + UI_FLOATING_TAB_BAR_HEIGHT + 225;
 
   return (
@@ -246,7 +247,7 @@ export function DiscoverScreen({
           chipStyle={theme.shadows.sm}
         />
 
-        {errorMessage && shopViewMode === 'map' ? (
+        {errorMessage && (shopViewMode === 'map' || shops.length > 0) ? (
           <ErrorBanner message={errorMessage} onRetry={onRefresh} />
         ) : null}
 

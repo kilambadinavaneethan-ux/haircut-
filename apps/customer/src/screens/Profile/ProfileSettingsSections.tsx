@@ -197,7 +197,7 @@ export function ProfileSettingsSections({
           title="Live queue auto-refresh"
           subtitle={
             settings.autoRefreshLiveQueue
-              ? 'On · updates wait times every 5s'
+              ? 'On · refreshes wait times in the foreground'
               : 'Off · pull down to refresh manually'
           }
           trailing={

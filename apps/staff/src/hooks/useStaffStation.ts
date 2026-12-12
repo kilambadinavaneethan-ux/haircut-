@@ -55,6 +55,7 @@ export function useStaffStation() {
   }, []);
 
   const queueState = useStaffQueue({
+    chair: auth.myBarberId,
     userId: auth.sessionUser?.id,
     assignedShop: auth.assignedShop,
     setAssignedShop: auth.setAssignedShop,

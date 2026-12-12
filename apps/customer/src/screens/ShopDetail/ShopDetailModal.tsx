@@ -1,5 +1,6 @@
+import { ShopReviews } from './ShopReviews';
 import React, { useEffect, useState } from 'react';
-import { ModalSheet } from '@quickcut/ui';
+import { AppText, Button, FilterChips, ModalSheet } from '@quickcut/ui';
 import { useShopDetail } from '../../hooks/useShopDetail';
 import type { ShopWithQueueInfo } from '../../utils/geo';
 import { JoinQueueFooter } from './JoinQueueFooter';
@@ -8,11 +9,13 @@ import { ShopDetailHeader, ShopDetailTabKey } from './ShopDetailHeader';
 import { ShopServicesSection } from './ShopServicesSection';
 
 interface ShopDetailModalProps {
+  favourite: boolean;
+  onFavourite: (id: string) => void;
   visible: boolean;
   shop: ShopWithQueueInfo | null;
-  queueLength: number;
+  queueLength: number | null;
   estimatedWaitMinutes: number;
-  customerId: string;
+
   hasActiveTicket: boolean;
   activeTicketNumber?: number;
   activeShopName?: string;
@@ -21,11 +24,13 @@ interface ShopDetailModalProps {
 }
 
 export function ShopDetailModal({
+  favourite,
+  onFavourite,
   visible,
   shop,
   queueLength,
   estimatedWaitMinutes,
-  customerId,
+
   hasActiveTicket,
   activeTicketNumber,
   activeShopName,
@@ -35,6 +40,9 @@ export function ShopDetailModal({
   const [activeTab, setActiveTab] = useState<ShopDetailTabKey>('services');
 
   const {
+    fee,
+    barberId,
+    setBarberId,
     services,
     barbers,
     loadingServices,
@@ -47,8 +55,7 @@ export function ShopDetailModal({
   } = useShopDetail({
     visible,
     shop,
-    customerId,
-    queueLength,
+
     hasActiveTicket,
     activeTicketNumber,
     activeShopName,
@@ -74,6 +81,7 @@ export function ShopDetailModal({
       subtitle={shop.address}
       footer={
         <JoinQueueFooter
+          fee={fee}
           hasActiveTicket={hasActiveTicket}
           activeTicketNumber={activeTicketNumber}
           activeShopName={activeShopName}
@@ -85,6 +93,19 @@ export function ShopDetailModal({
         />
       }
     >
+      {shop.stale ? (
+        <AppText variant="caption">
+          Queue offline
+          {shop.syncedAt ? ' · Last synced ' + new Date(shop.syncedAt).toLocaleTimeString() : ''}
+        </AppText>
+      ) : null}
+      <Button
+        size="sm"
+        variant="ghost"
+        label={favourite ? 'Remove from favourites' : 'Save to favourites'}
+        icon={favourite ? 'heart' : 'heart-outline'}
+        onPress={() => onFavourite(shop.id)}
+      />
       <ShopDetailHeader
         shop={shop}
         queueLength={queueLength}
@@ -96,12 +117,30 @@ export function ShopDetailModal({
       />
 
       {activeTab === 'services' ? (
-        <ShopServicesSection
-          loading={loadingServices}
-          services={services}
-          selectedServiceId={selectedServiceId}
-          onSelectService={setSelectedServiceId}
-        />
+        <>
+          {barbers.length > 0 ? (
+            <>
+              <AppText variant="body" weight="700">
+                Choose a barber
+              </AppText>
+              <FilterChips
+                scrollable
+                options={[
+                  { key: 'any', label: 'Any available' },
+                  ...barbers.map(b => ({ key: b.id, label: b.name }))
+                ]}
+                value={barberId ?? 'any'}
+                onChange={id => setBarberId(id === 'any' ? null : id)}
+              />
+            </>
+          ) : null}
+          <ShopServicesSection
+            loading={loadingServices}
+            services={services}
+            selectedServiceId={selectedServiceId}
+            onSelectService={setSelectedServiceId}
+          />
+        </>
       ) : null}
 
       {activeTab === 'queue' ? (
@@ -112,7 +151,12 @@ export function ShopDetailModal({
         />
       ) : null}
 
-      {activeTab === 'info' ? <ShopInfoSection shop={shop} /> : null}
+      {activeTab === 'info' ? (
+        <>
+          <ShopInfoSection shop={shop} />
+          <ShopReviews key={shop.id} shopId={shop.id} />
+        </>
+      ) : null}
     </ModalSheet>
   );
 }

@@ -7,6 +7,7 @@ import { fetchActiveQueueEntry, subscribeToCustomerQueue } from '../services/que
 export function useActiveTicket(customerId: string | undefined, autoRefreshEnabled = true) {
   const [activeQueueEntry, setActiveQueueEntry] = useState<QueueEntryWithDetails | null>(null);
   const [loadingTicket, setLoadingTicket] = useState(false);
+  const [ticketError, setTicketError] = useState(false);
   const requestSeqRef = useRef(0);
   const inFlightRef = useRef(false);
   const lastCustomerIdRef = useRef<string | undefined>(undefined);
@@ -34,16 +35,14 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
       try {
         const entry = await fetchActiveQueueEntry(targetCustomerId);
         if (reqSeq !== requestSeqRef.current) return;
+        setTicketError(false);
         setActiveQueueEntry(prev =>
           prev === entry || (prev && entry && JSON.stringify(prev) === JSON.stringify(entry))
             ? prev
             : entry
         );
-      } catch (err) {
-        if (reqSeq !== requestSeqRef.current) return;
-        if (!silent) {
-          console.warn('Error loading active ticket:', err);
-        }
+      } catch {
+        if (reqSeq === requestSeqRef.current) setTicketError(true);
       } finally {
         inFlightRef.current = false;
         if (reqSeq === requestSeqRef.current && !silent) {
@@ -70,10 +69,6 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
       loadActiveTicket({ silent: true });
     });
 
-    if (!autoRefreshEnabled) {
-      return unsubscribe;
-    }
-
     let appActive = AppState.currentState === 'active';
     const appStateSub = AppState.addEventListener('change', nextState => {
       const becameActive = nextState === 'active' && !appActive;
@@ -84,7 +79,7 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
     });
 
     const interval = setInterval(() => {
-      if (!appActive) return;
+      if (!appActive || !autoRefreshEnabled) return;
       loadActiveTicket({ silent: true });
     }, LIVE_QUEUE_POLL_INTERVAL_MS);
 
@@ -96,6 +91,7 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
   }, [customerId, autoRefreshEnabled, loadActiveTicket]);
 
   return {
+    ticketError,
     activeQueueEntry,
     loadingTicket,
     loadActiveTicket

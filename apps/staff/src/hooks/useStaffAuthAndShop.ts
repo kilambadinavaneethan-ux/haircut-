@@ -203,6 +203,7 @@ export function useStaffAuthAndShop() {
     assignedShop,
     setAssignedShop,
     staffRole,
+    myBarberId,
     myBarberIsActive,
     shopStaffCreatedAt,
     services,
