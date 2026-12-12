@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Shop } from '@quickcut/shared';
+import React, { useEffect, useState } from 'react';
+import { Shop, parseAndFormatShopTime } from '@quickcut/shared';
 import { THEME } from '../../theme';
 import { submitNewShop } from '../../services/ownerWebShopService';
 import { SubmitShopStepForm } from './SubmitShopStepForm';
@@ -37,6 +37,22 @@ export function SubmitShopModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (visible) {
+      setName('');
+      setAddress('');
+      setPhone('+91 ');
+      setOpeningTime('09:00:00');
+      setClosingTime('21:00:00');
+      setLatitude('12.9716');
+      setLongitude('77.5946');
+      setActiveStep(1);
+      setSubmitting(false);
+      setErrorMsg(null);
+      setSuccessMsg(null);
+    }
+  }, [visible]);
+
   if (!visible) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -52,6 +68,18 @@ export function SubmitShopModal({
       return;
     }
 
+    const formattedOpen = parseAndFormatShopTime(openingTime);
+    if (!formattedOpen) {
+      setErrorMsg('Please select a valid opening time.');
+      return;
+    }
+
+    const formattedClose = parseAndFormatShopTime(closingTime);
+    if (!formattedClose) {
+      setErrorMsg('Please select a valid closing time.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const shop = await submitNewShop({
@@ -59,8 +87,8 @@ export function SubmitShopModal({
         name: cleanName,
         address: cleanAddress,
         phone: phone.trim() || null,
-        openingTime,
-        closingTime,
+        openingTime: formattedOpen,
+        closingTime: formattedClose,
         latitude: parseFloat(latitude) || 12.9716,
         longitude: parseFloat(longitude) || 77.5946
       });

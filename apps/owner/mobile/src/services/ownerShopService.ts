@@ -36,6 +36,8 @@ export async function createOwnerShop(
     name: string;
     address: string;
     phone: string | null;
+    opening_time?: string;
+    closing_time?: string;
     latitude: number | null;
     longitude: number | null;
   }
@@ -53,8 +55,8 @@ export async function createOwnerShop(
       longitude: values.longitude,
       status: 'pending',
       is_queue_paused: false,
-      opening_time: '09:00:00',
-      closing_time: '21:00:00'
+      opening_time: values.opening_time || '09:00:00',
+      closing_time: values.closing_time || '21:00:00'
     })
     .select()
     .single();

@@ -19,7 +19,7 @@ import {
   generateOwnerJoinCode,
   revokeOwnerJoinCode
 } from '../services/ownerOperationsService';
-import { SwitchCodesList } from './SwitchCodesList';
+import { formatSwitchCodeDateTime, SwitchCodesList } from './SwitchCodesList';
 
 const ROLE_OPTIONS: { value: StaffJoinCodeRole; label: string }[] = [
   { value: 'barber', label: 'Barber' },
@@ -32,17 +32,6 @@ const VALIDITY_OPTIONS: { minutes: number; label: string }[] = [
   { minutes: 1440, label: '24 hours' },
   { minutes: 10080, label: '7 days' }
 ];
-
-function formatDateTime(iso: string): string {
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return iso;
-  return parsed.toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-}
 
 export interface SwitchCodesCardProps {
   shopId: string;
@@ -128,7 +117,7 @@ export function SwitchCodesCard({ shopId, shopName }: SwitchCodesCardProps) {
     const formatted = formatShopJoinCode(generated.code);
     try {
       await Share.share({
-        message: `QuickCut Staff Switch Code for ${shopName}: ${formatted} (expires ${formatDateTime(
+        message: `QuickCut Staff Switch Code for ${shopName}: ${formatted} (expires ${formatSwitchCodeDateTime(
           generated.expiresAt
         )}). Enter this one-time code in the Staff App.`
       });
@@ -267,7 +256,7 @@ export function SwitchCodesCard({ shopId, shopName }: SwitchCodesCardProps) {
 
             <AppText variant="micro" color="onInk" align="center" style={styles.warningNote}>
               Shown only once. Whoever enters this code becomes staff of this shop. Works once and
-              expires at {formatDateTime(generated.expiresAt)}.
+              expires at {formatSwitchCodeDateTime(generated.expiresAt)}.
             </AppText>
           </Card>
         ) : null}

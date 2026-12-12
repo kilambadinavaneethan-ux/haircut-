@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Alert, Share, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Barber, Shop } from '@quickcut/shared';
@@ -11,6 +11,7 @@ import {
   ErrorBanner,
   LoadingState,
   Screen,
+  SearchBar,
   StatusPill,
   UI_FLOATING_TAB_BAR_HEIGHT,
   useTheme
@@ -29,7 +30,7 @@ export interface StaffScreenProps {
   onRefresh: () => void;
   onOpenGiveStaffAccount: () => void;
   onToggleBarberActive: (barber: Barber) => void;
-  onDeleteBarber: (barberId: string, name: string) => void;
+  onLeaveBarber: (barber: Barber, linkedStaff?: StaffMemberWithProfile) => void;
 }
 
 function getBarberReferralCode(barber: Barber): string {
@@ -52,9 +53,32 @@ export function StaffScreen({
   onRefresh,
   onOpenGiveStaffAccount,
   onToggleBarberActive,
-  onDeleteBarber
+  onLeaveBarber
 }: StaffScreenProps) {
   const theme = useTheme();
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const filteredBarbers = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return barbers;
+
+    return barbers.filter(barber => {
+      const linkedStaff = staffList.find(s => s.user_id === barber.user_id);
+      const roleLabel = (linkedStaff?.role || 'barber').replace('_', ' ').toLowerCase();
+      const phone = (linkedStaff?.profile?.phone || '').toLowerCase();
+      const refCode = getBarberReferralCode(barber).toLowerCase();
+      const statusLabel = barber.is_active ? 'serving' : 'on break';
+      return (
+        barber.name.toLowerCase().includes(query) ||
+        roleLabel.includes(query) ||
+        phone.includes(query) ||
+        refCode.includes(query) ||
+        statusLabel.includes(query) ||
+        (barber.user_id || '').toLowerCase().includes(query) ||
+        barber.id.toLowerCase().includes(query)
+      );
+    });
+  }, [barbers, searchQuery, staffList]);
 
   const handleCopyBarberCode = async (barber: Barber) => {
     const code = getBarberReferralCode(barber);
@@ -79,6 +103,7 @@ export function StaffScreen({
       refreshing={refreshing}
       onRefresh={onRefresh}
       bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 32}
+      edges={['left', 'right']}
     >
       {dataError ? (
         <View style={styles.sectionGap}>
@@ -105,6 +130,14 @@ export function StaffScreen({
         />
       </View>
 
+      <SearchBar
+        value={searchQuery}
+        onChangeText={setSearchQuery}
+        placeholder="Search staff by name, role, phone, or code..."
+        accessibilityLabel="Search staff members"
+        style={styles.sectionGap}
+      />
+
       {loadingData && !refreshing ? (
         <View style={styles.sectionGap}>
           <LoadingState message="Loading staff roster..." size="small" />
@@ -119,9 +152,17 @@ export function StaffScreen({
             subtitle="Give barbers login credentials or generate a one-time shop switch code below."
           />
         </View>
+      ) : filteredBarbers.length === 0 ? (
+        <View style={styles.sectionGap}>
+          <EmptyState
+            icon="search-outline"
+            title="No Matching Staff Found"
+            subtitle={`No staff member matched "${searchQuery.trim()}". Try searching another name, phone, or code.`}
+          />
+        </View>
       ) : (
         <View style={[styles.cardsGap, styles.sectionGap]}>
-          {barbers.map(barber => {
+          {filteredBarbers.map(barber => {
             const linkedStaff = staffList.find(s => s.user_id === barber.user_id);
             const staffProfile = linkedStaff?.profile;
             const refCode = getBarberReferralCode(barber);
@@ -193,10 +234,11 @@ export function StaffScreen({
                     style={styles.flexBtn}
                   />
                   <Button
-                    label="Remove"
-                    variant="danger"
+                    label="Leave"
+                    variant="outline"
                     size="sm"
-                    onPress={() => onDeleteBarber(barber.id, barber.name)}
+                    icon="exit-outline"
+                    onPress={() => onLeaveBarber(barber, linkedStaff)}
                   />
                 </View>
               </Card>

@@ -4,7 +4,8 @@ import {
   redeemShopJoinCode,
   RedeemShopJoinCodeResult,
   Service,
-  Shop
+  Shop,
+  staffLeaveShop
 } from '@quickcut/shared';
 import { getLocalMidnightIso, getLocalWeekStartIso } from '../utils/staffFormat';
 import { logStaffAuditEvent } from './staffQueueService';
@@ -317,4 +318,8 @@ export async function redeemStaffShopCode(
   normalizedCode: string
 ): Promise<RedeemShopJoinCodeResult> {
   return redeemShopJoinCode(normalizedCode);
+}
+
+export async function leaveStaffShop(shopId: string): Promise<void> {
+  await staffLeaveShop(shopId);
 }

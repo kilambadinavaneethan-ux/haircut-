@@ -3,7 +3,6 @@ import React from 'react';
 interface IconProps {
   size?: number;
   color?: string;
-  className?: string;
   style?: React.CSSProperties;
 }
 
@@ -267,25 +266,6 @@ export function IconTrendUp({ size = 16, color = 'currentColor', style }: IconPr
   );
 }
 
-export function IconTrendDown({ size = 16, color = 'currentColor', style }: IconProps) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={color}
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={style}
-    >
-      <polyline points="23 18 13.5 8.5 8.5 13.5 1 6" />
-      <polyline points="17 18 23 18 23 12" />
-    </svg>
-  );
-}
-
 export function IconPhone({ size = 16, color = 'currentColor', style }: IconProps) {
   return (
     <svg
@@ -381,27 +361,6 @@ export function IconUser({ size = 18, color = 'currentColor', style }: IconProps
   );
 }
 
-export function IconUsers({ size = 20, color = 'currentColor', style }: IconProps) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={color}
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={style}
-    >
-      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-      <circle cx="9" cy="7" r="4" />
-      <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-    </svg>
-  );
-}
-
 export function IconLock({ size = 18, color = 'currentColor', style }: IconProps) {
   return (
     <svg
@@ -454,24 +413,6 @@ export function IconChevronDown({ size = 16, color = 'currentColor', style }: Ic
       style={style}
     >
       <polyline points="6 9 12 15 18 9" />
-    </svg>
-  );
-}
-
-export function IconChevronRight({ size = 16, color = 'currentColor', style }: IconProps) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={color}
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={style}
-    >
-      <polyline points="9 18 15 12 9 6" />
     </svg>
   );
 }

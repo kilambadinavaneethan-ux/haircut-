@@ -1,4 +1,4 @@
-import { Profile, getSupabaseClient } from '@quickcut/shared';
+import { adminDeleteUserAccount, Profile, getSupabaseClient } from '@quickcut/shared';
 import { logAdminAction } from '../utils/adminAudit';
 
 type RpcClient = {
@@ -104,4 +104,11 @@ export async function provisionWebAccount(params: {
   });
 
   return newProfile;
+}
+
+export async function deleteWebUserAccount(userId: string): Promise<void> {
+  const res = await adminDeleteUserAccount(userId);
+  if (!res.success) {
+    throw new Error(res.message || 'Could not delete user account.');
+  }
 }

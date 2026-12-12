@@ -128,9 +128,23 @@ export function useAdminWebDashboard() {
     [currentUser?.id]
   );
 
-  const handleQueueEntryUpdated = useCallback((updated: QueueEntry) => {
-    setQueueEntries(prev => prev.map(e => (e.id === updated.id ? updated : e)));
-  }, []);
+  const handleProfileDeleted = useCallback(
+    (deletedProfile: Profile) => {
+      setProfiles(prev => prev.filter(p => p.id !== deletedProfile.id));
+      const localLog: AuditLog = {
+        id: `local-log-${Date.now()}`,
+        user_id: currentUser?.id || 'admin',
+        action: 'ACCOUNT_DELETED_BY_ADMIN',
+        entity_type: 'profiles',
+        entity_id: deletedProfile.id,
+        payload: { full_name: deletedProfile.full_name, role: deletedProfile.role },
+        ip_address: 'admin-console',
+        created_at: new Date().toISOString()
+      };
+      setLogs(prev => [localLog, ...prev]);
+    },
+    [currentUser?.id]
+  );
 
   const handleTicketUpdated = useCallback((updated: SupportTicket) => {
     setTickets(prev => prev.map(t => (t.id === updated.id ? updated : t)));
@@ -178,7 +192,7 @@ export function useAdminWebDashboard() {
     handleSignOut,
     handleShopUpdated,
     handleProfileUpdated,
-    handleQueueEntryUpdated,
+    handleProfileDeleted,
     handleTicketUpdated,
     handleSuspendShopFromAnomaly
   };

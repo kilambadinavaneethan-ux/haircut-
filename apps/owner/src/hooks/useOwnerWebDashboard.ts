@@ -11,8 +11,12 @@ import {
   fetchShopDetailsBundle,
   subscribeToShopQueueChanges
 } from '../services/ownerWebDataService';
-import { QueueStatusUpdate, updateQueueEntryStatus } from '../services/ownerWebQueueService';
-import { deleteShopService } from '../services/ownerWebShopService';
+import {
+  addOwnerWebWalkin,
+  QueueStatusUpdate,
+  updateQueueEntryStatus
+} from '../services/ownerWebQueueService';
+import { deleteShopService, updateOwnerShop } from '../services/ownerWebShopService';
 import {
   calculateOwnerWebStatistics,
   OwnerStaffMember,
@@ -41,6 +45,7 @@ export function useOwnerWebDashboard() {
   const [queueFilter, setQueueFilter] = useState<QueueFilterKey>('all');
 
   const [submitShopModalOpen, setSubmitShopModalOpen] = useState(false);
+  const [walkinModalOpen, setWalkinModalOpen] = useState(false);
   const [serviceModalOpen, setServiceModalOpen] = useState(false);
   const [serviceToEdit, setServiceToEdit] = useState<Service | null>(null);
   const [serviceToDelete, setServiceToDelete] = useState<Service | null>(null);
@@ -134,6 +139,16 @@ export function useOwnerWebDashboard() {
     [loadShopDetails, showToast]
   );
 
+  const handleAddWalkin = useCallback(
+    async (submission: { guestName: string; serviceId: string; customerId?: string | null }) => {
+      if (!activeShop) throw new Error('No active shop selected.');
+      await addOwnerWebWalkin(activeShop.id, submission);
+      showToast(`Added ${submission.guestName} to the live queue.`);
+      loadShopDetails();
+    },
+    [activeShop, loadShopDetails, showToast]
+  );
+
   const handleConfirmDeleteService = useCallback(async () => {
     if (!serviceToDelete) return;
     try {
@@ -146,6 +161,32 @@ export function useOwnerWebDashboard() {
       showToast(msg, 'error');
     }
   }, [serviceToDelete, loadShopDetails, showToast]);
+
+  const handleUpdateShopDetails = useCallback(
+    async (values: {
+      name: string;
+      address: string;
+      phone: string | null;
+      openingTime: string;
+      closingTime: string;
+    }) => {
+      if (!sessionUser || !activeShop) {
+        throw new Error('No active shop selected.');
+      }
+      const updated = await updateOwnerShop({
+        shopId: activeShop.id,
+        ownerId: sessionUser.id,
+        name: values.name,
+        address: values.address,
+        phone: values.phone,
+        openingTime: values.openingTime,
+        closingTime: values.closingTime
+      });
+      setShops(prev => prev.map(s => (s.id === updated.id ? updated : s)));
+      showToast('Shop settings & hours updated.');
+    },
+    [activeShop, sessionUser, showToast]
+  );
 
   const handleSignOut = useCallback(async () => {
     await signOutOwner();
@@ -180,6 +221,8 @@ export function useOwnerWebDashboard() {
     setQueueFilter,
     submitShopModalOpen,
     setSubmitShopModalOpen,
+    walkinModalOpen,
+    setWalkinModalOpen,
     serviceModalOpen,
     setServiceModalOpen,
     serviceToEdit,
@@ -193,7 +236,9 @@ export function useOwnerWebDashboard() {
     loadOwnerShops,
     loadShopDetails,
     handleUpdateQueueStatus,
+    handleAddWalkin,
     handleConfirmDeleteService,
+    handleUpdateShopDetails,
     handleSignOut
   };
 }

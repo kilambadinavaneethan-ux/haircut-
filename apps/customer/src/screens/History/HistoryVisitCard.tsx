@@ -77,12 +77,12 @@ export function HistoryVisitCard({ entry }: HistoryVisitCardProps) {
       >
         <View style={styles.serviceLeft}>
           <Ionicons name="cut-outline" size={14} color={theme.colors.accent} />
-          <AppText variant="body" weight="600" numberOfLines={1}>
+          <AppText variant="body" weight="600" numberOfLines={2} style={styles.serviceName}>
             {entry.service?.name || 'Standard Cut'}
           </AppText>
         </View>
         {entry.service?.price != null ? (
-          <AppText variant="body" color="accent" weight="800">
+          <AppText variant="body" color="accent" weight="800" style={styles.servicePrice}>
             ₹{entry.service.price}
           </AppText>
         ) : null}
@@ -115,6 +115,7 @@ const styles = StyleSheet.create({
   },
   shopInfo: {
     flex: 1,
+    minWidth: 0,
     gap: 2
   },
   serviceRow: {
@@ -124,13 +125,21 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    gap: 8
+    gap: 12
   },
   serviceLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    flex: 1
+    flex: 1,
+    minWidth: 0
+  },
+  serviceName: {
+    flex: 1,
+    flexShrink: 1
+  },
+  servicePrice: {
+    flexShrink: 0
   },
   footerRow: {
     flexDirection: 'row',
@@ -141,6 +150,8 @@ const styles = StyleSheet.create({
   metaItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5
+    gap: 5,
+    flex: 1,
+    minWidth: 0
   }
 });

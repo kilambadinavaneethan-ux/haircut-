@@ -251,18 +251,18 @@ export function PlatformActivity({
       {activeViewMode === 'live_queues' && (
         <LiveQueueTable
           entries={liveEntries}
-          profiles={profiles}
           getShopName={getShopName}
           getServiceName={getServiceName}
+          getCustomerName={getCustomerName}
         />
       )}
 
       {activeViewMode === 'completed' && (
         <CompletedServicesTable
           entries={completedEntries}
-          shops={shops}
-          services={services}
-          profiles={profiles}
+          getShopName={getShopName}
+          getServiceName={getServiceName}
+          getCustomerName={getCustomerName}
         />
       )}
     </div>

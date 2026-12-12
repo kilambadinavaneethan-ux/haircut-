@@ -56,6 +56,7 @@ export interface AccountsScreenProps {
     password: string;
   }) => Promise<{ ok: boolean; error?: string; receipt?: ProvisionedAccountReceipt }>;
   onChangeRole: (profile: Profile, newRole: UserRole) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteAccount: (profile: Profile) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export function AccountsScreen({
@@ -74,7 +75,8 @@ export function AccountsScreen({
   bottomInset,
   onLoadPage,
   onProvisionAccount,
-  onChangeRole
+  onChangeRole,
+  onDeleteAccount
 }: AccountsScreenProps) {
   const theme = useTheme();
   const [roleFilter, setRoleFilter] = useState<AccountRoleFilter>('all');
@@ -93,6 +95,7 @@ export function AccountsScreen({
   const [editingProfile, setEditingProfile] = useState<Profile | null>(null);
   const [targetRole, setTargetRole] = useState<UserRole>('customer');
   const [updatingRole, setUpdatingRole] = useState(false);
+  const [deletingAccountId, setDeletingAccountId] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -172,6 +175,31 @@ export function AccountsScreen({
         }
       }
     ]);
+  };
+
+  const handleConfirmDeleteAccount = (profile: Profile) => {
+    const label = profile.full_name || 'this user';
+    Alert.alert(
+      'Delete Account',
+      `Permanently delete "${label}" (${profile.role.toUpperCase()})? Their login and profile will be removed and cannot be recovered.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete Account',
+          style: 'destructive',
+          onPress: async () => {
+            setDeletingAccountId(profile.id);
+            const res = await onDeleteAccount(profile);
+            setDeletingAccountId(null);
+            if (res.ok) {
+              Alert.alert('Account Deleted', `"${label}" has been deleted.`);
+            } else {
+              Alert.alert('Delete Failed', res.error || 'Could not delete account.');
+            }
+          }
+        }
+      ]
+    );
   };
 
   const totalProfiles =
@@ -256,10 +284,12 @@ export function AccountsScreen({
                 shopStaff={shopStaff}
                 shops={shops}
                 referralCounts={referralCounts}
+                deletingAccountId={deletingAccountId}
                 onEditRole={p => {
                   setEditingProfile(p);
                   setTargetRole(p.role);
                 }}
+                onDeleteAccount={handleConfirmDeleteAccount}
               />
             ))}
 

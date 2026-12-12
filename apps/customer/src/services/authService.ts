@@ -5,7 +5,10 @@ import {
 } from '@quickcut/shared';
 import { ensureCustomerSupabaseStorage } from './supabaseStorage';
 
-ensureCustomerSupabaseStorage();
+function getCustomerClient() {
+  ensureCustomerSupabaseStorage();
+  return getSupabaseClient();
+}
 
 export interface SessionUser {
   id: string;
@@ -27,7 +30,7 @@ export interface SignUpCustomerResult {
 }
 
 export async function getSessionUser(): Promise<SessionUser | null> {
-  const supabase = getSupabaseClient();
+  const supabase = getCustomerClient();
   const {
     data: { session }
   } = await supabase.auth.getSession();
@@ -38,7 +41,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 export function subscribeToAuthChanges(
   onUserChange: (user: SessionUser | null) => void
 ): () => void {
-  const supabase = getSupabaseClient();
+  const supabase = getCustomerClient();
   const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
     if (session?.user) {
       onUserChange({ id: session.user.id, email: session.user.email || '' });
@@ -52,7 +55,7 @@ export function subscribeToAuthChanges(
 }
 
 export async function signInWithEmail(email: string, password: string): Promise<SessionUser> {
-  const supabase = getSupabaseClient();
+  const supabase = getCustomerClient();
   const { data, error } = await supabase.auth.signInWithPassword({
     email: email.trim(),
     password
@@ -68,7 +71,7 @@ export async function signInWithEmail(email: string, password: string): Promise<
 export async function signUpCustomerAccount(
   params: SignUpCustomerParams
 ): Promise<SignUpCustomerResult> {
-  const supabase = getSupabaseClient();
+  const supabase = getCustomerClient();
   const trimmedEmail = params.email.trim();
 
   const { data, error } = await supabase.auth.signUp({
@@ -122,18 +125,18 @@ export async function signUpCustomerAccount(
 }
 
 export async function sendPasswordResetEmail(email: string): Promise<void> {
-  const supabase = getSupabaseClient();
+  const supabase = getCustomerClient();
   const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
   if (error) throw error;
 }
 
 export async function signOutSession(): Promise<void> {
-  const supabase = getSupabaseClient();
+  const supabase = getCustomerClient();
   await supabase.auth.signOut();
 }
 
 export function setAuthAutoRefreshActive(active: boolean): void {
-  const supabase = getSupabaseClient();
+  const supabase = getCustomerClient();
   if (active) {
     supabase.auth.startAutoRefresh();
   } else {

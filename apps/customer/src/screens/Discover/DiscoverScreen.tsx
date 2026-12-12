@@ -14,10 +14,10 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { MAP_LOCATE_COLORS, QueueEntryWithDetails, SHADOWS } from '@quickcut/shared';
 import {
   AppText,
+  Avatar,
   EmptyState,
   ErrorBanner,
   FilterChips,
-  IconButton,
   LoadingState,
   SearchBar,
   StatusPill,
@@ -31,6 +31,7 @@ import { Coordinates, openShopDirections, ShopWithQueueInfo } from '../../utils/
 
 interface DiscoverScreenProps {
   onBack?: () => void;
+  customerName?: string;
   shops: ShopWithQueueInfo[];
   filteredShops: ShopWithQueueInfo[];
   loadingShops: boolean;
@@ -48,6 +49,7 @@ interface DiscoverScreenProps {
   locatingLocation?: boolean;
   isCenteredOnUser?: boolean;
   distancesMap: Record<string, number>;
+  distanceUnit?: 'km' | 'mi';
   locationBannerText: string | null;
   activeQueueEntry: QueueEntryWithDetails | null;
   mapRef: React.RefObject<ShopsMapHandle | null>;
@@ -57,10 +59,12 @@ interface DiscoverScreenProps {
   onRefresh: () => void;
   onOpenShopDetail: (shop: ShopWithQueueInfo) => void;
   onNavigateToLiveQueue: () => void;
+  onNavigateToProfile: () => void;
 }
 
 export function DiscoverScreen({
   onBack,
+  customerName,
   shops,
   filteredShops,
   loadingShops,
@@ -78,6 +82,7 @@ export function DiscoverScreen({
   locatingLocation = false,
   isCenteredOnUser = false,
   distancesMap,
+  distanceUnit = 'km',
   locationBannerText,
   activeQueueEntry,
   mapRef,
@@ -86,31 +91,12 @@ export function DiscoverScreen({
   onLocateMe,
   onRefresh,
   onOpenShopDetail,
-  onNavigateToLiveQueue
+  onNavigateToLiveQueue,
+  onNavigateToProfile
 }: DiscoverScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const spinAnim = useRef(new Animated.Value(0)).current;
   const locatePulseAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (loadingShops || refreshing) {
-      const loop = Animated.loop(
-        Animated.timing(spinAnim, {
-          toValue: 1,
-          duration: 850,
-          easing: Easing.linear,
-          useNativeDriver: true
-        })
-      );
-      loop.start();
-      return () => {
-        loop.stop();
-        spinAnim.setValue(0);
-      };
-    }
-    spinAnim.setValue(0);
-  }, [loadingShops, refreshing, spinAnim]);
 
   useEffect(() => {
     if (locatingLocation) {
@@ -131,11 +117,6 @@ export function DiscoverScreen({
     locatePulseAnim.setValue(0);
   }, [locatingLocation, locatePulseAnim]);
 
-  const refreshRotation = spinAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg']
-  });
-
   const locateRingScale = locatePulseAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [0.85, 1.45]
@@ -152,8 +133,7 @@ export function DiscoverScreen({
   });
 
   const topOverlayOffset = insets.top + (onBack ? 42 : 8);
-  const topMapPadding =
-    topOverlayOffset + (activeQueueEntry || locationBannerText || errorMessage ? 156 : 116);
+  const topMapPadding = topOverlayOffset + (errorMessage && shopViewMode === 'map' ? 196 : 156);
   const carouselTopClearance = Math.max(insets.bottom, 10) + UI_FLOATING_TAB_BAR_HEIGHT + 225;
 
   return (
@@ -165,6 +145,7 @@ export function DiscoverScreen({
           selectedShopId={selectedShopId}
           userLocation={userLocation}
           distancesMap={distancesMap}
+          distanceUnit={distanceUnit}
           topPadding={topMapPadding}
           bottomInset={insets.bottom}
           onMapReady={onMapReady}
@@ -198,6 +179,7 @@ export function DiscoverScreen({
             <ShopCard
               shop={item}
               distanceKm={distancesMap[item.id] ?? null}
+              distanceUnit={distanceUnit}
               showMissingCoordsTag
               onPressDirections={openShopDirections}
               onPressJoinQueue={onOpenShopDetail}
@@ -237,16 +219,6 @@ export function DiscoverScreen({
       {/* Floating Top Search, Filter & Context Pills */}
       <View pointerEvents="box-none" style={[styles.topOverlay, { top: topOverlayOffset }]}>
         <View style={styles.searchRow}>
-          {onBack ? (
-            <IconButton
-              icon="arrow-back"
-              variant="surface"
-              accessibilityLabel="Back to All Apps"
-              onPress={onBack}
-              style={theme.shadows.md}
-            />
-          ) : null}
-
           <SearchBar
             value={searchQuery}
             onChangeText={onChangeSearchQuery}
@@ -256,22 +228,13 @@ export function DiscoverScreen({
           />
 
           <TouchableOpacity
-            onPress={onRefresh}
+            onPress={onNavigateToProfile}
             activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel="Refresh barbershops"
-            style={[
-              styles.refreshCircle,
-              {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border
-              },
-              theme.shadows.md
-            ]}
+            accessibilityLabel="Open profile and settings"
+            style={[styles.profileButton, theme.shadows.md]}
           >
-            <Animated.View style={{ transform: [{ rotate: refreshRotation }] }}>
-              <Ionicons name="refresh" size={18} color={theme.colors.text} />
-            </Animated.View>
+            <Avatar name={customerName || 'Customer'} size="md" variant="ink" />
           </TouchableOpacity>
         </View>
 
@@ -287,8 +250,8 @@ export function DiscoverScreen({
           <ErrorBanner message={errorMessage} onRetry={onRefresh} />
         ) : null}
 
-        {activeQueueEntry || locationBannerText ? (
-          <View style={styles.subPillsRow}>
+        <View pointerEvents="box-none" style={styles.subPillsRow}>
+          <View pointerEvents="box-none" style={styles.subPillsLeft}>
             {activeQueueEntry ? (
               <TouchableOpacity
                 onPress={onNavigateToLiveQueue}
@@ -316,31 +279,46 @@ export function DiscoverScreen({
               <StatusPill label={locationBannerText} tone="info" icon="location-outline" />
             ) : null}
           </View>
-        ) : null}
+
+          <TouchableOpacity
+            onPress={() => onChangeViewMode(shopViewMode === 'map' ? 'list' : 'map')}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={
+              shopViewMode === 'map' ? 'Switch to list view' : 'Switch to map view'
+            }
+            style={[
+              styles.viewSwitchPill,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.borderStrong
+              },
+              theme.shadows.md
+            ]}
+          >
+            <Ionicons
+              name={shopViewMode === 'map' ? 'list-outline' : 'map-outline'}
+              size={16}
+              color={theme.colors.text}
+            />
+            <AppText variant="caption" weight="700" color="primary">
+              {shopViewMode === 'map' ? 'List' : 'Map'}
+            </AppText>
+          </TouchableOpacity>
+        </View>
       </View>
 
-      {/* Right-edge Floating View & Location Controls */}
-      <View
-        pointerEvents="box-none"
-        style={[
-          styles.rightControls,
-          {
-            bottom:
-              shopViewMode === 'map'
-                ? carouselTopClearance
-                : Math.max(insets.bottom, 10) + UI_FLOATING_TAB_BAR_HEIGHT + 18
-          }
-        ]}
-      >
-        <IconButton
-          icon={shopViewMode === 'map' ? 'list-outline' : 'map-outline'}
-          variant="surface"
-          accessibilityLabel={shopViewMode === 'map' ? 'Switch to list view' : 'Switch to map view'}
-          onPress={() => onChangeViewMode(shopViewMode === 'map' ? 'list' : 'map')}
-          style={theme.shadows.md}
-        />
-
-        {shopViewMode === 'map' ? (
+      {/* Right-edge Floating Location Control (Map View only) */}
+      {shopViewMode === 'map' ? (
+        <View
+          pointerEvents="box-none"
+          style={[
+            styles.rightControls,
+            {
+              bottom: carouselTopClearance
+            }
+          ]}
+        >
           <TouchableOpacity
             onPress={onLocateMe}
             activeOpacity={0.8}
@@ -375,8 +353,8 @@ export function DiscoverScreen({
               />
             </Animated.View>
           </TouchableOpacity>
-        ) : null}
-      </View>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -408,19 +386,31 @@ const styles = StyleSheet.create({
   searchInputFlex: {
     flex: 1
   },
-  refreshCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center'
+  profileButton: {
+    borderRadius: 22
   },
   subPillsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8
+  },
+  subPillsLeft: {
+    flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8
+  },
+  viewSwitchPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    minHeight: 34
   },
   ticketPill: {
     flexDirection: 'row',

@@ -1,4 +1,4 @@
-import type { Shop } from '@quickcut/shared';
+import { parseShopTimeToMinutes, type Shop } from '@quickcut/shared';
 
 export function getTimeOfDayGreeting(): string {
   const hour = new Date().getHours();
@@ -12,13 +12,6 @@ export function getFirstName(fullName: string): string {
   if (!trimmed) return 'Barber';
   const [first] = trimmed.split(/\s+/);
   return first || 'Barber';
-}
-
-export function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'QC';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 export function formatRoleLabel(role: string): string {
@@ -65,16 +58,6 @@ export function validateAndNormalizePhone(raw: string): {
   };
 }
 
-function parseTimeToMinutes(timeStr?: string | null): number | null {
-  if (!timeStr) return null;
-  const parts = timeStr.split(':');
-  if (parts.length < 2) return null;
-  const h = Number(parts[0]);
-  const m = Number(parts[1]);
-  if (Number.isNaN(h) || Number.isNaN(m)) return null;
-  return h * 60 + m;
-}
-
 function getShopCurrentMinutes(timezone?: string | null): number {
   try {
     const formatter = new Intl.DateTimeFormat('en-GB', {
@@ -97,8 +80,8 @@ export function getShopOperationalStatus(
   shop: Shop,
   isQueuePaused: boolean
 ): 'open' | 'paused' | 'closed' {
-  const openMins = parseTimeToMinutes(shop.opening_time);
-  const closeMins = parseTimeToMinutes(shop.closing_time);
+  const openMins = parseShopTimeToMinutes(shop.opening_time);
+  const closeMins = parseShopTimeToMinutes(shop.closing_time);
 
   if (openMins !== null && closeMins !== null) {
     const currentMins = getShopCurrentMinutes(shop.timezone);

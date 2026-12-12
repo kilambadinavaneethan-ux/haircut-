@@ -1,7 +1,6 @@
 import React from 'react';
 import { Barber } from '@quickcut/shared';
 import { THEME } from '../../theme';
-import { IconTrash } from '../../components/Icons';
 
 interface BarberChairsColumnProps {
   barbers: Barber[];
@@ -123,21 +122,25 @@ export function BarberChairsColumn({
                 type="button"
                 onClick={() => onConfirmRemoveBarber(barber.id, barber.name)}
                 style={{
-                  background: 'none',
-                  color: THEME.colors.textMuted,
-                  padding: 6,
-                  borderRadius: THEME.radii.sm,
-                  display: 'flex'
+                  backgroundColor: 'transparent',
+                  border: `1px solid ${THEME.colors.border}`,
+                  color: THEME.colors.textSecondary,
+                  padding: '5px 10px',
+                  borderRadius: THEME.radii.md,
+                  fontSize: 12,
+                  fontWeight: 600
                 }}
                 onMouseEnter={e => {
                   e.currentTarget.style.color = THEME.colors.status.error;
+                  e.currentTarget.style.borderColor = THEME.colors.status.errorBorder;
                 }}
                 onMouseLeave={e => {
-                  e.currentTarget.style.color = THEME.colors.textMuted;
+                  e.currentTarget.style.color = THEME.colors.textSecondary;
+                  e.currentTarget.style.borderColor = THEME.colors.border;
                 }}
-                title="Remove Barber"
+                title="Leave Owner Shop"
               >
-                <IconTrash size={16} />
+                Leave
               </button>
             </div>
           </div>

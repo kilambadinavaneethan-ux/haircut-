@@ -395,6 +395,8 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
         try {
           if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
             window.ReactNativeWebView.postMessage(JSON.stringify(payload));
+          } else if (window.parent && window.parent !== window && window.parent.postMessage) {
+            window.parent.postMessage({ __qcFreeMap: true, payload: payload }, '*');
           }
         } catch (_err) {
           // Ignore messaging failure outside ReactNativeWebView
@@ -1095,6 +1097,18 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
         postMessageToRN({ type: 'ready' });
         return true;
       }
+
+      window.addEventListener('message', function (ev) {
+        try {
+          var msg = ev && ev.data;
+          if (!msg || !msg.__qcFreeMapCmd || !msg.method) return;
+          if (window.__qcMap && typeof window.__qcMap[msg.method] === 'function') {
+            window.__qcMap[msg.method](msg.payload);
+          }
+        } catch (_err) {
+          // Ignore malformed parent command
+        }
+      });
 
       try {
         if (!initMapLibre()) {

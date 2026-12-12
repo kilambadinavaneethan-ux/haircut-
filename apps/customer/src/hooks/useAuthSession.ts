@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { Profile } from '@quickcut/shared';
 import {
@@ -16,13 +16,23 @@ export function useAuthSession() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const activeUserIdRef = useRef<string | null>(null);
+  const profileSeqRef = useRef(0);
 
   const loadUserProfile = useCallback(async (userId: string) => {
+    const reqSeq = ++profileSeqRef.current;
+    activeUserIdRef.current = userId;
     setProfileError(null);
     try {
       const data = await fetchUserProfile(userId);
+      if (reqSeq !== profileSeqRef.current || activeUserIdRef.current !== userId) {
+        return;
+      }
       setProfile(data);
     } catch (err) {
+      if (reqSeq !== profileSeqRef.current || activeUserIdRef.current !== userId) {
+        return;
+      }
       const message = err instanceof Error ? err.message : 'Could not load profile';
       console.warn('Could not load profile:', err);
       setProfileError(message);
@@ -46,9 +56,14 @@ export function useAuthSession() {
         const user = await getSessionUser();
         if (!isMounted) return;
         if (user) {
+          if (activeUserIdRef.current !== user.id) {
+            setProfile(null);
+          }
           setSessionUser(user);
           await loadUserProfile(user.id);
         } else {
+          activeUserIdRef.current = null;
+          profileSeqRef.current += 1;
           setSessionUser(null);
           setProfile(null);
         }
@@ -66,9 +81,14 @@ export function useAuthSession() {
     const unsubscribe = subscribeToAuthChanges(async user => {
       if (!isMounted) return;
       if (user) {
+        if (activeUserIdRef.current !== user.id) {
+          setProfile(null);
+        }
         setSessionUser(user);
         await loadUserProfile(user.id);
       } else {
+        activeUserIdRef.current = null;
+        profileSeqRef.current += 1;
         setSessionUser(null);
         setProfile(null);
       }
@@ -107,6 +127,8 @@ export function useAuthSession() {
     } catch (err) {
       console.warn('Sign out error:', err);
     } finally {
+      activeUserIdRef.current = null;
+      profileSeqRef.current += 1;
       setSessionUser(null);
       setProfile(null);
       setProfileError(null);

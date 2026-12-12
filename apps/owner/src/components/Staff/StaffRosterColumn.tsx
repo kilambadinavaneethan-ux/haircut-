@@ -139,8 +139,9 @@ export function StaffRosterColumn({ staff, onConfirmRevokeStaff }: StaffRosterCo
                 e.currentTarget.style.backgroundColor = 'transparent';
                 e.currentTarget.style.borderColor = 'transparent';
               }}
+              title="Leave Owner Shop"
             >
-              Revoke
+              Leave
             </button>
           </div>
         ))}

@@ -9,13 +9,18 @@ export interface QueueQRPayload {
 /**
  * Encodes a queue ticket into a standardized JSON QR string
  */
-export function generateQueueQRPayload(entryId: string, shopId: string, token: string): string {
+export function generateQueueQRPayload(
+  entryId: string,
+  shopId: string,
+  token: string,
+  timestamp: number = Date.now()
+): string {
   const payload: QueueQRPayload = {
     platform: 'QuickCut',
     entryId,
     shopId,
     token,
-    timestamp: Date.now()
+    timestamp
   };
   return JSON.stringify(payload);
 }

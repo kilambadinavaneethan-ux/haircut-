@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { formatEstimatedWaitDisplay } from '@quickcut/shared';
 import { Chip, ErrorBanner, SegmentedControl, StatusPill } from '@quickcut/ui';
-import type { ShopWithQueueInfo } from '../../utils/geo';
+import { formatTime12h, isShopWithinHours, type ShopWithQueueInfo } from '../../utils/geo';
 
 export type ShopDetailTabKey = 'services' | 'queue' | 'info';
 
@@ -31,13 +31,26 @@ export function ShopDetailHeader({
     { key: 'info' as const, label: 'Shop Info' }
   ];
 
+  const withinHours = isShopWithinHours(shop);
+
   return (
     <View style={styles.heroMeta}>
       <View style={styles.badgeRow}>
         <StatusPill
-          label={shop.is_queue_paused ? 'Queue Paused' : 'Open'}
-          tone={shop.is_queue_paused ? 'warning' : 'success'}
-          icon={shop.is_queue_paused ? 'pause' : 'checkmark-circle'}
+          label={
+            shop.is_queue_paused
+              ? 'Queue Paused'
+              : withinHours
+                ? `Open till ${formatTime12h(shop.closing_time)}`
+                : `Closed · opens ${formatTime12h(shop.opening_time)}`
+          }
+          tone={shop.is_queue_paused ? 'warning' : withinHours ? 'success' : 'neutral'}
+          icon={shop.is_queue_paused ? 'pause' : withinHours ? 'checkmark-circle' : 'time-outline'}
+        />
+        <Chip
+          label={`Closes ${formatTime12h(shop.closing_time)}`}
+          icon="moon-outline"
+          onPress={() => onChangeTab('info')}
         />
         <Chip
           label={`${queueLength} in line`}

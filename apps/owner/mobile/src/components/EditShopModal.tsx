@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Shop } from '@quickcut/shared';
 import { Button, ErrorBanner, Input, ModalSheet } from '@quickcut/ui';
-import { formatTimeHHMM, validateAndFormatTimeHHMMSS } from '../utils/stats';
+import { validateAndFormatTimeHHMMSS } from '../utils/stats';
+import { ShopHoursPicker } from './ShopHoursPicker';
 
 export interface EditShopModalProps {
   visible: boolean;
@@ -21,8 +22,8 @@ export function EditShopModal({ visible, shop, onClose, onSave }: EditShopModalP
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [phone, setPhone] = useState('');
-  const [openingTime, setOpeningTime] = useState('09:00');
-  const [closingTime, setClosingTime] = useState('21:00');
+  const [openingTime, setOpeningTime] = useState('09:00:00');
+  const [closingTime, setClosingTime] = useState('21:00:00');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -31,8 +32,8 @@ export function EditShopModal({ visible, shop, onClose, onSave }: EditShopModalP
       setName(shop.name || '');
       setAddress(shop.address || '');
       setPhone(shop.phone || '');
-      setOpeningTime(formatTimeHHMM(shop.opening_time));
-      setClosingTime(formatTimeHHMM(shop.closing_time));
+      setOpeningTime(shop.opening_time || '09:00:00');
+      setClosingTime(shop.closing_time || '21:00:00');
       setErrorMsg(null);
       setSaving(false);
     }
@@ -50,13 +51,13 @@ export function EditShopModal({ visible, shop, onClose, onSave }: EditShopModalP
 
     const formattedOpen = validateAndFormatTimeHHMMSS(openingTime);
     if (!formattedOpen) {
-      setErrorMsg('Opening time must be in 24-hour HH:MM format (e.g. 09:00).');
+      setErrorMsg('Opening time must be valid (e.g. 09:00 or 9:00 AM).');
       return;
     }
 
     const formattedClose = validateAndFormatTimeHHMMSS(closingTime);
     if (!formattedClose) {
-      setErrorMsg('Closing time must be in 24-hour HH:MM format (e.g. 21:00).');
+      setErrorMsg('Closing time must be valid (e.g. 21:00 or 9:00 PM).');
       return;
     }
 
@@ -131,28 +132,13 @@ export function EditShopModal({ visible, shop, onClose, onSave }: EditShopModalP
           leftIcon="call-outline"
         />
 
-        <View style={styles.hoursRow}>
-          <View style={styles.hourCol}>
-            <Input
-              label="Opening (HH:MM)"
-              placeholder="09:00"
-              value={openingTime}
-              onChangeText={setOpeningTime}
-              autoCapitalize="none"
-              editable={!saving}
-            />
-          </View>
-          <View style={styles.hourCol}>
-            <Input
-              label="Closing (HH:MM)"
-              placeholder="21:00"
-              value={closingTime}
-              onChangeText={setClosingTime}
-              autoCapitalize="none"
-              editable={!saving}
-            />
-          </View>
-        </View>
+        <ShopHoursPicker
+          openingTime={openingTime}
+          closingTime={closingTime}
+          onChangeOpeningTime={setOpeningTime}
+          onChangeClosingTime={setClosingTime}
+          disabled={saving}
+        />
       </View>
     </ModalSheet>
   );
@@ -161,13 +147,6 @@ export function EditShopModal({ visible, shop, onClose, onSave }: EditShopModalP
 const styles = StyleSheet.create({
   formGap: {
     gap: 12
-  },
-  hoursRow: {
-    flexDirection: 'row',
-    gap: 10
-  },
-  hourCol: {
-    flex: 1
   },
   footerRow: {
     flexDirection: 'row',

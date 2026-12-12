@@ -1,8 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Shop } from '@quickcut/shared';
+import { formatShopTime12h, Shop } from '@quickcut/shared';
 import { AppText, Button, Card, SectionCard, StatusPill, useTheme } from '@quickcut/ui';
-import { formatTimeHHMM } from '../../utils/stats';
 
 interface ProfileShopsSectionProps {
   shops: Shop[];
@@ -43,7 +42,7 @@ export function ProfileShopsSection({
         {shops.map(shop => {
           const isActive = shop.id === activeShopId;
           const statusMeta = getShopStatusMeta(shop.status);
-          const hours = `${formatTimeHHMM(shop.opening_time)} – ${formatTimeHHMM(
+          const hours = `${formatShopTime12h(shop.opening_time)} – ${formatShopTime12h(
             shop.closing_time
           )}`;
 

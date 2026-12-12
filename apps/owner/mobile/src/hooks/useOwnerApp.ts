@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Share } from 'react-native';
-import { Service, Shop } from '@quickcut/shared';
+import { Service, Shop, parseAndFormatShopTime } from '@quickcut/shared';
 import { OwnerTabKey } from '../constants/owner';
 import {
   AuthSignUpPayload,
@@ -18,6 +18,7 @@ import {
   updateOwnerShopDetails,
   updateOwnerShopLocation
 } from '../services/ownerShopService';
+import { addOwnerWalkinCustomer } from '../services/ownerOperationsService';
 import { useOwnerData } from './useOwnerData';
 import { useOwnerOpsActions } from './useOwnerOpsActions';
 
@@ -42,6 +43,7 @@ export function useOwnerApp() {
   const [serviceModalVisible, setServiceModalVisible] = useState(false);
   const [editingService, setEditingService] = useState<Service | null>(null);
   const [staffModalVisible, setStaffModalVisible] = useState(false);
+  const [walkinModalVisible, setWalkinModalVisible] = useState(false);
   const [issuedCredentials, setIssuedCredentials] = useState<IssuedStaffCredentials | null>(null);
 
   const data = useOwnerData(ownerUser);
@@ -98,6 +100,16 @@ export function useOwnerApp() {
         setAuthError('Please enter your barbershop address.');
         return;
       }
+      const formattedOpen = parseAndFormatShopTime(payload.openingTime);
+      if (!formattedOpen) {
+        setAuthError('Opening time must be valid (e.g. 09:00 or 9:00 AM).');
+        return;
+      }
+      const formattedClose = parseAndFormatShopTime(payload.closingTime);
+      if (!formattedClose) {
+        setAuthError('Closing time must be valid (e.g. 21:00 or 9:00 PM).');
+        return;
+      }
       if (payload.password.length < 6) {
         setAuthError('Password must be at least 6 characters.');
         return;
@@ -106,7 +118,11 @@ export function useOwnerApp() {
       setLoggingIn(true);
       setAuthError(null);
       try {
-        const res = await signUpOwnerAndShop(payload);
+        const res = await signUpOwnerAndShop({
+          ...payload,
+          openingTime: formattedOpen,
+          closingTime: formattedClose
+        });
         setActiveTab('home');
         setOwnerUser(res.ownerUser);
         if (res.createdShop) {
@@ -138,6 +154,8 @@ export function useOwnerApp() {
       name: string;
       address: string;
       phone: string | null;
+      opening_time?: string;
+      closing_time?: string;
       latitude: number | null;
       longitude: number | null;
     }) => {
@@ -239,6 +257,15 @@ export function useOwnerApp() {
     [data, ownerUser]
   );
 
+  const handleOwnerAddWalkin = useCallback(
+    async (submission: { guestName: string; serviceId: string; customerId?: string | null }) => {
+      if (!data.activeShop) return;
+      await addOwnerWalkinCustomer(data.activeShop.id, submission);
+      await data.loadOwnerData({ silent: true });
+    },
+    [data]
+  );
+
   const handleShareActiveReferral = useCallback(async () => {
     if (!data.activeShop) return;
     const code =
@@ -261,6 +288,7 @@ export function useOwnerApp() {
     editingService,
     loadOwnerData: data.loadOwnerData,
     setBarbers: data.setBarbers,
+    setStaffList: data.setStaffList,
     setServices: data.setServices,
     setServiceModalVisible,
     setEditingService,
@@ -293,6 +321,8 @@ export function useOwnerApp() {
     setEditingService,
     staffModalVisible,
     setStaffModalVisible,
+    walkinModalVisible,
+    setWalkinModalVisible,
     issuedCredentials,
     setIssuedCredentials,
     waitingBadgeCount,
@@ -306,6 +336,7 @@ export function useOwnerApp() {
     handleSaveShopDetails,
     handleSaveShopLocation,
     handleSavePersonalDetails,
+    handleOwnerAddWalkin,
     handleShareActiveReferral
   };
 }

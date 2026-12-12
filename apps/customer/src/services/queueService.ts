@@ -112,6 +112,32 @@ export function subscribeToShopQueue(shopId: string, onQueueChange: () => void):
   };
 }
 
+export function subscribeToCustomerQueue(
+  customerId: string,
+  onQueueChange: () => void
+): () => void {
+  const supabase = getSupabaseClient();
+  const channel = supabase
+    .channel(`customer-queue-${customerId}`)
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'queue_entries',
+        filter: `customer_id=eq.${customerId}`
+      },
+      () => {
+        onQueueChange();
+      }
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}
+
 export async function cancelQueueEntry(entryId: string): Promise<void> {
   const supabase = getSupabaseClient();
   const updateClient = supabase as unknown as {

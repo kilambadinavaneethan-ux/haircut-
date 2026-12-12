@@ -11,7 +11,9 @@ interface AccountCardProps {
   shopStaff: AdminShopStaffItem[];
   shops: Shop[];
   referralCounts: Record<string, number>;
+  deletingAccountId?: string | null;
   onEditRole: (profile: Profile) => void;
+  onDeleteAccount: (profile: Profile) => void;
 }
 
 function getRoleTone(role: UserRole): 'accent' | 'info' | 'warning' | 'success' {
@@ -34,8 +36,11 @@ export function AccountCard({
   shopStaff,
   shops,
   referralCounts,
-  onEditRole
+  deletingAccountId,
+  onEditRole,
+  onDeleteAccount
 }: AccountCardProps) {
+  const isDeleting = deletingAccountId === profile.id;
   const linkedBarber = barbers.find(b => b.user_id === profile.id);
   const linkedStaff = shopStaff.find(s => s.user_id === profile.id);
   const shop =
@@ -81,14 +86,30 @@ export function AccountCard({
 
         <View style={styles.rightCol}>
           <StatusPill label={profile.role.toUpperCase()} tone={getRoleTone(profile.role)} />
-          <Button
-            label="Edit Role"
-            variant="outline"
-            size="sm"
-            onPress={() => onEditRole(profile)}
-            style={styles.editRoleBtn}
-          />
         </View>
+      </View>
+
+      <View style={styles.actionsRow}>
+        <Button
+          label="Edit Role"
+          variant="outline"
+          size="sm"
+          disabled={isDeleting}
+          onPress={() => onEditRole(profile)}
+          style={styles.actionBtn}
+        />
+        {!isCurrentAdmin ? (
+          <Button
+            label="Delete"
+            variant="danger"
+            size="sm"
+            icon="trash-outline"
+            loading={isDeleting}
+            disabled={isDeleting}
+            onPress={() => onDeleteAccount(profile)}
+            style={styles.actionBtn}
+          />
+        ) : null}
       </View>
     </Card>
   );
@@ -96,7 +117,8 @@ export function AccountCard({
 
 const styles = StyleSheet.create({
   accountCard: {
-    marginBottom: 10
+    marginBottom: 10,
+    gap: 10
   },
   cardTop: {
     flexDirection: 'row',
@@ -117,7 +139,12 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: 6
   },
-  editRoleBtn: {
-    minWidth: 82
+  actionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8
+  },
+  actionBtn: {
+    flex: 1
   }
 });

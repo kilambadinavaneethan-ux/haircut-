@@ -1,4 +1,4 @@
-import { QueueEntryWithDetails } from '@quickcut/shared';
+import { parseAndFormatShopTime, QueueEntryWithDetails } from '@quickcut/shared';
 
 export type StatsPeriod = 'today' | '7d' | '30d';
 
@@ -183,19 +183,8 @@ export function generateTemporaryPassword(length = 10): string {
   return chars.join('');
 }
 
-export function formatTimeHHMM(time?: string | null): string {
-  if (!time) return '09:00';
-  const parts = time.split(':');
-  if (parts.length < 2) return '09:00';
-  return `${parts[0].padStart(2, '0')}:${parts[1].padStart(2, '0')}`;
-}
-
 export function validateAndFormatTimeHHMMSS(raw: string): string | null {
-  const match = raw.trim().match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
-  if (!match) return null;
-  const hh = match[1].padStart(2, '0');
-  const mm = match[2];
-  return `${hh}:${mm}:00`;
+  return parseAndFormatShopTime(raw);
 }
 
 export function getFirstName(fullName?: string | null): string {

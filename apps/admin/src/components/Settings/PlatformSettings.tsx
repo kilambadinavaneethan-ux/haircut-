@@ -434,5 +434,3 @@ export function PlatformSettings({ adminId }: PlatformSettingsProps) {
     </div>
   );
 }
-
-export default PlatformSettings;

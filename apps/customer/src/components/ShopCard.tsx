@@ -13,6 +13,7 @@ import {
 interface ShopCardProps {
   shop: ShopWithQueueInfo;
   distanceKm: number | null;
+  distanceUnit?: 'km' | 'mi';
   isSelected?: boolean;
   cardWidth?: number;
   showMissingCoordsTag?: boolean;
@@ -26,6 +27,7 @@ const QUEUE_SEGMENTS = 8;
 export function ShopCard({
   shop,
   distanceKm,
+  distanceUnit = 'km',
   isSelected = false,
   cardWidth,
   showMissingCoordsTag = false,
@@ -41,7 +43,7 @@ export function ShopCard({
   const statusTone = shop.is_queue_paused ? 'warning' : withinHours ? 'success' : 'neutral';
 
   const statusLabel = shop.is_queue_paused
-    ? 'Queue paused'
+    ? `Queue paused · closes ${formatTime12h(shop.closing_time)}`
     : withinHours
       ? `Open till ${formatTime12h(shop.closing_time)}`
       : `Closed · opens ${formatTime12h(shop.opening_time)}`;
@@ -68,7 +70,7 @@ export function ShopCard({
 
         {distanceKm !== null ? (
           <AppText variant="caption" color="accent" weight="700" numberOfLines={1}>
-            {formatDistanceAndEta(distanceKm)}
+            {formatDistanceAndEta(distanceKm, distanceUnit)}
           </AppText>
         ) : showMissingCoordsTag && missingCoords ? (
           <StatusPill label="Location not set" tone="neutral" />
@@ -80,9 +82,12 @@ export function ShopCard({
         {shop.address}
       </AppText>
 
-      {/* Status Pill */}
+      {/* Status Pill & Operating Hours */}
       <View style={styles.statusRow}>
         <StatusPill label={statusLabel} tone={statusTone} />
+        <AppText variant="caption" color="muted" numberOfLines={1}>
+          {formatTime12h(shop.opening_time)} – {formatTime12h(shop.closing_time)}
+        </AppText>
       </View>
 
       {/* 8-Segment Queue Bar + Wait Metadata */}
@@ -155,7 +160,10 @@ const styles = StyleSheet.create({
   },
   statusRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
     marginTop: 8
   },
   queueSection: {

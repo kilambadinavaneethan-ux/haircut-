@@ -1,4 +1,4 @@
-import { Shop, getSupabaseClient } from '@quickcut/shared';
+import { Shop, getSupabaseClient, parseAndFormatShopTime } from '@quickcut/shared';
 
 export interface SubmitShopInput {
   ownerId: string;
@@ -11,8 +11,20 @@ export interface SubmitShopInput {
   longitude: number;
 }
 
+export interface UpdateShopInput {
+  shopId: string;
+  ownerId: string;
+  name: string;
+  address: string;
+  phone: string | null;
+  openingTime: string;
+  closingTime: string;
+}
+
 export async function submitNewShop(input: SubmitShopInput): Promise<Shop> {
   const supabase = getSupabaseClient();
+  const normalizedOpen = parseAndFormatShopTime(input.openingTime) || '09:00:00';
+  const normalizedClose = parseAndFormatShopTime(input.closingTime) || '21:00:00';
   const { data, error } = await (
     supabase.from('shops') as unknown as {
       insert: (payload: Record<string, unknown>) => {
@@ -27,12 +39,60 @@ export async function submitNewShop(input: SubmitShopInput): Promise<Shop> {
       name: input.name,
       address: input.address,
       phone: input.phone,
-      opening_time: input.openingTime,
-      closing_time: input.closingTime,
+      opening_time: normalizedOpen,
+      closing_time: normalizedClose,
       latitude: input.latitude,
       longitude: input.longitude,
       status: 'pending'
     })
+    .select('*')
+    .single();
+
+  if (error) throw error;
+  return data as Shop;
+}
+
+export async function updateOwnerShop(input: UpdateShopInput): Promise<Shop> {
+  const supabase = getSupabaseClient();
+  const normalizedOpen = parseAndFormatShopTime(input.openingTime);
+  const normalizedClose = parseAndFormatShopTime(input.closingTime);
+
+  if (!normalizedOpen) {
+    throw new Error('Please enter a valid opening time.');
+  }
+  if (!normalizedClose) {
+    throw new Error('Please enter a valid closing time.');
+  }
+
+  const { data, error } = await (
+    supabase.from('shops') as unknown as {
+      update: (payload: Record<string, unknown>) => {
+        eq: (
+          col: string,
+          val: string
+        ) => {
+          eq: (
+            col2: string,
+            val2: string
+          ) => {
+            select: (cols: string) => {
+              single: () => Promise<{ data: unknown; error: Error | null }>;
+            };
+          };
+        };
+      };
+    }
+  )
+    .update({
+      name: input.name,
+      address: input.address,
+      phone: input.phone,
+      opening_time: normalizedOpen,
+      closing_time: normalizedClose,
+      updated_at: new Date().toISOString()
+    })
+    .eq('id', input.shopId)
+    .eq('owner_id', input.ownerId)
     .select('*')
     .single();
 

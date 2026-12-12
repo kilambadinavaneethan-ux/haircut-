@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Barber } from '@quickcut/shared';
 import { THEME } from '../../theme';
 import {
@@ -26,6 +26,34 @@ interface StaffBarberManagerProps {
 export function StaffBarberManager({ shopId, barbers, staff, onReload }: StaffBarberManagerProps) {
   const [newBarberName, setNewBarberName] = useState('');
   const [addingBarber, setAddingBarber] = useState(false);
+  const [staffSearch, setStaffSearch] = useState('');
+
+  const filteredStaff = useMemo(() => {
+    const query = staffSearch.trim().toLowerCase();
+    if (!query) return staff;
+    return staff.filter(member => {
+      const name = (member.profile?.full_name || '').toLowerCase();
+      const phone = (member.profile?.phone || '').toLowerCase();
+      const role = (member.role || '').replace('_', ' ').toLowerCase();
+      return (
+        name.includes(query) ||
+        phone.includes(query) ||
+        role.includes(query) ||
+        member.user_id.toLowerCase().includes(query)
+      );
+    });
+  }, [staff, staffSearch]);
+
+  const filteredBarbers = useMemo(() => {
+    const query = staffSearch.trim().toLowerCase();
+    if (!query) return barbers;
+    return barbers.filter(
+      barber =>
+        barber.name.toLowerCase().includes(query) ||
+        (barber.referral_code || '').toLowerCase().includes(query) ||
+        barber.id.toLowerCase().includes(query)
+    );
+  }, [barbers, staffSearch]);
 
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteName, setInviteName] = useState('');
@@ -91,13 +119,16 @@ export function StaffBarberManager({ shopId, barbers, staff, onReload }: StaffBa
   const handleConfirmRemoveBarber = async (barberId: string) => {
     setFeedback(null);
     try {
-      await deleteBarberStation(barberId);
+      await deleteBarberStation(shopId, barberId);
       setConfirmDeleteId(null);
-      setFeedback({ type: 'success', text: 'Barber removed from shop roster.' });
+      setFeedback({
+        type: 'success',
+        text: 'Barber left this shop. Their staff account stays active.'
+      });
       clearFeedbackAfterTimeout();
       onReload();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Error removing barber';
+      const msg = err instanceof Error ? err.message : 'Error updating shop roster';
       setFeedback({ type: 'error', text: msg });
     }
   };
@@ -146,13 +177,16 @@ export function StaffBarberManager({ shopId, barbers, staff, onReload }: StaffBa
   const handleConfirmRemoveStaff = async (staffId: string) => {
     setFeedback(null);
     try {
-      await revokeShopStaffMember(staffId);
+      await revokeShopStaffMember(shopId, staffId);
       setConfirmDeleteId(null);
-      setFeedback({ type: 'success', text: 'Staff privileges revoked from this shop.' });
+      setFeedback({
+        type: 'success',
+        text: 'Staff member left this shop. Their account remains active.'
+      });
       clearFeedbackAfterTimeout();
       onReload();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Error revoking staff access';
+      const msg = err instanceof Error ? err.message : 'Error leaving shop';
       setFeedback({ type: 'error', text: msg });
     }
   };
@@ -224,17 +258,55 @@ export function StaffBarberManager({ shopId, barbers, staff, onReload }: StaffBa
 
       <div
         style={{
+          backgroundColor: THEME.colors.card,
+          border: `1px solid ${THEME.colors.border}`,
+          borderRadius: THEME.radii.xl,
+          padding: '14px 18px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+          boxShadow: THEME.shadows.card
+        }}
+      >
+        <input
+          type="text"
+          value={staffSearch}
+          onChange={e => setStaffSearch(e.target.value)}
+          placeholder="Search staff or barbers by name, role, phone, or ID..."
+          style={{ flex: 1 }}
+        />
+        {staffSearch.trim() ? (
+          <button
+            type="button"
+            onClick={() => setStaffSearch('')}
+            style={{
+              backgroundColor: THEME.colors.bgSubtle,
+              border: `1px solid ${THEME.colors.border}`,
+              color: THEME.colors.textSecondary,
+              padding: '7px 12px',
+              borderRadius: THEME.radii.md,
+              fontSize: 12,
+              fontWeight: 600
+            }}
+          >
+            Clear
+          </button>
+        ) : null}
+      </div>
+
+      <div
+        style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
           gap: 24
         }}
       >
         <StaffRosterColumn
-          staff={staff}
+          staff={filteredStaff}
           onConfirmRevokeStaff={(id, name) => setConfirmDeleteId({ type: 'staff', id, name })}
         />
         <BarberChairsColumn
-          barbers={barbers}
+          barbers={filteredBarbers}
           newBarberName={newBarberName}
           addingBarber={addingBarber}
           onChangeNewBarberName={setNewBarberName}

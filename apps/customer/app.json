@@ -12,7 +12,10 @@
       "backgroundColor": "#FAF7F2"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "QuickCut uses your current location to show nearby barbershops and center the map on you."
+      }
     },
     "android": {
       "package": "com.quickcut.customer",
@@ -23,7 +26,6 @@
       "permissions": [
         "INTERNET",
         "ACCESS_NETWORK_STATE",
-        "CAMERA",
         "POST_NOTIFICATIONS",
         "VIBRATE",
         "ACCESS_FINE_LOCATION",

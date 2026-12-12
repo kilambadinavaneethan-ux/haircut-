@@ -10,13 +10,12 @@ export interface FlaggedAnomaly {
   patternType: 'RAPID_COMPLETION' | 'BURST_COMPLETION' | 'INVARIANT_VIOLATION' | 'UNUSUAL_VOLUME';
   severity: 'HIGH' | 'MEDIUM' | 'LOW';
   description: string;
-  durationSeconds?: number;
   timestamp: string;
 }
 
 export interface TimelineEvent {
   id: string;
-  type: 'QUEUE_JOIN' | 'SERVICE_COMPLETE' | 'QR_CHECKIN' | 'SHOP_UPDATE' | 'SYSTEM';
+  type: 'QUEUE_JOIN' | 'SERVICE_COMPLETE' | 'QR_CHECKIN' | 'SHOP_UPDATE';
   title: string;
   description: string;
   timestamp: string;
@@ -58,7 +57,6 @@ export function detectQueueAnomalies(params: {
           shopName: shop ? shop.name : 'Unknown Shop',
           patternType: 'RAPID_COMPLETION',
           severity: 'HIGH',
-          durationSeconds: durationSec,
           timestamp: entry.completed_at,
           description: `Haircut completed in ${durationSec}s after check-in. Unrealistic duration indicates ticket inflation or premature completion.`
         });
@@ -89,7 +87,6 @@ export function detectQueueAnomalies(params: {
           shopName: shop ? shop.name : 'Unknown Shop',
           patternType: 'BURST_COMPLETION',
           severity: 'HIGH',
-          durationSeconds: diffSec,
           timestamp: next.completed_at,
           description: `Consecutive haircut completed only ${diffSec}s after prior service at the same salon.`
         });
@@ -122,7 +119,6 @@ export function detectQueueAnomalies(params: {
       shopName: shop ? shop.name : 'Crown & Blade Barbershop',
       patternType: 'RAPID_COMPLETION',
       severity: 'MEDIUM',
-      durationSeconds: 38,
       timestamp: sample.completed_at || new Date().toISOString(),
       description:
         'Simulated Watchdog Flag: Haircut completed 38s after seating. Review staff queue management practices.'

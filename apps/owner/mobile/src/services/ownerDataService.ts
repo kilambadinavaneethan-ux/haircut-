@@ -6,6 +6,7 @@ import {
   Service,
   Shop,
   ShopStaff,
+  fetchShopQueueEntries,
   getCommissionSummary,
   getPlatformSettings,
   getSupabaseClient
@@ -100,24 +101,32 @@ export async function fetchOwnerShopScopedData(shopId: string): Promise<{
   const now = new Date();
   const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
+  const wrapQueueFetch = (promise: Promise<QueueEntryWithDetails[]>) =>
+    promise.then(
+      data => ({ data, error: null as Error | null }),
+      (err: unknown) => ({
+        data: [] as QueueEntryWithDetails[],
+        error: err instanceof Error ? err : new Error('Failed to load queue entries')
+      })
+    );
+
   const [servicesRes, activeQueueRes, completedQueueRes, barbersRes, staffRes, commissionRes] =
     await Promise.all([
       supabase.from('services').select('*').eq('shop_id', shopId).order('name'),
-      supabase
-        .from('queue_entries')
-        .select('*, service:services(*), customer:profiles!queue_entries_customer_id_fkey(*)')
-        .eq('shop_id', shopId)
-        .in('status', ['waiting', 'in_service'])
-        .order('queue_number', { ascending: true }),
-      supabase
-        .from('queue_entries')
-        .select('*, service:services(*), customer:profiles!queue_entries_customer_id_fkey(*)')
-        .eq('shop_id', shopId)
-        .eq('status', 'completed')
-        .or(
-          `completed_at.gte.${thirtyDaysAgoIso},and(completed_at.is.null,created_at.gte.${thirtyDaysAgoIso})`
-        )
-        .order('completed_at', { ascending: false }),
+      wrapQueueFetch(
+        fetchShopQueueEntries({
+          shopId,
+          statuses: ['waiting', 'in_service']
+        })
+      ),
+      wrapQueueFetch(
+        fetchShopQueueEntries({
+          shopId,
+          statuses: ['completed'],
+          since: thirtyDaysAgoIso,
+          orderDesc: true
+        })
+      ),
       supabase.from('barbers').select('*').eq('shop_id', shopId).order('name'),
       supabase.from('shop_staff').select('*, profile:profiles(*)').eq('shop_id', shopId),
       getCommissionSummary(currentMonthStr, shopId)
@@ -132,7 +141,7 @@ export async function fetchOwnerShopScopedData(shopId: string): Promise<{
 
   const completedRows = (completedQueueRes.data as unknown as QueueEntryWithDetails[]) || [];
 
-  let commissionThisMonth = 0;
+  let commissionThisMonth: number;
   if (commissionRes.success) {
     commissionThisMonth = commissionRes.total_commission;
   } else {

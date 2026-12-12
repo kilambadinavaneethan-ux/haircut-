@@ -5,8 +5,6 @@ import { useAdminAudit } from './useAdminAudit';
 import { useAdminCoreData } from './useAdminCoreData';
 import { useAdminFees } from './useAdminFees';
 
-export type { AdminUser } from '../constants/admin';
-
 export function useAdminData(adminUser: AdminUser | null) {
   const fees = useAdminFees(adminUser);
   const core = useAdminCoreData(adminUser, fees.setPlatformSettings);

@@ -3,6 +3,8 @@ import { Alert, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppText, Button, Card, Input, Screen, useTheme } from '@quickcut/ui';
 import { LatLngPoint, LocationPicker } from '../../components/LocationPicker';
+import { ShopHoursPicker } from '../../components/ShopHoursPicker';
+import { validateAndFormatTimeHHMMSS } from '../../utils/stats';
 
 interface FirstShopScreenProps {
   ownerName: string;
@@ -12,6 +14,8 @@ interface FirstShopScreenProps {
     name: string;
     address: string;
     phone: string | null;
+    opening_time: string;
+    closing_time: string;
     latitude: number | null;
     longitude: number | null;
   }) => Promise<{ ok: boolean; error?: string }>;
@@ -27,6 +31,8 @@ export function FirstShopScreen({
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [phone, setPhone] = useState('');
+  const [openingTime, setOpeningTime] = useState('09:00:00');
+  const [closingTime, setClosingTime] = useState('21:00:00');
   const [location, setLocation] = useState<LatLngPoint | null>(null);
   const [showLocationPicker, setShowLocationPicker] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -37,11 +43,31 @@ export function FirstShopScreen({
       return;
     }
 
+    const formattedOpen = validateAndFormatTimeHHMMSS(openingTime);
+    if (!formattedOpen) {
+      Alert.alert(
+        'Invalid Opening Time',
+        'Enter opening time as HH:MM or h:mm AM/PM (e.g. 09:00).'
+      );
+      return;
+    }
+
+    const formattedClose = validateAndFormatTimeHHMMSS(closingTime);
+    if (!formattedClose) {
+      Alert.alert(
+        'Invalid Closing Time',
+        'Enter closing time as HH:MM or h:mm AM/PM (e.g. 21:00).'
+      );
+      return;
+    }
+
     setCreating(true);
     const res = await onCreateShop({
       name: name.trim(),
       address: address.trim(),
       phone: phone.trim() || null,
+      opening_time: formattedOpen,
+      closing_time: formattedClose,
       latitude: showLocationPicker && location ? location.latitude : null,
       longitude: showLocationPicker && location ? location.longitude : null
     });
@@ -105,6 +131,14 @@ export function FirstShopScreen({
             onChangeText={setPhone}
             keyboardType="phone-pad"
             editable={!creating}
+          />
+
+          <ShopHoursPicker
+            openingTime={openingTime}
+            closingTime={closingTime}
+            onChangeOpeningTime={setOpeningTime}
+            onChangeClosingTime={setClosingTime}
+            disabled={creating}
           />
 
           <View style={styles.locHeader}>

@@ -16,8 +16,6 @@ import { AuthShopStep } from './AuthShopStep';
 
 declare const __DEV__: boolean | undefined;
 
-export type { AuthSignUpPayload };
-
 export interface AuthScreenProps {
   loggingIn: boolean;
   authError: string | null;
@@ -50,8 +48,8 @@ export function AuthScreen({
   const [shopName, setShopName] = useState('');
   const [shopAddress, setShopAddress] = useState('');
   const [shopPhone, setShopPhone] = useState('');
-  const [openingTime] = useState('09:00:00');
-  const [closingTime] = useState('21:00:00');
+  const [openingTime, setOpeningTime] = useState('09:00:00');
+  const [closingTime, setClosingTime] = useState('21:00:00');
   const [shopLocation, setShopLocation] = useState<LatLngPoint | null>(null);
   const [showLocationPicker, setShowLocationPicker] = useState(true);
 
@@ -198,6 +196,10 @@ export function AuthScreen({
               onChangeShopAddress={setShopAddress}
               shopPhone={shopPhone}
               onChangeShopPhone={setShopPhone}
+              openingTime={openingTime}
+              onChangeOpeningTime={setOpeningTime}
+              closingTime={closingTime}
+              onChangeClosingTime={setClosingTime}
               shopLocation={shopLocation}
               onChangeLocation={setShopLocation}
               showLocationPicker={showLocationPicker}

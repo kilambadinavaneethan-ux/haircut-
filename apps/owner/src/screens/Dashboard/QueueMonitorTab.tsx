@@ -1,9 +1,13 @@
 import React from 'react';
-import { QueueEntryWithDetails } from '@quickcut/shared';
+import {
+  getQueueEntryCustomerDisplayName,
+  getQueueEntryCustomerPhone,
+  QueueEntryWithDetails
+} from '@quickcut/shared';
 import { THEME } from '../../theme';
 import { QueueStatusUpdate } from '../../services/ownerWebQueueService';
 import { QueueFilterKey } from '../../utils/ownerStats';
-import { IconClock, IconPause, IconPlay, IconQueue } from '../../components/Icons';
+import { IconClock, IconPause, IconPlay, IconPlus, IconQueue } from '../../components/Icons';
 
 interface QueueMonitorTabProps {
   entries: QueueEntryWithDetails[];
@@ -11,6 +15,7 @@ interface QueueMonitorTabProps {
   isQueuePaused: boolean;
   onSelectFilter: (filter: QueueFilterKey) => void;
   onToggleQueuePaused: () => void;
+  onOpenAddWalkin: () => void;
   onUpdateStatus: (entryId: string, newStatus: QueueStatusUpdate) => void;
 }
 
@@ -20,6 +25,7 @@ export function QueueMonitorTab({
   isQueuePaused,
   onSelectFilter,
   onToggleQueuePaused,
+  onOpenAddWalkin,
   onUpdateStatus
 }: QueueMonitorTabProps) {
   return (
@@ -89,6 +95,25 @@ export function QueueMonitorTab({
 
           <button
             type="button"
+            onClick={onOpenAddWalkin}
+            style={{
+              backgroundColor: THEME.colors.brandEspresso,
+              color: THEME.colors.textInverse,
+              padding: '7px 14px',
+              borderRadius: THEME.radii.md,
+              fontSize: 12,
+              fontWeight: 700,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6
+            }}
+          >
+            <IconPlus size={14} />
+            <span>Add Walk-in</span>
+          </button>
+
+          <button
+            type="button"
             onClick={onToggleQueuePaused}
             style={{
               backgroundColor: THEME.colors.card,
@@ -133,6 +158,8 @@ export function QueueMonitorTab({
             <tbody>
               {entries.map(entry => {
                 const minsWait = entry.service?.avg_minutes || 20;
+                const customerName = getQueueEntryCustomerDisplayName(entry, 'App Customer');
+                const customerPhone = getQueueEntryCustomerPhone(entry);
                 return (
                   <tr key={entry.id}>
                     <td
@@ -142,10 +169,27 @@ export function QueueMonitorTab({
                     </td>
 
                     <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div
+                        style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
+                      >
                         <span style={{ fontWeight: 700, color: THEME.colors.textPrimary }}>
-                          {entry.guest_name || 'App Customer'}
+                          {customerName}
                         </span>
+                        {entry.customer?.customer_code && (
+                          <span
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 800,
+                              color: THEME.colors.brandEspresso,
+                              backgroundColor: THEME.colors.brandGoldLight,
+                              border: `1px solid ${THEME.colors.brandGoldBorder}`,
+                              padding: '2px 6px',
+                              borderRadius: THEME.radii.sm
+                            }}
+                          >
+                            {entry.customer.customer_code}
+                          </span>
+                        )}
                         {entry.is_walkin && (
                           <span
                             style={{
@@ -167,6 +211,7 @@ export function QueueMonitorTab({
                           hour: '2-digit',
                           minute: '2-digit'
                         })}
+                        {customerPhone ? ` · ${customerPhone}` : ''}
                       </span>
                     </td>
 

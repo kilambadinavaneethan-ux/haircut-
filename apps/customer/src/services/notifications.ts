@@ -1,4 +1,4 @@
-import { Platform, Alert } from 'react-native';
+import { Alert, Platform, Vibration } from 'react-native';
 import { COLORS } from '@quickcut/shared';
 
 interface NotificationPermissionResponse {
@@ -65,6 +65,26 @@ try {
   );
 }
 
+export type NotificationPermissionState = 'granted' | 'denied' | 'unsupported';
+
+export function isWithinSilentHours(now: Date = new Date()): boolean {
+  const hour = now.getHours();
+  return hour >= 22 || hour < 8;
+}
+
+export async function getNotificationPermissionStatus(): Promise<NotificationPermissionState> {
+  if (Platform.OS === 'web' || !isNotificationsSupported || !Notifications) {
+    return 'unsupported';
+  }
+  try {
+    const existing = await Notifications.getPermissionsAsync();
+    const isGranted = existing?.status === 'granted' || existing?.granted === true;
+    return isGranted ? 'granted' : 'denied';
+  } catch {
+    return 'unsupported';
+  }
+}
+
 /**
  * Requests push notification permissions from the user
  */
@@ -98,17 +118,36 @@ export async function requestNotificationPermissions(): Promise<boolean> {
   }
 }
 
+export interface NotifyTurnOptions {
+  enabled?: boolean;
+  sound?: boolean;
+  haptics?: boolean;
+  silentHours?: boolean;
+}
+
 /**
  * Triggers a push notification when 2 customers are ahead in queue
  */
-export async function notifyTwoAhead(shopName: string, queueNumber: number): Promise<void> {
+export async function notifyTwoAhead(
+  shopName: string,
+  queueNumber: number,
+  options?: NotifyTurnOptions
+): Promise<void> {
+  if (options?.enabled === false) return;
+  if (options?.silentHours && isWithinSilentHours()) return;
+
+  const playSound = options?.sound !== false;
+  if (options?.haptics !== false && Platform.OS !== 'web') {
+    Vibration.vibrate([0, 120, 60, 120]);
+  }
+
   if (isNotificationsSupported && Notifications) {
     try {
       await Notifications.scheduleNotificationAsync({
         content: {
-          title: '✂️ Your Turn is Approaching!',
+          title: 'Your Turn is Approaching',
           body: `Only 2 customers ahead of ticket #${queueNumber} at ${shopName}. Please head to the shop for check-in!`,
-          sound: true,
+          sound: playSound,
           data: { queueNumber, shopName }
         },
         trigger: null // Deliver immediately
@@ -121,7 +160,7 @@ export async function notifyTwoAhead(shopName: string, queueNumber: number): Pro
 
   // Graceful fallback for Expo Go: show on-screen Alert
   Alert.alert(
-    '✂️ Your Turn is Approaching!',
+    'Your Turn is Approaching',
     `Only 2 customers ahead of ticket #${queueNumber} at ${shopName}. Please head to the shop for check-in!`
   );
 }

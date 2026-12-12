@@ -44,6 +44,7 @@ export function ServicesScreen({
       refreshing={refreshing}
       onRefresh={onRefresh}
       bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 32}
+      edges={['left', 'right']}
     >
       {dataError ? (
         <View style={styles.sectionGap}>

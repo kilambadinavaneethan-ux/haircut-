@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, AppState } from 'react-native';
 import {
   calculateShopCurrentWait,
   formatEstimatedWaitDisplay,
+  getQueueEntryCustomerDisplayName,
+  LIVE_QUEUE_AUTO_REFRESH_MS,
   QueueEntryWithDetails,
   Service,
   Shop
@@ -27,6 +29,7 @@ interface UseStaffQueueOptions {
   isQueuePaused: boolean;
   setIsQueuePaused: React.Dispatch<React.SetStateAction<boolean>>;
   refreshStats: () => Promise<void>;
+  autoRefreshEnabled?: boolean;
   targetEntryForQR: QueueEntryWithDetails | null;
   setTargetEntryForQR: React.Dispatch<React.SetStateAction<QueueEntryWithDetails | null>>;
   onOpenScannerForEntry: (entry: QueueEntryWithDetails) => void;
@@ -41,6 +44,7 @@ export function useStaffQueue({
   isQueuePaused,
   setIsQueuePaused,
   refreshStats,
+  autoRefreshEnabled = true,
   targetEntryForQR,
   setTargetEntryForQR,
   onOpenScannerForEntry
@@ -49,23 +53,45 @@ export function useStaffQueue({
   const [loadingQueue, setLoadingQueue] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [queueError, setQueueError] = useState<string | null>(null);
+  const [clockTick, setClockTick] = useState(() => Date.now());
+  const requestSeqRef = useRef(0);
+  const inFlightRef = useRef(false);
 
-  const loadTodayQueue = useCallback(async () => {
-    if (!assignedShop) return;
-    setLoadingQueue(true);
-    setQueueError(null);
-    try {
-      const data = await fetchTodayQueue(assignedShop.id);
-      setQueue(data);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Could not load queue';
-      console.warn('Error loading queue:', err);
-      setQueueError(msg);
-    } finally {
-      setLoadingQueue(false);
-      setRefreshing(false);
-    }
-  }, [assignedShop]);
+  const loadTodayQueue = useCallback(
+    async (options?: { silent?: boolean }) => {
+      if (!assignedShop) return;
+      const silent = options?.silent ?? false;
+      if (silent && inFlightRef.current) return;
+
+      const reqSeq = ++requestSeqRef.current;
+      inFlightRef.current = true;
+      if (!silent) {
+        setLoadingQueue(true);
+      }
+      setQueueError(null);
+      try {
+        const data = await fetchTodayQueue(assignedShop.id);
+        if (reqSeq !== requestSeqRef.current) return;
+        setQueue(prev =>
+          prev === data || JSON.stringify(prev) === JSON.stringify(data) ? prev : data
+        );
+      } catch (err) {
+        if (reqSeq !== requestSeqRef.current) return;
+        const msg = err instanceof Error ? err.message : 'Could not load queue';
+        if (!silent) {
+          console.warn('Error loading queue:', err);
+          setQueueError(msg);
+        }
+      } finally {
+        inFlightRef.current = false;
+        if (reqSeq === requestSeqRef.current && !silent) {
+          setLoadingQueue(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [assignedShop]
+  );
 
   useEffect(() => {
     if (!assignedShop) {
@@ -75,15 +101,42 @@ export function useStaffQueue({
       return;
     }
 
-    loadTodayQueue();
+    void loadTodayQueue();
 
     const unsubscribe = subscribeToStaffShopQueue(assignedShop.id, () => {
-      loadTodayQueue();
-      refreshStats();
+      void loadTodayQueue({ silent: true });
+      void refreshStats();
+      setClockTick(Date.now());
     });
 
-    return unsubscribe;
-  }, [assignedShop, loadTodayQueue, refreshStats, setTargetEntryForQR]);
+    let appActive = AppState.currentState === 'active';
+    const appStateSub = AppState.addEventListener('change', nextState => {
+      const becameActive = nextState === 'active' && !appActive;
+      appActive = nextState === 'active';
+      if (becameActive) {
+        void loadTodayQueue({ silent: true });
+        void refreshStats();
+        setClockTick(Date.now());
+      }
+    });
+
+    const waitTickInterval = autoRefreshEnabled
+      ? setInterval(() => {
+          if (!appActive) return;
+          void loadTodayQueue({ silent: true });
+          void refreshStats();
+          setClockTick(Date.now());
+        }, LIVE_QUEUE_AUTO_REFRESH_MS)
+      : null;
+
+    return () => {
+      unsubscribe();
+      appStateSub.remove();
+      if (waitTickInterval) {
+        clearInterval(waitTickInterval);
+      }
+    };
+  }, [assignedShop, autoRefreshEnabled, loadTodayQueue, refreshStats, setTargetEntryForQR]);
 
   const handleRefresh = useCallback(async () => {
     if (!assignedShop) return;
@@ -101,9 +154,9 @@ export function useStaffQueue({
     services.forEach(svc => {
       servicesMap[svc.id] = { id: svc.id, avg_minutes: svc.avg_minutes };
     });
-    const calc = calculateShopCurrentWait(queue, servicesMap, activeBarbersCount);
+    const calc = calculateShopCurrentWait(queue, servicesMap, activeBarbersCount, clockTick);
     return formatEstimatedWaitDisplay(calc.estimatedMinutes);
-  }, [activeBarbersCount, queue, services]);
+  }, [activeBarbersCount, clockTick, queue, services]);
 
   const handleStartService = useCallback(
     async (entry: QueueEntryWithDetails) => {
@@ -164,7 +217,7 @@ export function useStaffQueue({
       if (!userId) return;
       Alert.alert(
         'Cancel Ticket',
-        `Cancel ticket #${entry.queue_number} (${entry.guest_name || 'Customer'})?`,
+        `Cancel ticket #${entry.queue_number} (${getQueueEntryCustomerDisplayName(entry, 'Customer')})?`,
         [
           { text: 'Back', style: 'cancel' },
           {
@@ -213,9 +266,15 @@ export function useStaffQueue({
   );
 
   const handleAddWalkin = useCallback(
-    async (guestName: string, serviceId: string) => {
+    async (submission: { guestName: string; serviceId: string; customerId?: string | null }) => {
       if (!assignedShop || !userId) return;
-      await addWalkinCustomer(userId, assignedShop.id, guestName, serviceId);
+      await addWalkinCustomer(
+        userId,
+        assignedShop.id,
+        submission.guestName,
+        submission.serviceId,
+        submission.customerId
+      );
       await handleRefresh();
     },
     [assignedShop, handleRefresh, userId]

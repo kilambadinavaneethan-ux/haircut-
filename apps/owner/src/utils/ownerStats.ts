@@ -7,7 +7,7 @@ export type QueueFilterKey = 'all' | 'waiting' | 'in_service';
 export type StaffRoleOption = 'barber' | 'senior_barber' | 'manager' | 'receptionist';
 
 export type OwnerStaffMember = ShopStaff & {
-  profile?: { full_name: string; phone: string; email?: string } | null;
+  profile?: { full_name: string; phone: string } | null;
 };
 
 export interface IssuedStaffCredentials {
@@ -27,8 +27,6 @@ export interface OwnerWebStatistics {
   weeklyCount: number;
   totalServedCount: number;
   avgWaitTime: number;
-  noShowRate: string;
-  noShowCount: number;
   walkinCount: number;
   onlineCount: number;
   daysMap: Record<string, number>;
@@ -45,7 +43,6 @@ export function calculateOwnerWebStatistics(
     entry => new Date(entry.created_at).toDateString() === todayStr
   );
   const completedEntries = allQueueEntries.filter(entry => entry.status === 'completed');
-  const noShowEntries = allQueueEntries.filter(entry => entry.status === 'no_show');
   const walkinEntries = allQueueEntries.filter(entry => entry.is_walkin);
 
   const sevenDaysAgo = new Date();
@@ -99,18 +96,11 @@ export function calculateOwnerWebStatistics(
   });
   const maxHourly = Math.max(...Object.values(hoursMap), 1);
 
-  const noShowRate =
-    allQueueEntries.length > 0
-      ? ((noShowEntries.length / allQueueEntries.length) * 100).toFixed(1)
-      : '0.0';
-
   return {
     todayCount: todayEntries.length,
     weeklyCount: weeklyEntries.length,
     totalServedCount: completedEntries.length,
     avgWaitTime,
-    noShowRate,
-    noShowCount: noShowEntries.length,
     walkinCount: walkinEntries.length,
     onlineCount: completedEntries.length - walkinEntries.length,
     daysMap,

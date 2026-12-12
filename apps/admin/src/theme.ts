@@ -11,10 +11,8 @@ const ADMIN_WEB_CSS_VARS: Record<string, string> = {
   '--bg-sidebar-chip': `color-mix(in srgb, ${light.bg.elevated} 11%, ${light.text.primary})`,
   '--border-sidebar': `color-mix(in srgb, ${light.bg.elevated} 12%, ${light.text.primary})`,
   '--bg-card': light.bg.elevated,
-  '--bg-card-hover': light.bg.primary,
   '--bg-input': light.bg.elevated,
   '--bg-subtle': light.bg.secondary,
-  '--bg-surface-muted': light.bg.tertiary,
 
   '--text-primary': light.text.primary,
   '--text-secondary': light.text.secondary,
@@ -29,7 +27,6 @@ const ADMIN_WEB_CSS_VARS: Record<string, string> = {
   '--border-dark': `color-mix(in srgb, ${light.bg.elevated} 16%, ${light.text.primary})`,
 
   '--accent-gold': light.brand.gold,
-  '--accent-gold-hover': `color-mix(in srgb, ${light.brand.gold} 88%, ${light.text.primary})`,
   '--accent-gold-light': LIGHT_DERIVED_COLORS.accentSoft,
   '--accent-gold-border': LIGHT_DERIVED_COLORS.accentBorder,
   '--accent-gold-text': light.status.info.text,

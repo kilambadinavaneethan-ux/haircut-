@@ -154,13 +154,23 @@ export function ProfileScreen({
   };
 
   return (
-    <Screen scroll scrollRef={scrollRef} bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 32}>
+    <Screen
+      scroll
+      scrollRef={scrollRef}
+      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 32}
+      edges={['left', 'right']}
+    >
       <Card style={[styles.identityCard, styles.sectionGap]}>
         <Avatar name={displayName} size="lg" variant="ink" />
         <AppText variant="heading" weight="800">
           {displayName}
         </AppText>
-        <StatusPill label="Shop owner" tone="accent" icon="shield-checkmark-outline" />
+        <StatusPill
+          label="Shop owner"
+          tone="accent"
+          icon="shield-checkmark-outline"
+          style={styles.roleBadge}
+        />
         <AppText variant="caption" color="secondary" selectable>
           {ownerEmail}
         </AppText>
@@ -297,6 +307,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     paddingVertical: 20
+  },
+  roleBadge: {
+    alignSelf: 'center'
   },
   referralRow: {
     flexDirection: 'row',

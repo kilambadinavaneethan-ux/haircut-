@@ -15,18 +15,15 @@ export interface UpdateProfileParams {
   phone?: string | null;
 }
 
+export interface UpdatePrivacyParams {
+  hideNameFromShop?: boolean;
+  hidePhoneFromShop?: boolean;
+}
+
 type ProfileUpdate = Database['public']['Tables']['profiles']['Update'];
 
-export async function updateUserProfile(
-  userId: string,
-  params: UpdateProfileParams
-): Promise<Profile> {
+async function updateProfileRow(userId: string, payload: ProfileUpdate): Promise<Profile> {
   const supabase = getSupabaseClient();
-  const payload: ProfileUpdate = {
-    full_name: params.fullName.trim(),
-    phone: params.phone?.trim() || null
-  };
-
   const client = supabase as unknown as {
     from: (table: 'profiles') => {
       update: (values: ProfileUpdate) => {
@@ -53,4 +50,28 @@ export async function updateUserProfile(
     throw error ?? new Error('Could not save profile');
   }
   return data;
+}
+
+export async function updateUserProfile(
+  userId: string,
+  params: UpdateProfileParams
+): Promise<Profile> {
+  return updateProfileRow(userId, {
+    full_name: params.fullName.trim(),
+    phone: params.phone?.trim() || null
+  });
+}
+
+export async function updateUserPrivacySettings(
+  userId: string,
+  params: UpdatePrivacyParams
+): Promise<Profile> {
+  const payload: ProfileUpdate = {};
+  if (typeof params.hideNameFromShop === 'boolean') {
+    payload.hide_name_from_shop = params.hideNameFromShop;
+  }
+  if (typeof params.hidePhoneFromShop === 'boolean') {
+    payload.hide_phone_from_shop = params.hidePhoneFromShop;
+  }
+  return updateProfileRow(userId, payload);
 }

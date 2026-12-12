@@ -2,8 +2,7 @@ import React, { useEffect } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppText, FloatingTabBar, LoadingState, useTheme } from '@quickcut/ui';
-import { AddWalkinModal } from '../components/AddWalkinModal';
+import { AppText, FloatingTabBar, LoadingState, useTheme, WalkinCustomerModal } from '@quickcut/ui';
 import { JoinShopCodeModal } from '../components/JoinShopCodeModal';
 import { StaffQRScannerModal } from '../components/StaffQRScannerModal';
 import { STAFF_TABS } from '../constants/staff';
@@ -157,10 +156,15 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           staffReferralCode={station.staffReferralCode}
           referralCount={station.referralCount}
           staffNumbers={station.staffNumbers}
+          autoRefreshQueue={station.settings.autoRefreshQueue}
           stationError={station.stationError}
           onRetryLoadShop={station.retryLoadShop}
           onUpdateProfile={station.handleUpdateProfile}
+          onToggleAutoRefresh={enabled =>
+            station.handleUpdateSettings({ autoRefreshQueue: enabled })
+          }
           onOpenSwitchShop={() => station.setJoinShopModalVisible(true)}
+          onLeaveShop={station.handleLeaveShop}
           onSignOut={station.handleSignOut}
         />
       )}
@@ -186,8 +190,9 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         onVerifyCode={station.handleVerifyQRScan}
       />
 
-      <AddWalkinModal
+      <WalkinCustomerModal
         visible={station.walkinModalVisible}
+        shopId={station.assignedShop.id}
         services={station.services}
         onClose={() => station.setWalkinModalVisible(false)}
         onAddWalkin={station.handleAddWalkin}

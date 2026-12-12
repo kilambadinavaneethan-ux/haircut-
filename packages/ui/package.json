@@ -12,6 +12,7 @@
   },
   "peerDependencies": {
     "@expo/vector-icons": "*",
+    "expo-file-system": "*",
     "expo-status-bar": "*",
     "react": "*",
     "react-native": "*",

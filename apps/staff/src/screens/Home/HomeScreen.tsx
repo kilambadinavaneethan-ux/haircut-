@@ -64,6 +64,7 @@ export function HomeScreen({
       refreshing={refreshing}
       onRefresh={onRefresh}
       bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 32}
+      edges={['left', 'right']}
     >
       {onBack ? (
         <View style={styles.backRow}>

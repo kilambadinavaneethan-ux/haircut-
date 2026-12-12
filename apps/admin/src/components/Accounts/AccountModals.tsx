@@ -404,3 +404,63 @@ export function ProvisionAccountModal({
     </div>
   );
 }
+
+interface DeleteAccountModalProps {
+  target: Profile;
+  loading: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}
+
+export function DeleteAccountModal({
+  target,
+  loading,
+  onClose,
+  onConfirm
+}: DeleteAccountModalProps) {
+  return (
+    <div className="modal-overlay">
+      <div className="modal-content" style={{ maxWidth: 460 }}>
+        <h3 style={{ fontSize: 18, marginBottom: 8 }}>Delete User Account</h3>
+        <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', marginBottom: 20 }}>
+          Permanently delete <strong>{target.full_name || 'Unnamed Account'}</strong> (
+          {target.role.toUpperCase()})? Their authentication account, active sessions, and profile
+          will be permanently removed.
+        </p>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={onClose}
+            style={{
+              padding: '9px 16px',
+              borderRadius: 8,
+              background: 'var(--bg-subtle)',
+              fontSize: 13,
+              fontWeight: 600,
+              color: 'var(--text-secondary)'
+            }}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={onConfirm}
+            style={{
+              padding: '9px 18px',
+              borderRadius: 8,
+              background: 'var(--accent-rose)',
+              color: 'var(--text-inverse)',
+              fontSize: 13,
+              fontWeight: 700
+            }}
+          >
+            {loading ? 'Deleting...' : 'Delete Account'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

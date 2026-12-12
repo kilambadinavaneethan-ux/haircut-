@@ -8,10 +8,8 @@
   --bg-sidebar-chip: color-mix(in srgb, #ffffff 11%, #1c1713);
   --border-sidebar: color-mix(in srgb, #ffffff 12%, #1c1713);
   --bg-card: #ffffff;
-  --bg-card-hover: #faf7f2;
   --bg-input: #ffffff;
   --bg-subtle: #f3ece2;
-  --bg-surface-muted: #eae0d3;
 
   --text-primary: #1c1713;
   --text-secondary: #55483d;
@@ -26,7 +24,6 @@
   --border-dark: color-mix(in srgb, #ffffff 16%, #1c1713);
 
   --accent-gold: #c8a96e;
-  --accent-gold-hover: color-mix(in srgb, #c8a96e 88%, #1c1713);
   --accent-gold-light: rgba(200, 169, 110, 0.16);
   --accent-gold-border: rgba(200, 169, 110, 0.42);
   --accent-gold-text: #5b441d;
@@ -67,9 +64,6 @@
   --shadow-md:
     0 4px 6px -1px color-mix(in srgb, var(--text-primary) 8%, transparent),
     0 2px 4px -1px color-mix(in srgb, var(--text-primary) 4%, transparent);
-  --shadow-lg:
-    0 10px 15px -3px color-mix(in srgb, var(--text-primary) 9%, transparent),
-    0 4px 6px -2px color-mix(in srgb, var(--text-primary) 4%, transparent);
   --shadow-modal:
     0 20px 25px -5px color-mix(in srgb, var(--text-primary) 14%, transparent),
     0 10px 10px -5px color-mix(in srgb, var(--text-primary) 4%, transparent);
@@ -222,8 +216,7 @@ tbody tr:hover {
 .badge-approved,
 .badge-resolved,
 .badge-active,
-.badge-completed,
-.badge-paid {
+.badge-completed {
   background: var(--accent-green-bg);
   color: var(--accent-green);
   border: 1px solid var(--accent-green-border);
@@ -239,8 +232,6 @@ tbody tr:hover {
 }
 
 .badge-suspended,
-.badge-rejected,
-.badge-critical,
 .badge-high,
 .badge-urgent,
 .badge-danger {
@@ -303,12 +294,6 @@ tbody tr:hover {
   background: var(--accent-rose-bg);
   border: 1px solid var(--accent-rose-border);
   color: var(--accent-rose-text);
-}
-
-.inline-alert-info {
-  background: var(--accent-blue-bg);
-  border: 1px solid var(--accent-blue-border);
-  color: var(--accent-blue-text);
 }
 
 .inline-alert-gold {

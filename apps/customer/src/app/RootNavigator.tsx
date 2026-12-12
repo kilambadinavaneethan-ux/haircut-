@@ -13,7 +13,14 @@ import { HistoryScreen } from '../screens/History/HistoryScreen';
 import { LiveQueueScreen } from '../screens/LiveQueue/LiveQueueScreen';
 import { ProfileScreen } from '../screens/Profile/ProfileScreen';
 import { ShopDetailModal } from '../screens/ShopDetail/ShopDetailModal';
-import type { ShopWithQueueInfo } from '../utils/geo';
+import { isMapViewSupported, type ShopWithQueueInfo } from '../utils/geo';
+import {
+  type CustomerSettings,
+  DEFAULT_CUSTOMER_SETTINGS,
+  loadCustomerSettings,
+  resetCustomerSettings,
+  saveCustomerSettings
+} from '../services/customerSettingsService';
 
 interface RootNavigatorProps {
   onBack?: () => void;
@@ -25,6 +32,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   const [currentTab, setCurrentTab] = useState<CustomerTabKey>('shops');
   const [detailShop, setDetailShop] = useState<ShopWithQueueInfo | null>(null);
   const [detailModalVisible, setDetailModalVisible] = useState(false);
+  const [settings, setSettings] = useState<CustomerSettings>(DEFAULT_CUSTOMER_SETTINGS);
   const tabTransitionAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -49,9 +57,37 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     signOut
   } = useAuthSession();
 
-  const { activeQueueEntry, loadingTicket, loadActiveTicket } = useActiveTicket(sessionUser?.id);
+  const { activeQueueEntry, loadingTicket, loadActiveTicket } = useActiveTicket(
+    sessionUser?.id,
+    settings.autoRefreshLiveQueue
+  );
 
-  const discovery = useShopsDiscovery(!!sessionUser, currentTab === 'shops');
+  const discovery = useShopsDiscovery(sessionUser?.id, currentTab === 'shops', {
+    nearbyRadiusKm: settings.nearbyRadiusKm,
+    autoRefreshQueue: settings.autoRefreshLiveQueue,
+    isDetailModalVisible: detailModalVisible
+  });
+  const setDiscoveryViewMode = discovery.setShopViewMode;
+
+  useEffect(() => {
+    let active = true;
+    loadCustomerSettings().then(loaded => {
+      if (!active) return;
+      setSettings(loaded);
+      if (loaded.defaultDiscoverView === 'list' || isMapViewSupported()) {
+        setDiscoveryViewMode(loaded.defaultDiscoverView);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [setDiscoveryViewMode]);
+
+  useEffect(() => {
+    setCurrentTab('shops');
+    setDetailShop(null);
+    setDetailModalVisible(false);
+  }, [sessionUser?.id]);
 
   // Android back: close modal first -> return to Shops home -> exit
   useEffect(() => {
@@ -119,9 +155,35 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   };
 
   const handleQueueJoined = async () => {
-    await loadActiveTicket();
+    await Promise.all([loadActiveTicket(), discovery.loadShops()]);
     setCurrentTab('live_queue');
   };
+
+  const handleUpdateSettings = (patch: Partial<CustomerSettings>) => {
+    setSettings(prev => {
+      const next = { ...prev, ...patch };
+      void saveCustomerSettings(next);
+      return next;
+    });
+    if (patch.defaultDiscoverView) {
+      if (patch.defaultDiscoverView === 'list' || isMapViewSupported()) {
+        discovery.setShopViewMode(patch.defaultDiscoverView);
+      }
+    }
+  };
+
+  const handleResetSettings = () => {
+    void resetCustomerSettings().then(defaults => {
+      setSettings(defaults);
+      if (isMapViewSupported()) {
+        discovery.setShopViewMode(defaults.defaultDiscoverView);
+      }
+    });
+  };
+
+  const activeDetailShop = detailShop
+    ? (discovery.shops.find(s => s.id === detailShop.id) ?? detailShop)
+    : null;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
@@ -130,6 +192,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       {currentTab === 'shops' ? (
         <DiscoverScreen
           onBack={onBack}
+          customerName={profile?.full_name || sessionUser.email}
           shops={discovery.shops}
           filteredShops={discovery.filteredShops}
           loadingShops={discovery.loadingShops}
@@ -147,6 +210,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           locatingLocation={discovery.locatingLocation}
           isCenteredOnUser={discovery.isCenteredOnUser}
           distancesMap={discovery.distancesMap}
+          distanceUnit={settings.distanceUnit}
           locationBannerText={discovery.locationBannerText}
           activeQueueEntry={activeQueueEntry}
           mapRef={discovery.mapRef}
@@ -156,6 +220,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onRefresh={handleRefreshShopsAndTicket}
           onOpenShopDetail={handleOpenShopDetail}
           onNavigateToLiveQueue={() => setCurrentTab('live_queue')}
+          onNavigateToProfile={() => setCurrentTab('profile')}
         />
       ) : (
         <SafeAreaView
@@ -202,6 +267,13 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
               <LiveQueueScreen
                 activeEntry={activeQueueEntry}
                 loadingTicket={loadingTicket}
+                autoRefreshEnabled={settings.autoRefreshLiveQueue}
+                alertOptions={{
+                  enabled: settings.queueTurnAlerts,
+                  sound: settings.chairReadySound,
+                  haptics: settings.hapticsEnabled,
+                  silentHours: settings.silentHoursEnabled
+                }}
                 onRefresh={loadActiveTicket}
                 onNavigateToShops={() => setCurrentTab('shops')}
               />
@@ -219,8 +291,13 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
                 profile={profile}
                 email={sessionUser.email}
                 profileError={profileError}
+                settings={settings}
                 onRetryProfile={refreshProfile}
                 onProfileUpdated={setProfile}
+                onUpdateSettings={handleUpdateSettings}
+                onResetSettings={handleResetSettings}
+                onSyncData={handleRefreshShopsAndTicket}
+                onNavigateToHistory={() => setCurrentTab('history')}
                 onBack={() => setCurrentTab('shops')}
                 onSignOut={signOut}
               />
@@ -229,23 +306,25 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         </SafeAreaView>
       )}
 
-      <View
-        pointerEvents="box-none"
-        style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 10) }]}
-      >
-        <FloatingTabBar
-          tabs={tabsWithStatus}
-          activeTab={currentTab}
-          onSelectTab={setCurrentTab}
-          embedded
-        />
-      </View>
+      {currentTab !== 'profile' ? (
+        <View
+          pointerEvents="box-none"
+          style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 10) }]}
+        >
+          <FloatingTabBar
+            tabs={tabsWithStatus}
+            activeTab={currentTab}
+            onSelectTab={setCurrentTab}
+            embedded
+          />
+        </View>
+      ) : null}
 
       <ShopDetailModal
         visible={detailModalVisible}
-        shop={detailShop}
-        queueLength={detailShop?.queueLength || 0}
-        estimatedWaitMinutes={detailShop?.estimatedWaitMinutes || 0}
+        shop={activeDetailShop}
+        queueLength={activeDetailShop?.queueLength || 0}
+        estimatedWaitMinutes={activeDetailShop?.estimatedWaitMinutes || 0}
         customerId={sessionUser.id}
         hasActiveTicket={!!activeQueueEntry}
         activeTicketNumber={activeQueueEntry?.queue_number}

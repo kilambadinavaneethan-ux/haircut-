@@ -1,13 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Button, Chip, ErrorBanner, Input, ModalSheet } from '@quickcut/ui';
-import type { IssuedStaffCredentials } from '../hooks/useOwnerApp';
 import type { ProvisionableStaffRole } from '../services/ownerOperationsService';
 import { generateTemporaryPassword } from '../utils/stats';
 
 declare const __DEV__: boolean | undefined;
-
-export type { IssuedStaffCredentials, ProvisionableStaffRole };
 
 export interface StaffAccountModalProps {
   visible: boolean;

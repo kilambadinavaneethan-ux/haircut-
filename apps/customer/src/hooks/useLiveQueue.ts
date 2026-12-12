@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { QueueEntryWithDetails } from '@quickcut/shared';
 import { LIVE_QUEUE_POLL_INTERVAL_MS } from '../constants/customer';
-import { notifyTwoAhead } from '../services/notifications';
+import { notifyTwoAhead, type NotifyTurnOptions } from '../services/notifications';
 import {
   cancelQueueEntry,
   fetchEstimatedWait,
@@ -10,14 +11,22 @@ import {
 
 export function useLiveQueue(
   activeEntry: QueueEntryWithDetails | null,
-  onRefreshActiveEntry: () => Promise<void>
+  onRefreshActiveEntry: (options?: { silent?: boolean }) => Promise<void>,
+  autoRefreshEnabled = true,
+  alertOptions?: NotifyTurnOptions
 ) {
   const [peopleAhead, setPeopleAhead] = useState<number>(0);
   const [estimatedMinutes, setEstimatedMinutes] = useState<number>(0);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const notifiedTwoAheadRef = useRef(false);
+  const syncInFlightRef = useRef(false);
+  const activeEntryRef = useRef<QueueEntryWithDetails | null>(activeEntry);
+  activeEntryRef.current = activeEntry;
+  const alertOptionsRef = useRef<NotifyTurnOptions | undefined>(alertOptions);
+  alertOptionsRef.current = alertOptions;
 
   const activeEntryId = activeEntry?.id;
   const activeShopId = activeEntry?.shop_id;
@@ -27,29 +36,51 @@ export function useLiveQueue(
 
   useEffect(() => {
     notifiedTwoAheadRef.current = false;
+    setPeopleAhead(0);
+    setEstimatedMinutes(0);
+    setLastUpdatedAt(null);
+    setErrorMessage(null);
   }, [activeEntryId]);
 
-  const computeStatus = useCallback(async () => {
-    if (!activeEntry || activeStatus !== 'waiting') {
-      return;
-    }
-
-    setErrorMessage(null);
-    try {
-      const wait = await fetchEstimatedWait(activeEntry);
-      setPeopleAhead(wait.peopleAhead);
-      setEstimatedMinutes(wait.estimatedMinutes);
-
-      if (wait.peopleAhead === 2 && !notifiedTwoAheadRef.current && queueNumber !== undefined) {
-        notifiedTwoAheadRef.current = true;
-        await notifyTwoAhead(shopName || 'the Barbershop', queueNumber);
+  const computeStatus = useCallback(
+    async (options?: { silent?: boolean }) => {
+      const currentEntry = activeEntryRef.current;
+      if (!currentEntry || activeStatus !== 'waiting') {
+        setPeopleAhead(0);
+        setEstimatedMinutes(0);
+        return;
       }
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Could not refresh queue status';
-      console.warn('Error calculating live queue status:', err);
-      setErrorMessage(message);
-    }
-  }, [activeEntry, activeStatus, queueNumber, shopName]);
+
+      if (options?.silent && syncInFlightRef.current) return;
+      syncInFlightRef.current = true;
+
+      if (!options?.silent) {
+        setErrorMessage(null);
+      }
+
+      try {
+        const wait = await fetchEstimatedWait(currentEntry);
+        setPeopleAhead(wait.peopleAhead);
+        setEstimatedMinutes(wait.estimatedMinutes);
+        setLastUpdatedAt(Date.now());
+        setErrorMessage(null);
+
+        if (wait.peopleAhead === 2 && !notifiedTwoAheadRef.current && queueNumber !== undefined) {
+          notifiedTwoAheadRef.current = true;
+          await notifyTwoAhead(shopName || 'the Barbershop', queueNumber, alertOptionsRef.current);
+        }
+      } catch (err) {
+        if (!options?.silent) {
+          const message = err instanceof Error ? err.message : 'Could not refresh queue status';
+          console.warn('Error calculating live queue status:', err);
+          setErrorMessage(message);
+        }
+      } finally {
+        syncInFlightRef.current = false;
+      }
+    },
+    [activeStatus, queueNumber, shopName]
+  );
 
   useEffect(() => {
     if (!activeEntryId || !activeShopId) return;
@@ -57,25 +88,39 @@ export function useLiveQueue(
     computeStatus();
 
     const unsubscribe = subscribeToShopQueue(activeShopId, async () => {
-      await computeStatus();
-      await onRefreshActiveEntry();
+      await Promise.all([computeStatus({ silent: true }), onRefreshActiveEntry({ silent: true })]);
+    });
+
+    if (!autoRefreshEnabled) {
+      return unsubscribe;
+    }
+
+    let appActive = AppState.currentState === 'active';
+    const appStateSub = AppState.addEventListener('change', nextState => {
+      const becameActive = nextState === 'active' && !appActive;
+      appActive = nextState === 'active';
+      if (becameActive) {
+        void Promise.all([computeStatus({ silent: true }), onRefreshActiveEntry({ silent: true })]);
+      }
     });
 
     const pollInterval = setInterval(() => {
-      computeStatus();
+      if (!appActive) return;
+      void Promise.all([computeStatus({ silent: true }), onRefreshActiveEntry({ silent: true })]);
     }, LIVE_QUEUE_POLL_INTERVAL_MS);
 
     return () => {
       unsubscribe();
+      appStateSub.remove();
       clearInterval(pollInterval);
     };
-  }, [activeEntryId, activeShopId, computeStatus, onRefreshActiveEntry]);
+  }, [activeEntryId, activeShopId, autoRefreshEnabled, computeStatus, onRefreshActiveEntry]);
 
   const handlePullRefresh = useCallback(async () => {
     setRefreshing(true);
     setErrorMessage(null);
     try {
-      await Promise.all([computeStatus(), onRefreshActiveEntry()]);
+      await Promise.all([computeStatus(), onRefreshActiveEntry({ silent: true })]);
     } finally {
       setRefreshing(false);
     }
@@ -100,6 +145,7 @@ export function useLiveQueue(
   return {
     peopleAhead,
     estimatedMinutes,
+    lastUpdatedAt,
     refreshing,
     cancelling,
     errorMessage,

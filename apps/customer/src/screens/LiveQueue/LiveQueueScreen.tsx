@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { generateQueueQRPayload, QueueEntryWithDetails } from '@quickcut/shared';
@@ -17,18 +17,23 @@ import {
 } from '@quickcut/ui';
 import { QRCodeDisplay } from '../../components/QRCodeDisplay';
 import { useLiveQueue } from '../../hooks/useLiveQueue';
+import type { NotifyTurnOptions } from '../../services/notifications';
 import { LiveTicketHero } from './LiveTicketHero';
 
 interface LiveQueueScreenProps {
   activeEntry: QueueEntryWithDetails | null;
   loadingTicket?: boolean;
-  onRefresh: () => Promise<void>;
+  autoRefreshEnabled?: boolean;
+  alertOptions?: NotifyTurnOptions;
+  onRefresh: (options?: { silent?: boolean }) => Promise<void>;
   onNavigateToShops: () => void;
 }
 
 export function LiveQueueScreen({
   activeEntry,
   loadingTicket = false,
+  autoRefreshEnabled = true,
+  alertOptions,
   onRefresh,
   onNavigateToShops
 }: LiveQueueScreenProps) {
@@ -36,13 +41,14 @@ export function LiveQueueScreen({
   const {
     peopleAhead,
     estimatedMinutes,
+    lastUpdatedAt,
     refreshing,
     cancelling,
     errorMessage,
     handlePullRefresh,
     leaveQueue,
     retrySync
-  } = useLiveQueue(activeEntry, onRefresh);
+  } = useLiveQueue(activeEntry, onRefresh, autoRefreshEnabled, alertOptions);
 
   const handleLeavePress = () => {
     showConfirmDialog({
@@ -62,9 +68,21 @@ export function LiveQueueScreen({
     });
   };
 
+  const activeEntryId = activeEntry?.id;
+  const activeShopId = activeEntry?.shop_id;
+  const activeQrToken = activeEntry?.qr_code_token;
+  const activeCreatedAt = activeEntry?.created_at;
+
+  const qrPayload = useMemo(() => {
+    if (!activeEntryId || !activeShopId || !activeQrToken) return '';
+    const parsedCreatedAt = activeCreatedAt ? Date.parse(activeCreatedAt) : Number.NaN;
+    const stableTimestamp = Number.isFinite(parsedCreatedAt) ? parsedCreatedAt : 0;
+    return generateQueueQRPayload(activeEntryId, activeShopId, activeQrToken, stableTimestamp);
+  }, [activeEntryId, activeShopId, activeQrToken, activeCreatedAt]);
+
   if (loadingTicket && !activeEntry) {
     return (
-      <Screen>
+      <Screen edges={['left', 'right']}>
         <LoadingState message="Loading your queue ticket..." />
       </Screen>
     );
@@ -72,7 +90,7 @@ export function LiveQueueScreen({
 
   if (!activeEntry) {
     return (
-      <Screen bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 32}>
+      <Screen edges={['left', 'right']} bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 32}>
         <View style={styles.emptyWrap}>
           <EmptyState
             icon="ticket-outline"
@@ -87,11 +105,6 @@ export function LiveQueueScreen({
   }
 
   const isCheckedIn = !!activeEntry.checked_in_at;
-  const qrPayload = generateQueueQRPayload(
-    activeEntry.id,
-    activeEntry.shop_id,
-    activeEntry.qr_code_token
-  );
 
   const statusTone =
     activeEntry.status === 'in_service' ? 'accent' : isCheckedIn ? 'success' : 'warning';
@@ -115,7 +128,9 @@ export function LiveQueueScreen({
       scroll
       refreshing={refreshing}
       onRefresh={handlePullRefresh}
+      paddingTop={12}
       bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 32}
+      edges={['left', 'right']}
     >
       <View style={styles.topRow}>
         <Button
@@ -126,6 +141,24 @@ export function LiveQueueScreen({
           onPress={onNavigateToShops}
         />
         <StatusPill label={statusLabel} tone={statusTone} icon={statusIcon} />
+      </View>
+
+      <View style={styles.autoSyncRow}>
+        <StatusPill
+          label={autoRefreshEnabled ? 'Live • Auto-refresh 5s ON' : 'Auto-refresh OFF'}
+          tone={autoRefreshEnabled ? 'success' : 'neutral'}
+          icon={autoRefreshEnabled ? 'sync-outline' : 'pause-circle-outline'}
+        />
+        {lastUpdatedAt ? (
+          <AppText variant="micro" color="muted">
+            Updated{' '}
+            {new Date(lastUpdatedAt).toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit'
+            })}
+          </AppText>
+        ) : null}
       </View>
 
       {errorMessage ? (
@@ -202,7 +235,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     flexWrap: 'wrap',
     gap: 8,
-    marginBottom: 14
+    marginBottom: 8
+  },
+  autoSyncRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 12
   },
   sectionSpacing: {
     marginBottom: 16

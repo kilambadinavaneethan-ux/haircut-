@@ -1,4 +1,10 @@
-import { getSupabaseClient, parseQueueQRPayload, QueueEntryWithDetails } from '@quickcut/shared';
+import {
+  addShopWalkinCustomer,
+  fetchShopQueueEntries,
+  getSupabaseClient,
+  parseQueueQRPayload,
+  QueueEntryWithDetails
+} from '@quickcut/shared';
 
 interface RpcClient {
   rpc: (
@@ -44,22 +50,10 @@ export async function logStaffAuditEvent(
 }
 
 export async function fetchTodayQueue(shopId: string): Promise<QueueEntryWithDetails[]> {
-  const supabase = getSupabaseClient();
-  const { data, error } = await supabase
-    .from('queue_entries')
-    .select(
-      `
-      *,
-      service:services(*),
-      barber:barbers(*)
-    `
-    )
-    .eq('shop_id', shopId)
-    .in('status', ['waiting', 'in_service'])
-    .order('queue_number', { ascending: true });
-
-  if (error) throw error;
-  return (data as unknown as QueueEntryWithDetails[]) || [];
+  return fetchShopQueueEntries({
+    shopId,
+    statuses: ['waiting', 'in_service']
+  });
 }
 
 export function subscribeToStaffShopQueue(shopId: string, onChange: () => void): () => void {
@@ -176,40 +170,20 @@ export async function addWalkinCustomer(
   userId: string,
   shopId: string,
   guestName: string,
-  serviceId: string
+  serviceId: string,
+  customerId?: string | null
 ): Promise<void> {
-  const supabase = getSupabaseClient();
-  const { data, error } = await (
-    supabase.from('queue_entries') as unknown as {
-      insert: (row: Record<string, unknown>) => {
-        select: (cols: string) => {
-          single: () => Promise<{
-            data: { id: string; queue_number: number } | null;
-            error: { message?: string } | null;
-          }>;
-        };
-      };
-    }
-  )
-    .insert({
-      shop_id: shopId,
-      guest_name: `${guestName} (Walk-in)`,
-      service_id: serviceId,
-      is_walkin: true,
-      is_billable: false,
-      checked_in_at: new Date().toISOString(),
-      status: 'waiting'
-    })
-    .select('id, queue_number')
-    .single();
-
-  if (error || !data) {
-    throw new Error(error?.message || 'Could not add walk-in');
-  }
+  const data = await addShopWalkinCustomer({
+    shopId,
+    serviceId,
+    guestName,
+    customerId: customerId || null
+  });
 
   await logStaffAuditEvent(userId, 'WALKIN_CUSTOMER_ADDED', data.id, {
     queue_number: data.queue_number,
-    guest_name: guestName,
+    guest_name: data.guest_name,
+    customer_id: data.customer_id,
     is_walkin: true,
     is_billable: false
   });

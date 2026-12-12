@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Button, ErrorBanner, Input, ModalSheet } from '@quickcut/ui';
+import { validateAndFormatTimeHHMMSS } from '../utils/stats';
 import { LatLngPoint, LocationPicker } from './LocationPicker';
+import { ShopHoursPicker } from './ShopHoursPicker';
 
 export interface AddShopModalProps {
   visible: boolean;
@@ -10,6 +12,8 @@ export interface AddShopModalProps {
     name: string;
     address: string;
     phone: string | null;
+    opening_time: string;
+    closing_time: string;
     latitude: number | null;
     longitude: number | null;
   }) => Promise<{ ok: boolean; error?: string }>;
@@ -19,6 +23,8 @@ export function AddShopModal({ visible, onClose, onSubmit }: AddShopModalProps) 
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [phone, setPhone] = useState('');
+  const [openingTime, setOpeningTime] = useState('09:00:00');
+  const [closingTime, setClosingTime] = useState('21:00:00');
   const [location, setLocation] = useState<LatLngPoint | null>(null);
   const [showLocationPicker, setShowLocationPicker] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -29,6 +35,8 @@ export function AddShopModal({ visible, onClose, onSubmit }: AddShopModalProps) 
       setName('');
       setAddress('');
       setPhone('');
+      setOpeningTime('09:00:00');
+      setClosingTime('21:00:00');
       setLocation(null);
       setShowLocationPicker(true);
       setErrorMsg(null);
@@ -42,12 +50,26 @@ export function AddShopModal({ visible, onClose, onSubmit }: AddShopModalProps) 
       return;
     }
 
+    const formattedOpen = validateAndFormatTimeHHMMSS(openingTime);
+    if (!formattedOpen) {
+      setErrorMsg('Opening time must be valid (e.g. 09:00 or 9:00 AM).');
+      return;
+    }
+
+    const formattedClose = validateAndFormatTimeHHMMSS(closingTime);
+    if (!formattedClose) {
+      setErrorMsg('Closing time must be valid (e.g. 21:00 or 9:00 PM).');
+      return;
+    }
+
     setSaving(true);
     setErrorMsg(null);
     const res = await onSubmit({
       name: name.trim(),
       address: address.trim(),
       phone: phone.trim() || null,
+      opening_time: formattedOpen,
+      closing_time: formattedClose,
       latitude: location?.latitude ?? null,
       longitude: location?.longitude ?? null
     });
@@ -112,6 +134,14 @@ export function AddShopModal({ visible, onClose, onSubmit }: AddShopModalProps) 
           keyboardType="phone-pad"
           editable={!saving}
           leftIcon="call-outline"
+        />
+
+        <ShopHoursPicker
+          openingTime={openingTime}
+          closingTime={closingTime}
+          onChangeOpeningTime={setOpeningTime}
+          onChangeClosingTime={setClosingTime}
+          disabled={saving}
         />
 
         <View style={styles.locHeader}>

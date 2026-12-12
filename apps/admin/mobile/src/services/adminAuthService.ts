@@ -10,7 +10,7 @@ interface RpcIsAdminClient {
  */
 export async function checkServerIsAdmin(
   userId: string
-): Promise<{ authorized: boolean; name: string; role: UserRole }> {
+): Promise<{ authorized: boolean; confirmedNonAdmin: boolean; name: string; role: UserRole }> {
   const supabase = getSupabaseClient();
   const rpcClient = supabase as unknown as RpcIsAdminClient;
 
@@ -22,22 +22,31 @@ export async function checkServerIsAdmin(
   const profile = profileRes.data as unknown as Profile | null;
   const role = (profile?.role || 'customer') as UserRole;
   const authorized = role === 'admin' || rpcRes.data === true;
+  const confirmedNonAdmin = !authorized && !profileRes.error && !rpcRes.error;
   const name = profile?.full_name?.trim() || 'Super Admin';
 
-  return { authorized, name, role };
+  return { authorized, confirmedNonAdmin, name, role };
 }
 
 export async function getVerifiedAdminSession(): Promise<AdminUser | null> {
   const supabase = getSupabaseClient();
   const {
-    data: { user }
-  } = await supabase.auth.getUser();
+    data: { session }
+  } = await supabase.auth.getSession();
+
+  let user = session?.user ?? null;
+  if (!user) {
+    const { data } = await supabase.auth.getUser();
+    user = data.user ?? null;
+  }
 
   if (!user) return null;
 
   const check = await checkServerIsAdmin(user.id);
   if (!check.authorized) {
-    await supabase.auth.signOut();
+    if (check.confirmedNonAdmin) {
+      await supabase.auth.signOut();
+    }
     return null;
   }
 

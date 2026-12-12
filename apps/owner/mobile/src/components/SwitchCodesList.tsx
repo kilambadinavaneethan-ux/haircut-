@@ -11,7 +11,7 @@ import {
   useTheme
 } from '@quickcut/ui';
 
-function formatDateTime(iso: string): string {
+export function formatSwitchCodeDateTime(iso: string): string {
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return iso;
   return parsed.toLocaleString(undefined, {
@@ -84,8 +84,8 @@ export function SwitchCodesList({ codes, loading, revokingId, onRevoke }: Switch
 
             <View style={styles.bottomRow}>
               <AppText variant="micro" color="muted" style={styles.timeText}>
-                Created {formatDateTime(item.created_at)} • Expires{' '}
-                {formatDateTime(item.expires_at)}
+                Created {formatSwitchCodeDateTime(item.created_at)} • Expires{' '}
+                {formatSwitchCodeDateTime(item.expires_at)}
               </AppText>
 
               {item.status === 'active' ? (

@@ -10,6 +10,9 @@ export interface Database {
           full_name: string;
           phone: string | null;
           avatar_url: string | null;
+          customer_code?: string | null;
+          hide_name_from_shop?: boolean;
+          hide_phone_from_shop?: boolean;
           referral_code?: string | null;
           referred_by_code?: string | null;
           referred_by_id?: string | null;
@@ -22,6 +25,9 @@ export interface Database {
           full_name: string;
           phone?: string | null;
           avatar_url?: string | null;
+          customer_code?: string | null;
+          hide_name_from_shop?: boolean;
+          hide_phone_from_shop?: boolean;
           referral_code?: string | null;
           referred_by_code?: string | null;
           referred_by_id?: string | null;
@@ -34,6 +40,9 @@ export interface Database {
           full_name?: string;
           phone?: string | null;
           avatar_url?: string | null;
+          customer_code?: string | null;
+          hide_name_from_shop?: boolean;
+          hide_phone_from_shop?: boolean;
           referral_code?: string | null;
           referred_by_code?: string | null;
           referred_by_id?: string | null;
@@ -609,6 +618,12 @@ export interface Database {
         };
         Returns: Json;
       };
+      admin_delete_user_account: {
+        Args: {
+          p_user_id: string;
+        };
+        Returns: Json;
+      };
       admin_adjust_fee_record: {
         Args: {
           p_fee_record_id: string;
@@ -654,6 +669,46 @@ export interface Database {
       apply_my_referral: {
         Args: {
           p_code: string;
+        };
+        Returns: Json;
+      };
+      lookup_customer_by_code: {
+        Args: {
+          p_shop_id: string;
+          p_query: string;
+        };
+        Returns: Json;
+      };
+      add_walkin_customer: {
+        Args: {
+          p_shop_id: string;
+          p_service_id: string;
+          p_guest_name?: string | null;
+          p_customer_id?: string | null;
+          p_barber_id?: string | null;
+        };
+        Returns: Json;
+      };
+      get_shop_queue_entries: {
+        Args: {
+          p_shop_id: string;
+          p_statuses?: string[] | null;
+          p_since?: string | null;
+          p_order_desc?: boolean;
+        };
+        Returns: Json;
+      };
+      owner_release_staff_from_shop: {
+        Args: {
+          p_shop_id: string;
+          p_barber_id?: string | null;
+          p_staff_id?: string | null;
+        };
+        Returns: Json;
+      };
+      staff_leave_shop: {
+        Args: {
+          p_shop_id?: string | null;
         };
         Returns: Json;
       };

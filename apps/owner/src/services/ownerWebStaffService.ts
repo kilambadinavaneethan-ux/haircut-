@@ -3,6 +3,7 @@ import {
   createStaffJoinCode,
   getSupabaseClient,
   listStaffJoinCodes,
+  ownerReleaseStaffFromShop,
   revokeStaffJoinCode,
   StaffJoinCodeItem
 } from '@quickcut/shared';
@@ -40,14 +41,12 @@ export async function setBarberDutyStatus(barberId: string, isActive: boolean): 
   if (error) throw error;
 }
 
-export async function deleteBarberStation(barberId: string): Promise<void> {
-  const { error } = await table('barbers').delete().eq('id', barberId);
-  if (error) throw error;
+export async function deleteBarberStation(shopId: string, barberId: string): Promise<void> {
+  await ownerReleaseStaffFromShop({ shopId, barberId });
 }
 
-export async function revokeShopStaffMember(staffId: string): Promise<void> {
-  const { error } = await table('shop_staff').delete().eq('id', staffId);
-  if (error) throw error;
+export async function revokeShopStaffMember(shopId: string, staffId: string): Promise<void> {
+  await ownerReleaseStaffFromShop({ shopId, staffId });
 }
 
 export async function provisionStaffAccount(params: {

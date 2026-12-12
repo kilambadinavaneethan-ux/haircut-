@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { QueueEntryWithDetails, RedeemShopJoinCodeResult } from '@quickcut/shared';
+import {
+  DEFAULT_STAFF_SETTINGS,
+  loadStaffSettings,
+  saveStaffSettings,
+  type StaffSettings
+} from '../services/staffSettingsService';
 import { useStaffAuthAndShop } from './useStaffAuthAndShop';
 import { useStaffQueue } from './useStaffQueue';
 
 export function useStaffStation() {
   const auth = useStaffAuthAndShop();
 
+  const [settings, setSettings] = useState<StaffSettings>(DEFAULT_STAFF_SETTINGS);
   const [scannerVisible, setScannerVisible] = useState(false);
   const [walkinModalVisible, setWalkinModalVisible] = useState(false);
   const [joinShopModalVisible, setJoinShopModalVisible] = useState(false);
@@ -19,10 +26,28 @@ export function useStaffStation() {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    void loadStaffSettings().then(loaded => {
+      if (active) setSettings(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!auth.sessionUser || !auth.assignedShop) {
       closeAllModals();
     }
   }, [auth.assignedShop, auth.sessionUser, closeAllModals]);
+
+  const handleUpdateSettings = useCallback((patch: Partial<StaffSettings>) => {
+    setSettings(prev => {
+      const next = { ...prev, ...patch };
+      void saveStaffSettings(next);
+      return next;
+    });
+  }, []);
 
   const onOpenScannerForEntry = useCallback((entry: QueueEntryWithDetails) => {
     setTargetEntryForQR(entry);
@@ -38,6 +63,7 @@ export function useStaffStation() {
     isQueuePaused: auth.isQueuePaused,
     setIsQueuePaused: auth.setIsQueuePaused,
     refreshStats: auth.refreshStats,
+    autoRefreshEnabled: settings.autoRefreshQueue,
     targetEntryForQR,
     setTargetEntryForQR,
     onOpenScannerForEntry
@@ -59,6 +85,8 @@ export function useStaffStation() {
   return {
     ...auth,
     ...queueState,
+    settings,
+    handleUpdateSettings,
     scannerVisible,
     setScannerVisible,
     walkinModalVisible,

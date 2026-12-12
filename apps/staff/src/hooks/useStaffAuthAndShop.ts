@@ -9,6 +9,7 @@ import {
   subscribeToStaffAuthChanges
 } from '../services/authService';
 import {
+  leaveStaffShop,
   loadShopStats,
   loadStaffShopContext,
   StaffNumbers,
@@ -171,6 +172,22 @@ export function useStaffAuthAndShop() {
     setActiveTab('home');
   }, [clearShopScopedState]);
 
+  const handleLeaveShop = useCallback(async () => {
+    if (!assignedShop) return;
+    const prevShopName = assignedShop.name;
+    try {
+      await leaveStaffShop(assignedShop.id);
+      clearShopScopedState();
+      setActiveTab('home');
+      Alert.alert(
+        'Left Shop',
+        `You have left ${prevShopName}. Your staff account stays active and you can join another shop anytime.`
+      );
+    } catch (err: unknown) {
+      Alert.alert('Could Not Leave Shop', err instanceof Error ? err.message : 'Please try again.');
+    }
+  }, [assignedShop, clearShopScopedState]);
+
   const handleLoginSuccess = useCallback(async () => {
     const user = await getStaffSessionUser();
     if (user) {
@@ -204,6 +221,7 @@ export function useStaffAuthAndShop() {
     refreshStats,
     handleUpdateProfile,
     handleShopSwitchSuccess,
+    handleLeaveShop,
     handleSignOut,
     handleLoginSuccess
   };

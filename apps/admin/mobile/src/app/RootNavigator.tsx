@@ -229,6 +229,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onLoadPage={data.loadAccountsPage}
           onProvisionAccount={data.provisionAccount}
           onChangeRole={data.changeUserRole}
+          onDeleteAccount={data.deleteAccount}
         />
       ) : null}
 

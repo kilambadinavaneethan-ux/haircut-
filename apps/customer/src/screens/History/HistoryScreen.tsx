@@ -26,7 +26,7 @@ export function HistoryScreen({ customerId, onBrowseShops }: HistoryScreenProps)
 
   if (loading) {
     return (
-      <Screen>
+      <Screen edges={['left', 'right']}>
         <LoadingState message="Loading your visit history..." />
       </Screen>
     );
@@ -37,7 +37,9 @@ export function HistoryScreen({ customerId, onBrowseShops }: HistoryScreenProps)
       scroll
       refreshing={refreshing}
       onRefresh={onRefresh}
+      paddingTop={12}
       bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 32}
+      edges={['left', 'right']}
     >
       <View style={styles.headerArea}>
         {onBrowseShops ? (

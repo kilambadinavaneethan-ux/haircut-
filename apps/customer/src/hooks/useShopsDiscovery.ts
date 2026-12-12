@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Linking } from 'react-native';
+import { Alert, AppState, Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
+import { mergeShopQueueSummaries, resolveDeviceCoordinates } from '@quickcut/shared';
+import { openDeviceLocationSettings } from '@quickcut/ui';
 import type { ShopsMapHandle } from '../components/ShopsMap';
-import { NEARBY_RADIUS_KM, ShopFilterKey, ShopViewMode } from '../constants/customer';
-import { fetchApprovedShopsWithQueue } from '../services/shopsService';
+import {
+  LIVE_QUEUE_POLL_INTERVAL_MS,
+  NEARBY_RADIUS_KM,
+  ShopFilterKey,
+  ShopViewMode
+} from '../constants/customer';
+import { fetchApprovedShopsWithQueue, fetchShopsQueueSummary } from '../services/shopsService';
 import {
   Coordinates,
   hasValidCoordinates,
@@ -15,7 +22,19 @@ import {
 
 export type LocationStatus = 'idle' | 'granted' | 'denied' | 'unavailable';
 
-export function useShopsDiscovery(isSignedIn: boolean, isShopsTabActive: boolean) {
+export function useShopsDiscovery(
+  userId: string | undefined,
+  isShopsTabActive: boolean,
+  options?: {
+    nearbyRadiusKm?: number;
+    autoRefreshQueue?: boolean;
+    isDetailModalVisible?: boolean;
+  }
+) {
+  const nearbyRadiusKm = options?.nearbyRadiusKm ?? NEARBY_RADIUS_KM;
+  const autoRefreshQueue = options?.autoRefreshQueue ?? true;
+  const isDetailModalVisible = options?.isDetailModalVisible ?? false;
+  const isSignedIn = !!userId;
   const [shops, setShops] = useState<ShopWithQueueInfo[]>([]);
   const [loadingShops, setLoadingShops] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -36,11 +55,14 @@ export function useShopsDiscovery(isSignedIn: boolean, isShopsTabActive: boolean
   const mapRef = useRef<ShopsMapHandle | null>(null);
   const mapReadyRef = useRef(false);
   const locatingRef = useRef(false);
+  const pendingLocationResumeRef = useRef(false);
+  const queueSyncInFlightRef = useRef(false);
   const userLocationRef = useRef<Coordinates | null>(null);
   userLocationRef.current = userLocation;
   const hasRequestedLocationRef = useRef(false);
   const hasAppliedInitialCameraRef = useRef(false);
   const hasFittedLoadedShopsRef = useRef(false);
+  const prevShopsTabActiveRef = useRef(isShopsTabActive);
 
   const loadShops = useCallback(async () => {
     setLoadingShops(true);
@@ -57,13 +79,61 @@ export function useShopsDiscovery(isSignedIn: boolean, isShopsTabActive: boolean
   }, []);
 
   useEffect(() => {
-    if (isSignedIn) {
+    if (userId) {
+      setShops([]);
+      setSelectedShopId(null);
       loadShops();
     } else {
       setShops([]);
       setSelectedShopId(null);
     }
-  }, [isSignedIn, loadShops]);
+  }, [userId, loadShops]);
+
+  useEffect(() => {
+    const wasActive = prevShopsTabActiveRef.current;
+    prevShopsTabActiveRef.current = isShopsTabActive;
+    if (userId && !wasActive && isShopsTabActive) {
+      loadShops();
+    }
+  }, [userId, isShopsTabActive, loadShops]);
+
+  const refreshQueueSummariesOnly = useCallback(async () => {
+    if (!userId || queueSyncInFlightRef.current) return;
+    queueSyncInFlightRef.current = true;
+    try {
+      const summary = await fetchShopsQueueSummary();
+      setShops(prev => mergeShopQueueSummaries(prev, summary));
+    } catch {
+      // Ignore silent 5s poll failure to preserve current list and avoid spinner jitter
+    } finally {
+      queueSyncInFlightRef.current = false;
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId || !autoRefreshQueue || (!isShopsTabActive && !isDetailModalVisible)) {
+      return;
+    }
+
+    let appActive = AppState.currentState === 'active';
+    const appStateSub = AppState.addEventListener('change', nextState => {
+      const becameActive = nextState === 'active' && !appActive;
+      appActive = nextState === 'active';
+      if (becameActive) {
+        void refreshQueueSummariesOnly();
+      }
+    });
+
+    const pollInterval = setInterval(() => {
+      if (!appActive) return;
+      void refreshQueueSummariesOnly();
+    }, LIVE_QUEUE_POLL_INTERVAL_MS);
+
+    return () => {
+      appStateSub.remove();
+      clearInterval(pollInterval);
+    };
+  }, [userId, autoRefreshQueue, isShopsTabActive, isDetailModalVisible, refreshQueueSummariesOnly]);
 
   const centerMapOnUser = useCallback((coords: Coordinates, zoomIn = false) => {
     const delta = zoomIn ? 0.012 : 0.03;
@@ -99,7 +169,7 @@ export function useShopsDiscovery(isSignedIn: boolean, isShopsTabActive: boolean
   }, []);
 
   const requestAndFetchLocation = useCallback(
-    async (animateOnSuccess: boolean) => {
+    async (animateOnSuccess: boolean, openSettingsIfOff = animateOnSuccess) => {
       if (animateOnSuccess) {
         if (locatingRef.current) return;
         locatingRef.current = true;
@@ -107,65 +177,66 @@ export function useShopsDiscovery(isSignedIn: boolean, isShopsTabActive: boolean
       }
 
       try {
-        const permission = await Location.requestForegroundPermissionsAsync();
-        if (permission.status !== 'granted') {
-          setLocationStatus('denied');
+        const outcome = await resolveDeviceCoordinates(Location, {
+          isWeb: Platform.OS === 'web'
+        });
+
+        if (!outcome.ok) {
+          if (outcome.reason === 'permission_denied') {
+            setLocationStatus('denied');
+            if (animateOnSuccess) {
+              Alert.alert(
+                'Location Permission Needed',
+                outcome.canAskAgain
+                  ? 'Allow location access to find your current position on the map.'
+                  : 'Location access is turned off. Enable it in Settings to find your current position.',
+                outcome.canAskAgain
+                  ? [{ text: 'OK' }]
+                  : [
+                      { text: 'Cancel', style: 'cancel' },
+                      {
+                        text: 'Open Settings',
+                        onPress: () => {
+                          Linking.openSettings().catch(() => undefined);
+                        }
+                      }
+                    ]
+              );
+            }
+            return;
+          }
+
+          if (outcome.reason === 'services_disabled') {
+            setLocationStatus('unavailable');
+            if (animateOnSuccess && openSettingsIfOff) {
+              const opened = await openDeviceLocationSettings();
+              if (opened) {
+                pendingLocationResumeRef.current = true;
+              }
+            }
+            return;
+          }
+
+          if (animateOnSuccess && userLocationRef.current) {
+            const fallback = userLocationRef.current;
+            setLocationStatus('granted');
+            centerMapOnUser(fallback, true);
+            setIsCenteredOnUser(true);
+            mapRef.current?.pulseUserLocation();
+            return;
+          }
+
+          setLocationStatus('unavailable');
           if (animateOnSuccess) {
             Alert.alert(
-              'Location Permission Needed',
-              permission.canAskAgain
-                ? 'Allow location access to find your current position on the map.'
-                : 'Location access is turned off. Enable it in Settings to find your current position.',
-              permission.canAskAgain
-                ? [{ text: 'OK' }]
-                : [
-                    { text: 'Cancel', style: 'cancel' },
-                    {
-                      text: 'Open Settings',
-                      onPress: () => {
-                        Linking.openSettings().catch(() => undefined);
-                      }
-                    }
-                  ]
+              'Location Unavailable',
+              'Could not detect your GPS location right now. Make sure GPS or Wi-Fi location is enabled and try again.'
             );
           }
           return;
         }
 
-        let coords: Coordinates | null = null;
-        try {
-          let timeoutId: ReturnType<typeof setTimeout> | undefined;
-          const current = await Promise.race([
-            Location.getCurrentPositionAsync({
-              accuracy: Location.Accuracy.Balanced
-            }),
-            new Promise<never>((_resolve, reject) => {
-              timeoutId = setTimeout(() => reject(new Error('Location request timed out')), 6000);
-            })
-          ]).finally(() => {
-            if (timeoutId !== undefined) clearTimeout(timeoutId);
-          });
-          coords = {
-            latitude: current.coords.latitude,
-            longitude: current.coords.longitude
-          };
-        } catch {
-          const lastKnown = await Location.getLastKnownPositionAsync();
-          if (lastKnown) {
-            coords = {
-              latitude: lastKnown.coords.latitude,
-              longitude: lastKnown.coords.longitude
-            };
-          } else if (animateOnSuccess && userLocationRef.current) {
-            coords = userLocationRef.current;
-          }
-        }
-
-        if (!coords) {
-          setLocationStatus('unavailable');
-          return;
-        }
-
+        const coords = outcome.coords;
         setUserLocation(coords);
         setLocationStatus('granted');
         if (animateOnSuccess) {
@@ -175,6 +246,12 @@ export function useShopsDiscovery(isSignedIn: boolean, isShopsTabActive: boolean
         }
       } catch {
         setLocationStatus('unavailable');
+        if (animateOnSuccess) {
+          Alert.alert(
+            'Location Unavailable',
+            'Could not detect your current location right now. Please try again.'
+          );
+        }
       } finally {
         if (animateOnSuccess) {
           locatingRef.current = false;
@@ -184,6 +261,19 @@ export function useShopsDiscovery(isSignedIn: boolean, isShopsTabActive: boolean
     },
     [centerMapOnUser]
   );
+
+  useEffect(() => {
+    let wasActive = AppState.currentState === 'active';
+    const sub = AppState.addEventListener('change', nextState => {
+      const becameActive = nextState === 'active' && !wasActive;
+      wasActive = nextState === 'active';
+      if (becameActive && pendingLocationResumeRef.current) {
+        pendingLocationResumeRef.current = false;
+        void requestAndFetchLocation(true, false);
+      }
+    });
+    return () => sub.remove();
+  }, [requestAndFetchLocation]);
 
   useEffect(() => {
     if (isSignedIn && isShopsTabActive && !hasRequestedLocationRef.current) {
@@ -209,9 +299,9 @@ export function useShopsDiscovery(isSignedIn: boolean, isShopsTabActive: boolean
   const hasNearbyShop = useMemo(() => {
     if (!userLocation) return false;
     return shops.some(
-      s => hasValidCoordinates(s) && (distancesMap[s.id] ?? Infinity) <= NEARBY_RADIUS_KM
+      s => hasValidCoordinates(s) && (distancesMap[s.id] ?? Infinity) <= nearbyRadiusKm
     );
-  }, [shops, userLocation, distancesMap]);
+  }, [shops, userLocation, distancesMap, nearbyRadiusKm]);
 
   const applyCameraPolicy = useCallback(() => {
     if (!mapReadyRef.current || locationStatus === 'idle') return;

@@ -1,7 +1,11 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { QueueEntryWithDetails } from '@quickcut/shared';
+import {
+  getQueueEntryCustomerDisplayName,
+  getQueueEntryCustomerPhone,
+  QueueEntryWithDetails
+} from '@quickcut/shared';
 import { AppText, Button, Card, Chip, StatusPill, useTheme } from '@quickcut/ui';
 import { formatWaitedDuration } from '../utils/staffFormat';
 
@@ -32,14 +36,14 @@ export function QueueItemCard({
   const isCheckedIn = !!entry.checked_in_at;
   const isOnlineCustomer = !entry.is_walkin;
   const showArrivalNotice = isOnlineCustomer && !isCheckedIn && !isInChair;
+  const customerName = getQueueEntryCustomerDisplayName(entry, 'App Customer');
+  const customerPhone = getQueueEntryCustomerPhone(entry);
 
   const accentBarColor = isInChair
     ? theme.colors.status.success.solid
     : isNextUp
       ? theme.colors.accent
-      : entry.status === 'completed'
-        ? theme.colors.borderStrong
-        : theme.colors.ink;
+      : theme.colors.ink;
 
   const badgeTextColor: 'success' | 'accent' | 'primary' = isInChair
     ? 'success'
@@ -92,10 +96,19 @@ export function QueueItemCard({
               numberOfLines={1}
               style={styles.customerName}
             >
-              {entry.guest_name || 'App Customer'}
+              {customerName}
             </AppText>
+            {entry.customer?.customer_code ? (
+              <StatusPill label={entry.customer.customer_code} tone="accent" />
+            ) : null}
             {entry.is_walkin ? <StatusPill label="WALK-IN" tone="info" /> : null}
           </View>
+
+          {customerPhone ? (
+            <AppText variant="caption" color="secondary" numberOfLines={1}>
+              {customerPhone}
+            </AppText>
+          ) : null}
 
           <AppText variant="caption" color="secondary" numberOfLines={1}>
             {entry.service?.name || 'Standard Service'} • ~{entry.service?.avg_minutes || 20}m • ₹

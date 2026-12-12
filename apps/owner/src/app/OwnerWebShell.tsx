@@ -11,6 +11,7 @@ import { ShopSettingsTab } from '../screens/Dashboard/ShopSettingsTab';
 import { DeleteServiceConfirmModal } from '../screens/Dashboard/DeleteServiceConfirmModal';
 import { SubmitShopModal } from '../components/Shop/SubmitShopModal';
 import { ServiceModal } from '../components/ServiceModal';
+import { AddWalkinWebModal } from '../components/Queue/AddWalkinWebModal';
 import { StaffBarberManager } from '../components/Staff/StaffBarberManager';
 import {
   IconAlertCircle,
@@ -47,6 +48,8 @@ export function OwnerWebShell() {
     setQueueFilter,
     submitShopModalOpen,
     setSubmitShopModalOpen,
+    walkinModalOpen,
+    setWalkinModalOpen,
     serviceModalOpen,
     setServiceModalOpen,
     serviceToEdit,
@@ -60,7 +63,9 @@ export function OwnerWebShell() {
     loadOwnerShops,
     loadShopDetails,
     handleUpdateQueueStatus,
+    handleAddWalkin,
     handleConfirmDeleteService,
+    handleUpdateShopDetails,
     handleSignOut
   } = useOwnerWebDashboard();
 
@@ -284,6 +289,7 @@ export function OwnerWebShell() {
               isQueuePaused={isQueuePaused}
               onSelectFilter={setQueueFilter}
               onToggleQueuePaused={() => setIsQueuePaused(!isQueuePaused)}
+              onOpenAddWalkin={() => setWalkinModalOpen(true)}
               onUpdateStatus={handleUpdateQueueStatus}
             />
           )}
@@ -315,6 +321,7 @@ export function OwnerWebShell() {
           {activeTab === 'settings' && activeShop && (
             <ShopSettingsTab
               activeShop={activeShop}
+              onSaveShopSettings={handleUpdateShopDetails}
               onOpenSubmitShop={() => setSubmitShopModalOpen(true)}
             />
           )}
@@ -348,6 +355,16 @@ export function OwnerWebShell() {
             loadShopDetails();
             showToast('Service catalog updated.');
           }}
+        />
+      )}
+
+      {activeShop && (
+        <AddWalkinWebModal
+          visible={walkinModalOpen}
+          shopId={activeShop.id}
+          services={services}
+          onClose={() => setWalkinModalOpen(false)}
+          onAddWalkin={handleAddWalkin}
         />
       )}
     </div>

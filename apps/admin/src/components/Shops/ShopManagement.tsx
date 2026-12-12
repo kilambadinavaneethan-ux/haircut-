@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { Profile, Shop } from '@quickcut/shared';
 import { updateWebShopStatus } from '../../services/adminWebShopService';
+import { AdminWebShopsMap } from './AdminWebShopsMap';
 import { ShopActionModal } from './ShopActionModal';
 import { ShopTableRow } from './ShopTableRow';
 
@@ -12,8 +13,10 @@ interface ShopManagementProps {
 }
 
 export function ShopManagement({ adminId, shops, profiles, onShopUpdated }: ShopManagementProps) {
+  const [viewMode, setViewMode] = useState<'map' | 'table'>('map');
   const [filter, setFilter] = useState<'all' | 'pending' | 'approved' | 'suspended'>('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const [selectedShopId, setSelectedShopId] = useState<string | null>(null);
   const [expandedShopIds, setExpandedShopIds] = useState<Record<string, boolean>>({});
   const [actionTarget, setActionTarget] = useState<{
     shop: Shop;
@@ -49,6 +52,16 @@ export function ShopManagement({ adminId, shops, profiles, onShopUpdated }: Shop
 
     return matchesFilter && matchesSearch;
   });
+
+  useEffect(() => {
+    if (filteredShops.length === 0) {
+      setSelectedShopId(null);
+      return;
+    }
+    if (!selectedShopId || !filteredShops.some(s => s.id === selectedShopId)) {
+      setSelectedShopId(filteredShops[0].id);
+    }
+  }, [filteredShops, selectedShopId]);
 
   const confirmStatusChange = async () => {
     if (!actionTarget) return;
@@ -164,57 +177,102 @@ export function ShopManagement({ adminId, shops, profiles, onShopUpdated }: Shop
               );
             })}
           </div>
+
+          <div
+            style={{
+              display: 'flex',
+              background: 'var(--bg-card)',
+              borderRadius: 8,
+              padding: 3,
+              border: '1px solid var(--border-color)',
+              boxShadow: 'var(--shadow-sm)'
+            }}
+          >
+            {(['map', 'table'] as const).map(mode => {
+              const isActive = viewMode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setViewMode(mode)}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 6,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    background: isActive ? 'var(--accent-gold)' : 'transparent',
+                    color: isActive ? 'var(--text-inverse)' : 'var(--text-secondary)',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  {mode === 'map' ? 'Map View' : 'Table View'}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
-      <div className="admin-card" style={{ padding: 0, overflow: 'hidden' }}>
-        <div className="table-responsive">
-          <table>
-            <thead>
-              <tr>
-                <th style={{ width: '28%' }}>Shop Name</th>
-                <th style={{ width: '26%' }}>Address</th>
-                <th style={{ width: '20%' }}>Owner</th>
-                <th style={{ width: '12%' }}>Status</th>
-                <th style={{ width: '14%', textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredShops.length === 0 ? (
+      {viewMode === 'map' ? (
+        <AdminWebShopsMap
+          shops={filteredShops}
+          profiles={profiles}
+          selectedShopId={selectedShopId}
+          onSelectShop={setSelectedShopId}
+          onSelectAction={(shop, nextStatus) => setActionTarget({ shop, nextStatus })}
+        />
+      ) : (
+        <div className="admin-card" style={{ padding: 0, overflow: 'hidden' }}>
+          <div className="table-responsive">
+            <table>
+              <thead>
                 <tr>
-                  <td
-                    colSpan={5}
-                    style={{
-                      textAlign: 'center',
-                      padding: '48px 16px',
-                      color: 'var(--text-muted)'
-                    }}
-                  >
-                    <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-secondary)' }}>
-                      No shops found
-                    </div>
-                    <p style={{ fontSize: 13, marginTop: 4 }}>
-                      There are no registered barbershops matching your current filter or search
-                      criteria.
-                    </p>
-                  </td>
+                  <th style={{ width: '28%' }}>Shop Name</th>
+                  <th style={{ width: '26%' }}>Address</th>
+                  <th style={{ width: '20%' }}>Owner</th>
+                  <th style={{ width: '12%' }}>Status</th>
+                  <th style={{ width: '14%', textAlign: 'right' }}>Actions</th>
                 </tr>
-              ) : (
-                filteredShops.map(shop => (
-                  <ShopTableRow
-                    key={shop.id}
-                    shop={shop}
-                    owner={getOwner(shop.owner_id)}
-                    isExpanded={!!expandedShopIds[shop.id]}
-                    onToggleExpand={() => toggleExpand(shop.id)}
-                    onSelectAction={nextStatus => setActionTarget({ shop, nextStatus })}
-                  />
-                ))
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {filteredShops.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={5}
+                      style={{
+                        textAlign: 'center',
+                        padding: '48px 16px',
+                        color: 'var(--text-muted)'
+                      }}
+                    >
+                      <div
+                        style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-secondary)' }}
+                      >
+                        No shops found
+                      </div>
+                      <p style={{ fontSize: 13, marginTop: 4 }}>
+                        There are no registered barbershops matching your current filter or search
+                        criteria.
+                      </p>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredShops.map(shop => (
+                    <ShopTableRow
+                      key={shop.id}
+                      shop={shop}
+                      owner={getOwner(shop.owner_id)}
+                      isExpanded={!!expandedShopIds[shop.id]}
+                      onToggleExpand={() => toggleExpand(shop.id)}
+                      onSelectAction={nextStatus => setActionTarget({ shop, nextStatus })}
+                    />
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      )}
 
       <ShopActionModal
         actionTarget={actionTarget}

@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Button, Input } from '@quickcut/ui';
 import { LatLngPoint, LocationPicker } from '../../components/LocationPicker';
+import { ShopHoursPicker } from '../../components/ShopHoursPicker';
 
 interface AuthShopStepProps {
   shopName: string;
@@ -10,6 +11,10 @@ interface AuthShopStepProps {
   onChangeShopAddress: (v: string) => void;
   shopPhone: string;
   onChangeShopPhone: (v: string) => void;
+  openingTime: string;
+  onChangeOpeningTime: (v: string) => void;
+  closingTime: string;
+  onChangeClosingTime: (v: string) => void;
   shopLocation: LatLngPoint | null;
   onChangeLocation: (coords: LatLngPoint | null) => void;
   showLocationPicker: boolean;
@@ -24,6 +29,10 @@ export function AuthShopStep({
   onChangeShopAddress,
   shopPhone,
   onChangeShopPhone,
+  openingTime,
+  onChangeOpeningTime,
+  closingTime,
+  onChangeClosingTime,
   shopLocation,
   onChangeLocation,
   showLocationPicker,
@@ -62,6 +71,14 @@ export function AuthShopStep({
         keyboardType="phone-pad"
         editable={!loggingIn}
         leftIcon="call-outline"
+      />
+
+      <ShopHoursPicker
+        openingTime={openingTime}
+        closingTime={closingTime}
+        onChangeOpeningTime={onChangeOpeningTime}
+        onChangeClosingTime={onChangeClosingTime}
+        disabled={loggingIn}
       />
 
       <View style={styles.locHeader}>

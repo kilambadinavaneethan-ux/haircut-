@@ -1,22 +1,19 @@
 import React from 'react';
-import type { Profile, QueueEntry, Service, Shop } from '@quickcut/shared';
+import type { QueueEntry } from '@quickcut/shared';
 
 interface LiveQueueTableProps {
   entries: QueueEntry[];
-  profiles: Profile[];
   getShopName: (shopId: string) => string;
   getServiceName: (serviceId: string | null) => string;
+  getCustomerName: (entry: QueueEntry) => string;
 }
 
 export function LiveQueueTable({
   entries,
-  profiles,
   getShopName,
-  getServiceName
+  getServiceName,
+  getCustomerName
 }: LiveQueueTableProps) {
-  const getCustomerName = (entry: QueueEntry) =>
-    entry.guest_name || profiles.find(p => p.id === entry.customer_id)?.full_name || 'Guest';
-
   return (
     <div className="admin-card" style={{ padding: 0, overflow: 'hidden' }}>
       <div className="table-responsive">
@@ -76,23 +73,17 @@ export function LiveQueueTable({
 
 interface CompletedServicesTableProps {
   entries: QueueEntry[];
-  shops: Shop[];
-  services: Service[];
-  profiles: Profile[];
+  getShopName: (shopId: string) => string;
+  getServiceName: (serviceId: string | null) => string;
+  getCustomerName: (entry: QueueEntry) => string;
 }
 
 export function CompletedServicesTable({
   entries,
-  shops,
-  services,
-  profiles
+  getShopName,
+  getServiceName,
+  getCustomerName
 }: CompletedServicesTableProps) {
-  const getShopName = (shopId: string) => shops.find(s => s.id === shopId)?.name || 'Unknown Shop';
-  const getServiceName = (serviceId: string | null) =>
-    services.find(s => s.id === serviceId)?.name || 'General Cut';
-  const getCustomerName = (entry: QueueEntry) =>
-    entry.guest_name || profiles.find(p => p.id === entry.customer_id)?.full_name || 'Guest';
-
   return (
     <div className="admin-card" style={{ padding: 0, overflow: 'hidden' }}>
       <div className="table-responsive">

@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { formatShopTime12h, getWebBrowserCoordinates } from '@quickcut/shared';
 import { THEME } from '../../theme';
-import { IconClock, IconMapPin, IconPhone, IconStore } from '../../components/Icons';
+import { IconMapPin, IconPhone, IconStore } from '../../components/Icons';
+import { CLOSING_TIME_PRESETS, OPENING_TIME_PRESETS, ShopTimePicker } from './ShopTimePicker';
 
 interface SubmitShopStepFormProps {
   activeStep: 1 | 2 | 3;
@@ -37,9 +39,32 @@ export function SubmitShopStepForm({
   closingTime,
   onChangeClosingTime
 }: SubmitShopStepFormProps) {
+  const [locatingGps, setLocatingGps] = useState(false);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+
   const mapEmbedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(
     latitude + ',' + longitude
   )}&z=15&output=embed`;
+
+  const handleUseMyLocation = async () => {
+    setLocatingGps(true);
+    setGpsError(null);
+    try {
+      const outcome = await getWebBrowserCoordinates();
+      if (!outcome.ok) {
+        setGpsError(
+          outcome.reason === 'permission_denied'
+            ? 'Browser location permission was denied. Enable location access or enter coordinates manually.'
+            : 'Could not detect your current location in this browser.'
+        );
+        return;
+      }
+      onChangeLatitude(outcome.coords.latitude.toFixed(6));
+      onChangeLongitude(outcome.coords.longitude.toFixed(6));
+    } finally {
+      setLocatingGps(false);
+    }
+  };
 
   if (activeStep === 1) {
     return (
@@ -197,44 +222,81 @@ export function SubmitShopStepForm({
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-          <div>
-            <label
+        <div>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: 8,
+              gap: 8,
+              flexWrap: 'wrap'
+            }}
+          >
+            <span style={{ fontSize: 12, fontWeight: 600, color: THEME.colors.textSecondary }}>
+              Shop GPS Coordinates
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleUseMyLocation()}
+              disabled={locatingGps}
               style={{
-                display: 'block',
+                padding: '5px 10px',
+                borderRadius: THEME.radii.sm,
                 fontSize: 12,
-                fontWeight: 600,
+                fontWeight: 700,
+                background: THEME.colors.bgSubtle,
                 color: THEME.colors.textPrimary,
-                marginBottom: 6
+                border: `1px solid ${THEME.colors.border}`
               }}
             >
-              Latitude (GPS)
-            </label>
-            <input
-              type="text"
-              value={latitude}
-              onChange={e => onChangeLatitude(e.target.value)}
-              style={{ width: '100%', boxSizing: 'border-box' }}
-            />
+              {locatingGps ? 'Detecting Location...' : 'Use My Location'}
+            </button>
           </div>
-          <div>
-            <label
-              style={{
-                display: 'block',
-                fontSize: 12,
-                fontWeight: 600,
-                color: THEME.colors.textPrimary,
-                marginBottom: 6
-              }}
-            >
-              Longitude (GPS)
-            </label>
-            <input
-              type="text"
-              value={longitude}
-              onChange={e => onChangeLongitude(e.target.value)}
-              style={{ width: '100%', boxSizing: 'border-box' }}
-            />
+          {gpsError ? (
+            <div style={{ fontSize: 11.5, color: THEME.colors.status.error, marginBottom: 8 }}>
+              {gpsError}
+            </div>
+          ) : null}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div>
+              <label
+                style={{
+                  display: 'block',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: THEME.colors.textPrimary,
+                  marginBottom: 6
+                }}
+              >
+                Latitude (GPS)
+              </label>
+              <input
+                type="text"
+                value={latitude}
+                onChange={e => onChangeLatitude(e.target.value)}
+                style={{ width: '100%', boxSizing: 'border-box' }}
+              />
+            </div>
+            <div>
+              <label
+                style={{
+                  display: 'block',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: THEME.colors.textPrimary,
+                  marginBottom: 6
+                }}
+              >
+                Longitude (GPS)
+              </label>
+              <input
+                type="text"
+                value={longitude}
+                onChange={e => onChangeLongitude(e.target.value)}
+                style={{ width: '100%', boxSizing: 'border-box' }}
+              />
+            </div>
           </div>
         </div>
 
@@ -280,77 +342,20 @@ export function SubmitShopStepForm({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-        <div>
-          <label
-            style={{
-              display: 'block',
-              fontSize: 12,
-              fontWeight: 600,
-              color: THEME.colors.textPrimary,
-              marginBottom: 6
-            }}
-          >
-            Opening Time
-          </label>
-          <div style={{ position: 'relative' }}>
-            <span
-              style={{
-                position: 'absolute',
-                left: 12,
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: THEME.colors.textMuted,
-                display: 'flex',
-                alignItems: 'center',
-                pointerEvents: 'none'
-              }}
-            >
-              <IconClock size={16} />
-            </span>
-            <input
-              type="time"
-              value={openingTime}
-              onChange={e => onChangeOpeningTime(e.target.value)}
-              style={{ width: '100%', paddingLeft: 38, boxSizing: 'border-box' }}
-            />
-          </div>
-        </div>
-
-        <div>
-          <label
-            style={{
-              display: 'block',
-              fontSize: 12,
-              fontWeight: 600,
-              color: THEME.colors.textPrimary,
-              marginBottom: 6
-            }}
-          >
-            Closing Time
-          </label>
-          <div style={{ position: 'relative' }}>
-            <span
-              style={{
-                position: 'absolute',
-                left: 12,
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: THEME.colors.textMuted,
-                display: 'flex',
-                alignItems: 'center',
-                pointerEvents: 'none'
-              }}
-            >
-              <IconClock size={16} />
-            </span>
-            <input
-              type="time"
-              value={closingTime}
-              onChange={e => onChangeClosingTime(e.target.value)}
-              style={{ width: '100%', paddingLeft: 38, boxSizing: 'border-box' }}
-            />
-          </div>
-        </div>
+        <ShopTimePicker
+          label="Opening Time"
+          value={openingTime}
+          onChange={onChangeOpeningTime}
+          presets={OPENING_TIME_PRESETS}
+          fallbackTime="09:00:00"
+        />
+        <ShopTimePicker
+          label="Closing Time"
+          value={closingTime}
+          onChange={onChangeClosingTime}
+          presets={CLOSING_TIME_PRESETS}
+          fallbackTime="21:00:00"
+        />
       </div>
 
       <div
@@ -379,7 +384,7 @@ export function SubmitShopStepForm({
           <div>
             <span style={{ color: THEME.colors.textMuted }}>Hours: </span>
             <strong style={{ color: THEME.colors.textPrimary }}>
-              {openingTime} - {closingTime}
+              {formatShopTime12h(openingTime)} – {formatShopTime12h(closingTime)}
             </strong>
           </div>
           <div style={{ gridColumn: '1 / -1' }}>

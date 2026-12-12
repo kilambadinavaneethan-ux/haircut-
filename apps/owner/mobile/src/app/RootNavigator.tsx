@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppText, FloatingTabBar, LoadingState, useTheme } from '@quickcut/ui';
+import { AppText, FloatingTabBar, LoadingState, useTheme, WalkinCustomerModal } from '@quickcut/ui';
 import { AddShopModal } from '../components/AddShopModal';
 import { EditShopModal } from '../components/EditShopModal';
 import { ServiceModal } from '../components/ServiceModal';
@@ -31,6 +31,10 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   // Android back: close open modal -> return to Home tab -> exit
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (app.walkinModalVisible) {
+        app.setWalkinModalVisible(false);
+        return true;
+      }
       if (app.issuedCredentials) {
         app.setIssuedCredentials(null);
         return true;
@@ -183,6 +187,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onStartService={e => void app.handleOwnerStartService(e)}
           onCompleteService={e => void app.handleOwnerCompleteService(e)}
           onCancelTicket={app.handleOwnerCancelTicket}
+          onOpenAddWalkin={() => app.setWalkinModalVisible(true)}
         />
       ) : null}
 
@@ -198,7 +203,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onRefresh={app.handleRefresh}
           onOpenGiveStaffAccount={() => app.setStaffModalVisible(true)}
           onToggleBarberActive={b => void app.handleToggleBarberActive(b)}
-          onDeleteBarber={app.handleDeleteBarber}
+          onLeaveBarber={app.handleLeaveBarber}
         />
       ) : null}
 
@@ -287,6 +292,14 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       <StaffCredentialsReceiptModal
         credentials={app.issuedCredentials}
         onClose={() => app.setIssuedCredentials(null)}
+      />
+
+      <WalkinCustomerModal
+        visible={app.walkinModalVisible}
+        shopId={app.activeShop.id}
+        services={app.services}
+        onClose={() => app.setWalkinModalVisible(false)}
+        onAddWalkin={app.handleOwnerAddWalkin}
       />
     </SafeAreaView>
   );

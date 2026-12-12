@@ -55,6 +55,7 @@ interface ShopsMapProps {
   selectedShopId: string | null;
   userLocation: Coordinates | null;
   distancesMap: Record<string, number>;
+  distanceUnit?: 'km' | 'mi';
   topPadding: number;
   bottomInset: number;
   onMapReady: () => void;
@@ -81,6 +82,7 @@ export function ShopsMap({
   selectedShopId,
   userLocation,
   distancesMap,
+  distanceUnit = 'km',
   topPadding,
   bottomInset,
   onMapReady,
@@ -429,6 +431,7 @@ export function ShopsMap({
               <ShopCard
                 shop={item}
                 distanceKm={distancesMap[item.id] ?? null}
+                distanceUnit={distanceUnit}
                 isSelected={item.id === selectedShopId}
                 cardWidth={cardWidth}
                 onPressCard={pressed => {

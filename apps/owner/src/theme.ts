@@ -1,4 +1,4 @@
-import { COLORS, LIGHT_DERIVED_COLORS, RADIUS, TYPOGRAPHY } from '@quickcut/shared';
+import { COLORS, LIGHT_DERIVED_COLORS, RADIUS } from '@quickcut/shared';
 
 const light = COLORS.light;
 
@@ -6,8 +6,6 @@ const DERIVED_WEB_CSS_VARS: Record<string, string> = {
   '--bg-page': light.bg.primary,
   '--bg-card': light.bg.elevated,
   '--bg-subtle': light.bg.secondary,
-  '--bg-muted': light.bg.tertiary,
-  '--bg-sidebar': light.brand.espresso,
   '--bg-sidebar-hover': `color-mix(in srgb, ${light.bg.elevated} 8%, ${light.brand.espresso})`,
   '--bg-sidebar-active': `color-mix(in srgb, ${light.brand.gold} 18%, ${light.brand.espresso})`,
   '--bg-sidebar-card': `color-mix(in srgb, ${light.text.primary} 42%, ${light.brand.espresso})`,
@@ -16,9 +14,6 @@ const DERIVED_WEB_CSS_VARS: Record<string, string> = {
   '--text-secondary': light.text.secondary,
   '--text-muted': light.text.muted,
   '--text-inverse': light.bg.elevated,
-  '--sidebar-text': light.brand.cream,
-  '--sidebar-text-muted': LIGHT_DERIVED_COLORS.inkMuted,
-  '--sidebar-text-active': light.bg.elevated,
 
   '--brand-gold': light.brand.gold,
   '--brand-gold-hover': `color-mix(in srgb, ${light.brand.gold} 88%, ${light.text.primary})`,
@@ -28,7 +23,6 @@ const DERIVED_WEB_CSS_VARS: Record<string, string> = {
 
   '--border-color': light.border.default,
   '--border-subtle': light.border.subtle,
-  '--border-strong': light.border.strong,
   '--border-focus': light.brand.gold,
 
   '--status-success': light.status.success.default,
@@ -90,9 +84,6 @@ export const THEME = {
     brandEspresso: light.brand.espresso,
 
     border: light.border.default,
-    borderLight: light.border.subtle,
-    borderStrong: light.border.strong,
-    borderFocus: light.brand.gold,
 
     status: {
       success: light.status.success.default,
@@ -105,17 +96,14 @@ export const THEME = {
       errorBg: light.status.error.bg,
       errorBorder: LIGHT_DERIVED_COLORS.statusBorders.danger,
       info: light.status.info.default,
-      infoBg: light.status.info.bg,
-      infoBorder: LIGHT_DERIVED_COLORS.statusBorders.info
+      infoBg: light.status.info.bg
     },
 
     overlay: LIGHT_DERIVED_COLORS.overlay
   },
   shadows: {
     card: 'var(--shadow-card)',
-    md: 'var(--shadow-md)',
     lg: 'var(--shadow-lg)',
-    modal: 'var(--shadow-modal)',
     sidebar: 'var(--shadow-sidebar)',
     goldGlow: 'var(--shadow-gold-glow)',
     subtle: 'var(--shadow-sm)'
@@ -128,7 +116,6 @@ export const THEME = {
     full: `${RADIUS.full}px`
   },
   fonts: {
-    sans: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-    typography: TYPOGRAPHY
+    sans: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
   }
 } as const;

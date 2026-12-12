@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { Shop, ShopStatus } from '@quickcut/shared';
 import { AppText, Button, Card, StatusPill, useTheme } from '@quickcut/ui';
 
@@ -9,6 +9,9 @@ interface ShopCardProps {
   onApproveShop: (shop: Shop) => Promise<void>;
   onSuspendShop: (shop: Shop) => void;
   onToggleEmergencyPause: (shop: Shop) => Promise<void>;
+  isSelected?: boolean;
+  cardWidth?: number;
+  style?: StyleProp<ViewStyle>;
 }
 
 function getShopTone(status: ShopStatus): 'success' | 'danger' | 'warning' {
@@ -22,7 +25,10 @@ export function ShopCard({
   onPress,
   onApproveShop,
   onSuspendShop,
-  onToggleEmergencyPause
+  onToggleEmergencyPause,
+  isSelected = false,
+  cardWidth,
+  style
 }: ShopCardProps) {
   const theme = useTheme();
   const hasCoords = shop.latitude != null && shop.longitude != null;
@@ -32,7 +38,12 @@ export function ShopCard({
       onPress={onPress}
       padding={14}
       accessibilityLabel={`Inspect shop ${shop.name}`}
-      style={styles.shopCard}
+      style={[
+        styles.shopCard,
+        cardWidth ? { width: cardWidth, marginBottom: 0 } : null,
+        isSelected ? { borderColor: theme.colors.accent, borderWidth: 2 } : null,
+        style
+      ]}
     >
       <View style={styles.cardTop}>
         <View style={styles.cardInfo}>

@@ -1,3 +1,4 @@
+import { LIVE_QUEUE_AUTO_REFRESH_MS } from '@quickcut/shared';
 import type { FilterChipOption, FloatingTabItem } from '@quickcut/ui';
 
 export type CustomerTabKey = 'shops' | 'live_queue' | 'history' | 'profile';
@@ -8,7 +9,7 @@ export type ShopViewMode = 'map' | 'list';
 
 export const NEARBY_RADIUS_KM = 15;
 
-export const LIVE_QUEUE_POLL_INTERVAL_MS = 15_000;
+export const LIVE_QUEUE_POLL_INTERVAL_MS = LIVE_QUEUE_AUTO_REFRESH_MS;
 
 export const CUSTOMER_TABS: readonly FloatingTabItem<CustomerTabKey>[] = [
   {
@@ -28,12 +29,6 @@ export const CUSTOMER_TABS: readonly FloatingTabItem<CustomerTabKey>[] = [
     label: 'History',
     icon: 'time-outline',
     activeIcon: 'time'
-  },
-  {
-    key: 'profile',
-    label: 'Profile',
-    icon: 'person-outline',
-    activeIcon: 'person'
   }
 ];
 

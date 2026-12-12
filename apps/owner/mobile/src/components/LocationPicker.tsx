@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import * as Location from 'expo-location';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -7,9 +7,17 @@ import {
   buildFreeMapCommandScript,
   buildFreeMapHtml,
   type FreeMapPickerState,
-  type FreeMapRegion
+  type FreeMapRegion,
+  resolveDeviceCoordinates
 } from '@quickcut/shared';
-import { AppText, Button, Card, ErrorBanner, useTheme } from '@quickcut/ui';
+import {
+  AppText,
+  Button,
+  Card,
+  ErrorBanner,
+  openDeviceLocationSettings,
+  useTheme
+} from '@quickcut/ui';
 import type { LatLngPoint } from '../services/ownerAuthService';
 
 export type { LatLngPoint };
@@ -141,21 +149,30 @@ export function LocationPicker({
     setStatusError(null);
     setStatusSuccess(null);
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        setStatusError(
-          'Location permission is needed to use GPS. You can still tap the map to place your pin.'
-        );
+      const outcome = await resolveDeviceCoordinates(Location, {
+        isWeb: Platform.OS === 'web'
+      });
+      if (!outcome.ok) {
+        if (outcome.reason === 'permission_denied') {
+          setStatusError(
+            'Location permission is needed to use GPS. You can still tap the map to place your pin.'
+          );
+        } else if (outcome.reason === 'services_disabled') {
+          await openDeviceLocationSettings();
+          setStatusError(
+            'Turn on device Location (GPS) in Settings, then tap Use Current Location again (or tap the map).'
+          );
+        } else {
+          setStatusError(
+            'Could not get your GPS fix. Check device location services or tap the map directly.'
+          );
+        }
         return;
       }
 
-      const pos = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced
-      });
-
       const nextPoint: LatLngPoint = {
-        latitude: Number(pos.coords.latitude.toFixed(6)),
-        longitude: Number(pos.coords.longitude.toFixed(6))
+        latitude: Number(outcome.coords.latitude.toFixed(6)),
+        longitude: Number(outcome.coords.longitude.toFixed(6))
       };
       onChange(nextPoint);
       runOrQueueScript(

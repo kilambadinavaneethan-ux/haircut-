@@ -1,6 +1,10 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { formatEstimatedWaitDisplay, QueueEntryWithDetails } from '@quickcut/shared';
+import {
+  formatEstimatedWaitDisplay,
+  formatShopTime12h,
+  QueueEntryWithDetails
+} from '@quickcut/shared';
 import { AppText, Card, useTheme } from '@quickcut/ui';
 
 interface LiveTicketHeroProps {
@@ -52,6 +56,12 @@ export function LiveTicketHero({ entry, peopleAhead, estimatedMinutes }: LiveTic
         <AppText variant="heading" color="onInk" weight="800">
           {entry.shop?.name || 'QuickCut Barbershop'}
         </AppText>
+        {entry.shop?.opening_time && entry.shop?.closing_time ? (
+          <AppText variant="caption" color="onInk" style={styles.shopHoursText}>
+            Hours: {formatShopTime12h(entry.shop.opening_time)} – Closes{' '}
+            {formatShopTime12h(entry.shop.closing_time)}
+          </AppText>
+        ) : null}
         <View style={styles.serviceRow}>
           <AppText variant="body" color="onInk" style={styles.serviceName}>
             {entry.service?.name || 'Haircut & Styling'}
@@ -133,6 +143,9 @@ const styles = StyleSheet.create({
   },
   shopSection: {
     gap: 4
+  },
+  shopHoursText: {
+    opacity: 0.78
   },
   serviceRow: {
     flexDirection: 'row',

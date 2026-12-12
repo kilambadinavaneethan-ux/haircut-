@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import type { Profile, QueueEntry, Shop } from '@quickcut/shared';
+import type { QueueEntry, Shop } from '@quickcut/shared';
 import { logAdminAction } from '../../utils/adminAudit';
 import { detectQueueAnomalies, type FlaggedAnomaly } from '../../utils/anomalyDetector';
 import { AnomalyAlertCard } from './AnomalyAlertCard';
@@ -13,8 +13,6 @@ interface AnomalyFraudWatchProps {
   adminId: string;
   shops: Shop[];
   queueEntries: QueueEntry[];
-  profiles: Profile[];
-  onQueueEntryUpdated: (updatedEntry: QueueEntry) => void;
   onSuspendShopRequest: (shopId: string) => void;
 }
 
@@ -24,13 +22,8 @@ export function AnomalyFraudWatch({
   adminId,
   shops,
   queueEntries,
-  profiles,
-  onQueueEntryUpdated,
   onSuspendShopRequest
 }: AnomalyFraudWatchProps) {
-  void profiles;
-  void onQueueEntryUpdated;
-
   const [severityFilter, setSeverityFilter] = useState<'ALL' | 'HIGH' | 'MEDIUM' | 'LOW'>('ALL');
   const [selectedAnomaly, setSelectedAnomaly] = useState<FlaggedAnomaly | null>(null);
   const [dismissTarget, setDismissTarget] = useState<FlaggedAnomaly | null>(null);

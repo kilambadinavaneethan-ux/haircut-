@@ -6,7 +6,8 @@ import {
   QueueEntryWithDetails,
   Service,
   Shop,
-  formatCommissionNoticeForApp
+  formatCommissionNoticeForApp,
+  getQueueEntryCustomerDisplayName
 } from '@quickcut/shared';
 import type { OwnerUser } from '../services/ownerAuthService';
 import {
@@ -15,7 +16,7 @@ import {
   deleteShopService,
   provisionStaffAccount,
   ProvisionableStaffRole,
-  removeBarber,
+  releaseStaffFromShop,
   saveShopService,
   startOwnerService,
   toggleBarberActiveStatus,
@@ -23,6 +24,7 @@ import {
   verifyOwnerCheckIn
 } from '../services/ownerOperationsService';
 import type { IssuedStaffCredentials } from './useOwnerApp';
+import type { StaffMemberWithProfile } from './useOwnerData';
 
 interface UseOwnerOpsActionsOptions {
   ownerUser: OwnerUser | null;
@@ -31,6 +33,7 @@ interface UseOwnerOpsActionsOptions {
   editingService: Service | null;
   loadOwnerData: () => Promise<void>;
   setBarbers: React.Dispatch<React.SetStateAction<Barber[]>>;
+  setStaffList: React.Dispatch<React.SetStateAction<StaffMemberWithProfile[]>>;
   setServices: React.Dispatch<React.SetStateAction<Service[]>>;
   setServiceModalVisible: (v: boolean) => void;
   setEditingService: (s: Service | null) => void;
@@ -45,6 +48,7 @@ export function useOwnerOpsActions({
   editingService,
   loadOwnerData,
   setBarbers,
+  setStaffList,
   setServices,
   setServiceModalVisible,
   setEditingService,
@@ -57,9 +61,10 @@ export function useOwnerOpsActions({
         await verifyOwnerCheckIn(entry);
         Alert.alert(
           'Arrival Verified',
-          `Customer #${entry.queue_number} (${
-            entry.customer?.full_name || entry.guest_name || 'Customer'
-          }) arrival has been verified in-store!`
+          `Customer #${entry.queue_number} (${getQueueEntryCustomerDisplayName(
+            entry,
+            'Customer'
+          )}) arrival has been verified in-store!`
         );
         await loadOwnerData();
       } catch (err: unknown) {
@@ -78,9 +83,10 @@ export function useOwnerOpsActions({
         await startOwnerService(entry);
         Alert.alert(
           'Service Started',
-          `Customer #${entry.queue_number} (${
-            entry.customer?.full_name || entry.guest_name || 'Customer'
-          }) is now seated in the chair!`
+          `Customer #${entry.queue_number} (${getQueueEntryCustomerDisplayName(
+            entry,
+            'Customer'
+          )}) is now seated in the chair!`
         );
         await loadOwnerData();
       } catch (err: unknown) {
@@ -114,9 +120,7 @@ export function useOwnerOpsActions({
     (entry: QueueEntryWithDetails) => {
       Alert.alert(
         'Cancel Ticket',
-        `Cancel ticket #${entry.queue_number} (${
-          entry.customer?.full_name || entry.guest_name || 'Customer'
-        })?`,
+        `Cancel ticket #${entry.queue_number} (${getQueueEntryCustomerDisplayName(entry, 'Customer')})?`,
         [
           { text: 'Back', style: 'cancel' },
           {
@@ -191,26 +195,55 @@ export function useOwnerOpsActions({
     [setBarbers]
   );
 
-  const handleDeleteBarber = useCallback(
-    (barberId: string, name: string) => {
-      Alert.alert('Remove Barber', `Remove "${name}" from your shop roster?`, [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await removeBarber(barberId);
-              setBarbers(prev => prev.filter(b => b.id !== barberId));
-              Alert.alert('Removed', `Barber "${name}" has been removed from this shop.`);
-            } catch (err: unknown) {
-              Alert.alert('Error', err instanceof Error ? err.message : 'Could not remove barber.');
+  const handleLeaveBarber = useCallback(
+    (barber: Barber, linkedStaff?: StaffMemberWithProfile) => {
+      if (!activeShop) return;
+      Alert.alert(
+        'Leave Owner Shop',
+        `Remove "${barber.name}" from ${activeShop.name}? Their staff account will NOT be deleted — they will simply leave this shop and can join another shop.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Leave Shop',
+            style: 'destructive',
+            onPress: async () => {
+              try {
+                await releaseStaffFromShop({
+                  shopId: activeShop.id,
+                  barberId: barber.id,
+                  staffId: linkedStaff?.id ?? null,
+                  staffUserId: barber.user_id ?? linkedStaff?.user_id ?? null
+                });
+                setBarbers(prev =>
+                  prev.filter(
+                    b => b.id !== barber.id && (!barber.user_id || b.user_id !== barber.user_id)
+                  )
+                );
+                if (barber.user_id || linkedStaff?.id) {
+                  setStaffList(prev =>
+                    prev.filter(
+                      s =>
+                        s.id !== linkedStaff?.id &&
+                        (!barber.user_id || s.user_id !== barber.user_id)
+                    )
+                  );
+                }
+                Alert.alert(
+                  'Left Shop',
+                  `"${barber.name}" has left ${activeShop.name}. Their staff account remains active.`
+                );
+              } catch (err: unknown) {
+                Alert.alert(
+                  'Error',
+                  err instanceof Error ? err.message : 'Could not complete leave shop action.'
+                );
+              }
             }
           }
-        }
-      ]);
+        ]
+      );
     },
-    [setBarbers]
+    [activeShop, setBarbers, setStaffList]
   );
 
   const handleSaveService = useCallback(
@@ -302,7 +335,7 @@ export function useOwnerOpsActions({
     handleOwnerCancelTicket,
     handleCreateStaffAccount,
     handleToggleBarberActive,
-    handleDeleteBarber,
+    handleLeaveBarber,
     handleSaveService,
     handleToggleServiceActive,
     handleDeleteService

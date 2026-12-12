@@ -38,7 +38,7 @@ export function AdminWebShell() {
     handleSignOut,
     handleShopUpdated,
     handleProfileUpdated,
-    handleQueueEntryUpdated,
+    handleProfileDeleted,
     handleTicketUpdated,
     handleSuspendShopFromAnomaly
   } = useAdminWebDashboard();
@@ -212,6 +212,7 @@ export function AdminWebShell() {
               adminId={currentUser.id}
               profiles={profiles}
               onProfileUpdated={handleProfileUpdated}
+              onProfileDeleted={handleProfileDeleted}
             />
           )}
 
@@ -230,8 +231,6 @@ export function AdminWebShell() {
               adminId={currentUser.id}
               shops={shops}
               queueEntries={queueEntries}
-              profiles={profiles}
-              onQueueEntryUpdated={handleQueueEntryUpdated}
               onSuspendShopRequest={handleSuspendShopFromAnomaly}
             />
           )}

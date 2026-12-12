@@ -2,7 +2,7 @@ import React from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { Barber, formatEstimatedWaitDisplay } from '@quickcut/shared';
 import { AppText, Avatar, Card, DetailRow, StatCard, StatusPill } from '@quickcut/ui';
-import type { ShopWithQueueInfo } from '../../utils/geo';
+import { formatTime12h, type ShopWithQueueInfo } from '../../utils/geo';
 
 interface ShopBarbersQueueSectionProps {
   queueLength: number;
@@ -71,9 +71,14 @@ export function ShopInfoSection({ shop }: { shop: ShopWithQueueInfo }) {
 
       <Card>
         <DetailRow
-          icon="time-outline"
-          label="Hours of Operation"
-          value={`${shop.opening_time.slice(0, 5)} - ${shop.closing_time.slice(0, 5)}`}
+          icon="sunny-outline"
+          label="Opening Time"
+          value={formatTime12h(shop.opening_time)}
+        />
+        <DetailRow
+          icon="moon-outline"
+          label="Closing Time"
+          value={formatTime12h(shop.closing_time)}
         />
         <DetailRow
           icon="location-outline"

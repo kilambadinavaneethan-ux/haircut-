@@ -52,8 +52,14 @@ interface TableClient<TRow> {
 export async function checkOwnerSession(): Promise<OwnerUser | null> {
   const supabase = getSupabaseClient();
   const {
-    data: { user }
-  } = await supabase.auth.getUser();
+    data: { session }
+  } = await supabase.auth.getSession();
+
+  let user = session?.user ?? null;
+  if (!user) {
+    const { data } = await supabase.auth.getUser();
+    user = data.user ?? null;
+  }
 
   if (!user) return null;
 

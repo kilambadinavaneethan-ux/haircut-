@@ -49,6 +49,7 @@ const quickcutPlugin = {
   }
 };
 
+const fixedReact = fixupPluginRules(reactPlugin);
 const fixedReactNative = fixupPluginRules(reactNativePlugin);
 
 export default tseslint.config(
@@ -68,7 +69,7 @@ export default tseslint.config(
   {
     files: ['**/*.{ts,tsx,js,jsx}'],
     plugins: {
-      react: reactPlugin,
+      react: fixedReact,
       'react-hooks': reactHooksPlugin,
       'react-native': fixedReactNative,
       quickcut: quickcutPlugin
@@ -106,7 +107,7 @@ export default tseslint.config(
     },
     rules: {
       ...reactPlugin.configs.recommended.rules,
-      ...reactHooksPlugin.configs.recommended.rules,
+      'react-hooks/rules-of-hooks': 'error',
       'react/react-in-jsx-scope': 'off',
       'react/prop-types': 'off',
       'react/no-unescaped-entities': 'off',

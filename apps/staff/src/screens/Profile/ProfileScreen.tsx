@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Share, StyleSheet, View } from 'react-native';
+import { Alert, Share, StyleSheet, Switch, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Profile, Shop } from '@quickcut/shared';
 import {
   AppText,
@@ -12,7 +13,8 @@ import {
   SectionCard,
   showConfirmDialog,
   StatusPill,
-  UI_FLOATING_TAB_BAR_HEIGHT
+  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTheme
 } from '@quickcut/ui';
 import type { StaffNumbers } from '../../services/staffShopService';
 import {
@@ -35,10 +37,13 @@ export interface ProfileScreenProps {
   staffReferralCode: string | null;
   referralCount: number;
   staffNumbers: StaffNumbers;
+  autoRefreshQueue: boolean;
   stationError?: string | null;
   onRetryLoadShop?: () => void;
   onUpdateProfile: (updates: { full_name: string; phone: string | null }) => Promise<boolean>;
+  onToggleAutoRefresh: (enabled: boolean) => void;
   onOpenSwitchShop: () => void;
+  onLeaveShop: () => void | Promise<void>;
   onSignOut: () => void;
 }
 
@@ -54,12 +59,16 @@ export function ProfileScreen({
   staffReferralCode,
   referralCount,
   staffNumbers,
+  autoRefreshQueue,
   stationError,
   onRetryLoadShop,
   onUpdateProfile,
+  onToggleAutoRefresh,
   onOpenSwitchShop,
+  onLeaveShop,
   onSignOut
 }: ProfileScreenProps) {
+  const theme = useTheme();
   const displayName = profile?.full_name?.trim() || email.split('@')[0] || 'Barber';
 
   const [editing, setEditing] = useState(false);
@@ -84,9 +93,6 @@ export function ProfileScreen({
   };
 
   const handleCancelEdit = () => {
-    setNameInput(displayName);
-    setPhoneInput(profile?.phone || '');
-    setFormError(null);
     setEditing(false);
   };
 
@@ -139,6 +145,17 @@ export function ProfileScreen({
     }
   };
 
+  const handleLeaveShopPress = () => {
+    showConfirmDialog({
+      title: 'Leave Owner Shop',
+      message: `Leave ${assignedShop.name}? Your staff account will stay active so you can join another shop anytime.`,
+      confirmLabel: 'Leave Shop',
+      cancelLabel: 'Cancel',
+      destructive: true,
+      onConfirm: onLeaveShop
+    });
+  };
+
   const handleLogOutPress = () => {
     showConfirmDialog({
       title: 'Log Out',
@@ -160,7 +177,7 @@ export function ProfileScreen({
       : 'Not set';
 
   return (
-    <Screen scroll bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 32}>
+    <Screen scroll bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 32} edges={['left', 'right']}>
       {stationError ? (
         <View style={styles.sectionGap}>
           <ErrorBanner message={stationError} onRetry={onRetryLoadShop} />
@@ -223,6 +240,36 @@ export function ProfileScreen({
         />
       </View>
 
+      <View style={styles.sectionGap}>
+        <SectionCard title="Settings">
+          <View style={styles.settingRow}>
+            <View style={styles.settingIconWrap}>
+              <Ionicons name="sync-outline" size={20} color={theme.colors.textSecondary} />
+            </View>
+            <View style={styles.settingTextCol}>
+              <AppText variant="body" weight="600" color="primary">
+                Live queue auto-refresh
+              </AppText>
+              <AppText variant="caption" color="secondary">
+                {autoRefreshQueue
+                  ? 'On · updates queue & wait times every 5s'
+                  : 'Off · pull down or tap refresh manually'}
+              </AppText>
+            </View>
+            <Switch
+              value={autoRefreshQueue}
+              onValueChange={onToggleAutoRefresh}
+              accessibilityLabel="Live queue auto-refresh every 5 seconds"
+              trackColor={{
+                false: theme.colors.borderStrong,
+                true: theme.colors.ink
+              }}
+              thumbColor={theme.colors.surface}
+            />
+          </View>
+        </SectionCard>
+      </View>
+
       <View style={styles.actionsGap}>
         <Button
           label="Change shop with owner code"
@@ -230,6 +277,13 @@ export function ProfileScreen({
           icon="key-outline"
           fullWidth
           onPress={onOpenSwitchShop}
+        />
+        <Button
+          label="Leave owner shop"
+          variant="outline"
+          icon="exit-outline"
+          fullWidth
+          onPress={handleLeaveShopPress}
         />
         <Button
           label="Log Out"
@@ -256,6 +310,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8
+  },
+  settingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 4
+  },
+  settingIconWrap: {
+    width: 24,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  settingTextCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2
   },
   actionsGap: {
     gap: 10

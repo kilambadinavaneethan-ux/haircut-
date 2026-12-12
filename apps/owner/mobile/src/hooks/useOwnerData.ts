@@ -15,7 +15,7 @@ import {
   subscribeToOwnerShopQueue
 } from '../services/ownerDataService';
 
-export type { OwnerUser, StaffMemberWithProfile };
+export type { StaffMemberWithProfile };
 
 export interface LoadOwnerDataOptions {
   shopIdOverride?: string;
@@ -203,7 +203,6 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
     shops,
     setShops,
     activeShop,
-    activeShopId,
     setActiveShopId: setActiveShopIdState,
     selectShop,
     services,
@@ -213,6 +212,7 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
     barbers,
     setBarbers,
     staffList,
+    setStaffList,
     platformSettings,
     commissionThisMonth,
     loadingData,

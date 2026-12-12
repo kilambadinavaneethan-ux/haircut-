@@ -2,14 +2,24 @@ import React, { useMemo, useState } from 'react';
 import type { Profile } from '@quickcut/shared';
 import { logAdminAction } from '../../utils/adminAudit';
 import { getWebAccountEmail } from '../../utils/anomalyDetector';
-import { provisionWebAccount, updateWebUserRole } from '../../services/adminWebAccountService';
+import {
+  deleteWebUserAccount,
+  provisionWebAccount,
+  updateWebUserRole
+} from '../../services/adminWebAccountService';
 import { AccountTable } from './AccountTable';
-import { EditRoleModal, ProvisionAccountModal, SuspendAccountModal } from './AccountModals';
+import {
+  DeleteAccountModal,
+  EditRoleModal,
+  ProvisionAccountModal,
+  SuspendAccountModal
+} from './AccountModals';
 
 interface AccountManagementProps {
   adminId: string;
   profiles: Profile[];
   onProfileUpdated: (updatedProfile: Profile) => void;
+  onProfileDeleted: (deletedProfile: Profile) => void;
 }
 
 const ITEMS_PER_PAGE = 8;
@@ -25,7 +35,12 @@ function readSuspendedIds(): string[] {
   }
 }
 
-export function AccountManagement({ adminId, profiles, onProfileUpdated }: AccountManagementProps) {
+export function AccountManagement({
+  adminId,
+  profiles,
+  onProfileUpdated,
+  onProfileDeleted
+}: AccountManagementProps) {
   const [roleFilter, setRoleFilter] = useState<'all' | Profile['role']>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -36,6 +51,7 @@ export function AccountManagement({ adminId, profiles, onProfileUpdated }: Accou
   const [suspendReason, setSuspendReason] = useState('');
   const [editRoleTarget, setEditRoleTarget] = useState<Profile | null>(null);
   const [selectedNewRole, setSelectedNewRole] = useState<Profile['role']>('customer');
+  const [deleteTarget, setDeleteTarget] = useState<Profile | null>(null);
 
   const [showProvisionModal, setShowProvisionModal] = useState(false);
   const [provisionedProfiles, setProvisionedProfiles] = useState<Profile[]>([]);
@@ -187,6 +203,31 @@ export function AccountManagement({ adminId, profiles, onProfileUpdated }: Accou
     }
   };
 
+  const handleDeleteAccount = async () => {
+    if (!deleteTarget) return;
+    setLoading(true);
+    setFeedbackMessage(null);
+
+    try {
+      await deleteWebUserAccount(deleteTarget.id);
+      setProvisionedProfiles(prev => prev.filter(p => p.id !== deleteTarget.id));
+      onProfileDeleted(deleteTarget);
+      setFeedbackMessage({
+        type: 'success',
+        text: `Deleted account for "${deleteTarget.full_name || 'User'}" (${deleteTarget.role.toUpperCase()}).`
+      });
+      setDeleteTarget(null);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Delete error';
+      setFeedbackMessage({
+        type: 'error',
+        text: `Could not delete account: ${msg}`
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div>
       {feedbackMessage && (
@@ -317,7 +358,17 @@ export function AccountManagement({ adminId, profiles, onProfileUpdated }: Accou
           setEditRoleTarget(profile);
           setSelectedNewRole(profile.role);
         }}
+        onSelectDelete={profile => setDeleteTarget(profile)}
       />
+
+      {deleteTarget && (
+        <DeleteAccountModal
+          target={deleteTarget}
+          loading={loading}
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={() => void handleDeleteAccount()}
+        />
+      )}
 
       {suspendTarget && (
         <SuspendAccountModal

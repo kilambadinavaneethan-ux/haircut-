@@ -64,7 +64,7 @@ export function StaffModals({
             <h3
               style={{ fontSize: 18, fontWeight: 700, color: THEME.colors.textPrimary, margin: 0 }}
             >
-              {confirmDeleteId.type === 'staff' ? 'Revoke Staff Access?' : 'Remove Barber Station?'}
+              {confirmDeleteId.type === 'staff' ? 'Leave Owner Shop?' : 'Leave Shop Station?'}
             </h3>
             <p
               style={{
@@ -74,8 +74,9 @@ export function StaffModals({
                 lineHeight: 1.5
               }}
             >
-              Are you sure you want to remove <strong>&quot;{confirmDeleteId.name}&quot;</strong>?
-              This action cannot be undone.
+              Remove <strong>&quot;{confirmDeleteId.name}&quot;</strong> from your shop? Their
+              QuickCut staff account will not be deleted — they will leave this shop and can join
+              another shop anytime.
             </p>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
@@ -112,7 +113,7 @@ export function StaffModals({
                   fontWeight: 700
                 }}
               >
-                Yes, Remove
+                Leave Shop
               </button>
             </div>
           </div>

@@ -1,4 +1,12 @@
-import { Barber, Database, getSupabaseClient, QueueEntry, Service, Shop } from '@quickcut/shared';
+import {
+  Barber,
+  Database,
+  getSupabaseClient,
+  QueueEntry,
+  Service,
+  Shop,
+  type ShopQueueSummaryMetric
+} from '@quickcut/shared';
 import type { ShopWithQueueInfo } from '../utils/geo';
 
 interface QueueSummaryRow {
@@ -15,7 +23,6 @@ interface JoinQueueRpcResult {
 export interface ShopCatalogResult {
   services: Service[];
   barbers: Barber[];
-  usedFallback: boolean;
 }
 
 export interface JoinQueueParams {
@@ -51,6 +58,26 @@ const FALLBACK_SERVICES = (shopId: string): Service[] => [
   }
 ];
 
+export async function fetchShopsQueueSummary(): Promise<Record<string, ShopQueueSummaryMetric>> {
+  const supabase = getSupabaseClient();
+  const rpcClient = supabase as unknown as {
+    rpc: (fn: string) => Promise<{ data: QueueSummaryRow[] | null; error: unknown }>;
+  };
+  const { data: queueSummary, error: queueError } = await rpcClient.rpc('get_shops_queue_summary');
+  if (queueError) throw queueError;
+
+  const shopInfoMap: Record<string, ShopQueueSummaryMetric> = {};
+  if (Array.isArray(queueSummary)) {
+    queueSummary.forEach(row => {
+      shopInfoMap[row.shop_id] = {
+        count: Number(row.waiting_count) || 0,
+        totalWait: Number(row.estimated_wait_minutes) || 0
+      };
+    });
+  }
+  return shopInfoMap;
+}
+
 export async function fetchApprovedShopsWithQueue(): Promise<ShopWithQueueInfo[]> {
   const supabase = getSupabaseClient();
   const { data: shopsData, error: shopsError } = await supabase
@@ -61,19 +88,11 @@ export async function fetchApprovedShopsWithQueue(): Promise<ShopWithQueueInfo[]
 
   if (shopsError) throw shopsError;
 
-  const rpcClient = supabase as unknown as {
-    rpc: (fn: string) => Promise<{ data: QueueSummaryRow[] | null; error: unknown }>;
-  };
-  const { data: queueSummary, error: queueError } = await rpcClient.rpc('get_shops_queue_summary');
-
-  const shopInfoMap: Record<string, { count: number; totalWait: number }> = {};
-  if (!queueError && Array.isArray(queueSummary)) {
-    queueSummary.forEach(row => {
-      shopInfoMap[row.shop_id] = {
-        count: Number(row.waiting_count) || 0,
-        totalWait: Number(row.estimated_wait_minutes) || 0
-      };
-    });
+  let shopInfoMap: Record<string, ShopQueueSummaryMetric> = {};
+  try {
+    shopInfoMap = await fetchShopsQueueSummary();
+  } catch {
+    shopInfoMap = {};
   }
 
   return ((shopsData as unknown as Shop[]) || []).map(shop => ({
@@ -101,15 +120,13 @@ export async function fetchShopCatalog(shopId: string): Promise<ShopCatalogResul
 
     return {
       services: (svcRes.data as unknown as Service[]) || [],
-      barbers: (barberRes.data as unknown as Barber[]) || [],
-      usedFallback: false
+      barbers: (barberRes.data as unknown as Barber[]) || []
     };
   } catch (err) {
     console.warn('Failed to fetch services:', err);
     return {
       services: FALLBACK_SERVICES(shopId),
-      barbers: [],
-      usedFallback: true
+      barbers: []
     };
   }
 }
@@ -123,7 +140,10 @@ export async function joinShopQueue(params: JoinQueueParams): Promise<JoinQueueR
     rpc: (
       fn: string,
       args: { p_shop_id: string; p_service_id: string }
-    ) => Promise<{ data: JoinQueueRpcResult | null; error: unknown }>;
+    ) => Promise<{
+      data: JoinQueueRpcResult | null;
+      error: { message?: string; code?: string } | null;
+    }>;
   };
 
   const { data: rpcData, error: rpcError } = await rpcClient.rpc('join_queue', {
@@ -136,6 +156,13 @@ export async function joinShopQueue(params: JoinQueueParams): Promise<JoinQueueR
       entryId: rpcData.entry_id,
       queueNumber: rpcData.queue_number
     };
+  }
+
+  if (rpcError) {
+    const isMissingRpc = rpcError.code === 'PGRST202' || rpcError.code === '42883';
+    if (!isMissingRpc) {
+      throw new Error(rpcError.message || 'Could not join queue');
+    }
   }
 
   const insertPayload: QueueEntryInsert = {

@@ -81,6 +81,15 @@ export interface AdminSetUserRoleResult {
   new_role?: UserRole;
 }
 
+export interface AdminDeleteUserAccountResult {
+  success: boolean;
+  error?: string;
+  message?: string;
+  deleted_user_id?: string;
+  full_name?: string;
+  role?: UserRole;
+}
+
 const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
   id: 1,
   commission_type: 'flat',
@@ -478,6 +487,52 @@ export async function adminSetUserRole(
       success: false,
       error: 'NETWORK_ERROR',
       message: err instanceof Error ? err.message : 'Could not update user role.'
+    };
+  }
+}
+
+export async function adminDeleteUserAccount(
+  userId: string
+): Promise<AdminDeleteUserAccountResult> {
+  if (!userId) {
+    return {
+      success: false,
+      error: 'INVALID_USER',
+      message: 'Target user ID is required.'
+    };
+  }
+
+  const supabase = getSupabaseClient();
+  try {
+    const { data, error } = await (
+      supabase.rpc as unknown as (
+        fn: string,
+        args: Record<string, unknown>
+      ) => Promise<{ data: unknown; error: { message?: string } | null }>
+    )('admin_delete_user_account', {
+      p_user_id: userId
+    });
+
+    if (error) {
+      return {
+        success: false,
+        error: 'RPC_ERROR',
+        message: error.message || 'Could not delete user account.'
+      };
+    }
+
+    return (
+      (data as AdminDeleteUserAccountResult) || {
+        success: false,
+        error: 'EMPTY_RESPONSE',
+        message: 'No response from server.'
+      }
+    );
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: 'NETWORK_ERROR',
+      message: err instanceof Error ? err.message : 'Could not delete user account.'
     };
   }
 }

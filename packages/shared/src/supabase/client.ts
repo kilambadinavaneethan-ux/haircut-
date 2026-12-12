@@ -7,6 +7,7 @@ export interface CreateClientOptions {
   supabaseUrl?: string;
   supabaseAnonKey?: string;
   customStorage?: SupportedStorage;
+  storageKey?: string;
   persistSession?: boolean;
 }
 
@@ -53,18 +54,144 @@ function resolveSupabaseConfig(options: CreateClientOptions): {
 
 let globalClientInstance: SupabaseClient<Database> | null = null;
 let defaultStorage: SupportedStorage | undefined;
+let defaultStorageKey: string | undefined;
+
+interface WebStorageLike {
+  getItem: (key: string) => string | null;
+  setItem: (key: string, value: string) => void;
+  removeItem: (key: string) => void;
+}
+
+const webTabIdByNamespace = new Map<string, string>();
+const webTabMemoryFallback = new Map<string, string>();
+
+function getWebSessionStorage(): WebStorageLike | null {
+  try {
+    const candidate = (globalThis as unknown as { sessionStorage?: WebStorageLike }).sessionStorage;
+    return candidate && typeof candidate.getItem === 'function' ? candidate : null;
+  } catch {
+    return null;
+  }
+}
+
+function getOrCreateWebTabId(namespace: string): string {
+  const cached = webTabIdByNamespace.get(namespace);
+  if (cached) return cached;
+
+  const tabIdStorageKey = `${namespace}-tab-id`;
+  const sessionStore = getWebSessionStorage();
+  try {
+    const existing = sessionStore?.getItem(tabIdStorageKey);
+    if (existing) {
+      webTabIdByNamespace.set(namespace, existing);
+      return existing;
+    }
+  } catch {
+    // Ignore storage read restrictions
+  }
+
+  const randomCrypto = (globalThis as unknown as { crypto?: { randomUUID?: () => string } }).crypto;
+  const generated =
+    typeof randomCrypto?.randomUUID === 'function'
+      ? randomCrypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+  try {
+    sessionStore?.setItem(tabIdStorageKey, generated);
+  } catch {
+    // Ignore storage write restrictions
+  }
+
+  webTabIdByNamespace.set(namespace, generated);
+  return generated;
+}
 
 /**
- * Registers a persistent storage adapter for the shared singleton Supabase client.
- * Must be called before the first getSupabaseClient() call (e.g. at mobile app startup).
- * If a singleton client was already created without storage, it is reset so the next
- * getSupabaseClient() call uses the configured persistent storage.
+ * Creates a browser-tab-isolated storage adapter backed by sessionStorage (with an
+ * in-memory fallback) and a unique per-tab storageKey so opening multiple browser tabs
+ * never shares or overwrites auth sessions across tabs via localStorage or BroadcastChannel.
  */
-export function configureSupabaseStorage(storage: SupportedStorage): void {
-  if (defaultStorage === storage) {
+export function createWebTabStorage(namespace: string): {
+  storage: SupportedStorage;
+  storageKey: string;
+} {
+  const tabId = getOrCreateWebTabId(namespace);
+  const storage: SupportedStorage = {
+    async getItem(key: string): Promise<string | null> {
+      try {
+        const sessionStore = getWebSessionStorage();
+        if (sessionStore) {
+          return sessionStore.getItem(key);
+        }
+      } catch {
+        // Fallback to per-tab in-memory storage
+      }
+      return webTabMemoryFallback.get(key) ?? null;
+    },
+    async setItem(key: string, value: string): Promise<void> {
+      try {
+        const sessionStore = getWebSessionStorage();
+        if (sessionStore) {
+          sessionStore.setItem(key, value);
+          return;
+        }
+      } catch {
+        // Fallback to per-tab in-memory storage
+      }
+      webTabMemoryFallback.set(key, value);
+    },
+    async removeItem(key: string): Promise<void> {
+      webTabMemoryFallback.delete(key);
+      try {
+        const sessionStore = getWebSessionStorage();
+        sessionStore?.removeItem(key);
+      } catch {
+        // Ignore
+      }
+    }
+  };
+
+  return {
+    storage,
+    storageKey: `${namespace}-auth-${tabId}`
+  };
+}
+
+/**
+ * Configures the singleton Supabase client for a specific app namespace.
+ * On web, isolates auth per browser tab using sessionStorage + a per-tab storageKey;
+ * on native, uses the supplied persistent storage adapter (if any) and app-scoped storageKey.
+ */
+export function configureAppSupabaseClient(
+  namespace: string,
+  nativeStorage?: SupportedStorage
+): void {
+  const isBrowser = typeof window !== 'undefined' && typeof document !== 'undefined';
+  if (isBrowser) {
+    const { storage, storageKey } = createWebTabStorage(namespace);
+    configureSupabaseStorage(storage, storageKey);
+    return;
+  }
+  configureSupabaseStorage(nativeStorage, `${namespace}-auth`);
+}
+
+/**
+ * Registers a persistent storage adapter (and optional auth storage key) for the
+ * shared singleton Supabase client. Must be called before the first getSupabaseClient()
+ * call (e.g. at app startup). If a singleton client was already created with a
+ * different storage adapter or key, it is reset so the next getSupabaseClient() call
+ * uses the updated configuration.
+ */
+export function configureSupabaseStorage(
+  storage: SupportedStorage | undefined,
+  storageKey?: string
+): void {
+  const normalizedKey = storageKey?.trim() || undefined;
+  if (defaultStorage === storage && defaultStorageKey === normalizedKey) {
     return;
   }
   defaultStorage = storage;
+  defaultStorageKey = normalizedKey;
   if (globalClientInstance) {
     globalClientInstance = null;
   }
@@ -76,15 +203,17 @@ export function configureSupabaseStorage(storage: SupportedStorage): void {
 export function getSupabaseClient(options: CreateClientOptions = {}): SupabaseClient<Database> {
   const { url, anonKey } = resolveSupabaseConfig(options);
 
-  if (globalClientInstance && !options.customStorage) {
+  if (globalClientInstance && !options.customStorage && !options.storageKey) {
     return globalClientInstance;
   }
 
   const storage = options.customStorage ?? defaultStorage;
+  const storageKey = options.storageKey?.trim() || defaultStorageKey;
 
   const client = createClient<Database>(url, anonKey, {
     auth: {
       storage,
+      ...(storageKey ? { storageKey } : {}),
       autoRefreshToken: true,
       persistSession: options.persistSession ?? true,
       detectSessionInUrl: typeof window !== 'undefined' && typeof document !== 'undefined'
@@ -96,7 +225,7 @@ export function getSupabaseClient(options: CreateClientOptions = {}): SupabaseCl
     }
   });
 
-  if (!options.customStorage) {
+  if (!options.customStorage && !options.storageKey) {
     globalClientInstance = client;
   }
 

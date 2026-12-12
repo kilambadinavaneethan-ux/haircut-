@@ -1,4 +1,4 @@
-﻿import React, { useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { toQR } from 'toqr';
@@ -96,9 +96,14 @@ function buildQRBitmapDataUri(value: string): string | null {
   }
 }
 
-export function QRCodeDisplay({ value, size = 180, label = 'Scan at shop' }: QRCodeDisplayProps) {
+export const QRCodeDisplay = React.memo(function QRCodeDisplay({
+  value,
+  size = 180,
+  label = 'Scan at shop'
+}: QRCodeDisplayProps) {
   const theme = useTheme();
   const imageUri = useMemo(() => buildQRBitmapDataUri(value), [value]);
+  const imageSource = useMemo(() => (imageUri ? { uri: imageUri } : null), [imageUri]);
 
   const bracketColor = { borderColor: theme.colors.accent };
 
@@ -158,15 +163,16 @@ export function QRCodeDisplay({ value, size = 180, label = 'Scan at shop' }: QRC
           }
         ]}
       >
-        {!imageUri ? (
+        {!imageSource ? (
           <View style={[styles.loadingBox, { width: size, height: size }]}>
             <ActivityIndicator color={theme.colors.accent} />
           </View>
         ) : (
           <Image
-            source={{ uri: imageUri }}
+            source={imageSource}
             style={{ width: size, height: size }}
             resizeMode="contain"
+            fadeDuration={0}
           />
         )}
       </View>
@@ -184,7 +190,7 @@ export function QRCodeDisplay({ value, size = 180, label = 'Scan at shop' }: QRC
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   outerFrame: {

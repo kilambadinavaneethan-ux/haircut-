@@ -7,7 +7,6 @@ import {
   isFeeDisputable,
   formatFeeAmount,
   calculateEstimatedWaitTime,
-  calculateShopCurrentWait,
   formatEstimatedWaitDisplay,
   generateQueueQRPayload,
   parseQueueQRPayload,
@@ -15,12 +14,30 @@ import {
   applyMyReferral,
   normalizeShopJoinCode,
   formatShopJoinCode,
+  formatShopTime12h,
+  formatShopTimeHHMM,
+  parseAndFormatShopTime,
+  parseShopTime12hParts,
+  buildShopTimeFrom12h,
   calculateCommission,
   formatCommissionRule,
   formatCommissionNoticeForApp,
+  adminDeleteUserAccount,
+  LIVE_QUEUE_AUTO_REFRESH_MS,
+  mergeShopQueueSummaries,
+  normalizeCustomerCodeQuery,
+  searchShopCustomersByCode,
+  addShopWalkinCustomer,
+  PRIVATE_CUSTOMER_LABEL,
+  getQueueEntryCustomerDisplayName,
+  getQueueEntryCustomerPhone,
+  sanitizeShopQueueEntries,
+  QueueEntryWithDetails,
   configureSupabaseStorage,
+  createWebTabStorage,
   getSupabaseClient,
   createIsolatedAuthClient,
+  resolveDeviceCoordinates,
   buildFreeMapHtml,
   buildFreeMapCommandScript,
   OPENFREEMAP_LIBERTY_STYLE_URL,
@@ -294,6 +311,13 @@ test('QuickCut Test Suite - Core Business Rules, Security & Invariants', async t
     assert.strictEqual(parsed.shopId, shopId);
     assert.strictEqual(parsed.token, token);
 
+    // Deterministic timestamp prevents QR re-encoding flicker across re-renders
+    const fixedTs = 1765500000000;
+    const stableA = generateQueueQRPayload(entryId, shopId, token, fixedTs);
+    const stableB = generateQueueQRPayload(entryId, shopId, token, fixedTs);
+    assert.strictEqual(stableA, stableB);
+    assert.strictEqual(parseQueueQRPayload(stableA)?.timestamp, fixedTs);
+
     // Reject invalid / corrupted QR strings
     assert.strictEqual(parseQueueQRPayload('random string'), null);
     assert.strictEqual(parseQueueQRPayload('{"platform":"OtherApp"}'), null);
@@ -344,7 +368,7 @@ test('QuickCut Test Suite - Core Business Rules, Security & Invariants', async t
 
     const invoices = new Map<string, Invoice>();
 
-    function generateInvoice(shopId: string, month: string, billableCount: number): Invoice {
+    function generateInvoice(shopId: string, month: string, _billableCount: number): Invoice {
       const key = `${shopId}-${month}`;
       const existing = invoices.get(key);
 
@@ -3063,6 +3087,17 @@ test('QuickCut Test Suite - Core Business Rules, Security & Invariants', async t
             beforeIsolated,
             'isolated auth client must not use persistent storage'
           );
+
+          // Scoped storageKey updates must also rebuild singleton & isolate auth keys
+          configureSupabaseStorage(storage2, 'quickcut-customer-auth-tab-a');
+          const scopedA = getSupabaseClient();
+          configureSupabaseStorage(storage2, 'quickcut-customer-auth-tab-b');
+          const scopedB = getSupabaseClient();
+          assert.notStrictEqual(
+            scopedA,
+            scopedB,
+            'changing storageKey must rebuild singleton with isolated auth key'
+          );
         } finally {
           if (prevUrl === undefined) delete process.env.SUPABASE_URL;
           else process.env.SUPABASE_URL = prevUrl;
@@ -3071,5 +3106,388 @@ test('QuickCut Test Suite - Core Business Rules, Security & Invariants', async t
         }
       }
     );
+
+    await suite.test(
+      '22b. createWebTabStorage isolates sessionStorage and BroadcastChannel storageKey per tab',
+      async () => {
+        const g = globalThis as unknown as {
+          sessionStorage?: {
+            getItem: (key: string) => string | null;
+            setItem: (key: string, value: string) => void;
+            removeItem: (key: string) => void;
+          };
+        };
+        const prevSessionStorage = g.sessionStorage;
+
+        const makeTabSessionStorage = () => {
+          const map = new Map<string, string>();
+          return {
+            getItem: (key: string) => map.get(key) ?? null,
+            setItem: (key: string, value: string) => {
+              map.set(key, value);
+            },
+            removeItem: (key: string) => {
+              map.delete(key);
+            }
+          };
+        };
+
+        try {
+          g.sessionStorage = makeTabSessionStorage();
+          const tab1 = createWebTabStorage('quickcut-test-tab-1');
+          await tab1.storage.setItem(tab1.storageKey, '{"user":"customer-a"}');
+
+          g.sessionStorage = makeTabSessionStorage();
+          const tab2 = createWebTabStorage('quickcut-test-tab-2');
+          await tab2.storage.setItem(tab2.storageKey, '{"user":"customer-b"}');
+
+          assert.notStrictEqual(
+            tab1.storageKey,
+            tab2.storageKey,
+            'distinct tabs must receive distinct storageKeys so BroadcastChannel never leaks sessions'
+          );
+          assert.strictEqual(await tab2.storage.getItem(tab2.storageKey), '{"user":"customer-b"}');
+          assert.strictEqual(
+            await tab2.storage.getItem(tab1.storageKey),
+            null,
+            'tab 2 sessionStorage must not contain tab 1 session'
+          );
+        } finally {
+          if (prevSessionStorage === undefined) {
+            delete g.sessionStorage;
+          } else {
+            g.sessionStorage = prevSessionStorage;
+          }
+        }
+      }
+    );
+  });
+
+  // =========================================================================
+  // 23. Shop Operating Hours Parsing & Formatting
+  // =========================================================================
+  await t.test('23. Shop Operating Hours Parsing & Formatting', async suite => {
+    await suite.test(
+      '23a. parseAndFormatShopTime normalizes 24h and 12h inputs and rejects invalid times',
+      () => {
+        assert.strictEqual(parseAndFormatShopTime('9:00'), '09:00:00');
+        assert.strictEqual(parseAndFormatShopTime('21:30'), '21:30:00');
+        assert.strictEqual(parseAndFormatShopTime('09:15:00'), '09:15:00');
+        assert.strictEqual(parseAndFormatShopTime('9:30 pm'), '21:30:00');
+        assert.strictEqual(parseAndFormatShopTime('12:00 AM'), '00:00:00');
+        assert.strictEqual(parseAndFormatShopTime('12:45 PM'), '12:45:00');
+        assert.strictEqual(parseAndFormatShopTime('25:00'), null);
+        assert.strictEqual(parseAndFormatShopTime('invalid'), null);
+      }
+    );
+
+    await suite.test(
+      '23b. formatShopTimeHHMM and formatShopTime12h format opening and closing hours cleanly',
+      () => {
+        assert.strictEqual(formatShopTimeHHMM('09:00:00'), '09:00');
+        assert.strictEqual(formatShopTimeHHMM('21:30:00'), '21:30');
+        assert.strictEqual(formatShopTimeHHMM(null, '21:00'), '21:00');
+        assert.strictEqual(formatShopTime12h('09:00:00'), '9:00 AM');
+        assert.strictEqual(formatShopTime12h('21:00:00'), '9:00 PM');
+        assert.strictEqual(formatShopTime12h('00:15:00'), '12:15 AM');
+      }
+    );
+
+    await suite.test(
+      '23c. parseShopTime12hParts and buildShopTimeFrom12h round-trip AM/PM times accurately',
+      () => {
+        assert.deepStrictEqual(parseShopTime12hParts('09:30:00'), {
+          hour12: 9,
+          minute: 30,
+          period: 'AM'
+        });
+        assert.deepStrictEqual(parseShopTime12hParts('21:45:00'), {
+          hour12: 9,
+          minute: 45,
+          period: 'PM'
+        });
+        assert.deepStrictEqual(parseShopTime12hParts('00:00:00'), {
+          hour12: 12,
+          minute: 0,
+          period: 'AM'
+        });
+        assert.deepStrictEqual(parseShopTime12hParts('12:15:00'), {
+          hour12: 12,
+          minute: 15,
+          period: 'PM'
+        });
+        assert.strictEqual(buildShopTimeFrom12h(9, 30, 'AM'), '09:30:00');
+        assert.strictEqual(buildShopTimeFrom12h(9, 45, 'PM'), '21:45:00');
+        assert.strictEqual(buildShopTimeFrom12h(12, 0, 'AM'), '00:00:00');
+        assert.strictEqual(buildShopTimeFrom12h(12, 15, 'PM'), '12:15:00');
+      }
+    );
+  });
+
+  // =========================================================================
+  // 24. Resilient Device Location Resolution
+  // =========================================================================
+  await t.test('24. Resilient Device Location Resolution', async suite => {
+    await suite.test(
+      '24a. Reports services_disabled when device location toggle is off',
+      async () => {
+        const outcome = await resolveDeviceCoordinates({
+          Accuracy: { Low: 1, Balanced: 3 },
+          requestForegroundPermissionsAsync: async () => ({ status: 'granted', canAskAgain: true }),
+          hasServicesEnabledAsync: async () => false,
+          getCurrentPositionAsync: async () => ({ coords: { latitude: 11, longitude: 77 } })
+        });
+        assert.deepStrictEqual(outcome, {
+          ok: false,
+          reason: 'services_disabled',
+          canAskAgain: true
+        });
+      }
+    );
+
+    await suite.test(
+      '24b. Falls back from Balanced accuracy to Low accuracy and then last-known position',
+      async () => {
+        const lowFallback = await resolveDeviceCoordinates({
+          Accuracy: { Low: 1, Balanced: 3 },
+          requestForegroundPermissionsAsync: async () => ({ status: 'granted' }),
+          hasServicesEnabledAsync: async () => true,
+          getCurrentPositionAsync: async opts => {
+            if (opts?.accuracy === 3) throw new Error('Balanced GPS unavailable');
+            return { coords: { latitude: 11.0168, longitude: 76.9558 } };
+          }
+        });
+        assert.deepStrictEqual(lowFallback, {
+          ok: true,
+          coords: { latitude: 11.0168, longitude: 76.9558 }
+        });
+
+        const cachedFallback = await resolveDeviceCoordinates({
+          Accuracy: { Low: 1, Balanced: 3 },
+          requestForegroundPermissionsAsync: async () => ({ status: 'granted' }),
+          getCurrentPositionAsync: async () => {
+            throw new Error('All live providers unavailable');
+          },
+          getLastKnownPositionAsync: async () => ({
+            coords: { latitude: 12.9716, longitude: 77.5946 }
+          })
+        });
+        assert.deepStrictEqual(cachedFallback, {
+          ok: true,
+          coords: { latitude: 12.9716, longitude: 77.5946 }
+        });
+      }
+    );
+
+    await suite.test('24c. Preserves canAskAgain on foreground permission denial', async () => {
+      const outcome = await resolveDeviceCoordinates({
+        Accuracy: { Low: 1, Balanced: 3 },
+        requestForegroundPermissionsAsync: async () => ({ status: 'denied', canAskAgain: false }),
+        getCurrentPositionAsync: async () => ({ coords: { latitude: 0, longitude: 0 } })
+      });
+      assert.deepStrictEqual(outcome, {
+        ok: false,
+        reason: 'permission_denied',
+        canAskAgain: false
+      });
+    });
+
+    await suite.test(
+      '24d. Web resolution avoids getLastKnownPositionAsync and falls back cleanly',
+      async () => {
+        let calledLastKnown = false;
+        const outcome = await resolveDeviceCoordinates(
+          {
+            Accuracy: { Low: 1, Balanced: 3 },
+            requestForegroundPermissionsAsync: async () => ({ status: 'granted' }),
+            getCurrentPositionAsync: async () => ({
+              coords: { latitude: 13.0827, longitude: 80.2707 }
+            }),
+            getLastKnownPositionAsync: async () => {
+              calledLastKnown = true;
+              throw new Error('UnavailabilityError on web');
+            }
+          },
+          { isWeb: true }
+        );
+        assert.strictEqual(calledLastKnown, false);
+        assert.deepStrictEqual(outcome, {
+          ok: true,
+          coords: { latitude: 13.0827, longitude: 80.2707 }
+        });
+      }
+    );
+  });
+
+  // =========================================================================
+  // 25. Live Queue Auto-Refresh & Selective Summary Merging
+  // =========================================================================
+  await t.test('25. Live Queue Auto-Refresh & Selective Summary Merging', async suite => {
+    await suite.test('25a. Live queue auto-refresh cadence is fixed at 5 seconds', () => {
+      assert.strictEqual(LIVE_QUEUE_AUTO_REFRESH_MS, 5000);
+    });
+
+    await suite.test(
+      '25b. mergeShopQueueSummaries preserves reference when unchanged and patches updated queue waits only',
+      () => {
+        const shops = [
+          { id: 'shop-1', name: 'Crown', queueLength: 2, estimatedWaitMinutes: 25 },
+          { id: 'shop-2', name: 'Fade', queueLength: 0, estimatedWaitMinutes: 0 }
+        ];
+
+        const unchanged = mergeShopQueueSummaries(shops, {
+          'shop-1': { count: 2, totalWait: 25 },
+          'shop-2': { count: 0, totalWait: 0 }
+        });
+        assert.strictEqual(unchanged, shops);
+
+        const patched = mergeShopQueueSummaries(shops, {
+          'shop-1': { count: 3, totalWait: 40 },
+          'shop-2': { count: 0, totalWait: 0 }
+        });
+        assert.notStrictEqual(patched, shops);
+        assert.deepStrictEqual(patched[0], {
+          id: 'shop-1',
+          name: 'Crown',
+          queueLength: 3,
+          estimatedWaitMinutes: 40
+        });
+        assert.strictEqual(patched[1], shops[1]);
+      }
+    );
+  });
+
+  // =========================================================================
+  // 26. Short Customer ID Lookup & Walk-in Linking Helpers
+  // =========================================================================
+  await t.test('26. Short Customer ID Lookup & Walk-in Validation', async suite => {
+    await suite.test('26a. normalizeCustomerCodeQuery trims and collapses spaces', () => {
+      assert.strictEqual(normalizeCustomerCodeQuery('  QC-482910  '), 'QC-482910');
+      assert.strictEqual(normalizeCustomerCodeQuery('  Rahul   Sharma '), 'Rahul Sharma');
+    });
+
+    await suite.test(
+      '26b. searchShopCustomersByCode returns empty array for short queries without hitting RPC',
+      async () => {
+        const resEmpty = await searchShopCustomersByCode('shop-1', ' ');
+        const resSingle = await searchShopCustomersByCode('shop-1', 'Q');
+        assert.deepStrictEqual(resEmpty, []);
+        assert.deepStrictEqual(resSingle, []);
+      }
+    );
+
+    await suite.test(
+      '26c. addShopWalkinCustomer rejects empty guest name when no customerId is selected',
+      async () => {
+        await assert.rejects(
+          () =>
+            addShopWalkinCustomer({
+              shopId: 'shop-1',
+              serviceId: 'svc-1',
+              guestName: '   ',
+              customerId: null
+            }),
+          /Please enter a customer name or select a Customer ID/
+        );
+      }
+    );
+  });
+
+  // =========================================================================
+  // 27. Customer Privacy Controls for Shop Owners & Staff
+  // =========================================================================
+  await t.test('27. Customer Privacy Masking (Name & Phone)', async suite => {
+    const baseEntry: QueueEntryWithDetails = {
+      id: 'q-priv-1',
+      shop_id: 'shop-1',
+      customer_id: 'cust-1',
+      barber_id: null,
+      service_id: 'svc-1',
+      guest_name: 'Rahul Sharma',
+      guest_phone: '+91 9876543210',
+      queue_number: 4,
+      status: 'waiting',
+      qr_code_token: 'tok-1',
+      checked_in_at: null,
+      called_at: null,
+      completed_at: null,
+      is_walkin: false,
+      is_billable: false,
+      platform_fee_inr: 0,
+      queue_date: '2026-12-12',
+      created_at: '2026-12-12T10:00:00Z',
+      updated_at: '2026-12-12T10:00:00Z',
+      customer: {
+        id: 'cust-1',
+        role: 'customer',
+        full_name: 'Rahul Sharma',
+        phone: '+91 9876543210',
+        avatar_url: 'https://example.com/avatar.png',
+        customer_code: 'QC-482910',
+        hide_name_from_shop: false,
+        hide_phone_from_shop: false,
+        created_at: '2026-12-12T09:00:00Z',
+        updated_at: '2026-12-12T09:00:00Z'
+      }
+    };
+
+    await suite.test(
+      '27a. Display helpers respect hide_name_from_shop and hide_phone_from_shop toggles',
+      () => {
+        assert.strictEqual(getQueueEntryCustomerDisplayName(baseEntry), 'Rahul Sharma');
+        assert.strictEqual(getQueueEntryCustomerPhone(baseEntry), '+91 9876543210');
+
+        const hiddenNameOnly: QueueEntryWithDetails = {
+          ...baseEntry,
+          customer: { ...baseEntry.customer!, hide_name_from_shop: true }
+        };
+        assert.strictEqual(
+          getQueueEntryCustomerDisplayName(hiddenNameOnly),
+          PRIVATE_CUSTOMER_LABEL
+        );
+        assert.strictEqual(getQueueEntryCustomerPhone(hiddenNameOnly), '+91 9876543210');
+
+        const hiddenPhoneOnly: QueueEntryWithDetails = {
+          ...baseEntry,
+          customer: { ...baseEntry.customer!, hide_phone_from_shop: true }
+        };
+        assert.strictEqual(getQueueEntryCustomerDisplayName(hiddenPhoneOnly), 'Rahul Sharma');
+        assert.strictEqual(getQueueEntryCustomerPhone(hiddenPhoneOnly), null);
+      }
+    );
+
+    await suite.test(
+      '27b. sanitizeShopQueueEntries strips hidden PII while preserving customer_code',
+      () => {
+        const bothHidden: QueueEntryWithDetails = {
+          ...baseEntry,
+          customer: {
+            ...baseEntry.customer!,
+            hide_name_from_shop: true,
+            hide_phone_from_shop: true
+          }
+        };
+        const [sanitized, untouched] = sanitizeShopQueueEntries([bothHidden, baseEntry]);
+
+        assert.strictEqual(sanitized.guest_name, PRIVATE_CUSTOMER_LABEL);
+        assert.strictEqual(sanitized.guest_phone, null);
+        assert.strictEqual(sanitized.customer?.full_name, PRIVATE_CUSTOMER_LABEL);
+        assert.strictEqual(sanitized.customer?.phone, null);
+        assert.strictEqual(sanitized.customer?.avatar_url, null);
+        assert.strictEqual(sanitized.customer?.customer_code, 'QC-482910');
+        assert.strictEqual(untouched, baseEntry);
+      }
+    );
+  });
+
+  // =========================================================================
+  // 28. Admin Account Deletion Validation
+  // =========================================================================
+  await t.test('28. Admin Account Deletion Helper', async suite => {
+    await suite.test('28a. adminDeleteUserAccount rejects blank userId cleanly', async () => {
+      const res = await adminDeleteUserAccount('');
+      assert.strictEqual(res.success, false);
+      assert.strictEqual(res.error, 'INVALID_USER');
+    });
   });
 });

@@ -173,7 +173,7 @@ export function calculateEstimatedWaitTime(input: WaitTimeInput): EstimatedWaitC
   }
 
   // 3. Determine target's wait time
-  let estimatedMinutes = 0;
+  let estimatedMinutes: number;
   if (target.barber_id) {
     const targetChannel = channels.find(c => c.id === target.barber_id);
     if (targetChannel) {
@@ -290,4 +290,36 @@ export function formatEstimatedWaitDisplay(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const remainingMins = minutes % 60;
   return remainingMins > 0 ? `~${hours}h ${remainingMins}m (Est.)` : `~${hours}h (Est.)`;
+}
+
+export const LIVE_QUEUE_AUTO_REFRESH_MS = 5_000;
+
+export interface ShopQueueSummaryMetric {
+  count: number;
+  totalWait: number;
+}
+
+/**
+ * Merges fresh shop queue length and estimated wait time updates without altering shop
+ * objects whose queue metrics are unchanged, avoiding unnecessary map/list re-renders.
+ */
+export function mergeShopQueueSummaries<
+  T extends { id: string; queueLength: number; estimatedWaitMinutes: number }
+>(shops: T[], summaryByShopId: Record<string, ShopQueueSummaryMetric>): T[] {
+  let changed = false;
+  const next = shops.map(shop => {
+    const summary = summaryByShopId[shop.id];
+    const nextLength = summary?.count ?? 0;
+    const nextWait = summary?.totalWait ?? 0;
+    if (shop.queueLength === nextLength && shop.estimatedWaitMinutes === nextWait) {
+      return shop;
+    }
+    changed = true;
+    return {
+      ...shop,
+      queueLength: nextLength,
+      estimatedWaitMinutes: nextWait
+    };
+  });
+  return changed ? next : shops;
 }

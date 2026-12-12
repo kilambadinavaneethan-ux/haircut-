@@ -17,5 +17,6 @@ export * from './EmptyState';
 export * from './ErrorBanner';
 export * from './LoadingState';
 export * from './ModalSheet';
+export * from './WalkinCustomerModal';
 export * from './ConfirmDialog';
 export * from './FloatingTabBar';

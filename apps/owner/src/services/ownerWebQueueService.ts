@@ -1,4 +1,4 @@
-import { getSupabaseClient } from '@quickcut/shared';
+import { addShopWalkinCustomer, getSupabaseClient } from '@quickcut/shared';
 
 export type QueueStatusUpdate = 'in_service' | 'completed' | 'no_show' | 'cancelled';
 
@@ -26,4 +26,16 @@ export async function updateQueueEntryStatus(
     .eq('id', entryId);
 
   if (error) throw error;
+}
+
+export async function addOwnerWebWalkin(
+  shopId: string,
+  submission: { guestName: string; serviceId: string; customerId?: string | null }
+): Promise<void> {
+  await addShopWalkinCustomer({
+    shopId,
+    serviceId: submission.serviceId,
+    guestName: submission.guestName,
+    customerId: submission.customerId || null
+  });
 }

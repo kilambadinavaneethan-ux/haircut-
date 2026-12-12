@@ -1,6 +1,10 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { QueueEntryWithDetails } from '@quickcut/shared';
+import {
+  getQueueEntryCustomerDisplayName,
+  getQueueEntryCustomerPhone,
+  QueueEntryWithDetails
+} from '@quickcut/shared';
 import {
   AppText,
   Button,
@@ -27,6 +31,7 @@ export interface QueueScreenProps {
   onStartService: (entry: QueueEntryWithDetails) => void;
   onCompleteService: (entry: QueueEntryWithDetails) => void;
   onCancelTicket: (entry: QueueEntryWithDetails) => void;
+  onOpenAddWalkin: () => void;
 }
 
 export function QueueScreen({
@@ -40,7 +45,8 @@ export function QueueScreen({
   onVerifyCheckIn,
   onStartService,
   onCompleteService,
-  onCancelTicket
+  onCancelTicket,
+  onOpenAddWalkin
 }: QueueScreenProps) {
   const theme = useTheme();
 
@@ -50,6 +56,7 @@ export function QueueScreen({
       refreshing={refreshing}
       onRefresh={onRefresh}
       bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 32}
+      edges={['left', 'right']}
     >
       {dataError ? (
         <View style={styles.sectionGap}>
@@ -66,10 +73,17 @@ export function QueueScreen({
             label={isLive ? 'Live' : 'Connecting'}
             tone={isLive ? 'success' : 'neutral'}
           />
+          <AppText variant="caption" color="secondary" weight="700">
+            {activeQueueEntries.length} active
+          </AppText>
         </View>
-        <AppText variant="caption" color="secondary" weight="700">
-          {activeQueueEntries.length} active
-        </AppText>
+        <Button
+          label="Add Walk-in"
+          variant="primary"
+          size="sm"
+          icon="person-add-outline"
+          onPress={onOpenAddWalkin}
+        />
       </View>
 
       {loadingData && !refreshing ? (
@@ -89,7 +103,8 @@ export function QueueScreen({
           {activeQueueEntries.map(entry => {
             const isCheckedIn = !!entry.checked_in_at;
             const isInChair = entry.status === 'in_service';
-            const customerName = entry.customer?.full_name || entry.guest_name || 'Walk-in Guest';
+            const customerName = getQueueEntryCustomerDisplayName(entry, 'Walk-in Guest');
+            const customerPhone = getQueueEntryCustomerPhone(entry);
 
             return (
               <Card
@@ -130,6 +145,11 @@ export function QueueScreen({
                     <AppText variant="subheading" weight="700" numberOfLines={1}>
                       {customerName}
                     </AppText>
+                    {customerPhone ? (
+                      <AppText variant="caption" color="secondary" numberOfLines={1}>
+                        {customerPhone}
+                      </AppText>
+                    ) : null}
                     <AppText variant="caption" color="secondary" numberOfLines={1}>
                       {entry.service?.name || 'Haircut Service'} • ₹{entry.service?.price || 200}
                     </AppText>
@@ -139,6 +159,9 @@ export function QueueScreen({
                         tone={isCheckedIn ? 'success' : 'warning'}
                         icon={isCheckedIn ? 'checkmark-circle' : 'time-outline'}
                       />
+                      {entry.customer?.customer_code ? (
+                        <StatusPill label={entry.customer.customer_code} tone="accent" />
+                      ) : null}
                     </View>
                   </View>
 
@@ -233,7 +256,10 @@ const styles = StyleSheet.create({
     gap: 4
   },
   arrivalRow: {
-    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
     marginTop: 2
   },
   actionsRow: {

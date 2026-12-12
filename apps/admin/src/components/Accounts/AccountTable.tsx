@@ -12,6 +12,7 @@ interface AccountTableProps {
   onPageChange: (page: number) => void;
   onSelectSuspend: (profile: Profile) => void;
   onSelectEditRole: (profile: Profile) => void;
+  onSelectDelete: (profile: Profile) => void;
 }
 
 export function AccountTable({
@@ -23,7 +24,8 @@ export function AccountTable({
   totalFiltered,
   onPageChange,
   onSelectSuspend,
-  onSelectEditRole
+  onSelectEditRole,
+  onSelectDelete
 }: AccountTableProps) {
   return (
     <div className="admin-card" style={{ padding: 0, overflow: 'hidden' }}>
@@ -163,6 +165,28 @@ export function AccountTable({
                           }}
                         >
                           {isSuspended ? 'Unsuspend' : 'Suspend'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isSelf}
+                          onClick={() => onSelectDelete(profile)}
+                          title={
+                            isSelf
+                              ? 'Cannot delete your active admin account'
+                              : 'Permanently delete user account'
+                          }
+                          style={{
+                            padding: '6px 12px',
+                            borderRadius: 6,
+                            fontSize: 12,
+                            fontWeight: 600,
+                            background: 'var(--accent-rose-bg)',
+                            border: '1px solid var(--accent-rose-border)',
+                            color: 'var(--accent-rose-text)',
+                            opacity: isSelf ? 0.45 : 1
+                          }}
+                        >
+                          Delete
                         </button>
                       </div>
                     </td>

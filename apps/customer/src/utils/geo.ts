@@ -1,5 +1,5 @@
 import { Linking, Platform } from 'react-native';
-import type { Shop } from '@quickcut/shared';
+import { formatShopTime12h, parseShopTimeToMinutes, type Shop } from '@quickcut/shared';
 
 export interface Coordinates {
   latitude: number;
@@ -59,35 +59,20 @@ export function estimateTravelMinutes(distanceKm: number): number {
 /**
  * Formats distance and approximate ETA as e.g. "1.7 km · ~4 min".
  */
-export function formatDistanceAndEta(distanceKm: number): string {
+export function formatDistanceAndEta(distanceKm: number, unit: 'km' | 'mi' = 'km'): string {
   const etaMins = estimateTravelMinutes(distanceKm);
+  if (unit === 'mi') {
+    const miles = distanceKm * 0.621371;
+    return `${miles.toFixed(1)} mi · ~${etaMins} min`;
+  }
   return `${distanceKm.toFixed(1)} km · ~${etaMins} min`;
-}
-
-function parseTimeToMinutes(timeStr: string | null | undefined): number | null {
-  if (!timeStr) return null;
-  const parts = timeStr.split(':');
-  if (parts.length < 2) return null;
-  const hours = Number(parts[0]);
-  const minutes = Number(parts[1]);
-  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return null;
-  return hours * 60 + minutes;
 }
 
 /**
  * Formats "09:00:00" or "21:00:00" into "9:00 am" / "9:00 pm".
  */
 export function formatTime12h(timeStr: string | null | undefined): string {
-  const totalMinutes = parseTimeToMinutes(timeStr);
-  if (totalMinutes === null) return '--:--';
-
-  const normalized = ((totalMinutes % 1440) + 1440) % 1440;
-  const hours24 = Math.floor(normalized / 60);
-  const mins = normalized % 60;
-  const period = hours24 >= 12 ? 'pm' : 'am';
-  const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
-
-  return `${hours12}:${mins.toString().padStart(2, '0')} ${period}`;
+  return formatShopTime12h(timeStr);
 }
 
 /**
@@ -97,8 +82,8 @@ export function isShopWithinHours(
   shop: Pick<Shop, 'opening_time' | 'closing_time'>,
   now: Date = new Date()
 ): boolean {
-  const openMins = parseTimeToMinutes(shop.opening_time);
-  const closeMins = parseTimeToMinutes(shop.closing_time);
+  const openMins = parseShopTimeToMinutes(shop.opening_time);
+  const closeMins = parseShopTimeToMinutes(shop.closing_time);
   if (openMins === null || closeMins === null) return true;
 
   const nowMins = now.getHours() * 60 + now.getMinutes();

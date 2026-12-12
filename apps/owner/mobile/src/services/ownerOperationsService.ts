@@ -1,9 +1,11 @@
 import {
+  addShopWalkinCustomer,
   Barber,
   createIsolatedAuthClient,
   createStaffJoinCode,
   getSupabaseClient,
   listStaffJoinCodes,
+  ownerReleaseStaffFromShop,
   Profile,
   QueueEntryWithDetails,
   revokeStaffJoinCode,
@@ -121,6 +123,18 @@ export async function cancelOwnerTicket(entryId: string): Promise<void> {
   if (error) throw new Error(error.message || 'Could not cancel ticket.');
 }
 
+export async function addOwnerWalkinCustomer(
+  shopId: string,
+  submission: { guestName: string; serviceId: string; customerId?: string | null }
+): Promise<void> {
+  await addShopWalkinCustomer({
+    shopId,
+    serviceId: submission.serviceId,
+    guestName: submission.guestName,
+    customerId: submission.customerId || null
+  });
+}
+
 export async function provisionStaffAccount(
   ownerId: string,
   shop: Shop,
@@ -225,13 +239,13 @@ export async function toggleBarberActiveStatus(
   }
 }
 
-export async function removeBarber(barberId: string): Promise<void> {
-  const supabase = getSupabaseClient();
-  const barbersTable = supabase.from('barbers') as unknown as TableClient<Barber>;
-  const { error } = await barbersTable.delete().eq('id', barberId);
-  if (error) {
-    throw new Error(error.message || 'Could not remove barber.');
-  }
+export async function releaseStaffFromShop(params: {
+  shopId: string;
+  barberId?: string | null;
+  staffId?: string | null;
+  staffUserId?: string | null;
+}): Promise<void> {
+  await ownerReleaseStaffFromShop(params);
 }
 
 export async function saveShopService(
