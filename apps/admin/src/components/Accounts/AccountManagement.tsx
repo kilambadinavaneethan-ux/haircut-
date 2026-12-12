@@ -1,64 +1,35 @@
 import React, { useMemo, useState } from 'react';
 import type { Profile } from '@quickcut/shared';
-import { logAdminAction } from '../../utils/adminAudit';
+import { AccountAccess } from './AccountAccess';
 import { getWebAccountEmail } from '../../utils/anomalyDetector';
-import {
-  deleteWebUserAccount,
-  provisionWebAccount,
-  updateWebUserRole
-} from '../../services/adminWebAccountService';
+import { provisionWebAccount, updateWebUserRole } from '../../services/adminWebAccountService';
 import { AccountTable } from './AccountTable';
-import {
-  DeleteAccountModal,
-  EditRoleModal,
-  ProvisionAccountModal,
-  SuspendAccountModal
-} from './AccountModals';
+import { EditRoleModal, ProvisionAccountModal } from './AccountModals';
 
 interface AccountManagementProps {
   adminId: string;
   profiles: Profile[];
   onProfileUpdated: (updatedProfile: Profile) => void;
-  onProfileDeleted: (deletedProfile: Profile) => void;
 }
 
 const ITEMS_PER_PAGE = 8;
-const SUSPENDED_STORAGE_KEY = 'quickcut_suspended_users';
 const ROLE_FILTERS: Array<'all' | Profile['role']> = ['all', 'customer', 'owner', 'staff', 'admin'];
 
-function readSuspendedIds(): string[] {
-  try {
-    const raw = localStorage.getItem(SUSPENDED_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as string[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function AccountManagement({
-  adminId,
-  profiles,
-  onProfileUpdated,
-  onProfileDeleted
-}: AccountManagementProps) {
+export function AccountManagement({ adminId, profiles, onProfileUpdated }: AccountManagementProps) {
   const [roleFilter, setRoleFilter] = useState<'all' | Profile['role']>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
 
-  const [suspendedIds, setSuspendedIds] = useState<string[]>(readSuspendedIds);
-
-  const [suspendTarget, setSuspendTarget] = useState<Profile | null>(null);
-  const [suspendReason, setSuspendReason] = useState('');
   const [editRoleTarget, setEditRoleTarget] = useState<Profile | null>(null);
   const [selectedNewRole, setSelectedNewRole] = useState<Profile['role']>('customer');
-  const [deleteTarget, setDeleteTarget] = useState<Profile | null>(null);
+  const [accessTarget, setAccessTarget] = useState<Profile | null>(null);
 
   const [showProvisionModal, setShowProvisionModal] = useState(false);
   const [provisionedProfiles, setProvisionedProfiles] = useState<Profile[]>([]);
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [newPhone, setNewPhone] = useState('');
-  const [newPassword, setNewPassword] = useState('Password123!');
+  const [newPassword, setNewPassword] = useState('');
   const [newRole, setNewRole] = useState<Profile['role']>('staff');
 
   const [loading, setLoading] = useState(false);
@@ -91,49 +62,6 @@ export function AccountManagement({
     (currentPage - 1) * ITEMS_PER_PAGE,
     currentPage * ITEMS_PER_PAGE
   );
-
-  const handleToggleSuspend = async () => {
-    if (!suspendTarget) return;
-    setLoading(true);
-    setFeedbackMessage(null);
-
-    try {
-      const isCurrentlySuspended = suspendedIds.includes(suspendTarget.id);
-      const nextList = isCurrentlySuspended
-        ? suspendedIds.filter(id => id !== suspendTarget.id)
-        : [...suspendedIds, suspendTarget.id];
-
-      localStorage.setItem(SUSPENDED_STORAGE_KEY, JSON.stringify(nextList));
-      setSuspendedIds(nextList);
-
-      const actionName = isCurrentlySuspended
-        ? 'USER_ACCOUNT_UNSUSPENDED'
-        : 'USER_ACCOUNT_SUSPENDED';
-
-      await logAdminAction(adminId, actionName, 'profiles', suspendTarget.id, {
-        user_name: suspendTarget.full_name,
-        role: suspendTarget.role,
-        reason: suspendReason || 'Administrative intervention'
-      });
-
-      setFeedbackMessage({
-        type: 'success',
-        text: isCurrentlySuspended
-          ? `Account "${suspendTarget.full_name}" has been restored to active standing.`
-          : `Account "${suspendTarget.full_name}" has been suspended.`
-      });
-      setSuspendTarget(null);
-      setSuspendReason('');
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Unable to persist audit log';
-      setFeedbackMessage({
-        type: 'error',
-        text: `Failed to update account standing: ${msg}`
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleUpdateRole = async () => {
     if (!editRoleTarget) return;
@@ -191,37 +119,12 @@ export function AccountManagement({
       setNewName('');
       setNewEmail('');
       setNewPhone('');
-      setNewPassword('Password123!');
+      setNewPassword('');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Auth provisioning failed';
       setFeedbackMessage({
         type: 'error',
         text: `Provisioning failed: ${msg}`
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDeleteAccount = async () => {
-    if (!deleteTarget) return;
-    setLoading(true);
-    setFeedbackMessage(null);
-
-    try {
-      await deleteWebUserAccount(deleteTarget.id);
-      setProvisionedProfiles(prev => prev.filter(p => p.id !== deleteTarget.id));
-      onProfileDeleted(deleteTarget);
-      setFeedbackMessage({
-        type: 'success',
-        text: `Deleted account for "${deleteTarget.full_name || 'User'}" (${deleteTarget.role.toUpperCase()}).`
-      });
-      setDeleteTarget(null);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Delete error';
-      setFeedbackMessage({
-        type: 'error',
-        text: `Could not delete account: ${msg}`
       });
     } finally {
       setLoading(false);
@@ -345,43 +248,25 @@ export function AccountManagement({
       <AccountTable
         profiles={paginatedProfiles}
         adminId={adminId}
-        suspendedIds={suspendedIds}
         currentPage={currentPage}
         totalPages={totalPages}
         totalFiltered={filteredProfiles.length}
         onPageChange={setCurrentPage}
-        onSelectSuspend={profile => {
-          setSuspendTarget(profile);
-          setSuspendReason('');
-        }}
         onSelectEditRole={profile => {
           setEditRoleTarget(profile);
           setSelectedNewRole(profile.role);
         }}
-        onSelectDelete={profile => setDeleteTarget(profile)}
+        onSelectAccess={profile => setAccessTarget(profile)}
       />
 
-      {deleteTarget && (
-        <DeleteAccountModal
-          target={deleteTarget}
-          loading={loading}
-          onClose={() => setDeleteTarget(null)}
-          onConfirm={() => void handleDeleteAccount()}
+      {accessTarget && (
+        <AccountAccess
+          key={accessTarget.id}
+          target={accessTarget}
+          onUpdate={onProfileUpdated}
+          onClose={() => setAccessTarget(null)}
         />
       )}
-
-      {suspendTarget && (
-        <SuspendAccountModal
-          target={suspendTarget}
-          isSuspended={suspendedIds.includes(suspendTarget.id)}
-          reason={suspendReason}
-          loading={loading}
-          onReasonChange={setSuspendReason}
-          onClose={() => setSuspendTarget(null)}
-          onConfirm={() => void handleToggleSuspend()}
-        />
-      )}
-
       {editRoleTarget && (
         <EditRoleModal
           target={editRoleTarget}

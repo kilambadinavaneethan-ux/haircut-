@@ -1,3 +1,4 @@
+import { AccountAccess } from './AccountAccess';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import { Profile, Shop, UserRole } from '@quickcut/shared';
@@ -56,7 +57,6 @@ export interface AccountsScreenProps {
     password: string;
   }) => Promise<{ ok: boolean; error?: string; receipt?: ProvisionedAccountReceipt }>;
   onChangeRole: (profile: Profile, newRole: UserRole) => Promise<{ ok: boolean; error?: string }>;
-  onDeleteAccount: (profile: Profile) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export function AccountsScreen({
@@ -75,8 +75,7 @@ export function AccountsScreen({
   bottomInset,
   onLoadPage,
   onProvisionAccount,
-  onChangeRole,
-  onDeleteAccount
+  onChangeRole
 }: AccountsScreenProps) {
   const theme = useTheme();
   const [roleFilter, setRoleFilter] = useState<AccountRoleFilter>('all');
@@ -95,7 +94,7 @@ export function AccountsScreen({
   const [editingProfile, setEditingProfile] = useState<Profile | null>(null);
   const [targetRole, setTargetRole] = useState<UserRole>('customer');
   const [updatingRole, setUpdatingRole] = useState(false);
-  const [deletingAccountId, setDeletingAccountId] = useState<string | null>(null);
+  const [target, setTarget] = useState<Profile | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -177,31 +176,6 @@ export function AccountsScreen({
     ]);
   };
 
-  const handleConfirmDeleteAccount = (profile: Profile) => {
-    const label = profile.full_name || 'this user';
-    Alert.alert(
-      'Delete Account',
-      `Permanently delete "${label}" (${profile.role.toUpperCase()})? Their login and profile will be removed and cannot be recovered.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete Account',
-          style: 'destructive',
-          onPress: async () => {
-            setDeletingAccountId(profile.id);
-            const res = await onDeleteAccount(profile);
-            setDeletingAccountId(null);
-            if (res.ok) {
-              Alert.alert('Account Deleted', `"${label}" has been deleted.`);
-            } else {
-              Alert.alert('Delete Failed', res.error || 'Could not delete account.');
-            }
-          }
-        }
-      ]
-    );
-  };
-
   const totalProfiles =
     roleCounts.customers + roleCounts.owners + roleCounts.staff + roleCounts.admins;
 
@@ -215,6 +189,16 @@ export function AccountsScreen({
 
   return (
     <>
+      {target && (
+        <AccountAccess
+          target={target}
+          onClose={() => setTarget(null)}
+          onUpdate={() => {
+            setTarget(null);
+            void onLoadPage({ roleFilter, search, reset: true });
+          }}
+        />
+      )}
       <Screen
         scroll
         refreshing={refreshing}
@@ -284,12 +268,11 @@ export function AccountsScreen({
                 shopStaff={shopStaff}
                 shops={shops}
                 referralCounts={referralCounts}
-                deletingAccountId={deletingAccountId}
                 onEditRole={p => {
                   setEditingProfile(p);
                   setTargetRole(p.role);
                 }}
-                onDeleteAccount={handleConfirmDeleteAccount}
+                onManageAccess={setTarget}
               />
             ))}
 

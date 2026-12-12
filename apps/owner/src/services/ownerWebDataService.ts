@@ -41,11 +41,12 @@ export async function fetchShopDetailsBundle(shopId: string): Promise<ShopDetail
     fetchShopQueueEntries({
       shopId,
       statuses: ['waiting', 'in_service']
-    }).catch(() => [] as QueueEntryWithDetails[]),
+    }),
     fetchShopQueueEntries({
       shopId,
+      since: new Date(Date.now() - 31 * 86400000).toISOString(),
       orderDesc: true
-    }).catch(() => [] as QueueEntryWithDetails[])
+    })
   ]);
 
   return {

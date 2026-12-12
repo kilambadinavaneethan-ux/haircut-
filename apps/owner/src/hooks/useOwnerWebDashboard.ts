@@ -128,7 +128,9 @@ export function useOwnerWebDashboard() {
   const handleUpdateQueueStatus = useCallback(
     async (entryId: string, newStatus: QueueStatusUpdate) => {
       try {
-        await updateQueueEntryStatus(entryId, newStatus);
+        const entry = liveQueue.find(row => row.id === entryId && row.shop_id === activeShop?.id);
+        if (!entry) throw Error('Refresh to see the current queue.');
+        if (!(await updateQueueEntryStatus(entry, newStatus))) return;
         showToast(`Queue entry marked as ${newStatus.replace('_', ' ')}.`);
         loadShopDetails();
       } catch (err: unknown) {
@@ -136,7 +138,7 @@ export function useOwnerWebDashboard() {
         showToast(msg, 'error');
       }
     },
-    [loadShopDetails, showToast]
+    [loadShopDetails, showToast, liveQueue, activeShop?.id]
   );
 
   const handleAddWalkin = useCallback(
@@ -192,7 +194,16 @@ export function useOwnerWebDashboard() {
     await signOutOwner();
   }, []);
 
-  const statistics = useMemo(() => calculateOwnerWebStatistics(allQueueEntries), [allQueueEntries]);
+  const [period, setPeriod] = useState<import('../utils/report').StatsPeriod>('7d');
+  const statistics = useMemo(
+    () =>
+      calculateOwnerWebStatistics(
+        allQueueEntries.filter(e => e.shop_id === activeShop?.id),
+        period,
+        activeShop?.timezone
+      ),
+    [allQueueEntries, period, activeShop]
+  );
 
   const filteredLiveQueue = useMemo(() => {
     if (queueFilter === 'all') return liveQueue;
@@ -231,6 +242,8 @@ export function useOwnerWebDashboard() {
     setServiceToDelete,
     toastMessage,
     statistics,
+    period,
+    setPeriod,
     showToast,
     clearToast,
     loadOwnerShops,

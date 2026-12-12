@@ -1,3 +1,4 @@
+import { DisplaySettings } from '@quickcut/ui';
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import {
@@ -69,6 +70,7 @@ export function ProfileScreen({ adminUser, bottomInset, onBack, onSignOut }: Pro
         fullWidth
         onPress={onSignOut}
       />
+      <DisplaySettings />
     </Screen>
   );
 }

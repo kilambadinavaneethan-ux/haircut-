@@ -3,6 +3,7 @@
     "name": "QuickCut Admin",
     "slug": "quickcut-admin-mobile",
     "version": "1.0.0",
+    "scheme": "quickcut-admin",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -18,6 +19,7 @@
       }
     },
     "android": {
+      "versionCode": 1,
       "package": "com.quickcut.admin",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",

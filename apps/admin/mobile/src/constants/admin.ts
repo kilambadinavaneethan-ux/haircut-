@@ -67,7 +67,6 @@ export interface DashboardMetrics {
   completed30d: number;
   newSignupsToday: number;
   openTicketsCount: number;
-  commissionThisMonth: number;
   currentMonth: string;
 }
 
@@ -96,7 +95,6 @@ export const EMPTY_METRICS: DashboardMetrics = {
   completed30d: 0,
   newSignupsToday: 0,
   openTicketsCount: 0,
-  commissionThisMonth: 0,
   currentMonth: getCurrentMonthYYYYMM()
 };
 

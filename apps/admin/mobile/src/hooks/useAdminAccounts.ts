@@ -8,7 +8,6 @@ import {
 } from '../constants/admin';
 import {
   changeUserRoleByAdmin,
-  deleteUserAccountByAdmin,
   fetchAccountsPage,
   provisionAccountByAdmin
 } from '../services/adminAccountsService';
@@ -113,19 +112,6 @@ export function useAdminAccounts(
     [onDataMutated]
   );
 
-  const deleteAccount = useCallback(
-    async (profile: Profile): Promise<{ ok: boolean; error?: string }> => {
-      const res = await deleteUserAccountByAdmin(profile.id);
-      if (!res.ok) return res;
-
-      setAccounts(prev => prev.filter(p => p.id !== profile.id));
-      offsetRef.current = Math.max(0, offsetRef.current - 1);
-      onDataMutated();
-      return { ok: true };
-    },
-    [onDataMutated]
-  );
-
   return {
     accounts,
     accountsHasMore,
@@ -134,7 +120,7 @@ export function useAdminAccounts(
     loadAccountsPage,
     provisionAccount,
     changeUserRole,
-    deleteAccount,
+
     resetAccounts
   };
 }

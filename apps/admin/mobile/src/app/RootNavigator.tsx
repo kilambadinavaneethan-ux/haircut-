@@ -89,7 +89,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   if (authLoading) {
     return (
       <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
-        <StatusBar style="dark" />
+        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
         <ActivityIndicator size="large" color={theme.colors.ink} />
         <AppText variant="body" color="secondary">
           Loading QuickCut Admin...
@@ -125,7 +125,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       style={[styles.container, { backgroundColor: theme.colors.background }]}
       edges={['top', 'left', 'right']}
     >
-      <StatusBar style="dark" />
+      <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
 
       <View
         style={[
@@ -169,7 +169,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         <DashboardScreen
           adminName={adminUser.name}
           metrics={data.metrics}
-          platformSettings={data.platformSettings}
+
           loading={data.loadingCore}
           refreshing={data.refreshing}
           dataError={data.dataError}
@@ -229,31 +229,10 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onLoadPage={data.loadAccountsPage}
           onProvisionAccount={data.provisionAccount}
           onChangeRole={data.changeUserRole}
-          onDeleteAccount={data.deleteAccount}
         />
       ) : null}
 
-      {activeTab === 'fees' ? (
-        <FeesScreen
-          platformSettings={data.platformSettings}
-          commissionHistory={data.commissionHistory}
-          selectedMonth={data.selectedStatementMonth}
-          onChangeMonth={data.setSelectedStatementMonth}
-          feeStatements={data.feeStatements}
-          statementSummary={data.statementSummary}
-          loading={data.loadingFees}
-          feesError={data.feesError}
-          bottomInset={insets.bottom}
-          onRefresh={() => data.loadFeesData(data.selectedStatementMonth)}
-          onSettingsUpdated={next => {
-            data.setPlatformSettings(next);
-            void data.loadCoreDashboardData();
-          }}
-          onSaveCommission={data.saveCommissionSetting}
-          onGenerateStatements={data.generateStatementsForMonth}
-          onAdjustFeeRecord={data.adjustStatementFee}
-        />
-      ) : null}
+      {activeTab === 'fees' ? <FeesScreen shops={data.shops} bottomInset={insets.bottom} /> : null}
 
       {activeTab === 'more' && moreSubScreen === 'menu' ? (
         <MoreScreen

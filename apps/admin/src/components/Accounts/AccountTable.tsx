@@ -1,3 +1,4 @@
+import { accessLabel } from '../../../governance';
 import React from 'react';
 import type { Profile } from '@quickcut/shared';
 import { getWebAccountEmail } from '../../utils/anomalyDetector';
@@ -5,27 +6,23 @@ import { getWebAccountEmail } from '../../utils/anomalyDetector';
 interface AccountTableProps {
   profiles: Profile[];
   adminId: string;
-  suspendedIds: string[];
   currentPage: number;
   totalPages: number;
   totalFiltered: number;
   onPageChange: (page: number) => void;
-  onSelectSuspend: (profile: Profile) => void;
   onSelectEditRole: (profile: Profile) => void;
-  onSelectDelete: (profile: Profile) => void;
+  onSelectAccess: (profile: Profile) => void;
 }
 
 export function AccountTable({
   profiles,
   adminId,
-  suspendedIds,
   currentPage,
   totalPages,
   totalFiltered,
   onPageChange,
-  onSelectSuspend,
   onSelectEditRole,
-  onSelectDelete
+  onSelectAccess
 }: AccountTableProps) {
   return (
     <div className="admin-card" style={{ padding: 0, overflow: 'hidden' }}>
@@ -53,7 +50,6 @@ export function AccountTable({
               </tr>
             ) : (
               profiles.map(profile => {
-                const isSuspended = suspendedIds.includes(profile.id);
                 const isSelf = profile.id === adminId;
                 const email = getWebAccountEmail(profile);
 
@@ -104,7 +100,7 @@ export function AccountTable({
                             )}
                           </div>
                           <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                            ID: {profile.id.slice(0, 10)}...
+                            ID: {profile.id}
                           </div>
                         </div>
                       </div>
@@ -118,13 +114,7 @@ export function AccountTable({
                     <td>
                       <span className={`badge badge-${profile.role}`}>{profile.role}</span>
                     </td>
-                    <td>
-                      {isSuspended ? (
-                        <span className="badge badge-suspended">Suspended</span>
-                      ) : (
-                        <span className="badge badge-active">Active</span>
-                      )}
-                    </td>
+                    <td>{accessLabel(profile)}</td>
                     <td style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
                       {new Date(profile.created_at).toLocaleDateString()}
                     </td>
@@ -148,32 +138,11 @@ export function AccountTable({
                         <button
                           type="button"
                           disabled={isSelf}
-                          onClick={() => onSelectSuspend(profile)}
-                          title={isSelf ? 'Cannot suspend your active admin account' : ''}
-                          style={{
-                            padding: '6px 12px',
-                            borderRadius: 6,
-                            fontSize: 12,
-                            fontWeight: 600,
-                            background: isSuspended
-                              ? 'var(--accent-green-bg)'
-                              : 'var(--accent-rose-bg)',
-                            border: `1px solid ${isSuspended ? 'var(--accent-green-border)' : 'var(--accent-rose-border)'}`,
-                            color: isSuspended
-                              ? 'var(--accent-green-text)'
-                              : 'var(--accent-rose-text)'
-                          }}
-                        >
-                          {isSuspended ? 'Unsuspend' : 'Suspend'}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isSelf}
-                          onClick={() => onSelectDelete(profile)}
+                          onClick={() => onSelectAccess(profile)}
                           title={
                             isSelf
-                              ? 'Cannot delete your active admin account'
-                              : 'Permanently delete user account'
+                              ? 'Self-management is disabled'
+                              : 'Preview account and manage access'
                           }
                           style={{
                             padding: '6px 12px',
@@ -186,7 +155,7 @@ export function AccountTable({
                             opacity: isSelf ? 0.45 : 1
                           }}
                         >
-                          Delete
+                          Access
                         </button>
                       </div>
                     </td>

@@ -1,3 +1,4 @@
+import { ownerRpc } from '../../../src/utils/finance';
 import {
   addShopWalkinCustomer,
   Barber,
@@ -19,13 +20,6 @@ export type ProvisionableStaffRole = 'barber' | 'senior_barber' | 'manager';
 interface MutationError {
   message?: string;
   code?: string;
-}
-
-interface RpcClient {
-  rpc: (
-    fn: string,
-    args?: Record<string, unknown>
-  ) => Promise<{ data: unknown; error: MutationError | null }>;
 }
 
 interface TableClient<TRow> {
@@ -56,65 +50,11 @@ interface TableClient<TRow> {
 }
 
 export async function verifyOwnerCheckIn(entry: QueueEntryWithDetails): Promise<void> {
-  const supabase = getSupabaseClient();
-  const rpcClient = supabase as unknown as RpcClient;
-  const token = entry.qr_code_token || 'DIRECT_OWNER_VERIFIED';
-
-  const { error: rpcErr } = await rpcClient.rpc('verify_qr_checkin', {
-    p_entry_id: entry.id,
-    p_qr_token: token
-  });
-
-  if (rpcErr) {
-    const qeTable = supabase.from('queue_entries') as unknown as TableClient<QueueEntryWithDetails>;
-    const { error } = await qeTable
-      .update({ checked_in_at: new Date().toISOString() })
-      .eq('id', entry.id);
-    if (error) throw new Error(error.message || 'Verification failed.');
-  }
+  await ownerRpc('verify_qr_checkin', { p_entry_id: entry.id, p_qr_token: entry.qr_code_token });
 }
-
 export async function startOwnerService(entry: QueueEntryWithDetails): Promise<void> {
-  const supabase = getSupabaseClient();
-  const rpcClient = supabase as unknown as RpcClient;
-
-  const { error: rpcErr } = await rpcClient.rpc('start_service_atomic', {
-    p_entry_id: entry.id,
-    p_barber_id: entry.barber_id || null
-  });
-
-  if (rpcErr) {
-    const qeTable = supabase.from('queue_entries') as unknown as TableClient<QueueEntryWithDetails>;
-    const { error } = await qeTable
-      .update({
-        status: 'in_service',
-        called_at: new Date().toISOString()
-      })
-      .eq('id', entry.id);
-    if (error) throw new Error(error.message || 'Could not start service.');
-  }
+  await ownerRpc('start_service_atomic', { p_entry_id: entry.id, p_barber_id: entry.barber_id });
 }
-
-export async function completeOwnerService(entry: QueueEntryWithDetails): Promise<void> {
-  const supabase = getSupabaseClient();
-  const rpcClient = supabase as unknown as RpcClient;
-
-  const { error: rpcErr } = await rpcClient.rpc('complete_service_atomic', {
-    p_entry_id: entry.id
-  });
-
-  if (rpcErr) {
-    const qeTable = supabase.from('queue_entries') as unknown as TableClient<QueueEntryWithDetails>;
-    const { error } = await qeTable
-      .update({
-        status: 'completed',
-        completed_at: new Date().toISOString()
-      })
-      .eq('id', entry.id);
-    if (error) throw new Error(error.message || 'Could not complete service.');
-  }
-}
-
 export async function cancelOwnerTicket(entryId: string): Promise<void> {
   const supabase = getSupabaseClient();
   const qeTable = supabase.from('queue_entries') as unknown as TableClient<QueueEntryWithDetails>;

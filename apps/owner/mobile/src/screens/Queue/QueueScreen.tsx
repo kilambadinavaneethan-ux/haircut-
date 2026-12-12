@@ -1,3 +1,4 @@
+import { queuePrice } from '../../../../src/utils/report';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
@@ -151,7 +152,7 @@ export function QueueScreen({
                       </AppText>
                     ) : null}
                     <AppText variant="caption" color="secondary" numberOfLines={1}>
-                      {entry.service?.name || 'Haircut Service'} • ₹{entry.service?.price || 200}
+                      {entry.service?.name || 'Haircut Service'} • {queuePrice(entry)}
                     </AppText>
                     <View style={styles.arrivalRow}>
                       <StatusPill

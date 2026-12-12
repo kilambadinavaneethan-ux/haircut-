@@ -1,11 +1,4 @@
-import {
-  PlatformSettings,
-  Shop,
-  SupportTicket,
-  getCommissionSummary,
-  getPlatformSettings,
-  getSupabaseClient
-} from '@quickcut/shared';
+import { Shop, SupportTicket, getSupabaseClient } from '@quickcut/shared';
 import { AdminBarberItem, AdminShopStaffItem, DashboardMetrics } from '../constants/admin';
 import { getCurrentMonthYYYYMM, getLocalMidnightIso } from '../utils/adminUtils';
 
@@ -15,7 +8,6 @@ export interface CoreDashboardBundle {
   barbers: AdminBarberItem[];
   shopStaff: AdminShopStaffItem[];
   referralCounts: Record<string, number>;
-  platformSettings: PlatformSettings;
   metrics: DashboardMetrics;
   firstError: string | null;
 }
@@ -33,8 +25,6 @@ export async function fetchCoreDashboardData(): Promise<CoreDashboardBundle> {
     barbersRes,
     staffRes,
     referralsRes,
-    settingsRes,
-    commissionRes,
     custCountRes,
     ownerCountRes,
     staffCountRes,
@@ -58,8 +48,6 @@ export async function fetchCoreDashboardData(): Promise<CoreDashboardBundle> {
       )
       .order('created_at', { ascending: false }),
     supabase.from('referrals').select('referrer_user_id, barber_id, referral_code'),
-    getPlatformSettings(),
-    getCommissionSummary(currentMonth),
     supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'customer'),
     supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'owner'),
     supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'staff'),
@@ -137,7 +125,6 @@ export async function fetchCoreDashboardData(): Promise<CoreDashboardBundle> {
     barbers,
     shopStaff,
     referralCounts,
-    platformSettings: settingsRes,
     metrics: {
       shopsTotal: shops.length,
       shopsApproved: approved,
@@ -153,7 +140,6 @@ export async function fetchCoreDashboardData(): Promise<CoreDashboardBundle> {
       completed30d: completed30dRes.count ?? 0,
       newSignupsToday: signupsTodayRes.count ?? 0,
       openTicketsCount,
-      commissionThisMonth: commissionRes.total_commission ?? 0,
       currentMonth
     },
     firstError: firstErr

@@ -1,7 +1,6 @@
 import {
   Profile,
   UserRole,
-  adminDeleteUserAccount,
   adminSetUserRole,
   createIsolatedAuthClient,
   getSupabaseClient
@@ -138,19 +137,6 @@ export async function changeUserRoleByAdmin(
     return {
       ok: false,
       error: res.message || 'Could not update user role.'
-    };
-  }
-  return { ok: true };
-}
-
-export async function deleteUserAccountByAdmin(
-  userId: string
-): Promise<{ ok: boolean; error?: string }> {
-  const res = await adminDeleteUserAccount(userId);
-  if (!res.success) {
-    return {
-      ok: false,
-      error: res.message || 'Could not delete user account.'
     };
   }
   return { ok: true };

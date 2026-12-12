@@ -51,7 +51,7 @@ export function MoreScreen({
     {
       key: 'audit',
       title: 'Audit Trail',
-      subtitle: 'Filter platform events & commission changes',
+      subtitle: 'Filter platform events & account changes',
       icon: 'document-text-outline'
     },
     {

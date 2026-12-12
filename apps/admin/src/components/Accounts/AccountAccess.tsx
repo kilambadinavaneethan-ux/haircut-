@@ -1,0 +1,102 @@
+import React from 'react';
+import { Profile } from '@quickcut/shared';
+import { actions, useAccountAccess } from '../../../governance';
+export function AccountAccess({
+  target,
+  onClose,
+  onUpdate
+}: {
+  target: Profile;
+  onClose: () => void;
+  onUpdate: (profile: Profile) => void;
+}) {
+  const a = useAccountAccess(target.id, state => {
+    const updated = { ...target, account_state: state };
+    onUpdate(updated);
+    onClose();
+  });
+  return (
+    <div className="modal-overlay">
+      <div
+        className="modal-content"
+        style={{ display: 'grid', gap: 16, maxHeight: '85vh', overflowY: 'auto' }}
+      >
+        <h3>{target.full_name} · Access</h3>
+        <p>{a.description}</p>
+        {a.preview && (
+          <>
+            <p>
+              {a.notice} Restricting access signs the user out and preserves all business records.
+            </p>
+            <label>
+              Audit reason
+              <input value={a.reason} onChange={e => a.setReason(e.target.value)} maxLength={300} />
+            </label>
+            {a.options.map(state => (
+              <button
+                key={state}
+                type="button"
+                style={{
+                  background: 'var(--bg-subtle)',
+                  color: 'var(--text-primary)',
+                  padding: 12,
+                  borderRadius: 8
+                }}
+                disabled={a.busy}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      actions[state] +
+                        ' for ' +
+                        target.full_name +
+                        '? ' +
+                        (state === 'active'
+                          ? 'A new sign-in will be required.'
+                          : 'Access will stop immediately. ' + a.notice)
+                    )
+                  )
+                    void a.change(state);
+                }}
+              >
+                {actions[state]}
+              </button>
+            ))}
+            {a.preview.shops.length > 0 && (
+              <>
+                <label>
+                  New owner ID
+                  <input value={a.owner} onChange={e => a.setOwner(e.target.value)} />
+                </label>
+                {a.preview.shops.map(s => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    disabled={a.busy || !a.owner.trim()}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          'Transfer ' +
+                            s.name +
+                            ' to ' +
+                            a.owner +
+                            '? The current owner will lose ownership.'
+                        )
+                      )
+                        void a.transfer(s.id);
+                    }}
+                  >
+                    Transfer {s.name}
+                  </button>
+                ))}
+              </>
+            )}
+          </>
+        )}
+        <p role="status">{a.message}</p>
+        <button disabled={a.busy} type="button" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </div>
+  );
+}

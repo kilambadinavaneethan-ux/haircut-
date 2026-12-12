@@ -1,3 +1,5 @@
+import type { StatsPeriod } from '../../utils/report';
+import { FinancePanel } from './FinancePanel';
 import React from 'react';
 import { Shop } from '@quickcut/shared';
 import { THEME } from '../../theme';
@@ -17,6 +19,8 @@ interface OverviewTabProps {
   activeShop: Shop | null;
   liveQueueCount: number;
   statistics: OwnerWebStatistics;
+  period: StatsPeriod;
+  setPeriod: (value: StatsPeriod) => void;
   onViewLiveQueue: () => void;
 }
 
@@ -24,6 +28,8 @@ export function OverviewTab({
   activeShop,
   liveQueueCount,
   statistics,
+  period,
+  setPeriod,
   onViewLiveQueue
 }: OverviewTabProps) {
   return (
@@ -149,6 +155,39 @@ export function OverviewTab({
         </div>
       )}
 
+      <section style={{ background: THEME.colors.card, padding: 20, borderRadius: 16 }}>
+        <label>
+          Report period{' '}
+          <select value={period} onChange={event => setPeriod(event.target.value as StatsPeriod)}>
+            <option value="today">Today</option>
+            <option value="7d">Last 7 days</option>
+            <option value="30d">Last 30 days</option>
+          </select>
+        </label>
+        <h3>₹{statistics.periodRevenue.toLocaleString('en-IN')} service revenue</h3>
+        <p>
+          ₹{statistics.collected} collected · {statistics.cancelledCount} cancelled ·{' '}
+          {statistics.noShowCount} absent
+        </p>
+        {statistics.unknown > 0 && (
+          <p role="alert">{statistics.unknown} unknown prices excluded. Reconcile these visits.</p>
+        )}
+        <a
+          download="services.csv"
+          href={
+            'data:text/csv;charset=utf-8,' +
+            encodeURIComponent(
+              [
+                'Date,Completed,Revenue INR',
+                ...statistics.bars.map(b => [b.key, b.count, b.revenue].join(','))
+              ].join('\n')
+            )
+          }
+        >
+          Download CSV
+        </a>{' '}
+        · <button onClick={() => window.print()}>Print / Save PDF</button>
+      </section>
       <div className="stats-grid">
         <div
           style={{
@@ -351,7 +390,8 @@ export function OverviewTab({
               margin: '8px 0 4px 0'
             }}
           >
-            {statistics.avgWaitTime} <span style={{ fontSize: 16, fontWeight: 600 }}>mins</span>
+            {statistics.avgWaitTime ?? '—'}{' '}
+            <span style={{ fontSize: 16, fontWeight: 600 }}>mins</span>
           </p>
           <div
             style={{
@@ -363,7 +403,9 @@ export function OverviewTab({
             }}
           >
             <IconCheckCircle size={14} />
-            <span style={{ fontWeight: 600 }}>Optimal wait</span>
+            <span style={{ fontWeight: 600 }}>
+              Avg service {statistics.avgServiceTime ?? '—'} min
+            </span>
             <span style={{ color: THEME.colors.textMuted }}>per cut</span>
           </div>
         </div>
@@ -392,15 +434,15 @@ export function OverviewTab({
               Services Completed Per Day
             </h4>
             <p style={{ margin: '2px 0 0 0', fontSize: 12, color: THEME.colors.textSecondary }}>
-              Daily fulfilled haircuts over the past 7 days
+              Daily completions in the selected period
             </p>
           </div>
 
-          <div className="bar-chart-container" style={{ height: 160 }}>
+          <div className="bar-chart-container" style={{ height: 160, overflowX: 'auto' }}>
             {Object.entries(statistics.daysMap).map(([day, count]) => {
-              const heightPercent = Math.max(10, (count / statistics.maxDaily) * 100);
+              const heightPercent = Math.max(0, (count / statistics.maxDaily) * 100);
               return (
-                <div key={day} className="bar-column">
+                <div key={day} className="bar-column" style={{ minWidth: 40 }}>
                   <span className="bar-value" style={{ color: THEME.colors.textPrimary }}>
                     {count}
                   </span>
@@ -434,17 +476,17 @@ export function OverviewTab({
               Busiest Shop Hours
             </h4>
             <p style={{ margin: '2px 0 0 0', fontSize: 12, color: THEME.colors.textSecondary }}>
-              Customer check-in volume throughout operating hours
+              Queue arrivals by local hour
             </p>
           </div>
 
-          <div className="bar-chart-container" style={{ height: 160 }}>
+          <div className="bar-chart-container" style={{ height: 160, overflowX: 'auto' }}>
             {Object.entries(statistics.hoursMap).map(([hour, count]) => {
-              const heightPercent = Math.max(10, (count / statistics.maxHourly) * 100);
+              const heightPercent = Math.max(0, (count / statistics.maxHourly) * 100);
               const hourNum = parseInt(hour, 10);
-              const formattedHour = `${hourNum > 12 ? hourNum - 12 : hourNum}${hourNum >= 12 ? 'p' : 'a'}`;
+              const formattedHour = `${hourNum % 12 || 12}${hourNum >= 12 ? 'p' : 'a'}`;
               return (
-                <div key={hour} className="bar-column">
+                <div key={hour} className="bar-column" style={{ minWidth: 40 }}>
                   <span className="bar-value" style={{ color: THEME.colors.textPrimary }}>
                     {count}
                   </span>
@@ -462,6 +504,7 @@ export function OverviewTab({
           </div>
         </div>
       </div>
+      {activeShop && <FinancePanel key={activeShop.id} shopId={activeShop.id} />}
     </div>
   );
 }

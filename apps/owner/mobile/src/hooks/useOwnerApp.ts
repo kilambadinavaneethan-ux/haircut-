@@ -284,7 +284,6 @@ export function useOwnerApp() {
   const ops = useOwnerOpsActions({
     ownerUser,
     activeShop: data.activeShop,
-    platformSettings: data.platformSettings,
     editingService,
     loadOwnerData: data.loadOwnerData,
     setBarbers: data.setBarbers,

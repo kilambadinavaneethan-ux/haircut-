@@ -22,13 +22,6 @@ export function AuthScreen({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  const handleFillDevAdmin = () => {
-    if (!__DEV__) return;
-    setEmail('admin@quickcut.com');
-    setPassword('Password123!');
-    onClearError();
-  };
-
   return (
     <Screen paddingHorizontal={0} paddingTop={0} edges={['top', 'bottom', 'left', 'right']}>
       <KeyboardAvoidingView
@@ -68,7 +61,7 @@ export function AuthScreen({
               QuickCut Admin
             </AppText>
             <AppText variant="caption" color="secondary" style={styles.subtitle}>
-              Platform Operations & Commission Console
+              Platform Operations & Payments Console
             </AppText>
           </View>
 
@@ -120,19 +113,6 @@ export function AuthScreen({
               loading={loggingIn}
               onPress={() => void onSignIn(email, password)}
             />
-
-            {__DEV__ ? (
-              <Button
-                label="Autofill Dev Admin Credentials"
-                icon="flash-outline"
-                variant="outline"
-                size="md"
-                fullWidth
-                disabled={loggingIn}
-                onPress={handleFillDevAdmin}
-                style={styles.devBtn}
-              />
-            ) : null}
           </Card>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -176,8 +156,5 @@ const styles = StyleSheet.create({
   },
   errorBox: {
     marginBottom: 14
-  },
-  devBtn: {
-    marginTop: 12
   }
 });

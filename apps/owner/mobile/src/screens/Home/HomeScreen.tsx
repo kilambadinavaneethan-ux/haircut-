@@ -1,24 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import {
-  Barber,
-  PlatformSettings,
-  QueueEntryWithDetails,
-  Shop,
-  formatCommissionNoticeForApp
-} from '@quickcut/shared';
+import { FinanceCard } from './FinanceCard';
+import { Barber, QueueEntryWithDetails, Shop } from '@quickcut/shared';
 import {
   AppText,
   Button,
-  Card,
   ErrorBanner,
   LoadingState,
   Screen,
   SectionCard,
   StatusPill,
-  UI_FLOATING_TAB_BAR_HEIGHT,
-  useTheme
+  UI_FLOATING_TAB_BAR_HEIGHT
 } from '@quickcut/ui';
 import { computeDashboardStats, StatsPeriod } from '../../utils/stats';
 import { HomeHeroCard } from './HomeHeroCard';
@@ -30,8 +22,6 @@ export interface HomeScreenProps {
   activeQueueEntries: QueueEntryWithDetails[];
   completedEntries30d: QueueEntryWithDetails[];
   barbers: Barber[];
-  platformSettings: PlatformSettings;
-  commissionThisMonth: number;
   loadingData: boolean;
   refreshing: boolean;
   dataError: string | null;
@@ -49,8 +39,6 @@ export function HomeScreen({
   activeQueueEntries,
   completedEntries30d,
   barbers,
-  platformSettings,
-  commissionThisMonth,
   loadingData,
   refreshing,
   dataError,
@@ -61,12 +49,12 @@ export function HomeScreen({
   onOpenGiveStaffAccount,
   onShareReferralCode
 }: HomeScreenProps) {
-  const theme = useTheme();
   const [period, setPeriod] = useState<StatsPeriod>('today');
 
   const stats = useMemo(
-    () => computeDashboardStats(activeQueueEntries, completedEntries30d, period),
-    [activeQueueEntries, completedEntries30d, period]
+    () =>
+      computeDashboardStats(activeQueueEntries, completedEntries30d, period, activeShop.timezone),
+    [activeQueueEntries, completedEntries30d, period, activeShop.timezone]
   );
 
   const activeBarbers = useMemo(() => barbers.filter(b => b.is_active), [barbers]);
@@ -151,31 +139,7 @@ export function HomeScreen({
         </SectionCard>
       </View>
 
-      <Card
-        style={{
-          backgroundColor: theme.colors.status.success.bg,
-          borderColor: theme.colors.status.success.border
-        }}
-      >
-        <View style={styles.feeRow}>
-          <Ionicons
-            name="shield-checkmark-outline"
-            size={20}
-            color={theme.colors.status.success.text}
-          />
-          <View style={styles.feeText}>
-            <AppText variant="caption" color="success" weight="600">
-              {formatCommissionNoticeForApp(platformSettings)}
-            </AppText>
-            <AppText variant="caption" color="secondary" weight="700">
-              Commission this month: Rs{' '}
-              {Number.isInteger(commissionThisMonth)
-                ? commissionThisMonth
-                : commissionThisMonth.toFixed(2)}
-            </AppText>
-          </View>
-        </View>
-      </Card>
+      <FinanceCard key={activeShop.id} shopId={activeShop.id} />
     </Screen>
   );
 }
@@ -191,14 +155,5 @@ const styles = StyleSheet.create({
   },
   quickStack: {
     gap: 8
-  },
-  feeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10
-  },
-  feeText: {
-    flex: 1,
-    gap: 2
   }
 });

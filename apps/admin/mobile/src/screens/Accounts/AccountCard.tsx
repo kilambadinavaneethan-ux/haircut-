@@ -1,3 +1,4 @@
+import { accessLabel } from '../../../../governance';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Profile, Shop, UserRole } from '@quickcut/shared';
@@ -11,9 +12,8 @@ interface AccountCardProps {
   shopStaff: AdminShopStaffItem[];
   shops: Shop[];
   referralCounts: Record<string, number>;
-  deletingAccountId?: string | null;
   onEditRole: (profile: Profile) => void;
-  onDeleteAccount: (profile: Profile) => void;
+  onManageAccess: (profile: Profile) => void;
 }
 
 function getRoleTone(role: UserRole): 'accent' | 'info' | 'warning' | 'success' {
@@ -36,11 +36,9 @@ export function AccountCard({
   shopStaff,
   shops,
   referralCounts,
-  deletingAccountId,
   onEditRole,
-  onDeleteAccount
+  onManageAccess
 }: AccountCardProps) {
-  const isDeleting = deletingAccountId === profile.id;
   const linkedBarber = barbers.find(b => b.user_id === profile.id);
   const linkedStaff = shopStaff.find(s => s.user_id === profile.id);
   const shop =
@@ -70,7 +68,7 @@ export function AccountCard({
             ) : null}
           </AppText>
           <AppText variant="micro" color="muted" style={styles.meta}>
-            {profile.phone || 'No phone'} • ID: {profile.id.slice(0, 8)}
+            {profile.phone || 'No phone'} • ID: {profile.id.slice(0, 8)} · {accessLabel(profile)}
           </AppText>
           {profile.role === 'staff' ? (
             <AppText variant="micro" weight="700" color="ink" style={styles.extra}>
@@ -94,19 +92,16 @@ export function AccountCard({
           label="Edit Role"
           variant="outline"
           size="sm"
-          disabled={isDeleting}
           onPress={() => onEditRole(profile)}
           style={styles.actionBtn}
         />
         {!isCurrentAdmin ? (
           <Button
-            label="Delete"
-            variant="danger"
+            label="Access"
+            variant="outline"
             size="sm"
-            icon="trash-outline"
-            loading={isDeleting}
-            disabled={isDeleting}
-            onPress={() => onDeleteAccount(profile)}
+            icon="lock-closed-outline"
+            onPress={() => onManageAccess(profile)}
             style={styles.actionBtn}
           />
         ) : null}

@@ -1,3 +1,4 @@
+import { queuePrice } from '../../utils/report';
 import React from 'react';
 import {
   getQueueEntryCustomerDisplayName,
@@ -226,7 +227,7 @@ export function QueueMonitorTab({
                           fontWeight: 700
                         }}
                       >
-                        ₹{entry.service?.price || 0}
+                        {queuePrice(entry)}
                       </span>
                     </td>
 

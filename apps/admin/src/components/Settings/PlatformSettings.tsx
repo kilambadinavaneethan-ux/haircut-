@@ -97,11 +97,10 @@ export function PlatformSettings({ adminId }: PlatformSettingsProps) {
       {/* Header */}
       <div style={{ marginBottom: 20 }}>
         <h2 style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)' }}>
-          Platform Settings & Policies
+          Local preferences
         </h2>
         <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
-          Configure platform brand identity, queue automation limits, security rules, and global
-          maintenance status.
+          These preferences are stored in this browser only. They do not change server policy.
         </p>
       </div>
 
@@ -109,9 +108,7 @@ export function PlatformSettings({ adminId }: PlatformSettingsProps) {
       {savedSuccess && (
         <div className="inline-alert inline-alert-success" style={{ marginBottom: 20 }}>
           <span style={{ fontWeight: 800 }}>✓</span>
-          <div style={{ flex: 1 }}>
-            Global platform configuration updated and synchronized with audit trail.
-          </div>
+          <div style={{ flex: 1 }}>Local preferences saved and logged.</div>
           <button
             onClick={() => setSavedSuccess(false)}
             style={{ background: 'transparent', color: 'inherit', fontSize: 13, fontWeight: 700 }}

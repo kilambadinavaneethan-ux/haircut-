@@ -39,8 +39,8 @@ export function ServiceModal({ visible, editingService, onClose, onSave }: Servi
     }
 
     const parsedPrice = Number(priceStr);
-    if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
-      setErrorMsg('Price must be greater than 0.');
+    if (!Number.isFinite(parsedPrice) || !/^\d+(?:\.\d{1,2})?$/.test(priceStr.trim())) {
+      setErrorMsg('Enter zero or a positive price with up to two decimals.');
       return;
     }
 

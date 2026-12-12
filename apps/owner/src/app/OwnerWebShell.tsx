@@ -58,6 +58,8 @@ export function OwnerWebShell() {
     setServiceToDelete,
     toastMessage,
     statistics,
+    period,
+    setPeriod,
     showToast,
     clearToast,
     loadOwnerShops,
@@ -278,6 +280,8 @@ export function OwnerWebShell() {
               activeShop={activeShop}
               liveQueueCount={liveQueue.length}
               statistics={statistics}
+              period={period}
+              setPeriod={setPeriod}
               onViewLiveQueue={() => setActiveTab('queue')}
             />
           )}

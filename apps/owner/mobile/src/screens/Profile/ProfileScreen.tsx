@@ -1,7 +1,8 @@
+import { DisplaySettings } from '@quickcut/ui';
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView, Share, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { PlatformSettings, Profile, Shop, formatCommissionNoticeForApp } from '@quickcut/shared';
+import { Profile, Shop } from '@quickcut/shared';
 import {
   AppText,
   Avatar,
@@ -24,8 +25,6 @@ export interface ProfileScreenProps {
   ownerProfile: Profile | null;
   shops: Shop[];
   activeShop: Shop;
-  platformSettings: PlatformSettings;
-  commissionThisMonth: number;
   scrollToLocationSignal: number;
   onSelectShop: (shopId: string) => void;
   onOpenAddShop: () => void;
@@ -47,8 +46,6 @@ export function ProfileScreen({
   ownerProfile,
   shops,
   activeShop,
-  platformSettings,
-  commissionThisMonth,
   scrollToLocationSignal,
   onSelectShop,
   onOpenAddShop,
@@ -270,21 +267,12 @@ export function ProfileScreen({
             color={theme.colors.status.success.text}
           />
           <AppText variant="body" color="success" weight="700">
-            {platformSettings.commission_value > 0
-              ? 'Platform Commission Policy'
-              : 'QuickCut Zero-Fee Guarantee'}
+            Service revenue
           </AppText>
         </View>
         <AppText variant="caption" color="secondary" style={styles.guaranteeDesc}>
-          {platformSettings.commission_value > 0
-            ? formatCommissionNoticeForApp(platformSettings)
-            : 'QuickCut operates on a strict ₹0 platform fee model. Every rupee paid by customers belongs 100% to your barbershop. There are no hidden fees, cuts, or percentages deducted.'}
-        </AppText>
-        <AppText variant="caption" color="accent" weight="700">
-          Commission this month: Rs{' '}
-          {Number.isInteger(commissionThisMonth)
-            ? commissionThisMonth
-            : commissionThisMonth.toFixed(2)}
+          Keep all service revenue. Only remit customer convenience fees collected at the shop.
+          Online fees are paid directly to QuickCut.
         </AppText>
       </Card>
 
@@ -295,6 +283,7 @@ export function ProfileScreen({
         fullWidth
         onPress={handleSignOutPress}
       />
+      <DisplaySettings />
     </Screen>
   );
 }

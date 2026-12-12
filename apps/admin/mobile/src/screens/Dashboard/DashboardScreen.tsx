@@ -1,7 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { PlatformSettings, formatCommissionRule } from '@quickcut/shared';
 import {
   AppText,
   Card,
@@ -18,7 +17,6 @@ import { getFirstName, getGreeting } from '../../utils/adminUtils';
 export interface DashboardScreenProps {
   adminName: string;
   metrics: DashboardMetrics;
-  platformSettings: PlatformSettings;
   loading: boolean;
   refreshing: boolean;
   dataError: string | null;
@@ -33,7 +31,6 @@ export interface DashboardScreenProps {
 export function DashboardScreen({
   adminName,
   metrics,
-  platformSettings,
   loading,
   refreshing,
   dataError,
@@ -63,7 +60,7 @@ export function DashboardScreen({
           {getGreeting()}, {getFirstName(adminName)}
         </AppText>
         <AppText variant="caption" color="secondary" style={styles.greetingSub}>
-          Platform overview • Rule: {formatCommissionRule(platformSettings)}
+          Platform overview
         </AppText>
       </View>
 
@@ -159,7 +156,7 @@ export function DashboardScreen({
         onPress={onOpenFees}
         activeOpacity={0.88}
         accessibilityRole="button"
-        accessibilityLabel="Manage platform commission"
+        accessibilityLabel="Manage customer fees"
       >
         <View
           style={[
@@ -178,17 +175,17 @@ export function DashboardScreen({
               weight="800"
               style={{ color: theme.colors.accent, letterSpacing: 0.6 }}
             >
-              COMMISSION EARNED ({metrics.currentMonth})
+              CUSTOMER FEES
             </AppText>
             <AppText
               variant="title"
               weight="800"
               style={{ color: theme.colors.accent, marginTop: 4 }}
             >
-              ₹{metrics.commissionThisMonth.toLocaleString()}
+              Settlements
             </AppText>
             <AppText variant="caption" style={{ color: theme.colors.onInkMuted, marginTop: 4 }}>
-              Active rule: {formatCommissionRule(platformSettings)}
+              Review balances and rates
             </AppText>
           </View>
           <View

@@ -1,3 +1,4 @@
+import { readWalkinFee } from '../../utils/finance';
 import React, { useEffect, useState } from 'react';
 import {
   type CustomerLookupMatch,
@@ -28,7 +29,7 @@ export function AddWalkinWebModal({
   onAddWalkin
 }: AddWalkinWebModalProps) {
   const activeServices = services.filter(s => s.is_active !== false);
-  const serviceOptions = activeServices.length > 0 ? activeServices : services;
+  const serviceOptions = activeServices;
 
   const [lookupQuery, setLookupQuery] = useState('');
   const [searching, setSearching] = useState(false);
@@ -95,7 +96,25 @@ export function AddWalkinWebModal({
     };
   }, [lookupQuery, selectedCustomer, shopId, visible]);
 
+  const [fee, setFee] = useState<number | null>(null);
+  useEffect(() => {
+    let ignore = false;
+    if (visible) {
+      setFee(null);
+      void readWalkinFee()
+        .then(value => {
+          if (!ignore) setFee(value);
+        })
+        .catch(() => {
+          if (!ignore) setErrorMessage('Fee unavailable. Reopen to retry.');
+        });
+    }
+    return () => {
+      ignore = true;
+    };
+  }, [visible, shopId]);
   if (!visible) return null;
+  const price = serviceOptions.find(s => s.id === selectedServiceId)?.price;
 
   const activeServiceId = selectedServiceId || serviceOptions[0]?.id || '';
 
@@ -115,6 +134,7 @@ export function AddWalkinWebModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (fee == null || price == null) return;
     if (!activeServiceId) {
       setErrorMessage('Please add an active service before enqueuing a walk-in.');
       return;
@@ -127,6 +147,8 @@ export function AddWalkinWebModal({
     setLoading(true);
     setErrorMessage(null);
     try {
+      if ((await readWalkinFee()) !== fee)
+        throw new Error('Fee changed. Reopen to review the total.');
       await onAddWalkin({
         guestName: selectedCustomer
           ? selectedCustomer.hide_name_from_shop
@@ -457,6 +479,14 @@ export function AddWalkinWebModal({
                 ))
               )}
             </select>
+            <p>
+              {fee == null || price == null
+                ? 'Checking fee…'
+                : 'Customer fee ₹' +
+                  fee / 100 +
+                  ' · Total at shop ₹' +
+                  (Math.round(price * 100) + fee) / 100}
+            </p>
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 6 }}>
@@ -478,7 +508,13 @@ export function AddWalkinWebModal({
             </button>
             <button
               type="submit"
-              disabled={loading || (!selectedCustomer && !guestName.trim()) || !activeServiceId}
+              disabled={
+                loading ||
+                fee == null ||
+                price == null ||
+                (!selectedCustomer && !guestName.trim()) ||
+                !activeServiceId
+              }
               style={{
                 backgroundColor: THEME.colors.brandEspresso,
                 color: THEME.colors.textInverse,

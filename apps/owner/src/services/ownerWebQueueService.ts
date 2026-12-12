@@ -1,20 +1,47 @@
+import { ownerRpc, completeTicket } from '../utils/finance';
+import { queuePrice, Transaction } from '../utils/report';
 import { addShopWalkinCustomer, getSupabaseClient } from '@quickcut/shared';
 
 export type QueueStatusUpdate = 'in_service' | 'completed' | 'no_show' | 'cancelled';
 
 export async function updateQueueEntryStatus(
-  entryId: string,
+  entry: Transaction,
   newStatus: QueueStatusUpdate
-): Promise<void> {
-  const supabase = getSupabaseClient();
-  const updatePayload: Record<string, string> = { status: newStatus };
-
+): Promise<boolean> {
+  const entryId = entry.id;
   if (newStatus === 'in_service') {
-    updatePayload.service_started_at = new Date().toISOString();
-  } else if (newStatus === 'completed') {
-    updatePayload.completed_at = new Date().toISOString();
+    await ownerRpc('start_service_atomic', { p_entry_id: entryId, p_barber_id: entry.barber_id });
+    return true;
   }
-
+  if (newStatus === 'completed') {
+    const method = window
+      .prompt(queuePrice(entry) + ' — Enter cash, upi or unpaid')
+      ?.trim()
+      .toLowerCase();
+    if (!method) return false;
+    if (method !== 'cash' && method !== 'upi' && method !== 'unpaid')
+      throw Error('Enter cash, upi or unpaid.');
+    const fee =
+      method !== 'unpaid' &&
+      entry.is_walkin &&
+      !!entry.fee_paise &&
+      window.confirm('Did you collect the customer fee as well?');
+    if (
+      !window.confirm(
+        'Complete #' +
+          entry.queue_number +
+          ' · ' +
+          method +
+          (fee ? ' with fee' : ' without fee') +
+          '?'
+      )
+    )
+      return false;
+    await completeTicket(entryId, method, fee);
+    return true;
+  }
+  const supabase = getSupabaseClient();
+  const updatePayload = { status: newStatus };
   const { error } = await (
     supabase.from('queue_entries') as unknown as {
       update: (payload: Record<string, string>) => {
@@ -26,6 +53,7 @@ export async function updateQueueEntryStatus(
     .eq('id', entryId);
 
   if (error) throw error;
+  return true;
 }
 
 export async function addOwnerWebWalkin(

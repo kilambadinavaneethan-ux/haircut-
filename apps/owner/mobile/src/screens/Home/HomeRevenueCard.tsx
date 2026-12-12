@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText, Card, SectionCard, SegmentedControl, useTheme } from '@quickcut/ui';
 import { DashboardStats, StatsPeriod } from '../../utils/stats';
 
@@ -17,10 +17,7 @@ const PERIOD_OPTIONS = [
 
 export function HomeRevenueCard({ period, onChangePeriod, stats }: HomeRevenueCardProps) {
   const theme = useTheme();
-  const maxDayRevenue = useMemo(
-    () => Math.max(...stats.sevenDayBars.map(b => b.revenue), 1),
-    [stats.sevenDayBars]
-  );
+  const maxDayRevenue = useMemo(() => Math.max(...stats.bars.map(b => b.revenue), 1), [stats.bars]);
 
   return (
     <SectionCard title="Revenue & Performance">
@@ -51,17 +48,29 @@ export function HomeRevenueCard({ period, onChangePeriod, stats }: HomeRevenueCa
               Avg / customer
             </AppText>
             <AppText variant="subheading" weight="800">
-              ₹{stats.averagePerCustomer.toLocaleString()}
+              {stats.averagePerCustomer == null
+                ? '—'
+                : '₹' + stats.averagePerCustomer.toLocaleString()}
             </AppText>
           </Card>
         </View>
 
         <AppText variant="caption" weight="700" color="secondary">
-          Last 7 Days Revenue
+          Service revenue · ₹{stats.collected} collected
         </AppText>
 
-        <View style={styles.chartRow}>
-          {stats.sevenDayBars.map(bar => {
+        {stats.unknown > 0 && (
+          <AppText>{stats.unknown} unknown prices excluded. Reconcile these visits.</AppText>
+        )}
+        <AppText variant="caption">
+          Average wait {stats.avgWaitTime ?? '—'} min · Service {stats.avgServiceTime ?? '—'} min
+        </AppText>
+        <AppText variant="caption">
+          {stats.walkinCount} walk-in · {stats.onlineCount} online · {stats.cancelledCount}{' '}
+          cancelled · {stats.noShowCount} absent
+        </AppText>
+        <ScrollView horizontal contentContainerStyle={styles.chartRow}>
+          {stats.bars.map(bar => {
             const heightPct =
               bar.revenue > 0 ? Math.max(10, Math.round((bar.revenue / maxDayRevenue) * 100)) : 4;
             return (
@@ -95,7 +104,7 @@ export function HomeRevenueCard({ period, onChangePeriod, stats }: HomeRevenueCa
               </View>
             );
           })}
-        </View>
+        </ScrollView>
 
         <View style={styles.topServicesWrap}>
           <AppText variant="caption" weight="700" color="secondary">
@@ -158,7 +167,7 @@ const styles = StyleSheet.create({
     height: 120
   },
   chartCol: {
-    flex: 1,
+    width: 54,
     alignItems: 'center',
     gap: 4,
     height: '100%',

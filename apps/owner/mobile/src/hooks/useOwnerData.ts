@@ -1,12 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Barber,
-  PlatformSettings,
-  Profile,
-  QueueEntryWithDetails,
-  Service,
-  Shop
-} from '@quickcut/shared';
+import { Barber, Profile, QueueEntryWithDetails, Service, Shop } from '@quickcut/shared';
 import type { OwnerUser } from '../services/ownerAuthService';
 import {
   fetchOwnerBaseData,
@@ -22,16 +15,6 @@ export interface LoadOwnerDataOptions {
   silent?: boolean;
 }
 
-const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
-  id: 1,
-  commission_type: 'flat',
-  commission_value: 0,
-  reason: null,
-  updated_by: null,
-  updated_by_name: null,
-  updated_at: new Date().toISOString()
-};
-
 export function useOwnerData(ownerUser: OwnerUser | null) {
   const [ownerProfile, setOwnerProfile] = useState<Profile | null>(null);
   const [shops, setShops] = useState<Shop[]>([]);
@@ -41,10 +24,6 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
   const [completedEntries30d, setCompletedEntries30d] = useState<QueueEntryWithDetails[]>([]);
   const [barbers, setBarbers] = useState<Barber[]>([]);
   const [staffList, setStaffList] = useState<StaffMemberWithProfile[]>([]);
-  const [platformSettings, setPlatformSettings] =
-    useState<PlatformSettings>(DEFAULT_PLATFORM_SETTINGS);
-  const [commissionThisMonth, setCommissionThisMonth] = useState<number>(0);
-
   const [loadingData, setLoadingData] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
@@ -69,7 +48,6 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
     setCompletedEntries30d([]);
     setBarbers([]);
     setStaffList([]);
-    setCommissionThisMonth(0);
     setDataError(null);
     setIsLive(false);
     setLoadingData(false);
@@ -89,18 +67,11 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
       setDataError(null);
 
       try {
-        const base = await fetchOwnerBaseData(ownerUser.id, ownerUser.email);
+        const base = await fetchOwnerBaseData(ownerUser.id);
         if (isStale()) return;
 
-        setPlatformSettings(base.platformSettings);
         if (base.profile) {
           setOwnerProfile(base.profile);
-        }
-
-        if (base.usedAlexFallback) {
-          setShops(base.shops);
-          if (base.shops[0]) setActiveShopIdState(base.shops[0].id);
-          return;
         }
 
         setShops(base.shops);
@@ -130,7 +101,6 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
         setServices(scoped.services);
         setActiveQueueEntries(scoped.activeQueueEntries);
         setCompletedEntries30d(scoped.completedEntries30d);
-        setCommissionThisMonth(scoped.commissionThisMonth);
         setBarbers(scoped.barbers);
         setStaffList(scoped.staffList);
 
@@ -213,8 +183,6 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
     setBarbers,
     staffList,
     setStaffList,
-    platformSettings,
-    commissionThisMonth,
     loadingData,
     refreshing,
     dataError,

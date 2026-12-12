@@ -77,7 +77,7 @@ export function AuditScreen({
         Audit Trail
       </AppText>
       <AppText variant="caption" color="secondary" style={styles.pageSub}>
-        Tamper-evident record of platform actions and commission changes.
+        Review account and platform changes.
       </AppText>
 
       <AppText variant="micro" weight="800" color="muted" style={styles.groupLabel}>

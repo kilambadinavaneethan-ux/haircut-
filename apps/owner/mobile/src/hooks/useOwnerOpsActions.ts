@@ -1,18 +1,17 @@
+import { completeTicket, Method } from '../../../src/utils/finance';
+import { queuePrice, Transaction } from '../../../src/utils/report';
 import { useCallback } from 'react';
 import { Alert } from 'react-native';
 import {
   Barber,
-  PlatformSettings,
   QueueEntryWithDetails,
   Service,
   Shop,
-  formatCommissionNoticeForApp,
   getQueueEntryCustomerDisplayName
 } from '@quickcut/shared';
 import type { OwnerUser } from '../services/ownerAuthService';
 import {
   cancelOwnerTicket,
-  completeOwnerService,
   deleteShopService,
   provisionStaffAccount,
   ProvisionableStaffRole,
@@ -29,7 +28,6 @@ import type { StaffMemberWithProfile } from './useOwnerData';
 interface UseOwnerOpsActionsOptions {
   ownerUser: OwnerUser | null;
   activeShop: Shop | null;
-  platformSettings: PlatformSettings;
   editingService: Service | null;
   loadOwnerData: () => Promise<void>;
   setBarbers: React.Dispatch<React.SetStateAction<Barber[]>>;
@@ -44,7 +42,6 @@ interface UseOwnerOpsActionsOptions {
 export function useOwnerOpsActions({
   ownerUser,
   activeShop,
-  platformSettings,
   editingService,
   loadOwnerData,
   setBarbers,
@@ -97,25 +94,43 @@ export function useOwnerOpsActions({
   );
 
   const handleOwnerCompleteService = useCallback(
-    async (entry: QueueEntryWithDetails) => {
-      try {
-        await completeOwnerService(entry);
-        Alert.alert(
-          'Service Completed',
-          platformSettings.commission_value > 0
-            ? `Haircut for #${entry.queue_number} completed. ${formatCommissionNoticeForApp(
-                platformSettings
-              )}`
-            : `Haircut for #${entry.queue_number} completed. Revenue added (Rs 0 platform fee).`
-        );
-        await loadOwnerData();
-      } catch (err: unknown) {
-        Alert.alert('Error', err instanceof Error ? err.message : 'Could not complete service.');
-      }
+    (entry: Transaction) => {
+      const finish = async (method: Method, fee = false) => {
+        try {
+          await completeTicket(entry.id, method, fee);
+          await loadOwnerData();
+        } catch (err) {
+          Alert.alert(
+            'Could not complete service',
+            err instanceof Error ? err.message : 'Refresh and retry.'
+          );
+        }
+      };
+      const paid = (method: Method) => {
+        if (entry.is_walkin && entry.fee_paise)
+          Alert.alert('Was the customer fee collected?', queuePrice(entry), [
+            { text: 'Back', style: 'cancel' },
+            { text: 'Service only', onPress: () => void finish(method) },
+            { text: 'Total collected', onPress: () => void finish(method, true) }
+          ]);
+        else void finish(method);
+      };
+      Alert.alert('Complete #' + entry.queue_number + '?', queuePrice(entry), [
+        { text: 'Back', style: 'cancel' },
+        { text: 'Unpaid', onPress: () => void finish('unpaid') },
+        {
+          text: 'Collected',
+          onPress: () =>
+            Alert.alert('Payment method', queuePrice(entry), [
+              { text: 'Back', style: 'cancel' },
+              { text: 'Cash', onPress: () => paid('cash') },
+              { text: 'UPI', onPress: () => paid('upi') }
+            ])
+        }
+      ]);
     },
-    [loadOwnerData, platformSettings]
+    [loadOwnerData]
   );
-
   const handleOwnerCancelTicket = useCallback(
     (entry: QueueEntryWithDetails) => {
       Alert.alert(

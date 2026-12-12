@@ -9,10 +9,7 @@ import {
 } from '../constants/admin';
 import { fetchCoreDashboardData } from '../services/adminMetricsService';
 
-export function useAdminCoreData(
-  adminUser: AdminUser | null,
-  onSettingsLoaded?: (settings: import('@quickcut/shared').PlatformSettings) => void
-) {
+export function useAdminCoreData(adminUser: AdminUser | null) {
   const [metrics, setMetrics] = useState<DashboardMetrics>(EMPTY_METRICS);
   const [shops, setShops] = useState<Shop[]>([]);
   const [barbers, setBarbers] = useState<AdminBarberItem[]>([]);
@@ -54,7 +51,6 @@ export function useAdminCoreData(
       setShopStaff(bundle.shopStaff);
       setReferralCounts(bundle.referralCounts);
       setMetrics(bundle.metrics);
-      onSettingsLoaded?.(bundle.platformSettings);
       if (bundle.firstError) {
         setDataError(bundle.firstError);
       }
@@ -69,7 +65,7 @@ export function useAdminCoreData(
         setRefreshing(false);
       }
     }
-  }, [adminUser, onSettingsLoaded]);
+  }, [adminUser]);
 
   return {
     metrics,

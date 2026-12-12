@@ -1,3 +1,4 @@
+import { Finance } from '../components/Settings/Finance';
 import React from 'react';
 import { AccountManagement } from '../components/Accounts/AccountManagement';
 import { AuditLogViewer } from '../components/Audit/AuditLogViewer';
@@ -38,7 +39,7 @@ export function AdminWebShell() {
     handleSignOut,
     handleShopUpdated,
     handleProfileUpdated,
-    handleProfileDeleted,
+
     handleTicketUpdated,
     handleSuspendShopFromAnomaly
   } = useAdminWebDashboard();
@@ -212,7 +213,6 @@ export function AdminWebShell() {
               adminId={currentUser.id}
               profiles={profiles}
               onProfileUpdated={handleProfileUpdated}
-              onProfileDeleted={handleProfileDeleted}
             />
           )}
 
@@ -244,7 +244,12 @@ export function AdminWebShell() {
             />
           )}
 
-          {activeTab === 'settings' && <PlatformSettings adminId={currentUser.id} />}
+          {activeTab === 'settings' && (
+            <>
+              <Finance shops={shops} />
+              <PlatformSettings adminId={currentUser.id} />
+            </>
+          )}
 
           {activeTab === 'logs' && <AuditLogViewer logs={logs} />}
         </main>

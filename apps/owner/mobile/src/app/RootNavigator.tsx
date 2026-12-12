@@ -73,7 +73,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   if (app.authLoading) {
     return (
       <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
-        <StatusBar style="dark" />
+        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
         <View
           style={[
             styles.logoCircle,
@@ -95,7 +95,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         style={[styles.container, { backgroundColor: theme.colors.background }]}
         edges={['top', 'left', 'right']}
       >
-        <StatusBar style="dark" />
+        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
         <AuthScreen
           loggingIn={app.loggingIn}
           authError={app.authError}
@@ -114,7 +114,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         style={[styles.container, { backgroundColor: theme.colors.background }]}
         edges={['top', 'left', 'right']}
       >
-        <StatusBar style="dark" />
+        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
         <FirstShopScreen
           ownerName={app.ownerUser.name}
           onBack={onBack}
@@ -136,7 +136,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       style={[styles.container, { backgroundColor: theme.colors.background }]}
       edges={['top', 'left', 'right']}
     >
-      <StatusBar style="dark" />
+      <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
 
       <ShopSwitcher
         shops={app.shops}
@@ -157,8 +157,6 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           activeQueueEntries={app.activeQueueEntries}
           completedEntries30d={app.completedEntries30d}
           barbers={app.barbers}
-          platformSettings={app.platformSettings}
-          commissionThisMonth={app.commissionThisMonth}
           loadingData={app.loadingData}
           refreshing={app.refreshing}
           dataError={app.dataError}
@@ -235,8 +233,6 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           ownerProfile={app.ownerProfile}
           shops={app.shops}
           activeShop={app.activeShop}
-          platformSettings={app.platformSettings}
-          commissionThisMonth={app.commissionThisMonth}
           scrollToLocationSignal={app.scrollToLocationSignal}
           onSelectShop={app.selectShop}
           onOpenAddShop={() => app.setAddShopVisible(true)}

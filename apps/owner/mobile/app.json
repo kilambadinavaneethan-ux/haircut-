@@ -3,6 +3,7 @@
     "name": "QuickCut Owner",
     "slug": "quickcut-owner-mobile",
     "version": "1.0.0",
+    "scheme": "quickcut-owner",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -18,6 +19,7 @@
       }
     },
     "android": {
+      "versionCode": 1,
       "package": "com.quickcut.owner",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
