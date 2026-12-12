@@ -1,0 +1,43 @@
+export type Language = 'en' | 'ta';
+const tamil: Record<string, string> = {
+  Home: 'முகப்பு',
+  Station: 'பணி',
+  Queue: 'வரிசை',
+  'Live Queue': 'வரிசை',
+  History: 'வரலாறு',
+  Profile: 'சுயவிவரம்',
+  Staff: 'ஊழியர்கள்',
+  Services: 'சேவைகள்',
+  Explore: 'தேடல்',
+  Shops: 'கடைகள்',
+  Accounts: 'கணக்குகள்',
+  Fees: 'கட்டணம்',
+  More: 'மேலும்',
+  'Add walk-in': 'நேரில் வந்தவரைச் சேர்',
+  'Scan customer QR': 'QR குறியீட்டை ஸ்கேன் செய்',
+  'Start Service': 'தொடங்கு',
+  'Complete Service': 'முடி',
+  'End shift': 'பணியை முடி',
+  'Take break': 'ஓய்வு எடு',
+  'Resume work': 'தொடரவும்',
+  'Join Queue': 'வரிசையில் சேர்',
+  'Checkout unavailable': 'இப்போது பணம் செலுத்த முடியாது',
+  'Resume checkout': 'பணம் செலுத்தத் தொடரவும்',
+  'Pay now': 'இப்போது செலுத்து',
+  Retry: 'மீண்டும் முயற்சி',
+  Cancel: 'ரத்து செய்',
+  Save: 'சேமி',
+  Close: 'மூடு',
+  'Sign Out': 'வெளியேறு',
+  'Sign in': 'உள்நுழை',
+  Refresh: 'புதுப்பி',
+  'Light mode': 'ஒளி முறை',
+  'Dark mode': 'இருள் முறை',
+  'Payment received': 'பணம் பெறப்பட்டது',
+  'Refund processed': 'பணம் திரும்ப அனுப்பப்பட்டது',
+  'Queue ticket confirmed': 'வரிசை எண் உறுதி செய்யப்பட்டது',
+  'Service completed': 'சேவை முடிந்தது'
+};
+export function translate(key: string, lang: Language) {
+  return lang === 'ta' && Object.prototype.hasOwnProperty.call(tamil, key) ? tamil[key] : key;
+}

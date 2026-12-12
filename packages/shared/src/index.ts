@@ -13,3 +13,4 @@ export * from './utils/location';
 export * from './utils/freeMapHtml';
 export * from './supabase/client';
 export * from './theme';
+export * from './utils/language';

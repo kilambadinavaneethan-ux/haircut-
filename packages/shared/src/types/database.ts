@@ -1,11 +1,15 @@
+import type { UpgradeTables } from './upgrade';
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export interface Database {
   public: {
-    Tables: {
+    Tables: UpgradeTables & {
       profiles: {
         Row: {
           id: string;
+          account_state?: 'active' | 'deactivated' | 'suspended' | 'deletion_requested';
+          recovery_until?: string | null;
+          access_revoked_at?: string | null;
           role: 'customer' | 'staff' | 'owner' | 'admin';
           full_name: string;
           phone: string | null;
@@ -232,6 +236,17 @@ export interface Database {
           status: 'waiting' | 'in_service' | 'completed' | 'cancelled' | 'no_show';
           qr_code_token: string;
           checked_in_at: string | null;
+          original_price_paise?: number | null;
+          discount_paise?: number | null;
+          final_price_paise?: number | null;
+          collected_paise?: number | null;
+          outstanding_paise?: number | null;
+          refund_paise?: number | null;
+          payment_method?: string | null;
+          payment_status?: string | null;
+          service_started_at?: string | null;
+          fee_paise?: number | null;
+          fee_collected?: boolean | null;
           called_at: string | null;
           completed_at: string | null;
           is_walkin: boolean;
@@ -528,6 +543,27 @@ export interface Database {
       };
     };
     Functions: {
+      get_fee_policy: {
+        Args: Record<PropertyKey, never>;
+        Returns: { online_paise: number; walkin_paise: number; frequency: string };
+      };
+      queue_summary_for: {
+        Args: { ids: string[] };
+        Returns: { shop_id: string; waiting_count: number; estimated_wait_minutes: number }[];
+      };
+      settlement_summary: { Args: { p_shop_id: string }; Returns: Json };
+      register_push: { Args: { device: string; enabled: boolean }; Returns: undefined };
+      complete_with_collection: {
+        Args: { p_entry_id: string; p_method: string; p_fee_collected: boolean };
+        Returns: Json;
+      };
+      set_chair_state: { Args: { chair: string; action: string }; Returns: undefined };
+      request_my_account_deletion: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_shop_reviews: {
+        Args: { p_shop_id: string };
+        Returns: { rating: number; comment: string | null; created_at: string }[];
+      };
+
       get_shops_queue_summary: {
         Args: Record<PropertyKey, never>;
         Returns: {

@@ -292,7 +292,7 @@ export function formatEstimatedWaitDisplay(minutes: number): string {
   return remainingMins > 0 ? `~${hours}h ${remainingMins}m (Est.)` : `~${hours}h (Est.)`;
 }
 
-export const LIVE_QUEUE_AUTO_REFRESH_MS = 5_000;
+export const LIVE_QUEUE_AUTO_REFRESH_MS = 30_000;
 
 export interface ShopQueueSummaryMetric {
   count: number;

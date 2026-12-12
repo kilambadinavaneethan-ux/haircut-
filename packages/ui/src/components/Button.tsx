@@ -8,7 +8,7 @@ import {
   ViewStyle
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { IoniconName, useTheme } from '../theme';
+import { IoniconName, usePreferences, useTheme } from '../theme';
 import { AppText } from './AppText';
 
 export type ButtonVariant = 'primary' | 'accent' | 'outline' | 'ghost' | 'danger';
@@ -29,7 +29,7 @@ export interface ButtonProps {
 }
 
 export function Button({
-  label,
+  label: sourceLabel,
   onPress,
   variant = 'primary',
   size = 'md',
@@ -42,6 +42,7 @@ export function Button({
   style
 }: ButtonProps) {
   const theme = useTheme();
+  const label = usePreferences().t(sourceLabel);
   const isDisabled = disabled || loading;
 
   const palette = {

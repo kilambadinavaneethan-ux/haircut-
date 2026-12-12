@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { IoniconName, useTheme } from '../theme';
+import { IoniconName, usePreferences, useTheme } from '../theme';
 import { AppText } from './AppText';
 
 export const UI_FLOATING_TAB_BAR_HEIGHT = 68;
@@ -43,6 +43,7 @@ interface AnimatedTabButtonProps<T extends string> {
 
 function AnimatedTabButton<T extends string>({ tab, active, onPress }: AnimatedTabButtonProps<T>) {
   const theme = useTheme();
+  const { t } = usePreferences();
   const badgeCount = tab.badge && tab.badge > 0 ? tab.badge : 0;
 
   const pressScale = useRef(new Animated.Value(1)).current;
@@ -136,7 +137,7 @@ function AnimatedTabButton<T extends string>({ tab, active, onPress }: AnimatedT
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       accessibilityRole="tab"
-      accessibilityLabel={badgeCount > 0 ? `${tab.label}, ${badgeCount}` : tab.label}
+      accessibilityLabel={badgeCount > 0 ? `${t(tab.label)}, ${badgeCount}` : t(tab.label)}
       accessibilityState={{ selected: active }}
       style={[styles.tabBtn, { borderRadius: theme.radius.full }]}
     >
@@ -200,7 +201,7 @@ function AnimatedTabButton<T extends string>({ tab, active, onPress }: AnimatedT
             color: active ? theme.colors.onAccent : theme.colors.onInkMuted
           }}
         >
-          {tab.label}
+          {t(tab.label)}
         </AppText>
       </Animated.View>
     </Pressable>

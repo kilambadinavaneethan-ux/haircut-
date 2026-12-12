@@ -20,3 +20,5 @@ export * from './ModalSheet';
 export * from './WalkinCustomerModal';
 export * from './ConfirmDialog';
 export * from './FloatingTabBar';
+
+export * from './DisplaySettings';

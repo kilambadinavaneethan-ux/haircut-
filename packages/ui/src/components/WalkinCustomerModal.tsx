@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
+  getSupabaseClient,
   type CustomerLookupMatch,
   PRIVATE_CUSTOMER_LABEL,
   searchShopCustomersByCode,
@@ -39,6 +40,27 @@ export function WalkinCustomerModal({
   onAddWalkin
 }: WalkinCustomerModalProps) {
   const theme = useTheme();
+  const [fee, setFee] = useState<number | null>(null);
+  useEffect(() => {
+    if (!visible) return;
+    let live = true;
+    setFee(null);
+    void (async () => {
+      try {
+        const { data } = await (
+          getSupabaseClient() as unknown as {
+            rpc: (name: string) => Promise<{ data: { walkin_paise: number } | null }>;
+          }
+        ).rpc('get_fee_policy');
+        if (live && data && Number.isInteger(data.walkin_paise)) setFee(data.walkin_paise);
+      } catch {
+        if (live) setErrorNotice('Unable to load fee. Reopen to retry.');
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [visible]);
   const activeServices = services.filter(s => s.is_active !== false);
   const serviceOptions = activeServices.length > 0 ? activeServices : services;
 
@@ -108,7 +130,8 @@ export function WalkinCustomerModal({
   }, [lookupQuery, selectedCustomer, shopId, visible]);
 
   const activeServiceId = selectedServiceId || serviceOptions[0]?.id || '';
-  const canSubmit = Boolean((selectedCustomer || guestName.trim()) && activeServiceId);
+  const canSubmit =
+    fee !== null && Boolean((selectedCustomer || guestName.trim()) && activeServiceId);
 
   const handleSelectCustomer = (match: CustomerLookupMatch) => {
     if (match.has_active_ticket) {
@@ -330,6 +353,14 @@ export function WalkinCustomerModal({
           </View>
         )}
 
+        <AppText>
+          {fee === null
+            ? 'Fee unavailable. Reopen to retry.'
+            : 'Convenience fee Rs ' +
+              fee / 100 +
+              ' · Total Rs ' +
+              (Number(serviceOptions.find(s => s.id === activeServiceId)?.price ?? 0) + fee / 100)}
+        </AppText>
         <View style={styles.serviceList}>
           <AppText variant="micro" color="muted" weight="700" style={styles.sectionLabel}>
             SELECT SERVICE

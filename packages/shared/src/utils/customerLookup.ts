@@ -40,17 +40,6 @@ interface RpcClient {
   ) => Promise<{ data: unknown; error: RpcError | null }>;
 }
 
-interface QueueEntriesInsertClient {
-  insert: (row: Record<string, unknown>) => {
-    select: (cols: string) => {
-      single: () => Promise<{
-        data: { id: string; queue_number: number; guest_name: string | null } | null;
-        error: RpcError | null;
-      }>;
-    };
-  };
-}
-
 /**
  * Normalizes a customer code or search query entered by staff or owner.
  */
@@ -259,37 +248,5 @@ export async function addShopWalkinCustomer(input: AddWalkinInput): Promise<AddW
     throw new Error(error.message || 'Could not add walk-in customer.');
   }
 
-  // Fallback for guest-only walk-ins if the database migration has not been applied yet
-  if (input.customerId) {
-    throw new Error(
-      'Customer ID walk-in linking requires the latest database migration (add_walkin_customer).'
-    );
-  }
-
-  const tableClient = supabase.from('queue_entries') as unknown as QueueEntriesInsertClient;
-  const guestLabel = /\(walk-in\)$/i.test(trimmedName) ? trimmedName : `${trimmedName} (Walk-in)`;
-  const { data: inserted, error: insertError } = await tableClient
-    .insert({
-      shop_id: input.shopId,
-      guest_name: guestLabel,
-      service_id: input.serviceId,
-      barber_id: input.barberId || null,
-      is_walkin: true,
-      is_billable: false,
-      checked_in_at: new Date().toISOString(),
-      status: 'waiting'
-    })
-    .select('id, queue_number, guest_name')
-    .single();
-
-  if (insertError || !inserted) {
-    throw new Error(insertError?.message || 'Could not add walk-in customer.');
-  }
-
-  return {
-    id: inserted.id,
-    queue_number: inserted.queue_number,
-    customer_id: null,
-    guest_name: inserted.guest_name || guestLabel
-  };
+  throw new Error('Walk-in registration unavailable. Check database migrations.');
 }
