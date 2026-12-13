@@ -17,6 +17,7 @@ export interface ExpoLocationAdapter {
   Accuracy: {
     Low: number;
     Balanced: number;
+    High?: number;
   };
   requestForegroundPermissionsAsync: () => Promise<{ status: string; canAskAgain?: boolean }>;
   hasServicesEnabledAsync?: () => Promise<boolean>;
@@ -43,6 +44,38 @@ type GlobalWithBrowserGeo = typeof globalThis & {
 
 function isFiniteCoord(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
+}
+
+/**
+ * Safely parses numeric or numeric-string coordinates without rejecting valid 0 latitude/longitude.
+ */
+export function parseValidCoordinatePair(rawLat: unknown, rawLng: unknown): DeviceLatLng | null {
+  if (rawLat === null || rawLat === undefined || rawLng === null || rawLng === undefined) {
+    return null;
+  }
+  if (typeof rawLat === 'string' && rawLat.trim() === '') return null;
+  if (typeof rawLng === 'string' && rawLng.trim() === '') return null;
+
+  const lat = typeof rawLat === 'number' ? rawLat : Number(rawLat);
+  const lng = typeof rawLng === 'number' ? rawLng : Number(rawLng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  return { latitude: lat, longitude: lng };
+}
+
+/**
+ * Coarsens coordinates to a ~1.1 km neighborhood grid (2 decimal places) so
+ * optional customer sharing never transmits or stores precise residential GPS.
+ */
+export function toApproximateCoordinates(rawLat: unknown, rawLng: unknown): DeviceLatLng | null {
+  const parsed = parseValidCoordinatePair(rawLat, rawLng);
+  if (!parsed) return null;
+  const approxLat = Math.round(parsed.latitude * 100) / 100;
+  const approxLng = Math.round(parsed.longitude * 100) / 100;
+  return {
+    latitude: Object.is(approxLat, -0) ? 0 : approxLat,
+    longitude: Object.is(approxLng, -0) ? 0 : approxLng
+  };
 }
 
 function toLatLng(
@@ -114,20 +147,23 @@ export async function resolveDeviceCoordinates(
   locationApi: ExpoLocationAdapter,
   options?: {
     isWeb?: boolean;
+    preferHighAccuracy?: boolean;
+    highAccuracyTimeoutMs?: number;
     balancedTimeoutMs?: number;
     lowAccuracyTimeoutMs?: number;
     lastKnownMaxAgeMs?: number;
   }
 ): Promise<DeviceLocationOutcome> {
+  const highAccuracyTimeoutMs = options?.highAccuracyTimeoutMs ?? 12_000;
   const balancedTimeoutMs = options?.balancedTimeoutMs ?? 9_000;
   const lowAccuracyTimeoutMs = options?.lowAccuracyTimeoutMs ?? 6_000;
   const lastKnownMaxAgeMs = options?.lastKnownMaxAgeMs ?? 300_000;
 
   if (options?.isWeb) {
     const webResult = await getWebBrowserCoordinates({
-      enableHighAccuracy: false,
-      timeoutMs: balancedTimeoutMs,
-      maximumAgeMs: 60_000
+      enableHighAccuracy: Boolean(options?.preferHighAccuracy),
+      timeoutMs: options?.preferHighAccuracy ? highAccuracyTimeoutMs : balancedTimeoutMs,
+      maximumAgeMs: options?.preferHighAccuracy ? 0 : 60_000
     });
     if (webResult.ok || webResult.reason === 'permission_denied') {
       return webResult;
@@ -142,8 +178,13 @@ export async function resolveDeviceCoordinates(
         };
       }
       const pos = await runWithTimeout(
-        locationApi.getCurrentPositionAsync({ accuracy: locationApi.Accuracy.Balanced }),
-        balancedTimeoutMs
+        locationApi.getCurrentPositionAsync({
+          accuracy:
+            options?.preferHighAccuracy && locationApi.Accuracy.High != null
+              ? locationApi.Accuracy.High
+              : locationApi.Accuracy.Balanced
+        }),
+        options?.preferHighAccuracy ? highAccuracyTimeoutMs : balancedTimeoutMs
       );
       const coords = toLatLng(pos);
       return coords
@@ -172,6 +213,19 @@ export async function resolveDeviceCoordinates(
         }
       } catch {
         // Proceed if service status check isn't supported on this device/runtime
+      }
+    }
+
+    if (options?.preferHighAccuracy && locationApi.Accuracy.High != null) {
+      try {
+        const high = await runWithTimeout(
+          locationApi.getCurrentPositionAsync({ accuracy: locationApi.Accuracy.High }),
+          highAccuracyTimeoutMs
+        );
+        const coords = toLatLng(high);
+        if (coords) return { ok: true, coords };
+      } catch {
+        // Fall through to Balanced -> Low -> cached last-known position
       }
     }
 

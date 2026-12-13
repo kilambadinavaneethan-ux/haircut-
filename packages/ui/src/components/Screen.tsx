@@ -7,6 +7,7 @@ import { useTheme } from '../theme';
 export interface ScreenProps {
   children: React.ReactNode;
   scroll?: boolean;
+  scrollEnabled?: boolean;
   scrollRef?: React.RefObject<React.ComponentRef<typeof ScrollView> | null>;
   refreshing?: boolean;
   onRefresh?: () => void;
@@ -21,6 +22,7 @@ export interface ScreenProps {
 export function Screen({
   children,
   scroll = false,
+  scrollEnabled = true,
   scrollRef,
   refreshing = false,
   onRefresh,
@@ -45,6 +47,7 @@ export function Screen({
       {scroll ? (
         <ScrollView
           ref={scrollRef}
+          scrollEnabled={scrollEnabled}
           style={styles.flex}
           contentContainerStyle={[
             {

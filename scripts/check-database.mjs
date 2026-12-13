@@ -53,7 +53,8 @@ const names = [
   'settlement_disputes',
   'staff_breaks',
   'device_push_tokens',
-  'notification_logs'
+  'notification_logs',
+  'customer_location_preferences'
 ];
 const tables = [];
 for (const name of names) {
@@ -69,7 +70,7 @@ for (const name of names) {
         ':' +
         (r.data_type === 'boolean'
           ? 'boolean'
-          : /integer|numeric/.test(r.data_type)
+          : /integer|numeric|double precision|real/.test(r.data_type)
             ? 'number'
             : 'string') +
         (r.is_nullable === 'YES' ? '|null' : '')
@@ -86,7 +87,9 @@ for (const name of names) {
             ? '{shop_id:string;holiday_date:string;reason?:string|null}'
             : name === 'staff_salary_records'
               ? '{shop_id:string;user_id:string;staff_name:string;amount_paise:number;pay_month:string;status?:string;notes?:string|null}'
-              : 'never';
+              : name === 'customer_location_preferences'
+                ? '{user_id?:string;location_sharing_enabled:boolean;approximate_latitude?:number|null;approximate_longitude?:number|null;city?:string|null;district?:string|null;location_updated_at?:string|null}'
+                : 'never';
   const update =
     name === 'shop_expenses'
       ? '{category?:string;amount_paise?:number;expense_date?:string;description?:string|null;receipt_url?:string|null}'
@@ -94,8 +97,12 @@ for (const name of names) {
         ? '{rating?:number;comment?:string|null;updated_at?:string}'
         : name === 'staff_salary_records'
           ? '{amount_paise?:number;status?:string;paid_at?:string|null;notes?:string|null}'
-          : 'never';
-  tables.push(name + ':{Row:{' + fields + '};Insert:' + insert + ';Update:' + update + ';Relationships:[]}');
+          : name === 'customer_location_preferences'
+            ? '{location_sharing_enabled?:boolean;approximate_latitude?:number|null;approximate_longitude?:number|null;city?:string|null;district?:string|null;location_updated_at?:string|null}'
+            : 'never';
+  tables.push(
+    name + ':{Row:{' + fields + '};Insert:' + insert + ';Update:' + update + ';Relationships:[]}'
+  );
 }
 if (process.argv.includes('--types'))
   fs.writeFileSync(

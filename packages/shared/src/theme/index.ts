@@ -160,6 +160,13 @@ export const MAP_LOCATE_COLORS = {
   active: '#1A73E8'
 } as const;
 
+export const MAP_ROLE_PIN_COLORS = {
+  customer: '#2563EB',
+  staff: '#7C3AED',
+  owner: '#D97706',
+  admin: '#DC2626'
+} as const;
+
 export const TYPOGRAPHY = {
   display: { fontSize: 32, fontWeight: '800' as const, lineHeight: 40 },
   title: { fontSize: 24, fontWeight: '700' as const, lineHeight: 32 },

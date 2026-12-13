@@ -43,7 +43,7 @@
     "validate:all": "npm run build:all && npm run typecheck:ui && npm run typecheck:customer && npm run typecheck:staff && npm run typecheck:admin && npm run typecheck:owner && npm run lint && npm run test",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "test": "npx tsx --test packages/shared/tests/quickcut.test.ts packages/shared/tests/owner.test.ts packages/shared/tests/customer.test.ts packages/shared/tests/payment.test.ts packages/shared/tests/financial.test.ts",
+    "test": "npx tsx --test packages/shared/tests/quickcut.test.ts packages/shared/tests/owner.test.ts packages/shared/tests/customer.test.ts packages/shared/tests/payment.test.ts packages/shared/tests/financial.test.ts packages/shared/tests/adminAccountMap.test.ts",
     "test:integration": "npx tsx --test packages/shared/tests/concurrency.integration.test.ts",
     "test:embedded": "node scripts/check-database.mjs",
     "db:start": "npx supabase start",

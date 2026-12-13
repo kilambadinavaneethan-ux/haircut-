@@ -216,4 +216,35 @@ export type UpgradeTables = {
     Update: never;
     Relationships: [];
   };
+  customer_location_preferences: {
+    Row: {
+      user_id: string;
+      location_sharing_enabled: boolean;
+      approximate_latitude: number | null;
+      approximate_longitude: number | null;
+      city: string | null;
+      district: string | null;
+      location_updated_at: string | null;
+      created_at: string;
+      updated_at: string;
+    };
+    Insert: {
+      user_id?: string;
+      location_sharing_enabled: boolean;
+      approximate_latitude?: number | null;
+      approximate_longitude?: number | null;
+      city?: string | null;
+      district?: string | null;
+      location_updated_at?: string | null;
+    };
+    Update: {
+      location_sharing_enabled?: boolean;
+      approximate_latitude?: number | null;
+      approximate_longitude?: number | null;
+      city?: string | null;
+      district?: string | null;
+      location_updated_at?: string | null;
+    };
+    Relationships: [];
+  };
 };

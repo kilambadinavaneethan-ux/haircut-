@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from 'react';
 import { AdminUser } from '../constants/admin';
 import { useAdminAccounts } from './useAdminAccounts';
+import { useAdminAccountMap } from './useAdminAccountMap';
 import { useAdminAudit } from './useAdminAudit';
 import { useAdminCoreData } from './useAdminCoreData';
 
@@ -14,6 +15,14 @@ export function useAdminData(adminUser: AdminUser | null) {
 
   const accountsDomain = useAdminAccounts(adminUser, refreshCoreAsync, setDataError);
   const auditDomain = useAdminAudit(adminUser, setDataError);
+  const accountMapDomain = useAdminAccountMap({
+    adminUser,
+    shops: core.shops,
+    shopStaff: core.shopStaff,
+    barbers: core.barbers,
+    onRealtimeShopsOrStaffChanged: refreshCoreAsync
+  });
+  const { reloadDirectoryProfiles } = accountMapDomain;
   const { resetAccounts } = accountsDomain;
   const { resetAudit } = auditDomain;
 
@@ -33,13 +42,14 @@ export function useAdminData(adminUser: AdminUser | null) {
 
   const handleRefreshAll = useCallback(() => {
     setRefreshing(true);
-    void loadCoreDashboardData();
-  }, [loadCoreDashboardData, setRefreshing]);
+    void Promise.all([loadCoreDashboardData(), reloadDirectoryProfiles()]);
+  }, [loadCoreDashboardData, reloadDirectoryProfiles, setRefreshing]);
 
   return {
     ...core,
     ...accountsDomain,
     ...auditDomain,
+    accountMap: accountMapDomain,
     handleRefreshAll,
     resetAll
   };

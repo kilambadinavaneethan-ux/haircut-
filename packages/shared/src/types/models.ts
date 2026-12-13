@@ -12,6 +12,8 @@ export type Notification = Database['public']['Tables']['notifications']['Row'];
 export type SupportTicket = Database['public']['Tables']['support_tickets']['Row'];
 export type AuditLog = Database['public']['Tables']['audit_logs']['Row'];
 export type Referral = Database['public']['Tables']['referrals']['Row'];
+export type CustomerLocationPreference =
+  Database['public']['Tables']['customer_location_preferences']['Row'];
 
 export interface ReferralValidationResult {
   valid: boolean;

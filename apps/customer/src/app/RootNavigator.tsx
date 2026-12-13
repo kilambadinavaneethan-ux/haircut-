@@ -1,6 +1,7 @@
 import { watchPush } from '../services/notifications';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, Easing, StyleSheet, View } from 'react-native';
+import * as Location from 'expo-location';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, FloatingTabBar, LoadingState, useTheme } from '@quickcut/ui';
@@ -14,6 +15,7 @@ import { HistoryScreen } from '../screens/History/HistoryScreen';
 import { LiveQueueScreen } from '../screens/LiveQueue/LiveQueueScreen';
 import { ProfileScreen } from '../screens/Profile/ProfileScreen';
 import { ShopDetailModal } from '../screens/ShopDetail/ShopDetailModal';
+import { syncExactLocationIfEnabled } from '../services/customerLocationPreferenceService';
 import { isMapViewSupported, type ShopWithQueueInfo } from '../utils/geo';
 import {
   type CustomerSettings,
@@ -107,6 +109,9 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     setCurrentTab('home');
     setDetailShop(null);
     setDetailModalVisible(false);
+    if (sessionUser?.id) {
+      void syncExactLocationIfEnabled(sessionUser.id, Location);
+    }
   }, [sessionUser?.id]);
 
   // Android back: close modal first -> return to Home -> exit

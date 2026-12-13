@@ -94,6 +94,7 @@ export function ProfileSettingsSections({
         void refreshNotifStatus();
       }
     });
+
     return () => sub.remove();
   }, [refreshNotifStatus]);
 
@@ -316,6 +317,7 @@ export function ProfileSettingsSections({
             {NEARBY_RADII.map(radiusKm => {
               const selected = settings.nearbyRadiusKm === radiusKm;
               const chipLabel = formatRadiusChip(radiusKm, settings.distanceUnit);
+
               return (
                 <TouchableOpacity
                   key={radiusKm}

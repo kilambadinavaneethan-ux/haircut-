@@ -15,10 +15,16 @@ export interface FreeMapPadding {
   left: number;
 }
 
+export type FreeMapPinIcon = 'scissors' | 'person' | 'store' | 'shield' | 'cluster';
+
 export interface FreeMapShopPin extends FreeMapLatLng {
   id: string;
   isSelected: boolean;
   isDimmed: boolean;
+  icon?: FreeMapPinIcon;
+  color?: string;
+  clusterCount?: number;
+  clusterMemberIds?: string[];
 }
 
 export interface FreeMapThemeTokens {
@@ -37,6 +43,7 @@ export interface FreeMapDiscoveryState {
   userLocation: FreeMapLatLng | null;
   padding: FreeMapPadding;
   attributionBottomOffset?: number;
+  enableClustering?: boolean;
 }
 
 export interface FreeMapPickerState {
@@ -180,6 +187,29 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
     .qc-shop-marker.is-selected .qc-shop-circle svg {
       width: 19px;
       height: 19px;
+    }
+
+    .qc-cluster-circle {
+      min-width: 36px;
+      height: 36px;
+      padding: 0 8px;
+      border-radius: 18px;
+      background: var(--qc-ink);
+      border: 2.5px solid var(--qc-surface);
+      color: var(--qc-on-ink);
+      font-size: 13px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 10px var(--qc-overlay);
+    }
+
+    .qc-shop-marker.is-selected .qc-cluster-circle {
+      min-width: 42px;
+      height: 42px;
+      border-radius: 21px;
+      border: 3px solid var(--qc-accent);
     }
 
     .qc-shop-tail {
@@ -390,6 +420,94 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
         '<line x1="14.47" y1="14.48" x2="20" y2="20"></line>' +
         '<line x1="8.12" y1="8.12" x2="12" y2="12"></line>' +
         '</svg>';
+      var PERSON_SVG =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
+        '<circle cx="12" cy="8" r="4"></circle>' +
+        '<path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"></path>' +
+        '</svg>';
+      var STORE_SVG =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M3 9l1.5-5h15L21 9"></path>' +
+        '<path d="M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9"></path>' +
+        '<path d="M9 20v-6h6v6"></path>' +
+        '</svg>';
+      var SHIELD_SVG =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>' +
+        '<path d="M9 12l2 2 4-4"></path>' +
+        '</svg>';
+      var PIN_ICONS = {
+        scissors: SCISSORS_SVG,
+        person: PERSON_SVG,
+        store: STORE_SVG,
+        shield: SHIELD_SVG
+      };
+
+      function safePinColor(color) {
+        return typeof color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(color) ? color : '';
+      }
+
+      function clusterPinsForZoom(pins, zoom, enableClustering) {
+        if (!enableClustering || !pins || pins.length <= 1) return pins || [];
+        var z = typeof zoom === 'number' && isFinite(zoom) ? zoom : 10;
+        var scale = 256 * Math.pow(2, z);
+        var cellSize = 44;
+        var buckets = new Map();
+
+        for (var i = 0; i < pins.length; i++) {
+          var p = pins[i];
+          var sinLat = Math.sin((p.latitude * Math.PI) / 180);
+          sinLat = Math.max(-0.9999, Math.min(0.9999, sinLat));
+          var px = ((p.longitude + 180) / 360) * scale;
+          var py = (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * scale;
+          var key = Math.floor(px / cellSize) + ':' + Math.floor(py / cellSize);
+          var list = buckets.get(key);
+          if (!list) {
+            list = [];
+            buckets.set(key, list);
+          }
+          list.push(p);
+        }
+
+        var result = [];
+        buckets.forEach(function (group) {
+          if (group.length === 1) {
+            result.push(group[0]);
+            return;
+          }
+          var sumLat = 0;
+          var sumLng = 0;
+          var minLat = Infinity;
+          var maxLat = -Infinity;
+          var minLng = Infinity;
+          var maxLng = -Infinity;
+          var anySelected = false;
+          var memberIds = [];
+          for (var j = 0; j < group.length; j++) {
+            var item = group[j];
+            sumLat += item.latitude;
+            sumLng += item.longitude;
+            if (item.latitude < minLat) minLat = item.latitude;
+            if (item.latitude > maxLat) maxLat = item.latitude;
+            if (item.longitude < minLng) minLng = item.longitude;
+            if (item.longitude > maxLng) maxLng = item.longitude;
+            if (item.isSelected) anySelected = true;
+            memberIds.push(item.id);
+          }
+          result.push({
+            id: 'cluster:' + memberIds[0],
+            latitude: sumLat / group.length,
+            longitude: sumLng / group.length,
+            isSelected: anySelected,
+            isDimmed: false,
+            icon: 'cluster',
+            clusterCount: group.length,
+            clusterMemberIds: memberIds,
+            clusterBounds: { south: minLat, north: maxLat, west: minLng, east: maxLng }
+          });
+        });
+        return result;
+      }
 
       function postMessageToRN(payload) {
         try {
@@ -463,10 +581,22 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
         el.className = 'qc-shop-marker' + (shop.isSelected ? ' is-selected' : '') + (shop.isDimmed ? ' is-dimmed' : '');
         el.style.zIndex = shop.isSelected ? '20' : shop.isDimmed ? '1' : '10';
 
-        var circle = document.createElement('div');
-        circle.className = 'qc-shop-circle';
-        circle.innerHTML = SCISSORS_SVG;
-        el.appendChild(circle);
+        if (shop.clusterCount && shop.clusterCount > 1) {
+          var badge = document.createElement('div');
+          badge.className = 'qc-cluster-circle';
+          badge.textContent = String(shop.clusterCount);
+          el.appendChild(badge);
+        } else {
+          var circle = document.createElement('div');
+          circle.className = 'qc-shop-circle';
+          var customColor = safePinColor(shop.color);
+          if (customColor) {
+            circle.style.background = customColor;
+            circle.style.borderColor = shop.isSelected ? 'var(--qc-accent)' : '#FFFFFF';
+          }
+          circle.innerHTML = PIN_ICONS[shop.icon] || SCISSORS_SVG;
+          el.appendChild(circle);
+        }
 
         if (shop.isSelected) {
           var tail = document.createElement('div');
@@ -476,7 +606,7 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
 
         el.addEventListener('click', function (ev) {
           ev.stopPropagation();
-          onClick(shop.id);
+          onClick(shop);
         });
 
         return el;
@@ -612,12 +742,52 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
           }, 1850);
         }
 
+        var lastDiscoveryState = null;
+
+        function handlePinOrClusterClick(shop) {
+          if (shop.clusterCount && shop.clusterCount > 1 && shop.clusterBounds) {
+            var b = shop.clusterBounds;
+            var spanLat = b.north - b.south;
+            var spanLng = b.east - b.west;
+            var z = map.getZoom();
+            if ((spanLat < 0.0004 && spanLng < 0.0004) || z >= 15.5) {
+              postMessageToRN({
+                type: 'markerPress',
+                shopId: shop.clusterMemberIds && shop.clusterMemberIds[0],
+                clusterMemberIds: shop.clusterMemberIds || []
+              });
+              return;
+            }
+            if (spanLat < 0.002 && spanLng < 0.002) {
+              map.easeTo({
+                center: [shop.longitude, shop.latitude],
+                zoom: Math.min(z + 3, 16.5),
+                padding: currentPadding,
+                duration: 380
+              });
+            } else {
+              map.fitBounds(
+                [
+                  [b.west, b.south],
+                  [b.east, b.north]
+                ],
+                { padding: mergePadding(currentPadding, { top: 24, right: 24, bottom: 24, left: 24 }), duration: 400, maxZoom: 16.5 }
+              );
+            }
+            return;
+          }
+          postMessageToRN({ type: 'markerPress', shopId: shop.id });
+        }
+
         function upsertShopMarker(shop) {
           var existing = shopMarkers.get(shop.id);
           if (
             existing &&
             existing.isSelected === shop.isSelected &&
-            existing.isDimmed === shop.isDimmed
+            existing.isDimmed === shop.isDimmed &&
+            existing.icon === (shop.icon || 'scissors') &&
+            existing.color === (shop.color || '') &&
+            existing.clusterCount === (shop.clusterCount || 1)
           ) {
             if (
               existing.latitude !== shop.latitude ||
@@ -635,9 +805,7 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
             shopMarkers.delete(shop.id);
           }
 
-          var el = createShopElement(shop, function (shopId) {
-            postMessageToRN({ type: 'markerPress', shopId: shopId });
-          });
+          var el = createShopElement(shop, handlePinOrClusterClick);
 
           var marker = new maplibregl.Marker({
             element: el,
@@ -650,24 +818,20 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
             marker: marker,
             isSelected: shop.isSelected,
             isDimmed: shop.isDimmed,
+            icon: shop.icon || 'scissors',
+            color: shop.color || '',
+            clusterCount: shop.clusterCount || 1,
             latitude: shop.latitude,
             longitude: shop.longitude
           });
         }
 
-        function syncDiscovery(state) {
-          if (!state) return;
-          var rawPad = normalizePadding(state.padding);
-          currentPadding = clampPaddingForViewport(rawPad);
-          map.setPadding(currentPadding);
-          setAttribBottomOffset(
-            state.attributionBottomOffset != null
-              ? state.attributionBottomOffset
-              : rawPad.bottom
-          );
-
+        function renderDiscoveryMarkers(state) {
+          var rawShops = state.shops || [];
+          var shops = state.enableClustering
+            ? clusterPinsForZoom(rawShops, map.getZoom(), true)
+            : rawShops;
           var nextIds = new Set();
-          var shops = state.shops || [];
           for (var i = 0; i < shops.length; i++) {
             nextIds.add(shops[i].id);
             upsertShopMarker(shops[i]);
@@ -679,6 +843,21 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
               shopMarkers.delete(id);
             }
           });
+        }
+
+        function syncDiscovery(state) {
+          if (!state) return;
+          lastDiscoveryState = state;
+          var rawPad = normalizePadding(state.padding);
+          currentPadding = clampPaddingForViewport(rawPad);
+          map.setPadding(currentPadding);
+          setAttribBottomOffset(
+            state.attributionBottomOffset != null
+              ? state.attributionBottomOffset
+              : rawPad.bottom
+          );
+
+          renderDiscoveryMarkers(state);
 
           if (state.userLocation) {
             if (!userMarker) {
@@ -704,6 +883,12 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
             userMarkerEl = null;
           }
         }
+
+        map.on('zoomend', function () {
+          if (lastDiscoveryState && lastDiscoveryState.enableClustering) {
+            renderDiscoveryMarkers(lastDiscoveryState);
+          }
+        });
 
         function setPickerPin(pin) {
           if (!pin) {
@@ -880,12 +1065,47 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
           }, 1850);
         }
 
+        var lastDiscoveryState = null;
+
+        function handlePinOrClusterClick(shop) {
+          if (shop.clusterCount && shop.clusterCount > 1 && shop.clusterBounds) {
+            var b = shop.clusterBounds;
+            var spanLat = b.north - b.south;
+            var spanLng = b.east - b.west;
+            var z = map.getZoom();
+            if ((spanLat < 0.0004 && spanLng < 0.0004) || z >= 15.5) {
+              postMessageToRN({
+                type: 'markerPress',
+                shopId: shop.clusterMemberIds && shop.clusterMemberIds[0],
+                clusterMemberIds: shop.clusterMemberIds || []
+              });
+              return;
+            }
+            if (spanLat < 0.002 && spanLng < 0.002) {
+              map.setView([shop.latitude, shop.longitude], Math.min(z + 3, 16), { animate: true });
+            } else {
+              map.fitBounds(
+                [
+                  [b.south, b.west],
+                  [b.north, b.east]
+                ],
+                { paddingTopLeft: [currentPadding.left + 20, currentPadding.top + 20], paddingBottomRight: [currentPadding.right + 20, currentPadding.bottom + 20], maxZoom: 16 }
+              );
+            }
+            return;
+          }
+          postMessageToRN({ type: 'markerPress', shopId: shop.id });
+        }
+
         function upsertShopMarker(shop) {
           var existing = shopMarkers.get(shop.id);
           if (
             existing &&
             existing.isSelected === shop.isSelected &&
-            existing.isDimmed === shop.isDimmed
+            existing.isDimmed === shop.isDimmed &&
+            existing.icon === (shop.icon || 'scissors') &&
+            existing.color === (shop.color || '') &&
+            existing.clusterCount === (shop.clusterCount || 1)
           ) {
             if (
               existing.latitude !== shop.latitude ||
@@ -903,15 +1123,13 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
             shopMarkers.delete(shop.id);
           }
 
-          var el = createShopElement(shop, function (shopId) {
-            postMessageToRN({ type: 'markerPress', shopId: shopId });
-          });
+          var el = createShopElement(shop, handlePinOrClusterClick);
 
           var icon = L.divIcon({
             className: 'leaflet-div-icon',
             html: el,
-            iconSize: shop.isSelected ? [42, 49] : [34, 34],
-            iconAnchor: shop.isSelected ? [21, 49] : [17, 17]
+            iconSize: shop.isSelected ? [42, 49] : [36, 36],
+            iconAnchor: shop.isSelected ? [21, 49] : [18, 18]
           });
 
           var marker = L.marker([shop.latitude, shop.longitude], {
@@ -923,23 +1141,20 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
             marker: marker,
             isSelected: shop.isSelected,
             isDimmed: shop.isDimmed,
+            icon: shop.icon || 'scissors',
+            color: shop.color || '',
+            clusterCount: shop.clusterCount || 1,
             latitude: shop.latitude,
             longitude: shop.longitude
           });
         }
 
-        function syncDiscovery(state) {
-          if (!state) return;
-          var rawPad = normalizePadding(state.padding);
-          currentPadding = clampPaddingForViewport(rawPad);
-          setAttribBottomOffset(
-            state.attributionBottomOffset != null
-              ? state.attributionBottomOffset
-              : rawPad.bottom
-          );
-
+        function renderDiscoveryMarkers(state) {
+          var rawShops = state.shops || [];
+          var shops = state.enableClustering
+            ? clusterPinsForZoom(rawShops, map.getZoom(), true)
+            : rawShops;
           var nextIds = new Set();
-          var shops = state.shops || [];
           for (var i = 0; i < shops.length; i++) {
             nextIds.add(shops[i].id);
             upsertShopMarker(shops[i]);
@@ -951,6 +1166,20 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
               shopMarkers.delete(id);
             }
           });
+        }
+
+        function syncDiscovery(state) {
+          if (!state) return;
+          lastDiscoveryState = state;
+          var rawPad = normalizePadding(state.padding);
+          currentPadding = clampPaddingForViewport(rawPad);
+          setAttribBottomOffset(
+            state.attributionBottomOffset != null
+              ? state.attributionBottomOffset
+              : rawPad.bottom
+          );
+
+          renderDiscoveryMarkers(state);
 
           if (state.userLocation) {
             if (!userMarker) {
@@ -980,6 +1209,12 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
             userMarkerEl = null;
           }
         }
+
+        map.on('zoomend', function () {
+          if (lastDiscoveryState && lastDiscoveryState.enableClustering) {
+            renderDiscoveryMarkers(lastDiscoveryState);
+          }
+        });
 
         function setPickerPin(pin) {
           if (!pin) {

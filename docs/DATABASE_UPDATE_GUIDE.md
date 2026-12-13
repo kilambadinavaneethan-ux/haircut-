@@ -6,9 +6,9 @@ This single ordered guide brings an existing QuickCut Supabase project (`wdmnmkh
 
 ---
 
-## Step 1 — Run the SQL Corrective Migrations (`20261213000005` & `20261213000006`)
+## Step 1 — Run the SQL Corrective Migrations (`20261213000005` – `20261213000007`)
 
-In your Supabase Dashboard -> **SQL Editor** (or via linked CLI `npx supabase db push`), apply these two migrations **in order** (without dropping data):
+In your Supabase Dashboard -> **SQL Editor** (or via linked CLI `npx supabase db push`), apply these migrations **in order** (without dropping data):
 
 1. First run `supabase/migrations/20261213000005_checkout_hours_capacity_and_free_join.sql`:
    - Idempotently adds `'called'` and `'skipped'` to `public.queue_status`.
@@ -16,8 +16,10 @@ In your Supabase Dashboard -> **SQL Editor** (or via linked CLI `npx supabase db
 2. Next run `supabase/migrations/20261213000006_per_channel_fee_toggles_and_readiness.sql`:
    - Adds per-channel fee toggles (`online_fee_enabled`, `walkin_fee_enabled`) to `public.platform_settings` with safe ₹0 zero-fee test defaults.
    - Adds `set_payment_fee_settings(...)` (Super Admin only + Razorpay backend-readiness check before enabling >₹0 online fees) and `get_fee_settings_history()`.
+3. Next run `supabase/migrations/20261213000007_customer_location_preferences.sql`:
+   - Adds opt-in `public.customer_location_preferences` (`location_sharing_enabled` default `false`), triggers server-side ~1.1 km coordinate coarsening and auto-clear on disable, configures strict owner/admin RLS policies, and adds `customer_location_preferences` & `shop_staff` to `supabase_realtime`.
 
-3. Verify the database configuration:
+4. Verify the database configuration:
 
 ```sql
 -- Confirm queue_status contains all 7 values:

@@ -3147,6 +3147,30 @@ test('QuickCut Test Suite - Core Business Rules, Security & Invariants', async t
         });
       }
     );
+
+    await suite.test(
+      '24e. Uses High accuracy first when preferHighAccuracy is enabled and preserves exact coordinates',
+      async () => {
+        const requestedAccuracies: Array<number | undefined> = [];
+        const outcome = await resolveDeviceCoordinates(
+          {
+            Accuracy: { Low: 1, Balanced: 3, High: 4 },
+            requestForegroundPermissionsAsync: async () => ({ status: 'granted' }),
+            hasServicesEnabledAsync: async () => true,
+            getCurrentPositionAsync: async opts => {
+              requestedAccuracies.push(opts?.accuracy);
+              return { coords: { latitude: 11.341892, longitude: 77.717194 } };
+            }
+          },
+          { preferHighAccuracy: true }
+        );
+        assert.deepStrictEqual(requestedAccuracies, [4]);
+        assert.deepStrictEqual(outcome, {
+          ok: true,
+          coords: { latitude: 11.341892, longitude: 77.717194 }
+        });
+      }
+    );
   });
 
   // =========================================================================
