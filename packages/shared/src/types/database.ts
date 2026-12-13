@@ -8,6 +8,12 @@ export interface Database {
         Row: {
           id: string;
           account_state?: 'active' | 'deactivated' | 'suspended' | 'deletion_requested';
+          admin_scope?:
+            | 'super_admin'
+            | 'support_admin'
+            | 'finance_admin'
+            | 'verification_admin'
+            | 'regional_manager';
           recovery_until?: string | null;
           access_revoked_at?: string | null;
           role: 'customer' | 'staff' | 'owner' | 'admin';
@@ -65,9 +71,17 @@ export interface Database {
           longitude: number | null;
           status: 'pending' | 'approved' | 'suspended';
           is_queue_paused: boolean;
+          queue_capacity?: number | null;
           timezone?: string;
           opening_time: string;
           closing_time: string;
+          city?: string | null;
+          district?: string | null;
+          weekly_holidays?: number[];
+          photos?: string[];
+          logo_url?: string | null;
+          emergency_closed?: boolean;
+          offer_label?: string | null;
           referral_code?: string | null;
           created_at: string;
           updated_at: string;
@@ -82,9 +96,17 @@ export interface Database {
           longitude?: number | null;
           status?: 'pending' | 'approved' | 'suspended';
           is_queue_paused?: boolean;
+          queue_capacity?: number | null;
           timezone?: string;
           opening_time?: string;
           closing_time?: string;
+          city?: string | null;
+          district?: string | null;
+          weekly_holidays?: number[];
+          photos?: string[];
+          logo_url?: string | null;
+          emergency_closed?: boolean;
+          offer_label?: string | null;
           referral_code?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -99,9 +121,17 @@ export interface Database {
           longitude?: number | null;
           status?: 'pending' | 'approved' | 'suspended';
           is_queue_paused?: boolean;
+          queue_capacity?: number | null;
           timezone?: string;
           opening_time?: string;
           closing_time?: string;
+          city?: string | null;
+          district?: string | null;
+          weekly_holidays?: number[];
+          photos?: string[];
+          logo_url?: string | null;
+          emergency_closed?: boolean;
+          offer_label?: string | null;
           referral_code?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -202,6 +232,10 @@ export interface Database {
           price: number;
           avg_minutes: number;
           is_active: boolean;
+          category?: string;
+          discount_paise?: number;
+          image_url?: string | null;
+          is_package?: boolean;
           created_at: string;
         };
         Insert: {
@@ -211,6 +245,10 @@ export interface Database {
           price: number;
           avg_minutes: number;
           is_active?: boolean;
+          category?: string;
+          discount_paise?: number;
+          image_url?: string | null;
+          is_package?: boolean;
           created_at?: string;
         };
         Update: {
@@ -220,6 +258,10 @@ export interface Database {
           price?: number;
           avg_minutes?: number;
           is_active?: boolean;
+          category?: string;
+          discount_paise?: number;
+          image_url?: string | null;
+          is_package?: boolean;
           created_at?: string;
         };
       };
@@ -233,7 +275,8 @@ export interface Database {
           guest_name: string | null;
           guest_phone: string | null;
           queue_number: number;
-          status: 'waiting' | 'in_service' | 'completed' | 'cancelled' | 'no_show';
+          status:
+            'waiting' | 'called' | 'in_service' | 'skipped' | 'completed' | 'cancelled' | 'no_show';
           qr_code_token: string;
           checked_in_at: string | null;
           original_price_paise?: number | null;
@@ -545,7 +588,99 @@ export interface Database {
     Functions: {
       get_fee_policy: {
         Args: Record<PropertyKey, never>;
-        Returns: { online_paise: number; walkin_paise: number; frequency: string };
+        Returns: {
+          online_paise: number;
+          walkin_paise: number;
+          configured_online_paise?: number;
+          configured_walkin_paise?: number;
+          online_fee_enabled?: boolean;
+          walkin_fee_enabled?: boolean;
+          fees_enabled?: boolean;
+          frequency: string;
+          maintenance_mode?: boolean;
+          min_app_version?: string;
+          settlement_due_days?: number;
+          fee_effective_at?: string;
+        };
+      };
+      set_payment_fee_settings: {
+        Args: {
+          p_online_fee_enabled: boolean;
+          p_walkin_fee_enabled: boolean;
+          p_online_paise: number;
+          p_walkin_paise: number;
+          p_frequency: string;
+          p_backend_ready?: boolean;
+        };
+        Returns: Json;
+      };
+      get_fee_settings_history: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
+      get_account_policy: {
+        Args: Record<PropertyKey, never>;
+        Returns: { recovery_days: number };
+      };
+      set_account_policy: {
+        Args: { p_recovery_days: number };
+        Returns: { recovery_days: number };
+      };
+      admin_set_admin_scope: {
+        Args: { p_user_id: string; p_scope: string };
+        Returns: Json;
+      };
+      set_platform_operational_settings: {
+        Args: {
+          p_online_paise: number;
+          p_walkin_paise: number;
+          p_frequency: string;
+          p_fees_enabled: boolean;
+          p_maintenance_mode: boolean;
+          p_min_app_version: string;
+          p_settlement_due_days: number;
+        };
+        Returns: Json;
+      };
+      set_feature_flag: {
+        Args: { p_key: string; p_enabled: boolean };
+        Returns: Json;
+      };
+      cancel_checkout_order: {
+        Args: { p_order_id: string };
+        Returns: Json;
+      };
+      join_zero_fee_queue: {
+        Args: { p_shop_id: string; p_service_id: string; p_barber_id?: string | null };
+        Returns: Json;
+      };
+      call_queue_entry: {
+        Args: { p_entry_id: string; p_barber_id?: string | null };
+        Returns: Json;
+      };
+      skip_queue_entry: {
+        Args: { p_entry_id: string };
+        Returns: Json;
+      };
+      recall_skipped_entry: {
+        Args: { p_entry_id: string };
+        Returns: Json;
+      };
+      reassign_queue_barber: {
+        Args: { p_entry_id: string; p_barber_id?: string | null };
+        Returns: Json;
+      };
+      admin_settlement_overview: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
+      report_shop_review: {
+        Args: { p_queue_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      moderate_shop_review: {
+        Args: { p_queue_id: string; p_status: string };
+        Returns: undefined;
       };
       queue_summary_for: {
         Args: { ids: string[] };
@@ -561,7 +696,15 @@ export interface Database {
       request_my_account_deletion: { Args: Record<PropertyKey, never>; Returns: Json };
       get_shop_reviews: {
         Args: { p_shop_id: string };
-        Returns: { rating: number; comment: string | null; created_at: string }[];
+        Returns: {
+          queue_id: string;
+          customer_id: string;
+          rating: number;
+          comment: string | null;
+          created_at: string;
+          updated_at: string;
+          moderation_status: string;
+        }[];
       };
 
       get_shops_queue_summary: {

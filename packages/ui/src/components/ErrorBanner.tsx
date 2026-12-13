@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useTheme } from '../theme';
+import { usePreferences, useTheme } from '../theme';
 import { AppText } from './AppText';
 
 export interface ErrorBannerProps {
@@ -13,6 +13,7 @@ export interface ErrorBannerProps {
 
 export function ErrorBanner({ message, onRetry, retryLabel = 'Retry', style }: ErrorBannerProps) {
   const theme = useTheme();
+  const { t } = usePreferences();
 
   return (
     <View
@@ -29,14 +30,14 @@ export function ErrorBanner({ message, onRetry, retryLabel = 'Retry', style }: E
     >
       <Ionicons name="alert-circle-outline" size={18} color={theme.colors.status.danger.text} />
       <AppText variant="caption" weight="600" color="danger" style={styles.msg}>
-        {message}
+        {t(message)}
       </AppText>
       {onRetry ? (
         <TouchableOpacity
           onPress={onRetry}
           activeOpacity={0.85}
           accessibilityRole="button"
-          accessibilityLabel={retryLabel}
+          accessibilityLabel={t(retryLabel)}
           style={[
             styles.retryBtn,
             {
@@ -46,7 +47,7 @@ export function ErrorBanner({ message, onRetry, retryLabel = 'Retry', style }: E
           ]}
         >
           <AppText variant="micro" weight="800" color="onInk">
-            {retryLabel}
+            {t(retryLabel)}
           </AppText>
         </TouchableOpacity>
       ) : null}

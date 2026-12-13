@@ -9,7 +9,11 @@ interface NotificationPermissionResponse {
 interface NotificationsModule {
   getExpoPushTokenAsync: (options: { projectId: string }) => Promise<{ data: string }>;
   addPushTokenListener: (callback: () => void) => { remove: () => void };
-  addNotificationResponseReceivedListener: (callback: () => void) => { remove: () => void };
+  addNotificationResponseReceivedListener: (
+    callback: (response?: {
+      notification?: { request?: { content?: { data?: { screen?: unknown } } } };
+    }) => void
+  ) => { remove: () => void };
   setNotificationHandler: (handler: {
     handleNotification: () => Promise<{
       shouldShowAlert: boolean;
@@ -128,12 +132,10 @@ export interface NotifyTurnOptions {
   silentHours?: boolean;
 }
 
-/**
- * Triggers a push notification when 2 customers are ahead in queue
- */
-export async function notifyTwoAhead(
+export async function notifyTurnProximity(
   shopName: string,
   queueNumber: number,
+  aheadOrCalled: 3 | 2 | 1 | 'called',
   options?: NotifyTurnOptions
 ): Promise<void> {
   if (options?.enabled === false) return;
@@ -144,16 +146,22 @@ export async function notifyTwoAhead(
     Vibration.vibrate([0, 120, 60, 120]);
   }
 
+  const title = aheadOrCalled === 'called' ? 'Your Turn Now!' : 'Your Turn is Approaching';
+  const body =
+    aheadOrCalled === 'called'
+      ? `Ticket #${queueNumber} is called at ${shopName}. Please proceed to the chair.`
+      : `Only ${aheadOrCalled} customer${aheadOrCalled > 1 ? 's' : ''} ahead of ticket #${queueNumber} at ${shopName}.`;
+
   if (isNotificationsSupported && Notifications) {
     try {
       await Notifications.scheduleNotificationAsync({
         content: {
-          title: 'Your Turn is Approaching',
-          body: `Only 2 customers ahead of ticket #${queueNumber} at ${shopName}. Please head to the shop for check-in!`,
+          title,
+          body,
           sound: playSound,
           data: { queueNumber, shopName }
         },
-        trigger: null // Deliver immediately
+        trigger: null
       });
       return;
     } catch (error) {
@@ -161,11 +169,18 @@ export async function notifyTwoAhead(
     }
   }
 
-  // Graceful fallback for Expo Go: show on-screen Alert
-  Alert.alert(
-    'Your Turn is Approaching',
-    `Only 2 customers ahead of ticket #${queueNumber} at ${shopName}. Please head to the shop for check-in!`
-  );
+  Alert.alert(title, body);
+}
+
+/**
+ * Triggers a push notification when 2 customers are ahead in queue
+ */
+export async function notifyTwoAhead(
+  shopName: string,
+  queueNumber: number,
+  options?: NotifyTurnOptions
+): Promise<void> {
+  return notifyTurnProximity(shopName, queueNumber, 2, options);
 }
 
 let deviceToken: string | undefined;
@@ -186,7 +201,7 @@ async function registerToken(device: string, enabled: boolean) {
   ).rpc('register_push', { device, enabled });
   if (error) throw Error('Push registration unavailable');
 }
-export function watchPush(enabled: boolean, open: () => void) {
+export function watchPush(enabled: boolean, open: (screen?: string) => void) {
   const api = Notifications,
     projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID;
   if (!api || !projectId || Platform.OS === 'web' || !isNotificationsSupported) return;
@@ -214,7 +229,10 @@ export function watchPush(enabled: boolean, open: () => void) {
   }
   void sync();
   const refresh = api.addPushTokenListener(() => void sync());
-  const response = api.addNotificationResponseReceivedListener(open);
+  const response = api.addNotificationResponseReceivedListener(res => {
+    const rawScreen = res?.notification?.request?.content?.data?.screen;
+    open(typeof rawScreen === 'string' ? rawScreen : undefined);
+  });
   return () => {
     live = false;
     refresh.remove();

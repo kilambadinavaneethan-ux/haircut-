@@ -22,6 +22,30 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
 
+  const formatOwnerAuthError = (err: unknown): string => {
+    const raw = err instanceof Error ? err.message : 'Authentication failed';
+    if (raw.includes('Database error querying schema')) {
+      return 'Database schema error: auth.users has NULL token columns. Please execute supabase/fix_auth_schema.sql in your Supabase SQL Editor.';
+    }
+    return raw;
+  };
+
+  const executeOwnerSignIn = async (cleanEmail: string, cleanPassword: string) => {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setLoading(true);
+    try {
+      const signedIn = await signInOwnerWithPassword(cleanEmail, cleanPassword);
+      if (signedIn) {
+        onAuthSuccess();
+      }
+    } catch (err: unknown) {
+      setErrorMessage(formatOwnerAuthError(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
@@ -40,46 +64,40 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
       return;
     }
 
+    if (!isSignUp) {
+      await executeOwnerSignIn(cleanEmail, cleanPassword);
+      return;
+    }
+
     setLoading(true);
     try {
-      if (isSignUp) {
-        const created = await signUpOwnerAccount({
-          email: cleanEmail,
-          password: cleanPassword,
-          fullName: fullName.trim(),
-          phone: phone.trim() || null
-        });
+      const created = await signUpOwnerAccount({
+        email: cleanEmail,
+        password: cleanPassword,
+        fullName: fullName.trim(),
+        phone: phone.trim() || null
+      });
 
-        if (created) {
-          setSuccessMessage('Account created successfully! Signing in...');
-          setTimeout(() => {
-            onAuthSuccess();
-          }, 600);
-        }
-      } else {
-        const signedIn = await signInOwnerWithPassword(cleanEmail, cleanPassword);
-        if (signedIn) {
+      if (created) {
+        setSuccessMessage('Account created successfully! Signing in...');
+        setTimeout(() => {
           onAuthSuccess();
-        }
+        }, 600);
       }
     } catch (err: unknown) {
-      let msg = err instanceof Error ? err.message : 'Authentication failed';
-      if (msg.includes('Database error querying schema')) {
-        msg =
-          'Database schema error: auth.users has NULL token columns. Please execute supabase/fix_auth_schema.sql in your Supabase SQL Editor.';
-      }
-      setErrorMessage(msg);
+      setErrorMessage(formatOwnerAuthError(err));
     } finally {
       setLoading(false);
     }
   };
 
-  const fillSeedOwner = () => {
-    setEmail('owner.alex@quickcut.com');
-    setPassword('Password123!');
+  const handleQuickTestLogin = () => {
+    const devEmail = 'owner.alex@quickcut.com';
+    const devPassword = 'Password123!';
+    setEmail(devEmail);
+    setPassword(devPassword);
     setIsSignUp(false);
-    setErrorMessage(null);
-    setSuccessMessage(null);
+    void executeOwnerSignIn(devEmail, devPassword);
   };
 
   return (
@@ -289,23 +307,26 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
         {import.meta.env.DEV && (
           <div style={{ marginTop: 24, textAlign: 'center' }}>
             <p style={{ fontSize: 12, color: THEME.colors.textMuted, marginBottom: 8 }}>
-              Development Quick-Fill:
+              Development Quick Login (1-Tap):
             </p>
             <button
               type="button"
-              onClick={fillSeedOwner}
+              onClick={handleQuickTestLogin}
+              disabled={loading}
               style={{
                 backgroundColor: THEME.colors.card,
-                border: `1px solid ${THEME.colors.border}`,
-                color: THEME.colors.textSecondary,
-                padding: '7px 14px',
+                border: `1px solid ${THEME.colors.brandGold}`,
+                color: THEME.colors.brandEspresso,
+                padding: '8px 16px',
                 borderRadius: THEME.radii.full,
                 fontSize: 12,
-                fontWeight: 600,
+                fontWeight: 700,
+                cursor: loading ? 'not-allowed' : 'pointer',
+                opacity: loading ? 0.65 : 1,
                 boxShadow: THEME.shadows.card
               }}
             >
-              Alex Miller (Crown & Blade Owner)
+              Quick Test Login (owner.alex@quickcut.com)
             </button>
           </div>
         )}

@@ -353,14 +353,24 @@ export function WalkinCustomerModal({
           </View>
         )}
 
-        <AppText>
-          {fee === null
-            ? 'Fee unavailable. Reopen to retry.'
-            : 'Convenience fee Rs ' +
-              fee / 100 +
-              ' · Total Rs ' +
-              (Number(serviceOptions.find(s => s.id === activeServiceId)?.price ?? 0) + fee / 100)}
-        </AppText>
+        <Card muted>
+          <AppText variant="caption" weight="700">
+            {fee === null
+              ? 'Fee unavailable. Reopen to retry.'
+              : fee === 0
+                ? `Service Amount: ₹${Number(
+                    serviceOptions.find(s => s.id === activeServiceId)?.price ?? 0
+                  )} · Convenience Fee: FREE · Total Payable: ₹${Number(
+                    serviceOptions.find(s => s.id === activeServiceId)?.price ?? 0
+                  )}`
+                : `Service Amount: ₹${Number(
+                    serviceOptions.find(s => s.id === activeServiceId)?.price ?? 0
+                  )} · Convenience Fee: ₹${fee / 100} · Total Payable: ₹${
+                    Number(serviceOptions.find(s => s.id === activeServiceId)?.price ?? 0) +
+                    fee / 100
+                  }`}
+          </AppText>
+        </Card>
         <View style={styles.serviceList}>
           <AppText variant="micro" color="muted" weight="700" style={styles.sectionLabel}>
             SELECT SERVICE

@@ -1,17 +1,18 @@
-# Forward migrations
+# Database Migrations
 
-Use a fresh disposable local Supabase project. Run `supabase start` in the repository with Docker available. The CLI applies the timestamped files in supabase/migrations in ascending order. Seeding is disabled. Do not use setup_all.sql or setup/ as installation sources. They include obsolete routines and development fixtures.
+Total forward migrations in `supabase/migrations/`: **33 files** (verified sequentially in isolated PGlite via `node scripts/check-database.mjs --types` and `npm run test:embedded`).
 
-| December 12 suffix | Change                                                                                                                 |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| 000005             | Account states, Auth ban and session revocation, restrictive policies, PostgREST hook and audit                        |
-| 000006             | Nullable historical amounts, generated totals, frozen fees, expenses, reviews, order and ledger tables, collection RPC |
-| 000007             | Reservations, capture, refund, settlement summary, dispute and review RPCs                                             |
-| 000008             | Chair pauses, queue and payment notifications, bounded discovery summary                                               |
-| 000009             | Restricted device tokens and delivery queue                                                                            |
+## Migration Rules
 
-Check that the migrator owns the target tables and can change authenticator settings. An existing pre-request hook needs explicit chaining. Verify the hook is active on PostgREST and that Storage and Realtime honor restrictive policies. Auth bans involve internal tables. Verify compatibility with the exact local stack before rollout. Recovery defaults to 30 days in account_policy. Expired requests stay restricted pending manual privacy review. Do not hard-delete the Auth identity because historical cascade constraints still exist.
+1. Never rewrite previously applied production migrations. Add forward, timestamped `.sql` files in `supabase/migrations/`.
+2. PostgreSQL enum additions (`ALTER TYPE public.queue_status ADD VALUE IF NOT EXISTS ...`) are isolated in `20261213000001_queue_enum_states.sql` so the new `'called'` and `'skipped'` values commit before functions reference them in `20261213000002_complete_platform_upgrade.sql`.
+3. After adding or changing migrations, run `node scripts/check-database.mjs --types` (requires `@electric-sql/pglite@0.3.14`) to validate all migrations from scratch and regenerate `packages/shared/src/types/upgrade.ts`.
 
-Run the [embedded check](TESTING.md) for a fast migration replay. `node scripts/check-database.mjs --types` regenerates the additive table file from catalog metadata. Run Prettier on that file. For a full schema comparison, run `supabase gen types typescript --local` into a temporary file and compare with the curated database.ts before replacing anything. The old db:types command overwrites the curated file.
+## December 13, 2026 Additions
 
-Back up the schema and verify duplicate active tickets, stale services and unresolved financial balances before a staged upgrade. See [rollback](ROLLBACK.md).
+- `20261213000001_queue_enum_states.sql`: Adds `'called'` and `'skipped'` to `public.queue_status`.
+- `20261213000002_complete_platform_upgrade.sql`: Adds `profiles.admin_scope` + `admin_set_admin_scope()`, `account_deletion_requests` + `get_account_policy()` / `set_account_policy()`, `shops` geo/media/offer/closure fields + `shop_holidays`, `services` category/discount/package fields, `shop_expenses` metadata, `staff_salary_records`, `customer_favourites`, `shop_reviews` report & moderation RPCs (`report_shop_review`, `moderate_shop_review`), `platform_settings` operational controls + `feature_flags` + `set_feature_flag()` + `set_platform_operational_settings()`, `payment_webhook_events`, `cancel_checkout_order()`, queue atomic RPCs (`call_queue_entry`, `skip_queue_entry`, `recall_skipped_entry`, `reassign_queue_barber`), `admin_settlement_overview()`, and multi-role `notify_transaction()`.
+- `20261213000003_qa_fixes_and_moderation.sql`: Updates `verify_qr_checkin()` to allow `'called'` tickets, updates `get_estimated_wait_time()` to use `service_started_at` and count `'called'` entries ahead, blocks duplicate `'skipped'` tickets in `fn_assign_queue_number()` & `reserve_checkout()`, aligns `admin_settlement_overview()` statuses (`adjusted`/`reversed`), and adds `admin_list_reported_reviews()`.
+- `20261213000004_remove_tamil_flag_and_parity.sql`: Retires the `tamil_language` feature flag for English-only operation.
+
+Consolidated snapshot [supabase/setup_all.sql](../supabase/setup_all.sql) is synchronized through `20261213000004` (Stages N–V) and verified in PGlite against `supabase/tests/finance.sql`. Production deployment remains unapplied pending explicit authorization (`supabase db push` is not executed automatically).

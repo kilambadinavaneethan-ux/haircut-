@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
-import { useTheme } from '../theme';
+import { usePreferences, useTheme } from '../theme';
 import { AppText } from './AppText';
 import { Card } from './Card';
 
@@ -14,17 +14,18 @@ export interface SectionCardProps {
 
 export function SectionCard({ title, subtitle, rightAction, children, style }: SectionCardProps) {
   const theme = useTheme();
+  const { t } = usePreferences();
 
   return (
     <Card style={style}>
       <View style={[styles.headerRow, { marginBottom: theme.spacing.md }]}>
         <View style={styles.titleCol}>
           <AppText variant="subheading" weight="700" color="primary">
-            {title}
+            {t(title)}
           </AppText>
           {subtitle ? (
             <AppText variant="caption" color="secondary" style={styles.subtitle}>
-              {subtitle}
+              {t(subtitle)}
             </AppText>
           ) : null}
         </View>

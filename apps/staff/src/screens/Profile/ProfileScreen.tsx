@@ -1,6 +1,6 @@
 import { DisplaySettings } from '@quickcut/ui';
 import React, { useEffect, useState } from 'react';
-import { Alert, Share, StyleSheet, Switch, View } from 'react-native';
+import { Alert, Linking, Platform, Share, StyleSheet, Switch, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Profile, Shop } from '@quickcut/shared';
 import {
@@ -17,6 +17,7 @@ import {
   UI_FLOATING_TAB_BAR_HEIGHT,
   useTheme
 } from '@quickcut/ui';
+import { fetchStaffBreakHistory } from '../../services/staffQueueService';
 import type { StaffNumbers } from '../../services/staffShopService';
 import {
   formatRoleLabel,
@@ -33,6 +34,7 @@ export interface ProfileScreenProps {
   assignedShop: Shop;
   staffRole: string;
   myBarberIsActive: boolean;
+  hasActiveInChair?: boolean;
   shopStaffCreatedAt: string | null;
   isQueuePaused: boolean;
   staffReferralCode: string | null;
@@ -55,6 +57,7 @@ export function ProfileScreen({
   assignedShop,
   staffRole,
   myBarberIsActive,
+  hasActiveInChair = false,
   shopStaffCreatedAt,
   isQueuePaused,
   staffReferralCode,
@@ -77,6 +80,19 @@ export function ProfileScreen({
   const [phoneInput, setPhoneInput] = useState(profile?.phone || '');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [breaks, setBreaks] = useState<
+    { id: string; kind: string; started_at: string; ended_at: string | null }[]
+  >([]);
+
+  useEffect(() => {
+    let alive = true;
+    void fetchStaffBreakHistory(userId, assignedShop.id).then(rows => {
+      if (alive) setBreaks(rows);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [userId, assignedShop.id]);
 
   useEffect(() => {
     if (!editing) {
@@ -147,6 +163,13 @@ export function ProfileScreen({
   };
 
   const handleLeaveShopPress = () => {
+    if (hasActiveInChair) {
+      Alert.alert(
+        'Finish Active Service',
+        'You cannot leave the shop while actively serving a customer in your chair.'
+      );
+      return;
+    }
     showConfirmDialog({
       title: 'Leave Owner Shop',
       message: `Leave ${assignedShop.name}? Your staff account will stay active so you can join another shop anytime.`,
@@ -155,6 +178,24 @@ export function ProfileScreen({
       destructive: true,
       onConfirm: onLeaveShop
     });
+  };
+
+  const handleOpenWorkplaceDirections = () => {
+    if (assignedShop.latitude != null && assignedShop.longitude != null) {
+      const lat = assignedShop.latitude;
+      const lng = assignedShop.longitude;
+      const label = encodeURIComponent(assignedShop.name);
+      const url =
+        Platform.select({
+          ios: `maps:0,0?q=${label}@${lat},${lng}`,
+          android: `geo:0,0?q=${lat},${lng}(${label})`
+        }) || `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+      void Linking.openURL(url).catch(() => undefined);
+      return;
+    }
+    void Linking.openURL(
+      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${assignedShop.name} ${assignedShop.address}`)}`
+    ).catch(() => undefined);
   };
 
   const handleLogOutPress = () => {
@@ -229,6 +270,31 @@ export function ProfileScreen({
           <DetailRow label="Phone" icon="call-outline" value={assignedShop.phone || 'Not set'} />
           <DetailRow label="Hours" icon="time-outline" value={hoursLabel} />
           <DetailRow label="Queue status" icon="pulse-outline" value={shopStatusLabel} isLast />
+          <Button
+            label="Directions"
+            variant="outline"
+            size="sm"
+            icon="navigate-outline"
+            onPress={handleOpenWorkplaceDirections}
+          />
+        </SectionCard>
+      </View>
+
+      <View style={styles.sectionGap}>
+        <SectionCard title="Break & shift history">
+          {breaks.length === 0 ? (
+            <AppText variant="caption" color="muted">
+              No recent breaks or shift ends recorded.
+            </AppText>
+          ) : (
+            breaks.slice(0, 5).map(b => (
+              <AppText key={b.id} variant="caption" color="secondary">
+                {b.kind === 'shift_end' ? 'Shift end' : 'Break'} ·{' '}
+                {new Date(b.started_at).toLocaleString()}
+                {b.ended_at ? ` → ${new Date(b.ended_at).toLocaleTimeString()}` : ' (Active)'}
+              </AppText>
+            ))
+          )}
         </SectionCard>
       </View>
 
@@ -253,14 +319,14 @@ export function ProfileScreen({
               </AppText>
               <AppText variant="caption" color="secondary">
                 {autoRefreshQueue
-                  ? 'On · updates queue & wait times every 5s'
+                  ? 'On · updates queue & wait times every 15s (Realtime primary)'
                   : 'Off · pull down or tap refresh manually'}
               </AppText>
             </View>
             <Switch
               value={autoRefreshQueue}
               onValueChange={onToggleAutoRefresh}
-              accessibilityLabel="Live queue auto-refresh every 5 seconds"
+              accessibilityLabel="Live queue auto-refresh every 15 seconds"
               trackColor={{
                 false: theme.colors.borderStrong,
                 true: theme.colors.ink

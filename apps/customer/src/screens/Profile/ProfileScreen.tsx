@@ -4,7 +4,15 @@ import { Alert, StyleSheet, TouchableOpacity, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { getSupabaseClient, Profile } from '@quickcut/shared';
-import { AppText, Avatar, ErrorBanner, Screen, showConfirmDialog, useTheme } from '@quickcut/ui';
+import {
+  AppText,
+  Avatar,
+  ErrorBanner,
+  Screen,
+  showConfirmDialog,
+  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTheme
+} from '@quickcut/ui';
 import {
   type CustomerSettings,
   DEFAULT_CUSTOMER_SETTINGS
@@ -152,7 +160,12 @@ export function ProfileScreen({
   };
 
   return (
-    <Screen scroll paddingTop={12} bottomPadding={24} edges={['left', 'right']}>
+    <Screen
+      scroll
+      paddingTop={12}
+      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 28}
+      edges={['left', 'right']}
+    >
       {/* Top Settings Header */}
       <View style={styles.headerRow}>
         {onBack ? (
@@ -366,7 +379,10 @@ export function ProfileScreen({
                 );
                 const result = data as { success: boolean; recovery_until: string } | null;
                 if (error || !result?.success) {
-                  Alert.alert('Could not confirm deletion request. Contact support.');
+                  Alert.alert(
+                    'Deletion Failed',
+                    'Could not confirm deletion request. Contact support.'
+                  );
                   return;
                 }
                 Alert.alert(

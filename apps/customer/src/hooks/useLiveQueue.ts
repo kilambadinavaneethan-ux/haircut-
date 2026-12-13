@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { QueueEntryWithDetails } from '@quickcut/shared';
 import { LIVE_QUEUE_POLL_INTERVAL_MS } from '../constants/customer';
-import { notifyTwoAhead, type NotifyTurnOptions } from '../services/notifications';
+import { notifyTurnProximity, type NotifyTurnOptions } from '../services/notifications';
 import {
   cancelQueueEntry,
   fetchEstimatedWait,
@@ -21,7 +21,7 @@ export function useLiveQueue(
   const [refreshing, setRefreshing] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const notifiedTwoAheadRef = useRef(false);
+  const alertedMilestonesRef = useRef<Set<string>>(new Set());
   const syncInFlightRef = useRef(false);
   const activeEntryRef = useRef<QueueEntryWithDetails | null>(activeEntry);
   activeEntryRef.current = activeEntry;
@@ -35,12 +35,28 @@ export function useLiveQueue(
   const queueNumber = activeEntry?.queue_number;
 
   useEffect(() => {
-    notifiedTwoAheadRef.current = false;
+    alertedMilestonesRef.current = new Set();
     setPeopleAhead(-1);
     setEstimatedMinutes(-1);
     setLastUpdatedAt(null);
     setErrorMessage(null);
   }, [activeEntryId]);
+
+  useEffect(() => {
+    if (
+      activeStatus === 'called' &&
+      queueNumber !== undefined &&
+      !alertedMilestonesRef.current.has('called')
+    ) {
+      alertedMilestonesRef.current.add('called');
+      void notifyTurnProximity(
+        shopName || 'the Barbershop',
+        queueNumber,
+        'called',
+        alertOptionsRef.current
+      );
+    }
+  }, [activeStatus, queueNumber, shopName]);
 
   const computeStatus = useCallback(
     async (options?: { silent?: boolean }) => {
@@ -66,9 +82,18 @@ export function useLiveQueue(
         setLastUpdatedAt(Date.now());
         setErrorMessage(null);
 
-        if (wait.peopleAhead === 2 && !notifiedTwoAheadRef.current && queueNumber !== undefined) {
-          notifiedTwoAheadRef.current = true;
-          await notifyTwoAhead(shopName || 'the Barbershop', queueNumber, alertOptionsRef.current);
+        if (
+          (wait.peopleAhead === 3 || wait.peopleAhead === 2 || wait.peopleAhead === 1) &&
+          !alertedMilestonesRef.current.has(String(wait.peopleAhead)) &&
+          queueNumber !== undefined
+        ) {
+          alertedMilestonesRef.current.add(String(wait.peopleAhead));
+          await notifyTurnProximity(
+            shopName || 'the Barbershop',
+            queueNumber,
+            wait.peopleAhead as 1 | 2 | 3,
+            alertOptionsRef.current
+          );
         }
       } catch {
         if (currentEntry.id === activeEntryRef.current?.id)

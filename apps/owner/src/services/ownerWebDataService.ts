@@ -44,7 +44,7 @@ export async function fetchShopDetailsBundle(shopId: string): Promise<ShopDetail
     }),
     fetchShopQueueEntries({
       shopId,
-      since: new Date(Date.now() - 31 * 86400000).toISOString(),
+      since: new Date(Date.now() - 366 * 86400000).toISOString(),
       orderDesc: true
     })
   ]);

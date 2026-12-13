@@ -43,6 +43,12 @@ export function MoreScreen({
     badgeDanger?: boolean;
   }[] = [
     {
+      key: 'fees',
+      title: 'Payment & Convenience Fee Settings',
+      subtitle: 'Online & walk-in fee toggles, ₹0 test mode, history',
+      icon: 'cash-outline'
+    },
+    {
       key: 'staff',
       title: 'Staff Barbers',
       subtitle: `${barbersCount} barbers & chairs across shops`,

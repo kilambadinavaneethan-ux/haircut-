@@ -25,8 +25,17 @@ interface RootNavigatorProps {
 export function RootNavigator({ onBack }: RootNavigatorProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { adminUser, authLoading, loggingIn, authError, clearAuthError, signIn, signOut } =
-    useAdminAuth();
+  const {
+    adminUser,
+    authLoading,
+    loggingIn,
+    authError,
+    authSuccess,
+    clearAuthError,
+    signIn,
+    signUp,
+    signOut
+  } = useAdminAuth();
 
   const [activeTab, setActiveTab] = useState<AdminTabKey>('home');
   const [moreSubScreen, setMoreSubScreen] = useState<MoreSubScreenKey>('menu');
@@ -79,6 +88,15 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     }
   };
 
+  const handleSignUp = async (params: Parameters<typeof signUp>[0]) => {
+    const ok = await signUp(params);
+    if (ok) {
+      setActiveTab('home');
+      setMoreSubScreen('menu');
+    }
+    return ok;
+  };
+
   const handleSignOut = async () => {
     await signOut();
     data.resetAll();
@@ -103,9 +121,11 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       <AuthScreen
         loggingIn={loggingIn}
         authError={authError}
+        authSuccess={authSuccess}
         onClearError={clearAuthError}
         onBack={onBack}
         onSignIn={handleSignIn}
+        onSignUp={handleSignUp}
       />
     );
   }
@@ -243,6 +263,14 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           bottomInset={insets.bottom}
           onNavigateSubScreen={setMoreSubScreen}
           onSignOut={() => void handleSignOut()}
+        />
+      ) : null}
+
+      {activeTab === 'more' && moreSubScreen === 'fees' ? (
+        <FeesScreen
+          shops={data.shops}
+          bottomInset={insets.bottom}
+          onBack={() => setMoreSubScreen('menu')}
         />
       ) : null}
 

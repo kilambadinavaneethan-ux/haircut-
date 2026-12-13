@@ -79,12 +79,22 @@ export function LiveTicketHero({ entry, peopleAhead, estimatedMinutes }: LiveTic
       <AppText variant="caption" color="onInk">
         {entry.barber?.name ?? 'Any available barber'}
         {entry.fee_paise != null
-          ? ' · QuickCut ₹' +
-            entry.fee_paise / 100 +
-            (entry.is_walkin ? ' at shop' : entry.fee_paise > 0 ? ' paid' : '')
+          ? entry.fee_paise === 0
+            ? ' · Convenience fee FREE'
+            : ' · Convenience fee ₹' +
+              entry.fee_paise / 100 +
+              (entry.is_walkin ? ' at shop' : entry.fee_collected ? ' paid' : ' pending')
           : ''}
       </AppText>
-      {entry.status === 'in_service' ? (
+      {entry.status === 'called' ? (
+        <AppText color="accent" weight="800">
+          Your turn! Please proceed to the barber chair.
+        </AppText>
+      ) : entry.status === 'skipped' ? (
+        <AppText color="onInk" weight="700">
+          Ticket temporarily skipped — please speak with shop staff.
+        </AppText>
+      ) : entry.status === 'in_service' ? (
         <AppText color="onInk">In service</AppText>
       ) : peopleAhead < 0 ? (
         <AppText color="onInk">Waiting for queue update</AppText>
@@ -114,6 +124,15 @@ export function LiveTicketHero({ entry, peopleAhead, estimatedMinutes }: LiveTic
             <AppText variant="subheading" color="accent" weight="800">
               {formatEstimatedWaitDisplay(estimatedMinutes)}
             </AppText>
+            {estimatedMinutes >= 0 ? (
+              <AppText variant="micro" color="onInk">
+                Est. start{' '}
+                {new Date(Date.now() + estimatedMinutes * 60000).toLocaleTimeString([], {
+                  hour: '2-digit',
+                  minute: '2-digit'
+                })}
+              </AppText>
+            ) : null}
             <View style={[styles.progressTrack, { backgroundColor: theme.colors.onInkMuted }]}>
               <View
                 style={[

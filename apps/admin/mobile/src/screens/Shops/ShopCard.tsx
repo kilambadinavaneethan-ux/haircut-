@@ -72,13 +72,22 @@ export function ShopCard({
 
       <View style={styles.actionRow}>
         {shop.status === 'pending' ? (
-          <Button
-            label="Approve Shop"
-            variant="accent"
-            size="sm"
-            onPress={() => void onApproveShop(shop)}
-            style={styles.actionBtn}
-          />
+          <>
+            <Button
+              label="Approve Shop"
+              variant="accent"
+              size="sm"
+              onPress={() => void onApproveShop(shop)}
+              style={styles.actionBtn}
+            />
+            <Button
+              label="Reject"
+              variant="danger"
+              size="sm"
+              onPress={() => onSuspendShop(shop)}
+              style={styles.actionBtn}
+            />
+          </>
         ) : null}
 
         {shop.status === 'approved' ? (

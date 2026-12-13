@@ -7,6 +7,7 @@ import {
   fetchAdminWebPlatformData,
   subscribeToAdminPlatformRealtime
 } from '../services/adminWebDataService';
+import { updateWebShopStatus } from '../services/adminWebShopService';
 
 export function useAdminWebDashboard() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -92,79 +93,45 @@ export function useAdminWebDashboard() {
     setConfirmSignOutOpen(false);
   }, [currentUser?.id]);
 
-  const handleShopUpdated = useCallback(
-    (updated: Shop) => {
-      setShops(prev => prev.map(s => (s.id === updated.id ? updated : s)));
-      const localLog: AuditLog = {
-        id: `local-log-${Date.now()}`,
-        user_id: currentUser?.id || 'admin',
-        action: `SHOP_${updated.status.toUpperCase()}`,
-        entity_type: 'shops',
-        entity_id: updated.id,
-        payload: { shop_name: updated.name, status: updated.status },
-        ip_address: 'admin-console',
-        created_at: new Date().toISOString()
-      };
-      setLogs(prev => [localLog, ...prev]);
-    },
-    [currentUser?.id]
-  );
+  const handleShopUpdated = useCallback((updated: Shop) => {
+    setShops(prev => prev.map(s => (s.id === updated.id ? updated : s)));
+  }, []);
 
-  const handleProfileUpdated = useCallback(
-    (updated: Profile) => {
-      setProfiles(prev => prev.map(p => (p.id === updated.id ? updated : p)));
-      const localLog: AuditLog = {
-        id: `local-log-${Date.now()}`,
-        user_id: currentUser?.id || 'admin',
-        action: 'PROFILE_ROLE_UPDATED',
-        entity_type: 'profiles',
-        entity_id: updated.id,
-        payload: { full_name: updated.full_name, role: updated.role },
-        ip_address: 'admin-console',
-        created_at: new Date().toISOString()
-      };
-      setLogs(prev => [localLog, ...prev]);
-    },
-    [currentUser?.id]
-  );
+  const handleProfileUpdated = useCallback((updated: Profile) => {
+    setProfiles(prev => prev.map(p => (p.id === updated.id ? updated : p)));
+  }, []);
 
-  const handleProfileDeleted = useCallback(
-    (deletedProfile: Profile) => {
-      setProfiles(prev => prev.filter(p => p.id !== deletedProfile.id));
-      const localLog: AuditLog = {
-        id: `local-log-${Date.now()}`,
-        user_id: currentUser?.id || 'admin',
-        action: 'ACCOUNT_DELETED_BY_ADMIN',
-        entity_type: 'profiles',
-        entity_id: deletedProfile.id,
-        payload: { full_name: deletedProfile.full_name, role: deletedProfile.role },
-        ip_address: 'admin-console',
-        created_at: new Date().toISOString()
-      };
-      setLogs(prev => [localLog, ...prev]);
-    },
-    [currentUser?.id]
-  );
+  const handleProfileDeleted = useCallback((deletedProfile: Profile) => {
+    setProfiles(prev => prev.filter(p => p.id !== deletedProfile.id));
+  }, []);
 
   const handleTicketUpdated = useCallback((updated: SupportTicket) => {
     setTickets(prev => prev.map(t => (t.id === updated.id ? updated : t)));
   }, []);
 
   const handleSuspendShopFromAnomaly = useCallback(
-    (shopId: string) => {
+    async (shopId: string) => {
+      if (!currentUser?.id) return;
       const targetShop = shops.find(s => s.id === shopId);
       if (!targetShop) return;
-      handleShopUpdated({
-        ...targetShop,
-        status: 'suspended',
-        updated_at: new Date().toISOString()
-      });
-      setBannerNotice(
-        `Barbershop "${targetShop.name}" has been placed in suspended status pending compliance inquiry.`
-      );
+      try {
+        const updated = await updateWebShopStatus({
+          adminId: currentUser.id,
+          shop: targetShop,
+          nextStatus: 'suspended',
+          reason: 'Suspended via Fraud Watch anomaly review'
+        });
+        handleShopUpdated(updated);
+        setBannerNotice(
+          `Barbershop "${targetShop.name}" has been suspended in the database pending compliance inquiry.`
+        );
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Unable to suspend shop';
+        setBannerNotice(`Failed to suspend "${targetShop.name}": ${msg}`);
+      }
       setTimeout(() => setBannerNotice(null), 6000);
     },
-    [handleShopUpdated, shops]
+    [currentUser?.id, handleShopUpdated, shops]
   );
 
   return {

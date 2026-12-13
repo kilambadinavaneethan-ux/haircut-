@@ -1,142 +1,45 @@
-# Files changed since e73c025
+# Changed Files Since Commit e1ce551
 
-- [.env.example](../.env.example)
-- [.github/workflows/ci.yml](../.github/workflows/ci.yml)
-- [.prettierignore](../.prettierignore)
-- [README.md](../README.md)
-- [apps/admin/governance.ts](../apps/admin/governance.ts)
-- [apps/admin/index.html](../apps/admin/index.html)
-- [apps/admin/mobile/app.json](../apps/admin/mobile/app.json)
-- [apps/admin/mobile/src/app/RootNavigator.tsx](../apps/admin/mobile/src/app/RootNavigator.tsx)
-- [apps/admin/mobile/src/constants/admin.ts](../apps/admin/mobile/src/constants/admin.ts)
-- [apps/admin/mobile/src/hooks/useAdminAccounts.ts](../apps/admin/mobile/src/hooks/useAdminAccounts.ts)
-- [apps/admin/mobile/src/hooks/useAdminCoreData.ts](../apps/admin/mobile/src/hooks/useAdminCoreData.ts)
-- [apps/admin/mobile/src/hooks/useAdminData.ts](../apps/admin/mobile/src/hooks/useAdminData.ts)
-- [apps/admin/mobile/src/screens/Accounts/AccountAccess.tsx](../apps/admin/mobile/src/screens/Accounts/AccountAccess.tsx)
-- [apps/admin/mobile/src/screens/Accounts/AccountCard.tsx](../apps/admin/mobile/src/screens/Accounts/AccountCard.tsx)
-- [apps/admin/mobile/src/screens/Accounts/AccountsScreen.tsx](../apps/admin/mobile/src/screens/Accounts/AccountsScreen.tsx)
-- [apps/admin/mobile/src/screens/Audit/AuditScreen.tsx](../apps/admin/mobile/src/screens/Audit/AuditScreen.tsx)
-- [apps/admin/mobile/src/screens/Auth/AuthScreen.tsx](../apps/admin/mobile/src/screens/Auth/AuthScreen.tsx)
-- [apps/admin/mobile/src/screens/Dashboard/DashboardScreen.tsx](../apps/admin/mobile/src/screens/Dashboard/DashboardScreen.tsx)
-- [apps/admin/mobile/src/screens/Fees/FeesScreen.tsx](../apps/admin/mobile/src/screens/Fees/FeesScreen.tsx)
-- [apps/admin/mobile/src/screens/More/MoreScreen.tsx](../apps/admin/mobile/src/screens/More/MoreScreen.tsx)
-- [apps/admin/mobile/src/screens/Profile/ProfileScreen.tsx](../apps/admin/mobile/src/screens/Profile/ProfileScreen.tsx)
-- [apps/admin/mobile/src/services/adminAccountsService.ts](../apps/admin/mobile/src/services/adminAccountsService.ts)
-- [apps/admin/mobile/src/services/adminMetricsService.ts](../apps/admin/mobile/src/services/adminMetricsService.ts)
-- [apps/admin/src/app/AdminWebShell.tsx](../apps/admin/src/app/AdminWebShell.tsx)
-- [apps/admin/src/components/Accounts/AccountAccess.tsx](../apps/admin/src/components/Accounts/AccountAccess.tsx)
-- [apps/admin/src/components/Accounts/AccountManagement.tsx](../apps/admin/src/components/Accounts/AccountManagement.tsx)
-- [apps/admin/src/components/Accounts/AccountModals.tsx](../apps/admin/src/components/Accounts/AccountModals.tsx)
-- [apps/admin/src/components/Accounts/AccountTable.tsx](../apps/admin/src/components/Accounts/AccountTable.tsx)
-- [apps/admin/src/components/Settings/Finance.tsx](../apps/admin/src/components/Settings/Finance.tsx)
-- [apps/admin/src/components/Settings/PlatformSettings.tsx](../apps/admin/src/components/Settings/PlatformSettings.tsx)
-- [apps/admin/src/services/adminWebAccountService.ts](../apps/admin/src/services/adminWebAccountService.ts)
-- [apps/customer/app.json](../apps/customer/app.json)
-- [apps/customer/src/app/RootNavigator.tsx](../apps/customer/src/app/RootNavigator.tsx)
-- [apps/customer/src/components/ShopCard.tsx](../apps/customer/src/components/ShopCard.tsx)
-- [apps/customer/src/constants/customer.ts](../apps/customer/src/constants/customer.ts)
-- [apps/customer/src/hooks/useActiveTicket.ts](../apps/customer/src/hooks/useActiveTicket.ts)
-- [apps/customer/src/hooks/useAuthSession.ts](../apps/customer/src/hooks/useAuthSession.ts)
-- [apps/customer/src/hooks/useLiveQueue.ts](../apps/customer/src/hooks/useLiveQueue.ts)
-- [apps/customer/src/hooks/useShopDetail.ts](../apps/customer/src/hooks/useShopDetail.ts)
-- [apps/customer/src/hooks/useShopsDiscovery.ts](../apps/customer/src/hooks/useShopsDiscovery.ts)
-- [apps/customer/src/screens/Discover/DiscoverScreen.tsx](../apps/customer/src/screens/Discover/DiscoverScreen.tsx)
-- [apps/customer/src/screens/History/HistoryScreen.tsx](../apps/customer/src/screens/History/HistoryScreen.tsx)
-- [apps/customer/src/screens/History/HistoryVisitCard.tsx](../apps/customer/src/screens/History/HistoryVisitCard.tsx)
-- [apps/customer/src/screens/History/Payments.tsx](../apps/customer/src/screens/History/Payments.tsx)
-- [apps/customer/src/screens/History/Review.tsx](../apps/customer/src/screens/History/Review.tsx)
-- [apps/customer/src/screens/LiveQueue/LiveQueueScreen.tsx](../apps/customer/src/screens/LiveQueue/LiveQueueScreen.tsx)
-- [apps/customer/src/screens/LiveQueue/LiveTicketHero.tsx](../apps/customer/src/screens/LiveQueue/LiveTicketHero.tsx)
-- [apps/customer/src/screens/Profile/ProfileScreen.tsx](../apps/customer/src/screens/Profile/ProfileScreen.tsx)
-- [apps/customer/src/screens/Profile/ProfileSettingsSections.tsx](../apps/customer/src/screens/Profile/ProfileSettingsSections.tsx)
-- [apps/customer/src/screens/ShopDetail/JoinQueueFooter.tsx](../apps/customer/src/screens/ShopDetail/JoinQueueFooter.tsx)
-- [apps/customer/src/screens/ShopDetail/ShopBarbersQueueSection.tsx](../apps/customer/src/screens/ShopDetail/ShopBarbersQueueSection.tsx)
-- [apps/customer/src/screens/ShopDetail/ShopDetailHeader.tsx](../apps/customer/src/screens/ShopDetail/ShopDetailHeader.tsx)
-- [apps/customer/src/screens/ShopDetail/ShopDetailModal.tsx](../apps/customer/src/screens/ShopDetail/ShopDetailModal.tsx)
-- [apps/customer/src/screens/ShopDetail/ShopReviews.tsx](../apps/customer/src/screens/ShopDetail/ShopReviews.tsx)
-- [apps/customer/src/services/notifications.ts](../apps/customer/src/services/notifications.ts)
-- [apps/customer/src/services/queueService.ts](../apps/customer/src/services/queueService.ts)
-- [apps/customer/src/services/shopsService.ts](../apps/customer/src/services/shopsService.ts)
-- [apps/customer/src/utils/geo.ts](../apps/customer/src/utils/geo.ts)
-- [apps/customer/src/utils/queueState.ts](../apps/customer/src/utils/queueState.ts)
-- [apps/owner/mobile/app.json](../apps/owner/mobile/app.json)
-- [apps/owner/mobile/src/app/RootNavigator.tsx](../apps/owner/mobile/src/app/RootNavigator.tsx)
-- [apps/owner/mobile/src/components/ServiceModal.tsx](../apps/owner/mobile/src/components/ServiceModal.tsx)
-- [apps/owner/mobile/src/hooks/useOwnerApp.ts](../apps/owner/mobile/src/hooks/useOwnerApp.ts)
-- [apps/owner/mobile/src/hooks/useOwnerData.ts](../apps/owner/mobile/src/hooks/useOwnerData.ts)
-- [apps/owner/mobile/src/hooks/useOwnerOpsActions.ts](../apps/owner/mobile/src/hooks/useOwnerOpsActions.ts)
-- [apps/owner/mobile/src/screens/Home/FinanceCard.tsx](../apps/owner/mobile/src/screens/Home/FinanceCard.tsx)
-- [apps/owner/mobile/src/screens/Home/HomeRevenueCard.tsx](../apps/owner/mobile/src/screens/Home/HomeRevenueCard.tsx)
-- [apps/owner/mobile/src/screens/Home/HomeScreen.tsx](../apps/owner/mobile/src/screens/Home/HomeScreen.tsx)
-- [apps/owner/mobile/src/screens/Profile/ProfileScreen.tsx](../apps/owner/mobile/src/screens/Profile/ProfileScreen.tsx)
-- [apps/owner/mobile/src/screens/Queue/QueueScreen.tsx](../apps/owner/mobile/src/screens/Queue/QueueScreen.tsx)
-- [apps/owner/mobile/src/services/ownerDataService.ts](../apps/owner/mobile/src/services/ownerDataService.ts)
-- [apps/owner/mobile/src/services/ownerOperationsService.ts](../apps/owner/mobile/src/services/ownerOperationsService.ts)
-- [apps/owner/mobile/src/utils/stats.ts](../apps/owner/mobile/src/utils/stats.ts)
-- [apps/owner/src/app/OwnerWebShell.tsx](../apps/owner/src/app/OwnerWebShell.tsx)
-- [apps/owner/src/components/Queue/AddWalkinWebModal.tsx](../apps/owner/src/components/Queue/AddWalkinWebModal.tsx)
-- [apps/owner/src/hooks/useOwnerWebDashboard.ts](../apps/owner/src/hooks/useOwnerWebDashboard.ts)
-- [apps/owner/src/screens/Dashboard/FinancePanel.tsx](../apps/owner/src/screens/Dashboard/FinancePanel.tsx)
-- [apps/owner/src/screens/Dashboard/OverviewTab.tsx](../apps/owner/src/screens/Dashboard/OverviewTab.tsx)
-- [apps/owner/src/screens/Dashboard/QueueMonitorTab.tsx](../apps/owner/src/screens/Dashboard/QueueMonitorTab.tsx)
-- [apps/owner/src/services/ownerWebDataService.ts](../apps/owner/src/services/ownerWebDataService.ts)
-- [apps/owner/src/services/ownerWebQueueService.ts](../apps/owner/src/services/ownerWebQueueService.ts)
-- [apps/owner/src/utils/finance.ts](../apps/owner/src/utils/finance.ts)
-- [apps/owner/src/utils/ownerStats.ts](../apps/owner/src/utils/ownerStats.ts)
-- [apps/owner/src/utils/report.ts](../apps/owner/src/utils/report.ts)
-- [apps/staff/app.json](../apps/staff/app.json)
-- [apps/staff/src/app/RootNavigator.tsx](../apps/staff/src/app/RootNavigator.tsx)
-- [apps/staff/src/components/QueueItemCard.tsx](../apps/staff/src/components/QueueItemCard.tsx)
-- [apps/staff/src/hooks/useStaffAuthAndShop.ts](../apps/staff/src/hooks/useStaffAuthAndShop.ts)
-- [apps/staff/src/hooks/useStaffQueue.ts](../apps/staff/src/hooks/useStaffQueue.ts)
-- [apps/staff/src/hooks/useStaffStation.ts](../apps/staff/src/hooks/useStaffStation.ts)
-- [apps/staff/src/screens/Home/HomeScreen.tsx](../apps/staff/src/screens/Home/HomeScreen.tsx)
-- [apps/staff/src/screens/Profile/ProfileScreen.tsx](../apps/staff/src/screens/Profile/ProfileScreen.tsx)
-- [apps/staff/src/services/staffQueueService.ts](../apps/staff/src/services/staffQueueService.ts)
-- [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md)
-- [docs/BUSINESS_RULES.md](../docs/BUSINESS_RULES.md)
-- [docs/CHANGED_FILES.md](../docs/CHANGED_FILES.md)
-- [docs/CHANGELOG.md](../docs/CHANGELOG.md)
-- [docs/DATABASE_MIGRATIONS.md](../docs/DATABASE_MIGRATIONS.md)
-- [docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md)
-- [docs/DEVELOPMENT_PLAN.md](../docs/DEVELOPMENT_PLAN.md)
-- [docs/ENVIRONMENT_SETUP.md](../docs/ENVIRONMENT_SETUP.md)
-- [docs/IMPLEMENTATION_STATUS.md](../docs/IMPLEMENTATION_STATUS.md)
-- [docs/LOCAL_ANDROID_BUILD.md](../docs/LOCAL_ANDROID_BUILD.md)
-- [docs/PAYMENT_SETUP.md](../docs/PAYMENT_SETUP.md)
-- [docs/ROLLBACK.md](../docs/ROLLBACK.md)
-- [docs/SETTLEMENT_SYSTEM.md](../docs/SETTLEMENT_SYSTEM.md)
-- [docs/TESTING.md](../docs/TESTING.md)
-- [eslint.config.mjs](../eslint.config.mjs)
-- [package.json](../package.json)
-- [packages/shared/src/index.ts](../packages/shared/src/index.ts)
-- [packages/shared/src/types/database.ts](../packages/shared/src/types/database.ts)
-- [packages/shared/src/types/upgrade.ts](../packages/shared/src/types/upgrade.ts)
-- [packages/shared/src/utils/customerLookup.ts](../packages/shared/src/utils/customerLookup.ts)
-- [packages/shared/src/utils/language.ts](../packages/shared/src/utils/language.ts)
-- [packages/shared/src/utils/waitTime.ts](../packages/shared/src/utils/waitTime.ts)
-- [packages/shared/tests/concurrency.integration.test.ts](../packages/shared/tests/concurrency.integration.test.ts)
-- [packages/shared/tests/customer.test.ts](../packages/shared/tests/customer.test.ts)
-- [packages/shared/tests/owner.test.ts](../packages/shared/tests/owner.test.ts)
-- [packages/shared/tests/payment.test.ts](../packages/shared/tests/payment.test.ts)
-- [packages/shared/tests/quickcut.test.ts](../packages/shared/tests/quickcut.test.ts)
-- [packages/ui/src/components/Button.tsx](../packages/ui/src/components/Button.tsx)
-- [packages/ui/src/components/DisplaySettings.tsx](../packages/ui/src/components/DisplaySettings.tsx)
-- [packages/ui/src/components/FloatingTabBar.tsx](../packages/ui/src/components/FloatingTabBar.tsx)
-- [packages/ui/src/components/WalkinCustomerModal.tsx](../packages/ui/src/components/WalkinCustomerModal.tsx)
-- [packages/ui/src/components/index.ts](../packages/ui/src/components/index.ts)
-- [packages/ui/src/theme/ThemeProvider.tsx](../packages/ui/src/theme/ThemeProvider.tsx)
-- [packages/ui/src/theme/index.ts](../packages/ui/src/theme/index.ts)
-- [packages/ui/src/theme/tokens.ts](../packages/ui/src/theme/tokens.ts)
-- [scripts/check-database.mjs](../scripts/check-database.mjs)
-- [supabase/config.toml](../supabase/config.toml)
-- [supabase/functions/checkout/index.ts](../supabase/functions/checkout/index.ts)
-- [supabase/functions/checkout/signature.ts](../supabase/functions/checkout/signature.ts)
-- [supabase/functions/dispatch/index.ts](../supabase/functions/dispatch/index.ts)
-- [supabase/migrations/20261212000005_account_lifecycle.sql](../supabase/migrations/20261212000005_account_lifecycle.sql)
-- [supabase/migrations/20261212000006_transactions.sql](../supabase/migrations/20261212000006_transactions.sql)
-- [supabase/migrations/20261212000007_checkout.sql](../supabase/migrations/20261212000007_checkout.sql)
-- [supabase/migrations/20261212000008_operations.sql](../supabase/migrations/20261212000008_operations.sql)
-- [supabase/migrations/20261212000009_notifications.sql](../supabase/migrations/20261212000009_notifications.sql)
-- [supabase/setup_all.sql](../supabase/setup_all.sql)
-- [supabase/tests/finance.sql](../supabase/tests/finance.sql)
+Branch: `feat/quickcut-production-upgrade` (base commit `e73c025`, prior branch checkpoint `e1ce551`).
+
+## Added Files
+
+- `apps/customer/src/screens/Home/HomeScreen.tsx`
+- `apps/owner/src/components/Shop/ShopHolidaysPanel.tsx`
+- `docs/BASELINE_REPORT.md`
+- `docs/MAP_SETUP.md`
+- `docs/NOTIFICATION_SETUP.md`
+- `packages/shared/src/utils/convenienceFee.ts`
+- `packages/shared/src/utils/reports.ts`
+- `packages/shared/tests/financial.test.ts`
+- `packages/ui/src/components/LoadingSkeleton.tsx`
+- `packages/ui/src/components/RevenueCard.tsx`
+- `packages/ui/src/components/SettlementCard.tsx`
+- `supabase/migrations/20261213000001_queue_enum_states.sql`
+- `supabase/migrations/20261213000002_complete_platform_upgrade.sql`
+- `supabase/migrations/20261213000003_qa_fixes_and_moderation.sql`
+- `supabase/migrations/20261213000004_remove_tamil_flag_and_parity.sql`
+
+## Removed Orphaned Legacy Commission Files
+
+- `apps/admin/mobile/src/hooks/useAdminFees.ts`
+- `apps/admin/mobile/src/screens/Fees/AdjustFeeModal.tsx`
+- `apps/admin/mobile/src/screens/Fees/CommissionEditorCard.tsx`
+- `apps/admin/mobile/src/screens/Fees/StatementsSectionCard.tsx`
+- `apps/admin/mobile/src/services/adminFeesService.ts`
+
+## Modified Files
+
+- `.github/workflows/ci.yml`
+- `package.json`
+- `scripts/check-database.mjs`
+- `docs/BUSINESS_RULES.md`, `docs/CHANGED_FILES.md`, `docs/CHANGELOG.md`, `docs/DATABASE_MIGRATIONS.md`, `docs/DEVELOPMENT_PLAN.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/LOCAL_ANDROID_BUILD.md`, `docs/TESTING.md`
+- `packages/shared/src/index.ts`, `packages/shared/src/constants/config.ts`, `packages/shared/src/types/database.ts`, `packages/shared/src/types/upgrade.ts`, `packages/shared/src/utils/language.ts`, `packages/shared/src/utils/waitTime.ts`, `packages/shared/tests/payment.test.ts`, `packages/shared/tests/quickcut.test.ts`
+- `packages/ui/src/components/Chip.tsx`, `packages/ui/src/components/DisplaySettings.tsx`, `packages/ui/src/components/EmptyState.tsx`, `packages/ui/src/components/ErrorBanner.tsx`, `packages/ui/src/components/SectionCard.tsx`, `packages/ui/src/components/StatusPill.tsx`, `packages/ui/src/components/WalkinCustomerModal.tsx`, `packages/ui/src/components/index.ts`, `packages/ui/src/theme/ThemeProvider.tsx`
+- `supabase/functions/checkout/index.ts`, `supabase/functions/dispatch/index.ts`, `supabase/setup_all.sql`, `supabase/tests/finance.sql`
+- `apps/customer/`: `app.json`, `src/app/RootNavigator.tsx`, `src/components/ShopCard.tsx`, `src/constants/customer.ts`, `src/hooks/useLiveQueue.ts`, `src/hooks/useShopDetail.ts`, `src/hooks/useShopsDiscovery.ts`, `src/screens/Auth/AuthFormCard.tsx`, `src/screens/Auth/AuthScreen.tsx`, `src/screens/History/Payments.tsx`, `src/screens/History/Review.tsx`, `src/screens/LiveQueue/LiveQueueScreen.tsx`, `src/screens/LiveQueue/LiveTicketHero.tsx`, `src/screens/Profile/ProfileScreen.tsx`, `src/screens/Profile/SettingsInfoModals.tsx`, `src/screens/ShopDetail/ShopReviews.tsx`, `src/services/notifications.ts`, `src/services/queueService.ts`, `src/services/shopsService.ts`, `src/utils/geo.ts`
+- `apps/staff/`: `app.json`, `src/app/RootNavigator.tsx`, `src/components/QueueItemCard.tsx`, `src/components/StaffQRScannerModal.tsx`, `src/constants/staff.ts`, `src/hooks/useStaffQueue.ts`, `src/screens/Home/HomeScreen.tsx`, `src/screens/Profile/ProfileScreen.tsx`, `src/services/staffQueueService.ts`
+- `apps/owner/`: `vite.config.ts`, `src/index.css`, `src/app/OwnerWebShell.tsx`, `src/hooks/useOwnerWebDashboard.ts`, `src/screens/Dashboard/FinancePanel.tsx`, `src/screens/Dashboard/OverviewTab.tsx`, `src/screens/Dashboard/QueueMonitorTab.tsx`, `src/screens/Dashboard/ShopSettingsTab.tsx`, `src/services/ownerWebDataService.ts`, `src/services/ownerWebShopService.ts`, `src/utils/finance.ts`, `src/utils/report.ts`
+- `apps/owner/mobile/`: `app.json`, `src/components/EditShopModal.tsx`, `src/hooks/useOwnerApp.ts`, `src/screens/Home/FinanceCard.tsx`, `src/screens/Home/HomeRevenueCard.tsx`, `src/services/ownerDataService.ts`, `src/services/ownerShopService.ts`
+- `apps/admin/`: `governance.ts`, `vite.config.ts`, `src/components/Accounts/AccountAccess.tsx`, `src/components/Settings/Finance.tsx`, `src/components/Settings/PlatformSettings.tsx`, `src/components/Shops/ShopManagement.tsx`, `src/components/Tickets/TicketsAndDisputes.tsx`, `src/hooks/useAdminWebDashboard.ts`, `src/screens/Dashboard/AdminSidebar.tsx`, `src/screens/Dashboard/Overview.tsx`, `src/utils/anomalyDetector.ts`
+- `apps/admin/mobile/`: `app.json`, `src/screens/Accounts/AccountAccess.tsx`, `src/screens/Fees/FeesScreen.tsx`, `src/screens/Shops/ShopCard.tsx`, `src/screens/Shops/ShopsScreen.tsx`

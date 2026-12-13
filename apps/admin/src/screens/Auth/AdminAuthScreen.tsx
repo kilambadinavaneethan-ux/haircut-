@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import type { Profile } from '@quickcut/shared';
+import type { AdminProvisionScope, Profile } from '@quickcut/shared';
 import type { User } from '@supabase/supabase-js';
 import { signInWebAdmin, signUpWebAdmin } from '../../services/adminWebAuthService';
 import { AdminAuthForm } from './AdminAuthForm';
@@ -14,7 +14,9 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
-  const [securityKey, setSecurityKey] = useState('QUICKCUT2026');
+  const [adminScope, setAdminScope] = useState<AdminProvisionScope>('super_admin');
+  const [authorizerEmail, setAuthorizerEmail] = useState('');
+  const [authorizerPassword, setAuthorizerPassword] = useState('');
   const [twoFactorCode, setTwoFactorCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -28,28 +30,27 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
 
     try {
       if (isSignUp) {
-        if (!fullName.trim()) {
-          throw new Error('Please enter your full administrative name.');
-        }
-
-        if (password.length < 6) {
-          throw new Error('Password must be at least 6 characters.');
-        }
-
         const result = await signUpWebAdmin({
           fullName: fullName.trim(),
           email: email.trim(),
           password,
-          phone: phone.trim() || null
+          phone: phone.trim() || null,
+          scope: adminScope,
+          authorizerEmail: authorizerEmail.trim(),
+          authorizerPassword
         });
 
-        if (result.user) {
+        if (result.user && result.profile) {
           onLoginSuccess(result.user, result.profile);
           return;
         }
 
         setIsSignUp(false);
-        setSuccessMessage('Administrator credentials registered. Please sign in below.');
+        setSuccessMessage(
+          result.pendingEmailConfirmation
+            ? 'Admin account created! Confirm your email link, then sign in below.'
+            : 'Administrator account created. Please sign in below.'
+        );
       } else {
         const result = await signInWebAdmin(email, password);
         onLoginSuccess(result.user, result.profile);
@@ -65,12 +66,31 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
     }
   };
 
-  const fillQuickCredentials = () => {
+  const handleQuickTestLogin = async () => {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setIsSignUp(false);
     setEmail('admin@quickcut.com');
     setPassword('Password123!');
     setTwoFactorCode('481920');
-    setIsSignUp(false);
-    setErrorMessage(null);
+    setLoading(true);
+    try {
+      const result = await signInWebAdmin('admin@quickcut.com', 'Password123!');
+      onLoginSuccess(result.user, result.profile);
+    } catch (err: unknown) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : 'Quick test sign-in failed. Verify admin@quickcut.com exists.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fillDevAuthorizer = () => {
+    setAuthorizerEmail('admin@quickcut.com');
+    setAuthorizerPassword('Password123!');
   };
 
   return (
@@ -178,7 +198,7 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
               border: isSignUp ? '1px solid var(--border-dark)' : '1px solid transparent'
             }}
           >
-            Provision Admin
+            Create Account
           </button>
         </div>
 
@@ -234,38 +254,46 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
           onChangeEmail={setEmail}
           password={password}
           onChangePassword={setPassword}
+          adminScope={adminScope}
+          onChangeAdminScope={setAdminScope}
+          authorizerEmail={authorizerEmail}
+          onChangeAuthorizerEmail={setAuthorizerEmail}
+          authorizerPassword={authorizerPassword}
+          onChangeAuthorizerPassword={setAuthorizerPassword}
+          onFillDevAuthorizer={fillDevAuthorizer}
           twoFactorCode={twoFactorCode}
           onChangeTwoFactorCode={setTwoFactorCode}
-          securityKey={securityKey}
-          onChangeSecurityKey={setSecurityKey}
           loading={loading}
           onSubmit={handleAuth}
         />
 
-        <div
-          style={{
-            marginTop: 22,
-            paddingTop: 18,
-            borderTop: '1px solid var(--border-sidebar)',
-            textAlign: 'center'
-          }}
-        >
-          <button
-            type="button"
-            onClick={fillQuickCredentials}
+        {import.meta.env.DEV ? (
+          <div
             style={{
-              background: 'transparent',
-              border: '1px solid var(--border-dark)',
-              color: 'var(--accent-gold)',
-              padding: '7px 14px',
-              borderRadius: 6,
-              fontSize: 12,
-              fontWeight: 600
+              marginTop: 22,
+              paddingTop: 18,
+              borderTop: '1px solid var(--border-sidebar)',
+              textAlign: 'center'
             }}
           >
-            Auto-Fill Admin Credentials (`admin@quickcut.com`)
-          </button>
-        </div>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void handleQuickTestLogin()}
+              style={{
+                background: 'transparent',
+                border: '1px solid var(--border-dark)',
+                color: 'var(--accent-gold)',
+                padding: '8px 16px',
+                borderRadius: 6,
+                fontSize: 12,
+                fontWeight: 700
+              }}
+            >
+              Quick Test Login (admin@quickcut.com)
+            </button>
+          </div>
+        ) : null}
       </div>
     </div>
   );

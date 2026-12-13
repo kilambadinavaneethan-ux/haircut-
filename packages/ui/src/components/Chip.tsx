@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleProp, StyleSheet, TouchableOpacity, ViewStyle } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { IoniconName, useTheme } from '../theme';
+import { IoniconName, usePreferences, useTheme } from '../theme';
 import { AppText } from './AppText';
 
 export interface ChipProps {
@@ -24,6 +24,8 @@ export function Chip({
   style
 }: ChipProps) {
   const theme = useTheme();
+  const { t } = usePreferences();
+  const localizedLabel = t(label);
   const fg = selected ? theme.colors.onInk : theme.colors.textSecondary;
 
   return (
@@ -32,7 +34,7 @@ export function Chip({
       disabled={disabled}
       activeOpacity={0.82}
       accessibilityRole="button"
-      accessibilityLabel={count !== undefined ? `${label} (${count})` : label}
+      accessibilityLabel={count !== undefined ? `${localizedLabel} (${count})` : localizedLabel}
       accessibilityState={{ selected, disabled }}
       style={[
         styles.chip,
@@ -47,7 +49,7 @@ export function Chip({
     >
       {icon ? <Ionicons name={icon} size={14} color={fg} /> : null}
       <AppText variant="caption" weight={selected ? '700' : '600'} style={{ color: fg }}>
-        {count !== undefined ? `${label} (${count})` : label}
+        {count !== undefined ? `${localizedLabel} (${count})` : localizedLabel}
       </AppText>
     </TouchableOpacity>
   );

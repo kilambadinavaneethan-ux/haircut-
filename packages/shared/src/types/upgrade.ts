@@ -6,6 +6,94 @@ export type UpgradeTables = {
     Update: never;
     Relationships: [];
   };
+  account_deletion_requests: {
+    Row: {
+      id: string;
+      user_id: string;
+      reason: string | null;
+      status: string;
+      recovery_until: string;
+      requested_by: string | null;
+      resolved_by: string | null;
+      created_at: string;
+      updated_at: string;
+    };
+    Insert: never;
+    Update: never;
+    Relationships: [];
+  };
+  shop_holidays: {
+    Row: {
+      id: string;
+      shop_id: string;
+      holiday_date: string;
+      reason: string | null;
+      created_at: string;
+    };
+    Insert: { shop_id: string; holiday_date: string; reason?: string | null };
+    Update: never;
+    Relationships: [];
+  };
+  staff_salary_records: {
+    Row: {
+      id: string;
+      shop_id: string;
+      user_id: string;
+      staff_name: string;
+      amount_paise: number;
+      pay_month: string;
+      status: string;
+      paid_at: string | null;
+      notes: string | null;
+      created_at: string;
+    };
+    Insert: {
+      shop_id: string;
+      user_id: string;
+      staff_name: string;
+      amount_paise: number;
+      pay_month: string;
+      status?: string;
+      notes?: string | null;
+    };
+    Update: {
+      amount_paise?: number;
+      status?: string;
+      paid_at?: string | null;
+      notes?: string | null;
+    };
+    Relationships: [];
+  };
+  customer_favourites: {
+    Row: { customer_id: string; shop_id: string; created_at: string };
+    Insert: { shop_id: string; customer_id?: string };
+    Update: never;
+    Relationships: [];
+  };
+  feature_flags: {
+    Row: {
+      key: string;
+      enabled: boolean;
+      description: string | null;
+      updated_by: string | null;
+      updated_at: string;
+    };
+    Insert: never;
+    Update: never;
+    Relationships: [];
+  };
+  payment_webhook_events: {
+    Row: {
+      id: string;
+      event_type: string;
+      order_id: string | null;
+      payload: string;
+      processed_at: string;
+    };
+    Insert: never;
+    Update: never;
+    Relationships: [];
+  };
   shop_reviews: {
     Row: {
       queue_id: string;
@@ -14,9 +102,13 @@ export type UpgradeTables = {
       rating: number;
       comment: string | null;
       created_at: string;
+      updated_at: string;
+      is_reported: boolean;
+      report_reason: string | null;
+      moderation_status: string;
     };
     Insert: { queue_id: string; shop_id: string; rating: number; comment?: string | null };
-    Update: never;
+    Update: { rating?: number; comment?: string | null; updated_at?: string };
     Relationships: [];
   };
   shop_expenses: {
@@ -26,9 +118,25 @@ export type UpgradeTables = {
       category: string;
       amount_paise: number;
       created_at: string;
+      expense_date: string;
+      description: string | null;
+      receipt_url: string | null;
     };
-    Insert: { shop_id: string; category: string; amount_paise: number };
-    Update: never;
+    Insert: {
+      shop_id: string;
+      category: string;
+      amount_paise: number;
+      expense_date?: string;
+      description?: string | null;
+      receipt_url?: string | null;
+    };
+    Update: {
+      category?: string;
+      amount_paise?: number;
+      expense_date?: string;
+      description?: string | null;
+      receipt_url?: string | null;
+    };
     Relationships: [];
   };
   payment_orders: {

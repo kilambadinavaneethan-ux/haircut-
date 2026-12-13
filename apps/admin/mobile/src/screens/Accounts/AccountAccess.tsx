@@ -2,7 +2,7 @@ import React from 'react';
 import { Alert, Modal } from 'react-native';
 import { Profile } from '@quickcut/shared';
 import { AppText, Input, Button, Screen, SectionCard } from '@quickcut/ui';
-import { useAccountAccess, actions } from '../../../../governance';
+import { useAccountAccess, actions, ADMIN_SCOPES, type AdminScope } from '../../../../governance';
 export function AccountAccess({
   target,
   onClose,
@@ -55,6 +55,22 @@ export function AccountAccess({
                   }
                 />
               ))}
+              {target.role === 'admin' && (
+                <>
+                  <AppText weight="700">Administrative Role Scope</AppText>
+                  {ADMIN_SCOPES.map(sc => (
+                    <Button
+                      key={sc.key}
+                      variant={
+                        (a.activeScope || target.admin_scope) === sc.key ? 'accent' : 'outline'
+                      }
+                      label={sc.label}
+                      disabled={a.busy}
+                      onPress={() => void a.setAdminScope(sc.key as AdminScope)}
+                    />
+                  ))}
+                </>
+              )}
               {a.preview.shops.length > 0 && (
                 <>
                   <Input label="New owner ID" value={a.owner} onChangeText={a.setOwner} />

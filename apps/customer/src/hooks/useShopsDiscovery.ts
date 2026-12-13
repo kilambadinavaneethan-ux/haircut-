@@ -8,11 +8,17 @@ import { openDeviceLocationSettings } from '@quickcut/ui';
 import type { ShopsMapHandle } from '../components/ShopsMap';
 import {
   DISCOVERY_REFRESH_MS,
+  type ManualLocationPreset,
   NEARBY_RADIUS_KM,
   ShopFilterKey,
   ShopViewMode
 } from '../constants/customer';
-import { fetchApprovedShops, fetchShopsQueueSummary } from '../services/shopsService';
+import {
+  fetchApprovedShops,
+  fetchCustomerFavourites,
+  fetchShopsQueueSummary,
+  syncCustomerFavourite
+} from '../services/shopsService';
 import {
   estimateTravelMinutes,
   Coordinates,
@@ -57,13 +63,20 @@ export function useShopsDiscovery(
   useEffect(() => {
     let alive = true;
     setFavourites([]);
-    if (favouritesKey)
+    if (favouritesKey && userId)
       void (async () => {
         try {
-          const raw = await customerSupabaseStorage.getItem(favouritesKey);
-          const saved = raw ? JSON.parse(raw) : [];
-          if (alive && Array.isArray(saved))
-            setFavourites(saved.filter(id => typeof id === 'string'));
+          const [raw, remote] = await Promise.all([
+            customerSupabaseStorage.getItem(favouritesKey),
+            fetchCustomerFavourites(userId)
+          ]);
+          const local = raw ? JSON.parse(raw) : [];
+          const merged = Array.isArray(remote)
+            ? remote
+            : Array.isArray(local)
+              ? local.filter((id): id is string => typeof id === 'string')
+              : [];
+          if (alive) setFavourites(merged);
         } catch {
           if (alive) Alert.alert('Could not load favourites');
         }
@@ -71,15 +84,15 @@ export function useShopsDiscovery(
     return () => {
       alive = false;
     };
-  }, [favouritesKey]);
+  }, [favouritesKey, userId]);
   const toggleFavourite = async (shopId: string) => {
-    if (!favouritesKey) return;
-    const next = favourites.includes(shopId)
-      ? favourites.filter(id => id !== shopId)
-      : [...favourites, shopId];
+    if (!favouritesKey || !userId) return;
+    const added = !favourites.includes(shopId);
+    const next = added ? [...favourites, shopId] : favourites.filter(id => id !== shopId);
     try {
       await customerSupabaseStorage.setItem(favouritesKey, JSON.stringify(next));
       setFavourites(next);
+      void syncCustomerFavourite(userId, shopId, added).catch(() => undefined);
     } catch {
       Alert.alert('Could not save favourites on this device');
     }
@@ -88,6 +101,14 @@ export function useShopsDiscovery(
   const [selectedShopId, setSelectedShopId] = useState<string | null>(null);
 
   const [userLocation, setUserLocation] = useState<Coordinates | null>(null);
+  const [manualLocation, setManualLocation] = useState<ManualLocationPreset | null>(null);
+  const effectiveLocation = useMemo<Coordinates | null>(
+    () =>
+      manualLocation
+        ? { latitude: manualLocation.latitude, longitude: manualLocation.longitude }
+        : userLocation,
+    [manualLocation, userLocation]
+  );
   const [locationStatus, setLocationStatus] = useState<LocationStatus>('idle');
   const [locatingLocation, setLocatingLocation] = useState(false);
   const [isCenteredOnUser, setIsCenteredOnUser] = useState(false);
@@ -107,7 +128,7 @@ export function useShopsDiscovery(
   const prevShopsTabActiveRef = useRef(isShopsTabActive);
 
   const shopIds = useRef<string[]>([]);
-  const scoped = activeFilter === 'nearest' ? userLocation : null;
+  const scoped = activeFilter === 'nearest' ? effectiveLocation : null;
   const sync = useCallback(
     async (full: boolean) => {
       const id = ++generation.current;
@@ -148,12 +169,13 @@ export function useShopsDiscovery(
   );
   const loadShops = useCallback(() => sync(true), [sync]);
   useEffect(() => {
+    const gen = generation;
     setShops([]);
     setSelectedShopId(null);
     needsShops.current = true;
     if (userId) void loadShops();
     return () => {
-      generation.current++;
+      gen.current++;
     };
   }, [userId, loadShops]);
   useEffect(() => {
@@ -344,25 +366,25 @@ export function useShopsDiscovery(
   }, [isSignedIn, isShopsTabActive, requestAndFetchLocation]);
 
   const distancesMap = useMemo<Record<string, number>>(() => {
-    if (!userLocation) return {};
+    if (!effectiveLocation) return {};
     const map: Record<string, number> = {};
     shops.forEach(shop => {
       if (hasValidCoordinates(shop)) {
-        map[shop.id] = haversineDistanceKm(userLocation, {
+        map[shop.id] = haversineDistanceKm(effectiveLocation, {
           latitude: shop.latitude,
           longitude: shop.longitude
         });
       }
     });
     return map;
-  }, [shops, userLocation]);
+  }, [shops, effectiveLocation]);
 
   const hasNearbyShop = useMemo(() => {
-    if (!userLocation) return false;
+    if (!effectiveLocation) return false;
     return shops.some(
       s => hasValidCoordinates(s) && (distancesMap[s.id] ?? Infinity) <= nearbyRadiusKm
     );
-  }, [shops, userLocation, distancesMap, nearbyRadiusKm]);
+  }, [shops, effectiveLocation, distancesMap, nearbyRadiusKm]);
 
   const applyCameraPolicy = useCallback(() => {
     if (!mapReadyRef.current || locationStatus === 'idle') return;
@@ -400,7 +422,12 @@ export function useShopsDiscovery(
       if (query) {
         const nameMatch = shop.name.toLowerCase().includes(query);
         const addrMatch = shop.address?.toLowerCase().includes(query) ?? false;
-        if (!nameMatch && !addrMatch) return false;
+        const cityMatch = shop.city?.toLowerCase().includes(query) ?? false;
+        const districtMatch = shop.district?.toLowerCase().includes(query) ?? false;
+        const serviceMatch = (shop.serviceNames ?? []).some(svc =>
+          svc.toLowerCase().includes(query)
+        );
+        if (!nameMatch && !addrMatch && !cityMatch && !districtMatch && !serviceMatch) return false;
       }
       if (activeFilter === 'favourites') return favourites.includes(shop.id);
       if (activeFilter === 'nearest') return distancesMap[shop.id] <= nearbyRadiusKm;
@@ -413,6 +440,8 @@ export function useShopsDiscovery(
         );
       if (activeFilter === 'wait') return !shop.stale && shop.estimatedWaitMinutes >= 0;
       if (activeFilter === 'open') return isShopOpenNow(shop);
+      if (activeFilter === 'available_barber')
+        return Boolean(shop.hasAvailableBarber) && isShopOpenNow(shop);
       if (activeFilter === 'short_wait') {
         return !shop.stale && shop.estimatedWaitMinutes >= 0 && shop.estimatedWaitMinutes <= 15;
       }
@@ -430,14 +459,14 @@ export function useShopsDiscovery(
         );
       if (activeFilter === 'wait') return a.estimatedWaitMinutes - b.estimatedWaitMinutes;
       if (activeFilter === 'price') return (a.minPrice ?? Infinity) - (b.minPrice ?? Infinity);
-      if (userLocation) {
+      if (effectiveLocation) {
         const distA = distancesMap[a.id] ?? Infinity;
         const distB = distancesMap[b.id] ?? Infinity;
         if (distA !== distB) return distA - distB;
       }
       return a.name.localeCompare(b.name);
     });
-  }, [shops, queryText, favourites, activeFilter, userLocation, distancesMap, nearbyRadiusKm]);
+  }, [shops, queryText, favourites, activeFilter, effectiveLocation, distancesMap, nearbyRadiusKm]);
 
   useEffect(() => {
     if (filteredShops.length === 0) {
@@ -451,6 +480,9 @@ export function useShopsDiscovery(
   }, [filteredShops, selectedShopId]);
 
   const locationBannerText = useMemo(() => {
+    if (manualLocation) {
+      return `Area: ${manualLocation.label}`;
+    }
     if (locationStatus === 'denied' || locationStatus === 'unavailable') {
       return 'Location off - showing all shops';
     }
@@ -458,7 +490,7 @@ export function useShopsDiscovery(
       return 'No shops near you yet - showing all shops';
     }
     return null;
-  }, [locationStatus, shops.length, hasNearbyShop]);
+  }, [manualLocation, locationStatus, shops.length, hasNearbyShop]);
 
   const handleMapReady = useCallback(() => {
     mapReadyRef.current = true;
@@ -497,7 +529,10 @@ export function useShopsDiscovery(
     setActiveFilter,
     selectedShopId,
     setSelectedShopId,
-    userLocation,
+    userLocation: effectiveLocation,
+    manualLocation,
+    setManualLocation,
+    locationStatus,
     locatingLocation,
     isCenteredOnUser,
     distancesMap,

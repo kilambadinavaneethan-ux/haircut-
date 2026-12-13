@@ -30,7 +30,7 @@ interface RootNavigatorProps {
 export function RootNavigator({ onBack }: RootNavigatorProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const [currentTab, setCurrentTab] = useState<CustomerTabKey>('shops');
+  const [currentTab, setCurrentTab] = useState<CustomerTabKey>('home');
   const [detailShop, setDetailShop] = useState<ShopWithQueueInfo | null>(null);
   const [detailModalVisible, setDetailModalVisible] = useState(false);
   const [preferencesLoaded, setLoaded] = useState(false);
@@ -38,7 +38,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   const tabTransitionAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    if (currentTab === 'shops') return;
+    if (currentTab === 'home') return;
     tabTransitionAnim.setValue(0);
     Animated.timing(tabTransitionAnim, {
       toValue: 1,
@@ -59,18 +59,29 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     signOut
   } = useAuthSession();
 
-  const { activeQueueEntry, ticketError, loadingTicket, loadActiveTicket } = useActiveTicket(
-    sessionUser?.id,
-    settings.autoRefreshLiveQueue
-  );
+  const {
+    ticketState,
+    activeQueueEntry,
+    pendingOrder,
+    ticketError,
+    errorMessage: ticketErrorMessage,
+    paymentActionError,
+    loadingTicket,
+    checkingPayment,
+    lastSyncedAt,
+    loadActiveTicket,
+    checkPendingPaymentStatus,
+    cancelPendingOrderNow
+  } = useActiveTicket(sessionUser?.id, settings.autoRefreshLiveQueue);
 
   useEffect(() => {
     if (sessionUser && preferencesLoaded)
-      return watchPush(settings.queueTurnAlerts && !settings.silentHoursEnabled, () =>
-        setCurrentTab('history')
+      return watchPush(settings.queueTurnAlerts && !settings.silentHoursEnabled, screen =>
+        setCurrentTab(screen === 'history' ? 'history' : 'live_queue')
       );
   }, [sessionUser, preferencesLoaded, settings.queueTurnAlerts, settings.silentHoursEnabled]);
-  const discovery = useShopsDiscovery(sessionUser?.id, currentTab === 'shops', {
+
+  const discovery = useShopsDiscovery(sessionUser?.id, currentTab === 'home', {
     nearbyRadiusKm: settings.nearbyRadiusKm,
     autoRefreshQueue: settings.autoRefreshLiveQueue,
     isDetailModalVisible: detailModalVisible
@@ -93,20 +104,20 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   }, [setDiscoveryViewMode]);
 
   useEffect(() => {
-    setCurrentTab('shops');
+    setCurrentTab('home');
     setDetailShop(null);
     setDetailModalVisible(false);
   }, [sessionUser?.id]);
 
-  // Android back: close modal first -> return to Shops home -> exit
+  // Android back: close modal first -> return to Home -> exit
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (detailModalVisible) {
         setDetailModalVisible(false);
         return true;
       }
-      if (currentTab !== 'shops') {
-        setCurrentTab('shops');
+      if (currentTab !== 'home') {
+        setCurrentTab('home');
         return true;
       }
       if (onBack) {
@@ -198,7 +209,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
 
-      {currentTab === 'shops' ? (
+      {currentTab === 'home' ? (
         <DiscoverScreen
           onBack={onBack}
           customerName={profile?.full_name || sessionUser.email}
@@ -274,9 +285,15 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           >
             {currentTab === 'live_queue' ? (
               <LiveQueueScreen
+                ticketState={ticketState}
                 activeEntry={activeQueueEntry}
+                pendingOrder={pendingOrder}
                 loadingTicket={loadingTicket}
+                checkingPayment={checkingPayment}
                 ticketError={ticketError}
+                errorMessage={ticketErrorMessage}
+                paymentActionError={paymentActionError}
+                lastSyncedAt={lastSyncedAt}
                 autoRefreshEnabled={settings.autoRefreshLiveQueue}
                 alertOptions={{
                   enabled: settings.queueTurnAlerts,
@@ -285,14 +302,18 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
                   silentHours: settings.silentHoursEnabled
                 }}
                 onRefresh={loadActiveTicket}
-                onNavigateToShops={() => setCurrentTab('shops')}
+                onCheckPaymentStatus={checkPendingPaymentStatus}
+                onCancelPendingOrder={cancelPendingOrderNow}
+                onNavigateToShops={() => setCurrentTab('home')}
+                onNavigateToHistory={() => setCurrentTab('history')}
+                onSignOut={signOut}
               />
             ) : null}
 
             {currentTab === 'history' ? (
               <HistoryScreen
                 customerId={sessionUser.id}
-                onBrowseShops={() => setCurrentTab('shops')}
+                onBrowseShops={() => setCurrentTab('home')}
               />
             ) : null}
 
@@ -308,7 +329,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
                 onResetSettings={handleResetSettings}
                 onSyncData={handleRefreshShopsAndTicket}
                 onNavigateToHistory={() => setCurrentTab('history')}
-                onBack={() => setCurrentTab('shops')}
+                onBack={() => setCurrentTab('home')}
                 onSignOut={signOut}
               />
             ) : null}
@@ -316,19 +337,17 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         </SafeAreaView>
       )}
 
-      {currentTab !== 'profile' ? (
-        <View
-          pointerEvents="box-none"
-          style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 10) }]}
-        >
-          <FloatingTabBar
-            tabs={tabsWithStatus}
-            activeTab={currentTab}
-            onSelectTab={setCurrentTab}
-            embedded
-          />
-        </View>
-      ) : null}
+      <View
+        pointerEvents="box-none"
+        style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 10) }]}
+      >
+        <FloatingTabBar
+          tabs={tabsWithStatus}
+          activeTab={currentTab}
+          onSelectTab={setCurrentTab}
+          embedded
+        />
+      </View>
 
       <ShopDetailModal
         favourite={!!activeDetailShop && discovery.favourites.includes(activeDetailShop.id)}
@@ -342,6 +361,8 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         activeShopName={activeQueueEntry?.shop?.name}
         onClose={() => setDetailModalVisible(false)}
         onJoinedQueueSuccess={handleQueueJoined}
+        onNavigateToLiveQueue={() => setCurrentTab('live_queue')}
+        onNavigateToHistory={() => setCurrentTab('history')}
       />
     </View>
   );

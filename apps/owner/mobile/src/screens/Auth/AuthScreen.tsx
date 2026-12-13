@@ -74,11 +74,14 @@ export function AuthScreen({
     }
   };
 
-  const handleFillSeedOwner = () => {
-    setEmail('owner.alex@quickcut.com');
-    setPassword('Password123!');
+  const handleQuickTestLogin = () => {
+    const devEmail = 'owner.alex@quickcut.com';
+    const devPassword = 'Password123!';
+    setEmail(devEmail);
+    setPassword(devPassword);
     setMode('signin');
     onClearError();
+    void onSignIn(devEmail, devPassword);
   };
 
   return (
@@ -219,10 +222,12 @@ export function AuthScreen({
 
           {__DEV__ && !isSignUp ? (
             <Button
-              label="Fill Seed Owner (owner.alex)"
-              variant="ghost"
+              label="Quick Test Login (owner.alex)"
+              variant="outline"
               size="sm"
-              onPress={handleFillSeedOwner}
+              icon="flash-outline"
+              disabled={loggingIn}
+              onPress={handleQuickTestLogin}
             />
           ) : null}
         </View>

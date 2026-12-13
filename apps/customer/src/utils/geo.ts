@@ -1,6 +1,12 @@
 import type { QueueSnapshot } from './queueState';
 import { Linking, Platform } from 'react-native';
-import { formatShopTime12h, parseShopTimeToMinutes, type Shop } from '@quickcut/shared';
+import {
+  evaluateShopBookingAvailability,
+  formatShopTime12h,
+  isWithinShopOperatingHours,
+  type Shop,
+  type ShopOpenInput
+} from '@quickcut/shared';
 
 export interface Coordinates {
   latitude: number;
@@ -9,6 +15,8 @@ export interface Coordinates {
 
 export interface ShopWithQueueInfo extends Shop, QueueSnapshot {
   minPrice?: number;
+  serviceNames?: string[];
+  hasAvailableBarber?: boolean;
 }
 
 const EARTH_RADIUS_KM = 6371;
@@ -76,31 +84,21 @@ export function formatTime12h(timeStr: string | null | undefined): string {
 }
 
 /**
- * Returns true if the current local time is within the shop's opening and closing hours.
+ * Returns true if the current shop-local time is within the shop's opening and closing hours
+ * (uses shop.timezone, defaulting to Asia/Kolkata).
  */
 export function isShopWithinHours(
-  shop: Pick<Shop, 'opening_time' | 'closing_time'>,
+  shop: Pick<Shop, 'opening_time' | 'closing_time'> & { timezone?: string | null },
   now: Date = new Date()
 ): boolean {
-  const openMins = parseShopTimeToMinutes(shop.opening_time);
-  const closeMins = parseShopTimeToMinutes(shop.closing_time);
-  if (openMins === null || closeMins === null) return true;
-
-  const nowMins = now.getHours() * 60 + now.getMinutes();
-  if (closeMins >= openMins) {
-    return nowMins >= openMins && nowMins < closeMins;
-  }
-  return nowMins >= openMins || nowMins < closeMins;
+  return isWithinShopOperatingHours(shop, now);
 }
 
 /**
- * Returns true when the shop is within operating hours and its queue is not paused.
+ * Returns true when the shop is approved, not paused/closed/holiday, and within operating hours.
  */
-export function isShopOpenNow(
-  shop: Pick<Shop, 'opening_time' | 'closing_time' | 'is_queue_paused'>,
-  now: Date = new Date()
-): boolean {
-  return !shop.is_queue_paused && isShopWithinHours(shop, now);
+export function isShopOpenNow(shop: ShopOpenInput, now: Date = new Date()): boolean {
+  return evaluateShopBookingAvailability(shop, { now }).isOpen;
 }
 
 /**

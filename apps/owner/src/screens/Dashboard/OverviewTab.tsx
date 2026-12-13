@@ -1,9 +1,9 @@
-import type { StatsPeriod } from '../../utils/report';
+import { buildCsvWithBom, type StatsPeriod } from '@quickcut/shared';
 import { FinancePanel } from './FinancePanel';
 import React from 'react';
 import { Shop } from '@quickcut/shared';
 import { THEME } from '../../theme';
-import { OwnerWebStatistics } from '../../utils/ownerStats';
+import { OwnerStaffMember, OwnerWebStatistics } from '../../utils/ownerStats';
 import {
   IconCalendar,
   IconCheckCircle,
@@ -18,6 +18,7 @@ import {
 interface OverviewTabProps {
   activeShop: Shop | null;
   liveQueueCount: number;
+  staff?: OwnerStaffMember[];
   statistics: OwnerWebStatistics;
   period: StatsPeriod;
   setPeriod: (value: StatsPeriod) => void;
@@ -27,6 +28,7 @@ interface OverviewTabProps {
 export function OverviewTab({
   activeShop,
   liveQueueCount,
+  staff = [],
   statistics,
   period,
   setPeriod,
@@ -162,13 +164,23 @@ export function OverviewTab({
             <option value="today">Today</option>
             <option value="7d">Last 7 days</option>
             <option value="30d">Last 30 days</option>
+            <option value="annual">Annual (365 days)</option>
           </select>
         </label>
         <h3>₹{statistics.periodRevenue.toLocaleString('en-IN')} service revenue</h3>
         <p>
-          ₹{statistics.collected} collected · {statistics.cancelledCount} cancelled ·{' '}
+          ₹{statistics.collected} collected · {statistics.onlineCount} online ·{' '}
+          {statistics.walkinCount} walk-in · {statistics.cancelledCount} cancelled ·{' '}
           {statistics.noShowCount} absent
         </p>
+        {statistics.topServices.length > 0 && (
+          <p style={{ fontSize: 13, color: THEME.colors.textSecondary }}>
+            Popular:{' '}
+            {statistics.topServices
+              .map(svc => `${svc.name} (${svc.count} · ₹${svc.revenue})`)
+              .join(' | ')}
+          </p>
+        )}
         {statistics.unknown > 0 && (
           <p role="alert">{statistics.unknown} unknown prices excluded. Reconcile these visits.</p>
         )}
@@ -177,14 +189,14 @@ export function OverviewTab({
           href={
             'data:text/csv;charset=utf-8,' +
             encodeURIComponent(
-              [
-                'Date,Completed,Revenue INR',
-                ...statistics.bars.map(b => [b.key, b.count, b.revenue].join(','))
-              ].join('\n')
+              buildCsvWithBom(
+                ['Date', 'Completed', 'Revenue INR'],
+                statistics.bars.map(b => [b.key, b.count, b.revenue])
+              )
             )
           }
         >
-          Download CSV
+          Download Excel CSV
         </a>{' '}
         · <button onClick={() => window.print()}>Print / Save PDF</button>
       </section>
@@ -504,7 +516,14 @@ export function OverviewTab({
           </div>
         </div>
       </div>
-      {activeShop && <FinancePanel key={activeShop.id} shopId={activeShop.id} />}
+      {activeShop && (
+        <FinancePanel
+          key={activeShop.id}
+          shopId={activeShop.id}
+          periodRevenuePaise={statistics.periodRevenuePaise}
+          staff={staff}
+        />
+      )}
     </div>
   );
 }

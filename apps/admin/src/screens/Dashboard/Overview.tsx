@@ -24,13 +24,26 @@ export function Overview({
 }: OverviewProps) {
   const pendingShops = shops.filter(s => s.status === 'pending');
   const activeShops = shops.filter(s => s.status === 'approved');
+  const suspendedShops = shops.filter(s => s.status === 'suspended');
   const customerCount = profiles.filter(p => p.role === 'customer').length;
   const staffCount = profiles.filter(p => p.role === 'staff' || p.role === 'owner').length;
   const activeQueues = queueEntries.filter(
-    e => e.status === 'waiting' || e.status === 'in_service'
+    e => e.status === 'waiting' || e.status === 'called' || e.status === 'in_service'
   ).length;
   const completedCuts = queueEntries.filter(e => e.status === 'completed').length;
+  const onlineEntries = queueEntries.filter(e => !e.is_walkin).length;
+  const walkinEntries = queueEntries.filter(e => e.is_walkin).length;
+  const cancelledCount = queueEntries.filter(e => e.status === 'cancelled').length;
+  const noShowCount = queueEntries.filter(e => e.status === 'no_show').length;
   const openTickets = tickets.filter(t => t.status === 'open' || t.status === 'in_progress');
+  const regionMap = shops.reduce<Record<string, number>>((acc, s) => {
+    const key = [s.city, s.district].filter(Boolean).join(', ') || 'Unassigned Region';
+    acc[key] = (acc[key] || 0) + 1;
+    return acc;
+  }, {});
+  const topRegions = Object.entries(regionMap)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6);
 
   const rapidCompletions = queueEntries.filter(e => {
     if (e.status === 'completed' && e.checked_in_at && e.completed_at) {
@@ -175,7 +188,30 @@ export function Overview({
             {completedCuts}
           </p>
           <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
-            Total completed customer visits
+            {onlineEntries} online • {walkinEntries} walk-in • {cancelledCount} cancelled •{' '}
+            {noShowCount} no-show
+          </p>
+        </div>
+
+        <div className="admin-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                color: 'var(--text-secondary)'
+              }}
+            >
+              Regions &amp; Suspended
+            </span>
+          </div>
+          <p style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', marginTop: 8 }}>
+            {suspendedShops.length} suspended shops
+          </p>
+          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
+            {topRegions.map(([region, count]) => `${region}: ${count}`).join(' · ') || 'No regions'}
           </p>
         </div>
 

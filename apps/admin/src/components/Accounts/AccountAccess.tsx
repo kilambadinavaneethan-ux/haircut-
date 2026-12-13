@@ -1,6 +1,6 @@
 import React from 'react';
 import { Profile } from '@quickcut/shared';
-import { actions, useAccountAccess } from '../../../governance';
+import { actions, ADMIN_SCOPES, type AdminScope, useAccountAccess } from '../../../governance';
 export function AccountAccess({
   target,
   onClose,
@@ -61,6 +61,38 @@ export function AccountAccess({
                 {actions[state]}
               </button>
             ))}
+            {target.role === 'admin' && (
+              <div style={{ display: 'grid', gap: 8 }}>
+                <strong>Administrative Role Scope</strong>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {ADMIN_SCOPES.map(sc => (
+                    <button
+                      key={sc.key}
+                      type="button"
+                      disabled={a.busy}
+                      onClick={() => {
+                        void a.setAdminScope(sc.key as AdminScope);
+                        onUpdate({ ...target, admin_scope: sc.key });
+                      }}
+                      style={{
+                        padding: '6px 10px',
+                        borderRadius: 6,
+                        background:
+                          (a.activeScope || target.admin_scope) === sc.key
+                            ? 'var(--accent-gold-light)'
+                            : 'var(--bg-subtle)',
+                        border: '1px solid var(--border-color)',
+                        color: 'var(--text-primary)',
+                        fontSize: 12,
+                        fontWeight: 600
+                      }}
+                    >
+                      {sc.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {a.preview.shops.length > 0 && (
               <>
                 <label>

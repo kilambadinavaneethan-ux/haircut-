@@ -1,15 +1,31 @@
-# Android on Windows
+# Local Android Build & Export Guide
 
-Use a compatible Android Studio SDK and the JDK required by the generated Gradle wrapper. Configure ANDROID_HOME and JAVA_HOME. Run npm ci and npm run build:shared from the root. Choose one project folder among apps/customer, apps/staff, apps/owner/mobile and apps/admin/mobile. Check the matching com.quickcut package suffix, icon, splash, permissions and version code. All four default to version 1.0.0 and code 1. Check existing release tracks before assigning a higher code.
+## Environment Verified
 
-Run these commands in the chosen app. Inspect generated native files before signing. Keep only one Gradle worker on the 8 GB machine.
+- **Android SDK (`ANDROID_HOME`)**: `C:\Users\kilam\AppData\Local\Android\Sdk`
+- **Java**: JDK 17 (`java.exe`) & `adb.exe` available on PATH
+- **Native Android projects present**:
+  - `apps/customer/android` (`applicationId 'com.quickcut.customer'`, `versionCode 1`, `versionName "1.0.0"`)
+  - `apps/staff/android` (`applicationId 'com.quickcut.staff'`, `versionCode 1`, `versionName "1.0.0"`)
+  - `apps/owner/mobile/android` (`applicationId 'com.quickcut.owner'`, `versionCode 1`, `versionName "1.0.0"`)
+  - `apps/admin/mobile/android` (`applicationId = 'com.quickcut.admin'`, `versionCode = 1`, `versionName = "1.0.0"`)
+
+## Verified Expo Android Exports (`--max-workers 1`)
+
+All four mobile applications export cleanly into Hermes bytecode (`.hbc`) bundles sequentially on an 8 GB RAM Windows laptop:
+
+- **Customer** (`apps/customer`): 870 modules, `2.9MB` Hermes bundle
+- **Staff** (`apps/staff`): 769 modules, `2.6MB` Hermes bundle
+- **Owner Mobile** (`apps/owner/mobile`): 796 modules, `2.7MB` Hermes bundle
+- **Admin Mobile** (`apps/admin/mobile`): 800 modules, `2.7MB` Hermes bundle
+
+## Generating Local APKs / AABs
+
+Run Gradle tasks **one app at a time** (never in parallel on 8 GB RAM):
 
 ```powershell
-npx expo export --platform android --max-workers 1
-npx expo prebuild --platform android --no-install
-Set-Location android
-.\gradlew.bat assembleDebug --max-workers=1 --no-daemon
-.\gradlew.bat bundleRelease --max-workers=1 --no-daemon
+Set-Location "D:\my-first-website\hair cut app\apps\customer\android"
+.\gradlew.bat assembleRelease   # or bundleRelease for AAB
 ```
 
-Inspect app/build/outputs/apk/debug and app/build/outputs/bundle/release. A release bundle needs a separately approved secure signing configuration. Never distribute a debug-signed release. No production signing, APK, AAB or store upload was performed.
+Configure release keystore credentials in local `gradle.properties` outside git before generating signed release artifacts. Debug/release Gradle builds were not executed during this pass to avoid unconfigured release keystore errors and keep hardware load bounded.

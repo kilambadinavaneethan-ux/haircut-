@@ -58,6 +58,31 @@ export function AuthScreen({ onAuthSuccess, onBack }: AuthScreenProps) {
     }
   };
 
+  const formatAuthError = (err: unknown): string => {
+    const raw = err instanceof Error ? err.message : 'Authentication failed';
+    if (raw.includes('Invalid login credentials')) {
+      return 'Invalid email or password. Please verify and try again.';
+    }
+    if (raw.includes('User already registered')) {
+      setMode('signin');
+      return 'An account with this email already exists. Please sign in.';
+    }
+    return raw;
+  };
+
+  const executeSignIn = async (targetEmail: string, targetPassword: string) => {
+    setToastMessage(null);
+    setLoading(true);
+    try {
+      const user = await signInWithEmail(targetEmail, targetPassword);
+      onAuthSuccess(user);
+    } catch (err: unknown) {
+      setToastMessage({ text: formatAuthError(err), type: 'error' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleAuth = async () => {
     setToastMessage(null);
 
@@ -74,52 +99,54 @@ export function AuthScreen({ onAuthSuccess, onBack }: AuthScreenProps) {
       return;
     }
 
+    if (!isSignUp) {
+      await executeSignIn(email, password);
+      return;
+    }
+
     setLoading(true);
     try {
-      if (isSignUp) {
-        const result = await signUpCustomerAccount({
-          email,
-          password,
-          fullName,
-          phone,
-          referralCode: referralValidation?.valid ? referralValidation.referral_code : null
-        });
+      const result = await signUpCustomerAccount({
+        email,
+        password,
+        fullName,
+        phone,
+        referralCode: referralValidation?.valid ? referralValidation.referral_code : null
+      });
 
-        if (result.user) {
-          onAuthSuccess(result.user);
-          return;
-        }
-        if (result.alreadyExists) {
-          setMode('signin');
-          setToastMessage({
-            text: 'An account with this email already exists. Please sign in.',
-            type: 'error'
-          });
-          return;
-        }
-        if (result.needsManualSignIn) {
-          setMode('signin');
-          setToastMessage({
-            text: 'Account created! You can now sign in with your credentials.',
-            type: 'success'
-          });
-        }
-      } else {
-        const user = await signInWithEmail(email, password);
-        onAuthSuccess(user);
+      if (result.user) {
+        onAuthSuccess(result.user);
+        return;
+      }
+      if (result.alreadyExists) {
+        setMode('signin');
+        setToastMessage({
+          text: 'An account with this email already exists. Please sign in.',
+          type: 'error'
+        });
+        return;
+      }
+      if (result.needsManualSignIn) {
+        setMode('signin');
+        setToastMessage({
+          text: 'Account created! You can now sign in with your credentials.',
+          type: 'success'
+        });
       }
     } catch (err: unknown) {
-      let message = err instanceof Error ? err.message : 'Authentication failed';
-      if (message.includes('Invalid login credentials')) {
-        message = 'Invalid email or password. Please verify and try again.';
-      } else if (message.includes('User already registered')) {
-        setMode('signin');
-        message = 'An account with this email already exists. Please sign in.';
-      }
-      setToastMessage({ text: message, type: 'error' });
+      setToastMessage({ text: formatAuthError(err), type: 'error' });
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleQuickTestLogin = () => {
+    const devEmail = 'customer.rahul@quickcut.com';
+    const devPassword = 'Password123!';
+    setMode('signin');
+    setEmail(devEmail);
+    setPassword(devPassword);
+    void executeSignIn(devEmail, devPassword);
   };
 
   const handleForgotPassword = () => {
@@ -250,17 +277,7 @@ export function AuthScreen({ onAuthSuccess, onBack }: AuthScreenProps) {
         loading={loading}
         onSubmit={handleAuth}
         onForgotPassword={handleForgotPassword}
-        onSocialLogin={provider =>
-          setToastMessage({
-            text: `${provider} Sign-In is configured for production builds.`,
-            type: 'success'
-          })
-        }
-        onFillDevCredentials={() => {
-          setEmail('customer.rahul@quickcut.com');
-          setPassword('Password123!');
-          setMode('signin');
-        }}
+        onFillDevCredentials={handleQuickTestLogin}
       />
     </Screen>
   );

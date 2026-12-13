@@ -65,6 +65,7 @@ export function ShopsScreen({
   const mapRef = useRef<AdminShopsMapHandle | null>(null);
   const [viewMode, setViewMode] = useState<'map' | 'list'>(Platform.OS !== 'web' ? 'map' : 'list');
   const [search, setSearch] = useState('');
+  const [cityFilter, setCityFilter] = useState<string>('all');
   const [focusedShopId, setFocusedShopId] = useState<string | null>(null);
   const [selectedShop, setSelectedShop] = useState<Shop | null>(null);
   const [detailStats, setDetailStats] = useState<ShopDetailStats | null>(null);
@@ -89,18 +90,26 @@ export function ShopsScreen({
     [shops]
   );
 
+  const cities = useMemo(
+    () => Array.from(new Set(shops.map(s => (s.city || '').trim()).filter(Boolean))).sort(),
+    [shops]
+  );
+
   const filteredShops = useMemo(() => {
     const q = search.trim().toLowerCase();
     return shops.filter(s => {
       if (filter !== 'all' && s.status !== filter) return false;
+      if (cityFilter !== 'all' && (s.city || '').trim() !== cityFilter) return false;
       if (!q) return true;
       return (
         s.name.toLowerCase().includes(q) ||
         s.address.toLowerCase().includes(q) ||
+        (s.city || '').toLowerCase().includes(q) ||
+        (s.district || '').toLowerCase().includes(q) ||
         (s.phone || '').toLowerCase().includes(q)
       );
     });
-  }, [filter, search, shops]);
+  }, [cityFilter, filter, search, shops]);
 
   useEffect(() => {
     if (filteredShops.length === 0) {
@@ -360,6 +369,18 @@ export function ShopsScreen({
           scrollable
           style={styles.filterRow}
         />
+        {cities.length > 0 ? (
+          <FilterChips
+            options={[
+              { key: 'all', label: 'All Cities' },
+              ...cities.map(c => ({ key: c, label: c }))
+            ]}
+            value={cityFilter}
+            onChange={setCityFilter}
+            scrollable
+            style={styles.filterRow}
+          />
+        ) : null}
 
         <View pointerEvents="box-none" style={styles.upperSwitchRow}>
           <TouchableOpacity

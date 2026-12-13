@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { IoniconName, useTheme } from '../theme';
+import { IoniconName, usePreferences, useTheme } from '../theme';
 import { AppText } from './AppText';
 import { Button } from './Button';
 import { Card } from './Card';
@@ -24,6 +24,7 @@ export function EmptyState({
   style
 }: EmptyStateProps) {
   const theme = useTheme();
+  const { t } = usePreferences();
 
   return (
     <Card muted style={[styles.card, style]}>
@@ -40,12 +41,12 @@ export function EmptyState({
       </View>
 
       <AppText variant="subheading" weight="700" color="primary" align="center">
-        {title}
+        {t(title)}
       </AppText>
 
       {subtitle ? (
         <AppText variant="caption" color="secondary" align="center" style={styles.subtitle}>
-          {subtitle}
+          {t(subtitle)}
         </AppText>
       ) : null}
 

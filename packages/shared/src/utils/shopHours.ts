@@ -115,3 +115,249 @@ export function parseAndFormatShopTime(raw: string): string | null {
 
   return null;
 }
+
+export interface ShopOpenInput {
+  status?: string | null;
+  opening_time?: string | null;
+  closing_time?: string | null;
+  is_queue_paused?: boolean | null;
+  emergency_closed?: boolean | null;
+  weekly_holidays?: number[] | null;
+  timezone?: string | null;
+  queue_capacity?: number | null;
+}
+
+export interface ShopOpenEvaluation {
+  isOpen: boolean;
+  withinHours: boolean;
+  reason:
+    | 'open'
+    | 'unapproved'
+    | 'emergency_closed'
+    | 'paused'
+    | 'holiday'
+    | 'outside_hours'
+    | 'queue_full'
+    | 'no_barbers';
+  opensLabel: string | null;
+  closesLabel: string | null;
+  bannerMessage: string | null;
+  buttonLabel: string;
+}
+
+/**
+ * Computes shop-local date string (YYYY-MM-DD), day of week (0=Sun..6=Sat),
+ * and minutes since midnight using Intl.DateTimeFormat (defaults to Asia/Kolkata).
+ */
+export function getShopLocalClock(
+  now: Date | number = Date.now(),
+  timeZone = 'Asia/Kolkata'
+): { localDate: string; dayOfWeek: number; minutesSinceMidnight: number } {
+  const dateObj = now instanceof Date ? now : new Date(now);
+  let resolvedTz = timeZone?.trim() || 'Asia/Kolkata';
+
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: resolvedTz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23'
+    }).formatToParts(dateObj);
+  } catch {
+    resolvedTz = 'Asia/Kolkata';
+    parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: resolvedTz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23'
+    }).formatToParts(dateObj);
+  }
+
+  const getPart = (t: string) => parts.find(p => p.type === t)?.value ?? '00';
+  const year = getPart('year');
+  const month = getPart('month');
+  const day = getPart('day');
+  const hour = Number(getPart('hour')) % 24;
+  const minute = Number(getPart('minute'));
+  const localDate = `${year}-${month}-${day}`;
+  const dayOfWeek = new Date(`${localDate}T12:00:00Z`).getUTCDay();
+
+  return {
+    localDate,
+    dayOfWeek,
+    minutesSinceMidnight: hour * 60 + minute
+  };
+}
+
+/**
+ * Checks whether a timestamp falls within a shop's opening..closing schedule
+ * in the shop's configured timezone (defaults to Asia/Kolkata).
+ */
+export function isWithinShopOperatingHours(
+  shop: Pick<ShopOpenInput, 'opening_time' | 'closing_time' | 'timezone'>,
+  now: Date | number = Date.now()
+): boolean {
+  const openMins = parseShopTimeToMinutes(shop.opening_time);
+  const closeMins = parseShopTimeToMinutes(shop.closing_time);
+  if (openMins === null || closeMins === null || openMins === closeMins) {
+    return true;
+  }
+
+  // Treat 00:00 .. 23:59 as 24-hour open for all-day schedules.
+  if (openMins === 0 && closeMins >= 23 * 60 + 59) {
+    return true;
+  }
+
+  const { minutesSinceMidnight } = getShopLocalClock(now, shop.timezone || 'Asia/Kolkata');
+  if (closeMins > openMins) {
+    return minutesSinceMidnight >= openMins && minutesSinceMidnight < closeMins;
+  }
+  return minutesSinceMidnight >= openMins || minutesSinceMidnight < closeMins;
+}
+
+/**
+ * Evaluates full customer booking eligibility for a barbershop, producing
+ * consistent status messages and next opening labels.
+ */
+export function evaluateShopBookingAvailability(
+  shop: ShopOpenInput,
+  options?: {
+    now?: Date | number;
+    holidayDates?: string[];
+    queueLength?: number | null;
+    activeBarberCount?: number | null;
+    totalBarberCount?: number | null;
+  }
+): ShopOpenEvaluation {
+  const now = options?.now ?? Date.now();
+  const tz = shop.timezone || 'Asia/Kolkata';
+  const { localDate, dayOfWeek, minutesSinceMidnight } = getShopLocalClock(now, tz);
+  const withinHours = isWithinShopOperatingHours(shop, now);
+  const opensLabel = shop.opening_time ? formatShopTime12h(shop.opening_time) : null;
+  const closesLabel = shop.closing_time ? formatShopTime12h(shop.closing_time) : null;
+
+  if (shop.status && shop.status !== 'approved') {
+    return {
+      isOpen: false,
+      withinHours,
+      reason: 'unapproved',
+      opensLabel,
+      closesLabel,
+      bannerMessage: 'This barbershop is not currently accepting online bookings.',
+      buttonLabel: 'Shop Unavailable'
+    };
+  }
+
+  if (shop.emergency_closed) {
+    return {
+      isOpen: false,
+      withinHours,
+      reason: 'emergency_closed',
+      opensLabel,
+      closesLabel,
+      bannerMessage: 'Shop is temporarily closed today for an unscheduled closure.',
+      buttonLabel: 'Shop Closed'
+    };
+  }
+
+  const isHolidayToday =
+    (Array.isArray(shop.weekly_holidays) && shop.weekly_holidays.includes(dayOfWeek)) ||
+    (Array.isArray(options?.holidayDates) && options.holidayDates.includes(localDate));
+
+  if (isHolidayToday) {
+    return {
+      isOpen: false,
+      withinHours,
+      reason: 'holiday',
+      opensLabel,
+      closesLabel,
+      bannerMessage: opensLabel
+        ? `Shop is closed today for a scheduled holiday. Standard opening time is ${opensLabel}.`
+        : 'Shop is closed today for a scheduled holiday.',
+      buttonLabel: 'Shop Closed'
+    };
+  }
+
+  if (!withinHours) {
+    const openMins = parseShopTimeToMinutes(shop.opening_time);
+    const opensToday = openMins !== null && minutesSinceMidnight < openMins;
+    const whenText = opensLabel
+      ? opensToday
+        ? `Opens at ${opensLabel}`
+        : `Opens next at ${opensLabel}`
+      : 'Check opening hours';
+    return {
+      isOpen: false,
+      withinHours: false,
+      reason: 'outside_hours',
+      opensLabel,
+      closesLabel,
+      bannerMessage: `Shop Closed – ${whenText}.`,
+      buttonLabel: 'Shop Closed'
+    };
+  }
+
+  if (shop.is_queue_paused) {
+    return {
+      isOpen: false,
+      withinHours: true,
+      reason: 'paused',
+      opensLabel,
+      closesLabel,
+      bannerMessage:
+        'This barbershop has temporarily paused accepting new queue entries. Please check back shortly.',
+      buttonLabel: 'Queue Temporarily Paused'
+    };
+  }
+
+  if (
+    typeof shop.queue_capacity === 'number' &&
+    shop.queue_capacity > 0 &&
+    typeof options?.queueLength === 'number' &&
+    options.queueLength >= shop.queue_capacity
+  ) {
+    return {
+      isOpen: false,
+      withinHours: true,
+      reason: 'queue_full',
+      opensLabel,
+      closesLabel,
+      bannerMessage: `Queue is currently at maximum capacity (${shop.queue_capacity}). Please try again shortly.`,
+      buttonLabel: 'Queue Full'
+    };
+  }
+
+  if (
+    typeof options?.totalBarberCount === 'number' &&
+    options.totalBarberCount > 0 &&
+    typeof options?.activeBarberCount === 'number' &&
+    options.activeBarberCount === 0
+  ) {
+    return {
+      isOpen: false,
+      withinHours: true,
+      reason: 'no_barbers',
+      opensLabel,
+      closesLabel,
+      bannerMessage: 'All barbers at this shop are currently unavailable or on break.',
+      buttonLabel: 'No Barbers Available'
+    };
+  }
+
+  return {
+    isOpen: true,
+    withinHours: true,
+    reason: 'open',
+    opensLabel,
+    closesLabel,
+    bannerMessage: null,
+    buttonLabel: 'Join Queue'
+  };
+}

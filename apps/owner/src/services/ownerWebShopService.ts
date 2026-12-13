@@ -19,6 +19,12 @@ export interface UpdateShopInput {
   phone: string | null;
   openingTime: string;
   closingTime: string;
+  city?: string | null;
+  district?: string | null;
+  queueCapacity?: number | null;
+  emergencyClosed?: boolean;
+  offerLabel?: string | null;
+  weeklyHolidays?: number[];
 }
 
 export async function submitNewShop(input: SubmitShopInput): Promise<Shop> {
@@ -89,10 +95,54 @@ export async function updateOwnerShop(input: UpdateShopInput): Promise<Shop> {
       phone: input.phone,
       opening_time: normalizedOpen,
       closing_time: normalizedClose,
+      ...(input.city !== undefined ? { city: input.city } : {}),
+      ...(input.district !== undefined ? { district: input.district } : {}),
+      ...(input.queueCapacity !== undefined ? { queue_capacity: input.queueCapacity } : {}),
+      ...(input.emergencyClosed !== undefined ? { emergency_closed: input.emergencyClosed } : {}),
+      ...(input.offerLabel !== undefined ? { offer_label: input.offerLabel } : {}),
+      ...(input.weeklyHolidays !== undefined ? { weekly_holidays: input.weeklyHolidays } : {}),
       updated_at: new Date().toISOString()
     })
     .eq('id', input.shopId)
     .eq('owner_id', input.ownerId)
+    .select('*')
+    .single();
+
+  if (error) throw error;
+  return data as Shop;
+}
+
+export async function setOwnerShopQueuePaused(
+  shopId: string,
+  ownerId: string,
+  isPaused: boolean
+): Promise<Shop> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await (
+    supabase.from('shops') as unknown as {
+      update: (payload: Record<string, unknown>) => {
+        eq: (
+          col: string,
+          val: string
+        ) => {
+          eq: (
+            col2: string,
+            val2: string
+          ) => {
+            select: (cols: string) => {
+              single: () => Promise<{ data: unknown; error: Error | null }>;
+            };
+          };
+        };
+      };
+    }
+  )
+    .update({
+      is_queue_paused: isPaused,
+      updated_at: new Date().toISOString()
+    })
+    .eq('id', shopId)
+    .eq('owner_id', ownerId)
     .select('*')
     .single();
 

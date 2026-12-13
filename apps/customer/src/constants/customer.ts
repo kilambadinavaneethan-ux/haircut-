@@ -1,6 +1,6 @@
 import type { FilterChipOption, FloatingTabItem } from '@quickcut/ui';
 
-export type CustomerTabKey = 'shops' | 'live_queue' | 'history' | 'profile';
+export type CustomerTabKey = 'home' | 'live_queue' | 'history' | 'profile';
 
 export type ShopFilterKey =
   | 'all'
@@ -10,6 +10,7 @@ export type ShopFilterKey =
   | 'price'
   | 'wait'
   | 'open'
+  | 'available_barber'
   | 'short_wait'
   | 'no_wait';
 
@@ -20,20 +21,37 @@ export const NEARBY_RADIUS_KM = 15;
 export const LIVE_QUEUE_POLL_INTERVAL_MS = 30_000;
 export const DISCOVERY_REFRESH_MS = 60_000;
 
+export interface ManualLocationPreset {
+  id: string;
+  label: string;
+  latitude: number;
+  longitude: number;
+}
+
+export const MANUAL_LOCATIONS: readonly ManualLocationPreset[] = [
+  { id: 'chennai', label: 'Chennai, TN', latitude: 13.0827, longitude: 80.2707 },
+  { id: 'coimbatore', label: 'Coimbatore, TN', latitude: 11.0168, longitude: 76.9558 },
+  { id: 'madurai', label: 'Madurai, TN', latitude: 9.9252, longitude: 78.1198 },
+  { id: 'trichy', label: 'Tiruchirappalli, TN', latitude: 10.7905, longitude: 78.7047 },
+  { id: 'salem', label: 'Salem, TN', latitude: 11.6643, longitude: 78.146 },
+  { id: 'vellore', label: 'Vellore, TN', latitude: 12.9165, longitude: 79.1325 },
+  { id: 'tirunelveli', label: 'Tirunelveli, TN', latitude: 8.7139, longitude: 77.7567 },
+  { id: 'bengaluru', label: 'Bengaluru, KA', latitude: 12.9716, longitude: 77.5946 }
+];
+
 export const CUSTOMER_TABS: readonly FloatingTabItem<CustomerTabKey>[] = [
   {
-    key: 'shops',
-    label: 'Explore',
-    icon: 'compass-outline',
-    activeIcon: 'compass'
+    key: 'home',
+    label: 'Home',
+    icon: 'home-outline',
+    activeIcon: 'home'
   },
   {
     key: 'live_queue',
-    label: 'Live Queue',
+    label: 'My Queue',
     icon: 'ticket-outline',
     activeIcon: 'ticket'
   },
-  { key: 'profile', label: 'Profile', icon: 'person-outline', activeIcon: 'person' },
   {
     key: 'history',
     label: 'History',
@@ -44,12 +62,13 @@ export const CUSTOMER_TABS: readonly FloatingTabItem<CustomerTabKey>[] = [
 
 export const SHOP_FILTER_OPTIONS: readonly FilterChipOption<ShopFilterKey>[] = [
   { key: 'all', label: 'All' },
+  { key: 'fastest', label: 'Travel + Wait' },
   { key: 'favourites', label: 'Favourites', icon: 'heart-outline' },
-  { key: 'fastest', label: 'Travel + wait' },
   { key: 'nearest', label: 'Nearby' },
-  { key: 'price', label: 'Lowest price' },
-  { key: 'wait', label: 'Shortest wait' },
-  { key: 'open', label: 'Open now', icon: 'time-outline' },
-  { key: 'short_wait', label: 'Short wait', icon: 'flash-outline' },
-  { key: 'no_wait', label: 'No wait', icon: 'checkmark-circle-outline' }
+  { key: 'open', label: 'Open Now', icon: 'time-outline' },
+  { key: 'available_barber', label: 'Barber Free', icon: 'cut-outline' },
+  { key: 'price', label: 'Lowest Price' },
+  { key: 'wait', label: 'Shortest Wait' },
+  { key: 'short_wait', label: 'Short Wait', icon: 'flash-outline' },
+  { key: 'no_wait', label: 'No Wait', icon: 'checkmark-circle-outline' }
 ];

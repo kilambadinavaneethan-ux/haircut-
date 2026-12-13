@@ -127,6 +127,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           assignedShop={station.assignedShop}
           inChairEntry={station.inChairEntry}
           waitingEntries={station.waitingEntries}
+          skippedEntries={station.skippedEntries}
           estimatedWaitLabel={station.estimatedWaitLabel}
           servedTodayCount={station.servedTodayCount}
           isQueuePaused={station.isQueuePaused}
@@ -141,6 +142,9 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
             station.setScannerVisible(true);
           }}
           onOpenWalkinModal={() => station.setWalkinModalVisible(true)}
+          onCallCustomer={entry => void station.handleCallEntry(entry)}
+          onSkipCustomer={entry => void station.handleSkipEntry(entry)}
+          onRecallCustomer={entry => void station.handleRecallEntry(entry)}
           onStartService={station.handleStartService}
           onCompleteService={station.handleCompleteService}
           onMarkCancelled={station.handleMarkCancelled}
@@ -154,6 +158,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           assignedShop={station.assignedShop}
           staffRole={station.staffRole}
           myBarberIsActive={station.myBarberIsActive}
+          hasActiveInChair={!!station.inChairEntry}
           shopStaffCreatedAt={station.shopStaffCreatedAt}
           isQueuePaused={station.isQueuePaused}
           staffReferralCode={station.staffReferralCode}

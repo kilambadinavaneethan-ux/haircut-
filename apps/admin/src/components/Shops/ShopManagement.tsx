@@ -15,6 +15,8 @@ interface ShopManagementProps {
 export function ShopManagement({ adminId, shops, profiles, onShopUpdated }: ShopManagementProps) {
   const [viewMode, setViewMode] = useState<'map' | 'table'>('map');
   const [filter, setFilter] = useState<'all' | 'pending' | 'approved' | 'suspended'>('all');
+  const [districtFilter, setDistrictFilter] = useState<string>('all');
+  const [cityFilter, setCityFilter] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedShopId, setSelectedShopId] = useState<string | null>(null);
   const [expandedShopIds, setExpandedShopIds] = useState<Record<string, boolean>>({});
@@ -38,8 +40,16 @@ export function ShopManagement({ adminId, shops, profiles, onShopUpdated }: Shop
     }));
   };
 
+  const districts = Array.from(
+    new Set(shops.map(s => (s.district || '').trim()).filter(Boolean))
+  ).sort();
+  const cities = Array.from(new Set(shops.map(s => (s.city || '').trim()).filter(Boolean))).sort();
+
   const filteredShops = shops.filter(s => {
     const matchesFilter = filter === 'all' || s.status === filter;
+    const matchesDistrict =
+      districtFilter === 'all' || (s.district || '').trim() === districtFilter;
+    const matchesCity = cityFilter === 'all' || (s.city || '').trim() === cityFilter;
     const owner = getOwner(s.owner_id);
     const ownerName = owner?.full_name || '';
     const query = searchTerm.toLowerCase();
@@ -47,10 +57,12 @@ export function ShopManagement({ adminId, shops, profiles, onShopUpdated }: Shop
     const matchesSearch =
       s.name.toLowerCase().includes(query) ||
       s.address.toLowerCase().includes(query) ||
+      (s.city && s.city.toLowerCase().includes(query)) ||
+      (s.district && s.district.toLowerCase().includes(query)) ||
       ownerName.toLowerCase().includes(query) ||
       (s.phone && s.phone.toLowerCase().includes(query));
 
-    return matchesFilter && matchesSearch;
+    return matchesFilter && matchesDistrict && matchesCity && matchesSearch;
   });
 
   useEffect(() => {
@@ -136,11 +148,37 @@ export function ShopManagement({ adminId, shops, profiles, onShopUpdated }: Shop
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           <input
             type="text"
-            placeholder="Search shops, address, or owner..."
+            placeholder="Search shops, city, district, or owner..."
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
-            style={{ width: 280 }}
+            style={{ width: 240 }}
           />
+
+          <select
+            aria-label="Filter by district"
+            value={districtFilter}
+            onChange={e => setDistrictFilter(e.target.value)}
+          >
+            <option value="all">All Districts</option>
+            {districts.map(d => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by city"
+            value={cityFilter}
+            onChange={e => setCityFilter(e.target.value)}
+          >
+            <option value="all">All Cities</option>
+            {cities.map(c => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
 
           <div
             style={{

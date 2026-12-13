@@ -201,6 +201,12 @@ export function useOwnerApp() {
       phone: string | null;
       opening_time: string;
       closing_time: string;
+      city?: string | null;
+      district?: string | null;
+      queue_capacity?: number | null;
+      emergency_closed?: boolean;
+      offer_label?: string | null;
+      weekly_holidays?: number[];
     }) => {
       if (!editingShop || !ownerUser) {
         return { ok: false, error: 'No shop selected.' };

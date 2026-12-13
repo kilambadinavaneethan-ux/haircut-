@@ -38,6 +38,11 @@ jobs:
       - name: Run unit test suite
         run: npm run test
 
+      - name: Run embedded PostgreSQL migration and finance suite
+        run: |
+          npm install --prefix .system_generated --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14
+          npm run test:embedded
+
       - run: npm run build:owner && npm run build:admin
       - name: Export Android bundles sequentially
         run: |

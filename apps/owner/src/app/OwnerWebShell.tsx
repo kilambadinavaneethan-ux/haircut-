@@ -279,6 +279,7 @@ export function OwnerWebShell() {
             <OverviewTab
               activeShop={activeShop}
               liveQueueCount={liveQueue.length}
+              staff={staff}
               statistics={statistics}
               period={period}
               setPeriod={setPeriod}
@@ -289,6 +290,9 @@ export function OwnerWebShell() {
           {activeTab === 'queue' && (
             <QueueMonitorTab
               entries={filteredLiveQueue}
+              allLiveEntries={liveQueue}
+              services={services}
+              activeBarberIds={barbers.filter(b => b.is_active).map(b => b.id)}
               queueFilter={queueFilter}
               isQueuePaused={isQueuePaused}
               onSelectFilter={setQueueFilter}

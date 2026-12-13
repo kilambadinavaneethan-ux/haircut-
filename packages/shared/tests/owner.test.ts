@@ -54,4 +54,8 @@ test('Owner charts use the selected range and separate walk-in cancellations', (
   assert.equal(r.avgWaitTime, null);
   assert.equal(r.hoursMap[23], 3);
   assert.equal(calculateReport([visit], '30d', 'Asia/Kolkata', now).bars.length, 30);
+  const annual = calculateReport([visit], 'annual', 'Asia/Kolkata', now);
+  assert.equal(annual.bars.length, 12);
+  assert.equal(annual.bars[11].key, '2026-12');
+  assert.equal(annual.bars[11].revenue, 150);
 });

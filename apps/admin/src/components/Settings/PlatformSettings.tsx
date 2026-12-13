@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { usePlatformOps } from '../../../governance';
 import { logAdminAction } from '../../utils/adminAudit';
 
 interface PlatformSettingsProps {
@@ -6,428 +7,248 @@ interface PlatformSettingsProps {
 }
 
 export function PlatformSettings({ adminId }: PlatformSettingsProps) {
-  // General Section
-  const [brandName, setBrandName] = useState(() => {
-    return localStorage.getItem('qc_setting_brand_name') || 'QuickCut';
-  });
-  const [supportEmail, setSupportEmail] = useState(() => {
-    return localStorage.getItem('qc_setting_support_email') || 'support@quickcut.com';
-  });
-  const [platformDomain, setPlatformDomain] = useState(() => {
-    return localStorage.getItem('qc_setting_domain') || 'https://quickcut.platform';
-  });
+  const ops = usePlatformOps();
 
-  // Queue Section
-  const [maxQueueSize, setMaxQueueSize] = useState<number>(() => {
-    const val = localStorage.getItem('qc_setting_max_queue');
-    return val ? parseInt(val, 10) : 30;
-  });
-  const [autoCloseHours, setAutoCloseHours] = useState(() => {
-    return localStorage.getItem('qc_setting_autoclose') || '21:30';
-  });
-  const [anomalyThresholdSeconds, setAnomalyThresholdSeconds] = useState<number>(() => {
-    const val = localStorage.getItem('qc_setting_anomaly_thresh');
-    return val ? parseInt(val, 10) : 60;
-  });
+  // Server-backed operational controls
+  const [feesEnabled, setFeesEnabled] = useState(false);
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [minAppVersion, setMinAppVersion] = useState('1.0.0');
+  const [settlementDueDays, setSettlementDueDays] = useState(7);
+  const [recoveryDays, setRecoveryDays] = useState(30);
 
-  // System Section
-  const [maintenanceMode, setMaintenanceMode] = useState<boolean>(() => {
-    return localStorage.getItem('qc_setting_maintenance') === 'true';
-  });
-
-  const [saving, setSaving] = useState(false);
+  // Browser-local UI preferences
+  const [brandName, setBrandName] = useState(
+    () => localStorage.getItem('qc_setting_brand_name') || 'QuickCut'
+  );
+  const [supportEmail, setSupportEmail] = useState(
+    () => localStorage.getItem('qc_setting_support_email') || 'support@quickcut.com'
+  );
   const [savedSuccess, setSavedSuccess] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    setSavedSuccess(false);
-    setErrorMessage(null);
-
-    try {
-      const payload = {
-        general: {
-          brand_name: brandName.trim(),
-          support_email: supportEmail.trim(),
-          platform_domain: platformDomain.trim()
-        },
-        queue: {
-          max_queue_size: maxQueueSize,
-          auto_close_hours: autoCloseHours,
-          anomaly_threshold_seconds: anomalyThresholdSeconds
-        },
-        system: {
-          maintenance_mode: maintenanceMode
-        },
-        updated_at: new Date().toISOString()
-      };
-
-      // Store in localStorage
-      localStorage.setItem('qc_setting_brand_name', brandName.trim());
-      localStorage.setItem('qc_setting_support_email', supportEmail.trim());
-      localStorage.setItem('qc_setting_domain', platformDomain.trim());
-      localStorage.setItem('qc_setting_max_queue', maxQueueSize.toString());
-      localStorage.setItem('qc_setting_autoclose', autoCloseHours);
-      localStorage.setItem('qc_setting_anomaly_thresh', anomalyThresholdSeconds.toString());
-      localStorage.setItem('qc_setting_maintenance', maintenanceMode ? 'true' : 'false');
-      localStorage.setItem('quickcut_platform_settings', JSON.stringify(payload));
-
-      // Audit log entry
-      await logAdminAction(
-        adminId,
-        'PLATFORM_SETTINGS_UPDATED',
-        'platform_settings',
-        'global',
-        payload
-      );
-
-      setSavedSuccess(true);
-      setTimeout(() => setSavedSuccess(false), 5000);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to persist platform configuration.';
-      setErrorMessage(msg);
-    } finally {
-      setSaving(false);
+  useEffect(() => {
+    if (ops.policy) {
+      setFeesEnabled(ops.policy.fees_enabled ?? false);
+      setMaintenanceMode(ops.policy.maintenance_mode ?? false);
+      setMinAppVersion(ops.policy.min_app_version || '1.0.0');
+      setSettlementDueDays(ops.policy.settlement_due_days ?? 7);
     }
+    setRecoveryDays(ops.recoveryDays);
+  }, [ops.policy, ops.recoveryDays]);
+
+  const handleSaveServer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const onlinePaise = ops.policy?.configured_online_paise ?? ops.policy?.online_paise ?? 0;
+    const walkinPaise = ops.policy?.configured_walkin_paise ?? ops.policy?.walkin_paise ?? 0;
+    const frequency = ops.policy?.frequency || 'weekly';
+
+    await ops.saveServerPolicy({
+      onlinePaise,
+      walkinPaise,
+      frequency,
+      feesEnabled,
+      maintenanceMode,
+      minAppVersion,
+      settlementDueDays,
+      recoveryDays
+    });
+  };
+
+  const handleSaveLocal = async () => {
+    localStorage.setItem('qc_setting_brand_name', brandName.trim());
+    localStorage.setItem('qc_setting_support_email', supportEmail.trim());
+    await logAdminAction(adminId, 'ADMIN_CONSOLE_PREFS_UPDATED', 'platform_settings', 'local', {
+      brand_name: brandName.trim(),
+      support_email: supportEmail.trim()
+    });
+    setSavedSuccess(true);
+    setTimeout(() => setSavedSuccess(false), 4000);
   };
 
   return (
-    <div>
-      {/* Header */}
-      <div style={{ marginBottom: 20 }}>
-        <h2 style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)' }}>
-          Local preferences
-        </h2>
-        <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
-          These preferences are stored in this browser only. They do not change server policy.
-        </p>
-      </div>
-
-      {/* Success Banner */}
-      {savedSuccess && (
-        <div className="inline-alert inline-alert-success" style={{ marginBottom: 20 }}>
-          <span style={{ fontWeight: 800 }}>✓</span>
-          <div style={{ flex: 1 }}>Local preferences saved and logged.</div>
-          <button
-            onClick={() => setSavedSuccess(false)}
-            style={{ background: 'transparent', color: 'inherit', fontSize: 13, fontWeight: 700 }}
-          >
-            ✕
-          </button>
-        </div>
-      )}
-
-      {/* Error Banner */}
-      {errorMessage && (
-        <div className="inline-alert inline-alert-danger" style={{ marginBottom: 20 }}>
-          <span style={{ fontWeight: 800 }}>•</span>
-          <div style={{ flex: 1 }}>{errorMessage}</div>
-          <button
-            onClick={() => setErrorMessage(null)}
-            style={{ background: 'transparent', color: 'inherit', fontSize: 13, fontWeight: 700 }}
-          >
-            ✕
-          </button>
-        </div>
-      )}
-
+    <div style={{ display: 'grid', gap: 20 }}>
       <form
-        onSubmit={handleSave}
-        style={{ maxWidth: 840, display: 'flex', flexDirection: 'column', gap: 20 }}
+        onSubmit={e => void handleSaveServer(e)}
+        className="admin-card"
+        style={{ display: 'grid', gap: 16 }}
       >
-        {/* Section 1: General Platform Branding */}
-        <div className="admin-card">
-          <div
-            style={{
-              borderBottom: '1px solid var(--border-color)',
-              paddingBottom: 14,
-              marginBottom: 18
-            }}
-          >
-            <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>
-              1. General Brand & Communication
-            </h3>
-            <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
-              Master branding identifiers displayed to partner shops, customer booking apps, and
-              email alerts.
-            </p>
-          </div>
-
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-              gap: 16
-            }}
-          >
-            <div>
-              <label
-                style={{
-                  display: 'block',
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
-                  color: 'var(--text-secondary)',
-                  marginBottom: 6
-                }}
-              >
-                Platform Brand Name
-              </label>
-              <input
-                type="text"
-                required
-                value={brandName}
-                onChange={e => setBrandName(e.target.value)}
-                style={{ width: '100%' }}
-              />
-            </div>
-
-            <div>
-              <label
-                style={{
-                  display: 'block',
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
-                  color: 'var(--text-secondary)',
-                  marginBottom: 6
-                }}
-              >
-                Official Support Email
-              </label>
-              <input
-                type="email"
-                required
-                value={supportEmail}
-                onChange={e => setSupportEmail(e.target.value)}
-                style={{ width: '100%' }}
-              />
-            </div>
-
-            <div style={{ gridColumn: '1 / -1' }}>
-              <label
-                style={{
-                  display: 'block',
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
-                  color: 'var(--text-secondary)',
-                  marginBottom: 6
-                }}
-              >
-                Production Platform URL
-              </label>
-              <input
-                type="url"
-                required
-                value={platformDomain}
-                onChange={e => setPlatformDomain(e.target.value)}
-                style={{ width: '100%' }}
-              />
-            </div>
-          </div>
+        <div>
+          <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)' }}>
+            Server Platform Policy & Account Recovery
+          </h2>
+          <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
+            Persisted in PostgreSQL `platform_settings` and `account_policy` with audit logging.
+          </p>
         </div>
 
-        {/* Section 2: Queue Rules & Anomaly Limits */}
-        <div className="admin-card">
-          <div
-            style={{
-              borderBottom: '1px solid var(--border-color)',
-              paddingBottom: 14,
-              marginBottom: 18
-            }}
-          >
-            <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>
-              2. Queue Thresholds & Operating Hours
-            </h3>
-            <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
-              Operational safety constraints governing salon capacity and fraud detection
-              heuristics.
-            </p>
-          </div>
+        {ops.notice && (
+          <p role="status" style={{ fontWeight: 600, color: 'var(--accent-gold-text)' }}>
+            {ops.notice}
+          </p>
+        )}
 
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-              gap: 16
-            }}
-          >
-            <div>
-              <label
-                style={{
-                  display: 'block',
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
-                  color: 'var(--text-secondary)',
-                  marginBottom: 6
-                }}
-              >
-                Max Queue Size per Shop
-              </label>
-              <input
-                type="number"
-                min="5"
-                max="100"
-                required
-                value={maxQueueSize}
-                onChange={e => setMaxQueueSize(parseInt(e.target.value, 10) || 30)}
-                style={{ width: '100%' }}
-              />
-              <p style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }}>
-                Maximum concurrent clients in waiting list.
-              </p>
-            </div>
-
-            <div>
-              <label
-                style={{
-                  display: 'block',
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
-                  color: 'var(--text-secondary)',
-                  marginBottom: 6
-                }}
-              >
-                Daily Auto-Close Hours
-              </label>
-              <input
-                type="time"
-                required
-                value={autoCloseHours}
-                onChange={e => setAutoCloseHours(e.target.value)}
-                style={{ width: '100%' }}
-              />
-              <p style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }}>
-                Time at which all empty queues automatically freeze.
-              </p>
-            </div>
-
-            <div>
-              <label
-                style={{
-                  display: 'block',
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
-                  color: 'var(--text-secondary)',
-                  marginBottom: 6
-                }}
-              >
-                Anomaly Trigger Limit (Seconds)
-              </label>
-              <input
-                type="number"
-                min="10"
-                max="600"
-                required
-                value={anomalyThresholdSeconds}
-                onChange={e => setAnomalyThresholdSeconds(parseInt(e.target.value, 10) || 60)}
-                style={{ width: '100%' }}
-              />
-              <p style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }}>
-                Services completed under this duration flag watchdog alerts.
-              </p>
-            </div>
-          </div>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+            gap: 14
+          }}
+        >
+          <label>
+            Minimum App Version
+            <input
+              type="text"
+              required
+              value={minAppVersion}
+              onChange={e => setMinAppVersion(e.target.value)}
+              style={{ width: '100%', marginTop: 4 }}
+            />
+          </label>
+          <label>
+            Settlement Due Window (Days)
+            <input
+              type="number"
+              min={1}
+              max={60}
+              required
+              value={settlementDueDays}
+              onChange={e => setSettlementDueDays(Number(e.target.value) || 7)}
+              style={{ width: '100%', marginTop: 4 }}
+            />
+          </label>
+          <label>
+            Account Deletion Recovery Window (Days)
+            <input
+              type="number"
+              min={1}
+              max={365}
+              required
+              value={recoveryDays}
+              onChange={e => setRecoveryDays(Number(e.target.value) || 30)}
+              style={{ width: '100%', marginTop: 4 }}
+            />
+          </label>
         </div>
 
-        {/* Section 3: System Status & Maintenance Mode */}
-        <div className="admin-card">
-          <div
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <input
+              type="checkbox"
+              checked={feesEnabled}
+              onChange={e => setFeesEnabled(e.target.checked)}
+            />
+            <span>Convenience fees enabled globally</span>
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <input
+              type="checkbox"
+              checked={maintenanceMode}
+              onChange={e => setMaintenanceMode(e.target.checked)}
+            />
+            <span>Maintenance Mode (restrict public queue joins)</span>
+          </label>
+        </div>
+
+        <div>
+          <button
+            type="submit"
+            disabled={ops.busy}
             style={{
-              borderBottom: '1px solid var(--border-color)',
-              paddingBottom: 14,
-              marginBottom: 18
+              background: 'var(--accent-gold)',
+              color: 'var(--text-inverse)',
+              padding: '10px 20px',
+              borderRadius: 8,
+              fontWeight: 700
             }}
           >
-            <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>
-              3. System Maintenance Mode
-            </h3>
-            <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
-              Display global maintenance advisories and temporarily block new queue entries during
-              upgrades.
-            </p>
-          </div>
+            {ops.busy ? 'Saving...' : 'Save Server Settings'}
+          </button>
+        </div>
+      </form>
 
+      <div className="admin-card" style={{ display: 'grid', gap: 12 }}>
+        <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>
+          Feature Flags
+        </h3>
+        {ops.flags.map(flag => (
           <div
+            key={flag.key}
             style={{
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              padding: '12px 16px',
-              background: 'var(--bg-subtle)',
+              padding: '10px 12px',
               borderRadius: 8,
-              border: '1px solid var(--border-color)'
+              background: 'var(--bg-subtle)'
             }}
           >
             <div>
-              <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: 14 }}>
-                Global Maintenance Status
-              </div>
-              <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 2 }}>
-                Current State:{' '}
-                {maintenanceMode ? (
-                  <span style={{ color: 'var(--accent-rose)', fontWeight: 700 }}>
-                    ACTIVE (Public access restricted)
-                  </span>
-                ) : (
-                  <span style={{ color: 'var(--accent-green)', fontWeight: 700 }}>
-                    NORMAL (All services online)
-                  </span>
-                )}
-              </p>
+              <strong style={{ fontSize: 13 }}>{flag.key}</strong>
+              {flag.description && (
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                  {flag.description}
+                </div>
+              )}
             </div>
-
             <button
               type="button"
-              onClick={() => setMaintenanceMode(!maintenanceMode)}
+              disabled={ops.busy}
+              onClick={() => void ops.toggleFlag(flag.key, !flag.enabled)}
               style={{
-                background: maintenanceMode ? 'var(--accent-rose)' : 'var(--bg-card)',
-                border: maintenanceMode
-                  ? '1px solid var(--accent-rose)'
-                  : '1px solid var(--border-color)',
-                color: maintenanceMode ? 'var(--text-inverse)' : 'var(--text-primary)',
-                padding: '8px 18px',
-                borderRadius: 20,
-                fontSize: 12,
+                padding: '6px 14px',
+                borderRadius: 16,
                 fontWeight: 700,
-                boxShadow: 'var(--shadow-sm)'
+                background: flag.enabled ? 'var(--accent-green)' : 'var(--bg-card)',
+                color: flag.enabled ? 'var(--text-inverse)' : 'var(--text-primary)',
+                border: '1px solid var(--border-color)'
               }}
             >
-              {maintenanceMode ? 'DISABLE MAINTENANCE' : 'ENABLE MAINTENANCE'}
+              {flag.enabled ? 'ENABLED' : 'DISABLED'}
             </button>
           </div>
-        </div>
+        ))}
+      </div>
 
-        {/* Save Controls */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
-          <button
-            type="submit"
-            disabled={saving}
-            style={{
-              background: 'var(--accent-gold)',
-              color: 'var(--text-inverse)',
-              padding: '12px 28px',
-              borderRadius: 8,
-              fontWeight: 700,
-              fontSize: 14,
-              boxShadow: 'var(--shadow-gold-glow)'
-            }}
-          >
-            {saving ? 'Saving Changes...' : 'Save & Publish Platform Settings'}
+      <div className="admin-card" style={{ display: 'grid', gap: 12 }}>
+        <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>
+          Browser Console Preferences
+        </h3>
+        {savedSuccess && (
+          <p role="status" style={{ color: 'var(--accent-green)', fontWeight: 700 }}>
+            Console preferences saved.
+          </p>
+        )}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+            gap: 12
+          }}
+        >
+          <label>
+            Brand Name
+            <input
+              type="text"
+              value={brandName}
+              onChange={e => setBrandName(e.target.value)}
+              style={{ width: '100%', marginTop: 4 }}
+            />
+          </label>
+          <label>
+            Support Email
+            <input
+              type="email"
+              value={supportEmail}
+              onChange={e => setSupportEmail(e.target.value)}
+              style={{ width: '100%', marginTop: 4 }}
+            />
+          </label>
+        </div>
+        <div>
+          <button type="button" onClick={() => void handleSaveLocal()}>
+            Save Console Preferences
           </button>
         </div>
-      </form>
+      </div>
     </div>
   );
 }

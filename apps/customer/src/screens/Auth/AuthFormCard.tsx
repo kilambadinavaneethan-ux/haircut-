@@ -26,7 +26,6 @@ interface AuthFormCardProps {
   loading: boolean;
   onSubmit: () => void;
   onForgotPassword: () => void;
-  onSocialLogin: (provider: 'Apple' | 'Google') => void;
   onFillDevCredentials: () => void;
 }
 
@@ -53,7 +52,6 @@ export function AuthFormCard({
   loading,
   onSubmit,
   onForgotPassword,
-  onSocialLogin,
   onFillDevCredentials
 }: AuthFormCardProps) {
   const theme = useTheme();
@@ -159,37 +157,18 @@ export function AuthFormCard({
           onPress={onSubmit}
         />
 
-        <View style={styles.dividerRow}>
-          <View style={[styles.dividerLine, { backgroundColor: theme.colors.border }]} />
-          <AppText variant="caption" color="muted">
-            or continue with
-          </AppText>
-          <View style={[styles.dividerLine, { backgroundColor: theme.colors.border }]} />
-        </View>
-
-        <View style={styles.socialRow}>
-          <Button
-            label="Apple"
-            variant="outline"
-            icon="logo-apple"
-            onPress={() => onSocialLogin('Apple')}
-            style={styles.socialBtn}
-          />
-          <Button
-            label="Google"
-            variant="outline"
-            icon="logo-google"
-            onPress={() => onSocialLogin('Google')}
-            style={styles.socialBtn}
-          />
-        </View>
+        <AppText variant="caption" color="muted" align="center">
+          Email sign-in secured with Supabase Authentication
+        </AppText>
 
         {__DEV__ ? (
           <Button
-            label="Fill Dev Test Credentials"
-            variant="ghost"
+            label="Quick Test Login (customer.rahul)"
+            variant="outline"
             size="sm"
+            icon="flash-outline"
             onPress={onFillDevCredentials}
+            disabled={loading}
             style={styles.devBtn}
           />
         ) : null}
@@ -219,23 +198,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 12,
     top: 38
-  },
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginVertical: 4
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1
-  },
-  socialRow: {
-    flexDirection: 'row',
-    gap: 10
-  },
-  socialBtn: {
-    flex: 1
   },
   devBtn: {
     alignSelf: 'center',

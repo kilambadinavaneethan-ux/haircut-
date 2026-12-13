@@ -1,4 +1,10 @@
-import { Profile, UserRole, getSupabaseClient } from '@quickcut/shared';
+import {
+  type AdminProvisionScope,
+  Profile,
+  UserRole,
+  getSupabaseClient,
+  provisionAdminAccountWithAuthorizer
+} from '@quickcut/shared';
 import { AdminUser } from '../constants/admin';
 
 interface RpcIsAdminClient {
@@ -81,6 +87,44 @@ export async function signInVerifiedAdmin(email: string, password: string): Prom
     email: data.user.email || '',
     name: check.name,
     role: check.role
+  };
+}
+
+export async function signUpVerifiedAdmin(params: {
+  fullName: string;
+  email: string;
+  password: string;
+  phone?: string | null;
+  scope?: AdminProvisionScope;
+  authorizerEmail: string;
+  authorizerPassword: string;
+}): Promise<{ adminUser: AdminUser | null; pendingEmailConfirmation: boolean }> {
+  const result = await provisionAdminAccountWithAuthorizer({
+    newFullName: params.fullName,
+    newEmail: params.email,
+    newPassword: params.password,
+    newPhone: params.phone,
+    newScope: params.scope ?? 'super_admin',
+    authorizerEmail: params.authorizerEmail,
+    authorizerPassword: params.authorizerPassword,
+    targetClient: getSupabaseClient()
+  });
+
+  if (!result.user) {
+    return {
+      adminUser: null,
+      pendingEmailConfirmation: result.pendingEmailConfirmation
+    };
+  }
+
+  return {
+    adminUser: {
+      id: result.user.id,
+      email: result.user.email || params.email.trim(),
+      name: result.profile?.full_name || params.fullName.trim(),
+      role: 'admin'
+    },
+    pendingEmailConfirmation: false
   };
 }
 

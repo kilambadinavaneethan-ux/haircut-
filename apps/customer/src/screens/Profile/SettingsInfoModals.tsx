@@ -44,7 +44,7 @@ const GUIDE_TOPICS: Record<GuideTopicKey, GuideTopicContent> = {
       },
       {
         icon: 'sync-outline',
-        heading: 'Live 5-second sync',
+        heading: 'Realtime sync (30-second fallback)',
         body: 'As barbers start or complete cuts, your queue position and wait time update automatically.'
       },
       {
@@ -158,19 +158,26 @@ export function FeedbackModal({ visible, userEmail, onClose }: FeedbackModalProp
     const mailUrl = `mailto:support@quickcut.com?subject=${subject}&body=${body}`;
 
     Linking.canOpenURL(mailUrl)
-      .then(supported => {
+      .then(async supported => {
         if (supported) {
-          return Linking.openURL(mailUrl);
+          await Linking.openURL(mailUrl);
+          setMessage('');
+          onClose();
+          Alert.alert(
+            'Thank You',
+            'Your note is ready for our team at support@quickcut.com. We read every message.'
+          );
+        } else {
+          Alert.alert(
+            'Email App Unavailable',
+            'Please write to support@quickcut.com with your feedback.'
+          );
         }
-        return undefined;
       })
-      .catch(() => undefined)
-      .finally(() => {
-        setMessage('');
-        onClose();
+      .catch(() => {
         Alert.alert(
-          'Thank You',
-          'Your note is ready for our team at support@quickcut.com. We read every message.'
+          'Email App Unavailable',
+          'Please write to support@quickcut.com with your feedback.'
         );
       });
   };

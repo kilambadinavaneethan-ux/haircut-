@@ -21,6 +21,8 @@ interface ShopDetailModalProps {
   activeShopName?: string;
   onClose: () => void;
   onJoinedQueueSuccess: (queueEntryId: string) => void;
+  onNavigateToLiveQueue?: () => void;
+  onNavigateToHistory?: () => void;
 }
 
 export function ShopDetailModal({
@@ -35,12 +37,15 @@ export function ShopDetailModal({
   activeTicketNumber,
   activeShopName,
   onClose,
-  onJoinedQueueSuccess
+  onJoinedQueueSuccess,
+  onNavigateToLiveQueue,
+  onNavigateToHistory
 }: ShopDetailModalProps) {
   const [activeTab, setActiveTab] = useState<ShopDetailTabKey>('services');
 
   const {
     fee,
+    feesEnabled,
     barberId,
     setBarberId,
     services,
@@ -49,13 +54,18 @@ export function ShopDetailModal({
     selectedServiceId,
     setSelectedServiceId,
     isJoining,
-    errorMsg,
+    catalogError,
+    checkoutError,
+    clearCheckoutError,
+    openEvaluation,
+    notifyRequested,
+    handleNotifyWhenOpen,
     reloadCatalog,
     handleJoinQueue
   } = useShopDetail({
     visible,
     shop,
-
+    queueLength,
     hasActiveTicket,
     activeTicketNumber,
     activeShopName,
@@ -82,18 +92,40 @@ export function ShopDetailModal({
       footer={
         <JoinQueueFooter
           fee={fee}
+          feesEnabled={feesEnabled}
+          openEvaluation={openEvaluation}
           hasActiveTicket={hasActiveTicket}
           activeTicketNumber={activeTicketNumber}
           activeShopName={activeShopName}
-          isQueuePaused={shop.is_queue_paused}
           selectedService={selectedService}
           selectedServiceId={selectedServiceId}
           isJoining={isJoining}
+          checkoutError={checkoutError}
+          notifyRequested={notifyRequested}
+          onNotifyWhenOpen={handleNotifyWhenOpen}
+          onRefreshCatalog={reloadCatalog}
+          onClearCheckoutError={clearCheckoutError}
           onJoinQueue={handleJoinQueue}
+          onNavigateToLiveQueue={
+            onNavigateToLiveQueue
+              ? () => {
+                  onClose();
+                  onNavigateToLiveQueue();
+                }
+              : undefined
+          }
+          onNavigateToHistory={
+            onNavigateToHistory
+              ? () => {
+                  onClose();
+                  onNavigateToHistory();
+                }
+              : undefined
+          }
         />
       }
     >
-      {shop.stale ? (
+      {shop.stale && openEvaluation.isOpen ? (
         <AppText variant="caption">
           Queue offline
           {shop.syncedAt ? ' · Last synced ' + new Date(shop.syncedAt).toLocaleTimeString() : ''}
@@ -108,11 +140,12 @@ export function ShopDetailModal({
       />
       <ShopDetailHeader
         shop={shop}
+        openEvaluation={openEvaluation}
         queueLength={queueLength}
         estimatedWaitMinutes={estimatedWaitMinutes}
         activeTab={activeTab}
         onChangeTab={setActiveTab}
-        errorMsg={errorMsg}
+        errorMsg={catalogError}
         onRetry={reloadCatalog}
       />
 
@@ -145,8 +178,8 @@ export function ShopDetailModal({
 
       {activeTab === 'queue' ? (
         <ShopBarbersQueueSection
-          queueLength={queueLength}
-          estimatedWaitMinutes={estimatedWaitMinutes}
+          queueLength={openEvaluation.withinHours ? queueLength : null}
+          estimatedWaitMinutes={openEvaluation.withinHours ? estimatedWaitMinutes : -1}
           barbers={barbers}
         />
       ) : null}

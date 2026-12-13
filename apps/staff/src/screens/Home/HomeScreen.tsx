@@ -23,6 +23,7 @@ export interface HomeScreenProps {
   assignedShop: Shop;
   inChairEntry: QueueEntryWithDetails | null;
   waitingEntries: QueueEntryWithDetails[];
+  skippedEntries?: QueueEntryWithDetails[];
   estimatedWaitLabel: string;
   servedTodayCount: number;
   isQueuePaused: boolean;
@@ -34,6 +35,9 @@ export interface HomeScreenProps {
   onTogglePauseQueue: () => void;
   onOpenQRScanner: (entry: QueueEntryWithDetails | null) => void;
   onOpenWalkinModal: () => void;
+  onCallCustomer?: (entry: QueueEntryWithDetails) => void;
+  onSkipCustomer?: (entry: QueueEntryWithDetails) => void;
+  onRecallCustomer?: (entry: QueueEntryWithDetails) => void;
   onStartService: (entry: QueueEntryWithDetails) => void;
   onCompleteService: (entry: QueueEntryWithDetails) => void;
   onMarkCancelled: (entry: QueueEntryWithDetails) => void;
@@ -48,6 +52,7 @@ export function HomeScreen({
   assignedShop,
   inChairEntry,
   waitingEntries,
+  skippedEntries = [],
   estimatedWaitLabel,
   servedTodayCount,
   isQueuePaused,
@@ -59,6 +64,9 @@ export function HomeScreen({
   onTogglePauseQueue,
   onOpenQRScanner,
   onOpenWalkinModal,
+  onCallCustomer,
+  onSkipCustomer,
+  onRecallCustomer,
   onStartService,
   onCompleteService,
   onMarkCancelled,
@@ -110,9 +118,14 @@ export function HomeScreen({
 
       {chair ? (
         <View style={[styles.quickActionsRow, styles.sectionGap]}>
+          <StatusPill
+            label={inChairEntry ? 'Serving' : available ? 'Available' : 'On Break'}
+            tone={inChairEntry ? 'accent' : available ? 'success' : 'warning'}
+          />
           <Button
             label={available ? 'Take break' : 'Resume work'}
             variant="ghost"
+            size="sm"
             disabled={!!inChairEntry}
             onPress={() => void changeShift(available ? 'break' : 'resume')}
           />
@@ -120,6 +133,7 @@ export function HomeScreen({
             <Button
               label="End shift"
               variant="ghost"
+              size="sm"
               disabled={!!inChairEntry}
               onPress={() =>
                 Alert.alert('End shift?', 'New bookings will pause for your chair.', [
@@ -147,6 +161,20 @@ export function HomeScreen({
           style={styles.quickActionBtn}
         />
       </View>
+      {(() => {
+        const nextCallable = waitingEntries.find(e => e.status === 'waiting') ?? null;
+        return !inChairEntry && nextCallable && onCallCustomer ? (
+          <View style={styles.sectionGap}>
+            <Button
+              label={`Call Next (#${nextCallable.queue_number})`}
+              variant="primary"
+              icon="notifications-outline"
+              fullWidth
+              onPress={() => onCallCustomer(nextCallable)}
+            />
+          </View>
+        ) : null;
+      })()}
 
       {queueError ? (
         <View style={styles.sectionGap}>
@@ -213,6 +241,8 @@ export function HomeScreen({
               isNextUp={index === 0}
               isInChair={false}
               queuePosition={index + 1}
+              onCallCustomer={onCallCustomer}
+              onSkipCustomer={onSkipCustomer}
               onStartService={onStartService}
               onCompleteService={onCompleteService}
               onMarkCancelled={onMarkCancelled}
@@ -222,6 +252,30 @@ export function HomeScreen({
           ))
         )}
       </View>
+
+      {skippedEntries.length > 0 ? (
+        <View style={styles.sectionGap}>
+          <View style={styles.sectionHeader}>
+            <AppText variant="subheading" weight="800">
+              Skipped ({skippedEntries.length})
+            </AppText>
+          </View>
+          {skippedEntries.map(entry => (
+            <QueueItemCard
+              key={entry.id}
+              entry={entry}
+              isNextUp={false}
+              isInChair={false}
+              onRecallCustomer={onRecallCustomer}
+              onStartService={onStartService}
+              onCompleteService={onCompleteService}
+              onMarkCancelled={onMarkCancelled}
+              onMarkNoShow={onMarkNoShow}
+              onOpenQRCheckIn={item => onOpenQRScanner(item)}
+            />
+          ))}
+        </View>
+      ) : null}
     </Screen>
   );
 }

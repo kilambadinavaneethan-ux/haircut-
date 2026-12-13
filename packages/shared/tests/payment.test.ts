@@ -12,9 +12,9 @@ test('Webhook authenticates the exact payload and rejects malformed signatures',
   assert.equal(await validSignature(raw, '', key), false);
 });
 
-import { translate } from '../src/utils/language';
-test('Tamil navigation and English fallback', () => {
-  assert.equal(translate('Home', 'ta'), 'முகப்பு');
+import { formatCurrencyINR, translate } from '../src/utils/language';
+test('English passthrough and currency formatting', () => {
   assert.equal(translate('Home', 'en'), 'Home');
-  assert.equal(translate('unknown', 'ta'), 'unknown');
+  assert.equal(translate('unknown', 'en'), 'unknown');
+  assert.equal(formatCurrencyINR(15500), '₹155');
 });

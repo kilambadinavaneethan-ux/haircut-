@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
+
 Deno.serve(async req => {
   const key = Deno.env.get('QUICKCUT_JOB_SECRET');
   if (req.method !== 'POST' || !key || req.headers.get('x-quickcut-job') !== key)
@@ -10,7 +11,7 @@ Deno.serve(async req => {
   const { data, error } = await db.rpc('claim_push');
   if (error) return new Response(null, { status: 503 });
   let failures = 0;
-  for (const task of data) {
+  for (const task of data ?? []) {
     try {
       const response = await fetch(
         'https://exp.host/--/api/v2/push/' + (task.ticket ? 'getReceipts' : 'send'),
@@ -28,9 +29,9 @@ Deno.serve(async req => {
               : {
                   to: task.token,
                   title: 'QuickCut',
-                  body: 'Open QuickCut to check your latest update.',
+                  body: 'Open QuickCut to check your latest queue or payment update.',
                   channelId: 'quickcut-queue',
-                  data: { screen: 'history' }
+                  data: { screen: 'queue' }
                 }
           ),
           signal: AbortSignal.timeout(5000)

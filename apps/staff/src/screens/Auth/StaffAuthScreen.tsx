@@ -18,17 +18,17 @@ export function StaffAuthScreen({ onLoginSuccess, onBack }: StaffAuthScreenProps
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const handleLogin = async () => {
+  const executeLogin = async (targetEmail: string, targetPassword: string) => {
     setErrorMessage(null);
 
-    if (!email.trim() || !password.trim()) {
+    if (!targetEmail.trim() || !targetPassword.trim()) {
       setErrorMessage('Please enter both email and password.');
       return;
     }
 
     setLoading(true);
     try {
-      await signInStaffWithPassword(email, password);
+      await signInStaffWithPassword(targetEmail, targetPassword);
       await onLoginSuccess();
     } catch (err: unknown) {
       let message = err instanceof Error ? err.message : 'Login failed';
@@ -40,6 +40,18 @@ export function StaffAuthScreen({ onLoginSuccess, onBack }: StaffAuthScreenProps
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleLogin = async () => {
+    await executeLogin(email, password);
+  };
+
+  const handleQuickTestLogin = () => {
+    const devEmail = 'staff.sam@quickcut.com';
+    const devPassword = 'Password123!';
+    setEmail(devEmail);
+    setPassword(devPassword);
+    void executeLogin(devEmail, devPassword);
   };
 
   return (
@@ -135,14 +147,12 @@ export function StaffAuthScreen({ onLoginSuccess, onBack }: StaffAuthScreenProps
 
           {__DEV__ ? (
             <Button
-              label="Fill Dev Test Credentials"
-              variant="ghost"
+              label="Quick Test Login (staff.sam)"
+              variant="outline"
               size="sm"
-              onPress={() => {
-                setEmail('staff.sam@quickcut.com');
-                setPassword('Password123!');
-                if (errorMessage) setErrorMessage(null);
-              }}
+              icon="flash-outline"
+              disabled={loading}
+              onPress={handleQuickTestLogin}
             />
           ) : null}
         </View>

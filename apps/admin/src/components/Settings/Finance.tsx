@@ -1,8 +1,12 @@
 import React from 'react';
 import { Shop } from '@quickcut/shared';
 import { frequencies, rupees, useFinance } from '../../../governance';
+
+const SETTLEMENT_STATUS_FILTERS = ['all', 'pending', 'partially_paid', 'disputed', 'paid', 'open'];
+
 export function Finance({ shops }: { shops: Shop[] }) {
   const f = useFinance(shops);
+
   function download() {
     if (!f.balance || !f.selected) return;
     const csv = [
@@ -21,21 +25,112 @@ export function Finance({ shops }: { shops: Shop[] }) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
+
+  function downloadAllOverview() {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([f.overviewCsv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'quickcut-settlements-overview.csv';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
   return (
-    <section className="admin-card" style={{ display: 'grid', gap: 14, marginBottom: 20 }}>
-      <h2>Customer convenience fees</h2>
-      <p>Owners retain all service revenue. Set a fee to zero to disable it for new bookings.</p>
+    <section className="admin-card" style={{ display: 'grid', gap: 16, marginBottom: 20 }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          flexWrap: 'wrap',
+          gap: 12
+        }}
+      >
+        <div>
+          <h2 style={{ margin: 0 }}>Payment and Convenience Fee Settings</h2>
+          <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--text-secondary)' }}>
+            Shop owners retain 100% of haircut revenue.{' '}
+            {f.feeEffectiveAt ? `Last updated ${new Date(f.feeEffectiveAt).toLocaleString()}.` : ''}
+          </p>
+        </div>
+        <span
+          className="badge"
+          style={{
+            background: f.feesEnabled ? 'var(--accent-green)' : 'var(--bg-subtle)',
+            color: f.feesEnabled ? 'var(--text-inverse)' : 'var(--text-primary)',
+            border: '1px solid var(--border-color)'
+          }}
+        >
+          {f.statusSummary}
+        </span>
+      </div>
+
+      <div
+        style={{
+          padding: 12,
+          borderRadius: 10,
+          background: 'var(--bg-subtle)',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 10
+        }}
+      >
+        <div style={{ fontSize: 13 }}>
+          <strong>Razorpay Payment Backend Status:</strong>{' '}
+          {!f.backendHealth.checked
+            ? 'Checking...'
+            : f.backendHealth.deployed && f.backendHealth.razorpayConfigured
+              ? 'Ready (Test Mode Keys Active)'
+              : f.backendHealth.deployed
+                ? 'Edge Function deployed · Razorpay secrets missing'
+                : 'Not configured (Edge Function unavailable — zero-fee mode safe)'}
+        </div>
+        <button type="button" disabled={f.busy} onClick={() => void f.probeBackend()}>
+          Check Payment Backend
+        </button>
+      </div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <input
+            type="checkbox"
+            checked={f.onlineFeeEnabled}
+            onChange={e => f.setOnlineFeeEnabled(e.target.checked)}
+          />
+          <span>Enable Online Convenience Fee</span>
+        </label>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <input
+            type="checkbox"
+            checked={f.walkinFeeEnabled}
+            onChange={e => f.setWalkinFeeEnabled(e.target.checked)}
+          />
+          <span>Enable Walk-in Convenience Fee</span>
+        </label>
+      </div>
+
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
         <label>
-          Online (₹)
-          <input inputMode="decimal" value={f.online} onChange={e => f.setOnline(e.target.value)} />
+          Online Convenience Fee Amount (₹)
+          <input
+            inputMode="decimal"
+            value={f.online}
+            disabled={!f.onlineFeeEnabled}
+            onChange={e => f.setOnline(e.target.value)}
+          />
         </label>
         <label>
-          Walk-in (₹)
-          <input inputMode="decimal" value={f.walkin} onChange={e => f.setWalkin(e.target.value)} />
+          Walk-in Convenience Fee Amount (₹)
+          <input
+            inputMode="decimal"
+            value={f.walkin}
+            disabled={!f.walkinFeeEnabled}
+            onChange={e => f.setWalkin(e.target.value)}
+          />
         </label>
         <label>
-          Settlement frequency
+          Settlement Frequency
           <select value={f.frequency} onChange={e => f.setFrequency(e.target.value)}>
             {frequencies.map(k => (
               <option key={k}>{k}</option>
@@ -43,7 +138,8 @@ export function Finance({ shops }: { shops: Shop[] }) {
           </select>
         </label>
       </div>
-      <div style={{ display: 'flex', gap: 12 }}>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
         <button
           style={{ padding: 12, background: 'var(--accent-gold)', borderRadius: 8 }}
           disabled={f.busy || !f.valid}
@@ -51,20 +147,168 @@ export function Finance({ shops }: { shops: Shop[] }) {
             if (window.confirm(f.confirmation)) void f.save();
           }}
         >
-          Save customer fees
+          Save Fee Settings
         </button>
-        <button disabled={f.busy} onClick={() => void f.load()}>
-          Reload policy
+        <button
+          type="button"
+          disabled={f.busy}
+          onClick={() => {
+            f.setOnlineFeeEnabled(false);
+            f.setWalkinFeeEnabled(false);
+            f.setOnline('0');
+            f.setWalkin('0');
+          }}
+        >
+          Reset to ₹0 Test Mode
+        </button>
+        <button type="button" disabled={f.busy} onClick={() => void f.load()}>
+          Reload Policy
         </button>
       </div>
-      <p role="status">{f.message}</p>
+      <p role="status" style={{ fontWeight: 600 }}>
+        {f.message}
+      </p>
+
+      {f.feeHistory.length > 0 && (
+        <div
+          style={{
+            display: 'grid',
+            gap: 6,
+            padding: 12,
+            borderRadius: 10,
+            background: 'var(--bg-subtle)'
+          }}
+        >
+          <strong style={{ fontSize: 13 }}>Settings Change History</strong>
+          {f.feeHistory.slice(0, 8).map(entry => {
+            const nextPol = (entry.payload?.next ?? entry.payload ?? {}) as {
+              online_paise?: number;
+              walkin_paise?: number;
+              fees_enabled?: boolean;
+            };
+            return (
+              <small key={entry.id}>
+                {new Date(entry.created_at).toLocaleString()} · {entry.actor_name || 'Super Admin'}{' '}
+                · Online ₹{(nextPol.online_paise ?? 0) / 100} / Walk-in ₹
+                {(nextPol.walkin_paise ?? 0) / 100}{' '}
+                {nextPol.fees_enabled === false ? '(Disabled / Test Mode)' : ''}
+              </small>
+            );
+          })}
+        </div>
+      )}
+
+      {f.overview && (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+            gap: 10,
+            padding: 12,
+            borderRadius: 10,
+            background: 'var(--bg-subtle)'
+          }}
+        >
+          <div>
+            <small>Pending Settlement</small>
+            <div>
+              <strong>{rupees(f.overview.total_pending_paise)}</strong>
+            </div>
+          </div>
+          <div>
+            <small>Walk-in Collected</small>
+            <div>
+              <strong>{rupees(f.overview.total_collected_paise)}</strong>
+            </div>
+          </div>
+          <div>
+            <small>Settled to QuickCut</small>
+            <div>
+              <strong>{rupees(f.overview.total_settled_paise)}</strong>
+            </div>
+          </div>
+          <div>
+            <small>Uncollected Walk-in</small>
+            <div>
+              <strong>{rupees(f.overview.total_uncollected_paise)}</strong>
+            </div>
+          </div>
+          <div>
+            <small>Online Fees</small>
+            <div>
+              <strong>{rupees(f.overview.total_online_paise)}</strong>
+            </div>
+          </div>
+          <div>
+            <small>Refunded / Open Disputes</small>
+            <div>
+              <strong>
+                {rupees(f.overview.total_refunded_paise)} · {f.overview.open_disputes_count} open
+              </strong>
+            </div>
+          </div>
+        </div>
+      )}
+
       <h3>Walk-in settlements</h3>
-      <input
-        aria-label="Search shop name or address"
-        placeholder="Search shop name or address"
-        value={f.query}
-        onChange={e => f.setQuery(e.target.value)}
-      />
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+        <input
+          aria-label="Search shop, owner, city or district"
+          placeholder="Search shop, owner, city, or district"
+          value={f.query}
+          onChange={e => f.setQuery(e.target.value)}
+          style={{ flex: 1, minWidth: 220 }}
+        />
+        <select
+          aria-label="Filter by settlement status"
+          value={f.statusFilter}
+          onChange={e => f.setStatusFilter(e.target.value)}
+        >
+          {SETTLEMENT_STATUS_FILTERS.map(st => (
+            <option key={st} value={st}>
+              Status: {st.replace('_', ' ')}
+            </option>
+          ))}
+        </select>
+        <button type="button" onClick={downloadAllOverview}>
+          Export All Settlements CSV
+        </button>
+      </div>
+
+      {f.overviewMatches.length > 0 && (
+        <div style={{ display: 'grid', gap: 6, maxHeight: 240, overflowY: 'auto' }}>
+          {f.overviewMatches.slice(0, 30).map(row => (
+            <button
+              key={row.shop_id}
+              type="button"
+              onClick={() => f.select(row.shop_id)}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                padding: '8px 12px',
+                borderRadius: 8,
+                background:
+                  f.selected?.id === row.shop_id ? 'var(--accent-gold-light)' : 'var(--bg-subtle)',
+                border: '1px solid var(--border-color)',
+                textAlign: 'left',
+                color: 'var(--text-primary)'
+              }}
+            >
+              <span>
+                <strong>{row.shop_name}</strong> · {row.owner_name || 'Owner'}
+                {row.city || row.district
+                  ? ` (${[row.city, row.district].filter(Boolean).join(', ')})`
+                  : ''}
+              </span>
+              <span>
+                {row.settlement_status.replace('_', ' ').toUpperCase()} · Due{' '}
+                {rupees(row.balance_paise)}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
       <select
         aria-label="View shop balance"
         value={f.selected?.id || ''}

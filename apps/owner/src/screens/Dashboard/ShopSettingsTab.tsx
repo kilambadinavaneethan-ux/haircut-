@@ -3,10 +3,11 @@ import { Shop, formatShopTime12h, parseAndFormatShopTime } from '@quickcut/share
 import { THEME } from '../../theme';
 import { IconAlertCircle, IconPlus } from '../../components/Icons';
 import {
-  CLOSING_TIME_PRESETS,
+  ShopTimePicker,
   OPENING_TIME_PRESETS,
-  ShopTimePicker
+  CLOSING_TIME_PRESETS
 } from '../../components/Shop/ShopTimePicker';
+import { ShopHolidaysPanel } from '../../components/Shop/ShopHolidaysPanel';
 
 interface ShopSettingsTabProps {
   activeShop: Shop;
@@ -16,9 +17,17 @@ interface ShopSettingsTabProps {
     phone: string | null;
     openingTime: string;
     closingTime: string;
+    city?: string | null;
+    district?: string | null;
+    queueCapacity?: number | null;
+    emergencyClosed?: boolean;
+    offerLabel?: string | null;
+    weeklyHolidays?: number[];
   }) => Promise<void>;
   onOpenSubmitShop: () => void;
 }
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
 export function ShopSettingsTab({
   activeShop,
@@ -29,6 +38,14 @@ export function ShopSettingsTab({
   const [name, setName] = useState(activeShop.name);
   const [phone, setPhone] = useState(activeShop.phone || '');
   const [address, setAddress] = useState(activeShop.address);
+  const [city, setCity] = useState(activeShop.city || '');
+  const [district, setDistrict] = useState(activeShop.district || '');
+  const [queueCapacity, setQueueCapacity] = useState(
+    activeShop.queue_capacity != null ? String(activeShop.queue_capacity) : ''
+  );
+  const [emergencyClosed, setEmergencyClosed] = useState(Boolean(activeShop.emergency_closed));
+  const [offerLabel, setOfferLabel] = useState(activeShop.offer_label || '');
+  const [weeklyHolidays, setWeeklyHolidays] = useState<number[]>(activeShop.weekly_holidays || []);
   const [openingTime, setOpeningTime] = useState(activeShop.opening_time || '09:00:00');
   const [closingTime, setClosingTime] = useState(activeShop.closing_time || '21:00:00');
   const [saving, setSaving] = useState(false);
@@ -39,6 +56,12 @@ export function ShopSettingsTab({
     setName(activeShop.name);
     setPhone(activeShop.phone || '');
     setAddress(activeShop.address);
+    setCity(activeShop.city || '');
+    setDistrict(activeShop.district || '');
+    setQueueCapacity(activeShop.queue_capacity != null ? String(activeShop.queue_capacity) : '');
+    setEmergencyClosed(Boolean(activeShop.emergency_closed));
+    setOfferLabel(activeShop.offer_label || '');
+    setWeeklyHolidays(activeShop.weekly_holidays || []);
     setOpeningTime(activeShop.opening_time || '09:00:00');
     setClosingTime(activeShop.closing_time || '21:00:00');
     setErrorMsg(null);
@@ -47,6 +70,12 @@ export function ShopSettingsTab({
     activeShop.name,
     activeShop.phone,
     activeShop.address,
+    activeShop.city,
+    activeShop.district,
+    activeShop.queue_capacity,
+    activeShop.emergency_closed,
+    activeShop.offer_label,
+    activeShop.weekly_holidays,
     activeShop.opening_time,
     activeShop.closing_time
   ]);
@@ -56,6 +85,12 @@ export function ShopSettingsTab({
     setName(activeShop.name);
     setPhone(activeShop.phone || '');
     setAddress(activeShop.address);
+    setCity(activeShop.city || '');
+    setDistrict(activeShop.district || '');
+    setQueueCapacity(activeShop.queue_capacity != null ? String(activeShop.queue_capacity) : '');
+    setEmergencyClosed(Boolean(activeShop.emergency_closed));
+    setOfferLabel(activeShop.offer_label || '');
+    setWeeklyHolidays(activeShop.weekly_holidays || []);
     setOpeningTime(activeShop.opening_time || '09:00:00');
     setClosingTime(activeShop.closing_time || '21:00:00');
     setErrorMsg(null);
@@ -84,6 +119,12 @@ export function ShopSettingsTab({
       return;
     }
 
+    const parsedCap = queueCapacity.trim() ? Number(queueCapacity.trim()) : null;
+    if (parsedCap !== null && (!Number.isInteger(parsedCap) || parsedCap <= 0)) {
+      setErrorMsg('Queue capacity must be a positive whole number or left blank.');
+      return;
+    }
+
     setSaving(true);
     try {
       await onSaveShopSettings({
@@ -91,7 +132,13 @@ export function ShopSettingsTab({
         address: cleanAddress,
         phone: phone.trim() || null,
         openingTime: formattedOpen,
-        closingTime: formattedClose
+        closingTime: formattedClose,
+        city: city.trim() || null,
+        district: district.trim() || null,
+        queueCapacity: parsedCap,
+        emergencyClosed,
+        offerLabel: offerLabel.trim() || null,
+        weeklyHolidays
       });
       setEditing(false);
     } catch (err: unknown) {
@@ -265,6 +312,159 @@ export function ShopSettingsTab({
                 fallbackTime="21:00:00"
                 disabled={saving}
               />
+
+              <div>
+                <label
+                  style={{
+                    display: 'block',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: THEME.colors.textPrimary,
+                    marginBottom: 6
+                  }}
+                >
+                  City
+                </label>
+                <input
+                  type="text"
+                  value={city}
+                  onChange={e => setCity(e.target.value)}
+                  placeholder="e.g. Chennai"
+                  disabled={saving}
+                  style={{ width: '100%', boxSizing: 'border-box' }}
+                />
+              </div>
+
+              <div>
+                <label
+                  style={{
+                    display: 'block',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: THEME.colors.textPrimary,
+                    marginBottom: 6
+                  }}
+                >
+                  District
+                </label>
+                <input
+                  type="text"
+                  value={district}
+                  onChange={e => setDistrict(e.target.value)}
+                  placeholder="e.g. Chennai"
+                  disabled={saving}
+                  style={{ width: '100%', boxSizing: 'border-box' }}
+                />
+              </div>
+
+              <div>
+                <label
+                  style={{
+                    display: 'block',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: THEME.colors.textPrimary,
+                    marginBottom: 6
+                  }}
+                >
+                  Max Queue Capacity (optional)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={500}
+                  value={queueCapacity}
+                  onChange={e => setQueueCapacity(e.target.value)}
+                  placeholder="Unlimited"
+                  disabled={saving}
+                  style={{ width: '100%', boxSizing: 'border-box' }}
+                />
+              </div>
+
+              <div>
+                <label
+                  style={{
+                    display: 'block',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: THEME.colors.textPrimary,
+                    marginBottom: 6
+                  }}
+                >
+                  Special Offer Label (optional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={50}
+                  value={offerLabel}
+                  onChange={e => setOfferLabel(e.target.value)}
+                  placeholder="e.g. 10% off weekday cuts"
+                  disabled={saving}
+                  style={{ width: '100%', boxSizing: 'border-box' }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <input
+                  id="emergency-closed"
+                  type="checkbox"
+                  checked={emergencyClosed}
+                  onChange={e => setEmergencyClosed(e.target.checked)}
+                  disabled={saving}
+                />
+                <label
+                  htmlFor="emergency-closed"
+                  style={{ fontSize: 13, fontWeight: 600, color: THEME.colors.textPrimary }}
+                >
+                  Emergency closure (block new online bookings today)
+                </label>
+              </div>
+
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label
+                  style={{
+                    display: 'block',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: THEME.colors.textPrimary,
+                    marginBottom: 6
+                  }}
+                >
+                  Weekly Closed Days
+                </label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {WEEKDAYS.map((dayLabel, dayIdx) => {
+                    const selected = weeklyHolidays.includes(dayIdx);
+                    return (
+                      <button
+                        key={dayLabel}
+                        type="button"
+                        disabled={saving}
+                        onClick={() =>
+                          setWeeklyHolidays(prev =>
+                            prev.includes(dayIdx)
+                              ? prev.filter(d => d !== dayIdx)
+                              : [...prev, dayIdx].sort((a, b) => a - b)
+                          )
+                        }
+                        style={{
+                          padding: '6px 12px',
+                          borderRadius: THEME.radii.sm,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          backgroundColor: selected
+                            ? THEME.colors.brandGold
+                            : THEME.colors.bgSubtle,
+                          color: selected ? THEME.colors.brandEspresso : THEME.colors.textSecondary,
+                          border: `1px solid ${selected ? THEME.colors.brandGold : THEME.colors.border}`
+                        }}
+                      >
+                        {dayLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
@@ -415,6 +615,32 @@ export function ShopSettingsTab({
                   marginBottom: 4
                 }}
               >
+                Weekly Holidays
+              </label>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: 14,
+                  fontWeight: 700,
+                  color: THEME.colors.textPrimary
+                }}
+              >
+                {activeShop.weekly_holidays && activeShop.weekly_holidays.length > 0
+                  ? activeShop.weekly_holidays.map(d => WEEKDAYS[d] ?? d).join(', ')
+                  : 'Open all week'}
+              </p>
+            </div>
+
+            <div>
+              <label
+                style={{
+                  display: 'block',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: THEME.colors.textMuted,
+                  marginBottom: 4
+                }}
+              >
                 GPS Coordinates
               </label>
               <p
@@ -450,6 +676,8 @@ export function ShopSettingsTab({
           </div>
         )}
       </div>
+
+      <ShopHolidaysPanel shopId={activeShop.id} />
 
       <div
         style={{

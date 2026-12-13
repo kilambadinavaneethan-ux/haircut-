@@ -5,7 +5,9 @@ declare
  a uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); h uuid; s uuid; q uuid; r uuid;
 begin
  insert into auth.users(id,email,raw_user_meta_data) values(a,'testowner@example.invalid','{}'),(c,'testcustomer@example.invalid','{}');
- insert into shops(owner_id,name,address,status) values(a,'Fixture','Test','approved') returning id into h;
+ -- Enable ₹5 online/walk-in fee inside this rolled-back test transaction to verify paid accounting & settlements.
+ update public.platform_settings set online_paise=500,walkin_paise=500,fees_enabled=true,online_fee_enabled=true,walkin_fee_enabled=true where id=1;
+ insert into shops(owner_id,name,address,status,opening_time,closing_time) values(a,'Fixture','Test','approved','00:00:00','23:59:59') returning id into h;
  insert into services(shop_id,name,price,avg_minutes) values(h,'Cut',150,15) returning id into s;
  perform set_config('request.jwt.claim.sub',a::text,true);
  perform register_push('ExpoPushToken[fixture]',true);
@@ -79,5 +81,65 @@ begin
  assert (select count(*) from queue_entries where shop_id=h)=23;
  assert not has_function_privilege('authenticated','capture_checkout(uuid,text,text,integer,integer)','execute');
  assert not has_table_privilege('authenticated','financial_ledger','insert');
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ insert into public.barbers(shop_id,user_id,name,is_active) values(h,a,'Chair 1',true);
+ insert into public.queue_entries(shop_id,service_id,is_walkin,guest_name) values(h,s,true,'Called Guest') returning id into q;
+ perform public.call_queue_entry(q,null);
+ assert (select status::text='called' from public.queue_entries where id=q);
+ assert ((public.verify_qr_checkin(q,(select qr_code_token::text from public.queue_entries where id=q)))->>'success')::boolean;
+ assert (public.get_estimated_wait_time(q)->>'status')='called';
+ perform public.skip_queue_entry(q);
+ assert (select status::text='skipped' from public.queue_entries where id=q);
+ perform public.recall_skipped_entry(q);
+ assert (select status::text='waiting' from public.queue_entries where id=q);
+ perform public.start_service_atomic(q,null);
+ perform public.complete_with_collection(q,'upi',true);
+ assert (public.set_account_policy(45)->>'recovery_days')::int=45;
+ assert (public.admin_settlement_overview()->>'total_collected_paise')::int=11000;
+ assert jsonb_array_length(public.admin_list_reported_reviews())=0;
+ perform public.set_feature_flag('special_offers',false);
+ assert not (select enabled from public.feature_flags where key='special_offers');
+ insert into public.shop_holidays(shop_id,holiday_date,reason) values(h,'2027-01-14','Pongal');
+ insert into public.staff_salary_records(shop_id,user_id,staff_name,amount_paise,pay_month,status) values(h,a,'Chair 1',1500000,'2026-12','paid');
+
+ -- Closed operating-hours test (shop opens 5 mins ahead in Asia/Kolkata for 1 min window -> closed right now)
+ assert not public.is_shop_currently_open(
+   ((timezone('Asia/Kolkata', now()) + interval '10 minutes')::time),
+   ((timezone('Asia/Kolkata', now()) + interval '20 minutes')::time),
+   'Asia/Kolkata'
+ );
+ -- Zero-fee join must fail when fees_enabled is true and succeed when fees_enabled is false
+ insert into auth.users(id,email,raw_user_meta_data) values('00000000-0000-0000-0000-000000000099','testcustomer2@example.invalid','{}');
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000099',true);
+ begin
+   perform public.join_zero_fee_queue(h, s, null);
+   raise exception 'Expected Verified checkout required';
+ exception when others then
+   assert sqlerrm = 'Verified checkout required';
+ end;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ perform public.set_platform_operational_settings(500, 500, 'weekly', false, false, '1.0.0', 7);
+ update public.shops set is_queue_paused = false where id = h;
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000099',true);
+ assert ((public.join_zero_fee_queue(h, s, null))->>'test_mode')::boolean;
+
+ -- Verify backend-readiness guard on set_payment_fee_settings & zero-fee walk-in settlement
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ begin
+   perform public.set_payment_fee_settings(true, false, 500, 0, 'weekly', false);
+   raise exception 'Expected Payment backend not configured';
+ exception when others then
+   assert sqlerrm like 'Payment backend not configured%';
+ end;
+ perform public.set_payment_fee_settings(true, false, 500, 0, 'weekly', true);
+ assert ((public.get_fee_policy())->>'online_paise')::int = 500;
+ assert ((public.get_fee_policy())->>'walkin_paise')::int = 0;
+ assert jsonb_array_length(public.get_fee_settings_history()) >= 1;
+ perform public.set_payment_fee_settings(false, false, 0, 0, 'weekly', false);
+ insert into public.queue_entries(shop_id,service_id,is_walkin,guest_name) values(h,s,true,'Free Walkin') returning id into q;
+ update public.queue_entries set status='in_service' where id=q;
+ perform public.complete_with_collection(q,'cash',false);
+ assert (select fee_paise=0 from public.queue_entries where id=q);
+ assert (settlement_summary(h)->>'balance_paise')::int=500;
 end $$;
 rollback;

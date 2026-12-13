@@ -176,8 +176,15 @@ export function AdminSidebar({
           >
             {currentProfile.full_name}
           </div>
-          <div style={{ fontSize: 11, color: 'var(--accent-gold)', fontWeight: 600 }}>
-            Super Administrator
+          <div
+            style={{
+              fontSize: 11,
+              color: 'var(--accent-gold)',
+              fontWeight: 600,
+              textTransform: 'capitalize'
+            }}
+          >
+            {(currentProfile.admin_scope || 'super_admin').replace(/_/g, ' ')}
           </div>
         </div>
       </div>

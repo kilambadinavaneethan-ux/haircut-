@@ -11,8 +11,9 @@ interface HomeRevenueCardProps {
 
 const PERIOD_OPTIONS = [
   { key: 'today' as const, label: 'Today' },
-  { key: '7d' as const, label: '7 days' },
-  { key: '30d' as const, label: '30 days' }
+  { key: '7d' as const, label: '7d' },
+  { key: '30d' as const, label: '30d' },
+  { key: 'annual' as const, label: '1Y' }
 ];
 
 export function HomeRevenueCard({ period, onChangePeriod, stats }: HomeRevenueCardProps) {
@@ -108,7 +109,7 @@ export function HomeRevenueCard({ period, onChangePeriod, stats }: HomeRevenueCa
 
         <View style={styles.topServicesWrap}>
           <AppText variant="caption" weight="700" color="secondary">
-            Top 3 services
+            Top services
           </AppText>
           {stats.topServices.length === 0 ? (
             <AppText variant="caption" color="muted">

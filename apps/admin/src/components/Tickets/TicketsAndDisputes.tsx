@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import type { Shop, SupportTicket } from '@quickcut/shared';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { getSupabaseClient, type Shop, type SupportTicket } from '@quickcut/shared';
 import { updateWebSupportTicketStatus } from '../../services/adminWebOpsService';
 import { ResolveTicketModal } from './ResolveTicketModal';
 import { TicketItemCard } from './TicketItemCard';
@@ -9,6 +9,17 @@ interface TicketsAndDisputesProps {
   shops: Shop[];
   tickets: SupportTicket[];
   onTicketUpdated: (updatedTicket: SupportTicket) => void;
+}
+
+interface ReportedReview {
+  queue_id: string;
+  shop_id: string;
+  shop_name: string;
+  rating: number;
+  comment: string | null;
+  report_reason: string | null;
+  moderation_status: 'visible' | 'flagged' | 'hidden';
+  updated_at: string;
 }
 
 const TICKET_FILTERS: Array<'all' | 'open' | 'in_progress' | 'resolved'> = [
@@ -31,11 +42,65 @@ export function TicketsAndDisputes({
     nextStatus: 'resolved' | 'closed';
   } | null>(null);
   const [resolutionNote, setResolutionNote] = useState('');
+  const [reportedReviews, setReportedReviews] = useState<ReportedReview[]>([]);
+  const [loadingReviews, setLoadingReviews] = useState(false);
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
     text: string;
   } | null>(null);
+
+  const loadReportedReviews = useCallback(async () => {
+    setLoadingReviews(true);
+    try {
+      const client = getSupabaseClient() as unknown as {
+        rpc: (
+          name: string,
+          args?: Record<string, unknown>
+        ) => Promise<{ data: unknown; error: { message: string } | null }>;
+      };
+      const { data, error } = await client.rpc('admin_list_reported_reviews');
+      if (!error && Array.isArray(data)) {
+        setReportedReviews(data as ReportedReview[]);
+      }
+    } finally {
+      setLoadingReviews(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadReportedReviews();
+  }, [loadReportedReviews]);
+
+  const handleModerateReview = async (queueId: string, status: 'visible' | 'hidden') => {
+    setLoading(true);
+    setFeedback(null);
+    try {
+      const client = getSupabaseClient() as unknown as {
+        rpc: (
+          name: string,
+          args: Record<string, unknown>
+        ) => Promise<{ error: { message: string } | null }>;
+      };
+      const { error } = await client.rpc('moderate_shop_review', {
+        p_queue_id: queueId,
+        p_status: status
+      });
+      if (error) throw new Error(error.message);
+      await loadReportedReviews();
+      setFeedback({
+        type: 'success',
+        text: `Review moderation updated to ${status.toUpperCase()}.`
+      });
+    } catch (err: unknown) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Unable to moderate review'
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const getShopName = (shopId: string | null) => {
     if (!shopId) return 'Platform General';
@@ -186,6 +251,75 @@ export function TicketsAndDisputes({
           ))}
         </div>
       )}
+
+      <div className="admin-card" style={{ marginTop: 24, display: 'grid', gap: 12 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>
+              Reported Reviews Moderation ({reportedReviews.length})
+            </h3>
+            <p style={{ margin: '2px 0 0 0', fontSize: 12.5, color: 'var(--text-secondary)' }}>
+              Customer-flagged reviews awaiting visibility decision.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={loadingReviews || loading}
+            onClick={() => void loadReportedReviews()}
+          >
+            Refresh Reviews
+          </button>
+        </div>
+        {reportedReviews.length === 0 ? (
+          <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>
+            No reported or moderated reviews.
+          </p>
+        ) : (
+          reportedReviews.map(rev => (
+            <div
+              key={rev.queue_id}
+              style={{
+                padding: 12,
+                borderRadius: 10,
+                background: 'var(--bg-subtle)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 10
+              }}
+            >
+              <div style={{ display: 'grid', gap: 2 }}>
+                <strong style={{ fontSize: 13 }}>
+                  {rev.shop_name} · {rev.rating}/5 · [{rev.moderation_status}]
+                </strong>
+                {rev.comment ? <small>{rev.comment}</small> : null}
+                {rev.report_reason ? (
+                  <small style={{ color: 'var(--status-danger)' }}>
+                    Reason: {rev.report_reason}
+                  </small>
+                ) : null}
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void handleModerateReview(rev.queue_id, 'visible')}
+                >
+                  Restore Visible
+                </button>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void handleModerateReview(rev.queue_id, 'hidden')}
+                >
+                  Hide Review
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
 
       {resolveTarget && (
         <ResolveTicketModal

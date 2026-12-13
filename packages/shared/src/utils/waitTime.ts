@@ -39,8 +39,16 @@ export function calculateEstimatedWaitTime(input: WaitTimeInput): EstimatedWaitC
       'Estimated wait is approximate and dynamically calculated based on queue progress and active barbers.'
   };
 
-  if (!target || target.status !== 'waiting') {
+  if (!target || (target.status !== 'waiting' && target.status !== 'called')) {
     return defaultResult;
+  }
+  if (target.status === 'called') {
+    return {
+      estimatedMinutes: 0,
+      peopleAhead: 0,
+      isEstimate: true,
+      disclaimer: 'Your turn! Please proceed to the barber chair.'
+    };
   }
 
   // Handle zero active barbers edge case
@@ -72,8 +80,8 @@ export function calculateEstimatedWaitTime(input: WaitTimeInput): EstimatedWaitC
     // Entry currently in service
     if (entry.status === 'in_service') return true;
 
-    // Waiting entries created before this entry (with tie-break)
-    if (entry.status === 'waiting') {
+    // Waiting or called entries created before this entry (with tie-break)
+    if (entry.status === 'waiting' || entry.status === 'called') {
       const entryCreatedTime = new Date(entry.created_at).getTime();
       if (entryCreatedTime < targetCreatedTime) return true;
       if (entryCreatedTime === targetCreatedTime && entry.id < target.id) return true;
@@ -90,7 +98,7 @@ export function calculateEstimatedWaitTime(input: WaitTimeInput): EstimatedWaitC
         : 20;
 
     if (entry.status === 'in_service') {
-      const startIso = entry.called_at || entry.created_at;
+      const startIso = entry.service_started_at || entry.called_at || entry.created_at;
       const startTime = new Date(startIso).getTime();
       const refTime = currentTime ?? Date.now();
 
@@ -149,9 +157,9 @@ export function calculateEstimatedWaitTime(input: WaitTimeInput): EstimatedWaitC
     }
   }
 
-  // 2. Process waiting entries ahead in FIFO order
+  // 2. Process waiting or called entries ahead in FIFO order
   const waitingAhead = entriesAhead
-    .filter(e => e.status === 'waiting')
+    .filter(e => e.status === 'waiting' || e.status === 'called')
     .sort((a, b) => {
       const timeDiff = new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
       if (timeDiff !== 0) return timeDiff;
@@ -212,7 +220,7 @@ export function calculateShopCurrentWait(
   currentTime?: number
 ): { estimatedMinutes: number; waitingCount: number; isEstimate: true } {
   const activeEntries = queueEntries.filter(
-    e => e.status === 'waiting' || e.status === 'in_service'
+    e => e.status === 'waiting' || e.status === 'called' || e.status === 'in_service'
   );
   if (activeBarberCount <= 0) {
     return {
@@ -235,7 +243,7 @@ export function calculateShopCurrentWait(
       service && typeof service.avg_minutes === 'number' && service.avg_minutes > 0
         ? service.avg_minutes
         : 20;
-    const startIso = entry.called_at || entry.created_at;
+    const startIso = entry.service_started_at || entry.called_at || entry.created_at;
     const startTime = new Date(startIso).getTime();
     const refTime = currentTime ?? Date.now();
     const isHistoricalMock =
@@ -249,9 +257,9 @@ export function calculateShopCurrentWait(
     channels[0] += remaining;
   }
 
-  // Waiting entries in FIFO order
+  // Waiting and called entries in FIFO order
   const waiting = activeEntries
-    .filter(e => e.status === 'waiting')
+    .filter(e => e.status === 'waiting' || e.status === 'called')
     .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
 
   for (const entry of waiting) {

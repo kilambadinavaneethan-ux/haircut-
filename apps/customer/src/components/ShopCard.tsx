@@ -1,12 +1,12 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { formatEstimatedWaitDisplay } from '@quickcut/shared';
-import { AppText, Button, Card, StatusPill, useTheme } from '@quickcut/ui';
+import { evaluateShopBookingAvailability, formatEstimatedWaitDisplay } from '@quickcut/shared';
+import { AppText, Button, Card, StatusPill, usePreferences, useTheme } from '@quickcut/ui';
 import {
+  estimateTravelMinutes,
   formatDistanceAndEta,
   formatTime12h,
   hasValidCoordinates,
-  isShopWithinHours,
   ShopWithQueueInfo
 } from '../utils/geo';
 
@@ -36,17 +36,40 @@ export function ShopCard({
   onPressJoinQueue
 }: ShopCardProps) {
   const theme = useTheme();
-  const withinHours = isShopWithinHours(shop);
-  const filledSegments = Math.min(Math.max(0, shop.queueLength ?? 0), QUEUE_SEGMENTS);
+  const { t } = usePreferences();
+  const openEval = evaluateShopBookingAvailability(shop, { queueLength: shop.queueLength });
+  const withinHours = openEval.withinHours;
+  const filledSegments = openEval.isOpen
+    ? Math.min(Math.max(0, shop.queueLength ?? 0), QUEUE_SEGMENTS)
+    : 0;
   const missingCoords = !hasValidCoordinates(shop);
+  const travelMins = distanceKm !== null ? estimateTravelMinutes(distanceKm) : null;
+  const totalExpectedMins =
+    openEval.isOpen && travelMins !== null && shop.estimatedWaitMinutes >= 0 && !shop.stale
+      ? travelMins + shop.estimatedWaitMinutes
+      : null;
 
-  const statusTone = shop.is_queue_paused ? 'warning' : withinHours ? 'success' : 'neutral';
+  const statusTone =
+    openEval.reason === 'emergency_closed' || openEval.reason === 'unapproved'
+      ? 'danger'
+      : openEval.reason === 'paused' || openEval.reason === 'queue_full'
+        ? 'warning'
+        : openEval.isOpen
+          ? 'success'
+          : 'neutral';
 
-  const statusLabel = shop.is_queue_paused
-    ? `Queue paused · closes ${formatTime12h(shop.closing_time)}`
-    : withinHours
-      ? `Open till ${formatTime12h(shop.closing_time)}`
-      : `Closed · opens ${formatTime12h(shop.opening_time)}`;
+  const statusLabel =
+    openEval.reason === 'emergency_closed'
+      ? 'Closed today'
+      : openEval.reason === 'holiday'
+        ? 'Holiday · closed today'
+        : openEval.reason === 'paused'
+          ? `Queue paused · closes ${formatTime12h(shop.closing_time)}`
+          : openEval.reason === 'queue_full'
+            ? 'Queue full'
+            : withinHours
+              ? `Open till ${formatTime12h(shop.closing_time)}`
+              : `Closed · opens ${formatTime12h(shop.opening_time)}`;
 
   return (
     <Card
@@ -85,6 +108,7 @@ export function ShopCard({
       {/* Status Pill & Operating Hours */}
       <View style={styles.statusRow}>
         <StatusPill label={statusLabel} tone={statusTone} />
+        {shop.offer_label ? <StatusPill label={shop.offer_label} tone="accent" /> : null}
         <AppText variant="caption" color="muted" numberOfLines={1}>
           {formatTime12h(shop.opening_time)} – {formatTime12h(shop.closing_time)}
         </AppText>
@@ -111,18 +135,33 @@ export function ShopCard({
 
         <View style={styles.queueMetaRow}>
           <AppText variant="caption" weight="700">
-            {shop.queueLength == null ? 'Queue unavailable' : shop.queueLength + ' in line'}
+            {!withinHours || openEval.reason === 'holiday' || openEval.reason === 'emergency_closed'
+              ? 'Queue closed'
+              : shop.queueLength == null
+                ? t('Unknown queue')
+                : `${shop.queueLength} in line`}
           </AppText>
           <AppText variant="caption" color="secondary" numberOfLines={1}>
-            {shop.queueLength == null ? '' : formatEstimatedWaitDisplay(shop.estimatedWaitMinutes)}
+            {!withinHours || openEval.reason === 'holiday' || openEval.reason === 'emergency_closed'
+              ? `Opens ${formatTime12h(shop.opening_time)}`
+              : shop.queueLength == null
+                ? t('Offline')
+                : formatEstimatedWaitDisplay(shop.estimatedWaitMinutes)}
           </AppText>
         </View>
       </View>
 
+      {totalExpectedMins !== null ? (
+        <AppText variant="micro" color="accent" weight="700">
+          Est. total {totalExpectedMins} min ({travelMins}m travel + {shop.estimatedWaitMinutes}m
+          wait)
+        </AppText>
+      ) : null}
+
       <AppText variant="micro" color="secondary">
         {shop.minPrice != null ? 'From ₹' + shop.minPrice + ' · ' : ''}
         {shop.syncedAt
-          ? (shop.stale ? 'Offline · Last synced ' : 'Synced ') +
+          ? (shop.stale ? 'Offline · Last synced ' : `${t('Last synced')} `) +
             new Date(shop.syncedAt).toLocaleTimeString()
           : 'Waiting for updates'}
       </AppText>
@@ -137,10 +176,12 @@ export function ShopCard({
           style={styles.directionBtn}
         />
         <Button
-          label="Join Queue"
-          variant={shop.is_queue_paused ? 'outline' : 'primary'}
+          label={openEval.isOpen ? 'Join Queue' : openEval.buttonLabel}
+          variant={openEval.isOpen ? 'primary' : 'outline'}
           size="sm"
-          iconRight="arrow-forward"
+          iconRight={openEval.isOpen ? 'arrow-forward' : undefined}
+          icon={openEval.isOpen ? undefined : 'time-outline'}
+          disabled={!openEval.isOpen}
           onPress={() => onPressJoinQueue(shop)}
           style={styles.joinBtn}
         />

@@ -1,13 +1,14 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { formatEstimatedWaitDisplay } from '@quickcut/shared';
+import { formatEstimatedWaitDisplay, type ShopOpenEvaluation } from '@quickcut/shared';
 import { Chip, ErrorBanner, SegmentedControl, StatusPill } from '@quickcut/ui';
-import { formatTime12h, isShopWithinHours, type ShopWithQueueInfo } from '../../utils/geo';
+import { formatTime12h, type ShopWithQueueInfo } from '../../utils/geo';
 
 export type ShopDetailTabKey = 'services' | 'queue' | 'info';
 
 interface ShopDetailHeaderProps {
   shop: ShopWithQueueInfo;
+  openEvaluation: ShopOpenEvaluation;
   queueLength: number | null;
   estimatedWaitMinutes: number;
   activeTab: ShopDetailTabKey;
@@ -18,6 +19,7 @@ interface ShopDetailHeaderProps {
 
 export function ShopDetailHeader({
   shop,
+  openEvaluation,
   queueLength,
   estimatedWaitMinutes,
   activeTab,
@@ -25,45 +27,81 @@ export function ShopDetailHeader({
   errorMsg,
   onRetry
 }: ShopDetailHeaderProps) {
+  const showLiveEstimates =
+    openEvaluation.withinHours &&
+    openEvaluation.reason !== 'holiday' &&
+    openEvaluation.reason !== 'emergency_closed' &&
+    openEvaluation.reason !== 'unapproved';
+
   const tabOptions = [
     { key: 'services' as const, label: 'Services' },
-    { key: 'queue' as const, label: `Queue (${queueLength ?? '—'})` },
+    {
+      key: 'queue' as const,
+      label: showLiveEstimates ? `Queue (${queueLength ?? '—'})` : 'Barbers'
+    },
     { key: 'info' as const, label: 'Shop Info' }
   ];
 
-  const withinHours = isShopWithinHours(shop);
+  const pillTone =
+    openEvaluation.reason === 'emergency_closed' || openEvaluation.reason === 'unapproved'
+      ? 'danger'
+      : openEvaluation.reason === 'paused' || openEvaluation.reason === 'queue_full'
+        ? 'warning'
+        : openEvaluation.isOpen
+          ? 'success'
+          : 'neutral';
+
+  const pillLabel =
+    openEvaluation.reason === 'paused'
+      ? 'Queue Paused'
+      : openEvaluation.reason === 'emergency_closed'
+        ? 'Closed Today'
+        : openEvaluation.reason === 'holiday'
+          ? 'Holiday · Closed'
+          : openEvaluation.reason === 'queue_full'
+            ? 'Queue Full'
+            : openEvaluation.isOpen
+              ? `Open till ${formatTime12h(shop.closing_time)}`
+              : `Closed · opens ${formatTime12h(shop.opening_time)}`;
+
+  const pillIcon =
+    openEvaluation.reason === 'paused'
+      ? 'pause'
+      : openEvaluation.isOpen
+        ? 'checkmark-circle'
+        : 'time-outline';
 
   return (
     <View style={styles.heroMeta}>
       <View style={styles.badgeRow}>
-        <StatusPill
-          label={
-            shop.is_queue_paused
-              ? 'Queue Paused'
-              : withinHours
-                ? `Open till ${formatTime12h(shop.closing_time)}`
-                : `Closed · opens ${formatTime12h(shop.opening_time)}`
-          }
-          tone={shop.is_queue_paused ? 'warning' : withinHours ? 'success' : 'neutral'}
-          icon={shop.is_queue_paused ? 'pause' : withinHours ? 'checkmark-circle' : 'time-outline'}
-        />
+        <StatusPill label={pillLabel} tone={pillTone} icon={pillIcon} />
         <Chip
-          label={`Closes ${formatTime12h(shop.closing_time)}`}
+          label={
+            openEvaluation.withinHours
+              ? `Closes ${formatTime12h(shop.closing_time)}`
+              : `Hours ${formatTime12h(shop.opening_time)} – ${formatTime12h(shop.closing_time)}`
+          }
           icon="moon-outline"
           onPress={() => onChangeTab('info')}
         />
-        <Chip
-          label={queueLength == null ? 'Queue unavailable' : `${queueLength} in line`}
-          icon="people-outline"
-          onPress={() => onChangeTab('queue')}
-        />
-        <Chip
-          label={
-            queueLength == null ? 'Wait unknown' : formatEstimatedWaitDisplay(estimatedWaitMinutes)
-          }
-          icon="time-outline"
-          onPress={() => onChangeTab('queue')}
-        />
+        {showLiveEstimates ? (
+          <>
+            <Chip
+              label={queueLength == null ? 'Queue unavailable' : `${queueLength} in line`}
+              icon="people-outline"
+              onPress={() => onChangeTab('queue')}
+            />
+            <Chip
+              label={
+                queueLength == null
+                  ? 'Wait unknown'
+                  : formatEstimatedWaitDisplay(estimatedWaitMinutes)
+              }
+              icon="time-outline"
+              onPress={() => onChangeTab('queue')}
+            />
+          </>
+        ) : null}
       </View>
 
       <SegmentedControl options={tabOptions} value={activeTab} onChange={onChangeTab} />

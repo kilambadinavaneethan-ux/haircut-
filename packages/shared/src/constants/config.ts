@@ -9,10 +9,12 @@ export const PLATFORM_CONFIG = {
     SYMBOL: '₹',
     LABEL: 'Rs'
   },
-  // QuickCut operates with ZERO platform fees (₹0 per service, ₹0 monthly subscription, ₹0 commission)
+  // Legacy owner commission per service is permanently retired (₹0)
   BILLABLE_FEE_PER_SERVICE: 0.0,
-  // Dispute window deactivated under zero platform fee policy
+  // Legacy monthly commission dispute window retired under ₹5 convenience fee policy
   DISPUTE_WINDOW_DAYS: 0,
+  // Default convenience fee charged per customer transaction in paise (₹5)
+  DEFAULT_CONVENIENCE_FEE_PAISE: 500,
   // Default interval in ms for polling queue if realtime reconnects
   QUEUE_FALLBACK_POLL_INTERVAL_MS: 15000,
   // Minimum average service minutes

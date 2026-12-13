@@ -40,6 +40,12 @@ for (const f of fs.readdirSync('supabase/migrations').sort().concat(['fixture.sq
 // Only these additive tables are generated here. Supabase CLI remains authoritative for the complete schema.
 const names = [
   'account_policy',
+  'account_deletion_requests',
+  'shop_holidays',
+  'staff_salary_records',
+  'customer_favourites',
+  'feature_flags',
+  'payment_webhook_events',
   'shop_reviews',
   'shop_expenses',
   'payment_orders',
@@ -71,11 +77,25 @@ for (const name of names) {
     .join(';');
   const insert =
     name === 'shop_expenses'
-      ? '{shop_id:string;category:string;amount_paise:number}'
+      ? '{shop_id:string;category:string;amount_paise:number;expense_date?:string;description?:string|null;receipt_url?:string|null}'
       : name === 'shop_reviews'
         ? '{queue_id:string;shop_id:string;rating:number;comment?:string|null}'
-        : 'never';
-  tables.push(name + ':{Row:{' + fields + '};Insert:' + insert + ';Update:never;Relationships:[]}');
+        : name === 'customer_favourites'
+          ? '{shop_id:string;customer_id?:string}'
+          : name === 'shop_holidays'
+            ? '{shop_id:string;holiday_date:string;reason?:string|null}'
+            : name === 'staff_salary_records'
+              ? '{shop_id:string;user_id:string;staff_name:string;amount_paise:number;pay_month:string;status?:string;notes?:string|null}'
+              : 'never';
+  const update =
+    name === 'shop_expenses'
+      ? '{category?:string;amount_paise?:number;expense_date?:string;description?:string|null;receipt_url?:string|null}'
+      : name === 'shop_reviews'
+        ? '{rating?:number;comment?:string|null;updated_at?:string}'
+        : name === 'staff_salary_records'
+          ? '{amount_paise?:number;status?:string;paid_at?:string|null;notes?:string|null}'
+          : 'never';
+  tables.push(name + ':{Row:{' + fields + '};Insert:' + insert + ';Update:' + update + ';Relationships:[]}');
 }
 if (process.argv.includes('--types'))
   fs.writeFileSync(

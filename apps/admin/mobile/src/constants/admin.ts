@@ -11,7 +11,7 @@ import type { FloatingTabItem } from '@quickcut/ui';
 import { getCurrentMonthYYYYMM } from '../utils/adminUtils';
 
 export type AdminTabKey = 'home' | 'shops' | 'accounts' | 'fees' | 'more';
-export type MoreSubScreenKey = 'menu' | 'staff' | 'audit' | 'tickets' | 'profile';
+export type MoreSubScreenKey = 'menu' | 'fees' | 'staff' | 'audit' | 'tickets' | 'profile';
 export type ShopFilterKey = 'all' | 'pending' | 'approved' | 'suspended';
 export type AccountRoleFilter = 'all' | UserRole;
 export type AuditDateRange = 'all' | 'today' | '7d' | '30d';

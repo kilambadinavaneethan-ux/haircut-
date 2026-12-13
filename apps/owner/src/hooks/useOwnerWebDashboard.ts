@@ -16,7 +16,11 @@ import {
   QueueStatusUpdate,
   updateQueueEntryStatus
 } from '../services/ownerWebQueueService';
-import { deleteShopService, updateOwnerShop } from '../services/ownerWebShopService';
+import {
+  deleteShopService,
+  setOwnerShopQueuePaused,
+  updateOwnerShop
+} from '../services/ownerWebShopService';
 import {
   calculateOwnerWebStatistics,
   OwnerStaffMember,
@@ -41,7 +45,6 @@ export function useOwnerWebDashboard() {
   const [liveQueue, setLiveQueue] = useState<QueueEntryWithDetails[]>([]);
   const [allQueueEntries, setAllQueueEntries] = useState<QueueEntryWithDetails[]>([]);
 
-  const [isQueuePaused, setIsQueuePaused] = useState(false);
   const [queueFilter, setQueueFilter] = useState<QueueFilterKey>('all');
 
   const [submitShopModalOpen, setSubmitShopModalOpen] = useState(false);
@@ -171,6 +174,12 @@ export function useOwnerWebDashboard() {
       phone: string | null;
       openingTime: string;
       closingTime: string;
+      city?: string | null;
+      district?: string | null;
+      queueCapacity?: number | null;
+      emergencyClosed?: boolean;
+      offerLabel?: string | null;
+      weeklyHolidays?: number[];
     }) => {
       if (!sessionUser || !activeShop) {
         throw new Error('No active shop selected.');
@@ -182,10 +191,35 @@ export function useOwnerWebDashboard() {
         address: values.address,
         phone: values.phone,
         openingTime: values.openingTime,
-        closingTime: values.closingTime
+        closingTime: values.closingTime,
+        city: values.city,
+        district: values.district,
+        queueCapacity: values.queueCapacity,
+        emergencyClosed: values.emergencyClosed,
+        offerLabel: values.offerLabel,
+        weeklyHolidays: values.weeklyHolidays
       });
       setShops(prev => prev.map(s => (s.id === updated.id ? updated : s)));
       showToast('Shop settings & hours updated.');
+    },
+    [activeShop, sessionUser, showToast]
+  );
+
+  const isQueuePaused = Boolean(activeShop?.is_queue_paused);
+
+  const setIsQueuePaused = useCallback(
+    async (nextPaused: boolean) => {
+      if (!activeShop || !sessionUser) return;
+      try {
+        const updated = await setOwnerShopQueuePaused(activeShop.id, sessionUser.id, nextPaused);
+        setShops(prev => prev.map(s => (s.id === updated.id ? updated : s)));
+        showToast(nextPaused ? 'Online queue paused.' : 'Online queue resumed.');
+      } catch (err: unknown) {
+        showToast(
+          err instanceof Error ? err.message : 'Could not update queue pause state.',
+          'error'
+        );
+      }
     },
     [activeShop, sessionUser, showToast]
   );

@@ -24,12 +24,7 @@ export interface TimelineEvent {
 
 export function getWebAccountEmail(profile: Profile): string {
   const withEmail = profile as Profile & { email?: string };
-  if (withEmail.email) return withEmail.email;
-  const cleanName = (profile.full_name || 'user')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '.')
-    .replace(/\.+/g, '.');
-  return `${cleanName}@quickcut.internal`;
+  return withEmail.email || '—';
 }
 
 export function detectQueueAnomalies(params: {
@@ -108,31 +103,6 @@ export function detectQueueAnomalies(params: {
           'Walk-in ticket closed as completed without physical QR or PIN check-in confirmation.'
       });
     }
-  }
-
-  if (list.length === 0 && queueEntries.length > 0) {
-    const sample = queueEntries.find(e => e.status === 'completed') || queueEntries[0];
-    const shop = getShop(sample.shop_id);
-    list.push({
-      id: `demo-anomaly-${sample.id}`,
-      entry: sample,
-      shopName: shop ? shop.name : 'Crown & Blade Barbershop',
-      patternType: 'RAPID_COMPLETION',
-      severity: 'MEDIUM',
-      timestamp: sample.completed_at || new Date().toISOString(),
-      description:
-        'Simulated Watchdog Flag: Haircut completed 38s after seating. Review staff queue management practices.'
-    });
-    list.push({
-      id: `demo-low-${sample.id}`,
-      entry: sample,
-      shopName: shop ? shop.name : 'Urban Fades Lounge',
-      patternType: 'UNUSUAL_VOLUME',
-      severity: 'LOW',
-      timestamp: new Date(Date.now() - 3600000 * 5).toISOString(),
-      description:
-        'Queue velocity alert: Shop reached 92% of peak daily throughput within 90 minutes of opening.'
-    });
   }
 
   return list.filter(a => !dismissedIds.includes(a.id));

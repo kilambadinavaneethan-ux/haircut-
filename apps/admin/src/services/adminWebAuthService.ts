@@ -1,5 +1,10 @@
 import type { User } from '@supabase/supabase-js';
-import { Profile, getSupabaseClient } from '@quickcut/shared';
+import {
+  type AdminProvisionScope,
+  Profile,
+  getSupabaseClient,
+  provisionAdminAccountWithAuthorizer
+} from '@quickcut/shared';
 import { logAdminAction } from '../utils/adminAudit';
 
 type ProfileTableOps = {
@@ -34,48 +39,25 @@ export async function signUpWebAdmin(params: {
   email: string;
   password: string;
   phone: string | null;
-}): Promise<{ user: User | null; profile: Profile }> {
-  const supabase = getSupabaseClient();
-  const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-    email: params.email,
-    password: params.password,
-    options: {
-      data: {
-        full_name: params.fullName,
-        phone: params.phone,
-        role: 'admin'
-      }
-    }
-  });
-
-  if (signUpError) throw signUpError;
-
-  const userId = signUpData.user?.id || signUpData.session?.user?.id;
-  if (!userId) {
-    throw new Error('Registration failed. Please try again.');
-  }
-
-  const newProfile: Profile = {
-    id: userId,
-    role: 'admin',
-    full_name: params.fullName,
-    phone: params.phone,
-    avatar_url: null,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString()
-  };
-
-  const profilesTable = supabase.from('profiles') as unknown as ProfileTableOps;
-  await profilesTable.upsert(newProfile as unknown as Record<string, unknown>);
-
-  const { data: signInData } = await supabase.auth.signInWithPassword({
-    email: params.email,
-    password: params.password
+  scope?: AdminProvisionScope;
+  authorizerEmail: string;
+  authorizerPassword: string;
+}): Promise<{ user: User | null; profile: Profile | null; pendingEmailConfirmation: boolean }> {
+  const result = await provisionAdminAccountWithAuthorizer({
+    newFullName: params.fullName,
+    newEmail: params.email,
+    newPassword: params.password,
+    newPhone: params.phone,
+    newScope: params.scope ?? 'super_admin',
+    authorizerEmail: params.authorizerEmail,
+    authorizerPassword: params.authorizerPassword,
+    targetClient: getSupabaseClient()
   });
 
   return {
-    user: signInData?.user || signUpData.session?.user || null,
-    profile: newProfile
+    user: result.user,
+    profile: result.profile,
+    pendingEmailConfirmation: result.pendingEmailConfirmation
   };
 }
 

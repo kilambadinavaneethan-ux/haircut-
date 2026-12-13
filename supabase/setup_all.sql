@@ -1,4 +1,5 @@
--- HISTORICAL SNAPSHOT ONLY. Includes development seed data and outdated account and billing logic. Use numbered migrations instead.
+-- CONSOLIDATED PLATFORM SETUP SNAPSHOT (20261022000001 through 20261213000006).
+-- Note: Includes optional development seed data cleanly before lifecycle/transaction upgrades. Use numbered supabase/migrations/ for incremental CLI deployments.
 -- QuickCut Platform - Initial Schema
 -- Migration: 20261022000001_initial_schema.sql
 
@@ -20,10 +21,13 @@ EXCEPTION
 END $$;
 
 DO $$ BEGIN
-    CREATE TYPE queue_status AS ENUM ('waiting', 'in_service', 'completed', 'cancelled', 'no_show');
+    CREATE TYPE queue_status AS ENUM ('waiting', 'called', 'skipped', 'in_service', 'completed', 'cancelled', 'no_show');
 EXCEPTION
     WHEN duplicate_object THEN null;
 END $$;
+
+ALTER TYPE public.queue_status ADD VALUE IF NOT EXISTS 'called';
+ALTER TYPE public.queue_status ADD VALUE IF NOT EXISTS 'skipped';
 
 DO $$ BEGIN
     CREATE TYPE fee_status AS ENUM ('pending', 'paid', 'disputed', 'waived');
@@ -874,16 +878,7 @@ INSERT INTO auth.users (
     now(),
     now(),
     '', '', '', '', '', '', '', ''
-) ON CONFLICT (id) DO UPDATE SET 
-    encrypted_password = EXCLUDED.encrypted_password,
-    confirmation_token = EXCLUDED.confirmation_token,
-    recovery_token = EXCLUDED.recovery_token,
-    email_change_token_new = EXCLUDED.email_change_token_new,
-    email_change = EXCLUDED.email_change,
-    email_change_token_current = EXCLUDED.email_change_token_current,
-    phone_change = EXCLUDED.phone_change,
-    phone_change_token = EXCLUDED.phone_change_token,
-    reauthentication_token = EXCLUDED.reauthentication_token;
+) ON CONFLICT DO NOTHING;
 
 -- Owner
 INSERT INTO auth.users (
@@ -904,16 +899,7 @@ INSERT INTO auth.users (
     now(),
     now(),
     '', '', '', '', '', '', '', ''
-) ON CONFLICT (id) DO UPDATE SET 
-    encrypted_password = EXCLUDED.encrypted_password,
-    confirmation_token = EXCLUDED.confirmation_token,
-    recovery_token = EXCLUDED.recovery_token,
-    email_change_token_new = EXCLUDED.email_change_token_new,
-    email_change = EXCLUDED.email_change,
-    email_change_token_current = EXCLUDED.email_change_token_current,
-    phone_change = EXCLUDED.phone_change,
-    phone_change_token = EXCLUDED.phone_change_token,
-    reauthentication_token = EXCLUDED.reauthentication_token;
+) ON CONFLICT DO NOTHING;
 
 -- Staff
 INSERT INTO auth.users (
@@ -934,16 +920,7 @@ INSERT INTO auth.users (
     now(),
     now(),
     '', '', '', '', '', '', '', ''
-) ON CONFLICT (id) DO UPDATE SET 
-    encrypted_password = EXCLUDED.encrypted_password,
-    confirmation_token = EXCLUDED.confirmation_token,
-    recovery_token = EXCLUDED.recovery_token,
-    email_change_token_new = EXCLUDED.email_change_token_new,
-    email_change = EXCLUDED.email_change,
-    email_change_token_current = EXCLUDED.email_change_token_current,
-    phone_change = EXCLUDED.phone_change,
-    phone_change_token = EXCLUDED.phone_change_token,
-    reauthentication_token = EXCLUDED.reauthentication_token;
+) ON CONFLICT DO NOTHING;
 
 -- Customer 1
 INSERT INTO auth.users (
@@ -964,16 +941,7 @@ INSERT INTO auth.users (
     now(),
     now(),
     '', '', '', '', '', '', '', ''
-) ON CONFLICT (id) DO UPDATE SET 
-    encrypted_password = EXCLUDED.encrypted_password,
-    confirmation_token = EXCLUDED.confirmation_token,
-    recovery_token = EXCLUDED.recovery_token,
-    email_change_token_new = EXCLUDED.email_change_token_new,
-    email_change = EXCLUDED.email_change,
-    email_change_token_current = EXCLUDED.email_change_token_current,
-    phone_change = EXCLUDED.phone_change,
-    phone_change_token = EXCLUDED.phone_change_token,
-    reauthentication_token = EXCLUDED.reauthentication_token;
+) ON CONFLICT DO NOTHING;
 
 -- Customer 2
 INSERT INTO auth.users (
@@ -994,16 +962,7 @@ INSERT INTO auth.users (
     now(),
     now(),
     '', '', '', '', '', '', '', ''
-) ON CONFLICT (id) DO UPDATE SET 
-    encrypted_password = EXCLUDED.encrypted_password,
-    confirmation_token = EXCLUDED.confirmation_token,
-    recovery_token = EXCLUDED.recovery_token,
-    email_change_token_new = EXCLUDED.email_change_token_new,
-    email_change = EXCLUDED.email_change,
-    email_change_token_current = EXCLUDED.email_change_token_current,
-    phone_change = EXCLUDED.phone_change,
-    phone_change_token = EXCLUDED.phone_change_token,
-    reauthentication_token = EXCLUDED.reauthentication_token;
+) ON CONFLICT DO NOTHING;
 
 -- Ensure auth.identities are mapped for all seeded users
 INSERT INTO auth.identities (
@@ -1018,264 +977,273 @@ SELECT
 FROM auth.users
 ON CONFLICT (provider, provider_id) DO NOTHING;
 
--- 2. Insert Profiles (Mapped to above auth.users)
--- Admin
+-- 2. Insert Profiles (Mapped to above auth.users, FK-safe on re-run)
 INSERT INTO public.profiles (id, role, full_name, phone, avatar_url)
-VALUES (
-    '00000000-0000-0000-0000-000000000001',
-    'admin',
-    'Platform Administrator',
-    '+91 98765 00001',
-    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'
-) ON CONFLICT (id) DO UPDATE SET full_name = EXCLUDED.full_name;
-
--- Shop Owner: Alex Miller
-INSERT INTO public.profiles (id, role, full_name, phone, avatar_url)
-VALUES (
-    '00000000-0000-0000-0000-000000000002',
-    'owner',
-    'Alex Miller',
-    '+91 98765 00002',
-    'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150'
-) ON CONFLICT (id) DO UPDATE SET full_name = EXCLUDED.full_name;
-
--- Staff: Sam Barber
-INSERT INTO public.profiles (id, role, full_name, phone, avatar_url)
-VALUES (
-    '00000000-0000-0000-0000-000000000003',
-    'staff',
-    'Sam Wilson',
-    '+91 98765 00003',
-    'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150'
-) ON CONFLICT (id) DO UPDATE SET full_name = EXCLUDED.full_name;
-
--- Customer 1: Rahul Sharma
-INSERT INTO public.profiles (id, role, full_name, phone, avatar_url)
-VALUES (
-    '00000000-0000-0000-0000-000000000004',
-    'customer',
-    'Rahul Sharma',
-    '+91 98765 00004',
-    'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150'
-) ON CONFLICT (id) DO UPDATE SET full_name = EXCLUDED.full_name;
-
--- Customer 2: Priya Patel
-INSERT INTO public.profiles (id, role, full_name, phone, avatar_url)
-VALUES (
-    '00000000-0000-0000-0000-000000000005',
-    'customer',
-    'Priya Patel',
-    '+91 98765 00005',
-    'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150'
-) ON CONFLICT (id) DO UPDATE SET full_name = EXCLUDED.full_name;
+SELECT v.id, v.role, v.full_name, v.phone, v.avatar_url
+FROM (
+    VALUES
+    (
+        '00000000-0000-0000-0000-000000000001'::uuid,
+        'admin'::user_role,
+        'Platform Administrator',
+        '+91 98765 00001',
+        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'
+    ),
+    (
+        '00000000-0000-0000-0000-000000000002'::uuid,
+        'owner'::user_role,
+        'Alex Miller',
+        '+91 98765 00002',
+        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150'
+    ),
+    (
+        '00000000-0000-0000-0000-000000000003'::uuid,
+        'staff'::user_role,
+        'Sam Wilson',
+        '+91 98765 00003',
+        'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150'
+    ),
+    (
+        '00000000-0000-0000-0000-000000000004'::uuid,
+        'customer'::user_role,
+        'Rahul Sharma',
+        '+91 98765 00004',
+        'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150'
+    ),
+    (
+        '00000000-0000-0000-0000-000000000005'::uuid,
+        'customer'::user_role,
+        'Priya Patel',
+        '+91 98765 00005',
+        'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150'
+    )
+) AS v(id, role, full_name, phone, avatar_url)
+WHERE EXISTS (SELECT 1 FROM auth.users u WHERE u.id = v.id)
+ON CONFLICT (id) DO UPDATE SET role = EXCLUDED.role, full_name = EXCLUDED.full_name;
 
 -- Insert Shops
 -- 1. Crown & Blade Barbershop (Approved)
 INSERT INTO public.shops (id, owner_id, name, address, phone, latitude, longitude, status, opening_time, closing_time)
-VALUES (
-    '10000000-0000-0000-0000-000000000001',
-    '00000000-0000-0000-0000-000000000002',
+SELECT
+    '10000000-0000-0000-0000-000000000001'::uuid,
+    '00000000-0000-0000-0000-000000000002'::uuid,
     'Crown & Blade Barbershop',
     '42 Brigade Road, Indiranagar, Bengaluru',
     '+91 80 4123 4567',
     12.9716,
     77.5946,
-    'approved',
-    '09:00:00',
-    '21:00:00'
-) ON CONFLICT (id) DO NOTHING;
+    'approved'::shop_status,
+    '09:00:00'::time,
+    '21:00:00'::time
+WHERE EXISTS (SELECT 1 FROM public.profiles WHERE id = '00000000-0000-0000-0000-000000000002')
+ON CONFLICT (id) DO NOTHING;
 
 -- 2. Urban Fades Lounge (Pending Admin Approval)
 INSERT INTO public.shops (id, owner_id, name, address, phone, latitude, longitude, status, opening_time, closing_time)
-VALUES (
-    '10000000-0000-0000-0000-000000000002',
-    '00000000-0000-0000-0000-000000000002',
+SELECT
+    '10000000-0000-0000-0000-000000000002'::uuid,
+    '00000000-0000-0000-0000-000000000002'::uuid,
     'Urban Fades Lounge',
     '18 Koramangala 5th Block, Bengaluru',
     '+91 80 4987 6543',
     12.9352,
     77.6245,
-    'pending',
-    '10:00:00',
-    '22:00:00'
-) ON CONFLICT (id) DO NOTHING;
+    'pending'::shop_status,
+    '10:00:00'::time,
+    '22:00:00'::time
+WHERE EXISTS (SELECT 1 FROM public.profiles WHERE id = '00000000-0000-0000-0000-000000000002')
+ON CONFLICT (id) DO NOTHING;
 
 -- Insert Staff Assignment
 INSERT INTO public.shop_staff (id, shop_id, user_id, role)
-VALUES (
+SELECT
     '20000000-0000-0000-0000-000000000001',
     '10000000-0000-0000-0000-000000000001',
     '00000000-0000-0000-0000-000000000003',
     'senior_barber'
-) ON CONFLICT (id) DO NOTHING;
+WHERE EXISTS (SELECT 1 FROM public.shops WHERE id = '10000000-0000-0000-0000-000000000001')
+  AND EXISTS (SELECT 1 FROM public.profiles WHERE id = '00000000-0000-0000-0000-000000000003')
+ON CONFLICT DO NOTHING;
 
 -- Insert Barbers / Chairs
 INSERT INTO public.barbers (id, shop_id, user_id, name, is_active)
-VALUES 
-(
-    '30000000-0000-0000-0000-000000000001',
-    '10000000-0000-0000-0000-000000000001',
-    '00000000-0000-0000-0000-000000000003',
-    'Sam Wilson (Master Stylist)',
-    true
-),
-(
-    '30000000-0000-0000-0000-000000000002',
-    '10000000-0000-0000-0000-000000000001',
-    NULL,
-    'Leo Gomez (Fade Specialist)',
-    true
-),
-(
-    '30000000-0000-0000-0000-000000000003',
-    '10000000-0000-0000-0000-000000000001',
-    NULL,
-    'Marco Rossi (Beard Artist)',
-    true
-) ON CONFLICT (id) DO NOTHING;
+SELECT v.id, v.shop_id, v.user_id, v.name, v.is_active
+FROM (
+    VALUES
+    (
+        '30000000-0000-0000-0000-000000000001'::uuid,
+        '10000000-0000-0000-0000-000000000001'::uuid,
+        '00000000-0000-0000-0000-000000000003'::uuid,
+        'Sam Wilson (Master Stylist)',
+        true
+    ),
+    (
+        '30000000-0000-0000-0000-000000000002'::uuid,
+        '10000000-0000-0000-0000-000000000001'::uuid,
+        NULL::uuid,
+        'Leo Gomez (Fade Specialist)',
+        true
+    ),
+    (
+        '30000000-0000-0000-0000-000000000003'::uuid,
+        '10000000-0000-0000-0000-000000000001'::uuid,
+        NULL::uuid,
+        'Marco Rossi (Beard Artist)',
+        true
+    )
+) AS v(id, shop_id, user_id, name, is_active)
+WHERE EXISTS (SELECT 1 FROM public.shops WHERE id = v.shop_id)
+ON CONFLICT DO NOTHING;
 
 -- Insert Services
 INSERT INTO public.services (id, shop_id, name, price, avg_minutes, is_active)
-VALUES
-(
-    '40000000-0000-0000-0000-000000000001',
-    '10000000-0000-0000-0000-000000000001',
-    'Classic Haircut & Styling',
-    350.00,
-    25,
-    true
-),
-(
-    '40000000-0000-0000-0000-000000000002',
-    '10000000-0000-0000-0000-000000000001',
-    'Beard Sculpting & Hot Towel',
-    200.00,
-    15,
-    true
-),
-(
-    '40000000-0000-0000-0000-000000000003',
-    '10000000-0000-0000-0000-000000000001',
-    'The Executive Royal Package (Hair + Beard + Wash)',
-    650.00,
-    45,
-    true
-) ON CONFLICT (id) DO NOTHING;
+SELECT v.id, v.shop_id, v.name, v.price, v.avg_minutes, v.is_active
+FROM (
+    VALUES
+    (
+        '40000000-0000-0000-0000-000000000001'::uuid,
+        '10000000-0000-0000-0000-000000000001'::uuid,
+        'Classic Haircut & Styling',
+        350.00::numeric(10, 2),
+        25,
+        true
+    ),
+    (
+        '40000000-0000-0000-0000-000000000002'::uuid,
+        '10000000-0000-0000-0000-000000000001'::uuid,
+        'Beard Sculpting & Hot Towel',
+        200.00::numeric(10, 2),
+        15,
+        true
+    ),
+    (
+        '40000000-0000-0000-0000-000000000003'::uuid,
+        '10000000-0000-0000-0000-000000000001'::uuid,
+        'The Executive Royal Package (Hair + Beard + Wash)',
+        650.00::numeric(10, 2),
+        45,
+        true
+    )
+) AS v(id, shop_id, name, price, avg_minutes, is_active)
+WHERE EXISTS (SELECT 1 FROM public.shops WHERE id = v.shop_id)
+ON CONFLICT DO NOTHING;
 
--- Insert Queue Entries demonstrating logic:
--- 1. In Service entry (Rahul Sharma, Classic Haircut = 25 mins)
-INSERT INTO public.queue_entries (
-    id, shop_id, customer_id, barber_id, service_id, queue_number, status, 
-    qr_code_token, checked_in_at, called_at, is_walkin, created_at
-)
-VALUES (
-    '50000000-0000-0000-0000-000000000001',
-    '10000000-0000-0000-0000-000000000001',
-    '00000000-0000-0000-0000-000000000004',
-    '30000000-0000-0000-0000-000000000001',
-    '40000000-0000-0000-0000-000000000001',
-    101,
-    'in_service',
-    'a1111111-1111-1111-1111-111111111111',
-    timezone('utc'::text, now() - INTERVAL '15 minutes'),
-    timezone('utc'::text, now() - INTERVAL '10 minutes'),
-    false,
-    timezone('utc'::text, now() - INTERVAL '30 minutes')
-) ON CONFLICT (id) DO NOTHING;
+-- Seed demo queue entries, notifications, support ticket & audit log only once on initial seed
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.shops WHERE id = '10000000-0000-0000-0000-000000000001')
+     AND EXISTS (SELECT 1 FROM public.profiles WHERE id = '00000000-0000-0000-0000-000000000004')
+     AND NOT EXISTS (SELECT 1 FROM public.queue_entries WHERE shop_id = '10000000-0000-0000-0000-000000000001') THEN
+    INSERT INTO public.queue_entries (
+        id, shop_id, customer_id, barber_id, service_id, queue_number, status,
+        qr_code_token, checked_in_at, called_at, is_walkin, created_at
+    )
+    VALUES (
+        '50000000-0000-0000-0000-000000000001',
+        '10000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-000000000004',
+        '30000000-0000-0000-0000-000000000001',
+        '40000000-0000-0000-0000-000000000001',
+        101,
+        'in_service',
+        'a1111111-1111-1111-1111-111111111111',
+        timezone('utc'::text, now() - INTERVAL '15 minutes'),
+        timezone('utc'::text, now() - INTERVAL '10 minutes'),
+        false,
+        timezone('utc'::text, now() - INTERVAL '30 minutes')
+    ) ON CONFLICT DO NOTHING;
 
--- 2. Waiting entry (Priya Patel, Beard/Trim = 15 mins). 
--- Wait time will be calculated dynamically based on entries ahead!
-INSERT INTO public.queue_entries (
-    id, shop_id, customer_id, barber_id, service_id, queue_number, status, 
-    qr_code_token, is_walkin, created_at
-)
-VALUES (
-    '50000000-0000-0000-0000-000000000002',
-    '10000000-0000-0000-0000-000000000001',
-    '00000000-0000-0000-0000-000000000005',
-    '30000000-0000-0000-0000-000000000002',
-    '40000000-0000-0000-0000-000000000002',
-    102,
-    'waiting',
-    'b2222222-2222-2222-2222-222222222222',
-    false,
-    timezone('utc'::text, now() - INTERVAL '10 minutes')
-) ON CONFLICT (id) DO NOTHING;
+    INSERT INTO public.queue_entries (
+        id, shop_id, customer_id, barber_id, service_id, queue_number, status,
+        qr_code_token, is_walkin, created_at
+    )
+    VALUES (
+        '50000000-0000-0000-0000-000000000002',
+        '10000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-000000000005',
+        '30000000-0000-0000-0000-000000000002',
+        '40000000-0000-0000-0000-000000000002',
+        102,
+        'waiting',
+        'b2222222-2222-2222-2222-222222222222',
+        false,
+        timezone('utc'::text, now() - INTERVAL '10 minutes')
+    ) ON CONFLICT DO NOTHING;
 
--- 3. Completed entry (Customer QR Check-in + Staff Completion + Not Walkin)
--- QuickCut operates at â‚¹0 platform fee. No service is billable.
-INSERT INTO public.queue_entries (
-    id, shop_id, customer_id, barber_id, service_id, queue_number, status, 
-    qr_code_token, checked_in_at, called_at, completed_at, is_walkin, created_at
-)
-VALUES (
-    '50000000-0000-0000-0000-000000000003',
-    '10000000-0000-0000-0000-000000000001',
-    '00000000-0000-0000-0000-000000000004',
-    '30000000-0000-0000-0000-000000000001',
-    '40000000-0000-0000-0000-000000000001',
-    99,
-    'completed',
-    'c3333333-3333-3333-3333-333333333333',
-    timezone('utc'::text, now() - INTERVAL '2 hours'),
-    timezone('utc'::text, now() - INTERVAL '1 hour 45 minutes'),
-    timezone('utc'::text, now() - INTERVAL '1 hour 20 minutes'),
-    false,
-    timezone('utc'::text, now() - INTERVAL '2 hours 15 minutes')
-) ON CONFLICT (id) DO NOTHING;
+    INSERT INTO public.queue_entries (
+        id, shop_id, customer_id, barber_id, service_id, queue_number, status,
+        qr_code_token, checked_in_at, called_at, completed_at, is_walkin, created_at
+    )
+    VALUES (
+        '50000000-0000-0000-0000-000000000003',
+        '10000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-000000000004',
+        '30000000-0000-0000-0000-000000000001',
+        '40000000-0000-0000-0000-000000000001',
+        99,
+        'completed',
+        'c3333333-3333-3333-3333-333333333333',
+        timezone('utc'::text, now() - INTERVAL '2 hours'),
+        timezone('utc'::text, now() - INTERVAL '1 hour 45 minutes'),
+        timezone('utc'::text, now() - INTERVAL '1 hour 20 minutes'),
+        false,
+        timezone('utc'::text, now() - INTERVAL '2 hours 15 minutes')
+    ) ON CONFLICT DO NOTHING;
 
--- 4. Completed Walk-In entry (Should NOT be billable: is_walkin = true)
-INSERT INTO public.queue_entries (
-    id, shop_id, customer_id, barber_id, service_id, guest_name, queue_number, status, 
-    qr_code_token, completed_at, is_walkin, created_at
-)
-VALUES (
-    '50000000-0000-0000-0000-000000000004',
-    '10000000-0000-0000-0000-000000000001',
-    NULL,
-    '30000000-0000-0000-0000-000000000003',
-    '40000000-0000-0000-0000-000000000002',
-    'Walk-in Guest Dev',
-    100,
-    'completed',
-    'd4444444-4444-4444-4444-444444444444',
-    timezone('utc'::text, now() - INTERVAL '40 minutes'),
-    true,
-    timezone('utc'::text, now() - INTERVAL '1 hour')
-) ON CONFLICT (id) DO NOTHING;
+    INSERT INTO public.queue_entries (
+        id, shop_id, customer_id, barber_id, service_id, guest_name, queue_number, status,
+        qr_code_token, completed_at, is_walkin, created_at
+    )
+    VALUES (
+        '50000000-0000-0000-0000-000000000004',
+        '10000000-0000-0000-0000-000000000001',
+        NULL,
+        '30000000-0000-0000-0000-000000000003',
+        '40000000-0000-0000-0000-000000000002',
+        'Walk-in Guest Dev',
+        100,
+        'completed',
+        'd4444444-4444-4444-4444-444444444444',
+        timezone('utc'::text, now() - INTERVAL '40 minutes'),
+        true,
+        timezone('utc'::text, now() - INTERVAL '1 hour')
+    ) ON CONFLICT DO NOTHING;
+  END IF;
 
--- Insert Fee Record for Shop (Demonstrates Rs 5 per billable service)
--- Insert Notifications
-INSERT INTO public.notifications (user_id, title, message, type, read)
-VALUES 
-(
-    '00000000-0000-0000-0000-000000000004',
-    'Your Turn is Approaching!',
-    'Crown & Blade Barbershop: Sam Wilson is ready to welcome you shortly.',
-    'queue_update',
-    false
-);
+  IF NOT EXISTS (SELECT 1 FROM public.notifications WHERE user_id = '00000000-0000-0000-0000-000000000004') THEN
+    INSERT INTO public.notifications (user_id, title, message, type, read)
+    VALUES (
+        '00000000-0000-0000-0000-000000000004',
+        'Your Turn is Approaching!',
+        'Crown & Blade Barbershop: Sam Wilson is ready to welcome you shortly.',
+        'queue_update',
+        false
+    );
+  END IF;
 
--- Insert Support Ticket
-INSERT INTO public.support_tickets (user_id, shop_id, subject, message, status, priority)
-VALUES (
-    '00000000-0000-0000-0000-000000000002',
-    '10000000-0000-0000-0000-000000000001',
-    'Inquiry about QR Scanner Hardware Support',
-    'We are planning to add a fixed tablet scanner at our entrance. Does the staff app support continuous camera scan mode?',
-    'open',
-    'medium'
-);
+  IF NOT EXISTS (SELECT 1 FROM public.support_tickets WHERE shop_id = '10000000-0000-0000-0000-000000000001') THEN
+    INSERT INTO public.support_tickets (user_id, shop_id, subject, message, status, priority)
+    VALUES (
+        '00000000-0000-0000-0000-000000000002',
+        '10000000-0000-0000-0000-000000000001',
+        'Inquiry about QR Scanner Hardware Support',
+        'We are planning to add a fixed tablet scanner at our entrance. Does the staff app support continuous camera scan mode?',
+        'open',
+        'medium'
+    );
+  END IF;
 
--- Insert Audit Log
-INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, payload)
-VALUES (
-    '00000000-0000-0000-0000-000000000001',
-    'SHOP_APPROVED',
-    'shops',
-    '10000000-0000-0000-0000-000000000001',
-    '{"shop_name": "Crown & Blade Barbershop", "reviewer": "admin"}'::jsonb
-);
+  IF NOT EXISTS (SELECT 1 FROM public.audit_logs WHERE entity_id = '10000000-0000-0000-0000-000000000001') THEN
+    INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, payload)
+    VALUES (
+        '00000000-0000-0000-0000-000000000001',
+        'SHOP_APPROVED',
+        'shops',
+        '10000000-0000-0000-0000-000000000001',
+        '{"shop_name": "Crown & Blade Barbershop", "reviewer": "admin"}'::jsonb
+    );
+  END IF;
+END $$;
 
 -- ==========================================================================
 -- SECTION: SECURITY, INVARIANTS, CONCURRENCY & RPC HARDENING (MIGRATION 20261023000001)
@@ -5645,36 +5613,40 @@ REVOKE ALL ON FUNCTION public.admin_set_user_role(UUID, TEXT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_set_user_role(UUID, TEXT) TO authenticated, service_role;
 
 -- Enforce Stage M least-privilege grants for legacy trigger & authenticated-only RPCs
-REVOKE ALL ON FUNCTION public.fn_compute_queue_entry_billable() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.fn_assign_queue_number() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.fn_handle_shop_status_change() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.fn_prevent_profile_role_escalation() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.fn_protect_fee_record_updates() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.fn_protect_shop_updates() FROM PUBLIC, anon, authenticated;
-
-REVOKE ALL ON FUNCTION public.admin_adjust_fee_record(UUID, fee_status, NUMERIC, TEXT) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.admin_adjust_fee_record(UUID, fee_status, NUMERIC, TEXT) TO authenticated, service_role;
-
-REVOKE ALL ON FUNCTION public.dispute_fee_record(UUID, TEXT) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.dispute_fee_record(UUID, TEXT) TO authenticated, service_role;
-
-REVOKE ALL ON FUNCTION public.generate_monthly_fee_record(UUID, TEXT) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.generate_monthly_fee_record(UUID, TEXT) TO authenticated, service_role;
-
-REVOKE ALL ON FUNCTION public.process_fee_payment(UUID, TEXT, TEXT) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.process_fee_payment(UUID, TEXT, TEXT) TO authenticated, service_role;
-
-REVOKE ALL ON FUNCTION public.join_queue(UUID, UUID, UUID) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.join_queue(UUID, UUID, UUID) TO authenticated, service_role;
-
-REVOKE ALL ON FUNCTION public.log_staff_audit_event(TEXT, TEXT, JSONB) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.log_staff_audit_event(TEXT, TEXT, JSONB) TO authenticated, service_role;
-
-REVOKE ALL ON FUNCTION public.start_service_atomic(UUID, UUID) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.start_service_atomic(UUID, UUID) TO authenticated, service_role;
-
-REVOKE ALL ON FUNCTION public.current_user_role() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.current_user_role() TO authenticated, service_role;
+DO $$
+DECLARE
+  stmt TEXT;
+BEGIN
+  FOR stmt IN VALUES
+    ('REVOKE ALL ON FUNCTION public.fn_compute_queue_entry_billable() FROM PUBLIC, anon, authenticated'),
+    ('REVOKE ALL ON FUNCTION public.fn_assign_queue_number() FROM PUBLIC, anon, authenticated'),
+    ('REVOKE ALL ON FUNCTION public.fn_handle_shop_status_change() FROM PUBLIC, anon, authenticated'),
+    ('REVOKE ALL ON FUNCTION public.fn_prevent_profile_role_escalation() FROM PUBLIC, anon, authenticated'),
+    ('REVOKE ALL ON FUNCTION public.fn_protect_fee_record_updates() FROM PUBLIC, anon, authenticated'),
+    ('REVOKE ALL ON FUNCTION public.fn_protect_shop_updates() FROM PUBLIC, anon, authenticated'),
+    ('REVOKE ALL ON FUNCTION public.admin_adjust_fee_record(UUID, fee_status, NUMERIC, TEXT) FROM PUBLIC, anon'),
+    ('GRANT EXECUTE ON FUNCTION public.admin_adjust_fee_record(UUID, fee_status, NUMERIC, TEXT) TO authenticated, service_role'),
+    ('REVOKE ALL ON FUNCTION public.dispute_fee_record(UUID, TEXT) FROM PUBLIC, anon'),
+    ('GRANT EXECUTE ON FUNCTION public.dispute_fee_record(UUID, TEXT) TO authenticated, service_role'),
+    ('REVOKE ALL ON FUNCTION public.generate_monthly_fee_record(UUID, TEXT) FROM PUBLIC, anon'),
+    ('GRANT EXECUTE ON FUNCTION public.generate_monthly_fee_record(UUID, TEXT) TO authenticated, service_role'),
+    ('REVOKE ALL ON FUNCTION public.process_fee_payment(UUID, TEXT, TEXT) FROM PUBLIC, anon'),
+    ('GRANT EXECUTE ON FUNCTION public.process_fee_payment(UUID, TEXT, TEXT) TO authenticated, service_role'),
+    ('REVOKE ALL ON FUNCTION public.join_queue(UUID, UUID, UUID) FROM PUBLIC, anon'),
+    ('GRANT EXECUTE ON FUNCTION public.join_queue(UUID, UUID, UUID) TO authenticated, service_role'),
+    ('REVOKE ALL ON FUNCTION public.log_staff_audit_event(TEXT, TEXT, JSONB) FROM PUBLIC, anon'),
+    ('GRANT EXECUTE ON FUNCTION public.log_staff_audit_event(TEXT, TEXT, JSONB) TO authenticated, service_role'),
+    ('REVOKE ALL ON FUNCTION public.start_service_atomic(UUID, UUID) FROM PUBLIC, anon'),
+    ('GRANT EXECUTE ON FUNCTION public.start_service_atomic(UUID, UUID) TO authenticated, service_role'),
+    ('REVOKE ALL ON FUNCTION public.current_user_role() FROM PUBLIC, anon'),
+    ('GRANT EXECUTE ON FUNCTION public.current_user_role() TO authenticated, service_role')
+  LOOP
+    BEGIN
+      EXECUTE stmt;
+    EXCEPTION WHEN undefined_function THEN NULL;
+    END;
+  END LOOP;
+END $$;
 
 -- ============================================================================
 -- Short Customer IDs (QC-XXXXXX) & Walk-In Customer Lookup RPCs
@@ -6590,7 +6562,2351 @@ $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, auth, pg_temp;
 REVOKE ALL ON FUNCTION public.admin_delete_user_account(UUID) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_delete_user_account(UUID) TO authenticated, service_role;
 
+-- ============================================================================
+-- Stage N (20261212000005): Recoverable Account Lifecycle & Safety Guards
+-- ============================================================================
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS account_state TEXT NOT NULL DEFAULT 'active'
+    CHECK (account_state IN ('active', 'suspended', 'deactivated', 'deletion_requested')),
+  ADD COLUMN IF NOT EXISTS recovery_until TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS access_revoked_at TIMESTAMPTZ;
+
+CREATE TABLE IF NOT EXISTS public.account_policy (
+  singleton BOOLEAN PRIMARY KEY DEFAULT true CHECK (singleton),
+  recovery_days INT NOT NULL DEFAULT 30 CHECK (recovery_days BETWEEN 1 AND 365)
+);
+INSERT INTO public.account_policy DEFAULT VALUES ON CONFLICT DO NOTHING;
+ALTER TABLE public.account_policy ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.account_policy FROM anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.account_active() RETURNS BOOLEAN
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT EXISTS (
+    SELECT FROM public.profiles p WHERE p.id = auth.uid() AND p.account_state = 'active'
+    AND (p.access_revoked_at IS NULL OR
+      COALESCE((auth.jwt()->>'iat')::bigint, 0) > EXTRACT(EPOCH FROM p.access_revoked_at))
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_admin() RETURNS BOOLEAN
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT public.account_active() AND EXISTS (
+    SELECT FROM public.profiles WHERE id = auth.uid() AND role = 'admin'
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.require_active_account() RETURNS VOID
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF auth.uid() IS NOT NULL AND NOT public.account_active() THEN
+    RAISE EXCEPTION 'Account access restricted' USING ERRCODE = '42501';
+  END IF;
+END;
+$$;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'authenticator') THEN
+    IF NOT EXISTS (
+      SELECT FROM pg_db_role_setting s, unnest(s.setconfig) setting
+      WHERE setrole = 'authenticator'::regrole
+        AND setdatabase IN (0, (SELECT oid FROM pg_database WHERE datname = current_database()))
+        AND setting LIKE 'pgrst.db_pre_request=%public.require_active_account%'
+    ) THEN
+      EXECUTE format('ALTER ROLE authenticator IN DATABASE %I SET pgrst.db_pre_request = %L',
+        current_database(), 'public.require_active_account');
+    END IF;
+  END IF;
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.require_active_account(), public.account_active() TO authenticated, anon, service_role;
+
+DO $$
+DECLARE r RECORD;
+BEGIN
+  FOR r IN SELECT n.nspname, c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relrowsecurity AND c.relkind IN ('r', 'p') AND
+      (n.nspname = 'public' OR (n.nspname = 'storage' AND c.relname = 'objects'))
+  LOOP
+    EXECUTE format('DROP POLICY IF EXISTS qc_active_access ON %I.%I', r.nspname, r.relname);
+    EXECUTE format('CREATE POLICY qc_active_access ON %I.%I AS RESTRICTIVE FOR ALL TO authenticated
+      USING ((SELECT public.account_active())) WITH CHECK ((SELECT public.account_active()))', r.nspname, r.relname);
+  END LOOP;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.guard_profile_lifecycle() RETURNS TRIGGER
+LANGUAGE plpgsql SET search_path = '' AS $$
+BEGIN
+  IF tg_op = 'INSERT' THEN
+    IF new.account_state <> 'active' OR new.recovery_until IS NOT NULL OR new.access_revoked_at IS NOT NULL THEN
+      RAISE EXCEPTION 'Invalid initial access state';
+    END IF;
+    RETURN new;
+  END IF;
+  IF tg_op = 'DELETE' THEN
+    IF current_user IN ('anon', 'authenticated') THEN RAISE EXCEPTION 'Use a deletion request'; END IF;
+  ELSIF current_user IN ('anon', 'authenticated') AND
+      (new.account_state, new.recovery_until, new.access_revoked_at) IS DISTINCT FROM
+      (old.account_state, old.recovery_until, old.access_revoked_at) THEN
+    RAISE EXCEPTION 'Account state requires an administrative operation';
+  END IF;
+  IF old.role = 'admin' AND old.account_state = 'active' AND
+     (tg_op = 'DELETE' OR new.role <> 'admin' OR new.account_state <> 'active') THEN
+    PERFORM pg_advisory_xact_lock(19870221);
+    IF old.id = auth.uid() OR NOT EXISTS (
+      SELECT FROM public.profiles WHERE role = 'admin' AND account_state = 'active' AND id <> old.id
+    ) THEN RAISE EXCEPTION 'Cannot remove yourself or the last active administrator'; END IF;
+  END IF;
+  IF tg_op = 'DELETE' THEN RETURN old; END IF;
+  RETURN new;
+END;
+$$;
+DROP TRIGGER IF EXISTS guard_profile_lifecycle ON public.profiles;
+CREATE TRIGGER guard_profile_lifecycle BEFORE INSERT OR UPDATE OR DELETE ON public.profiles
+  FOR EACH ROW EXECUTE FUNCTION public.guard_profile_lifecycle();
+
+CREATE OR REPLACE FUNCTION public.admin_account_preview(p_user_id UUID) RETURNS JSONB
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF NOT public.is_admin() THEN RAISE EXCEPTION 'Administrator required'; END IF;
+  RETURN (SELECT jsonb_build_object(
+    'state', p.account_state, 'recovery_until', p.recovery_until,
+    'days', (SELECT recovery_days FROM public.account_policy),
+    'shops', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', id, 'name', name)) FROM public.shops WHERE owner_id = p.id), '[]'),
+    'tickets', (SELECT count(*) FROM public.queue_entries q WHERE q.customer_id = p.id
+      OR q.shop_id IN (SELECT id FROM public.shops WHERE owner_id = p.id)),
+    'staff_links', (SELECT count(*) FROM public.shop_staff WHERE user_id = p.id)
+  ) FROM public.profiles p WHERE p.id = p_user_id);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_set_account_state(p_user_id UUID, p_state TEXT, p_reason TEXT) RETURNS JSONB
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  prior public.profiles%ROWTYPE;
+  deadline TIMESTAMPTZ;
+  caller UUID := auth.uid();
+BEGIN
+  PERFORM pg_advisory_xact_lock(19870221);
+  IF caller IS NULL OR NOT public.account_active() THEN RAISE EXCEPTION 'Sign in required'; END IF;
+  SELECT * INTO STRICT prior FROM public.profiles WHERE id = p_user_id FOR UPDATE;
+  IF caller = p_user_id THEN
+    IF p_state IS DISTINCT FROM 'deletion_requested' OR prior.role = 'admin' THEN
+      RAISE EXCEPTION 'Self action forbidden';
+    END IF;
+  ELSIF NOT public.is_admin() THEN RAISE EXCEPTION 'Administrator required'; END IF;
+  IF prior.account_state = p_state THEN RETURN jsonb_build_object('success', true, 'state', p_state); END IF;
+  IF prior.account_state = 'deletion_requested' AND
+    (p_state <> 'active' OR prior.recovery_until <= now()) THEN
+    RAISE EXCEPTION 'Deletion request requires recovery within the configured period or manual review';
+  END IF;
+  IF p_state = 'deletion_requested' THEN
+    SELECT now() + make_interval(days => recovery_days) INTO STRICT deadline FROM public.account_policy;
+  END IF;
+  PERFORM 1 FROM auth.users WHERE id = p_user_id AND
+    (banned_until IS NULL OR banned_until <= now() OR
+      (prior.account_state <> 'active' AND banned_until = '9999-12-31 00:00:00+00'::timestamptz)) FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Missing login or independent ban requires review'; END IF;
+  UPDATE auth.users SET banned_until = CASE WHEN p_state <> 'active' THEN '9999-12-31 00:00:00+00'::timestamptz END
+    WHERE id = p_user_id;
+  IF p_state <> 'active' THEN DELETE FROM auth.sessions WHERE user_id = p_user_id; END IF;
+  UPDATE public.profiles SET account_state = p_state, recovery_until = deadline,
+    access_revoked_at = clock_timestamp() WHERE id = p_user_id;
+  INSERT INTO public.audit_logs(user_id, action, entity_type, entity_id, payload)
+    VALUES(caller, 'ACCOUNT_STATE_CHANGED', 'profiles', p_user_id::text,
+      jsonb_build_object('previous', prior.account_state, 'state', p_state,
+        'reason', left(trim(p_reason), 300), 'recovery_until', deadline));
+  RETURN jsonb_build_object('success', true, 'state', p_state, 'recovery_until', deadline);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_delete_user_account(p_user_id UUID) RETURNS JSONB
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF NOT public.is_admin() THEN RAISE EXCEPTION 'Administrator required'; END IF;
+  RETURN public.admin_set_account_state(p_user_id, 'deletion_requested', 'Administrative deletion request');
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.request_my_account_deletion() RETURNS JSONB
+LANGUAGE sql SECURITY DEFINER SET search_path = '' AS $$
+  SELECT public.admin_set_account_state(auth.uid(), 'deletion_requested', 'User request');
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_transfer_shop(p_shop_id UUID, p_from UUID, p_to UUID) RETURNS VOID
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  PERFORM pg_advisory_xact_lock(19870221);
+  IF NOT public.is_admin() OR p_from = p_to THEN RAISE EXCEPTION 'Invalid ownership transfer'; END IF;
+  PERFORM 1 FROM public.profiles WHERE id = p_to AND role = 'owner' AND account_state = 'active' FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Choose an active owner'; END IF;
+  UPDATE public.shops SET owner_id = p_to WHERE id = p_shop_id AND owner_id = p_from;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Shop ownership changed. Reload the account.'; END IF;
+  INSERT INTO public.audit_logs(user_id, action, entity_type, entity_id, payload)
+    VALUES(auth.uid(), 'OWNERSHIP_TRANSFERRED', 'shops', p_shop_id::text,
+      jsonb_build_object('from', p_from, 'to', p_to));
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_account_preview(UUID), public.admin_set_account_state(UUID, TEXT, TEXT),
+  public.request_my_account_deletion(), public.admin_transfer_shop(UUID, UUID, UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_account_preview(UUID), public.admin_set_account_state(UUID, TEXT, TEXT),
+  public.request_my_account_deletion(), public.admin_transfer_shop(UUID, UUID, UUID) TO authenticated;
+
+-- ============================================================================
+-- Stage O (20261212000006): Service Snapshots, Convenience Fees & Ledger Tables
+-- ============================================================================
+ALTER TABLE public.queue_entries
+  ADD COLUMN IF NOT EXISTS original_price_paise INTEGER CHECK (original_price_paise >= 0),
+  ADD COLUMN IF NOT EXISTS discount_paise INTEGER CHECK (discount_paise >= 0 AND discount_paise <= original_price_paise),
+  ADD COLUMN IF NOT EXISTS final_price_paise INTEGER GENERATED ALWAYS AS (original_price_paise - discount_paise) STORED,
+  ADD COLUMN IF NOT EXISTS collected_paise INTEGER CHECK (collected_paise BETWEEN 0 AND original_price_paise - discount_paise),
+  ADD COLUMN IF NOT EXISTS outstanding_paise INTEGER GENERATED ALWAYS AS (original_price_paise - discount_paise - collected_paise) STORED,
+  ADD COLUMN IF NOT EXISTS refund_paise INTEGER CHECK (refund_paise BETWEEN 0 AND collected_paise),
+  ADD COLUMN IF NOT EXISTS payment_method TEXT CHECK (payment_method IN ('cash', 'upi')),
+  ADD COLUMN IF NOT EXISTS payment_status TEXT CHECK (payment_status IN ('paid', 'unpaid', 'refunded')),
+  ADD COLUMN IF NOT EXISTS service_started_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS fee_paise INTEGER CHECK (fee_paise >= 0),
+  ADD COLUMN IF NOT EXISTS fee_collected BOOLEAN NOT NULL DEFAULT false;
+
+ALTER TABLE public.shops ADD COLUMN IF NOT EXISTS queue_capacity INTEGER CHECK (queue_capacity > 0);
+
+ALTER TABLE public.platform_settings
+  ADD COLUMN IF NOT EXISTS online_paise INTEGER NOT NULL DEFAULT 500 CHECK (online_paise BETWEEN 0 AND 100000),
+  ADD COLUMN IF NOT EXISTS walkin_paise INTEGER NOT NULL DEFAULT 500 CHECK (walkin_paise BETWEEN 0 AND 100000),
+  ADD COLUMN IF NOT EXISTS frequency TEXT NOT NULL DEFAULT 'weekly' CHECK (frequency IN ('daily', 'weekly', 'monthly'));
+
+UPDATE public.platform_settings SET commission_value = 0;
+ALTER TABLE public.platform_settings DROP CONSTRAINT IF EXISTS commission_retired;
+ALTER TABLE public.platform_settings ADD CONSTRAINT commission_retired CHECK (commission_value = 0);
+
+REVOKE EXECUTE ON FUNCTION public.generate_monthly_fee_record, public.process_fee_payment, public.adjust_fee_record, public.complete_service_atomic FROM PUBLIC, anon, authenticated;
+REVOKE INSERT, UPDATE, DELETE ON public.fee_records FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.generate_fee_statements FROM PUBLIC, authenticated, anon;
+REVOKE EXECUTE ON FUNCTION public.update_platform_settings FROM PUBLIC, authenticated, anon;
+DROP POLICY IF EXISTS "platform_settings_select_policy" ON public.platform_settings;
+REVOKE SELECT ON public.platform_settings FROM anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.get_fee_policy() RETURNS JSONB LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT jsonb_build_object('online_paise', online_paise, 'walkin_paise', walkin_paise, 'frequency', frequency) FROM platform_settings WHERE id = 1
+$$;
+
+CREATE OR REPLACE FUNCTION public.set_fee_policy(p_online_paise INTEGER, p_walkin_paise INTEGER, p_frequency TEXT) RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  IF public.is_admin() IS NOT TRUE THEN RAISE EXCEPTION 'Admin required'; END IF;
+  UPDATE platform_settings SET online_paise = p_online_paise, walkin_paise = p_walkin_paise, frequency = p_frequency, updated_by = auth.uid(), updated_at = now() WHERE id = 1;
+  INSERT INTO audit_logs(user_id, action, entity_type, entity_id, payload) VALUES(auth.uid(), 'FEE_POLICY_CHANGED', 'platform_settings', '1', get_fee_policy());
+  RETURN get_fee_policy();
+END;
+$$;
+
+CREATE TABLE IF NOT EXISTS public.payment_orders (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  customer_id UUID NOT NULL REFERENCES public.profiles,
+  shop_id UUID NOT NULL REFERENCES public.shops,
+  service_id UUID REFERENCES public.services,
+  barber_id UUID REFERENCES public.barbers,
+  price_paise INTEGER,
+  amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'expired', 'paid', 'refund_pending', 'refunding', 'refunded')),
+  last_checked TIMESTAMPTZ,
+  provider_link TEXT UNIQUE,
+  checkout_url TEXT,
+  payment_id TEXT UNIQUE,
+  refund_id TEXT UNIQUE,
+  gateway_paise INTEGER,
+  queue_id UUID UNIQUE REFERENCES public.queue_entries,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at TIMESTAMPTZ NOT NULL DEFAULT now() + INTERVAL '20 minutes'
+);
+CREATE UNIQUE INDEX IF NOT EXISTS pending_checkout ON public.payment_orders(customer_id) WHERE status = 'pending';
+CREATE INDEX IF NOT EXISTS order_history ON public.payment_orders(customer_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.financial_ledger (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  shop_id UUID NOT NULL REFERENCES public.shops,
+  queue_id UUID REFERENCES public.queue_entries,
+  order_id UUID REFERENCES public.payment_orders,
+  kind TEXT NOT NULL CHECK (kind IN ('walkin', 'settlement', 'online', 'refund', 'reversal')),
+  amount_paise INTEGER NOT NULL CHECK (amount_paise <> 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE(queue_id, kind),
+  UNIQUE(order_id, kind)
+);
+CREATE INDEX IF NOT EXISTS ledger_history ON public.financial_ledger(shop_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.settlement_disputes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  shop_id UUID NOT NULL REFERENCES public.shops,
+  reason TEXT NOT NULL CHECK (length(trim(reason)) BETWEEN 3 AND 1000),
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved', 'rejected')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.shop_expenses (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  shop_id UUID NOT NULL REFERENCES public.shops,
+  category TEXT NOT NULL CHECK (length(trim(category)) BETWEEN 1 AND 100),
+  amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS expense_history ON public.shop_expenses(shop_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.shop_reviews (
+  queue_id UUID PRIMARY KEY REFERENCES public.queue_entries,
+  shop_id UUID NOT NULL REFERENCES public.shops,
+  customer_id UUID NOT NULL DEFAULT auth.uid() REFERENCES public.profiles,
+  rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  comment TEXT CHECK (length(comment) <= 1000),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS review_history ON public.shop_reviews(shop_id, created_at DESC);
+
+DO $$ DECLARE t TEXT; BEGIN
+  FOR t IN SELECT unnest(ARRAY['payment_orders', 'financial_ledger', 'settlement_disputes', 'shop_expenses', 'shop_reviews']) LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon, authenticated', t);
+    EXECUTE format('GRANT SELECT ON public.%I TO authenticated', t);
+    EXECUTE format('DROP POLICY IF EXISTS active_only ON public.%I', t);
+    EXECUTE format('CREATE POLICY active_only ON public.%I AS RESTRICTIVE TO authenticated USING ((SELECT public.account_active()))', t);
+  END LOOP;
+END $$;
+
+DROP POLICY IF EXISTS own_orders ON public.payment_orders;
+CREATE POLICY own_orders ON public.payment_orders FOR SELECT USING (customer_id = auth.uid() OR is_admin());
+DROP POLICY IF EXISTS shop_ledger ON public.financial_ledger;
+CREATE POLICY shop_ledger ON public.financial_ledger FOR SELECT USING (is_shop_owner(shop_id) OR is_admin());
+DROP POLICY IF EXISTS dispute_read ON public.settlement_disputes;
+CREATE POLICY dispute_read ON public.settlement_disputes FOR SELECT USING (is_shop_owner(shop_id) OR is_admin());
+DROP POLICY IF EXISTS expense_access ON public.shop_expenses;
+CREATE POLICY expense_access ON public.shop_expenses FOR ALL USING (is_shop_owner(shop_id)) WITH CHECK (is_shop_owner(shop_id));
+GRANT INSERT(shop_id, category, amount_paise) ON public.shop_expenses TO authenticated;
+GRANT INSERT(queue_id, shop_id, customer_id, rating, comment) ON public.shop_reviews TO authenticated;
+DROP POLICY IF EXISTS review_read ON public.shop_reviews;
+CREATE POLICY review_read ON public.shop_reviews FOR SELECT TO authenticated USING (customer_id = auth.uid() OR is_admin());
+DROP POLICY IF EXISTS review_insert ON public.shop_reviews;
+CREATE POLICY review_insert ON public.shop_reviews FOR INSERT WITH CHECK (customer_id = auth.uid() AND EXISTS (SELECT FROM queue_entries q WHERE q.id = shop_reviews.queue_id AND q.shop_id = shop_reviews.shop_id AND q.customer_id = auth.uid() AND q.status = 'completed'));
+
+REVOKE INSERT, DELETE, UPDATE ON public.queue_entries FROM PUBLIC, anon, authenticated;
+GRANT UPDATE(status) ON public.queue_entries TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.complete_with_collection(p_entry_id UUID, p_method TEXT, p_fee_collected BOOLEAN) RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE q queue_entries;
+BEGIN
+  SELECT * INTO STRICT q FROM queue_entries WHERE id = p_entry_id FOR UPDATE;
+  IF (is_shop_owner(q.shop_id) OR is_shop_staff(q.shop_id)) IS NOT TRUE THEN RAISE EXCEPTION 'Shop access required'; END IF;
+  IF q.status = 'completed' THEN RETURN jsonb_build_object('already_completed', true); END IF;
+  IF q.status <> 'in_service' OR p_method IS NULL OR p_method NOT IN ('cash', 'upi', 'unpaid') OR (p_fee_collected AND (p_method = 'unpaid' OR NOT q.is_walkin)) THEN RAISE EXCEPTION 'Invalid collection'; END IF;
+  UPDATE queue_entries SET status = 'completed', payment_method = NULLIF(p_method, 'unpaid'),
+    payment_status = CASE WHEN p_method = 'unpaid' OR final_price_paise IS NULL THEN 'unpaid' ELSE 'paid' END,
+    collected_paise = CASE WHEN p_method = 'unpaid' THEN 0 ELSE final_price_paise END,
+    fee_collected = CASE WHEN is_walkin THEN p_fee_collected ELSE fee_collected END WHERE id = q.id;
+  IF q.is_walkin AND p_fee_collected AND q.fee_paise > 0 THEN
+    INSERT INTO financial_ledger(shop_id, queue_id, kind, amount_paise) VALUES(q.shop_id, q.id, 'walkin', q.fee_paise);
+  END IF;
+  RETURN jsonb_build_object('success', true, 'entry_id', q.id);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.get_shop_queue_entries(
+    p_shop_id UUID,
+    p_statuses TEXT[] DEFAULT NULL,
+    p_since TIMESTAMPTZ DEFAULT NULL,
+    p_order_desc BOOLEAN DEFAULT false
+)
+RETURNS JSONB AS $$
+DECLARE
+    v_caller UUID;
+    v_is_admin BOOLEAN;
+    v_results JSONB;
+BEGIN
+    v_caller := (SELECT auth.uid());
+    IF v_caller IS NULL THEN
+        RAISE EXCEPTION 'Authentication required.';
+    END IF;
+
+    v_is_admin := public.is_admin();
+
+    IF p_shop_id IS NULL OR NOT (
+        v_is_admin
+        OR public.is_shop_owner(p_shop_id)
+        OR public.is_shop_staff(p_shop_id)
+    ) THEN
+        RAISE EXCEPTION 'Unauthorized: Only authorized shop owners or staff can view shop queue entries.';
+    END IF;
+
+    SELECT COALESCE(
+        jsonb_agg(row_data.payload ORDER BY row_data.sort_desc_ts DESC, row_data.sort_asc_num ASC, row_data.sort_asc_ts ASC),
+        '[]'::jsonb
+    )
+    INTO v_results
+    FROM (
+        SELECT
+            CASE WHEN p_order_desc THEN COALESCE(qe.completed_at, qe.created_at) ELSE NULL::timestamptz END AS sort_desc_ts,
+            CASE WHEN NOT p_order_desc THEN qe.queue_number ELSE 0 END AS sort_asc_num,
+            CASE WHEN NOT p_order_desc THEN qe.created_at ELSE NULL::timestamptz END AS sort_asc_ts,
+            jsonb_build_object(
+                'id', qe.id,
+                'shop_id', qe.shop_id,
+                'customer_id', qe.customer_id,
+                'barber_id', qe.barber_id,
+                'service_id', qe.service_id,
+                'guest_name', CASE
+                    WHEN c.id IS NOT NULL AND c.hide_name_from_shop AND NOT v_is_admin THEN 'Private Customer'
+                    ELSE qe.guest_name
+                END,
+                'guest_phone', CASE
+                    WHEN c.id IS NOT NULL AND c.hide_phone_from_shop AND NOT v_is_admin THEN NULL
+                    ELSE qe.guest_phone
+                END,
+                'queue_number', qe.queue_number,
+                'status', qe.status,
+                'qr_code_token', qe.qr_code_token,
+                'checked_in_at', qe.checked_in_at,
+                'original_price_paise', qe.original_price_paise,
+                'discount_paise', qe.discount_paise,
+                'final_price_paise', qe.final_price_paise,
+                'collected_paise', qe.collected_paise,
+                'outstanding_paise', qe.outstanding_paise,
+                'refund_paise', qe.refund_paise,
+                'payment_method', qe.payment_method,
+                'payment_status', qe.payment_status,
+                'service_started_at', qe.service_started_at,
+                'fee_paise', qe.fee_paise,
+                'fee_collected', qe.fee_collected,
+                'called_at', qe.called_at,
+                'completed_at', qe.completed_at,
+                'is_walkin', qe.is_walkin,
+                'is_billable', qe.is_billable,
+                'platform_fee_inr', qe.platform_fee_inr,
+                'queue_date', qe.queue_date,
+                'created_at', qe.created_at,
+                'updated_at', qe.updated_at,
+                'service', CASE WHEN s.id IS NULL THEN NULL ELSE to_jsonb(s) END,
+                'barber', CASE WHEN b.id IS NULL THEN NULL ELSE to_jsonb(b) END,
+                'customer', CASE
+                    WHEN c.id IS NULL THEN NULL
+                    ELSE jsonb_build_object(
+                        'id', c.id,
+                        'role', c.role,
+                        'full_name', CASE
+                            WHEN c.hide_name_from_shop AND NOT v_is_admin THEN 'Private Customer'
+                            ELSE c.full_name
+                        END,
+                        'phone', CASE
+                            WHEN c.hide_phone_from_shop AND NOT v_is_admin THEN NULL
+                            ELSE c.phone
+                        END,
+                        'avatar_url', CASE
+                            WHEN c.hide_name_from_shop AND NOT v_is_admin THEN NULL
+                            ELSE c.avatar_url
+                        END,
+                        'customer_code', c.customer_code,
+                        'hide_name_from_shop', c.hide_name_from_shop,
+                        'hide_phone_from_shop', c.hide_phone_from_shop,
+                        'created_at', c.created_at,
+                        'updated_at', c.updated_at
+                    )
+                END
+            ) AS payload
+        FROM public.queue_entries qe
+        LEFT JOIN public.services s ON s.id = qe.service_id
+        LEFT JOIN public.barbers b ON b.id = qe.barber_id
+        LEFT JOIN public.profiles c ON c.id = qe.customer_id
+        WHERE qe.shop_id = p_shop_id
+          AND (p_statuses IS NULL OR qe.status::text = ANY(p_statuses))
+          AND (
+              p_since IS NULL
+              OR qe.completed_at >= p_since
+              OR (qe.completed_at IS NULL AND qe.created_at >= p_since)
+          )
+    ) row_data;
+
+    RETURN v_results;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
+
+REVOKE ALL ON FUNCTION public.get_shop_queue_entries(UUID, TEXT[], TIMESTAMPTZ, BOOLEAN) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_shop_queue_entries(UUID, TEXT[], TIMESTAMPTZ, BOOLEAN) TO authenticated, service_role;
+
+-- ============================================================================
+-- Stage P (20261212000007): Hosted Checkout, Refunds, Settlements & Disputes
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.settlement_summary(p_shop_id UUID) RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE tz TEXT; freq TEXT; today DATE;
+BEGIN
+  IF (is_shop_owner(p_shop_id) OR is_admin()) IS NOT TRUE THEN RAISE EXCEPTION 'Shop access required'; END IF;
+  SELECT COALESCE(timezone, 'Asia/Kolkata') INTO tz FROM shops WHERE id = p_shop_id;
+  today := (now() AT TIME ZONE tz)::DATE;
+  SELECT frequency INTO freq FROM platform_settings WHERE id = 1;
+  RETURN (SELECT jsonb_build_object(
+    'balance_paise', COALESCE(SUM(amount_paise), 0),
+    'collected_paise', COALESCE(SUM(amount_paise) FILTER (WHERE kind = 'walkin'), 0),
+    'settled_paise', COALESCE(-SUM(amount_paise) FILTER (WHERE kind = 'settlement'), 0),
+    'eligible_count', count(*) FILTER (WHERE kind = 'walkin'),
+    'today_paise', COALESCE(SUM(amount_paise) FILTER (WHERE kind = 'walkin' AND (created_at AT TIME ZONE tz)::DATE = today), 0),
+    'uncollected_paise', (SELECT COALESCE(SUM(fee_paise), 0) FROM queue_entries WHERE shop_id = p_shop_id AND status = 'completed' AND is_walkin AND NOT fee_collected),
+    'next_due', CASE freq WHEN 'daily' THEN today + 1 WHEN 'weekly' THEN date_trunc('week', today)::DATE + 7 ELSE (date_trunc('month', today) + INTERVAL '1 month')::DATE END,
+    'frequency', freq,
+    'disputes', COALESCE((SELECT jsonb_agg(to_jsonb(t)) FROM (SELECT id, reason, status, created_at FROM settlement_disputes WHERE shop_id = p_shop_id ORDER BY created_at DESC LIMIT 20) t), '[]'),
+    'online_paise', (SELECT COALESCE(SUM(amount_paise), 0) FROM financial_ledger WHERE shop_id = p_shop_id AND kind = 'online'),
+    'refunded_paise', (SELECT COALESCE(-SUM(amount_paise), 0) FROM financial_ledger WHERE shop_id = p_shop_id AND kind = 'refund'),
+    'reversed_paise', COALESCE(-SUM(amount_paise) FILTER (WHERE kind = 'reversal'), 0),
+    'entries', COALESCE((SELECT jsonb_agg(to_jsonb(e) ORDER BY created_at DESC) FROM (SELECT id, kind, amount_paise, created_at FROM financial_ledger WHERE shop_id = p_shop_id AND kind IN ('walkin', 'settlement', 'reversal') ORDER BY created_at DESC LIMIT 100) e), '[]'))
+    FROM financial_ledger WHERE shop_id = p_shop_id AND kind IN ('walkin', 'settlement', 'reversal'));
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.raise_settlement_dispute(p_shop_id UUID, p_reason TEXT) RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  IF is_shop_owner(p_shop_id) IS NOT TRUE THEN RAISE EXCEPTION 'Owner required'; END IF;
+  INSERT INTO settlement_disputes(shop_id, reason) VALUES(p_shop_id, p_reason);
+  RETURN '{"success":true}';
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.capture_checkout(ref UUID, link TEXT, payment TEXT, amount INTEGER, charges INTEGER) RETURNS TEXT LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE o payment_orders; ticket UUID;
+BEGIN
+  SELECT * INTO STRICT o FROM payment_orders WHERE id = ref FOR UPDATE;
+  IF o.provider_link IS DISTINCT FROM link OR payment IS NULL OR o.amount_paise IS DISTINCT FROM amount THEN RAISE EXCEPTION 'Payment mismatch'; END IF;
+  IF o.payment_id = payment THEN RETURN o.status; END IF;
+  IF o.payment_id IS NOT NULL THEN RAISE EXCEPTION 'Conflicting payment'; END IF;
+  UPDATE payment_orders SET payment_id = payment, gateway_paise = charges, status = 'paid' WHERE id = ref;
+  BEGIN
+    IF o.expires_at <= now() OR NOT EXISTS (SELECT FROM profiles WHERE id = o.customer_id AND account_state = 'active') THEN RAISE EXCEPTION 'Expired'; END IF;
+    PERFORM 1 FROM shops WHERE id = o.shop_id FOR UPDATE;
+    IF o.service_id IS NULL THEN
+      IF NOT EXISTS (SELECT FROM shops WHERE id = o.shop_id AND owner_id = o.customer_id) OR amount > (SELECT COALESCE(SUM(amount_paise), 0) FROM financial_ledger WHERE shop_id = o.shop_id AND kind IN ('walkin', 'settlement', 'reversal')) THEN RAISE EXCEPTION 'Balance changed'; END IF;
+      INSERT INTO financial_ledger(shop_id, order_id, kind, amount_paise) VALUES(o.shop_id, ref, 'settlement', -amount);
+    ELSE
+      INSERT INTO queue_entries(shop_id, customer_id, service_id, barber_id, is_walkin, status) VALUES(o.shop_id, o.customer_id, o.service_id, o.barber_id, false, 'waiting') RETURNING id INTO ticket;
+      UPDATE payment_orders SET queue_id = ticket WHERE id = ref;
+      INSERT INTO financial_ledger(shop_id, queue_id, order_id, kind, amount_paise) VALUES(o.shop_id, ticket, ref, 'online', amount);
+    END IF;
+  EXCEPTION WHEN OTHERS THEN
+    UPDATE payment_orders SET status = 'refund_pending' WHERE id = ref;
+    RETURN 'refund_pending';
+  END;
+  RETURN 'paid';
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.queue_refund() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  UPDATE payment_orders SET status = 'refund_pending' WHERE queue_id = new.id AND status = 'paid';
+  RETURN new;
+END;
+$$;
+DROP TRIGGER IF EXISTS on_cancel ON public.queue_entries;
+CREATE TRIGGER on_cancel AFTER UPDATE OF status ON public.queue_entries FOR EACH ROW WHEN (new.status IN ('cancelled', 'no_show')) EXECUTE FUNCTION public.queue_refund();
+
+CREATE OR REPLACE FUNCTION public.record_refund(ref UUID, provider_ref TEXT, processed BOOLEAN) RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE o payment_orders;
+BEGIN
+  UPDATE payment_orders SET refund_id = provider_ref, status = CASE WHEN processed THEN 'refunded' ELSE 'refunding' END WHERE id = ref AND status IN ('refund_pending', 'refunding') RETURNING * INTO o;
+  IF FOUND AND processed AND o.queue_id IS NOT NULL THEN
+    INSERT INTO financial_ledger(shop_id, queue_id, order_id, kind, amount_paise) VALUES(o.shop_id, o.queue_id, o.id, 'refund', -o.amount_paise);
+  END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.resolve_dispute(dispute UUID, decision TEXT, entry UUID DEFAULT NULL) RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE d settlement_disputes; item financial_ledger;
+BEGIN
+  IF is_admin() IS NOT TRUE OR decision NOT IN ('resolved', 'rejected') THEN RAISE EXCEPTION 'Admin decision required'; END IF;
+  SELECT * INTO STRICT d FROM settlement_disputes WHERE id = dispute AND status = 'open' FOR UPDATE;
+  IF entry IS NOT NULL THEN
+    IF decision <> 'resolved' THEN RAISE EXCEPTION 'Cannot reverse a rejected dispute'; END IF;
+    PERFORM 1 FROM shops WHERE id = d.shop_id FOR UPDATE;
+    SELECT * INTO STRICT item FROM financial_ledger WHERE id = entry AND shop_id = d.shop_id AND kind = 'walkin';
+    INSERT INTO financial_ledger(shop_id, queue_id, kind, amount_paise) VALUES(d.shop_id, item.queue_id, 'reversal', -item.amount_paise);
+  END IF;
+  UPDATE settlement_disputes SET status = decision WHERE id = dispute;
+  INSERT INTO audit_logs(user_id, action, entity_type, entity_id, payload) VALUES(auth.uid(), 'SETTLEMENT_DECISION', 'settlement_disputes', dispute::text, jsonb_build_object('decision', decision, 'entry', entry));
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.resolve_dispute FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.resolve_dispute TO authenticated;
+REVOKE ALL ON FUNCTION public.get_fee_policy, public.set_fee_policy, public.settlement_summary, public.raise_settlement_dispute, public.complete_with_collection FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_fee_policy, public.set_fee_policy, public.settlement_summary, public.raise_settlement_dispute, public.complete_with_collection TO authenticated;
+
+-- ============================================================================
+-- Stage Q (20261212000008): Staff Chair State & Transaction Triggers
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.staff_breaks (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  shop_id UUID NOT NULL REFERENCES public.shops,
+  user_id UUID NOT NULL REFERENCES public.profiles,
+  barber_id UUID NOT NULL REFERENCES public.barbers,
+  kind TEXT NOT NULL CHECK (kind IN ('break', 'shift_end')),
+  started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  ended_at TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_break ON public.staff_breaks(barber_id) WHERE ended_at IS NULL;
+ALTER TABLE public.staff_breaks ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.staff_breaks FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.staff_breaks TO authenticated;
+DROP POLICY IF EXISTS break_access ON public.staff_breaks;
+CREATE POLICY break_access ON public.staff_breaks FOR SELECT TO authenticated USING (account_active() AND (user_id = auth.uid() OR is_shop_owner(shop_id)));
+
+CREATE OR REPLACE FUNCTION public.set_chair_state(chair UUID, action TEXT) RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE b barbers;
+BEGIN
+  SELECT * INTO STRICT b FROM barbers WHERE id = chair AND user_id = auth.uid() FOR UPDATE;
+  IF NOT account_active() OR NOT is_shop_staff(b.shop_id) THEN RAISE EXCEPTION 'Staff required'; END IF;
+  IF action = 'resume' THEN
+    UPDATE staff_breaks SET ended_at = now() WHERE barber_id = chair AND user_id = auth.uid() AND ended_at IS NULL;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Contact your owner to activate this chair'; END IF;
+  ELSE
+    IF NOT b.is_active OR EXISTS (SELECT FROM queue_entries WHERE barber_id = chair AND status = 'in_service') THEN RAISE EXCEPTION 'Finish active service first'; END IF;
+    INSERT INTO staff_breaks(shop_id, user_id, barber_id, kind) VALUES(b.shop_id, auth.uid(), chair, action);
+  END IF;
+  UPDATE barbers SET is_active = (action = 'resume') WHERE id = chair;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.set_chair_state FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.set_chair_state TO authenticated;
+
+CREATE UNIQUE INDEX IF NOT EXISTS notification_once ON public.notifications(user_id, (metadata->>'event_key')) WHERE metadata ? 'event_key';
+CREATE INDEX IF NOT EXISTS approved_location ON public.shops(latitude, longitude) WHERE status = 'approved';
+
+-- ============================================================================
+-- Stage R (20261212000009): Push Notification Delivery Queue
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.device_push_tokens (
+  token TEXT PRIMARY KEY CHECK (token ~ '^(Exponent|Expo)PushToken\[[A-Za-z0-9_-]+\]$'),
+  user_id UUID NOT NULL REFERENCES public.profiles,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS user_devices ON public.device_push_tokens(user_id);
+
+CREATE TABLE IF NOT EXISTS public.notification_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  notification_id UUID NOT NULL REFERENCES public.notifications ON DELETE CASCADE,
+  token TEXT NOT NULL REFERENCES public.device_push_tokens ON DELETE CASCADE,
+  ticket TEXT,
+  attempts INT NOT NULL DEFAULT 0,
+  retry_at TIMESTAMPTZ DEFAULT now(),
+  UNIQUE(notification_id, token)
+);
+CREATE INDEX IF NOT EXISTS due_delivery ON public.notification_logs(retry_at) WHERE retry_at IS NOT NULL;
+ALTER TABLE public.device_push_tokens ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.notification_logs ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.device_push_tokens, public.notification_logs FROM PUBLIC, anon, authenticated;
+GRANT SELECT, DELETE ON public.device_push_tokens TO service_role;
+GRANT SELECT, UPDATE ON public.notification_logs TO service_role;
+
+CREATE OR REPLACE FUNCTION public.enqueue_delivery() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  IF new.metadata ? 'event_key' THEN
+    INSERT INTO notification_logs(notification_id, token) SELECT new.id, token FROM device_push_tokens WHERE user_id = new.user_id ON CONFLICT DO NOTHING;
+  END IF;
+  RETURN new;
+END;
+$$;
+DROP TRIGGER IF EXISTS push_event ON public.notifications;
+CREATE TRIGGER push_event AFTER INSERT ON public.notifications FOR EACH ROW EXECUTE FUNCTION public.enqueue_delivery();
+
+CREATE OR REPLACE FUNCTION public.claim_push() RETURNS TABLE(id UUID, token TEXT, ticket TEXT, attempts INTEGER) LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  WITH due AS (
+    SELECT l.id FROM notification_logs l JOIN notifications n ON n.id = l.notification_id
+    JOIN device_push_tokens d ON d.token = l.token AND d.user_id = n.user_id JOIN profiles p ON p.id = n.user_id
+    WHERE p.account_state = 'active' AND l.retry_at <= now() AND l.attempts < 8 AND n.created_at > now() - INTERVAL '24 hours'
+    ORDER BY l.retry_at LIMIT 10 FOR UPDATE OF l SKIP LOCKED
+  )
+  UPDATE notification_logs l SET retry_at = now() + INTERVAL '2 minutes', attempts = l.attempts + 1 FROM due WHERE due.id = l.id
+  RETURNING l.id, l.token, l.ticket, l.attempts
+$$;
+
+-- ============================================================================
+-- Stage S (20261213000001): Queue Status Enum Extension ('called', 'skipped')
+-- ============================================================================
+-- (Note: On fresh installations 'called' and 'skipped' are already part of queue_status above;
+-- run ALTER TYPE statements separately if migrating an older live database inside SQL Editor.)
+
+-- ============================================================================
+-- Stage T (20261213000002): Complete Platform Upgrade
+-- ============================================================================
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS admin_scope TEXT NOT NULL DEFAULT 'super_admin'
+    CHECK (admin_scope IN ('super_admin', 'support_admin', 'finance_admin', 'verification_admin', 'regional_manager'));
+
+CREATE TABLE IF NOT EXISTS public.account_deletion_requests (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  reason TEXT,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'restored', 'expired')),
+  recovery_until TIMESTAMPTZ NOT NULL,
+  requested_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  resolved_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_deletion_requests_user ON public.account_deletion_requests(user_id, created_at DESC);
+ALTER TABLE public.account_deletion_requests ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.account_deletion_requests FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.account_deletion_requests TO authenticated;
+DROP POLICY IF EXISTS active_deletion_requests ON public.account_deletion_requests;
+CREATE POLICY active_deletion_requests ON public.account_deletion_requests AS RESTRICTIVE TO authenticated USING ((SELECT public.account_active()));
+DROP POLICY IF EXISTS read_deletion_requests ON public.account_deletion_requests;
+CREATE POLICY read_deletion_requests ON public.account_deletion_requests FOR SELECT TO authenticated USING (user_id = auth.uid() OR public.is_admin());
+
+CREATE OR REPLACE FUNCTION public.guard_profile_lifecycle() RETURNS TRIGGER
+LANGUAGE plpgsql SET search_path = '' AS $$
+BEGIN
+  IF tg_op = 'INSERT' THEN
+    IF new.account_state <> 'active' OR new.recovery_until IS NOT NULL OR new.access_revoked_at IS NOT NULL THEN
+      RAISE EXCEPTION 'Invalid initial access state';
+    END IF;
+    RETURN new;
+  END IF;
+  IF tg_op = 'DELETE' THEN
+    IF current_user IN ('anon', 'authenticated') THEN RAISE EXCEPTION 'Use a deletion request'; END IF;
+  ELSIF current_user IN ('anon', 'authenticated') AND
+      (new.account_state, new.recovery_until, new.access_revoked_at, new.admin_scope) IS DISTINCT FROM
+      (old.account_state, old.recovery_until, old.access_revoked_at, old.admin_scope) THEN
+    RAISE EXCEPTION 'Account state and admin scope require an administrative operation';
+  END IF;
+  IF old.role = 'admin' AND old.account_state = 'active' AND
+     (tg_op = 'DELETE' OR new.role <> 'admin' OR new.account_state <> 'active') THEN
+    PERFORM pg_advisory_xact_lock(19870221);
+    IF old.id = auth.uid() OR NOT EXISTS (
+      SELECT FROM public.profiles WHERE role = 'admin' AND account_state = 'active' AND id <> old.id
+    ) THEN RAISE EXCEPTION 'Cannot remove yourself or the last active administrator'; END IF;
+  END IF;
+  IF tg_op = 'DELETE' THEN RETURN old; END IF;
+  RETURN new;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.get_account_policy() RETURNS JSONB
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT jsonb_build_object('recovery_days', recovery_days) FROM public.account_policy WHERE singleton = true;
+$$;
+
+CREATE OR REPLACE FUNCTION public.set_account_policy(p_recovery_days INTEGER) RETURNS JSONB
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  IF public.is_admin() IS NOT TRUE THEN RAISE EXCEPTION 'Administrator required'; END IF;
+  IF p_recovery_days IS NULL OR p_recovery_days < 1 OR p_recovery_days > 365 THEN
+    RAISE EXCEPTION 'Recovery days must be between 1 and 365';
+  END IF;
+  UPDATE public.account_policy SET recovery_days = p_recovery_days WHERE singleton = true;
+  INSERT INTO public.audit_logs(user_id, action, entity_type, entity_id, payload)
+    VALUES(auth.uid(), 'ACCOUNT_POLICY_UPDATED', 'account_policy', 'singleton', jsonb_build_object('recovery_days', p_recovery_days));
+  RETURN public.get_account_policy();
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_set_admin_scope(p_user_id UUID, p_scope TEXT) RETURNS JSONB
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_caller_scope TEXT; v_target public.profiles%ROWTYPE;
+BEGIN
+  IF public.is_admin() IS NOT TRUE THEN RAISE EXCEPTION 'Administrator required'; END IF;
+  SELECT admin_scope INTO v_caller_scope FROM public.profiles WHERE id = auth.uid();
+  IF v_caller_scope IS DISTINCT FROM 'super_admin' THEN
+    RAISE EXCEPTION 'Super Admin scope required to change administrative roles';
+  END IF;
+  IF p_scope NOT IN ('super_admin', 'support_admin', 'finance_admin', 'verification_admin', 'regional_manager') THEN
+    RAISE EXCEPTION 'Invalid administrative scope';
+  END IF;
+  SELECT * INTO STRICT v_target FROM public.profiles WHERE id = p_user_id FOR UPDATE;
+  IF v_target.role <> 'admin' THEN RAISE EXCEPTION 'Target account must have admin role'; END IF;
+  IF p_user_id = auth.uid() AND p_scope <> 'super_admin' THEN
+    RAISE EXCEPTION 'Cannot downgrade your own Super Admin scope';
+  END IF;
+  UPDATE public.profiles SET admin_scope = p_scope, updated_at = now() WHERE id = p_user_id;
+  INSERT INTO public.audit_logs(user_id, action, entity_type, entity_id, payload)
+    VALUES(auth.uid(), 'ADMIN_SCOPE_CHANGED', 'profiles', p_user_id::text, jsonb_build_object('previous', v_target.admin_scope, 'scope', p_scope));
+  RETURN jsonb_build_object('success', true, 'user_id', p_user_id, 'admin_scope', p_scope);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_set_account_state(p_user_id UUID, p_state TEXT, p_reason TEXT) RETURNS JSONB
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE prior public.profiles%ROWTYPE; deadline TIMESTAMPTZ; caller UUID := auth.uid();
+BEGIN
+  PERFORM pg_advisory_xact_lock(19870221);
+  IF caller IS NULL OR NOT public.account_active() THEN RAISE EXCEPTION 'Sign in required'; END IF;
+  SELECT * INTO STRICT prior FROM public.profiles WHERE id = p_user_id FOR UPDATE;
+  IF caller = p_user_id THEN
+    IF p_state IS DISTINCT FROM 'deletion_requested' OR prior.role = 'admin' THEN RAISE EXCEPTION 'Self action forbidden'; END IF;
+  ELSIF NOT public.is_admin() THEN RAISE EXCEPTION 'Administrator required'; END IF;
+  IF prior.account_state = p_state THEN RETURN jsonb_build_object('success', true, 'state', p_state); END IF;
+  IF prior.account_state = 'deletion_requested' AND (p_state <> 'active' OR prior.recovery_until <= now()) THEN
+    RAISE EXCEPTION 'Deletion request requires recovery within the configured period or manual review';
+  END IF;
+  IF p_state = 'deletion_requested' THEN
+    SELECT now() + make_interval(days => recovery_days) INTO STRICT deadline FROM public.account_policy;
+  END IF;
+  PERFORM 1 FROM auth.users WHERE id = p_user_id AND
+    (banned_until IS NULL OR banned_until <= now() OR
+      (prior.account_state <> 'active' AND banned_until = '9999-12-31 00:00:00+00'::timestamptz)) FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Missing login or independent ban requires review'; END IF;
+  UPDATE auth.users SET banned_until = CASE WHEN p_state <> 'active' THEN '9999-12-31 00:00:00+00'::timestamptz END
+    WHERE id = p_user_id;
+  IF p_state <> 'active' THEN DELETE FROM auth.sessions WHERE user_id = p_user_id; END IF;
+  UPDATE public.profiles SET account_state = p_state, recovery_until = deadline, access_revoked_at = clock_timestamp() WHERE id = p_user_id;
+  IF p_state = 'deletion_requested' THEN
+    INSERT INTO public.account_deletion_requests(user_id, reason, status, recovery_until, requested_by)
+      VALUES(p_user_id, left(trim(coalesce(p_reason, 'User request')), 300), 'pending', deadline, caller);
+  ELSIF prior.account_state = 'deletion_requested' AND p_state = 'active' THEN
+    UPDATE public.account_deletion_requests SET status = 'restored', resolved_by = caller, updated_at = now()
+      WHERE user_id = p_user_id AND status = 'pending';
+  END IF;
+  INSERT INTO public.audit_logs(user_id, action, entity_type, entity_id, payload)
+    VALUES(caller, 'ACCOUNT_STATE_CHANGED', 'profiles', p_user_id::text,
+      jsonb_build_object('previous', prior.account_state, 'state', p_state, 'reason', left(trim(p_reason), 300), 'recovery_until', deadline));
+  RETURN jsonb_build_object('success', true, 'state', p_state, 'recovery_until', deadline);
+END;
+$$;
+
+ALTER TABLE public.shops
+  ADD COLUMN IF NOT EXISTS city TEXT,
+  ADD COLUMN IF NOT EXISTS district TEXT,
+  ADD COLUMN IF NOT EXISTS weekly_holidays INTEGER[] NOT NULL DEFAULT '{}',
+  ADD COLUMN IF NOT EXISTS photos TEXT[] NOT NULL DEFAULT '{}',
+  ADD COLUMN IF NOT EXISTS logo_url TEXT,
+  ADD COLUMN IF NOT EXISTS emergency_closed BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS offer_label TEXT;
+
+CREATE TABLE IF NOT EXISTS public.shop_holidays (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  shop_id UUID NOT NULL REFERENCES public.shops(id) ON DELETE CASCADE,
+  holiday_date DATE NOT NULL,
+  reason TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE(shop_id, holiday_date)
+);
+ALTER TABLE public.shop_holidays ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.shop_holidays FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, DELETE ON public.shop_holidays TO authenticated;
+DROP POLICY IF EXISTS active_shop_holidays ON public.shop_holidays;
+CREATE POLICY active_shop_holidays ON public.shop_holidays AS RESTRICTIVE TO authenticated USING ((SELECT public.account_active()));
+DROP POLICY IF EXISTS read_shop_holidays ON public.shop_holidays;
+CREATE POLICY read_shop_holidays ON public.shop_holidays FOR SELECT TO authenticated
+  USING (public.is_shop_owner(shop_id) OR public.is_shop_staff(shop_id) OR public.is_admin() OR EXISTS (SELECT 1 FROM public.shops s WHERE s.id = shop_holidays.shop_id AND s.status = 'approved'));
+DROP POLICY IF EXISTS manage_shop_holidays ON public.shop_holidays;
+CREATE POLICY manage_shop_holidays ON public.shop_holidays FOR ALL TO authenticated
+  USING (public.is_shop_owner(shop_id) OR public.is_admin()) WITH CHECK (public.is_shop_owner(shop_id) OR public.is_admin());
+
+ALTER TABLE public.services
+  ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'General',
+  ADD COLUMN IF NOT EXISTS discount_paise INTEGER NOT NULL DEFAULT 0 CHECK (discount_paise >= 0),
+  ADD COLUMN IF NOT EXISTS image_url TEXT,
+  ADD COLUMN IF NOT EXISTS is_package BOOLEAN NOT NULL DEFAULT false;
+
+ALTER TABLE public.shop_expenses
+  ADD COLUMN IF NOT EXISTS expense_date DATE NOT NULL DEFAULT CURRENT_DATE,
+  ADD COLUMN IF NOT EXISTS description TEXT,
+  ADD COLUMN IF NOT EXISTS receipt_url TEXT;
+GRANT INSERT(shop_id, category, amount_paise, expense_date, description, receipt_url), UPDATE(category, amount_paise, expense_date, description, receipt_url), DELETE ON public.shop_expenses TO authenticated;
+
+CREATE TABLE IF NOT EXISTS public.staff_salary_records (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  shop_id UUID NOT NULL REFERENCES public.shops(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  staff_name TEXT NOT NULL,
+  amount_paise INTEGER NOT NULL CHECK (amount_paise >= 0),
+  pay_month TEXT NOT NULL CHECK (pay_month ~ '^\d{4}-\d{2}$'),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid')),
+  paid_at TIMESTAMPTZ,
+  notes TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_salary_shop_month ON public.staff_salary_records(shop_id, pay_month DESC);
+ALTER TABLE public.staff_salary_records ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.staff_salary_records FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.staff_salary_records TO authenticated;
+DROP POLICY IF EXISTS active_salary_records ON public.staff_salary_records;
+CREATE POLICY active_salary_records ON public.staff_salary_records AS RESTRICTIVE TO authenticated USING ((SELECT public.account_active()));
+DROP POLICY IF EXISTS read_salary_records ON public.staff_salary_records;
+CREATE POLICY read_salary_records ON public.staff_salary_records FOR SELECT TO authenticated USING (user_id = auth.uid() OR public.is_shop_owner(shop_id) OR public.is_admin());
+DROP POLICY IF EXISTS manage_salary_records ON public.staff_salary_records;
+CREATE POLICY manage_salary_records ON public.staff_salary_records FOR ALL TO authenticated USING (public.is_shop_owner(shop_id)) WITH CHECK (public.is_shop_owner(shop_id));
+
+CREATE TABLE IF NOT EXISTS public.customer_favourites (
+  customer_id UUID NOT NULL DEFAULT auth.uid() REFERENCES public.profiles(id) ON DELETE CASCADE,
+  shop_id UUID NOT NULL REFERENCES public.shops(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (customer_id, shop_id)
+);
+ALTER TABLE public.customer_favourites ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.customer_favourites FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, DELETE ON public.customer_favourites TO authenticated;
+DROP POLICY IF EXISTS active_customer_favourites ON public.customer_favourites;
+CREATE POLICY active_customer_favourites ON public.customer_favourites AS RESTRICTIVE TO authenticated USING ((SELECT public.account_active()));
+DROP POLICY IF EXISTS own_customer_favourites ON public.customer_favourites;
+CREATE POLICY own_customer_favourites ON public.customer_favourites FOR ALL TO authenticated USING (customer_id = auth.uid()) WITH CHECK (customer_id = auth.uid());
+
+ALTER TABLE public.shop_reviews
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS is_reported BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS report_reason TEXT,
+  ADD COLUMN IF NOT EXISTS moderation_status TEXT NOT NULL DEFAULT 'visible' CHECK (moderation_status IN ('visible', 'flagged', 'hidden'));
+GRANT UPDATE(rating, comment, updated_at) ON public.shop_reviews TO authenticated;
+DROP POLICY IF EXISTS review_update_own ON public.shop_reviews;
+CREATE POLICY review_update_own ON public.shop_reviews FOR UPDATE TO authenticated USING (customer_id = auth.uid()) WITH CHECK (customer_id = auth.uid() AND moderation_status <> 'hidden');
+
+DROP FUNCTION IF EXISTS public.get_shop_reviews(UUID);
+CREATE FUNCTION public.get_shop_reviews(p_shop_id UUID)
+RETURNS TABLE(queue_id UUID, customer_id UUID, rating INTEGER, comment TEXT, created_at TIMESTAMPTZ, updated_at TIMESTAMPTZ, moderation_status TEXT)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT r.queue_id, r.customer_id, r.rating, r.comment, r.created_at, r.updated_at, r.moderation_status
+  FROM public.shop_reviews r
+  WHERE r.shop_id = p_shop_id AND public.account_active()
+    AND (r.moderation_status <> 'hidden' OR public.is_admin() OR r.customer_id = auth.uid())
+  ORDER BY r.created_at DESC LIMIT 50;
+$$;
+
+CREATE OR REPLACE FUNCTION public.report_shop_review(p_queue_id UUID, p_reason TEXT) RETURNS VOID
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  IF NOT public.account_active() THEN RAISE EXCEPTION 'Sign in required'; END IF;
+  IF length(trim(coalesce(p_reason, ''))) < 3 THEN RAISE EXCEPTION 'Provide a brief reason'; END IF;
+  UPDATE public.shop_reviews
+    SET is_reported = true, report_reason = left(trim(p_reason), 300),
+        moderation_status = CASE WHEN moderation_status = 'visible' THEN 'flagged' ELSE moderation_status END
+    WHERE queue_id = p_queue_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Review not found'; END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.moderate_shop_review(p_queue_id UUID, p_status TEXT) RETURNS VOID
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  IF public.is_admin() IS NOT TRUE THEN RAISE EXCEPTION 'Administrator required'; END IF;
+  IF p_status NOT IN ('visible', 'flagged', 'hidden') THEN RAISE EXCEPTION 'Invalid moderation status'; END IF;
+  UPDATE public.shop_reviews SET moderation_status = p_status, is_reported = (p_status = 'flagged') WHERE queue_id = p_queue_id;
+  INSERT INTO public.audit_logs(user_id, action, entity_type, entity_id, payload)
+    VALUES(auth.uid(), 'REVIEW_MODERATED', 'shop_reviews', p_queue_id::text, jsonb_build_object('status', p_status));
+END;
+$$;
+
+ALTER TABLE public.platform_settings
+  ADD COLUMN IF NOT EXISTS maintenance_mode BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS min_app_version TEXT NOT NULL DEFAULT '1.0.0',
+  ADD COLUMN IF NOT EXISTS settlement_due_days INTEGER NOT NULL DEFAULT 7 CHECK (settlement_due_days BETWEEN 1 AND 60),
+  ADD COLUMN IF NOT EXISTS fee_effective_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS fees_enabled BOOLEAN NOT NULL DEFAULT true;
+
+CREATE TABLE IF NOT EXISTS public.feature_flags (
+  key TEXT PRIMARY KEY,
+  enabled BOOLEAN NOT NULL DEFAULT false,
+  description TEXT,
+  updated_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO public.feature_flags(key, enabled, description) VALUES
+  ('special_offers', true, 'Display shop offers and promotions on customer home'),
+  ('manual_location_selector', true, 'Allow manual city/district selection when GPS is unavailable'),
+  ('push_notifications', true, 'Enable Expo push dispatch queue'),
+  ('maintenance_banner', false, 'Show global maintenance notice across client apps')
+ON CONFLICT (key) DO NOTHING;
+
+ALTER TABLE public.feature_flags ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.feature_flags FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.feature_flags TO anon, authenticated;
+DROP POLICY IF EXISTS read_feature_flags ON public.feature_flags;
+CREATE POLICY read_feature_flags ON public.feature_flags FOR SELECT USING (true);
+
+CREATE OR REPLACE FUNCTION public.get_fee_policy() RETURNS JSONB
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT jsonb_build_object(
+    'online_paise', CASE WHEN fees_enabled THEN online_paise ELSE 0 END,
+    'walkin_paise', CASE WHEN fees_enabled THEN walkin_paise ELSE 0 END,
+    'configured_online_paise', online_paise,
+    'configured_walkin_paise', walkin_paise,
+    'fees_enabled', fees_enabled,
+    'frequency', frequency,
+    'maintenance_mode', maintenance_mode,
+    'min_app_version', min_app_version,
+    'settlement_due_days', settlement_due_days,
+    'fee_effective_at', fee_effective_at
+  ) FROM public.platform_settings WHERE id = 1;
+$$;
+
+CREATE OR REPLACE FUNCTION public.set_platform_operational_settings(
+  p_online_paise INTEGER, p_walkin_paise INTEGER, p_frequency TEXT,
+  p_fees_enabled BOOLEAN, p_maintenance_mode BOOLEAN, p_min_app_version TEXT, p_settlement_due_days INTEGER
+) RETURNS JSONB
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  IF public.is_admin() IS NOT TRUE THEN RAISE EXCEPTION 'Admin required'; END IF;
+  UPDATE public.platform_settings
+  SET online_paise = p_online_paise, walkin_paise = p_walkin_paise, frequency = p_frequency,
+      fees_enabled = COALESCE(p_fees_enabled, true), maintenance_mode = COALESCE(p_maintenance_mode, false),
+      min_app_version = COALESCE(NULLIF(trim(p_min_app_version), ''), '1.0.0'),
+      settlement_due_days = COALESCE(p_settlement_due_days, 7), fee_effective_at = now(),
+      updated_by = auth.uid(), updated_at = now()
+  WHERE id = 1;
+  INSERT INTO public.audit_logs(user_id, action, entity_type, entity_id, payload)
+    VALUES(auth.uid(), 'PLATFORM_SETTINGS_UPDATED', 'platform_settings', '1', public.get_fee_policy());
+  RETURN public.get_fee_policy();
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.set_feature_flag(p_key TEXT, p_enabled BOOLEAN) RETURNS JSONB
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  IF public.is_admin() IS NOT TRUE THEN RAISE EXCEPTION 'Admin required'; END IF;
+  INSERT INTO public.feature_flags(key, enabled, updated_by, updated_at) VALUES(p_key, p_enabled, auth.uid(), now())
+    ON CONFLICT (key) DO UPDATE SET enabled = p_enabled, updated_by = auth.uid(), updated_at = now();
+  INSERT INTO public.audit_logs(user_id, action, entity_type, entity_id, payload)
+    VALUES(auth.uid(), 'FEATURE_FLAG_UPDATED', 'feature_flags', p_key, jsonb_build_object('enabled', p_enabled));
+  RETURN jsonb_build_object('key', p_key, 'enabled', p_enabled);
+END;
+$$;
+
+CREATE TABLE IF NOT EXISTS public.payment_webhook_events (
+  id TEXT PRIMARY KEY,
+  event_type TEXT NOT NULL,
+  order_id UUID REFERENCES public.payment_orders(id) ON DELETE SET NULL,
+  payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+  processed_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE public.payment_webhook_events ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.payment_webhook_events FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT ON public.payment_webhook_events TO service_role;
+
+CREATE OR REPLACE FUNCTION public.cancel_checkout_order(p_order_id UUID) RETURNS JSONB
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_order public.payment_orders%ROWTYPE;
+BEGIN
+  IF NOT public.account_active() THEN RAISE EXCEPTION 'Sign in required'; END IF;
+  SELECT * INTO STRICT v_order FROM public.payment_orders WHERE id = p_order_id FOR UPDATE;
+  IF v_order.customer_id <> auth.uid() AND NOT public.is_admin() THEN RAISE EXCEPTION 'Unauthorized'; END IF;
+  IF v_order.status <> 'pending' THEN
+    RETURN jsonb_build_object('success', true, 'status', v_order.status, 'provider_link', v_order.provider_link);
+  END IF;
+  UPDATE public.payment_orders SET status = 'expired' WHERE id = p_order_id AND status = 'pending';
+  RETURN jsonb_build_object('success', true, 'status', 'expired', 'provider_link', v_order.provider_link);
+END;
+$$;
+
+DROP POLICY IF EXISTS require_service_rpc ON public.queue_entries;
+CREATE POLICY require_service_rpc ON public.queue_entries AS RESTRICTIVE FOR UPDATE TO authenticated
+  USING (status::text IN ('waiting', 'called', 'skipped', 'in_service'))
+  WITH CHECK (status::text IN ('cancelled', 'no_show'));
+
+CREATE OR REPLACE FUNCTION public.guard_transaction() RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE cap INTEGER; o payment_orders; price INTEGER; disc INTEGER; v_enabled BOOLEAN;
+BEGIN
+  IF tg_op = 'INSERT' THEN
+    SELECT queue_capacity INTO cap FROM shops WHERE id = new.shop_id FOR UPDATE;
+    IF cap IS NOT NULL AND (SELECT count(*) FROM queue_entries WHERE shop_id = new.shop_id AND status::text IN ('waiting', 'called', 'in_service')) >= cap THEN
+      RAISE EXCEPTION 'Queue full';
+    END IF;
+    SELECT round(s.price * 100)::integer, LEAST(round(s.price * 100)::integer, COALESCE(s.discount_paise, 0))
+      INTO STRICT price, disc FROM services s WHERE s.id = new.service_id AND s.shop_id = new.shop_id AND s.is_active;
+    new.original_price_paise := price; new.discount_paise := disc; new.refund_paise := 0;
+    new.collected_paise := 0; new.payment_status := 'unpaid'; new.service_started_at := NULL; new.created_at := now();
+    SELECT fees_enabled, CASE WHEN new.is_walkin THEN walkin_paise ELSE online_paise END INTO STRICT v_enabled, new.fee_paise FROM platform_settings WHERE id = 1;
+    IF NOT v_enabled THEN new.fee_paise := 0; END IF;
+    IF NOT new.is_walkin THEN
+      SELECT * INTO o FROM payment_orders
+        WHERE payment_id IS NOT NULL AND status = 'paid' AND queue_id IS NULL
+          AND customer_id = new.customer_id AND shop_id = new.shop_id
+          AND service_id = new.service_id AND barber_id IS NOT DISTINCT FROM new.barber_id FOR UPDATE;
+      IF FOUND THEN
+        new.original_price_paise := o.price_paise; new.discount_paise := LEAST(o.price_paise, disc);
+        new.fee_paise := o.amount_paise; new.fee_collected := true;
+      ELSIF new.fee_paise <> 0 THEN
+        RAISE EXCEPTION 'Verified checkout required';
+      END IF;
+    END IF;
+  ELSE
+    IF old.status::text IN ('completed', 'cancelled', 'no_show') AND new.status::text <> old.status::text THEN
+      RAISE EXCEPTION 'Ticket already closed';
+    END IF;
+    IF old.status::text = 'in_service' AND (new.status::text IN ('waiting', 'called', 'skipped') OR new.barber_id IS DISTINCT FROM old.barber_id) THEN
+      RAISE EXCEPTION 'Invalid service transition';
+    END IF;
+    IF new.status::text = 'called' AND old.status::text IN ('waiting', 'skipped') THEN
+      new.called_at := COALESCE(new.called_at, now());
+    END IF;
+    IF new.status::text = 'in_service' AND old.status::text IN ('waiting', 'called') THEN
+      PERFORM 1 FROM shops WHERE id = new.shop_id FOR UPDATE;
+      IF new.barber_id IS NULL THEN
+        SELECT b.id INTO new.barber_id FROM barbers b
+          WHERE b.shop_id = new.shop_id AND b.is_active
+            AND NOT EXISTS (SELECT FROM queue_entries q WHERE q.barber_id = b.id AND q.status::text = 'in_service')
+          ORDER BY b.id LIMIT 1 FOR UPDATE;
+        IF new.barber_id IS NULL AND (EXISTS (SELECT FROM barbers WHERE shop_id = new.shop_id) OR EXISTS (SELECT FROM queue_entries WHERE shop_id = new.shop_id AND status::text = 'in_service')) THEN
+          RAISE EXCEPTION 'No free chair';
+        END IF;
+      END IF;
+      IF new.barber_id IS NOT NULL THEN
+        PERFORM 1 FROM barbers WHERE id = new.barber_id AND shop_id = new.shop_id AND is_active FOR UPDATE;
+        IF NOT FOUND OR EXISTS (SELECT FROM queue_entries WHERE barber_id = new.barber_id AND status::text = 'in_service' AND id <> new.id) THEN
+          RAISE EXCEPTION 'Chair unavailable';
+        END IF;
+      END IF;
+      new.service_started_at := now();
+      new.called_at := COALESCE(new.called_at, now());
+    END IF;
+    IF new.status::text = 'completed' AND old.status::text <> 'completed' THEN new.completed_at := now(); END IF;
+  END IF;
+  RETURN new;
+END;
+$$;
+DROP TRIGGER IF EXISTS zz_transaction ON public.queue_entries;
+CREATE TRIGGER zz_transaction BEFORE INSERT OR UPDATE ON public.queue_entries FOR EACH ROW EXECUTE FUNCTION public.guard_transaction();
+
+CREATE OR REPLACE FUNCTION public.start_service_atomic(p_entry_id UUID, p_barber_id UUID DEFAULT NULL) RETURNS JSONB AS $$
+DECLARE v_entry public.queue_entries%ROWTYPE; v_shop_id UUID; v_existing_active_count INTEGER := 0; v_barber_count INTEGER := 0;
+BEGIN
+  SELECT * INTO v_entry FROM public.queue_entries WHERE id = p_entry_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Queue entry not found.'; END IF;
+  v_shop_id := v_entry.shop_id;
+  IF NOT (public.is_admin() OR public.is_shop_staff(v_shop_id) OR public.is_shop_owner(v_shop_id)) THEN
+    RAISE EXCEPTION 'Unauthorized to start service for this shop.';
+  END IF;
+  IF v_entry.status::text NOT IN ('waiting', 'called') THEN
+    RAISE EXCEPTION 'Cannot start service: Ticket #% is already "%".', v_entry.queue_number, v_entry.status;
+  END IF;
+  IF p_barber_id IS NOT NULL THEN
+    SELECT COUNT(*) INTO v_existing_active_count FROM public.queue_entries WHERE shop_id = v_shop_id AND barber_id = p_barber_id AND status::text = 'in_service';
+    IF v_existing_active_count > 0 THEN RAISE EXCEPTION 'This barber already has an active client in service.'; END IF;
+  ELSE
+    SELECT COUNT(*) INTO v_barber_count FROM public.barbers WHERE shop_id = v_shop_id AND is_active = true;
+    IF v_barber_count <= 1 THEN
+      SELECT COUNT(*) INTO v_existing_active_count FROM public.queue_entries WHERE shop_id = v_shop_id AND status::text = 'in_service';
+      IF v_existing_active_count > 0 THEN RAISE EXCEPTION 'Shop chair is currently occupied with an active client.'; END IF;
+    END IF;
+  END IF;
+  UPDATE public.queue_entries SET status = 'in_service', called_at = COALESCE(called_at, timezone('utc'::text, now())), barber_id = COALESCE(p_barber_id, barber_id), updated_at = timezone('utc'::text, now()) WHERE id = p_entry_id;
+  RETURN jsonb_build_object('success', true, 'entry_id', p_entry_id, 'status', 'in_service', 'queue_number', v_entry.queue_number);
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
+
+CREATE OR REPLACE FUNCTION public.call_queue_entry(p_entry_id UUID, p_barber_id UUID DEFAULT NULL) RETURNS JSONB
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_entry public.queue_entries%ROWTYPE;
+BEGIN
+  SELECT * INTO STRICT v_entry FROM public.queue_entries WHERE id = p_entry_id FOR UPDATE;
+  IF NOT (public.is_admin() OR public.is_shop_staff(v_entry.shop_id) OR public.is_shop_owner(v_entry.shop_id)) THEN RAISE EXCEPTION 'Unauthorized'; END IF;
+  IF v_entry.status::text NOT IN ('waiting', 'skipped') THEN RAISE EXCEPTION 'Only waiting or skipped tickets can be called'; END IF;
+  UPDATE public.queue_entries SET status = 'called', barber_id = COALESCE(p_barber_id, barber_id), called_at = COALESCE(called_at, now()), updated_at = now() WHERE id = p_entry_id;
+  RETURN jsonb_build_object('success', true, 'entry_id', p_entry_id, 'status', 'called');
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.skip_queue_entry(p_entry_id UUID) RETURNS JSONB
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_entry public.queue_entries%ROWTYPE;
+BEGIN
+  SELECT * INTO STRICT v_entry FROM public.queue_entries WHERE id = p_entry_id FOR UPDATE;
+  IF NOT (public.is_admin() OR public.is_shop_staff(v_entry.shop_id) OR public.is_shop_owner(v_entry.shop_id)) THEN RAISE EXCEPTION 'Unauthorized'; END IF;
+  IF v_entry.status::text NOT IN ('waiting', 'called') THEN RAISE EXCEPTION 'Only waiting or called tickets can be skipped'; END IF;
+  UPDATE public.queue_entries SET status = 'skipped', updated_at = now() WHERE id = p_entry_id;
+  RETURN jsonb_build_object('success', true, 'entry_id', p_entry_id, 'status', 'skipped');
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.recall_skipped_entry(p_entry_id UUID) RETURNS JSONB
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_entry public.queue_entries%ROWTYPE;
+BEGIN
+  SELECT * INTO STRICT v_entry FROM public.queue_entries WHERE id = p_entry_id FOR UPDATE;
+  IF NOT (public.is_admin() OR public.is_shop_staff(v_entry.shop_id) OR public.is_shop_owner(v_entry.shop_id)) THEN RAISE EXCEPTION 'Unauthorized'; END IF;
+  IF v_entry.status::text <> 'skipped' THEN RAISE EXCEPTION 'Only skipped tickets can be recalled'; END IF;
+  UPDATE public.queue_entries SET status = 'waiting', updated_at = now() WHERE id = p_entry_id;
+  RETURN jsonb_build_object('success', true, 'entry_id', p_entry_id, 'status', 'waiting');
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.reassign_queue_barber(p_entry_id UUID, p_barber_id UUID DEFAULT NULL) RETURNS JSONB
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_entry public.queue_entries%ROWTYPE;
+BEGIN
+  SELECT * INTO STRICT v_entry FROM public.queue_entries WHERE id = p_entry_id FOR UPDATE;
+  IF NOT (public.is_admin() OR public.is_shop_staff(v_entry.shop_id) OR public.is_shop_owner(v_entry.shop_id)) THEN RAISE EXCEPTION 'Unauthorized'; END IF;
+  IF v_entry.status::text NOT IN ('waiting', 'called', 'skipped') THEN RAISE EXCEPTION 'Cannot reassign barber after service started or closed'; END IF;
+  IF p_barber_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.barbers WHERE id = p_barber_id AND shop_id = v_entry.shop_id AND is_active = true) THEN
+    RAISE EXCEPTION 'Target barber is unavailable in this shop';
+  END IF;
+  UPDATE public.queue_entries SET barber_id = p_barber_id, updated_at = now() WHERE id = p_entry_id;
+  RETURN jsonb_build_object('success', true, 'entry_id', p_entry_id, 'barber_id', p_barber_id);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.queue_summary_for(ids UUID[])
+RETURNS TABLE(shop_id UUID, waiting_count BIGINT, estimated_wait_minutes BIGINT)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT h.id, count(q.id) FILTER (WHERE q.status::text IN ('waiting', 'called')),
+    CASE WHEN b.total > 0 AND b.available = 0 THEN -1 ELSE ceil(coalesce(sum(
+      CASE WHEN q.status::text = 'in_service' THEN greatest(0, s.avg_minutes - extract(epoch FROM now() - coalesce(q.service_started_at, q.called_at, now())) / 60)
+      ELSE s.avg_minutes END), 0)::numeric / greatest(1, b.available))::bigint END
+  FROM shops h
+  CROSS JOIN LATERAL (SELECT count(*) total, count(*) FILTER (WHERE is_active) available FROM barbers WHERE shop_id = h.id) b
+  LEFT JOIN queue_entries q ON q.shop_id = h.id AND q.status::text IN ('waiting', 'called', 'in_service')
+  LEFT JOIN services s ON s.id = q.service_id
+  WHERE h.id = ANY(ids[1:250]) AND h.status = 'approved' AND public.account_active()
+  GROUP BY h.id, b.total, b.available
+$$;
+
+CREATE OR REPLACE FUNCTION public.notify_transaction() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE msg TEXT; v_owner_id UUID;
+BEGIN
+  IF tg_op = 'UPDATE' AND old.status::text = new.status::text THEN RETURN new; END IF;
+  IF new.customer_id IS NOT NULL THEN
+    msg := CASE new.status::text
+      WHEN 'waiting' THEN 'Queue ticket confirmed'
+      WHEN 'called' THEN 'Your turn! Please proceed to the barber chair'
+      WHEN 'in_service' THEN 'Service started'
+      WHEN 'skipped' THEN 'Ticket skipped - please check with staff'
+      WHEN 'cancelled' THEN 'Ticket cancelled'
+      WHEN 'no_show' THEN 'Ticket closed'
+      WHEN 'completed' THEN 'Service completed'
+      WHEN 'paid' THEN 'Payment received'
+      WHEN 'refund_pending' THEN 'Refund requested'
+      WHEN 'refunded' THEN 'Refund processed'
+    END;
+    IF msg IS NOT NULL THEN
+      INSERT INTO public.notifications(user_id, title, message, type, metadata)
+        VALUES(new.customer_id, 'QuickCut', msg, 'queue_update',
+          jsonb_build_object('event_key', new.id::text || ':' || new.status::text,
+            'screen', CASE WHEN tg_table_name = 'payment_orders' THEN 'history' ELSE 'queue' END))
+        ON CONFLICT DO NOTHING;
+    END IF;
+  END IF;
+  IF tg_table_name = 'queue_entries' THEN
+    IF tg_op = 'INSERT' AND NOT new.is_walkin THEN
+      SELECT owner_id INTO v_owner_id FROM public.shops WHERE id = new.shop_id;
+      IF v_owner_id IS NOT NULL THEN
+        INSERT INTO public.notifications(user_id, title, message, type, metadata)
+          VALUES(v_owner_id, 'QuickCut', 'New customer joined your queue', 'queue_update',
+            jsonb_build_object('event_key', 'owner:' || new.id::text, 'screen', 'queue'))
+          ON CONFLICT DO NOTHING;
+      END IF;
+    END IF;
+  END IF;
+  RETURN new;
+END;
+$$;
+DROP TRIGGER IF EXISTS queue_notice ON public.queue_entries;
+CREATE TRIGGER queue_notice AFTER INSERT OR UPDATE OF status ON public.queue_entries FOR EACH ROW EXECUTE FUNCTION public.notify_transaction();
+DROP TRIGGER IF EXISTS payment_notice ON public.payment_orders;
+CREATE TRIGGER payment_notice AFTER UPDATE OF status ON public.payment_orders FOR EACH ROW EXECUTE FUNCTION public.notify_transaction();
+
+CREATE OR REPLACE FUNCTION public.register_push(device TEXT, enabled BOOLEAN) RETURNS VOID
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  IF NOT public.account_active() THEN RAISE EXCEPTION 'Sign in required'; END IF;
+  IF enabled THEN
+    INSERT INTO public.device_push_tokens(token, user_id, updated_at) VALUES(device, auth.uid(), now())
+      ON CONFLICT(token) DO UPDATE SET user_id = auth.uid(), updated_at = now();
+  ELSE
+    DELETE FROM public.device_push_tokens WHERE user_id = auth.uid() AND token = device;
+  END IF;
+END;
+$$;
+
+-- ============================================================================
+-- Stage U (20261213000003): QA Fixes, Moderation & Check-In / Wait Alignment
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.verify_qr_checkin(p_entry_id UUID, p_qr_token TEXT)
+RETURNS JSONB AS $$
+DECLARE
+  v_entry public.queue_entries%ROWTYPE; v_shop_tz TEXT; v_current_local_date DATE;
+  v_is_staff BOOLEAN; v_is_owner BOOLEAN; v_is_admin BOOLEAN; v_is_service_role BOOLEAN;
+  v_token_clean TEXT; v_json_payload JSONB; v_token_matched BOOLEAN := false;
+BEGIN
+  SELECT * INTO v_entry FROM public.queue_entries WHERE id = p_entry_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Queue entry ticket not found.'; END IF;
+  SELECT COALESCE(timezone, 'Asia/Kolkata') INTO v_shop_tz FROM public.shops WHERE id = v_entry.shop_id;
+  v_current_local_date := (timezone(v_shop_tz, now()))::DATE;
+  v_is_service_role := (COALESCE(auth.role(), '') = 'service_role');
+  v_is_admin := public.is_admin();
+  v_is_staff := public.is_shop_staff(v_entry.shop_id);
+  v_is_owner := public.is_shop_owner(v_entry.shop_id);
+  IF NOT (v_is_service_role OR v_is_admin OR v_is_staff OR v_is_owner) THEN
+    RAISE EXCEPTION 'Unauthorized: Only authorized shop staff, shop owners, or platform administrators can verify arrival check-in.';
+  END IF;
+  IF v_entry.queue_date < v_current_local_date OR v_entry.created_at < (now() - INTERVAL '24 hours') THEN
+    RAISE EXCEPTION 'This check-in QR code has expired and cannot be used.';
+  END IF;
+  IF v_entry.checked_in_at IS NOT NULL THEN
+    RETURN jsonb_build_object('success', true, 'entry_id', p_entry_id, 'queue_number', v_entry.queue_number, 'checked_in_at', v_entry.checked_in_at, 'already_checked_in', true);
+  END IF;
+  IF v_entry.status::text NOT IN ('waiting', 'called') THEN
+    RAISE EXCEPTION 'This queue ticket cannot be checked in because it is no longer waiting or called.';
+  END IF;
+  v_token_clean := TRIM(p_qr_token);
+  IF v_token_clean = '' THEN RAISE EXCEPTION 'Check-in token cannot be empty.'; END IF;
+  IF v_token_clean LIKE '{%' THEN
+    BEGIN
+      v_json_payload := v_token_clean::jsonb;
+      IF (v_json_payload->>'platform') = 'QuickCut' AND (v_json_payload->>'entryId') = v_entry.id::text
+         AND (v_json_payload->>'shopId') = v_entry.shop_id::text AND (v_json_payload->>'token') = v_entry.qr_code_token::text THEN
+        v_token_matched := true;
+      END IF;
+    EXCEPTION WHEN OTHERS THEN v_token_matched := false;
+    END;
+  END IF;
+  IF NOT v_token_matched AND v_entry.qr_code_token::text = v_token_clean THEN v_token_matched := true; END IF;
+  IF NOT v_token_matched THEN RAISE EXCEPTION 'Invalid check-in QR code or token. Cryptographic QR proof of arrival required.'; END IF;
+  UPDATE public.queue_entries SET checked_in_at = timezone('utc'::text, now()), updated_at = timezone('utc'::text, now()) WHERE id = p_entry_id;
+  RETURN jsonb_build_object('success', true, 'entry_id', p_entry_id, 'queue_number', v_entry.queue_number, 'checked_in_at', timezone('utc'::text, now()), 'already_checked_in', false);
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
+
+CREATE OR REPLACE FUNCTION public.get_estimated_wait_time(target_queue_entry_id UUID)
+RETURNS JSONB AS $$
+DECLARE
+  v_shop_id UUID; v_target_barber_id UUID; v_created_at TIMESTAMPTZ; v_status queue_status;
+  v_active_barber_count INTEGER := 0; v_people_ahead INTEGER := 0; v_estimated_minutes INTEGER := 0;
+  v_barber_ids UUID[]; v_timelines INTEGER[]; v_num_channels INTEGER := 0;
+  v_rec RECORD; v_rem INTEGER; v_idx INTEGER; v_min_idx INTEGER; v_min_val INTEGER; v_target_channel_found BOOLEAN := false;
+BEGIN
+  SELECT shop_id, barber_id, created_at, status INTO v_shop_id, v_target_barber_id, v_created_at, v_status
+    FROM public.queue_entries WHERE id = target_queue_entry_id;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('estimated_minutes', 0, 'people_ahead', 0, 'active_barbers', 0, 'status', 'not_found', 'is_estimate', true, 'disclaimer', 'Queue entry not found.');
+  END IF;
+  IF v_status::text = 'called' THEN
+    RETURN jsonb_build_object('estimated_minutes', 0, 'people_ahead', 0, 'active_barbers', (SELECT COUNT(*)::INTEGER FROM public.barbers WHERE shop_id = v_shop_id AND is_active = true), 'status', 'called', 'is_estimate', true, 'disclaimer', 'Your turn! Please proceed to the barber chair.');
+  END IF;
+  IF v_status::text != 'waiting' THEN
+    RETURN jsonb_build_object('estimated_minutes', 0, 'people_ahead', 0, 'active_barbers', 0, 'status', v_status, 'is_estimate', true, 'disclaimer', 'Entry is no longer waiting in line.');
+  END IF;
+  SELECT array_agg(id) INTO v_barber_ids FROM public.barbers WHERE shop_id = v_shop_id AND is_active = true;
+  v_num_channels := COALESCE(array_length(v_barber_ids, 1), 0);
+  v_active_barber_count := v_num_channels;
+  IF v_active_barber_count = 0 THEN
+    SELECT COUNT(*) INTO v_people_ahead FROM public.queue_entries WHERE shop_id = v_shop_id AND status::text IN ('waiting', 'called') AND (created_at < v_created_at OR (created_at = v_created_at AND id < target_queue_entry_id));
+    RETURN jsonb_build_object('estimated_minutes', -1, 'people_ahead', v_people_ahead, 'active_barbers', 0, 'status', 'no_active_barbers', 'is_estimate', true, 'disclaimer', 'No active barbers are currently available at this shop.');
+  END IF;
+  FOR i IN 1..v_num_channels LOOP v_timelines[i] := 0; END LOOP;
+  FOR v_rec IN
+    SELECT qe.id, qe.barber_id, qe.service_started_at, qe.called_at, qe.created_at, COALESCE(s.avg_minutes, 20) AS avg_duration
+    FROM public.queue_entries qe LEFT JOIN public.services s ON qe.service_id = s.id WHERE qe.shop_id = v_shop_id AND qe.status = 'in_service'
+  LOOP
+    v_rem := GREATEST(1, v_rec.avg_duration - FLOOR(GREATEST(0, EXTRACT(EPOCH FROM (now() - COALESCE(v_rec.service_started_at, v_rec.called_at, v_rec.created_at))) / 60))::INTEGER);
+    v_idx := 0;
+    IF v_rec.barber_id IS NOT NULL THEN FOR i IN 1..v_num_channels LOOP IF v_barber_ids[i] = v_rec.barber_id THEN v_idx := i; EXIT; END IF; END LOOP; END IF;
+    IF v_idx > 0 THEN v_timelines[v_idx] := v_timelines[v_idx] + v_rem;
+    ELSE v_min_idx := 1; v_min_val := v_timelines[1]; FOR i IN 2..v_num_channels LOOP IF v_timelines[i] < v_min_val THEN v_min_val := v_timelines[i]; v_min_idx := i; END IF; END LOOP; v_timelines[v_min_idx] := v_timelines[v_min_idx] + v_rem; END IF;
+  END LOOP;
+  FOR v_rec IN
+    SELECT qe.id, qe.barber_id, qe.queue_number, qe.created_at, COALESCE(s.avg_minutes, 20) AS avg_duration
+    FROM public.queue_entries qe LEFT JOIN public.services s ON qe.service_id = s.id
+    WHERE qe.shop_id = v_shop_id AND qe.status::text IN ('waiting', 'called') AND (qe.created_at < v_created_at OR (qe.created_at = v_created_at AND qe.id < target_queue_entry_id))
+    ORDER BY qe.created_at ASC, qe.queue_number ASC, qe.id ASC
+  LOOP
+    v_people_ahead := v_people_ahead + 1;
+    v_idx := 0;
+    IF v_rec.barber_id IS NOT NULL THEN FOR i IN 1..v_num_channels LOOP IF v_barber_ids[i] = v_rec.barber_id THEN v_idx := i; EXIT; END IF; END LOOP; END IF;
+    IF v_idx > 0 THEN v_timelines[v_idx] := v_timelines[v_idx] + v_rec.avg_duration;
+    ELSE v_min_idx := 1; v_min_val := v_timelines[1]; FOR i IN 2..v_num_channels LOOP IF v_timelines[i] < v_min_val THEN v_min_val := v_timelines[i]; v_min_idx := i; END IF; END LOOP; v_timelines[v_min_idx] := v_timelines[v_min_idx] + v_rec.avg_duration; END IF;
+  END LOOP;
+  IF v_target_barber_id IS NOT NULL THEN
+    FOR i IN 1..v_num_channels LOOP IF v_barber_ids[i] = v_target_barber_id THEN v_estimated_minutes := v_timelines[i]; v_target_channel_found := true; EXIT; END IF; END LOOP;
+    IF NOT v_target_channel_found THEN v_min_val := v_timelines[1]; FOR i IN 2..v_num_channels LOOP IF v_timelines[i] < v_min_val THEN v_min_val := v_timelines[i]; END IF; END LOOP; v_estimated_minutes := v_min_val; END IF;
+  ELSE v_min_val := v_timelines[1]; FOR i IN 2..v_num_channels LOOP IF v_timelines[i] < v_min_val THEN v_min_val := v_timelines[i]; END IF; END LOOP; v_estimated_minutes := v_min_val; END IF;
+  RETURN jsonb_build_object('estimated_minutes', GREATEST(0, v_estimated_minutes), 'people_ahead', v_people_ahead, 'active_barbers', v_active_barber_count, 'status', 'waiting', 'is_estimate', true, 'disclaimer', 'Estimated wait is approximate and dynamically calculated based on queue progress and active barbers.');
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
+
+CREATE OR REPLACE FUNCTION public.fn_assign_queue_number() RETURNS TRIGGER AS $$
+DECLARE v_next_number INTEGER; v_shop_status shop_status; v_is_paused BOOLEAN; v_emergency_closed BOOLEAN; v_weekly_holidays INTEGER[]; v_shop_tz TEXT; v_local_date DATE;
+BEGIN
+  SELECT status, is_queue_paused, COALESCE(emergency_closed, false), COALESCE(weekly_holidays, '{}'), COALESCE(timezone, 'Asia/Kolkata')
+    INTO v_shop_status, v_is_paused, v_emergency_closed, v_weekly_holidays, v_shop_tz FROM public.shops WHERE id = NEW.shop_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Target barber shop does not exist.'; END IF;
+  IF v_shop_status != 'approved' THEN RAISE EXCEPTION 'Cannot join queue for unapproved or suspended shop.'; END IF;
+  v_local_date := (timezone(v_shop_tz, now()))::DATE;
+  IF NOT NEW.is_walkin THEN
+    IF v_is_paused OR v_emergency_closed THEN RAISE EXCEPTION 'This barber shop has temporarily paused incoming queue entries.'; END IF;
+    IF EXTRACT(DOW FROM v_local_date)::INTEGER = ANY(v_weekly_holidays)
+       OR EXISTS (SELECT 1 FROM public.shop_holidays WHERE shop_id = NEW.shop_id AND holiday_date = v_local_date) THEN
+      RAISE EXCEPTION 'This barber shop is closed for a holiday today.';
+    END IF;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.services WHERE id = NEW.service_id AND shop_id = NEW.shop_id AND is_active = true) THEN
+    RAISE EXCEPTION 'Selected service does not belong to this shop or is inactive.';
+  END IF;
+  IF NEW.barber_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.barbers WHERE id = NEW.barber_id AND shop_id = NEW.shop_id AND is_active = true) THEN
+    RAISE EXCEPTION 'Selected barber does not belong to this shop or is inactive.';
+  END IF;
+  IF NEW.customer_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.queue_entries WHERE customer_id = NEW.customer_id
+      AND status::text IN ('waiting', 'called', 'in_service', 'skipped')
+      AND id != COALESCE(NEW.id, '00000000-0000-0000-0000-000000000000'::uuid)
+  ) THEN RAISE EXCEPTION 'Customer already holds an active queue ticket across the platform.'; END IF;
+  NEW.queue_date := v_local_date;
+  INSERT INTO public.shop_daily_counters (shop_id, queue_date, last_number) VALUES (NEW.shop_id, NEW.queue_date, 1)
+    ON CONFLICT (shop_id, queue_date) DO UPDATE SET last_number = public.shop_daily_counters.last_number + 1 RETURNING last_number INTO v_next_number;
+  NEW.queue_number := v_next_number; NEW.status := 'waiting'; NEW.is_billable := false;
+  NEW.called_at := NULL; NEW.completed_at := NULL; NEW.qr_code_token := COALESCE(NEW.qr_code_token, gen_random_uuid());
+  NEW.created_at := COALESCE(NEW.created_at, timezone('utc'::text, now())); NEW.updated_at := timezone('utc'::text, now());
+  IF NEW.is_walkin = true THEN NEW.checked_in_at := COALESCE(NEW.checked_in_at, timezone('utc'::text, now())); ELSE NEW.checked_in_at := NULL; END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
+
+CREATE OR REPLACE FUNCTION public.reserve_checkout(actor UUID, shop UUID, service UUID, barber UUID, expected INTEGER, settlement INTEGER)
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE o payment_orders; fee INTEGER; price INTEGER; v_enabled BOOLEAN; v_tz TEXT; v_local_date DATE; v_holidays INTEGER[];
+BEGIN
+  PERFORM 1 FROM profiles WHERE id = actor AND account_state = 'active' FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Inactive account'; END IF;
+  UPDATE payment_orders SET status = 'expired' WHERE customer_id = actor AND status = 'pending' AND expires_at <= now();
+  SELECT * INTO o FROM payment_orders WHERE customer_id = actor AND status = 'pending';
+  IF FOUND THEN
+    IF o.shop_id = shop AND o.service_id IS NOT DISTINCT FROM service AND o.barber_id IS NOT DISTINCT FROM barber AND o.amount_paise = coalesce(settlement, expected) THEN RETURN to_jsonb(o); END IF;
+    RAISE EXCEPTION 'Another checkout pending';
+  END IF;
+  IF settlement IS NOT NULL THEN
+    IF service IS NOT NULL OR settlement <= 0 OR NOT EXISTS (SELECT FROM shops WHERE id = shop AND owner_id = actor)
+       OR settlement > (SELECT coalesce(sum(amount_paise), 0) FROM financial_ledger WHERE shop_id = shop AND kind IN ('walkin', 'settlement', 'reversal')) THEN
+      RAISE EXCEPTION 'Invalid settlement';
+    END IF;
+    fee := settlement;
+  ELSE
+    SELECT round(s.price * 100)::integer, COALESCE(h.timezone, 'Asia/Kolkata'), COALESCE(h.weekly_holidays, '{}')
+      INTO STRICT price, v_tz, v_holidays
+      FROM services s JOIN shops h ON h.id = s.shop_id
+      WHERE s.id = service AND s.shop_id = shop AND s.is_active AND h.status = 'approved'
+        AND NOT h.is_queue_paused AND NOT COALESCE(h.emergency_closed, false);
+    v_local_date := (timezone(v_tz, now()))::DATE;
+    IF EXTRACT(DOW FROM v_local_date)::INTEGER = ANY(v_holidays)
+       OR EXISTS (SELECT 1 FROM shop_holidays WHERE shop_id = shop AND holiday_date = v_local_date) THEN RAISE EXCEPTION 'Shop closed for holiday'; END IF;
+    IF barber IS NOT NULL AND NOT EXISTS (SELECT FROM barbers WHERE id = barber AND shop_id = shop AND is_active) THEN RAISE EXCEPTION 'Unavailable barber'; END IF;
+    IF EXISTS (SELECT FROM queue_entries WHERE customer_id = actor AND status::text IN ('waiting', 'called', 'in_service', 'skipped')) THEN RAISE EXCEPTION 'Already queued'; END IF;
+    SELECT fees_enabled, CASE WHEN fees_enabled THEN online_paise ELSE 0 END INTO STRICT v_enabled, fee FROM platform_settings WHERE id = 1;
+    IF expected IS DISTINCT FROM fee THEN RAISE EXCEPTION 'Fee changed'; END IF;
+    IF fee = 0 THEN
+      INSERT INTO queue_entries(shop_id, customer_id, service_id, barber_id, is_walkin, status) VALUES(shop, actor, service, barber, false, 'waiting') RETURNING id INTO o.queue_id;
+      RETURN jsonb_build_object('ticket', o.queue_id);
+    END IF;
+  END IF;
+  INSERT INTO payment_orders(customer_id, shop_id, service_id, barber_id, price_paise, amount_paise) VALUES(actor, shop, service, barber, price, fee) RETURNING * INTO o;
+  RETURN to_jsonb(o);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_settlement_overview() RETURNS JSONB
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_freq TEXT; v_due_days INTEGER;
+BEGIN
+  IF public.is_admin() IS NOT TRUE THEN RAISE EXCEPTION 'Administrator required'; END IF;
+  SELECT frequency, COALESCE(settlement_due_days, 7) INTO v_freq, v_due_days FROM public.platform_settings WHERE id = 1;
+  RETURN (
+    WITH ledger_by_shop AS (
+      SELECT shop_id,
+        COALESCE(SUM(amount_paise) FILTER (WHERE kind IN ('walkin', 'settlement', 'reversal')), 0) AS balance_paise,
+        COALESCE(SUM(amount_paise) FILTER (WHERE kind = 'walkin'), 0) AS collected_paise,
+        COALESCE(-SUM(amount_paise) FILTER (WHERE kind = 'settlement'), 0) AS settled_paise,
+        COALESCE(SUM(amount_paise) FILTER (WHERE kind = 'online'), 0) AS online_paise,
+        COALESCE(-SUM(amount_paise) FILTER (WHERE kind = 'refund'), 0) AS refunded_paise,
+        COALESCE(-SUM(amount_paise) FILTER (WHERE kind = 'reversal'), 0) AS reversed_paise
+      FROM public.financial_ledger GROUP BY shop_id
+    ),
+    uncollected_by_shop AS (
+      SELECT shop_id, COALESCE(SUM(fee_paise), 0) AS uncollected_paise FROM public.queue_entries WHERE status = 'completed' AND is_walkin AND NOT fee_collected GROUP BY shop_id
+    ),
+    disputes_by_shop AS (
+      SELECT shop_id, COUNT(*) FILTER (WHERE status = 'open') AS open_disputes FROM public.settlement_disputes GROUP BY shop_id
+    ),
+    shop_rows AS (
+      SELECT s.id AS shop_id, s.name AS shop_name, s.address, s.city, s.district, s.owner_id, p.full_name AS owner_name, s.status AS shop_status,
+        COALESCE(l.balance_paise, 0) AS balance_paise, COALESCE(l.collected_paise, 0) AS collected_paise, COALESCE(l.settled_paise, 0) AS settled_paise,
+        COALESCE(l.online_paise, 0) AS online_paise, COALESCE(l.refunded_paise, 0) AS refunded_paise, COALESCE(l.reversed_paise, 0) AS reversed_paise,
+        COALESCE(u.uncollected_paise, 0) AS uncollected_paise, COALESCE(d.open_disputes, 0) AS open_disputes,
+        CASE
+          WHEN COALESCE(d.open_disputes, 0) > 0 THEN 'disputed'
+          WHEN COALESCE(l.balance_paise, 0) < 0 THEN 'adjusted'
+          WHEN COALESCE(l.balance_paise, 0) = 0 AND COALESCE(l.settled_paise, 0) > 0 THEN 'paid'
+          WHEN COALESCE(l.balance_paise, 0) = 0 AND COALESCE(l.reversed_paise, 0) > 0 THEN 'reversed'
+          WHEN COALESCE(l.balance_paise, 0) > 0 AND COALESCE(l.settled_paise, 0) > 0 THEN 'partially_paid'
+          WHEN COALESCE(l.balance_paise, 0) > 0 THEN 'pending'
+          ELSE 'open'
+        END AS settlement_status
+      FROM public.shops s
+      LEFT JOIN public.profiles p ON p.id = s.owner_id
+      LEFT JOIN ledger_by_shop l ON l.shop_id = s.id
+      LEFT JOIN uncollected_by_shop u ON u.shop_id = s.id
+      LEFT JOIN disputes_by_shop d ON d.shop_id = s.id
+    )
+    SELECT jsonb_build_object(
+      'frequency', v_freq, 'settlement_due_days', v_due_days,
+      'total_pending_paise', COALESCE((SELECT SUM(GREATEST(balance_paise, 0)) FROM shop_rows), 0),
+      'total_collected_paise', COALESCE((SELECT SUM(collected_paise) FROM shop_rows), 0),
+      'total_settled_paise', COALESCE((SELECT SUM(settled_paise) FROM shop_rows), 0),
+      'total_uncollected_paise', COALESCE((SELECT SUM(uncollected_paise) FROM shop_rows), 0),
+      'total_online_paise', COALESCE((SELECT SUM(online_paise) FROM shop_rows), 0),
+      'total_refunded_paise', COALESCE((SELECT SUM(refunded_paise) FROM shop_rows), 0),
+      'open_disputes_count', COALESCE((SELECT SUM(open_disputes) FROM shop_rows), 0),
+      'shops', COALESCE((SELECT jsonb_agg(to_jsonb(r) ORDER BY r.balance_paise DESC, r.shop_name ASC) FROM shop_rows r), '[]'::jsonb)
+    )
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_list_reported_reviews() RETURNS JSONB
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  IF public.is_admin() IS NOT TRUE THEN RAISE EXCEPTION 'Administrator required'; END IF;
+  RETURN COALESCE(
+    (SELECT jsonb_agg(to_jsonb(row_data) ORDER BY row_data.updated_at DESC)
+      FROM (
+        SELECT r.queue_id, r.shop_id, s.name AS shop_name, r.customer_id, r.rating, r.comment, r.is_reported, r.report_reason, r.moderation_status, r.created_at, r.updated_at
+        FROM public.shop_reviews r JOIN public.shops s ON s.id = r.shop_id
+        WHERE r.is_reported = true OR r.moderation_status <> 'visible' ORDER BY r.updated_at DESC LIMIT 100
+      ) row_data),
+    '[]'::jsonb
+  );
+END;
+$$;
+
+-- ============================================================================
+-- Stage V (20261213000004): English-Only Configuration Parity
+-- ============================================================================
+DELETE FROM public.feature_flags WHERE key = 'tamil_language';
+
+REVOKE ALL ON FUNCTION public.reserve_checkout, public.capture_checkout, public.record_refund, public.queue_refund, public.guard_transaction, public.enqueue_delivery, public.claim_push, public.notify_transaction FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.reserve_checkout, public.capture_checkout, public.record_refund, public.claim_push TO service_role;
+GRANT SELECT, UPDATE ON public.payment_orders TO service_role;
+REVOKE UPDATE, DELETE, TRUNCATE ON public.financial_ledger FROM service_role;
+
+REVOKE ALL ON FUNCTION public.get_account_policy(), public.set_account_policy(INTEGER),
+  public.admin_set_admin_scope(UUID, TEXT), public.report_shop_review(UUID, TEXT),
+  public.moderate_shop_review(UUID, TEXT), public.set_platform_operational_settings(INTEGER, INTEGER, TEXT, BOOLEAN, BOOLEAN, TEXT, INTEGER),
+  public.set_feature_flag(TEXT, BOOLEAN), public.cancel_checkout_order(UUID),
+  public.call_queue_entry(UUID, UUID), public.skip_queue_entry(UUID),
+  public.recall_skipped_entry(UUID), public.reassign_queue_barber(UUID, UUID),
+  public.admin_settlement_overview(), public.admin_list_reported_reviews(), public.get_shop_reviews(UUID),
+  public.register_push(TEXT, BOOLEAN) FROM PUBLIC, anon;
+
+GRANT EXECUTE ON FUNCTION public.get_account_policy(), public.set_account_policy(INTEGER),
+  public.admin_set_admin_scope(UUID, TEXT), public.report_shop_review(UUID, TEXT),
+  public.moderate_shop_review(UUID, TEXT), public.set_platform_operational_settings(INTEGER, INTEGER, TEXT, BOOLEAN, BOOLEAN, TEXT, INTEGER),
+  public.set_feature_flag(TEXT, BOOLEAN), public.cancel_checkout_order(UUID),
+  public.call_queue_entry(UUID, UUID), public.skip_queue_entry(UUID),
+  public.recall_skipped_entry(UUID), public.reassign_queue_barber(UUID, UUID),
+  public.admin_settlement_overview(), public.admin_list_reported_reviews(), public.get_shop_reviews(UUID),
+  public.register_push(TEXT, BOOLEAN) TO authenticated;
+
+-- ============================================================================
+-- Stage W (20261213000005): Operating Hours, Capacity & Zero-Fee RPC
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.is_shop_currently_open(
+  p_open TIME,
+  p_close TIME,
+  p_tz TEXT DEFAULT 'Asia/Kolkata'
+) RETURNS BOOLEAN
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  v_tz TEXT := COALESCE(NULLIF(trim(p_tz), ''), 'Asia/Kolkata');
+  v_local_time TIME;
+BEGIN
+  IF p_open IS NULL OR p_close IS NULL OR p_open = p_close THEN
+    RETURN true;
+  END IF;
+  IF p_open = TIME '00:00:00' AND p_close >= TIME '23:59:00' THEN
+    RETURN true;
+  END IF;
+
+  BEGIN
+    v_local_time := (timezone(v_tz, now()))::TIME;
+  EXCEPTION WHEN OTHERS THEN
+    v_local_time := (timezone('Asia/Kolkata', now()))::TIME;
+  END;
+
+  IF p_close > p_open THEN
+    RETURN v_local_time >= p_open AND v_local_time < p_close;
+  END IF;
+
+  RETURN v_local_time >= p_open OR v_local_time < p_close;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.fn_assign_queue_number() RETURNS TRIGGER AS $$
+DECLARE
+  v_next_number INTEGER;
+  v_shop_status shop_status;
+  v_is_paused BOOLEAN;
+  v_emergency_closed BOOLEAN;
+  v_weekly_holidays INTEGER[];
+  v_shop_tz TEXT;
+  v_open_time TIME;
+  v_close_time TIME;
+  v_local_date DATE;
+BEGIN
+  SELECT
+    status,
+    is_queue_paused,
+    COALESCE(emergency_closed, false),
+    COALESCE(weekly_holidays, '{}'),
+    COALESCE(NULLIF(trim(timezone), ''), 'Asia/Kolkata'),
+    opening_time,
+    closing_time
+  INTO
+    v_shop_status,
+    v_is_paused,
+    v_emergency_closed,
+    v_weekly_holidays,
+    v_shop_tz,
+    v_open_time,
+    v_close_time
+  FROM public.shops
+  WHERE id = NEW.shop_id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Target barber shop does not exist.';
+  END IF;
+  IF v_shop_status != 'approved' THEN
+    RAISE EXCEPTION 'Cannot join queue for unapproved or suspended shop.';
+  END IF;
+
+  v_local_date := (timezone(v_shop_tz, now()))::DATE;
+
+  IF NOT NEW.is_walkin THEN
+    IF v_emergency_closed OR v_is_paused THEN
+      RAISE EXCEPTION 'Shop paused';
+    END IF;
+    IF EXTRACT(DOW FROM v_local_date)::INTEGER = ANY(v_weekly_holidays)
+       OR EXISTS (
+         SELECT 1 FROM public.shop_holidays
+         WHERE shop_id = NEW.shop_id AND holiday_date = v_local_date
+       ) THEN
+      RAISE EXCEPTION 'Shop closed for holiday';
+    END IF;
+    IF NOT public.is_shop_currently_open(v_open_time, v_close_time, v_shop_tz) THEN
+      RAISE EXCEPTION 'Shop closed';
+    END IF;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.services
+    WHERE id = NEW.service_id AND shop_id = NEW.shop_id AND is_active = true
+  ) THEN
+    RAISE EXCEPTION 'Service unavailable';
+  END IF;
+
+  IF NEW.barber_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM public.barbers
+    WHERE id = NEW.barber_id AND shop_id = NEW.shop_id AND is_active = true
+  ) THEN
+    RAISE EXCEPTION 'Unavailable barber';
+  END IF;
+
+  IF NEW.customer_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.queue_entries
+    WHERE customer_id = NEW.customer_id
+      AND status::text IN ('waiting', 'called', 'in_service', 'skipped')
+      AND id != COALESCE(NEW.id, '00000000-0000-0000-0000-000000000000'::uuid)
+  ) THEN
+    RAISE EXCEPTION 'Already queued';
+  END IF;
+
+  NEW.queue_date := v_local_date;
+  INSERT INTO public.shop_daily_counters (shop_id, queue_date, last_number)
+    VALUES (NEW.shop_id, NEW.queue_date, 1)
+    ON CONFLICT (shop_id, queue_date) DO UPDATE
+      SET last_number = public.shop_daily_counters.last_number + 1
+    RETURNING last_number INTO v_next_number;
+
+  NEW.queue_number := v_next_number;
+  NEW.status := 'waiting';
+  NEW.is_billable := false;
+  NEW.called_at := NULL;
+  NEW.completed_at := NULL;
+  NEW.qr_code_token := COALESCE(NEW.qr_code_token, gen_random_uuid());
+  NEW.created_at := COALESCE(NEW.created_at, timezone('utc'::text, now()));
+  NEW.updated_at := timezone('utc'::text, now());
+
+  IF NEW.is_walkin = true THEN
+    NEW.checked_in_at := COALESCE(NEW.checked_in_at, timezone('utc'::text, now()));
+  ELSE
+    NEW.checked_in_at := NULL;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
+
+CREATE OR REPLACE FUNCTION public.reserve_checkout(
+  actor UUID,
+  shop UUID,
+  service UUID,
+  barber UUID,
+  expected INTEGER,
+  settlement INTEGER
+)
+RETURNS JSONB
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  o public.payment_orders;
+  fee INTEGER;
+  price INTEGER;
+  v_enabled BOOLEAN;
+  v_shop RECORD;
+  v_local_date DATE;
+  v_holidays INTEGER[];
+  v_tz TEXT;
+  v_active_count INTEGER;
+BEGIN
+  PERFORM 1 FROM public.profiles WHERE id = actor AND account_state = 'active' FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Inactive account';
+  END IF;
+
+  UPDATE public.payment_orders
+    SET status = 'expired'
+    WHERE customer_id = actor AND status = 'pending' AND expires_at <= now();
+
+  SELECT * INTO o FROM public.payment_orders WHERE customer_id = actor AND status = 'pending';
+  IF FOUND THEN
+    IF o.shop_id = shop
+       AND o.service_id IS NOT DISTINCT FROM service
+       AND o.barber_id IS NOT DISTINCT FROM barber
+       AND o.amount_paise = coalesce(settlement, expected) THEN
+      RETURN to_jsonb(o);
+    END IF;
+    RAISE EXCEPTION 'Another checkout pending';
+  END IF;
+
+  IF settlement IS NOT NULL THEN
+    IF service IS NOT NULL OR settlement <= 0
+       OR NOT EXISTS (SELECT FROM public.shops WHERE id = shop AND owner_id = actor)
+       OR settlement > (
+         SELECT coalesce(sum(amount_paise), 0)
+         FROM public.financial_ledger
+         WHERE shop_id = shop AND kind IN ('walkin', 'settlement', 'reversal')
+       ) THEN
+      RAISE EXCEPTION 'Invalid settlement';
+    END IF;
+    fee := settlement;
+  ELSE
+    SELECT
+      id,
+      status,
+      is_queue_paused,
+      COALESCE(emergency_closed, false) AS emergency_closed,
+      COALESCE(weekly_holidays, '{}') AS weekly_holidays,
+      COALESCE(NULLIF(trim(timezone), ''), 'Asia/Kolkata') AS tz,
+      opening_time,
+      closing_time,
+      queue_capacity
+    INTO v_shop
+    FROM public.shops
+    WHERE id = shop
+    FOR SHARE;
+
+    IF NOT FOUND OR v_shop.status <> 'approved' THEN
+      RAISE EXCEPTION 'Shop unavailable';
+    END IF;
+
+    IF v_shop.is_queue_paused OR v_shop.emergency_closed THEN
+      RAISE EXCEPTION 'Shop paused';
+    END IF;
+
+    v_tz := v_shop.tz;
+    v_holidays := v_shop.weekly_holidays;
+    v_local_date := (timezone(v_tz, now()))::DATE;
+
+    IF EXTRACT(DOW FROM v_local_date)::INTEGER = ANY(v_holidays)
+       OR EXISTS (SELECT 1 FROM public.shop_holidays WHERE shop_id = shop AND holiday_date = v_local_date) THEN
+      RAISE EXCEPTION 'Shop closed for holiday';
+    END IF;
+
+    IF NOT public.is_shop_currently_open(v_shop.opening_time, v_shop.closing_time, v_tz) THEN
+      RAISE EXCEPTION 'Shop closed';
+    END IF;
+
+    IF v_shop.queue_capacity IS NOT NULL THEN
+      SELECT count(*) INTO v_active_count
+      FROM public.queue_entries
+      WHERE shop_id = shop AND status::text IN ('waiting', 'called', 'in_service');
+      IF v_active_count >= v_shop.queue_capacity THEN
+        RAISE EXCEPTION 'Queue full';
+      END IF;
+    END IF;
+
+    SELECT round(s.price * 100)::integer
+      INTO price
+      FROM public.services s
+      WHERE s.id = service AND s.shop_id = shop AND s.is_active;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Service unavailable';
+    END IF;
+
+    IF barber IS NOT NULL THEN
+      IF NOT EXISTS (
+        SELECT 1 FROM public.barbers WHERE id = barber AND shop_id = shop AND is_active
+      ) THEN
+        RAISE EXCEPTION 'Unavailable barber';
+      END IF;
+    ELSIF EXISTS (SELECT 1 FROM public.barbers WHERE shop_id = shop)
+      AND NOT EXISTS (SELECT 1 FROM public.barbers WHERE shop_id = shop AND is_active) THEN
+      RAISE EXCEPTION 'Unavailable barber';
+    END IF;
+
+    IF EXISTS (
+      SELECT 1 FROM public.queue_entries
+      WHERE customer_id = actor AND status::text IN ('waiting', 'called', 'in_service', 'skipped')
+    ) THEN
+      RAISE EXCEPTION 'Already queued';
+    END IF;
+
+    SELECT fees_enabled, CASE WHEN fees_enabled THEN online_paise ELSE 0 END
+      INTO STRICT v_enabled, fee
+      FROM public.platform_settings WHERE id = 1;
+
+    IF expected IS DISTINCT FROM fee THEN
+      RAISE EXCEPTION 'Fee changed';
+    END IF;
+
+    IF fee = 0 THEN
+      INSERT INTO public.queue_entries(shop_id, customer_id, service_id, barber_id, is_walkin, status)
+        VALUES(shop, actor, service, barber, false, 'waiting')
+        RETURNING id INTO o.queue_id;
+      RETURN jsonb_build_object('ticket', o.queue_id);
+    END IF;
+  END IF;
+
+  INSERT INTO public.payment_orders(customer_id, shop_id, service_id, barber_id, price_paise, amount_paise)
+    VALUES(actor, shop, service, barber, price, fee)
+    RETURNING * INTO o;
+  RETURN to_jsonb(o);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.join_zero_fee_queue(
+  p_shop_id UUID,
+  p_service_id UUID,
+  p_barber_id UUID DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  v_actor UUID := auth.uid();
+  v_fee INTEGER;
+  v_res JSONB;
+BEGIN
+  IF v_actor IS NULL OR NOT public.account_active() THEN
+    RAISE EXCEPTION 'Sign in required';
+  END IF;
+
+  SELECT CASE WHEN fees_enabled THEN online_paise ELSE 0 END
+    INTO STRICT v_fee
+    FROM public.platform_settings
+    WHERE id = 1;
+
+  IF v_fee <> 0 THEN
+    RAISE EXCEPTION 'Verified checkout required';
+  END IF;
+
+  v_res := public.reserve_checkout(v_actor, p_shop_id, p_service_id, p_barber_id, 0, NULL);
+  RETURN v_res || jsonb_build_object('test_mode', true);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.is_shop_currently_open(TIME, TIME, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_shop_currently_open(TIME, TIME, TEXT) TO authenticated, service_role;
+
+REVOKE ALL ON FUNCTION public.join_zero_fee_queue(UUID, UUID, UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.join_zero_fee_queue(UUID, UUID, UUID) TO authenticated;
+
+-- ============================================================================
+-- Stage X (20261213000006): Per-Channel Fee Toggles & Payment Readiness Guard
+-- ============================================================================
+ALTER TABLE public.platform_settings
+  ADD COLUMN IF NOT EXISTS online_fee_enabled BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS walkin_fee_enabled BOOLEAN NOT NULL DEFAULT false;
+
+UPDATE public.platform_settings
+SET
+  online_paise = 0,
+  walkin_paise = 0,
+  fees_enabled = false,
+  online_fee_enabled = false,
+  walkin_fee_enabled = false,
+  fee_effective_at = now(),
+  updated_at = now()
+WHERE id = 1 AND updated_by IS NULL;
+
+CREATE OR REPLACE FUNCTION public.get_fee_policy() RETURNS JSONB
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT jsonb_build_object(
+    'online_paise', CASE WHEN COALESCE(fees_enabled, true) AND online_fee_enabled THEN online_paise ELSE 0 END,
+    'walkin_paise', CASE WHEN COALESCE(fees_enabled, true) AND walkin_fee_enabled THEN walkin_paise ELSE 0 END,
+    'configured_online_paise', online_paise,
+    'configured_walkin_paise', walkin_paise,
+    'online_fee_enabled', (COALESCE(fees_enabled, true) AND online_fee_enabled),
+    'walkin_fee_enabled', (COALESCE(fees_enabled, true) AND walkin_fee_enabled),
+    'fees_enabled', (COALESCE(fees_enabled, true) AND (online_fee_enabled OR walkin_fee_enabled)),
+    'frequency', frequency,
+    'maintenance_mode', maintenance_mode,
+    'min_app_version', min_app_version,
+    'settlement_due_days', settlement_due_days,
+    'fee_effective_at', fee_effective_at
+  ) FROM public.platform_settings WHERE id = 1;
+$$;
+
+CREATE OR REPLACE FUNCTION public.set_payment_fee_settings(
+  p_online_fee_enabled BOOLEAN,
+  p_walkin_fee_enabled BOOLEAN,
+  p_online_paise INTEGER,
+  p_walkin_paise INTEGER,
+  p_frequency TEXT,
+  p_backend_ready BOOLEAN DEFAULT false
+) RETURNS JSONB
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  v_scope TEXT;
+  v_prev JSONB;
+  v_next JSONB;
+BEGIN
+  IF public.is_admin() IS NOT TRUE THEN
+    RAISE EXCEPTION 'Super Admin access required';
+  END IF;
+  SELECT admin_scope INTO v_scope FROM public.profiles WHERE id = auth.uid();
+  IF v_scope IS DISTINCT FROM 'super_admin' THEN
+    RAISE EXCEPTION 'Only Super Admin accounts can change convenience fee configuration';
+  END IF;
+
+  IF p_online_paise IS NULL OR p_online_paise < 0 OR p_online_paise > 100000 THEN
+    RAISE EXCEPTION 'Online fee must be between ₹0 and ₹1000';
+  END IF;
+  IF p_walkin_paise IS NULL OR p_walkin_paise < 0 OR p_walkin_paise > 100000 THEN
+    RAISE EXCEPTION 'Walk-in fee must be between ₹0 and ₹1000';
+  END IF;
+  IF p_frequency NOT IN ('daily', 'weekly', 'monthly') THEN
+    RAISE EXCEPTION 'Invalid settlement frequency';
+  END IF;
+
+  IF COALESCE(p_online_fee_enabled, false) AND p_online_paise > 0 AND NOT COALESCE(p_backend_ready, false) THEN
+    RAISE EXCEPTION 'Payment backend not configured: deploy checkout Edge Function and Razorpay test credentials before enabling paid online convenience fees';
+  END IF;
+
+  v_prev := public.get_fee_policy();
+
+  UPDATE public.platform_settings
+  SET
+    online_paise = p_online_paise,
+    walkin_paise = p_walkin_paise,
+    online_fee_enabled = COALESCE(p_online_fee_enabled, false),
+    walkin_fee_enabled = COALESCE(p_walkin_fee_enabled, false),
+    fees_enabled = (COALESCE(p_online_fee_enabled, false) OR COALESCE(p_walkin_fee_enabled, false)),
+    frequency = p_frequency,
+    fee_effective_at = now(),
+    updated_by = auth.uid(),
+    updated_at = now()
+  WHERE id = 1;
+
+  v_next := public.get_fee_policy();
+
+  INSERT INTO public.audit_logs(user_id, action, entity_type, entity_id, payload)
+  VALUES(
+    auth.uid(),
+    'FEE_POLICY_CHANGED',
+    'platform_settings',
+    '1',
+    jsonb_build_object(
+      'previous', v_prev,
+      'next', v_next,
+      'backend_ready', COALESCE(p_backend_ready, false)
+    )
+  );
+
+  RETURN v_next;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.set_fee_policy(
+  p_online_paise INTEGER,
+  p_walkin_paise INTEGER,
+  p_frequency TEXT
+) RETURNS JSONB
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  v_scope TEXT;
+  v_prev JSONB;
+  v_next JSONB;
+BEGIN
+  IF public.is_admin() IS NOT TRUE THEN RAISE EXCEPTION 'Admin required'; END IF;
+  SELECT admin_scope INTO v_scope FROM public.profiles WHERE id = auth.uid();
+  IF v_scope IS DISTINCT FROM 'super_admin' THEN
+    RAISE EXCEPTION 'Only Super Admin accounts can change convenience fee configuration';
+  END IF;
+
+  v_prev := public.get_fee_policy();
+  UPDATE public.platform_settings
+  SET
+    online_paise = p_online_paise,
+    walkin_paise = p_walkin_paise,
+    online_fee_enabled = (p_online_paise > 0),
+    walkin_fee_enabled = (p_walkin_paise > 0),
+    fees_enabled = (p_online_paise > 0 OR p_walkin_paise > 0),
+    frequency = p_frequency,
+    fee_effective_at = now(),
+    updated_by = auth.uid(),
+    updated_at = now()
+  WHERE id = 1;
+
+  v_next := public.get_fee_policy();
+  INSERT INTO public.audit_logs(user_id, action, entity_type, entity_id, payload)
+    VALUES(auth.uid(), 'FEE_POLICY_CHANGED', 'platform_settings', '1',
+      jsonb_build_object('previous', v_prev, 'next', v_next));
+  RETURN v_next;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.set_platform_operational_settings(
+  p_online_paise INTEGER,
+  p_walkin_paise INTEGER,
+  p_frequency TEXT,
+  p_fees_enabled BOOLEAN,
+  p_maintenance_mode BOOLEAN,
+  p_min_app_version TEXT,
+  p_settlement_due_days INTEGER
+) RETURNS JSONB
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  v_scope TEXT;
+BEGIN
+  IF public.is_admin() IS NOT TRUE THEN RAISE EXCEPTION 'Admin required'; END IF;
+  SELECT admin_scope INTO v_scope FROM public.profiles WHERE id = auth.uid();
+  IF v_scope IS DISTINCT FROM 'super_admin' THEN
+    RAISE EXCEPTION 'Super Admin scope required';
+  END IF;
+
+  UPDATE public.platform_settings
+  SET online_paise = p_online_paise,
+      walkin_paise = p_walkin_paise,
+      online_fee_enabled = CASE WHEN COALESCE(p_fees_enabled, false) THEN (p_online_paise > 0 OR online_fee_enabled) ELSE false END,
+      walkin_fee_enabled = CASE WHEN COALESCE(p_fees_enabled, false) THEN (p_walkin_paise > 0 OR walkin_fee_enabled) ELSE false END,
+      frequency = p_frequency,
+      fees_enabled = COALESCE(p_fees_enabled, false),
+      maintenance_mode = COALESCE(p_maintenance_mode, false),
+      min_app_version = COALESCE(NULLIF(trim(p_min_app_version), ''), '1.0.0'),
+      settlement_due_days = COALESCE(p_settlement_due_days, 7),
+      fee_effective_at = now(),
+      updated_by = auth.uid(),
+      updated_at = now()
+  WHERE id = 1;
+
+  INSERT INTO public.audit_logs(user_id, action, entity_type, entity_id, payload)
+    VALUES(auth.uid(), 'PLATFORM_SETTINGS_UPDATED', 'platform_settings', '1', public.get_fee_policy());
+  RETURN public.get_fee_policy();
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.get_fee_settings_history() RETURNS JSONB
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  IF public.is_admin() IS NOT TRUE THEN
+    RAISE EXCEPTION 'Administrator required';
+  END IF;
+  RETURN COALESCE(
+    (
+      SELECT jsonb_agg(to_jsonb(row_data) ORDER BY row_data.created_at DESC)
+      FROM (
+        SELECT
+          l.id,
+          l.action,
+          l.user_id,
+          p.full_name AS actor_name,
+          l.payload,
+          l.created_at
+        FROM public.audit_logs l
+        LEFT JOIN public.profiles p ON p.id = l.user_id
+        WHERE l.action IN ('FEE_POLICY_CHANGED', 'PLATFORM_SETTINGS_UPDATED')
+        ORDER BY l.created_at DESC
+        LIMIT 25
+      ) row_data
+    ),
+    '[]'::jsonb
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.guard_transaction() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  cap INTEGER;
+  o public.payment_orders;
+  price INTEGER;
+  disc INTEGER;
+  v_enabled BOOLEAN;
+  v_online_enabled BOOLEAN;
+  v_walkin_enabled BOOLEAN;
+  v_online_paise INTEGER;
+  v_walkin_paise INTEGER;
+BEGIN
+  IF tg_op = 'INSERT' THEN
+    SELECT queue_capacity INTO cap FROM public.shops WHERE id = new.shop_id FOR UPDATE;
+    IF cap IS NOT NULL AND (
+      SELECT count(*) FROM public.queue_entries
+      WHERE shop_id = new.shop_id AND status::text IN ('waiting', 'called', 'in_service')
+    ) >= cap THEN
+      RAISE EXCEPTION 'Queue full';
+    END IF;
+
+    SELECT round(s.price * 100)::integer,
+           LEAST(round(s.price * 100)::integer, COALESCE(s.discount_paise, 0))
+      INTO STRICT price, disc
+      FROM public.services s
+      WHERE s.id = new.service_id AND s.shop_id = new.shop_id AND s.is_active;
+
+    new.original_price_paise := price;
+    new.discount_paise := disc;
+    new.refund_paise := 0;
+    new.collected_paise := 0;
+    new.payment_status := 'unpaid';
+    new.service_started_at := NULL;
+    new.created_at := now();
+
+    SELECT COALESCE(fees_enabled, false), online_fee_enabled, walkin_fee_enabled, online_paise, walkin_paise
+      INTO STRICT v_enabled, v_online_enabled, v_walkin_enabled, v_online_paise, v_walkin_paise
+      FROM public.platform_settings WHERE id = 1;
+
+    IF new.is_walkin THEN
+      new.fee_paise := CASE WHEN v_enabled AND v_walkin_enabled THEN v_walkin_paise ELSE 0 END;
+    ELSE
+      new.fee_paise := CASE WHEN v_enabled AND v_online_enabled THEN v_online_paise ELSE 0 END;
+      SELECT * INTO o FROM public.payment_orders
+        WHERE payment_id IS NOT NULL AND status = 'paid' AND queue_id IS NULL
+          AND customer_id = new.customer_id AND shop_id = new.shop_id
+          AND service_id = new.service_id AND barber_id IS NOT DISTINCT FROM new.barber_id
+        FOR UPDATE;
+      IF FOUND THEN
+        new.original_price_paise := o.price_paise;
+        new.discount_paise := LEAST(o.price_paise, disc);
+        new.fee_paise := o.amount_paise;
+        new.fee_collected := true;
+      ELSIF new.fee_paise <> 0 THEN
+        RAISE EXCEPTION 'Verified checkout required';
+      END IF;
+    END IF;
+  ELSE
+    IF old.status::text IN ('completed', 'cancelled', 'no_show') AND new.status::text <> old.status::text THEN
+      RAISE EXCEPTION 'Ticket already closed';
+    END IF;
+    IF old.status::text = 'in_service' AND (new.status::text IN ('waiting', 'called', 'skipped') OR new.barber_id IS DISTINCT FROM old.barber_id) THEN
+      RAISE EXCEPTION 'Invalid service transition';
+    END IF;
+    IF new.status::text = 'called' AND old.status::text IN ('waiting', 'skipped') THEN
+      new.called_at := COALESCE(new.called_at, now());
+    END IF;
+    IF new.status::text = 'in_service' AND old.status::text IN ('waiting', 'called') THEN
+      PERFORM 1 FROM public.shops WHERE id = new.shop_id FOR UPDATE;
+      IF new.barber_id IS NULL THEN
+        SELECT b.id INTO new.barber_id FROM public.barbers b
+          WHERE b.shop_id = new.shop_id AND b.is_active
+            AND NOT EXISTS (SELECT FROM public.queue_entries q WHERE q.barber_id = b.id AND q.status::text = 'in_service')
+          ORDER BY b.id LIMIT 1 FOR UPDATE;
+        IF new.barber_id IS NULL AND (EXISTS (SELECT FROM public.barbers WHERE shop_id = new.shop_id) OR EXISTS (SELECT FROM public.queue_entries WHERE shop_id = new.shop_id AND status::text = 'in_service')) THEN
+          RAISE EXCEPTION 'No free chair';
+        END IF;
+      END IF;
+      IF new.barber_id IS NOT NULL THEN
+        PERFORM 1 FROM public.barbers WHERE id = new.barber_id AND shop_id = new.shop_id AND is_active FOR UPDATE;
+        IF NOT FOUND OR EXISTS (SELECT FROM public.queue_entries WHERE barber_id = new.barber_id AND status::text = 'in_service' AND id <> new.id) THEN
+          RAISE EXCEPTION 'Chair unavailable';
+        END IF;
+      END IF;
+      new.service_started_at := now();
+      new.called_at := COALESCE(new.called_at, now());
+    END IF;
+    IF new.status::text = 'completed' AND old.status::text <> 'completed' THEN
+      new.completed_at := now();
+    END IF;
+  END IF;
+  RETURN new;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.reserve_checkout(
+  actor UUID,
+  shop UUID,
+  service UUID,
+  barber UUID,
+  expected INTEGER,
+  settlement INTEGER
+)
+RETURNS JSONB
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  o public.payment_orders;
+  fee INTEGER;
+  price INTEGER;
+  v_shop RECORD;
+  v_local_date DATE;
+  v_holidays INTEGER[];
+  v_tz TEXT;
+  v_active_count INTEGER;
+BEGIN
+  PERFORM 1 FROM public.profiles WHERE id = actor AND account_state = 'active' FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Inactive account';
+  END IF;
+
+  UPDATE public.payment_orders
+    SET status = 'expired'
+    WHERE customer_id = actor AND status = 'pending' AND expires_at <= now();
+
+  SELECT * INTO o FROM public.payment_orders WHERE customer_id = actor AND status = 'pending';
+  IF FOUND THEN
+    IF o.shop_id = shop
+       AND o.service_id IS NOT DISTINCT FROM service
+       AND o.barber_id IS NOT DISTINCT FROM barber
+       AND o.amount_paise = coalesce(settlement, expected) THEN
+      RETURN to_jsonb(o);
+    END IF;
+    RAISE EXCEPTION 'Another checkout pending';
+  END IF;
+
+  IF settlement IS NOT NULL THEN
+    IF service IS NOT NULL OR settlement <= 0
+       OR NOT EXISTS (SELECT FROM public.shops WHERE id = shop AND owner_id = actor)
+       OR settlement > (
+         SELECT coalesce(sum(amount_paise), 0)
+         FROM public.financial_ledger
+         WHERE shop_id = shop AND kind IN ('walkin', 'settlement', 'reversal')
+       ) THEN
+      RAISE EXCEPTION 'Invalid settlement';
+    END IF;
+    fee := settlement;
+  ELSE
+    SELECT
+      id,
+      status,
+      is_queue_paused,
+      COALESCE(emergency_closed, false) AS emergency_closed,
+      COALESCE(weekly_holidays, '{}') AS weekly_holidays,
+      COALESCE(NULLIF(trim(timezone), ''), 'Asia/Kolkata') AS tz,
+      opening_time,
+      closing_time,
+      queue_capacity
+    INTO v_shop
+    FROM public.shops
+    WHERE id = shop
+    FOR SHARE;
+
+    IF NOT FOUND OR v_shop.status <> 'approved' THEN
+      RAISE EXCEPTION 'Shop unavailable';
+    END IF;
+
+    IF v_shop.is_queue_paused OR v_shop.emergency_closed THEN
+      RAISE EXCEPTION 'Shop paused';
+    END IF;
+
+    v_tz := v_shop.tz;
+    v_holidays := v_shop.weekly_holidays;
+    v_local_date := (timezone(v_tz, now()))::DATE;
+
+    IF EXTRACT(DOW FROM v_local_date)::INTEGER = ANY(v_holidays)
+       OR EXISTS (SELECT 1 FROM public.shop_holidays WHERE shop_id = shop AND holiday_date = v_local_date) THEN
+      RAISE EXCEPTION 'Shop closed for holiday';
+    END IF;
+
+    IF NOT public.is_shop_currently_open(v_shop.opening_time, v_shop.closing_time, v_tz) THEN
+      RAISE EXCEPTION 'Shop closed';
+    END IF;
+
+    IF v_shop.queue_capacity IS NOT NULL THEN
+      SELECT count(*) INTO v_active_count
+      FROM public.queue_entries
+      WHERE shop_id = shop AND status::text IN ('waiting', 'called', 'in_service');
+      IF v_active_count >= v_shop.queue_capacity THEN
+        RAISE EXCEPTION 'Queue full';
+      END IF;
+    END IF;
+
+    SELECT round(s.price * 100)::integer
+      INTO price
+      FROM public.services s
+      WHERE s.id = service AND s.shop_id = shop AND s.is_active;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Service unavailable';
+    END IF;
+
+    IF barber IS NOT NULL THEN
+      IF NOT EXISTS (
+        SELECT 1 FROM public.barbers WHERE id = barber AND shop_id = shop AND is_active
+      ) THEN
+        RAISE EXCEPTION 'Unavailable barber';
+      END IF;
+    ELSIF EXISTS (SELECT 1 FROM public.barbers WHERE shop_id = shop)
+      AND NOT EXISTS (SELECT 1 FROM public.barbers WHERE shop_id = shop AND is_active) THEN
+      RAISE EXCEPTION 'Unavailable barber';
+    END IF;
+
+    IF EXISTS (
+      SELECT 1 FROM public.queue_entries
+      WHERE customer_id = actor AND status::text IN ('waiting', 'called', 'in_service', 'skipped')
+    ) THEN
+      RAISE EXCEPTION 'Already queued';
+    END IF;
+
+    SELECT CASE WHEN COALESCE(fees_enabled, false) AND online_fee_enabled THEN online_paise ELSE 0 END
+      INTO STRICT fee
+      FROM public.platform_settings WHERE id = 1;
+
+    IF expected IS DISTINCT FROM fee THEN
+      RAISE EXCEPTION 'Fee changed';
+    END IF;
+
+    IF fee = 0 THEN
+      INSERT INTO public.queue_entries(shop_id, customer_id, service_id, barber_id, is_walkin, status)
+        VALUES(shop, actor, service, barber, false, 'waiting')
+        RETURNING id INTO o.queue_id;
+      RETURN jsonb_build_object('ticket', o.queue_id);
+    END IF;
+  END IF;
+
+  INSERT INTO public.payment_orders(customer_id, shop_id, service_id, barber_id, price_paise, amount_paise)
+    VALUES(actor, shop, service, barber, price, fee)
+    RETURNING * INTO o;
+  RETURN to_jsonb(o);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.join_zero_fee_queue(
+  p_shop_id UUID,
+  p_service_id UUID,
+  p_barber_id UUID DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  v_actor UUID := auth.uid();
+  v_fee INTEGER;
+  v_res JSONB;
+BEGIN
+  IF v_actor IS NULL OR NOT public.account_active() THEN
+    RAISE EXCEPTION 'Sign in required';
+  END IF;
+
+  SELECT CASE WHEN COALESCE(fees_enabled, false) AND online_fee_enabled THEN online_paise ELSE 0 END
+    INTO STRICT v_fee
+    FROM public.platform_settings
+    WHERE id = 1;
+
+  IF v_fee <> 0 THEN
+    RAISE EXCEPTION 'Verified checkout required';
+  END IF;
+
+  v_res := public.reserve_checkout(v_actor, p_shop_id, p_service_id, p_barber_id, 0, NULL);
+  RETURN v_res || jsonb_build_object('test_mode', true);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.set_payment_fee_settings(BOOLEAN, BOOLEAN, INTEGER, INTEGER, TEXT, BOOLEAN),
+  public.get_fee_settings_history(), public.join_zero_fee_queue(UUID, UUID, UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.set_payment_fee_settings(BOOLEAN, BOOLEAN, INTEGER, INTEGER, TEXT, BOOLEAN),
+  public.get_fee_settings_history(), public.join_zero_fee_queue(UUID, UUID, UUID) TO authenticated;
+
 -- Notify PostgREST to reload the schema cache immediately
+NOTIFY pgrst, 'reload config';
 NOTIFY pgrst, 'reload schema';
 
-SELECT 'SUCCESS: QuickCut database setup completed successfully! PostgREST schema cache reloaded.' AS result;
+SELECT 'SUCCESS: QuickCut consolidated database setup completed successfully! PostgREST schema cache reloaded.' AS result;

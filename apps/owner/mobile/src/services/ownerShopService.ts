@@ -113,6 +113,12 @@ export async function updateOwnerShopDetails(
     phone: string | null;
     opening_time: string;
     closing_time: string;
+    city?: string | null;
+    district?: string | null;
+    queue_capacity?: number | null;
+    emergency_closed?: boolean;
+    offer_label?: string | null;
+    weekly_holidays?: number[];
   }
 ): Promise<Shop> {
   const supabase = getSupabaseClient();
@@ -124,6 +130,14 @@ export async function updateOwnerShopDetails(
       phone: values.phone,
       opening_time: values.opening_time,
       closing_time: values.closing_time,
+      ...(values.city !== undefined ? { city: values.city } : {}),
+      ...(values.district !== undefined ? { district: values.district } : {}),
+      ...(values.queue_capacity !== undefined ? { queue_capacity: values.queue_capacity } : {}),
+      ...(values.emergency_closed !== undefined
+        ? { emergency_closed: values.emergency_closed }
+        : {}),
+      ...(values.offer_label !== undefined ? { offer_label: values.offer_label } : {}),
+      ...(values.weekly_holidays !== undefined ? { weekly_holidays: values.weekly_holidays } : {}),
       updated_at: new Date().toISOString()
     })
     .eq('id', shopId)

@@ -296,3 +296,16 @@ tr:hover td {
     display: flex !important;
   }
 }
+
+@media print {
+  .sidebar-nav,
+  header,
+  button,
+  .btn-primary {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+}

@@ -52,8 +52,57 @@ export async function logStaffAuditEvent(
 export async function fetchTodayQueue(shopId: string): Promise<QueueEntryWithDetails[]> {
   return fetchShopQueueEntries({
     shopId,
-    statuses: ['waiting', 'in_service']
+    statuses: ['waiting', 'called', 'skipped', 'in_service']
   });
+}
+
+export async function callQueueEntry(
+  userId: string,
+  entry: QueueEntryWithDetails,
+  barberId?: string | null
+): Promise<void> {
+  const rpcClient = getSupabaseClient() as unknown as RpcClient;
+  const { error } = await rpcClient.rpc('call_queue_entry', {
+    p_entry_id: entry.id,
+    p_barber_id: barberId ?? entry.barber_id ?? null
+  });
+  if (error) throw new Error(error.message || 'Could not call customer');
+  await logStaffAuditEvent(userId, 'CUSTOMER_CALLED', entry.id, {
+    queue_number: entry.queue_number
+  });
+}
+
+export async function skipQueueEntry(userId: string, entry: QueueEntryWithDetails): Promise<void> {
+  const rpcClient = getSupabaseClient() as unknown as RpcClient;
+  const { error } = await rpcClient.rpc('skip_queue_entry', { p_entry_id: entry.id });
+  if (error) throw new Error(error.message || 'Could not skip customer');
+  await logStaffAuditEvent(userId, 'CUSTOMER_SKIPPED', entry.id, {
+    queue_number: entry.queue_number
+  });
+}
+
+export async function recallSkippedEntry(
+  userId: string,
+  entry: QueueEntryWithDetails
+): Promise<void> {
+  const rpcClient = getSupabaseClient() as unknown as RpcClient;
+  const { error } = await rpcClient.rpc('recall_skipped_entry', { p_entry_id: entry.id });
+  if (error) throw new Error(error.message || 'Could not recall customer');
+  await logStaffAuditEvent(userId, 'CUSTOMER_RECALLED', entry.id, {
+    queue_number: entry.queue_number
+  });
+}
+
+export async function fetchStaffBreakHistory(userId: string, shopId: string) {
+  const { data, error } = await getSupabaseClient()
+    .from('staff_breaks')
+    .select('id,kind,started_at,ended_at')
+    .eq('user_id', userId)
+    .eq('shop_id', shopId)
+    .order('started_at', { ascending: false })
+    .limit(15);
+  if (error || !data) return [];
+  return data as { id: string; kind: string; started_at: string; ended_at: string | null }[];
 }
 
 export function subscribeToStaffShopQueue(shopId: string, onChange: () => void): () => void {

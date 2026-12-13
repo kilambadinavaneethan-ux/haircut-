@@ -9,6 +9,17 @@ export default defineConfig(({ mode }) => {
       'process.env.VITE_SUPABASE_URL': JSON.stringify(env.VITE_SUPABASE_URL || ''),
       'process.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(env.VITE_SUPABASE_ANON_KEY || '')
     },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('@supabase')) return 'vendor-supabase';
+            if (id.includes('node_modules/react')) return 'vendor-react';
+            return undefined;
+          }
+        }
+      }
+    },
     server: {
       port: 3001,
       host: true

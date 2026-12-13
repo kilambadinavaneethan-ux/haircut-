@@ -1,4 +1,5 @@
 import React from 'react';
+import { ADMIN_PROVISION_SCOPES, type AdminProvisionScope } from '@quickcut/shared';
 
 interface AdminAuthFormProps {
   isSignUp: boolean;
@@ -10,10 +11,15 @@ interface AdminAuthFormProps {
   onChangeEmail: (value: string) => void;
   password: string;
   onChangePassword: (value: string) => void;
+  adminScope: AdminProvisionScope;
+  onChangeAdminScope: (scope: AdminProvisionScope) => void;
+  authorizerEmail: string;
+  onChangeAuthorizerEmail: (value: string) => void;
+  authorizerPassword: string;
+  onChangeAuthorizerPassword: (value: string) => void;
+  onFillDevAuthorizer?: () => void;
   twoFactorCode: string;
   onChangeTwoFactorCode: (value: string) => void;
-  securityKey: string;
-  onChangeSecurityKey: (value: string) => void;
   loading: boolean;
   onSubmit: (e: React.FormEvent) => void;
 }
@@ -45,15 +51,20 @@ export function AdminAuthForm({
   onChangeEmail,
   password,
   onChangePassword,
+  adminScope,
+  onChangeAdminScope,
+  authorizerEmail,
+  onChangeAuthorizerEmail,
+  authorizerPassword,
+  onChangeAuthorizerPassword,
+  onFillDevAuthorizer,
   twoFactorCode,
   onChangeTwoFactorCode,
-  securityKey,
-  onChangeSecurityKey,
   loading,
   onSubmit
 }: AdminAuthFormProps) {
   return (
-    <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {isSignUp && (
         <>
           <div>
@@ -70,7 +81,7 @@ export function AdminAuthForm({
           </div>
 
           <div>
-            <label style={labelStyle}>Contact Phone</label>
+            <label style={labelStyle}>Contact Phone (Optional)</label>
             <input
               type="tel"
               placeholder="+91 98000 12345"
@@ -80,11 +91,27 @@ export function AdminAuthForm({
               style={darkFieldStyle}
             />
           </div>
+
+          <div>
+            <label style={labelStyle}>Administrative Scope</label>
+            <select
+              value={adminScope}
+              onChange={e => onChangeAdminScope(e.target.value as AdminProvisionScope)}
+              disabled={loading}
+              style={darkFieldStyle}
+            >
+              {ADMIN_PROVISION_SCOPES.map(s => (
+                <option key={s.key} value={s.key}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </>
       )}
 
       <div>
-        <label style={labelStyle}>Admin Email</label>
+        <label style={labelStyle}>{isSignUp ? 'New Admin Email' : 'Admin Email'}</label>
         <input
           type="email"
           required
@@ -97,7 +124,7 @@ export function AdminAuthForm({
       </div>
 
       <div>
-        <label style={labelStyle}>Password</label>
+        <label style={labelStyle}>{isSignUp ? 'New Password (min 6 chars)' : 'Password'}</label>
         <input
           type="password"
           required
@@ -109,58 +136,112 @@ export function AdminAuthForm({
         />
       </div>
 
-      <div>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 6
-          }}
-        >
-          <label
+      {!isSignUp ? (
+        <div>
+          <div
             style={{
-              fontSize: 11,
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              letterSpacing: '0.06em',
-              color: 'var(--text-sidebar)'
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: 6
             }}
           >
-            Two-Factor Code (2FA)
-          </label>
-          <span style={{ fontSize: 10, color: 'var(--accent-gold)', fontWeight: 600 }}>
-            Enterprise TOTP
-          </span>
-        </div>
-        <input
-          type="text"
-          maxLength={6}
-          placeholder="000 000 (Optional for dev)"
-          value={twoFactorCode}
-          onChange={e => onChangeTwoFactorCode(e.target.value)}
-          disabled={loading}
-          style={{
-            ...darkFieldStyle,
-            letterSpacing: 2
-          }}
-        />
-        <p style={{ fontSize: 11, color: 'var(--text-sidebar-muted)', marginTop: 4 }}>
-          Hardware security key or authenticator app code.
-        </p>
-      </div>
-
-      {isSignUp && (
-        <div>
-          <label style={labelStyle}>Platform Authorization Key</label>
+            <label
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                color: 'var(--text-sidebar)'
+              }}
+            >
+              Two-Factor Code (2FA)
+            </label>
+            <span style={{ fontSize: 10, color: 'var(--accent-gold)', fontWeight: 600 }}>
+              Enterprise TOTP
+            </span>
+          </div>
           <input
             type="text"
-            placeholder="Authorization Key"
-            value={securityKey}
-            onChange={e => onChangeSecurityKey(e.target.value)}
+            maxLength={6}
+            placeholder="000 000 (Optional for dev)"
+            value={twoFactorCode}
+            onChange={e => onChangeTwoFactorCode(e.target.value)}
             disabled={loading}
-            style={darkFieldStyle}
+            style={{
+              ...darkFieldStyle,
+              letterSpacing: 2
+            }}
           />
+          <p style={{ fontSize: 11, color: 'var(--text-sidebar-muted)', marginTop: 4 }}>
+            Hardware security key or authenticator app code.
+          </p>
+        </div>
+      ) : (
+        <div
+          style={{
+            padding: 12,
+            borderRadius: 8,
+            background: 'var(--bg-sidebar)',
+            border: '1px solid var(--border-sidebar)',
+            display: 'grid',
+            gap: 10
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 8,
+              flexWrap: 'wrap'
+            }}
+          >
+            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-gold)' }}>
+              AUTHORIZING SUPER ADMIN
+            </span>
+            {import.meta.env.DEV && onFillDevAuthorizer ? (
+              <button
+                type="button"
+                onClick={onFillDevAuthorizer}
+                style={{
+                  background: 'transparent',
+                  border: '1px solid var(--border-dark)',
+                  color: 'var(--accent-gold)',
+                  padding: '3px 8px',
+                  borderRadius: 6,
+                  fontSize: 11,
+                  fontWeight: 600
+                }}
+              >
+                Use Seed Authorizer
+              </button>
+            ) : null}
+          </div>
+          <div>
+            <label style={labelStyle}>Authorizing Admin Email</label>
+            <input
+              type="email"
+              required
+              placeholder="admin@quickcut.com"
+              value={authorizerEmail}
+              onChange={e => onChangeAuthorizerEmail(e.target.value)}
+              disabled={loading}
+              style={darkFieldStyle}
+            />
+          </div>
+          <div>
+            <label style={labelStyle}>Authorizing Admin Password</label>
+            <input
+              type="password"
+              required
+              placeholder="••••••••••••"
+              value={authorizerPassword}
+              onChange={e => onChangeAuthorizerPassword(e.target.value)}
+              disabled={loading}
+              style={darkFieldStyle}
+            />
+          </div>
         </div>
       )}
 
@@ -180,10 +261,10 @@ export function AdminAuthForm({
       >
         {loading
           ? isSignUp
-            ? 'Provisioning Administrator...'
+            ? 'Creating Admin Account...'
             : 'Verifying Credentials...'
           : isSignUp
-            ? 'Complete Admin Registration'
+            ? 'Create Admin Account'
             : 'Authenticate as Admin'}
       </button>
     </form>

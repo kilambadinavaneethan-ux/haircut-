@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { IoniconName, useTheme } from '../theme';
+import { IoniconName, usePreferences, useTheme } from '../theme';
 import { AppText } from './AppText';
 
 export type StatusTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'accent';
@@ -15,6 +15,8 @@ export interface StatusPillProps {
 
 export function StatusPill({ label, tone = 'neutral', icon, style }: StatusPillProps) {
   const theme = useTheme();
+  const { t } = usePreferences();
+  const localizedLabel = t(label);
 
   const palette =
     tone === 'neutral'
@@ -34,7 +36,7 @@ export function StatusPill({ label, tone = 'neutral', icon, style }: StatusPillP
   return (
     <View
       accessibilityRole="text"
-      accessibilityLabel={label}
+      accessibilityLabel={localizedLabel}
       style={[
         styles.pill,
         {
@@ -47,7 +49,7 @@ export function StatusPill({ label, tone = 'neutral', icon, style }: StatusPillP
     >
       {icon ? <Ionicons name={icon} size={12} color={palette.text} /> : null}
       <AppText variant="micro" weight="800" style={{ color: palette.text }} numberOfLines={1}>
-        {label}
+        {localizedLabel}
       </AppText>
     </View>
   );

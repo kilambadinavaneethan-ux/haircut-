@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState } from 'react-native';
+import { Alert, AppState, Share } from 'react-native';
 import {
   calculateShopCurrentWait,
   formatEstimatedWaitDisplay,
@@ -11,8 +11,11 @@ import {
 } from '@quickcut/shared';
 import {
   addWalkinCustomer,
+  callQueueEntry,
   completeQueueService,
   fetchTodayQueue,
+  recallSkippedEntry,
+  skipQueueEntry,
   startQueueService,
   subscribeToStaffShopQueue,
   updateQueueEntryStatus,
@@ -155,7 +158,51 @@ export function useStaffQueue({
     [queue, chair]
   );
 
-  const waitingEntries = useMemo(() => queue.filter(e => e.status === 'waiting'), [queue]);
+  const waitingEntries = useMemo(
+    () => queue.filter(e => e.status === 'waiting' || e.status === 'called'),
+    [queue]
+  );
+
+  const skippedEntries = useMemo(() => queue.filter(e => e.status === 'skipped'), [queue]);
+
+  const handleCallEntry = useCallback(
+    async (entry: QueueEntryWithDetails) => {
+      if (!userId) return;
+      try {
+        await callQueueEntry(userId, entry, chair);
+        await handleRefresh();
+      } catch (err: unknown) {
+        Alert.alert('Cannot Call Customer', err instanceof Error ? err.message : 'Retry later');
+      }
+    },
+    [chair, handleRefresh, userId]
+  );
+
+  const handleSkipEntry = useCallback(
+    async (entry: QueueEntryWithDetails) => {
+      if (!userId) return;
+      try {
+        await skipQueueEntry(userId, entry);
+        await handleRefresh();
+      } catch (err: unknown) {
+        Alert.alert('Cannot Skip Customer', err instanceof Error ? err.message : 'Retry later');
+      }
+    },
+    [handleRefresh, userId]
+  );
+
+  const handleRecallEntry = useCallback(
+    async (entry: QueueEntryWithDetails) => {
+      if (!userId) return;
+      try {
+        await recallSkippedEntry(userId, entry);
+        await handleRefresh();
+      } catch (err: unknown) {
+        Alert.alert('Cannot Recall Customer', err instanceof Error ? err.message : 'Retry later');
+      }
+    },
+    [handleRefresh, userId]
+  );
 
   const estimatedWaitLabel = useMemo(() => {
     const servicesMap: Record<string, Pick<Service, 'id' | 'avg_minutes'>> = {};
@@ -204,11 +251,14 @@ export function useStaffQueue({
           );
         Alert.alert(
           'Complete ticket #' + entry.queue_number,
-          fee ? 'Walk-in fee Rs ' + fee / 100 : 'No additional convenience fee due',
+          fee > 0
+            ? 'Walk-in convenience fee ₹' + fee / 100
+            : 'Convenience Fee: FREE (₹0) · Collect service amount only',
           [
-            { text: fee ? 'Service + fee' : 'Service paid', onPress: () => choose(fee > 0) },
-            ...(fee ? [{ text: 'Service only', onPress: () => choose(false) }] : []),
-            { text: 'Unpaid', onPress: () => void finish('unpaid', false) }
+            { text: fee > 0 ? 'Service + fee' : 'Service Paid', onPress: () => choose(fee > 0) },
+            ...(fee > 0 ? [{ text: 'Service only', onPress: () => choose(false) }] : []),
+            { text: 'Unpaid', onPress: () => void finish('unpaid', false) },
+            { text: 'Cancel', style: 'cancel' }
           ],
           { cancelable: true }
         );
@@ -217,13 +267,40 @@ export function useStaffQueue({
         try {
           await completeQueueService(userId, entry, method, collect);
           await handleRefresh();
+          const servicePaise = entry.final_price_paise ?? 0;
+          const feePaise = entry.is_walkin && collect ? (entry.fee_paise ?? 0) : 0;
+          const totalPaise = servicePaise + feePaise;
+          Alert.alert(
+            'Service Completed',
+            `Ticket #${entry.queue_number} marked ${method.toUpperCase()} (₹${totalPaise / 100}).`,
+            [
+              {
+                text: 'Share Receipt',
+                onPress: () => {
+                  const receipt = [
+                    `QuickCut Digital Receipt`,
+                    `Shop: ${assignedShop?.name || 'QuickCut Shop'}`,
+                    `Ticket: #${entry.queue_number}`,
+                    `Service: ${entry.service?.name || 'Haircut'}`,
+                    `Service Amount: ₹${(servicePaise / 100).toFixed(2)}`,
+                    `Convenience Fee: ${feePaise > 0 ? `₹${(feePaise / 100).toFixed(2)}` : 'FREE (₹0.00)'}`,
+                    `Total: ₹${(totalPaise / 100).toFixed(2)}`,
+                    `Method: ${method.toUpperCase()}`,
+                    `Time: ${new Date().toLocaleString()}`
+                  ].join('\n');
+                  void Share.share({ message: receipt });
+                }
+              },
+              { text: 'Done' }
+            ]
+          );
         } catch (err: unknown) {
           const msg = err instanceof Error ? err.message : 'Could not complete service';
           Alert.alert('Error', msg);
         }
       };
 
-      if (isOnlineCustomer && !isCheckedIn) {
+      if (isOnlineCustomer && !isCheckedIn && entry.status !== 'in_service') {
         Alert.alert(
           'Arrival Unverified',
           `Customer #${entry.queue_number} has not scanned their arrival QR pass. Verify arrival now?`,
@@ -244,7 +321,7 @@ export function useStaffQueue({
         performComplete();
       }
     },
-    [handleRefresh, onOpenScannerForEntry, userId]
+    [assignedShop?.name, handleRefresh, onOpenScannerForEntry, userId]
   );
 
   const handleMarkCancelled = useCallback(
@@ -341,11 +418,15 @@ export function useStaffQueue({
   return {
     inChairEntry,
     waitingEntries,
+    skippedEntries,
     estimatedWaitLabel,
     loadingQueue,
     refreshing,
     queueError,
     handleRefresh,
+    handleCallEntry,
+    handleSkipEntry,
+    handleRecallEntry,
     handleStartService,
     handleCompleteService,
     handleMarkCancelled,

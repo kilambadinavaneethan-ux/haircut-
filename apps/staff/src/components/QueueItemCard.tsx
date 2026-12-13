@@ -14,6 +14,9 @@ interface QueueItemCardProps {
   isNextUp: boolean;
   isInChair: boolean;
   queuePosition?: number;
+  onCallCustomer?: (entry: QueueEntryWithDetails) => void;
+  onSkipCustomer?: (entry: QueueEntryWithDetails) => void;
+  onRecallCustomer?: (entry: QueueEntryWithDetails) => void;
   onStartService: (entry: QueueEntryWithDetails) => void;
   onCompleteService: (entry: QueueEntryWithDetails) => void;
   onMarkCancelled: (entry: QueueEntryWithDetails) => void;
@@ -26,6 +29,9 @@ export function QueueItemCard({
   isNextUp,
   isInChair,
   queuePosition,
+  onCallCustomer,
+  onSkipCustomer,
+  onRecallCustomer,
   onStartService,
   onCompleteService,
   onMarkCancelled,
@@ -35,9 +41,16 @@ export function QueueItemCard({
   const theme = useTheme();
   const isCheckedIn = !!entry.checked_in_at;
   const isOnlineCustomer = !entry.is_walkin;
-  const showArrivalNotice = isOnlineCustomer && !isCheckedIn && !isInChair;
+  const isCalled = entry.status === 'called';
+  const isSkipped = entry.status === 'skipped';
+  const showArrivalNotice = isOnlineCustomer && !isCheckedIn && !isInChair && !isSkipped;
   const customerName = getQueueEntryCustomerDisplayName(entry, 'App Customer');
   const customerPhone = getQueueEntryCustomerPhone(entry);
+
+  const serviceRupees = entry.final_price_paise != null ? entry.final_price_paise / 100 : null;
+  const feeRupees = entry.fee_paise != null ? entry.fee_paise / 100 : null;
+  const totalPayableRupees =
+    serviceRupees != null ? serviceRupees + (entry.is_walkin ? (feeRupees ?? 0) : 0) : null;
 
   const accentBarColor = isInChair
     ? theme.colors.status.success.solid
@@ -64,6 +77,14 @@ export function QueueItemCard({
       {isInChair ? (
         <View style={styles.pillHeader}>
           <StatusPill label="IN CHAIR" tone="success" icon="cut-outline" />
+        </View>
+      ) : isCalled ? (
+        <View style={styles.pillHeader}>
+          <StatusPill label="CALLED" tone="success" icon="notifications-outline" />
+        </View>
+      ) : isSkipped ? (
+        <View style={styles.pillHeader}>
+          <StatusPill label="SKIPPED" tone="warning" icon="play-skip-forward-outline" />
         </View>
       ) : isNextUp ? (
         <View style={styles.pillHeader}>
@@ -111,16 +132,18 @@ export function QueueItemCard({
           ) : null}
 
           <AppText variant="caption" color="secondary" numberOfLines={1}>
-            {entry.service?.name || 'Standard Service'} • ~{entry.service?.avg_minutes || 20}m • ₹
-            {entry.final_price_paise == null ? 'Unknown' : entry.final_price_paise / 100}
+            {entry.service?.name || 'Standard Service'} • ~{entry.service?.avg_minutes || 20}m •{' '}
+            {serviceRupees == null ? 'Price unknown' : `₹${serviceRupees}`}
           </AppText>
           <AppText variant="caption" color="secondary">
             {entry.fee_paise == null
               ? 'Fee unknown'
-              : entry.is_walkin
-                ? 'Walk-in fee Rs ' + entry.fee_paise / 100
-                : 'No fee due at shop'}{' '}
-            · {entry.payment_status ?? 'Check payment'}
+              : entry.fee_paise === 0
+                ? `Convenience Fee: FREE · Collect ₹${serviceRupees ?? '—'}`
+                : entry.is_walkin
+                  ? `Fee ₹${feeRupees} · Collect ₹${totalPayableRupees ?? '—'}`
+                  : `Fee ₹${feeRupees} paid online · Collect ₹${serviceRupees ?? '—'}`}{' '}
+            · {entry.payment_status ?? 'unpaid'}
           </AppText>
 
           <AppText variant="caption" color="muted" numberOfLines={1}>
@@ -190,6 +213,30 @@ export function QueueItemCard({
               onPress={() => onMarkCancelled(entry)}
             />
           </View>
+        ) : isSkipped ? (
+          <View style={styles.waitingActions}>
+            {onRecallCustomer ? (
+              <Button
+                label="Recall"
+                variant="outline"
+                icon="refresh-outline"
+                fullWidth
+                onPress={() => onRecallCustomer(entry)}
+              />
+            ) : null}
+            <View style={styles.secondaryActions}>
+              <Chip
+                label="Mark Absent"
+                icon="alert-circle-outline"
+                onPress={() => onMarkNoShow(entry)}
+              />
+              <Chip
+                label="Cancel"
+                icon="close-circle-outline"
+                onPress={() => onMarkCancelled(entry)}
+              />
+            </View>
+          </View>
         ) : (
           <View style={styles.waitingActions}>
             <Button
@@ -201,6 +248,20 @@ export function QueueItemCard({
             />
 
             <View style={styles.secondaryActions}>
+              {!isCalled && onCallCustomer ? (
+                <Chip
+                  label="Call"
+                  icon="notifications-outline"
+                  onPress={() => onCallCustomer(entry)}
+                />
+              ) : null}
+              {onSkipCustomer ? (
+                <Chip
+                  label="Skip"
+                  icon="play-skip-forward-outline"
+                  onPress={() => onSkipCustomer(entry)}
+                />
+              ) : null}
               {!isCheckedIn && isOnlineCustomer ? (
                 <Chip
                   label="Verify QR"
@@ -209,7 +270,7 @@ export function QueueItemCard({
                 />
               ) : null}
               <Chip
-                label="No-Show"
+                label="Mark Absent"
                 icon="alert-circle-outline"
                 onPress={() => onMarkNoShow(entry)}
               />

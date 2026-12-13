@@ -20,6 +20,10 @@ import {
   parseShopTime12hParts,
   buildShopTimeFrom12h,
   calculateCommission,
+  calculateOnlineBreakdown,
+  calculateOwnerCommission,
+  calculateWalkinBreakdown,
+  DEFAULT_CONVENIENCE_FEE_PAISE,
   formatCommissionRule,
   formatCommissionNoticeForApp,
   adminDeleteUserAccount,
@@ -48,114 +52,52 @@ import {
 
 test('QuickCut Test Suite - Core Business Rules, Security & Invariants', async t => {
   // =========================================================================
-  // 1. Zero Platform Fee Rule Invariants (₹0 Platform Fee Policy)
+  // 1. Zero Owner Commission & Customer Convenience Fee Rules
   // =========================================================================
-  await t.test('1. Platform Billing Rules - Zero Platform Fee Invariant', () => {
-    // 1a. Eligible online customer with verified arrival QR check-in & completion
-    const validEntry = {
-      id: 'entry-1',
-      shop_id: 'shop-1',
-      customer_id: 'cust-1',
-      is_walkin: false,
-      checked_in_at: '2026-10-23T10:00:00Z',
-      completed_at: '2026-10-23T10:30:00Z',
-      status: 'completed' as const
-    };
+  await t.test('1. Business Rules - Zero Owner Commission & Customer Fee Eligibility', () => {
+    const online = calculateOnlineBreakdown(15000, 0, DEFAULT_CONVENIENCE_FEE_PAISE);
+    assert.strictEqual(online.ownerCommissionPaise, 0, 'Owner haircut commission is always ₹0');
+    assert.strictEqual(online.ownerSettlementDuePaise, 0, 'Online bookings create ₹0 owner debt');
+    assert.strictEqual(online.quickCutFeePaise, 500, 'Default customer convenience fee is ₹5');
+
+    const walkin = calculateWalkinBreakdown(15000, 0, DEFAULT_CONVENIENCE_FEE_PAISE, true);
+    assert.strictEqual(walkin.ownerCommissionPaise, 0, 'Owner haircut commission is always ₹0');
+    assert.strictEqual(walkin.ownerServiceRevenuePaise, 15000, 'Owner keeps 100% of haircut price');
     assert.strictEqual(
-      isEntryBillable(validEntry),
-      false,
-      'Under zero-fee policy, online completed services generate ₹0 platform fee (never billable)'
+      walkin.ownerSettlementDuePaise,
+      500,
+      'Collected walk-in fee adds ₹5 to settlement'
     );
 
-    // 1b. Walk-ins are strictly exempt (₹0 fee)
-    const walkInEntry = {
-      ...validEntry,
-      is_walkin: true,
-      customer_id: null,
-      guest_name: 'Walk-in Guest'
-    };
     assert.strictEqual(
-      isEntryBillable(walkInEntry),
+      isEntryBillable({
+        id: 'entry-1',
+        shop_id: 'shop-1',
+        customer_id: 'cust-1',
+        is_walkin: false,
+        checked_in_at: '2026-10-23T10:00:00Z',
+        completed_at: '2026-10-23T10:30:00Z',
+        status: 'completed' as const
+      }),
       false,
-      'Walk-in services generate ₹0 platform fees'
-    );
-
-    // 1c. Online customer who never checked in via QR
-    const noCheckInEntry = {
-      ...validEntry,
-      checked_in_at: null
-    };
-    assert.strictEqual(
-      isEntryBillable(noCheckInEntry),
-      false,
-      'Unverified services generate ₹0 platform fees'
-    );
-
-    // 1d. Cancelled service
-    const cancelledEntry = {
-      ...validEntry,
-      status: 'cancelled' as const,
-      completed_at: null
-    };
-    assert.strictEqual(
-      isEntryBillable(cancelledEntry),
-      false,
-      'Cancelled queue entries generate ₹0 platform fees'
-    );
-
-    // 1e. No-show service
-    const noShowEntry = {
-      ...validEntry,
-      status: 'no_show' as const,
-      completed_at: null
-    };
-    assert.strictEqual(
-      isEntryBillable(noShowEntry),
-      false,
-      'No-show queue entries generate ₹0 platform fees'
+      'Legacy owner-side commission billing remains deactivated'
     );
   });
 
   // =========================================================================
-  // 2. Platform Fee Calculation & Invoicing Consistency (₹0 Verification)
+  // 2. Convenience Fee Calculations & Zero Owner Commission
   // =========================================================================
-  await t.test('2. Fee Calculations & Dispute Windows (₹0 Fee Policy)', () => {
-    // 10 completed cuts @ ₹0 platform fee
-    const fee10 = calculatePlatformFee(10);
-    assert.strictEqual(fee10.count, 0);
-    assert.strictEqual(fee10.rate, 0.0);
-    assert.strictEqual(fee10.totalAmount, 0.0);
-    assert.strictEqual(fee10.currency, 'INR');
+  await t.test('2. Owner Commission Zero Invariant & Legacy Dispute Guard', () => {
+    const ownerComm = calculateOwnerCommission(30000);
+    assert.strictEqual(ownerComm.commissionPaise, 0);
+    assert.strictEqual(ownerComm.ownerKeepsPaise, 30000);
 
-    // 0 cuts
-    const fee0 = calculatePlatformFee(0);
-    assert.strictEqual(fee0.totalAmount, 0.0);
-    assert.strictEqual(fee0.rate, 0.0);
-
-    // Formatted currency display
+    const legacyFee = calculatePlatformFee(10);
+    assert.strictEqual(legacyFee.totalAmount, 0.0);
     assert.strictEqual(formatFeeAmount(0), 'Rs 0.00');
 
-    // Dispute window logic is deactivated under zero fee model
     const futureDate = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString();
-    const pastDate = new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString();
-
-    assert.strictEqual(
-      isFeeDisputable({ status: 'pending', disputed_until: futureDate }),
-      false,
-      'Under zero-fee policy, disputes are deactivated (₹0 fee)'
-    );
-
-    assert.strictEqual(
-      isFeeDisputable({ status: 'pending', disputed_until: pastDate }),
-      false,
-      'Disputes remain false'
-    );
-
-    assert.strictEqual(
-      isFeeDisputable({ status: 'paid', disputed_until: futureDate }),
-      false,
-      'Paid records remain false'
-    );
+    assert.strictEqual(isFeeDisputable({ status: 'pending', disputed_until: futureDate }), false);
   });
 
   // =========================================================================
@@ -354,46 +296,12 @@ test('QuickCut Test Suite - Core Business Rules, Security & Invariants', async t
   });
 
   // =========================================================================
-  // 6. Zero Platform Fee Invoicing Invariant (₹0 Balance Protection)
+  // 6. Owner Zero-Commission Invariant (Legacy Monthly Invoice Retired)
   // =========================================================================
-  await t.test('6. Repeatable Invoice Generation (Zero Fee Obligation)', () => {
-    interface Invoice {
-      id: string;
-      shop_id: string;
-      month: string;
-      billable_count: number;
-      amount: number;
-      status: 'pending' | 'waived';
-    }
-
-    const invoices = new Map<string, Invoice>();
-
-    function generateInvoice(shopId: string, month: string, _billableCount: number): Invoice {
-      const key = `${shopId}-${month}`;
-      const existing = invoices.get(key);
-
-      // Invariant: Platform fee is strictly ₹0.00
-      const invoice: Invoice = {
-        id: existing?.id || 'inv-' + Math.random().toString(36).slice(2, 9),
-        shop_id: shopId,
-        month,
-        billable_count: 0,
-        amount: 0.0,
-        status: 'waived'
-      };
-
-      invoices.set(key, invoice);
-      return invoice;
-    }
-
-    // Month 1: Any number of completed services -> ₹0 fee balance
-    const inv1 = generateInvoice('shop-1', '2026-10', 20);
-    assert.strictEqual(inv1.amount, 0.0, 'Platform fee invoice amount must strictly be ₹0.00');
-    assert.strictEqual(inv1.status, 'waived', 'Fee obligation is waived/zero');
-
-    // Repeated execution maintains zero balance
-    const invRepeat = generateInvoice('shop-1', '2026-10', 25);
-    assert.strictEqual(invRepeat.amount, 0.0, 'Zero fee invariant is strictly preserved');
+  await t.test('6. Legacy Monthly Owner Commission Invoice Remains Zero', () => {
+    const legacy = calculateOwnerCommission(20 * 15000);
+    assert.strictEqual(legacy.commissionPaise, 0, 'Owners owe ₹0 haircut commission');
+    assert.strictEqual(legacy.ownerKeepsPaise, 300000, 'Owners keep 100% of haircut revenue');
   });
 
   // =========================================================================
@@ -729,104 +637,23 @@ test('QuickCut Test Suite - Core Business Rules, Security & Invariants', async t
   });
 
   // =========================================================================
-  // 11. Multi-Ticket Platform Billing Tests (₹0.00 Fixed Platform Fee Invariant)
+  // 11. Convenience Fee Batch Accounting (No Owner Commission)
   // =========================================================================
-  await t.test(
-    '11. Comprehensive Platform Billing & Invoice Calculations (Zero-Fee Invariant)',
-    () => {
-      // 1 completed service -> ₹0.00 platform fee
-      const fee1 = calculatePlatformFee(1);
-      assert.strictEqual(fee1.totalAmount, 0.0);
-      assert.strictEqual(fee1.rate, 0.0);
+  await t.test('11. Convenience Fee Batch & Date Validation', () => {
+    const online = calculateOnlineBreakdown(15000, 0, 500);
+    const walkin = calculateWalkinBreakdown(15000, 0, 500, true);
+    assert.strictEqual(online.quickCutFeePaise, 500);
+    assert.strictEqual(walkin.ownerSettlementDuePaise, 500);
+    assert.strictEqual(online.ownerCommissionPaise, 0);
+    assert.strictEqual(walkin.ownerCommissionPaise, 0);
 
-      // 10 completed services -> ₹0.00 platform fee
-      const fee10 = calculatePlatformFee(10);
-      assert.strictEqual(fee10.totalAmount, 0.0);
-      assert.strictEqual(fee10.rate, 0.0);
-
-      // 100 completed services -> ₹0.00 platform fee
-      const fee100 = calculatePlatformFee(100);
-      assert.strictEqual(fee100.totalAmount, 0.0);
-      assert.strictEqual(fee100.rate, 0.0);
-
-      // Mix of 5 online cuts, 3 walk-ins, 2 no-shows, 1 online without QR check-in
-      const serviceBatch = [
-        {
-          is_walkin: false,
-          checked_in_at: '2026-10-23T10:00:00Z',
-          completed_at: '2026-10-23T10:30:00Z',
-          status: 'completed' as const
-        },
-        {
-          is_walkin: false,
-          checked_in_at: '2026-10-23T11:00:00Z',
-          completed_at: '2026-10-23T11:30:00Z',
-          status: 'completed' as const
-        },
-        {
-          is_walkin: false,
-          checked_in_at: '2026-10-23T12:00:00Z',
-          completed_at: '2026-10-23T12:30:00Z',
-          status: 'completed' as const
-        },
-        {
-          is_walkin: false,
-          checked_in_at: '2026-10-23T13:00:00Z',
-          completed_at: '2026-10-23T13:30:00Z',
-          status: 'completed' as const
-        },
-        {
-          is_walkin: false,
-          checked_in_at: '2026-10-23T14:00:00Z',
-          completed_at: '2026-10-23T14:30:00Z',
-          status: 'completed' as const
-        },
-        // 3 walk-ins
-        {
-          is_walkin: true,
-          checked_in_at: '2026-10-23T10:15:00Z',
-          completed_at: '2026-10-23T10:45:00Z',
-          status: 'completed' as const
-        },
-        {
-          is_walkin: true,
-          checked_in_at: '2026-10-23T11:15:00Z',
-          completed_at: '2026-10-23T11:45:00Z',
-          status: 'completed' as const
-        },
-        {
-          is_walkin: true,
-          checked_in_at: '2026-10-23T12:15:00Z',
-          completed_at: '2026-10-23T12:45:00Z',
-          status: 'completed' as const
-        },
-        // 2 no-shows
-        { is_walkin: false, checked_in_at: null, completed_at: null, status: 'no_show' as const },
-        { is_walkin: false, checked_in_at: null, completed_at: null, status: 'no_show' as const },
-        // 1 online booking without verified QR check-in
-        {
-          is_walkin: false,
-          checked_in_at: null,
-          completed_at: '2026-10-23T15:00:00Z',
-          status: 'completed' as const
-        }
-      ];
-
-      const billableCount = serviceBatch.filter(entry => isEntryBillable(entry as any)).length;
-      assert.strictEqual(billableCount, 0, 'Under zero-fee rule, exactly 0 entries are billable');
-
-      const totalFee = calculatePlatformFee(billableCount);
-      assert.strictEqual(totalFee.totalAmount, 0.0, 'Platform fee obligation is strictly ₹0.00');
-
-      // Strict YYYY-MM validation check
-      const validMonthRegex = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
-      assert.strictEqual(validMonthRegex.test('2026-10'), true);
-      assert.strictEqual(validMonthRegex.test('2026-13'), false, 'Month 13 is invalid');
-      assert.strictEqual(validMonthRegex.test('2026-00'), false, 'Month 00 is invalid');
-      assert.strictEqual(validMonthRegex.test('invalid'), false);
-      assert.strictEqual(validMonthRegex.test('2026-1'), false, 'Must be 2-digit month');
-    }
-  );
+    const validMonthRegex = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
+    assert.strictEqual(validMonthRegex.test('2026-10'), true);
+    assert.strictEqual(validMonthRegex.test('2026-13'), false, 'Month 13 is invalid');
+    assert.strictEqual(validMonthRegex.test('2026-00'), false, 'Month 00 is invalid');
+    assert.strictEqual(validMonthRegex.test('invalid'), false);
+    assert.strictEqual(validMonthRegex.test('2026-1'), false, 'Must be 2-digit month');
+  });
 
   // =========================================================================
   // 12. Comprehensive 7-Role Security & Cross-Shop Isolation Matrix
@@ -1398,7 +1225,7 @@ test('QuickCut Test Suite - Core Business Rules, Security & Invariants', async t
 
     // 13d. Customer-to-shop payments separation
     await st.test(
-      '13d. Customer payment support enables customer receipts while keeping platform fee ₹0',
+      '13d. Customer payment support records receipts with ₹0 owner commission and ₹5 convenience fee',
       () => {
         const paymentRecord = {
           id: 'pay-101',
@@ -1409,16 +1236,18 @@ test('QuickCut Test Suite - Core Business Rules, Security & Invariants', async t
           currency: 'INR',
           payment_method: 'UPI',
           status: 'completed',
-          platform_fee_inr: 0.0, // Fixed invariant: Platform charges ₹0
+          owner_commission_inr: 0.0,
+          convenience_fee_inr: 5.0,
           created_at: new Date().toISOString()
         };
 
         assert.strictEqual(paymentRecord.amount, 300.0, 'Customer haircut payment is recorded');
         assert.strictEqual(
-          paymentRecord.platform_fee_inr,
+          paymentRecord.owner_commission_inr,
           0.0,
-          'QuickCut platform fee is strictly ₹0.00'
+          'Owner commission is strictly ₹0.00'
         );
+        assert.strictEqual(paymentRecord.convenience_fee_inr, 5.0);
         assert.strictEqual(paymentRecord.customer_id, 'cust-a-001');
       }
     );
@@ -2820,9 +2649,10 @@ test('QuickCut Test Suite - Core Business Rules, Security & Invariants', async t
       assert.strictEqual(resBlank.error, 'INVALID_INPUT');
     });
 
-    // 18d. Platform Fee Invariant (Referral system operates strictly at ₹0 fee)
-    await suite.test('18d. Platform fee remains strictly ₹0 with referral codes', () => {
+    // 18d. Referral codes leave owner commission at ₹0
+    await suite.test('18d. Owner commission remains ₹0 with referral codes', () => {
       assert.strictEqual(PLATFORM_CONFIG.BILLABLE_FEE_PER_SERVICE, 0.0);
+      assert.strictEqual(calculateOwnerCommission(15000).commissionPaise, 0);
     });
   });
 

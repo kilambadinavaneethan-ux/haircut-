@@ -1,4 +1,10 @@
-import { Database, getSupabaseClient, QueueEntryWithDetails } from '@quickcut/shared';
+import {
+  Database,
+  getSupabaseClient,
+  logSafeDiagnostic,
+  QueueEntryWithDetails,
+  sanitizeDiagnosticText
+} from '@quickcut/shared';
 
 interface EstimatedWaitRpcResponse {
   status?: string;
@@ -11,23 +17,118 @@ export interface EstimatedWaitStatus {
   estimatedMinutes: number;
 }
 
+export interface PendingPaymentOrder {
+  id: string;
+  shop_id: string;
+  service_id: string | null;
+  barber_id: string | null;
+  amount_paise: number;
+  status: 'pending' | 'refund_pending' | 'refunding' | 'paid' | 'expired' | 'refunded';
+  checkout_url: string | null;
+  created_at: string;
+  expires_at: string;
+  shop?: { name: string } | null;
+}
+
 type QueueEntryUpdate = Database['public']['Tables']['queue_entries']['Update'];
+
+const FULL_ACTIVE_STATUSES = ['waiting', 'called', 'in_service', 'skipped'] as const;
+const LEGACY_ACTIVE_STATUSES = ['waiting', 'in_service'] as const;
+
+function isQueueStatusEnumMismatch(err: unknown): boolean {
+  const obj = typeof err === 'object' && err !== null ? (err as Record<string, unknown>) : {};
+  const code = typeof obj.code === 'string' ? obj.code : '';
+  const msg = sanitizeDiagnosticText(err);
+  return code === '22P02' || /invalid input value for enum queue_status/i.test(msg);
+}
 
 export async function fetchActiveQueueEntry(
   customerId: string
 ): Promise<QueueEntryWithDetails | null> {
   const supabase = getSupabaseClient();
+  const runQuery = (statuses: readonly string[]) =>
+    supabase
+      .from('queue_entries')
+      .select('*, shop:shops(*), service:services(*), barber:barbers(name)')
+      .eq('customer_id', customerId)
+      .in('status', statuses as string[])
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+  let { data, error } = await runQuery(FULL_ACTIVE_STATUSES);
+
+  // If the backend database has not yet added 'called'/'skipped' enum values via migration 20261213000001/20261213000005,
+  // gracefully retry with the base enum values so My Queue still works instead of showing a fake network error.
+  if (error && isQueueStatusEnumMismatch(error)) {
+    logSafeDiagnostic({
+      operation: 'fetchActiveQueueEntry.enumFallback',
+      code: 'QUEUE_ENUM_FALLBACK',
+      dbCode: '22P02',
+      sanitizedMessage: sanitizeDiagnosticText(error)
+    });
+    const fallback = await runQuery(LEGACY_ACTIVE_STATUSES);
+    data = fallback.data;
+    error = fallback.error;
+  }
+
+  if (error) {
+    logSafeDiagnostic({
+      operation: 'fetchActiveQueueEntry',
+      dbCode:
+        typeof error === 'object' && error && 'code' in error
+          ? String((error as { code: unknown }).code)
+          : undefined,
+      sanitizedMessage: sanitizeDiagnosticText(error)
+    });
+    throw error;
+  }
+  return (data as unknown as QueueEntryWithDetails) || null;
+}
+
+export async function fetchPendingCheckoutOrder(
+  customerId: string
+): Promise<PendingPaymentOrder | null> {
+  const supabase = getSupabaseClient();
   const { data, error } = await supabase
-    .from('queue_entries')
-    .select('*, shop:shops(*), service:services(*), barber:barbers(name)')
+    .from('payment_orders')
+    .select(
+      'id,shop_id,service_id,barber_id,amount_paise,status,checkout_url,created_at,expires_at,shop:shops(name)'
+    )
     .eq('customer_id', customerId)
-    .in('status', ['waiting', 'in_service'])
+    .in('status', ['pending', 'refund_pending', 'refunding'])
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle();
 
-  if (error) throw error;
-  return (data as unknown as QueueEntryWithDetails) || null;
+  if (error) {
+    logSafeDiagnostic({
+      operation: 'fetchPendingCheckoutOrder',
+      dbCode:
+        typeof error === 'object' && error && 'code' in error
+          ? String((error as { code: unknown }).code)
+          : undefined,
+      sanitizedMessage: sanitizeDiagnosticText(error)
+    });
+    return null;
+  }
+
+  const row = (data as unknown as PendingPaymentOrder) || null;
+  if (!row) return null;
+  if (row.status === 'pending' && Date.parse(row.expires_at) <= Date.now()) {
+    return null;
+  }
+  return row;
+}
+
+export async function tryRefreshCustomerSession(): Promise<boolean> {
+  try {
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase.auth.refreshSession();
+    return !error && Boolean(data.session?.user);
+  } catch {
+    return false;
+  }
 }
 
 export async function fetchEstimatedWait(
@@ -49,7 +150,7 @@ export async function fetchEstimatedWait(
   if (
     rpcError ||
     !rpcData ||
-    !['waiting', 'no_active_barbers'].includes(rpcData.status ?? '') ||
+    !['waiting', 'called', 'no_active_barbers'].includes(rpcData.status ?? '') ||
     rpcData.people_ahead == null ||
     !Number.isSafeInteger(rpcData.people_ahead) ||
     rpcData.people_ahead < 0 ||
@@ -140,7 +241,7 @@ export async function fetchVisitHistory(customerId: string): Promise<QueueEntryW
       completed_at,
       created_at,
       shop:shops(name, address),
-      shop_reviews(rating),service:services(name), final_price_paise, fee_paise, shop_id, customer_id
+      shop_reviews(rating, comment),service:services(name), final_price_paise, fee_paise, shop_id, customer_id
     `
     )
     .eq('customer_id', customerId)

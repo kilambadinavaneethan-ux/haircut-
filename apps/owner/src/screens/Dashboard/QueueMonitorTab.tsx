@@ -1,9 +1,11 @@
 import { queuePrice } from '../../utils/report';
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
+  calculateEstimatedWaitTime,
   getQueueEntryCustomerDisplayName,
   getQueueEntryCustomerPhone,
-  QueueEntryWithDetails
+  QueueEntryWithDetails,
+  Service
 } from '@quickcut/shared';
 import { THEME } from '../../theme';
 import { QueueStatusUpdate } from '../../services/ownerWebQueueService';
@@ -12,6 +14,9 @@ import { IconClock, IconPause, IconPlay, IconPlus, IconQueue } from '../../compo
 
 interface QueueMonitorTabProps {
   entries: QueueEntryWithDetails[];
+  allLiveEntries?: QueueEntryWithDetails[];
+  services?: Service[];
+  activeBarberIds?: string[];
   queueFilter: QueueFilterKey;
   isQueuePaused: boolean;
   onSelectFilter: (filter: QueueFilterKey) => void;
@@ -22,6 +27,9 @@ interface QueueMonitorTabProps {
 
 export function QueueMonitorTab({
   entries,
+  allLiveEntries,
+  services = [],
+  activeBarberIds = [],
   queueFilter,
   isQueuePaused,
   onSelectFilter,
@@ -29,6 +37,11 @@ export function QueueMonitorTab({
   onOpenAddWalkin,
   onUpdateStatus
 }: QueueMonitorTabProps) {
+  const servicesMap = useMemo(
+    () => Object.fromEntries(services.map(s => [s.id, { id: s.id, avg_minutes: s.avg_minutes }])),
+    [services]
+  );
+  const queueScope = allLiveEntries ?? entries;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div
@@ -158,7 +171,21 @@ export function QueueMonitorTab({
             </thead>
             <tbody>
               {entries.map(entry => {
-                const minsWait = entry.service?.avg_minutes || 20;
+                const sim =
+                  entry.status === 'waiting'
+                    ? calculateEstimatedWaitTime({
+                        targetEntryId: entry.id,
+                        queueEntries: queueScope,
+                        servicesMap,
+                        activeBarberIds: activeBarberIds.length > 0 ? activeBarberIds : undefined
+                      })
+                    : null;
+                const minsWait =
+                  entry.status === 'in_service' || entry.status === 'called'
+                    ? 0
+                    : sim && sim.estimatedMinutes >= 0
+                      ? sim.estimatedMinutes
+                      : entry.service?.avg_minutes || 20;
                 const customerName = getQueueEntryCustomerDisplayName(entry, 'App Customer');
                 const customerPhone = getQueueEntryCustomerPhone(entry);
                 return (

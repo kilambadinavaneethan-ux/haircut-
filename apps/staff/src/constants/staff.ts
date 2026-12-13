@@ -5,7 +5,7 @@ export type StaffTabKey = 'home' | 'profile';
 export const STAFF_TABS: readonly FloatingTabItem<StaffTabKey>[] = [
   {
     key: 'home',
-    label: 'Station',
+    label: 'Home',
     icon: 'cut-outline',
     activeIcon: 'cut'
   },

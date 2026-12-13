@@ -29,7 +29,7 @@ export async function fetchOwnerShopScopedData(shopId: string): Promise<{
   partialError: string | null;
 }> {
   const supabase = getSupabaseClient();
-  const thirtyDaysAgoIso = new Date(Date.now() - 31 * 86400000).toISOString();
+  const thirtyDaysAgoIso = new Date(Date.now() - 366 * 86400000).toISOString();
   const wrapQueueFetch = (promise: Promise<QueueEntryWithDetails[]>) =>
     promise.then(
       data => ({ data, error: null as Error | null }),
