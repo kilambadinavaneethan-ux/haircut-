@@ -163,6 +163,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onRetry={() => void app.loadOwnerData()}
           onRefresh={app.handleRefresh}
           onToggleQueuePause={() => void app.handleToggleQueuePause()}
+          onOpenEditShop={() => app.setEditingShop(app.activeShop)}
           onOpenAddService={() => {
             app.setEditingService(null);
             app.setServiceModalVisible(true);
@@ -175,6 +176,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       {app.activeTab === 'queue' ? (
         <QueueScreen
           activeQueueEntries={app.activeQueueEntries}
+          appointments={app.appointments}
           loadingData={app.loadingData}
           refreshing={app.refreshing}
           isLive={app.isLive}
@@ -185,6 +187,9 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onStartService={e => void app.handleOwnerStartService(e)}
           onCompleteService={e => void app.handleOwnerCompleteService(e)}
           onCancelTicket={app.handleOwnerCancelTicket}
+          onUpdateAppointmentStatus={(id, status) =>
+            void app.handleUpdateAppointmentStatus(id, status)
+          }
           onOpenAddWalkin={() => app.setWalkinModalVisible(true)}
         />
       ) : null}
@@ -194,6 +199,8 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           activeShop={app.activeShop}
           barbers={app.barbers}
           staffList={app.staffList}
+          services={app.services}
+          staffServices={app.staffServices}
           loadingData={app.loadingData}
           refreshing={app.refreshing}
           dataError={app.dataError}
@@ -202,6 +209,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onOpenGiveStaffAccount={() => app.setStaffModalVisible(true)}
           onToggleBarberActive={b => void app.handleToggleBarberActive(b)}
           onLeaveBarber={app.handleLeaveBarber}
+          onSaveBarberSkills={app.handleSaveBarberSkills}
         />
       ) : null}
 
@@ -258,6 +266,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       <ServiceModal
         visible={app.serviceModalVisible}
         editingService={app.editingService}
+        salonType={app.activeShop.salon_type}
         onClose={() => {
           app.setServiceModalVisible(false);
           app.setEditingService(null);

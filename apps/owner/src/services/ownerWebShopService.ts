@@ -1,8 +1,17 @@
-import { Shop, getSupabaseClient, parseAndFormatShopTime } from '@quickcut/shared';
+import {
+  callSupabaseRpc,
+  getSupabaseClient,
+  parseAndFormatShopTime,
+  type SalonFacilities,
+  type SalonType,
+  type ServiceAudience,
+  Shop
+} from '@quickcut/shared';
 
 export interface SubmitShopInput {
   ownerId: string;
   name: string;
+  salonType?: SalonType | null;
   address: string;
   phone: string | null;
   openingTime: string;
@@ -31,6 +40,7 @@ export async function submitNewShop(input: SubmitShopInput): Promise<Shop> {
   const supabase = getSupabaseClient();
   const normalizedOpen = parseAndFormatShopTime(input.openingTime) || '09:00:00';
   const normalizedClose = parseAndFormatShopTime(input.closingTime) || '21:00:00';
+  const nowIso = new Date().toISOString();
   const { data, error } = await (
     supabase.from('shops') as unknown as {
       insert: (payload: Record<string, unknown>) => {
@@ -49,6 +59,9 @@ export async function submitNewShop(input: SubmitShopInput): Promise<Shop> {
       closing_time: normalizedClose,
       latitude: input.latitude,
       longitude: input.longitude,
+      salon_type: input.salonType ?? null,
+      salon_type_confirmed: Boolean(input.salonType),
+      salon_type_updated_at: input.salonType ? nowIso : null,
       status: 'pending'
     })
     .select('*')
@@ -56,6 +69,47 @@ export async function submitNewShop(input: SubmitShopInput): Promise<Shop> {
 
   if (error) throw error;
   return data as Shop;
+}
+
+export async function fetchOwnerWebFacilities(shopId: string): Promise<SalonFacilities | null> {
+  try {
+    const { data, error } = await getSupabaseClient()
+      .from('salon_facilities')
+      .select('*')
+      .eq('shop_id', shopId)
+      .maybeSingle();
+    if (error || !data) return null;
+    return data as SalonFacilities;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveOwnerWebSalonProfileAndFacilities(
+  shopId: string,
+  payload: {
+    salon_type?: SalonType | null;
+    salon_description?: string | null;
+    supports_live_queue?: boolean;
+    supports_appointments?: boolean;
+    supports_walkins?: boolean;
+    private_room_available?: boolean;
+    facilities?: Record<string, boolean>;
+  }
+): Promise<{ salon_type?: string | null; pending_salon_type?: string | null }> {
+  const { data, error } = await callSupabaseRpc<{
+    salon_type?: string | null;
+    pending_salon_type?: string | null;
+  }>('owner_set_salon_profile_and_facilities', {
+    p_shop_id: shopId,
+    p_payload: payload
+  });
+  if (error) {
+    throw error instanceof Error
+      ? error
+      : new Error('Could not save salon profile and facilities.');
+  }
+  return data ?? {};
 }
 
 export async function updateOwnerShop(input: UpdateShopInput): Promise<Shop> {
@@ -157,6 +211,10 @@ export async function saveShopService(params: {
   price: number;
   avgMinutes: number;
   isActive: boolean;
+  serviceAudience?: ServiceAudience;
+  supportsLiveQueue?: boolean;
+  supportsAppointments?: boolean;
+  requiredResource?: string | null;
 }): Promise<void> {
   const supabase = getSupabaseClient();
 
@@ -172,7 +230,17 @@ export async function saveShopService(params: {
         name: params.name,
         price: params.price,
         avg_minutes: params.avgMinutes,
-        is_active: params.isActive
+        is_active: params.isActive,
+        ...(params.serviceAudience ? { service_audience: params.serviceAudience } : {}),
+        ...(params.supportsLiveQueue !== undefined
+          ? { supports_live_queue: params.supportsLiveQueue }
+          : {}),
+        ...(params.supportsAppointments !== undefined
+          ? { supports_appointments: params.supportsAppointments }
+          : {}),
+        ...(params.requiredResource !== undefined
+          ? { required_resource: params.requiredResource }
+          : {})
       })
       .eq('id', params.serviceId);
 
@@ -189,7 +257,11 @@ export async function saveShopService(params: {
     name: params.name,
     price: params.price,
     avg_minutes: params.avgMinutes,
-    is_active: params.isActive
+    is_active: params.isActive,
+    service_audience: params.serviceAudience ?? 'all',
+    supports_live_queue: params.supportsLiveQueue ?? true,
+    supports_appointments: params.supportsAppointments ?? true,
+    required_resource: params.requiredResource ?? null
   });
 
   if (error) throw error;

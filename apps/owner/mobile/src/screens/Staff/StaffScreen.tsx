@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, Share, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { Barber, Shop } from '@quickcut/shared';
+import { Barber, Service, Shop, StaffService } from '@quickcut/shared';
 import {
   AppText,
   Avatar,
@@ -17,12 +17,15 @@ import {
   useTheme
 } from '@quickcut/ui';
 import { SwitchCodesCard } from '../../components/SwitchCodesCard';
+import { StaffSkillModal } from '../../components/StaffSkillModal';
 import type { StaffMemberWithProfile } from '../../hooks/useOwnerData';
 
 export interface StaffScreenProps {
   activeShop: Shop;
   barbers: Barber[];
   staffList: StaffMemberWithProfile[];
+  services: Service[];
+  staffServices: StaffService[];
   loadingData: boolean;
   refreshing: boolean;
   dataError: string | null;
@@ -31,6 +34,14 @@ export interface StaffScreenProps {
   onOpenGiveStaffAccount: () => void;
   onToggleBarberActive: (barber: Barber) => void;
   onLeaveBarber: (barber: Barber, linkedStaff?: StaffMemberWithProfile) => void;
+  onSaveBarberSkills: (
+    barber: Barber,
+    payload: {
+      gender: 'male' | 'female' | 'non_binary' | 'prefer_not_to_say' | null;
+      specialization: string | null;
+      serviceIds: string[];
+    }
+  ) => Promise<{ ok: boolean; error?: string }>;
 }
 
 function getBarberReferralCode(barber: Barber): string {
@@ -46,6 +57,8 @@ export function StaffScreen({
   activeShop,
   barbers,
   staffList,
+  services,
+  staffServices,
   loadingData,
   refreshing,
   dataError,
@@ -53,10 +66,12 @@ export function StaffScreen({
   onRefresh,
   onOpenGiveStaffAccount,
   onToggleBarberActive,
-  onLeaveBarber
+  onLeaveBarber,
+  onSaveBarberSkills
 }: StaffScreenProps) {
   const theme = useTheme();
   const [searchQuery, setSearchQuery] = useState('');
+  const [skillModalBarber, setSkillModalBarber] = useState<Barber | null>(null);
 
   const filteredBarbers = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -192,6 +207,12 @@ export function StaffScreen({
                       {barber.user_id ? `ID: ${barber.user_id.slice(0, 8)}` : 'Local Station'}
                       {staffProfile?.phone ? ` • ${staffProfile.phone}` : ''}
                     </AppText>
+                    <AppText variant="micro" color="secondary" numberOfLines={1}>
+                      {barber.gender ? `${barber.gender.toUpperCase()} · ` : ''}
+                      {barber.specialization ? `${barber.specialization} · ` : ''}
+                      {staffServices.filter(s => s.barber_id === barber.id).length} assigned
+                      services
+                    </AppText>
                   </View>
 
                   <StatusPill
@@ -227,6 +248,13 @@ export function StaffScreen({
 
                 <View style={styles.cardActions}>
                   <Button
+                    label="Skills"
+                    variant="accent"
+                    size="sm"
+                    icon="sparkles-outline"
+                    onPress={() => setSkillModalBarber(barber)}
+                  />
+                  <Button
                     label={barber.is_active ? 'Set On Break' : 'Set Serving'}
                     variant="outline"
                     size="sm"
@@ -248,6 +276,15 @@ export function StaffScreen({
       )}
 
       <SwitchCodesCard shopId={activeShop.id} shopName={activeShop.name} />
+
+      <StaffSkillModal
+        visible={!!skillModalBarber}
+        barber={skillModalBarber}
+        services={services}
+        existingSkills={staffServices}
+        onClose={() => setSkillModalBarber(null)}
+        onSave={onSaveBarberSkills}
+      />
     </Screen>
   );
 }

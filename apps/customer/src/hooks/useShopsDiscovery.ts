@@ -3,7 +3,11 @@ import { queueSnapshot, retryDelay } from '../utils/queueState';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
-import { resolveDeviceCoordinates } from '@quickcut/shared';
+import {
+  filterSalonsByCategory,
+  resolveDeviceCoordinates,
+  type SalonFilterCategory
+} from '@quickcut/shared';
 import { openDeviceLocationSettings } from '@quickcut/ui';
 import type { ShopsMapHandle } from '../components/ShopsMap';
 import {
@@ -16,7 +20,9 @@ import {
 import {
   fetchApprovedShops,
   fetchCustomerFavourites,
+  fetchCustomerSalonPreference,
   fetchShopsQueueSummary,
+  saveCustomerSalonPreference,
   syncCustomerFavourite
 } from '../services/shopsService';
 import {
@@ -97,8 +103,45 @@ export function useShopsDiscovery(
       Alert.alert('Could not save favourites on this device');
     }
   };
+  const [salonCategory, setSalonCategory] = useState<SalonFilterCategory>('all');
   const [activeFilter, setActiveFilter] = useState<ShopFilterKey>('all');
   const [selectedShopId, setSelectedShopId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    const prefKey = userId ? `salon-cat-${userId}` : 'salon-cat-guest';
+    void (async () => {
+      try {
+        const [localVal, remoteVal] = await Promise.all([
+          customerSupabaseStorage.getItem(prefKey),
+          userId ? fetchCustomerSalonPreference(userId) : Promise.resolve(null)
+        ]);
+        const chosen =
+          remoteVal ||
+          (localVal === 'all' || localVal === 'men' || localVal === 'women' || localVal === 'unisex'
+            ? localVal
+            : null);
+        if (alive && chosen) setSalonCategory(chosen);
+      } catch {
+        // Use default 'all'
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
+
+  const handleChangeSalonCategory = useCallback(
+    (next: SalonFilterCategory) => {
+      setSalonCategory(next);
+      const prefKey = userId ? `salon-cat-${userId}` : 'salon-cat-guest';
+      void Promise.resolve(customerSupabaseStorage.setItem(prefKey, next)).catch(() => undefined);
+      if (userId) {
+        void saveCustomerSalonPreference(userId, next);
+      }
+    },
+    [userId]
+  );
 
   const [userLocation, setUserLocation] = useState<Coordinates | null>(null);
   const [manualLocation, setManualLocation] = useState<ManualLocationPreset | null>(null);
@@ -416,18 +459,25 @@ export function useShopsDiscovery(
     }
   }, [locationStatus, shops, hasNearbyShop, applyCameraPolicy, fitMapToShops]);
 
+  const categoryScopedShops = useMemo(
+    () => filterSalonsByCategory(shops, salonCategory),
+    [shops, salonCategory]
+  );
+
   const filteredShops = useMemo(() => {
     const query = queryText.toLowerCase().trim();
-    const list = shops.filter(shop => {
+    const list = categoryScopedShops.filter(shop => {
       if (query) {
         const nameMatch = shop.name.toLowerCase().includes(query);
         const addrMatch = shop.address?.toLowerCase().includes(query) ?? false;
         const cityMatch = shop.city?.toLowerCase().includes(query) ?? false;
         const districtMatch = shop.district?.toLowerCase().includes(query) ?? false;
+        const typeMatch = (shop.salon_type ?? '').toLowerCase().includes(query);
         const serviceMatch = (shop.serviceNames ?? []).some(svc =>
           svc.toLowerCase().includes(query)
         );
-        if (!nameMatch && !addrMatch && !cityMatch && !districtMatch && !serviceMatch) return false;
+        if (!nameMatch && !addrMatch && !cityMatch && !districtMatch && !typeMatch && !serviceMatch)
+          return false;
       }
       if (activeFilter === 'favourites') return favourites.includes(shop.id);
       if (activeFilter === 'nearest') return distancesMap[shop.id] <= nearbyRadiusKm;
@@ -440,6 +490,7 @@ export function useShopsDiscovery(
         );
       if (activeFilter === 'wait') return !shop.stale && shop.estimatedWaitMinutes >= 0;
       if (activeFilter === 'open') return isShopOpenNow(shop);
+      if (activeFilter === 'appointments') return shop.supports_appointments !== false;
       if (activeFilter === 'available_barber')
         return Boolean(shop.hasAvailableBarber) && isShopOpenNow(shop);
       if (activeFilter === 'short_wait') {
@@ -466,7 +517,15 @@ export function useShopsDiscovery(
       }
       return a.name.localeCompare(b.name);
     });
-  }, [shops, queryText, favourites, activeFilter, effectiveLocation, distancesMap, nearbyRadiusKm]);
+  }, [
+    categoryScopedShops,
+    queryText,
+    favourites,
+    activeFilter,
+    effectiveLocation,
+    distancesMap,
+    nearbyRadiusKm
+  ]);
 
   useEffect(() => {
     if (filteredShops.length === 0) {
@@ -525,6 +584,8 @@ export function useShopsDiscovery(
     setShopViewMode,
     searchQuery,
     setSearchQuery,
+    salonCategory,
+    setSalonCategory: handleChangeSalonCategory,
     activeFilter,
     setActiveFilter,
     selectedShopId,

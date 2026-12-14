@@ -1,5 +1,10 @@
-import React, { useState, useEffect } from 'react';
-import { Service } from '@quickcut/shared';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  SALON_SERVICE_TEMPLATES,
+  type SalonType,
+  Service,
+  type ServiceAudience
+} from '@quickcut/shared';
 import { THEME } from '../theme';
 import { saveShopService } from '../services/ownerWebShopService';
 import { IconClose, IconAlertCircle } from './Icons';
@@ -7,6 +12,7 @@ import { IconClose, IconAlertCircle } from './Icons';
 interface ServiceModalProps {
   visible: boolean;
   shopId: string;
+  salonType?: SalonType | string | null;
   serviceToEdit: Service | null;
   onClose: () => void;
   onSaved: () => void;
@@ -15,13 +21,21 @@ interface ServiceModalProps {
 export function ServiceModal({
   visible,
   shopId,
+  salonType,
   serviceToEdit,
   onClose,
   onSaved
 }: ServiceModalProps) {
+  const defaultAudience: ServiceAudience =
+    salonType === 'men' ? 'men' : salonType === 'women' ? 'women' : 'all';
+
   const [name, setName] = useState('');
-  const [price, setPrice] = useState('350');
-  const [avgMinutes, setAvgMinutes] = useState('25');
+  const [price, setPrice] = useState('');
+  const [avgMinutes, setAvgMinutes] = useState('30');
+  const [serviceAudience, setServiceAudience] = useState<ServiceAudience>(defaultAudience);
+  const [supportsLiveQueue, setSupportsLiveQueue] = useState(true);
+  const [supportsAppointments, setSupportsAppointments] = useState(true);
+  const [requiresPrivateRoom, setRequiresPrivateRoom] = useState(false);
   const [isActive, setIsActive] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -33,15 +47,36 @@ export function ServiceModal({
         setName(serviceToEdit.name);
         setPrice(String(serviceToEdit.price));
         setAvgMinutes(String(serviceToEdit.avg_minutes));
+        setServiceAudience((serviceToEdit.service_audience as ServiceAudience) ?? defaultAudience);
+        setSupportsLiveQueue(serviceToEdit.supports_live_queue ?? true);
+        setSupportsAppointments(serviceToEdit.supports_appointments ?? true);
+        setRequiresPrivateRoom(
+          serviceToEdit.required_resource === 'private_room' ||
+            serviceToEdit.required_resource === 'bridal_room'
+        );
         setIsActive(serviceToEdit.is_active);
       } else {
         setName('');
-        setPrice('300');
-        setAvgMinutes('25');
+        setPrice('');
+        setAvgMinutes('30');
+        setServiceAudience(defaultAudience);
+        setSupportsLiveQueue(true);
+        setSupportsAppointments(true);
+        setRequiresPrivateRoom(false);
         setIsActive(true);
       }
     }
-  }, [visible, serviceToEdit]);
+  }, [visible, serviceToEdit, defaultAudience]);
+
+  const templates = useMemo(() => {
+    if (salonType === 'men') {
+      return SALON_SERVICE_TEMPLATES.filter(t => t.audience === 'men' || t.audience === 'all');
+    }
+    if (salonType === 'women') {
+      return SALON_SERVICE_TEMPLATES.filter(t => t.audience === 'women' || t.audience === 'all');
+    }
+    return SALON_SERVICE_TEMPLATES;
+  }, [salonType]);
 
   if (!visible) return null;
 
@@ -56,8 +91,8 @@ export function ServiceModal({
     }
 
     const numPrice = parseFloat(price);
-    if (isNaN(numPrice) || numPrice < 0) {
-      setErrorMsg('Please enter a valid price (greater than or equal to 0).');
+    if (!price.trim() || isNaN(numPrice) || numPrice < 0) {
+      setErrorMsg('Please confirm and enter a valid price (0 or higher).');
       return;
     }
 
@@ -75,7 +110,11 @@ export function ServiceModal({
         name: cleanName,
         price: numPrice,
         avgMinutes: numDuration,
-        isActive
+        isActive,
+        serviceAudience,
+        supportsLiveQueue,
+        supportsAppointments,
+        requiredResource: requiresPrivateRoom ? 'private_room' : null
       });
       onSaved();
       onClose();
@@ -159,6 +198,54 @@ export function ServiceModal({
         )}
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {!serviceToEdit && (
+            <div>
+              <label
+                style={{
+                  display: 'block',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: THEME.colors.textPrimary,
+                  marginBottom: 6
+                }}
+              >
+                Quick Templates (confirm your price below)
+              </label>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {templates.slice(0, 12).map(tpl => (
+                  <button
+                    key={tpl.name}
+                    type="button"
+                    onClick={() => {
+                      setName(tpl.name);
+                      setAvgMinutes(String(tpl.recommendedMinutes));
+                      setServiceAudience(tpl.audience);
+                      setSupportsLiveQueue(tpl.supportsLiveQueue);
+                      setSupportsAppointments(tpl.supportsAppointments);
+                      setRequiresPrivateRoom(
+                        tpl.requiredResource === 'private_room' ||
+                          tpl.requiredResource === 'bridal_room'
+                      );
+                    }}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 999,
+                      fontSize: 11,
+                      fontWeight: 600,
+                      border: `1px solid ${name === tpl.name ? THEME.colors.brandGold : THEME.colors.border}`,
+                      backgroundColor:
+                        name === tpl.name ? THEME.colors.brandGoldLight : THEME.colors.bg,
+                      color: THEME.colors.textPrimary,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {tpl.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div>
             <label
               style={{
@@ -173,12 +260,48 @@ export function ServiceModal({
             </label>
             <input
               type="text"
-              placeholder="e.g. Classic Fade & Beard Sculpting"
+              placeholder="e.g. Haircut / Facial / Bridal Makeup"
               value={name}
               onChange={e => setName(e.target.value)}
               style={{ width: '100%', boxSizing: 'border-box' }}
               required
             />
+          </div>
+
+          <div>
+            <label
+              style={{
+                display: 'block',
+                fontSize: 12,
+                fontWeight: 600,
+                color: THEME.colors.textPrimary,
+                marginBottom: 6
+              }}
+            >
+              Service Audience
+            </label>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {(['all', 'men', 'women'] as const).map(aud => (
+                <button
+                  key={aud}
+                  type="button"
+                  onClick={() => setServiceAudience(aud)}
+                  style={{
+                    flex: 1,
+                    padding: '8px',
+                    borderRadius: THEME.radii.sm,
+                    border: `1px solid ${serviceAudience === aud ? THEME.colors.brandGold : THEME.colors.border}`,
+                    backgroundColor:
+                      serviceAudience === aud ? THEME.colors.brandGoldLight : THEME.colors.bg,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  {aud === 'all' ? 'Common (All)' : aud === 'men' ? 'Men' : 'Women'}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
@@ -289,6 +412,57 @@ export function ServiceModal({
                 </span>
               </div>
             </div>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                fontSize: 12,
+                fontWeight: 600
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={supportsLiveQueue}
+                onChange={e => setSupportsLiveQueue(e.target.checked)}
+              />
+              Live Queue Eligible
+            </label>
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                fontSize: 12,
+                fontWeight: 600
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={supportsAppointments}
+                onChange={e => setSupportsAppointments(e.target.checked)}
+              />
+              Appointment Eligible
+            </label>
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                fontSize: 12,
+                fontWeight: 600
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={requiresPrivateRoom}
+                onChange={e => setRequiresPrivateRoom(e.target.checked)}
+              />
+              Private / Bridal Room
+            </label>
           </div>
 
           <div

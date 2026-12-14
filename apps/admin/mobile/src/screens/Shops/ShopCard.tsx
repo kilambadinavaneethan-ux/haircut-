@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { Shop, ShopStatus } from '@quickcut/shared';
-import { AppText, Button, Card, StatusPill, useTheme } from '@quickcut/ui';
+import { AppText, Button, Card, SalonTypeBadge, StatusPill, useTheme } from '@quickcut/ui';
 
 interface ShopCardProps {
   shop: Shop;
@@ -47,12 +47,26 @@ export function ShopCard({
     >
       <View style={styles.cardTop}>
         <View style={styles.cardInfo}>
-          <AppText variant="body" weight="800" color="primary" numberOfLines={1}>
-            {shop.name}
-          </AppText>
+          <View style={styles.titleBadgeRow}>
+            <AppText
+              variant="body"
+              weight="800"
+              color="primary"
+              numberOfLines={1}
+              style={{ flexShrink: 1 }}
+            >
+              {shop.name}
+            </AppText>
+            <SalonTypeBadge salonType={shop.salon_type} compact />
+          </View>
           <AppText variant="caption" color="secondary" numberOfLines={2} style={styles.shopAddress}>
             {shop.address}
           </AppText>
+          {shop.pending_salon_type ? (
+            <AppText variant="micro" color="accent" weight="700">
+              Pending type change → {shop.pending_salon_type}
+            </AppText>
+          ) : null}
           <AppText variant="micro" color="muted" style={styles.shopMetaLine}>
             {shop.phone || 'No phone'} • {hasCoords ? 'Coordinates set' : 'Location missing'}
           </AppText>
@@ -135,6 +149,12 @@ const styles = StyleSheet.create({
   cardInfo: {
     flex: 1,
     minWidth: 0
+  },
+  titleBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6
   },
   shopAddress: {
     marginTop: 2

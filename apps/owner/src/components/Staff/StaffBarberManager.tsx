@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Barber } from '@quickcut/shared';
+import { Barber, Service, StaffService } from '@quickcut/shared';
 import { THEME } from '../../theme';
 import {
   addBarberStation,
   deleteBarberStation,
   provisionStaffAccount,
   revokeShopStaffMember,
+  saveWebBarberSkillsAndProfile,
   setBarberDutyStatus
 } from '../../services/ownerWebStaffService';
 import { IssuedStaffCredentials, OwnerStaffMember, StaffRoleOption } from '../../utils/ownerStats';
@@ -20,13 +21,29 @@ interface StaffBarberManagerProps {
   shopId: string;
   barbers: Barber[];
   staff: OwnerStaffMember[];
+  services?: Service[];
+  staffServices?: StaffService[];
   onReload: () => void;
 }
 
-export function StaffBarberManager({ shopId, barbers, staff, onReload }: StaffBarberManagerProps) {
+export function StaffBarberManager({
+  shopId,
+  barbers,
+  staff,
+  services = [],
+  staffServices = [],
+  onReload
+}: StaffBarberManagerProps) {
   const [newBarberName, setNewBarberName] = useState('');
   const [addingBarber, setAddingBarber] = useState(false);
   const [staffSearch, setStaffSearch] = useState('');
+  const [editingSkillsBarber, setEditingSkillsBarber] = useState<Barber | null>(null);
+  const [skillGender, setSkillGender] = useState<
+    'unspecified' | 'male' | 'female' | 'non_binary' | 'prefer_not_to_say'
+  >('unspecified');
+  const [skillSpecialization, setSkillSpecialization] = useState('');
+  const [skillServiceIds, setSkillServiceIds] = useState<string[]>([]);
+  const [savingSkills, setSavingSkills] = useState(false);
 
   const filteredStaff = useMemo(() => {
     const query = staffSearch.trim().toLowerCase();
@@ -191,6 +208,43 @@ export function StaffBarberManager({ shopId, barbers, staff, onReload }: StaffBa
     }
   };
 
+  const handleOpenBarberSkills = (barber: Barber) => {
+    setEditingSkillsBarber(barber);
+    setSkillGender(barber.gender ?? 'unspecified');
+    setSkillSpecialization(barber.specialization || '');
+    setSkillServiceIds(
+      staffServices.filter(s => s.barber_id === barber.id && s.is_active).map(s => s.service_id)
+    );
+  };
+
+  const handleSaveSkills = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSkillsBarber) return;
+    setSavingSkills(true);
+    setFeedback(null);
+    try {
+      await saveWebBarberSkillsAndProfile(shopId, editingSkillsBarber.id, {
+        gender: skillGender === 'unspecified' ? null : skillGender,
+        specialization: skillSpecialization.trim() || null,
+        serviceIds: skillServiceIds
+      });
+      setEditingSkillsBarber(null);
+      setFeedback({
+        type: 'success',
+        text: `Updated stylist skills for ${editingSkillsBarber.name}.`
+      });
+      clearFeedbackAfterTimeout();
+      onReload();
+    } catch (err: unknown) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Could not update stylist skills'
+      });
+    } finally {
+      setSavingSkills(false);
+    }
+  };
+
   const handleAutofillDemo = () => {
     const randomNum = Math.floor(100 + Math.random() * 900);
     setInviteName(`Stylist Jordan ${randomNum}`);
@@ -312,6 +366,7 @@ export function StaffBarberManager({ shopId, barbers, staff, onReload }: StaffBa
           onChangeNewBarberName={setNewBarberName}
           onAddBarber={handleAddBarber}
           onToggleBarber={handleToggleBarber}
+          onOpenBarberSkills={handleOpenBarberSkills}
           onConfirmRemoveBarber={(id, name) => setConfirmDeleteId({ type: 'barber', id, name })}
         />
       </div>
@@ -341,6 +396,119 @@ export function StaffBarberManager({ shopId, barbers, staff, onReload }: StaffBa
         issuedCredentials={issuedCredentials}
         onCloseIssuedCredentials={() => setIssuedCredentials(null)}
       />
+
+      {editingSkillsBarber && (
+        <div className="modal-overlay" onClick={() => setEditingSkillsBarber(null)}>
+          <div
+            className="modal-content"
+            onClick={e => e.stopPropagation()}
+            style={{ maxWidth: 480 }}
+          >
+            <h3 style={{ margin: '0 0 6px 0', fontSize: 18 }}>
+              {editingSkillsBarber.name} · Skills &amp; Profile
+            </h3>
+            <p style={{ margin: '0 0 14px 0', fontSize: 12.5, color: THEME.colors.textSecondary }}>
+              Assign qualified salon services and optional voluntary stylist profile preferences.
+            </p>
+            <form onSubmit={e => void handleSaveSkills(e)} style={{ display: 'grid', gap: 12 }}>
+              <label style={{ fontSize: 12.5, fontWeight: 700 }}>
+                Voluntary Stylist Gender
+                <select
+                  value={skillGender}
+                  onChange={e =>
+                    setSkillGender(
+                      e.target.value as
+                        'unspecified' | 'male' | 'female' | 'non_binary' | 'prefer_not_to_say'
+                    )
+                  }
+                  style={{ width: '100%', marginTop: 4 }}
+                >
+                  <option value="unspecified">Unspecified</option>
+                  <option value="male">Male Stylist</option>
+                  <option value="female">Female Stylist</option>
+                  <option value="non_binary">Non-binary</option>
+                  <option value="prefer_not_to_say">Prefer not to say</option>
+                </select>
+              </label>
+              <label style={{ fontSize: 12.5, fontWeight: 700 }}>
+                Specialization Note
+                <input
+                  type="text"
+                  value={skillSpecialization}
+                  onChange={e => setSkillSpecialization(e.target.value)}
+                  placeholder="e.g. Bridal Makeup, Hair Color, Kids Cuts"
+                  style={{ width: '100%', marginTop: 4 }}
+                />
+              </label>
+              <div>
+                <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>
+                  Qualified Services ({skillServiceIds.length})
+                </div>
+                <div style={{ display: 'grid', gap: 6, maxHeight: 190, overflowY: 'auto' }}>
+                  {services
+                    .filter(s => s.is_active !== false)
+                    .map(svc => {
+                      const checked = skillServiceIds.includes(svc.id);
+                      return (
+                        <label
+                          key={svc.id}
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            padding: '6px 10px',
+                            borderRadius: THEME.radii.md,
+                            border: `1px solid ${THEME.colors.border}`
+                          }}
+                        >
+                          <span
+                            style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setSkillServiceIds(prev =>
+                                  prev.includes(svc.id)
+                                    ? prev.filter(id => id !== svc.id)
+                                    : [...prev, svc.id]
+                                )
+                              }
+                            />
+                            {svc.name}
+                          </span>
+                          <span style={{ fontSize: 12 }}>₹{svc.price}</span>
+                        </label>
+                      );
+                    })}
+                </div>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
+                <button
+                  type="button"
+                  onClick={() => setEditingSkillsBarber(null)}
+                  style={{ padding: '8px 14px', borderRadius: THEME.radii.md }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingSkills}
+                  style={{
+                    backgroundColor: THEME.colors.brandGold,
+                    color: THEME.colors.brandEspresso,
+                    padding: '8px 16px',
+                    borderRadius: THEME.radii.md,
+                    fontWeight: 700
+                  }}
+                >
+                  {savingSkills ? 'Saving...' : 'Save Skills'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

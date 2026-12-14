@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { type SalonType } from '@quickcut/shared';
 import { AppText, Button, ErrorBanner, Input, ModalSheet } from '@quickcut/ui';
 import { validateAndFormatTimeHHMMSS } from '../utils/stats';
 import { LatLngPoint, LocationPicker } from './LocationPicker';
+import { SalonTypeSelector } from './SalonTypeSelector';
 import { ShopHoursPicker } from './ShopHoursPicker';
 
 export interface AddShopModalProps {
@@ -10,6 +12,7 @@ export interface AddShopModalProps {
   onClose: () => void;
   onSubmit: (values: {
     name: string;
+    salon_type?: SalonType | null;
     address: string;
     phone: string | null;
     opening_time: string;
@@ -21,6 +24,7 @@ export interface AddShopModalProps {
 
 export function AddShopModal({ visible, onClose, onSubmit }: AddShopModalProps) {
   const [name, setName] = useState('');
+  const [salonType, setSalonType] = useState<SalonType | null>(null);
   const [address, setAddress] = useState('');
   const [phone, setPhone] = useState('');
   const [openingTime, setOpeningTime] = useState('09:00:00');
@@ -33,6 +37,7 @@ export function AddShopModal({ visible, onClose, onSubmit }: AddShopModalProps) 
   useEffect(() => {
     if (visible) {
       setName('');
+      setSalonType(null);
       setAddress('');
       setPhone('');
       setOpeningTime('09:00:00');
@@ -45,8 +50,12 @@ export function AddShopModal({ visible, onClose, onSubmit }: AddShopModalProps) 
   }, [visible]);
 
   const handleSubmit = async () => {
+    if (!salonType) {
+      setErrorMsg("Please select your salon type (Men's, Women's, or Unisex).");
+      return;
+    }
     if (!name.trim() || !address.trim()) {
-      setErrorMsg('Please provide both shop name and address.');
+      setErrorMsg('Please provide both salon name and address.');
       return;
     }
 
@@ -66,6 +75,7 @@ export function AddShopModal({ visible, onClose, onSubmit }: AddShopModalProps) 
     setErrorMsg(null);
     const res = await onSubmit({
       name: name.trim(),
+      salon_type: salonType,
       address: address.trim(),
       phone: phone.trim() || null,
       opening_time: formattedOpen,
@@ -108,8 +118,10 @@ export function AddShopModal({ visible, onClose, onSubmit }: AddShopModalProps) 
       <View style={styles.formGap}>
         {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
 
+        <SalonTypeSelector value={salonType} onChange={setSalonType} disabled={saving} />
+
         <Input
-          label="Barbershop Name *"
+          label="Salon Name *"
           placeholder="Crown & Blade - Indiranagar"
           value={name}
           onChangeText={setName}

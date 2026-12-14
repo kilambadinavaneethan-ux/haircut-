@@ -40,6 +40,8 @@ export function OwnerWebShell() {
     services,
     barbers,
     staff,
+    staffServices,
+    appointments,
     liveQueue,
     filteredLiveQueue,
     isQueuePaused,
@@ -65,6 +67,7 @@ export function OwnerWebShell() {
     loadOwnerShops,
     loadShopDetails,
     handleUpdateQueueStatus,
+    handleUpdateAppointmentStatus,
     handleAddWalkin,
     handleConfirmDeleteService,
     handleUpdateShopDetails,
@@ -229,6 +232,54 @@ export function OwnerWebShell() {
             boxSizing: 'border-box'
           }}
         >
+          {activeShop && (!activeShop.salon_type || !activeShop.salon_type_confirmed) && (
+            <div
+              style={{
+                backgroundColor: THEME.colors.brandGoldLight,
+                border: `1px solid ${THEME.colors.brandGoldBorder}`,
+                borderRadius: THEME.radii.lg,
+                padding: '14px 20px',
+                marginBottom: 20,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 12
+              }}
+            >
+              <div>
+                <h4
+                  style={{
+                    margin: 0,
+                    fontSize: 14,
+                    fontWeight: 700,
+                    color: THEME.colors.brandEspresso
+                  }}
+                >
+                  Complete your salon profile
+                </h4>
+                <p style={{ margin: '4px 0 0 0', fontSize: 12, color: THEME.colors.textSecondary }}>
+                  Confirm whether this salon serves Men, Women, or Unisex clients and enable
+                  facilities.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('settings')}
+                style={{
+                  backgroundColor: THEME.colors.brandGold,
+                  color: THEME.colors.brandEspresso,
+                  padding: '8px 14px',
+                  borderRadius: THEME.radii.md,
+                  fontSize: 12,
+                  fontWeight: 700
+                }}
+              >
+                Select Salon Type
+              </button>
+            </div>
+          )}
+
           {activeShop?.status === 'pending' && (
             <div
               style={{
@@ -280,6 +331,7 @@ export function OwnerWebShell() {
               activeShop={activeShop}
               liveQueueCount={liveQueue.length}
               staff={staff}
+              services={services}
               statistics={statistics}
               period={period}
               setPeriod={setPeriod}
@@ -291,6 +343,7 @@ export function OwnerWebShell() {
             <QueueMonitorTab
               entries={filteredLiveQueue}
               allLiveEntries={liveQueue}
+              appointments={appointments}
               services={services}
               activeBarberIds={barbers.filter(b => b.is_active).map(b => b.id)}
               queueFilter={queueFilter}
@@ -299,6 +352,9 @@ export function OwnerWebShell() {
               onToggleQueuePaused={() => setIsQueuePaused(!isQueuePaused)}
               onOpenAddWalkin={() => setWalkinModalOpen(true)}
               onUpdateStatus={handleUpdateQueueStatus}
+              onUpdateAppointmentStatus={(id, status) =>
+                void handleUpdateAppointmentStatus(id, status)
+              }
             />
           )}
 
@@ -322,6 +378,8 @@ export function OwnerWebShell() {
               shopId={activeShop.id}
               barbers={barbers}
               staff={staff}
+              services={services}
+              staffServices={staffServices}
               onReload={loadShopDetails}
             />
           )}
@@ -357,6 +415,7 @@ export function OwnerWebShell() {
         <ServiceModal
           visible={serviceModalOpen}
           shopId={activeShop.id}
+          salonType={activeShop.salon_type}
           serviceToEdit={serviceToEdit}
           onClose={() => setServiceModalOpen(false)}
           onSaved={() => {

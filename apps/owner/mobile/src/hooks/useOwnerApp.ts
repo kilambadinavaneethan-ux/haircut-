@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Share } from 'react-native';
-import { Service, Shop, parseAndFormatShopTime } from '@quickcut/shared';
+import { parseAndFormatShopTime, type SalonType, Service, Shop } from '@quickcut/shared';
 import { OwnerTabKey } from '../constants/owner';
 import {
   AuthSignUpPayload,
@@ -14,6 +14,7 @@ import {
 } from '../services/ownerAuthService';
 import {
   createOwnerShop,
+  saveOwnerSalonProfileAndFacilities,
   toggleOwnerShopQueuePaused,
   updateOwnerShopDetails,
   updateOwnerShopLocation
@@ -93,11 +94,15 @@ export function useOwnerApp() {
         return;
       }
       if (!payload.shopName.trim()) {
-        setAuthError('Please enter your barbershop name.');
+        setAuthError('Please enter your salon name.');
+        return;
+      }
+      if (!payload.salonType) {
+        setAuthError("Please select your salon type (Men's, Women's, or Unisex).");
         return;
       }
       if (!payload.shopAddress.trim()) {
-        setAuthError('Please enter your barbershop address.');
+        setAuthError('Please enter your salon address.');
         return;
       }
       const formattedOpen = parseAndFormatShopTime(payload.openingTime);
@@ -152,6 +157,7 @@ export function useOwnerApp() {
   const createAdditionalShop = useCallback(
     async (values: {
       name: string;
+      salon_type?: SalonType | null;
       address: string;
       phone: string | null;
       opening_time?: string;
@@ -207,13 +213,41 @@ export function useOwnerApp() {
       emergency_closed?: boolean;
       offer_label?: string | null;
       weekly_holidays?: number[];
+      salon_type?: SalonType | null;
+      supports_live_queue?: boolean;
+      supports_appointments?: boolean;
+      supports_walkins?: boolean;
+      private_room_available?: boolean;
+      facilities?: Record<string, boolean>;
     }) => {
       if (!editingShop || !ownerUser) {
         return { ok: false, error: 'No shop selected.' };
       }
       try {
         const updated = await updateOwnerShopDetails(editingShop.id, ownerUser.id, values);
-        data.setShops(prev => prev.map(s => (s.id === updated.id ? updated : s)));
+        const classificationRes = await saveOwnerSalonProfileAndFacilities(editingShop.id, {
+          salon_type: values.salon_type,
+          supports_live_queue: values.supports_live_queue,
+          supports_appointments: values.supports_appointments,
+          supports_walkins: values.supports_walkins,
+          private_room_available: values.private_room_available,
+          facilities: values.facilities
+        });
+        const mergedUpdated: Shop = {
+          ...updated,
+          salon_type:
+            (classificationRes.salon_type as SalonType | null | undefined) ?? updated.salon_type,
+          pending_salon_type:
+            (classificationRes.pending_salon_type as SalonType | null | undefined) ?? null,
+          salon_type_confirmed: Boolean(
+            classificationRes.salon_type || updated.salon_type_confirmed
+          ),
+          supports_live_queue: values.supports_live_queue ?? updated.supports_live_queue,
+          supports_appointments: values.supports_appointments ?? updated.supports_appointments,
+          supports_walkins: values.supports_walkins ?? updated.supports_walkins,
+          private_room_available: values.private_room_available ?? updated.private_room_available
+        };
+        data.setShops(prev => prev.map(s => (s.id === mergedUpdated.id ? mergedUpdated : s)));
         setEditingShop(null);
         return { ok: true };
       } catch (err: unknown) {
@@ -264,7 +298,12 @@ export function useOwnerApp() {
   );
 
   const handleOwnerAddWalkin = useCallback(
-    async (submission: { guestName: string; serviceId: string; customerId?: string | null }) => {
+    async (submission: {
+      guestName: string;
+      serviceId: string;
+      serviceIds?: string[];
+      customerId?: string | null;
+    }) => {
       if (!data.activeShop) return;
       await addOwnerWalkinCustomer(data.activeShop.id, submission);
       await data.loadOwnerData({ silent: true });

@@ -11,7 +11,12 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { MAP_LOCATE_COLORS, QueueEntryWithDetails, SHADOWS } from '@quickcut/shared';
+import {
+  MAP_LOCATE_COLORS,
+  QueueEntryWithDetails,
+  type SalonFilterCategory,
+  SHADOWS
+} from '@quickcut/shared';
 import {
   AppText,
   Avatar,
@@ -22,9 +27,15 @@ import {
   SearchBar,
   StatusPill,
   UI_FLOATING_TAB_BAR_HEIGHT,
+  usePreferences,
   useTheme
 } from '@quickcut/ui';
-import { SHOP_FILTER_OPTIONS, ShopFilterKey, ShopViewMode } from '../../constants/customer';
+import {
+  SALON_CATEGORY_OPTIONS,
+  SHOP_FILTER_OPTIONS,
+  ShopFilterKey,
+  ShopViewMode
+} from '../../constants/customer';
 import { ShopCard } from '../../components/ShopCard';
 import { ShopsMap, type ShopsMapHandle } from '../../components/ShopsMap';
 import { Coordinates, openShopDirections, ShopWithQueueInfo } from '../../utils/geo';
@@ -41,6 +52,8 @@ interface DiscoverScreenProps {
   onChangeViewMode: (next: ShopViewMode) => void;
   searchQuery: string;
   onChangeSearchQuery: (val: string) => void;
+  salonCategory: SalonFilterCategory;
+  onChangeSalonCategory: (next: SalonFilterCategory) => void;
   activeFilter: ShopFilterKey;
   onChangeFilter: (next: ShopFilterKey) => void;
   selectedShopId: string | null;
@@ -74,6 +87,8 @@ export function DiscoverScreen({
   onChangeViewMode,
   searchQuery,
   onChangeSearchQuery,
+  salonCategory,
+  onChangeSalonCategory,
   activeFilter,
   onChangeFilter,
   selectedShopId,
@@ -95,6 +110,7 @@ export function DiscoverScreen({
   onNavigateToProfile
 }: DiscoverScreenProps) {
   const theme = useTheme();
+  const { t } = usePreferences();
   const insets = useSafeAreaInsets();
   const locatePulseAnim = useRef(new Animated.Value(0)).current;
 
@@ -134,7 +150,7 @@ export function DiscoverScreen({
 
   const topOverlayOffset = insets.top + (onBack ? 42 : 8);
   const topMapPadding =
-    topOverlayOffset + (errorMessage && (shopViewMode === 'map' || shops.length > 0) ? 196 : 156);
+    topOverlayOffset + (errorMessage && (shopViewMode === 'map' || shops.length > 0) ? 242 : 202);
   const carouselTopClearance = Math.max(insets.bottom, 10) + UI_FLOATING_TAB_BAR_HEIGHT + 225;
 
   return (
@@ -189,7 +205,7 @@ export function DiscoverScreen({
           ListEmptyComponent={
             loadingShops && shops.length === 0 ? (
               <View style={styles.listFeedbackBox}>
-                <LoadingState message="Locating verified barbershops..." />
+                <LoadingState message="Locating verified salons..." />
               </View>
             ) : errorMessage ? (
               <View style={styles.listFeedbackBox}>
@@ -199,13 +215,18 @@ export function DiscoverScreen({
               <View style={styles.listFeedbackBox}>
                 <EmptyState
                   icon="storefront-outline"
-                  title="No Barbershops Found"
-                  subtitle="Try adjusting your search or filter selection."
-                  actionLabel={searchQuery || activeFilter !== 'all' ? 'Reset Filters' : undefined}
+                  title="No Salons Found"
+                  subtitle="Try adjusting your category, search or filter selection."
+                  actionLabel={
+                    searchQuery || activeFilter !== 'all' || salonCategory !== 'all'
+                      ? 'Reset Filters'
+                      : undefined
+                  }
                   onAction={
-                    searchQuery || activeFilter !== 'all'
+                    searchQuery || activeFilter !== 'all' || salonCategory !== 'all'
                       ? () => {
                           onChangeSearchQuery('');
+                          onChangeSalonCategory('all');
                           onChangeFilter('all');
                         }
                       : undefined
@@ -223,8 +244,8 @@ export function DiscoverScreen({
           <SearchBar
             value={searchQuery}
             onChangeText={onChangeSearchQuery}
-            placeholder="Search barbershops..."
-            accessibilityLabel="Search barbershops"
+            placeholder={t('search_salons_placeholder')}
+            accessibilityLabel={t('search_salons_placeholder')}
             style={[styles.searchInputFlex, theme.shadows.md]}
           />
 
@@ -238,6 +259,14 @@ export function DiscoverScreen({
             <Avatar name={customerName || 'Customer'} size="md" variant="ink" />
           </TouchableOpacity>
         </View>
+
+        <FilterChips
+          options={SALON_CATEGORY_OPTIONS}
+          value={salonCategory}
+          onChange={onChangeSalonCategory}
+          scrollable
+          chipStyle={theme.shadows.sm}
+        />
 
         <FilterChips
           options={SHOP_FILTER_OPTIONS}

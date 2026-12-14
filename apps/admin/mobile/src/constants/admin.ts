@@ -11,7 +11,8 @@ import type { FloatingTabItem } from '@quickcut/ui';
 import { getCurrentMonthYYYYMM } from '../utils/adminUtils';
 
 export type AdminTabKey = 'home' | 'shops' | 'accounts' | 'fees' | 'more';
-export type MoreSubScreenKey = 'menu' | 'fees' | 'staff' | 'audit' | 'tickets' | 'profile';
+export type MoreSubScreenKey =
+  'menu' | 'fees' | 'categories' | 'staff' | 'audit' | 'tickets' | 'profile';
 export type ShopFilterKey = 'all' | 'pending' | 'approved' | 'suspended';
 export type AccountRoleFilter = 'all' | UserRole;
 export type AuditDateRange = 'all' | 'today' | '7d' | '30d';
@@ -57,6 +58,10 @@ export interface DashboardMetrics {
   shopsApproved: number;
   shopsPending: number;
   shopsSuspended: number;
+  shopsMen: number;
+  shopsWomen: number;
+  shopsUnisex: number;
+  shopsUnclassified: number;
   customersCount: number;
   ownersCount: number;
   staffCount: number;
@@ -85,6 +90,10 @@ export const EMPTY_METRICS: DashboardMetrics = {
   shopsApproved: 0,
   shopsPending: 0,
   shopsSuspended: 0,
+  shopsMen: 0,
+  shopsWomen: 0,
+  shopsUnisex: 0,
+  shopsUnclassified: 0,
   customersCount: 0,
   ownersCount: 0,
   staffCount: 0,

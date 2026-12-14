@@ -224,6 +224,21 @@ export function DashboardScreen({
         </View>
         <View style={styles.statsRow}>
           <StatCard
+            label="Men's / Women's"
+            value={`${metrics.shopsMen} / ${metrics.shopsWomen}`}
+            subLabel="Classified salons"
+            tone="info"
+            iconName="cut-outline"
+          />
+          <StatCard
+            label="Unisex / Unset"
+            value={`${metrics.shopsUnisex} / ${metrics.shopsUnclassified}`}
+            subLabel="Unisex & pending setup"
+            iconName="sparkles-outline"
+          />
+        </View>
+        <View style={styles.statsRow}>
+          <StatCard
             label="Customers"
             value={metrics.customersCount}
             subLabel="Registered customer profiles"

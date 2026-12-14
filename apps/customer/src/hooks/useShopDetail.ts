@@ -2,14 +2,28 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Linking } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import {
+  type Appointment,
   Barber,
+  calculateMultiServiceSummary,
   CheckoutError,
   evaluateShopBookingAvailability,
+  formatShopLocalDate,
+  generateAppointmentSlots,
+  getQualifiedStylistsForServices,
   getShopLocalClock,
   parseShopTimeToMinutes,
-  Service
+  type SalonFacilities,
+  Service,
+  type ServiceAudience,
+  type StaffService,
+  type StylistPreferenceGender
 } from '@quickcut/shared';
-import { fetchShopCatalog, joinShopQueue } from '../services/shopsService';
+import {
+  bookShopAppointment,
+  checkoutAppointmentFee,
+  fetchShopCatalog,
+  joinShopQueue
+} from '../services/shopsService';
 import type { ShopWithQueueInfo } from '../utils/geo';
 
 interface UseShopDetailOptions {
@@ -21,6 +35,29 @@ interface UseShopDetailOptions {
   activeShopName?: string;
   onJoinedQueueSuccess: (queueEntryId: string) => void;
   onClose: () => void;
+}
+
+export type BookingMode = 'live_queue' | 'appointment';
+
+function getUpcomingLocalDates(tz = 'Asia/Kolkata', count = 7): { date: string; label: string }[] {
+  const out: { date: string; label: string }[] = [];
+  for (let i = 0; i < count; i++) {
+    const ms = Date.now() + i * 24 * 60 * 60 * 1000;
+    const date = formatShopLocalDate(ms, tz);
+    const label =
+      i === 0
+        ? 'Today'
+        : i === 1
+          ? 'Tomorrow'
+          : new Date(ms).toLocaleDateString('en-IN', {
+              timeZone: tz,
+              weekday: 'short',
+              day: 'numeric',
+              month: 'short'
+            });
+    out.push({ date, label });
+  }
+  return out;
 }
 
 export function useShopDetail({
@@ -35,12 +72,31 @@ export function useShopDetail({
 }: UseShopDetailOptions) {
   const [services, setServices] = useState<Service[]>([]);
   const [barbers, setBarbers] = useState<Barber[]>([]);
+  const [staffServices, setStaffServices] = useState<StaffService[]>([]);
+  const [facilities, setFacilities] = useState<SalonFacilities | null>(null);
+  const [upcomingAppointments, setUpcomingAppointments] = useState<
+    Pick<
+      Appointment,
+      'id' | 'selected_stylist_id' | 'appointment_start' | 'appointment_end' | 'appointment_status'
+    >[]
+  >([]);
   const [holidayDates, setHolidayDates] = useState<string[]>([]);
   const [loadingServices, setLoadingServices] = useState(false);
-  const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
+
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
+  const [audienceFilter, setAudienceFilter] = useState<'all' | ServiceAudience | 'common'>('all');
+  const [preferredGender, setPreferredGender] = useState<StylistPreferenceGender>('any');
+  const [bookingMode, setBookingMode] = useState<BookingMode>('live_queue');
+  const [appointmentDate, setAppointmentDate] = useState<string>(() =>
+    formatShopLocalDate(Date.now(), 'Asia/Kolkata')
+  );
+  const [selectedSlotIso, setSelectedSlotIso] = useState<string | null>(null);
+  const [customerNotes, setCustomerNotes] = useState('');
+
   const [isJoining, setIsJoining] = useState(false);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [checkoutError, setCheckoutError] = useState<CheckoutError | null>(null);
+  const [appointmentSuccessMsg, setAppointmentSuccessMsg] = useState<string | null>(null);
   const [fee, setFee] = useState<number | null>(null);
   const [feesEnabled, setFeesEnabled] = useState<boolean>(true);
   const [barberId, setBarberId] = useState<string | null>(null);
@@ -56,13 +112,24 @@ export function useShopDetail({
     setLoadingServices(true);
     setCatalogError(null);
     setCheckoutError(null);
+    setAppointmentSuccessMsg(null);
     setBarberId(null);
-    setSelectedServiceId(null);
+    setSelectedServiceIds([]);
+    setAudienceFilter('all');
+    setPreferredGender('any');
+    setSelectedSlotIso(null);
+    setCustomerNotes('');
     setFee(null);
     setServices([]);
     setBarbers([]);
+    setStaffServices([]);
+    setFacilities(null);
+    setUpcomingAppointments([]);
     setHolidayDates([]);
     setNotifyRequested(false);
+    setBookingMode(shop?.supports_live_queue === false ? 'appointment' : 'live_queue');
+    setAppointmentDate(formatShopLocalDate(Date.now(), shop?.timezone || 'Asia/Kolkata'));
+
     try {
       const result = await fetchShopCatalog(shopId);
       if (id !== generation.current) return;
@@ -71,7 +138,12 @@ export function useShopDetail({
       setFee(result.fee);
       setFeesEnabled(result.feesEnabled);
       setHolidayDates(result.holidayDates);
-      setSelectedServiceId(result.services[0]?.id ?? null);
+      setStaffServices(result.staffServices);
+      setFacilities(result.facilities);
+      setUpcomingAppointments(result.upcomingAppointments);
+      if (result.services[0]?.id) {
+        setSelectedServiceIds([result.services[0].id]);
+      }
     } catch (err: unknown) {
       if (id === generation.current) {
         const msg =
@@ -83,7 +155,7 @@ export function useShopDetail({
     } finally {
       if (id === generation.current) setLoadingServices(false);
     }
-  }, [visible, shopId]);
+  }, [visible, shopId, shop?.supports_live_queue, shop?.timezone]);
 
   useEffect(() => {
     const gen = generation;
@@ -92,6 +164,86 @@ export function useShopDetail({
       gen.current++;
     };
   }, [loadCatalog]);
+
+  const toggleServiceId = useCallback((serviceId: string) => {
+    setCheckoutError(null);
+    setAppointmentSuccessMsg(null);
+    setSelectedServiceIds(prev =>
+      prev.includes(serviceId) ? prev.filter(id => id !== serviceId) : [...prev, serviceId]
+    );
+  }, []);
+
+  const selectedServices = useMemo(
+    () => services.filter(s => selectedServiceIds.includes(s.id)),
+    [services, selectedServiceIds]
+  );
+
+  const multiSummary = useMemo(
+    () => calculateMultiServiceSummary(selectedServices, fee ?? 0),
+    [selectedServices, fee]
+  );
+
+  // Auto-switch to appointment mode if shop or any selected service forbids live queue
+  useEffect(() => {
+    if (!shop) return;
+    if (
+      shop.supports_live_queue === false ||
+      (selectedServices.length > 0 && !multiSummary.allSupportLiveQueue)
+    ) {
+      if (shop.supports_appointments !== false) {
+        setBookingMode('appointment');
+      }
+    }
+  }, [shop, selectedServices.length, multiSummary.allSupportLiveQueue]);
+
+  const qualifiedStylists = useMemo(
+    () =>
+      getQualifiedStylistsForServices(barbers, selectedServiceIds, staffServices, preferredGender),
+    [barbers, selectedServiceIds, staffServices, preferredGender]
+  );
+
+  useEffect(() => {
+    if (barberId && !qualifiedStylists.some(b => b.id === barberId)) {
+      setBarberId(null);
+    }
+  }, [barberId, qualifiedStylists]);
+
+  const dateOptions = useMemo(
+    () =>
+      getUpcomingLocalDates(
+        shop?.timezone || 'Asia/Kolkata',
+        Math.min(shop?.advance_booking_days ?? 7, 14)
+      ),
+    [shop?.timezone, shop?.advance_booking_days]
+  );
+
+  const appointmentSlots = useMemo(() => {
+    if (!shop) return [];
+    return generateAppointmentSlots({
+      shop,
+      localDate: appointmentDate,
+      durationMinutes: Math.max(15, multiSummary.totalDurationMinutes || 30),
+      holidayDates,
+      existingAppointments: upcomingAppointments,
+      stylistId: barberId
+    });
+  }, [
+    shop,
+    appointmentDate,
+    multiSummary.totalDurationMinutes,
+    holidayDates,
+    upcomingAppointments,
+    barberId
+  ]);
+
+  useEffect(() => {
+    if (
+      selectedSlotIso &&
+      !appointmentSlots.some(s => s.startIso === selectedSlotIso && s.available)
+    ) {
+      setSelectedSlotIso(null);
+    }
+  }, [appointmentSlots, selectedSlotIso]);
 
   const openEvaluation = useMemo(() => {
     if (!shop) {
@@ -145,14 +297,102 @@ export function useShopDetail({
   const handleJoinQueue = useCallback(async () => {
     if (joinLockRef.current || isJoining) return;
 
-    if (!shop || !selectedServiceId || fee == null) {
+    if (!shop || selectedServiceIds.length === 0 || fee == null) {
       setCheckoutError(
         new CheckoutError({
           code: 'SERVICE_UNAVAILABLE',
-          message: 'Please select a service and wait for pricing to finish loading.',
+          message: 'Please select at least one service and wait for pricing to finish loading.',
           canRetry: true
         })
       );
+      return;
+    }
+
+    if (barbers.length > 0 && qualifiedStylists.length === 0) {
+      setCheckoutError(
+        new CheckoutError({
+          code: 'BARBER_UNAVAILABLE',
+          message:
+            'No qualified stylist is available for this selection. Choose another stylist preference or appointment time.',
+          canRetry: false
+        })
+      );
+      return;
+    }
+
+    if (bookingMode === 'appointment') {
+      if (!selectedSlotIso) {
+        setCheckoutError(
+          new CheckoutError({
+            code: 'SERVICE_UNAVAILABLE',
+            message: 'Select an available appointment time slot first.',
+            canRetry: false
+          })
+        );
+        return;
+      }
+      if (
+        multiSummary.requiresPrivateRoom &&
+        !shop.private_room_available &&
+        !facilities?.private_service_room &&
+        !facilities?.bridal_makeup_room
+      ) {
+        setCheckoutError(
+          new CheckoutError({
+            code: 'SERVICE_UNAVAILABLE',
+            message:
+              'Private or bridal room required for a selected service is currently unavailable.',
+            canRetry: false
+          })
+        );
+        return;
+      }
+
+      joinLockRef.current = true;
+      setIsJoining(true);
+      setCheckoutError(null);
+      try {
+        const res = await bookShopAppointment({
+          shop_id: shop.id,
+          service_ids: selectedServiceIds,
+          appointment_start: selectedSlotIso,
+          stylist_id: barberId,
+          preferred_gender: preferredGender,
+          customer_notes: customerNotes.trim() || null
+        });
+        if (res.requiresPayment && res.convenienceFeePaise > 0) {
+          const checkout = await checkoutAppointmentFee({
+            shop_id: shop.id,
+            appointment_id: res.appointmentId,
+            expected_fee_paise: res.convenienceFeePaise
+          });
+          if (checkout.url) {
+            await Linking.openURL(checkout.url);
+            onClose();
+            return;
+          }
+        }
+        setAppointmentSuccessMsg(
+          `Appointment booked (${res.appointmentStatus === 'confirmed' || !res.requiresPayment ? 'Confirmed' : 'Pending Payment'}) for ${new Date(selectedSlotIso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}.`
+        );
+        Alert.alert(
+          'Appointment Confirmed',
+          `Your ${selectedServiceIds.length}-service appointment at ${shop.name} is confirmed!`,
+          [{ text: 'Done', onPress: onClose }]
+        );
+      } catch (err: unknown) {
+        setCheckoutError(
+          err instanceof CheckoutError
+            ? err
+            : new CheckoutError({
+                code: 'SERVER_ERROR',
+                message: err instanceof Error ? err.message : 'Could not book appointment.'
+              })
+        );
+      } finally {
+        joinLockRef.current = false;
+        setIsJoining(false);
+      }
       return;
     }
 
@@ -179,7 +419,7 @@ export function useShopDetail({
                     : 'SHOP_CLOSED',
           message:
             currentAvailability.bannerMessage?.replace('\n', ' ') ||
-            'This barbershop is not accepting bookings right now.',
+            'This salon is not accepting live queue bookings right now.',
           canRetry: false
         })
       );
@@ -190,7 +430,7 @@ export function useShopDetail({
       setCheckoutError(
         new CheckoutError({
           code: 'ALREADY_QUEUED',
-          message: `You already hold active ticket #${activeTicketNumber || ''} at ${activeShopName || 'another shop'}. Open My Queue to manage it.`,
+          message: `You already hold active ticket #${activeTicketNumber || ''} at ${activeShopName || 'another salon'}. Open My Queue to manage it.`,
           canRetry: false,
           suggestHistory: true
         })
@@ -205,8 +445,11 @@ export function useShopDetail({
     try {
       const result = await joinShopQueue({
         shop_id: shop.id,
-        service_id: selectedServiceId,
+        service_id: selectedServiceIds[0],
+        service_ids: selectedServiceIds,
         barber_id: barberId,
+        preferred_gender: preferredGender,
+        customer_notes: customerNotes.trim() || null,
         expected_fee_paise: fee,
         fees_enabled: feesEnabled
       });
@@ -234,13 +477,20 @@ export function useShopDetail({
     }
   }, [
     shop,
-    selectedServiceId,
+    selectedServiceIds,
     fee,
     feesEnabled,
     isJoining,
+    bookingMode,
+    selectedSlotIso,
+    multiSummary.requiresPrivateRoom,
+    facilities,
+    barbers.length,
+    qualifiedStylists.length,
+    preferredGender,
+    customerNotes,
     holidayDates,
     queueLength,
-    barbers.length,
     hasActiveTicket,
     activeTicketNumber,
     activeShopName,
@@ -253,22 +503,37 @@ export function useShopDetail({
     setCheckoutError(null);
   }, []);
 
-  const showSignOutPrompt = useCallback(() => {
-    Alert.alert(
-      'Session Expired',
-      'Your session expired. Sign out from Profile and sign back in to continue checkout.'
-    );
-  }, []);
-
   return {
     services,
     barbers,
+    staffServices,
+    facilities,
+    qualifiedStylists,
     loadingServices,
-    selectedServiceId,
+    selectedServiceIds,
+    selectedServiceId: selectedServiceIds[0] ?? null,
+    selectedServices,
+    multiSummary,
+    toggleServiceId,
     setSelectedServiceId: (id: string | null) => {
       setCheckoutError(null);
-      setSelectedServiceId(id);
+      setSelectedServiceIds(id ? [id] : []);
     },
+    audienceFilter,
+    setAudienceFilter,
+    preferredGender,
+    setPreferredGender,
+    bookingMode,
+    setBookingMode,
+    dateOptions,
+    appointmentDate,
+    setAppointmentDate,
+    appointmentSlots,
+    selectedSlotIso,
+    setSelectedSlotIso,
+    customerNotes,
+    setCustomerNotes,
+    appointmentSuccessMsg,
     isJoining,
     catalogError,
     checkoutError,
@@ -278,7 +543,6 @@ export function useShopDetail({
     openEvaluation,
     notifyRequested,
     handleNotifyWhenOpen,
-    showSignOutPrompt,
     barberId,
     setBarberId: (id: string | null) => {
       setCheckoutError(null);

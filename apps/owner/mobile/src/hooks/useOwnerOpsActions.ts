@@ -16,10 +16,12 @@ import {
   provisionStaffAccount,
   ProvisionableStaffRole,
   releaseStaffFromShop,
+  saveOwnerBarberSkillsAndProfile,
   saveShopService,
   startOwnerService,
   toggleBarberActiveStatus,
   toggleServiceActiveStatus,
+  updateOwnerAppointmentStatus,
   verifyOwnerCheckIn
 } from '../services/ownerOperationsService';
 import type { IssuedStaffCredentials } from './useOwnerApp';
@@ -262,7 +264,15 @@ export function useOwnerOpsActions({
   );
 
   const handleSaveService = useCallback(
-    async (values: { name: string; price: number; avg_minutes: number }) => {
+    async (values: {
+      name: string;
+      price: number;
+      avg_minutes: number;
+      service_audience?: 'men' | 'women' | 'all';
+      supports_live_queue?: boolean;
+      supports_appointments?: boolean;
+      required_resource?: string | null;
+    }) => {
       if (!activeShop) return { ok: false, error: 'No shop selected.' };
       try {
         const saved = await saveShopService(activeShop.id, editingService?.id ?? null, values);
@@ -343,6 +353,48 @@ export function useOwnerOpsActions({
     [handleToggleServiceActive, setServices]
   );
 
+  const handleUpdateAppointmentStatus = useCallback(
+    async (
+      appointmentId: string,
+      nextStatus: 'confirmed' | 'checked_in' | 'in_service' | 'completed' | 'cancelled' | 'no_show'
+    ) => {
+      try {
+        await updateOwnerAppointmentStatus(appointmentId, nextStatus);
+        await loadOwnerData();
+      } catch (err: unknown) {
+        Alert.alert(
+          'Appointment Update Failed',
+          err instanceof Error ? err.message : 'Could not update appointment.'
+        );
+      }
+    },
+    [loadOwnerData]
+  );
+
+  const handleSaveBarberSkills = useCallback(
+    async (
+      barber: Barber,
+      payload: {
+        gender: 'male' | 'female' | 'non_binary' | 'prefer_not_to_say' | null;
+        specialization: string | null;
+        serviceIds: string[];
+      }
+    ) => {
+      if (!activeShop) return { ok: false, error: 'No shop selected.' };
+      try {
+        await saveOwnerBarberSkillsAndProfile(activeShop.id, barber.id, payload);
+        await loadOwnerData();
+        return { ok: true };
+      } catch (err: unknown) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Could not save stylist skills.'
+        };
+      }
+    },
+    [activeShop, loadOwnerData]
+  );
+
   return {
     handleOwnerVerifyCheckIn,
     handleOwnerStartService,
@@ -353,6 +405,8 @@ export function useOwnerOpsActions({
     handleLeaveBarber,
     handleSaveService,
     handleToggleServiceActive,
-    handleDeleteService
+    handleDeleteService,
+    handleUpdateAppointmentStatus,
+    handleSaveBarberSkills
   };
 }

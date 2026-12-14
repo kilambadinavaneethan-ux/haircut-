@@ -1,7 +1,7 @@
 import { buildCsvWithBom, type StatsPeriod } from '@quickcut/shared';
 import { FinancePanel } from './FinancePanel';
 import React from 'react';
-import { Shop } from '@quickcut/shared';
+import { Service, Shop } from '@quickcut/shared';
 import { THEME } from '../../theme';
 import { OwnerStaffMember, OwnerWebStatistics } from '../../utils/ownerStats';
 import {
@@ -19,6 +19,7 @@ interface OverviewTabProps {
   activeShop: Shop | null;
   liveQueueCount: number;
   staff?: OwnerStaffMember[];
+  services?: Service[];
   statistics: OwnerWebStatistics;
   period: StatsPeriod;
   setPeriod: (value: StatsPeriod) => void;
@@ -29,11 +30,19 @@ export function OverviewTab({
   activeShop,
   liveQueueCount,
   staff = [],
+  services = [],
   statistics,
   period,
   setPeriod,
   onViewLiveQueue
 }: OverviewTabProps) {
+  const menServiceCount = services.filter(s => s.service_audience === 'men' && s.is_active).length;
+  const womenServiceCount = services.filter(
+    s => s.service_audience === 'women' && s.is_active
+  ).length;
+  const commonServiceCount = services.filter(
+    s => (!s.service_audience || s.service_audience === 'all') && s.is_active
+  ).length;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       {activeShop && (
@@ -516,6 +525,38 @@ export function OverviewTab({
           </div>
         </div>
       </div>
+      {activeShop && (
+        <div
+          style={{
+            backgroundColor: THEME.colors.card,
+            border: `1px solid ${THEME.colors.border}`,
+            borderRadius: THEME.radii.xl,
+            padding: '16px 20px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12,
+            boxShadow: THEME.shadows.card
+          }}
+        >
+          <div>
+            <strong style={{ fontSize: 14, color: THEME.colors.textPrimary }}>
+              Active Salon Catalog Mix (
+              {activeShop.salon_type ? activeShop.salon_type.toUpperCase() : 'UNCLASSIFIED'})
+            </strong>
+            <div style={{ fontSize: 12.5, color: THEME.colors.textSecondary, marginTop: 2 }}>
+              Men&apos;s Services: {menServiceCount} · Women&apos;s Services: {womenServiceCount} ·
+              Common Services: {commonServiceCount}
+            </div>
+          </div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: THEME.colors.brandEspresso }}>
+            {activeShop.supports_appointments !== false ? 'Appointments Enabled · ' : ''}
+            {activeShop.supports_live_queue !== false ? 'Live Queue Enabled' : 'Appointment-Only'}
+          </div>
+        </div>
+      )}
+
       {activeShop && (
         <FinancePanel
           key={activeShop.id}

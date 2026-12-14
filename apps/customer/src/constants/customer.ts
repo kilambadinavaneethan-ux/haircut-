@@ -1,3 +1,4 @@
+import type { SalonFilterCategory } from '@quickcut/shared';
 import type { FilterChipOption, FloatingTabItem } from '@quickcut/ui';
 
 export type CustomerTabKey = 'home' | 'live_queue' | 'history' | 'profile';
@@ -10,9 +11,17 @@ export type ShopFilterKey =
   | 'price'
   | 'wait'
   | 'open'
+  | 'appointments'
   | 'available_barber'
   | 'short_wait'
   | 'no_wait';
+
+export const SALON_CATEGORY_OPTIONS: readonly FilterChipOption<SalonFilterCategory>[] = [
+  { key: 'all', label: 'All', icon: 'apps-outline' },
+  { key: 'men', label: 'Men', icon: 'cut-outline' },
+  { key: 'women', label: 'Women', icon: 'sparkles-outline' },
+  { key: 'unisex', label: 'Unisex', icon: 'people-outline' }
+];
 
 export type ShopViewMode = 'map' | 'list';
 
@@ -66,7 +75,8 @@ export const SHOP_FILTER_OPTIONS: readonly FilterChipOption<ShopFilterKey>[] = [
   { key: 'favourites', label: 'Favourites', icon: 'heart-outline' },
   { key: 'nearest', label: 'Nearby' },
   { key: 'open', label: 'Open Now', icon: 'time-outline' },
-  { key: 'available_barber', label: 'Barber Free', icon: 'cut-outline' },
+  { key: 'appointments', label: 'Appointments', icon: 'calendar-outline' },
+  { key: 'available_barber', label: 'Stylist Free', icon: 'cut-outline' },
   { key: 'price', label: 'Lowest Price' },
   { key: 'wait', label: 'Shortest Wait' },
   { key: 'short_wait', label: 'Short Wait', icon: 'flash-outline' },

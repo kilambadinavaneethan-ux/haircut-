@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
+  calculateMultiServiceSummary,
   getSupabaseClient,
   type CustomerLookupMatch,
   PRIVATE_CUSTOMER_LABEL,
@@ -21,6 +22,7 @@ import { StatusPill } from './StatusPill';
 export interface WalkinSubmission {
   guestName: string;
   serviceId: string;
+  serviceIds?: string[];
   customerId?: string | null;
 }
 
@@ -71,7 +73,7 @@ export function WalkinCustomerModal({
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerLookupMatch | null>(null);
 
   const [guestName, setGuestName] = useState('');
-  const [selectedServiceId, setSelectedServiceId] = useState('');
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
 
@@ -83,7 +85,7 @@ export function WalkinCustomerModal({
       setSelectedCustomer(null);
       setGuestName('');
       setErrorNotice(null);
-      setSelectedServiceId(serviceOptions[0]?.id ?? '');
+      setSelectedServiceIds(serviceOptions[0]?.id ? [serviceOptions[0].id] : []);
     }
     // Reset only when modal opens or services list first populates
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -129,7 +131,15 @@ export function WalkinCustomerModal({
     };
   }, [lookupQuery, selectedCustomer, shopId, visible]);
 
-  const activeServiceId = selectedServiceId || serviceOptions[0]?.id || '';
+  const activeServiceIds =
+    selectedServiceIds.length > 0
+      ? selectedServiceIds
+      : serviceOptions[0]?.id
+        ? [serviceOptions[0].id]
+        : [];
+  const activeServiceId = activeServiceIds[0] || '';
+  const selectedServiceObjects = serviceOptions.filter(s => activeServiceIds.includes(s.id));
+  const summary = calculateMultiServiceSummary(selectedServiceObjects, fee ?? 0);
   const canSubmit =
     fee !== null && Boolean((selectedCustomer || guestName.trim()) && activeServiceId);
 
@@ -167,6 +177,7 @@ export function WalkinCustomerModal({
             : selectedCustomer.full_name
           : guestName.trim(),
         serviceId: activeServiceId,
+        serviceIds: activeServiceIds,
         customerId: selectedCustomer?.id ?? null
       });
       onClose();
@@ -358,22 +369,13 @@ export function WalkinCustomerModal({
             {fee === null
               ? 'Fee unavailable. Reopen to retry.'
               : fee === 0
-                ? `Service Amount: ₹${Number(
-                    serviceOptions.find(s => s.id === activeServiceId)?.price ?? 0
-                  )} · Convenience Fee: FREE · Total Payable: ₹${Number(
-                    serviceOptions.find(s => s.id === activeServiceId)?.price ?? 0
-                  )}`
-                : `Service Amount: ₹${Number(
-                    serviceOptions.find(s => s.id === activeServiceId)?.price ?? 0
-                  )} · Convenience Fee: ₹${fee / 100} · Total Payable: ₹${
-                    Number(serviceOptions.find(s => s.id === activeServiceId)?.price ?? 0) +
-                    fee / 100
-                  }`}
+                ? `${summary.serviceCount} ${summary.serviceCount === 1 ? 'Service' : 'Services'} (${summary.totalDurationMinutes} min) · Amount: ₹${summary.finalServicePaise / 100} · Convenience Fee: FREE · Total Payable: ₹${summary.customerTotalPaise / 100}`
+                : `${summary.serviceCount} ${summary.serviceCount === 1 ? 'Service' : 'Services'} (${summary.totalDurationMinutes} min) · Amount: ₹${summary.finalServicePaise / 100} · Convenience Fee: ₹${fee / 100} · Total Payable: ₹${summary.customerTotalPaise / 100}`}
           </AppText>
         </Card>
         <View style={styles.serviceList}>
           <AppText variant="micro" color="muted" weight="700" style={styles.sectionLabel}>
-            SELECT SERVICE
+            SELECT ONE OR MORE SERVICES
           </AppText>
 
           {serviceOptions.length === 0 ? (
@@ -384,13 +386,18 @@ export function WalkinCustomerModal({
             />
           ) : (
             serviceOptions.map(svc => {
-              const isSelected = activeServiceId === svc.id;
+              const isSelected = activeServiceIds.includes(svc.id);
               return (
                 <Card
                   key={svc.id}
                   highlighted={isSelected}
                   onPress={() => {
-                    setSelectedServiceId(svc.id);
+                    setSelectedServiceIds(prev => {
+                      if (prev.includes(svc.id)) {
+                        return prev.length > 1 ? prev.filter(id => id !== svc.id) : prev;
+                      }
+                      return [...prev, svc.id];
+                    });
                     if (errorNotice) setErrorNotice(null);
                   }}
                   style={[

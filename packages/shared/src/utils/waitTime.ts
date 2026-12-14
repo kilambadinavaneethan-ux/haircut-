@@ -1,4 +1,13 @@
-import { QueueEntry, Service, EstimatedWaitCalculation } from '../types/models';
+import {
+  Appointment,
+  Barber,
+  EstimatedWaitCalculation,
+  QueueEntry,
+  Service,
+  StaffService,
+  StylistPreferenceGender
+} from '../types/models';
+import { getQualifiedStylistsForServices } from './salon';
 
 export interface WaitTimeInput {
   targetEntryId: string;
@@ -93,9 +102,11 @@ export function calculateEstimatedWaitTime(input: WaitTimeInput): EstimatedWaitC
   const getEntryDuration = (entry: QueueEntry): number => {
     const service = servicesMap[entry.service_id];
     const duration =
-      service && typeof service.avg_minutes === 'number' && service.avg_minutes > 0
-        ? service.avg_minutes
-        : 20;
+      typeof entry.total_duration_minutes === 'number' && entry.total_duration_minutes > 0
+        ? entry.total_duration_minutes
+        : service && typeof service.avg_minutes === 'number' && service.avg_minutes > 0
+          ? service.avg_minutes
+          : 20;
 
     if (entry.status === 'in_service') {
       const startIso = entry.service_started_at || entry.called_at || entry.created_at;
@@ -240,9 +251,11 @@ export function calculateShopCurrentWait(
   for (const entry of inService) {
     const service = servicesMap[entry.service_id];
     const duration =
-      service && typeof service.avg_minutes === 'number' && service.avg_minutes > 0
-        ? service.avg_minutes
-        : 20;
+      typeof entry.total_duration_minutes === 'number' && entry.total_duration_minutes > 0
+        ? entry.total_duration_minutes
+        : service && typeof service.avg_minutes === 'number' && service.avg_minutes > 0
+          ? service.avg_minutes
+          : 20;
     const startIso = entry.service_started_at || entry.called_at || entry.created_at;
     const startTime = new Date(startIso).getTime();
     const refTime = currentTime ?? Date.now();
@@ -265,9 +278,11 @@ export function calculateShopCurrentWait(
   for (const entry of waiting) {
     const service = servicesMap[entry.service_id];
     const duration =
-      service && typeof service.avg_minutes === 'number' && service.avg_minutes > 0
-        ? service.avg_minutes
-        : 20;
+      typeof entry.total_duration_minutes === 'number' && entry.total_duration_minutes > 0
+        ? entry.total_duration_minutes
+        : service && typeof service.avg_minutes === 'number' && service.avg_minutes > 0
+          ? service.avg_minutes
+          : 20;
     channels.sort((a, b) => a - b);
     channels[0] += duration;
   }
@@ -330,4 +345,184 @@ export function mergeShopQueueSummaries<
     };
   });
   return changed ? next : shops;
+}
+
+export interface SalonWaitCalculationInput {
+  queueEntries: QueueEntry[];
+  servicesMap: Record<string, Pick<Service, 'id' | 'avg_minutes'>>;
+  selectedServiceIds: string[];
+  barbers: Pick<Barber, 'id' | 'is_active' | 'gender'>[];
+  staffServices?: StaffService[];
+  selectedBarberId?: string | null;
+  preferredGender?: StylistPreferenceGender;
+  onBreakBarberIds?: string[];
+  confirmedAppointments?: Pick<
+    Appointment,
+    'id' | 'selected_stylist_id' | 'appointment_start' | 'appointment_end' | 'appointment_status'
+  >[];
+  currentTime?: number;
+}
+
+export interface SalonWaitCalculationResult {
+  estimatedWaitMinutes: number;
+  totalServiceDurationMinutes: number;
+  estimatedTotalMinutes: number;
+  qualifiedStylistCount: number;
+  qualifiedStylistIds: string[];
+  unavailableReason: string | null;
+}
+
+/**
+ * Specialization-, break-, appointment-, and multi-service-aware wait estimator (Phase 11).
+ * Never routes a specialist service to an unqualified stylist just because that stylist is free earlier.
+ */
+export function calculateSalonServiceWait(
+  input: SalonWaitCalculationInput
+): SalonWaitCalculationResult {
+  const {
+    queueEntries,
+    servicesMap,
+    selectedServiceIds,
+    barbers,
+    staffServices = [],
+    selectedBarberId = null,
+    preferredGender = 'any',
+    onBreakBarberIds = [],
+    confirmedAppointments = [],
+    currentTime = Date.now()
+  } = input;
+
+  const totalServiceDurationMinutes = selectedServiceIds.reduce((sum, id) => {
+    const svc = servicesMap[id];
+    return sum + (svc && svc.avg_minutes > 0 ? svc.avg_minutes : 20);
+  }, 0);
+
+  const qualifiedAll = getQualifiedStylistsForServices(
+    barbers,
+    selectedServiceIds,
+    staffServices,
+    preferredGender
+  );
+  const breakSet = new Set(onBreakBarberIds);
+  const qualifiedAvailable = qualifiedAll.filter(b => !breakSet.has(b.id));
+
+  if (selectedBarberId) {
+    const chosen = qualifiedAvailable.find(b => b.id === selectedBarberId);
+    if (!chosen) {
+      return {
+        estimatedWaitMinutes: -1,
+        totalServiceDurationMinutes,
+        estimatedTotalMinutes: -1,
+        qualifiedStylistCount: 0,
+        qualifiedStylistIds: [],
+        unavailableReason: breakSet.has(selectedBarberId)
+          ? 'Selected stylist is currently on a break'
+          : 'Selected stylist is unavailable for the selected services'
+      };
+    }
+  }
+
+  const candidateBarbers = selectedBarberId
+    ? qualifiedAvailable.filter(b => b.id === selectedBarberId)
+    : qualifiedAvailable;
+
+  if (candidateBarbers.length === 0) {
+    return {
+      estimatedWaitMinutes: -1,
+      totalServiceDurationMinutes,
+      estimatedTotalMinutes: -1,
+      qualifiedStylistCount: 0,
+      qualifiedStylistIds: [],
+      unavailableReason:
+        qualifiedAll.length > 0
+          ? 'Qualified stylists are currently on a break'
+          : 'No qualified stylist is currently available for these services'
+    };
+  }
+
+  const timelines = new Map<string, number>();
+  for (const b of candidateBarbers) {
+    timelines.set(b.id, 0);
+  }
+
+  const activeEntries = queueEntries
+    .filter(e => e.status === 'in_service' || e.status === 'waiting' || e.status === 'called')
+    .sort((a, b) => {
+      if (a.status === 'in_service' && b.status !== 'in_service') return -1;
+      if (a.status !== 'in_service' && b.status === 'in_service') return 1;
+      return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+    });
+
+  for (const entry of activeEntries) {
+    const svc = servicesMap[entry.service_id];
+    const baseDur =
+      typeof entry.total_duration_minutes === 'number' && entry.total_duration_minutes > 0
+        ? entry.total_duration_minutes
+        : svc && svc.avg_minutes > 0
+          ? svc.avg_minutes
+          : 20;
+
+    let dur = baseDur;
+    if (entry.status === 'in_service') {
+      const startIso = entry.service_started_at || entry.called_at || entry.created_at;
+      const elapsed = Math.max(0, Math.floor((currentTime - new Date(startIso).getTime()) / 60000));
+      dur = Math.max(1, baseDur - elapsed);
+    }
+
+    if (entry.barber_id && timelines.has(entry.barber_id)) {
+      timelines.set(entry.barber_id, (timelines.get(entry.barber_id) ?? 0) + dur);
+    } else if (!entry.barber_id) {
+      // Unassigned customer only contends with timelines if no shop specialization blocks or earliest candidate
+      let minId = candidateBarbers[0].id;
+      let minVal = timelines.get(minId) ?? 0;
+      for (const b of candidateBarbers) {
+        const val = timelines.get(b.id) ?? 0;
+        if (val < minVal) {
+          minVal = val;
+          minId = b.id;
+        }
+      }
+      timelines.set(minId, minVal + dur);
+    }
+  }
+
+  // Push out any stylist timeline blocked by an imminent confirmed appointment
+  for (const b of candidateBarbers) {
+    let waitMins = timelines.get(b.id) ?? 0;
+    const appts = confirmedAppointments
+      .filter(
+        a =>
+          a.selected_stylist_id === b.id &&
+          (a.appointment_status === 'confirmed' ||
+            a.appointment_status === 'checked_in' ||
+            a.appointment_status === 'in_service')
+      )
+      .sort(
+        (a, c) => new Date(a.appointment_start).getTime() - new Date(c.appointment_start).getTime()
+      );
+
+    for (const appt of appts) {
+      const apptStartMin = Math.round(
+        (new Date(appt.appointment_start).getTime() - currentTime) / 60000
+      );
+      const apptEndMin = Math.round(
+        (new Date(appt.appointment_end).getTime() - currentTime) / 60000
+      );
+      if (apptEndMin <= waitMins) continue;
+      if (waitMins + Math.max(15, totalServiceDurationMinutes) > apptStartMin) {
+        waitMins = Math.max(waitMins, apptEndMin);
+      }
+    }
+    timelines.set(b.id, Math.max(0, waitMins));
+  }
+
+  const estimatedWaitMinutes = Math.min(...Array.from(timelines.values()));
+  return {
+    estimatedWaitMinutes,
+    totalServiceDurationMinutes,
+    estimatedTotalMinutes: estimatedWaitMinutes + totalServiceDurationMinutes,
+    qualifiedStylistCount: candidateBarbers.length,
+    qualifiedStylistIds: candidateBarbers.map(b => b.id),
+    unavailableReason: null
+  };
 }

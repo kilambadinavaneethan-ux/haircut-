@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Barber, Profile, QueueEntryWithDetails, Service, Shop } from '@quickcut/shared';
+import {
+  type Appointment,
+  Barber,
+  Profile,
+  QueueEntryWithDetails,
+  Service,
+  Shop,
+  type StaffService
+} from '@quickcut/shared';
 import type { OwnerUser } from '../services/ownerAuthService';
 import {
   fetchOwnerBaseData,
@@ -24,6 +32,8 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
   const [completedEntries30d, setCompletedEntries30d] = useState<QueueEntryWithDetails[]>([]);
   const [barbers, setBarbers] = useState<Barber[]>([]);
   const [staffList, setStaffList] = useState<StaffMemberWithProfile[]>([]);
+  const [staffServices, setStaffServices] = useState<StaffService[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loadingData, setLoadingData] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
@@ -48,6 +58,8 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
     setCompletedEntries30d([]);
     setBarbers([]);
     setStaffList([]);
+    setStaffServices([]);
+    setAppointments([]);
     setDataError(null);
     setIsLive(false);
     setLoadingData(false);
@@ -92,6 +104,8 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
           setCompletedEntries30d([]);
           setBarbers([]);
           setStaffList([]);
+          setStaffServices([]);
+          setAppointments([]);
           return;
         }
 
@@ -103,6 +117,8 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
         setCompletedEntries30d(scoped.completedEntries30d);
         setBarbers(scoped.barbers);
         setStaffList(scoped.staffList);
+        setStaffServices(scoped.staffServices);
+        setAppointments(scoped.appointments);
 
         if (scoped.partialError) {
           setDataError(scoped.partialError);
@@ -141,6 +157,8 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
       setCompletedEntries30d([]);
       setBarbers([]);
       setStaffList([]);
+      setStaffServices([]);
+      setAppointments([]);
       void loadOwnerData({ shopIdOverride: shopId });
     },
     [loadOwnerData]
@@ -183,6 +201,8 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
     setBarbers,
     staffList,
     setStaffList,
+    staffServices,
+    appointments,
     loadingData,
     refreshing,
     dataError,

@@ -227,6 +227,8 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onChangeViewMode={discovery.setShopViewMode}
           searchQuery={discovery.searchQuery}
           onChangeSearchQuery={discovery.setSearchQuery}
+          salonCategory={discovery.salonCategory}
+          onChangeSalonCategory={discovery.setSalonCategory}
           activeFilter={discovery.activeFilter}
           onChangeFilter={discovery.setActiveFilter}
           selectedShopId={discovery.selectedShopId}

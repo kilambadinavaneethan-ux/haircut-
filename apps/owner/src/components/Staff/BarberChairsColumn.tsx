@@ -9,6 +9,7 @@ interface BarberChairsColumnProps {
   onChangeNewBarberName: (value: string) => void;
   onAddBarber: (e: React.FormEvent) => void;
   onToggleBarber: (barber: Barber) => void;
+  onOpenBarberSkills?: (barber: Barber) => void;
   onConfirmRemoveBarber: (barberId: string, name: string) => void;
 }
 
@@ -19,6 +20,7 @@ export function BarberChairsColumn({
   onChangeNewBarberName,
   onAddBarber,
   onToggleBarber,
+  onOpenBarberSkills,
   onConfirmRemoveBarber
 }: BarberChairsColumnProps) {
   return (
@@ -105,10 +107,29 @@ export function BarberChairsColumn({
               </p>
               <p style={{ margin: '2px 0 0 0', fontSize: 11, color: THEME.colors.textMuted }}>
                 Chair ID: {barber.id.slice(0, 8)}
+                {barber.gender ? ` · ${barber.gender.toUpperCase()}` : ''}
+                {barber.specialization ? ` · ${barber.specialization}` : ''}
               </p>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              {onOpenBarberSkills ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenBarberSkills(barber)}
+                  style={{
+                    backgroundColor: THEME.colors.brandGoldLight,
+                    border: `1px solid ${THEME.colors.brandGoldBorder}`,
+                    color: THEME.colors.brandEspresso,
+                    padding: '5px 10px',
+                    borderRadius: THEME.radii.md,
+                    fontSize: 11.5,
+                    fontWeight: 700
+                  }}
+                >
+                  Skills
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => onToggleBarber(barber)}

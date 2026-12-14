@@ -248,3 +248,20 @@ export function createIsolatedAuthClient(
     }
   });
 }
+
+/**
+ * Shared typed RPC invoker across all QuickCut apps so newly added SQL functions
+ * execute cleanly without duplicating client type assertions.
+ */
+export async function callSupabaseRpc<TData = unknown>(
+  fnName: string,
+  args?: Record<string, unknown>
+): Promise<{ data: TData | null; error: unknown }> {
+  const client = getSupabaseClient() as unknown as {
+    rpc: (
+      fn: string,
+      params?: Record<string, unknown>
+    ) => Promise<{ data: TData | null; error: unknown }>;
+  };
+  return client.rpc(fnName, args);
+}

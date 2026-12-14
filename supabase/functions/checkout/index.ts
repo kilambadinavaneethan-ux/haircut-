@@ -448,11 +448,26 @@ Deno.serve(async req => {
         service: input.service_id ?? null,
         barber: input.barber_id ?? null,
         expected: input.expected_fee_paise ?? null,
-        settlement: input.settlement_paise ?? null
+        settlement: input.settlement_paise ?? null,
+        p_service_ids: Array.isArray(input.service_ids) ? input.service_ids : null,
+        p_appointment_id: typeof input.appointment_id === 'string' ? input.appointment_id : null,
+        p_preferred_gender:
+          typeof input.preferred_gender === 'string' ? input.preferred_gender : null,
+        p_customer_notes: typeof input.customer_notes === 'string' ? input.customer_notes : null
       })
       .throwOnError();
 
-    if (order.ticket) return reply({ ticket: order.ticket }, 200, correlationId);
+    if (order.ticket || order.confirmed) {
+      return reply(
+        {
+          ticket: order.ticket ?? null,
+          appointment_id: order.appointment_id ?? null,
+          confirmed: Boolean(order.confirmed)
+        },
+        200,
+        correlationId
+      );
+    }
     if (order.checkout_url) {
       return reply({ url: order.checkout_url, order_id: order.id }, 200, correlationId);
     }
@@ -462,7 +477,11 @@ Deno.serve(async req => {
       currency: 'INR',
       reference_id: order.id,
       accept_partial: false,
-      description: order.service_id ? 'QuickCut convenience fee' : 'QuickCut walk-in settlement',
+      description: order.appointment_id
+        ? 'QuickCut appointment convenience fee'
+        : order.service_id
+          ? 'QuickCut convenience fee'
+          : 'QuickCut walk-in settlement',
       expire_by: Math.floor(Date.parse(order.expires_at) / 1000)
     });
     if (!link.id || !link.short_url?.startsWith('https://')) {

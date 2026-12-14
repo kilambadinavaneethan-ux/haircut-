@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { type SalonType } from '@quickcut/shared';
 import { AppText, Button, Card, Input, Screen, useTheme } from '@quickcut/ui';
 import { LatLngPoint, LocationPicker } from '../../components/LocationPicker';
+import { SalonTypeSelector } from '../../components/SalonTypeSelector';
 import { ShopHoursPicker } from '../../components/ShopHoursPicker';
 import { validateAndFormatTimeHHMMSS } from '../../utils/stats';
 
@@ -12,6 +14,7 @@ interface FirstShopScreenProps {
   onSignOut: () => void;
   onCreateShop: (values: {
     name: string;
+    salon_type?: SalonType | null;
     address: string;
     phone: string | null;
     opening_time: string;
@@ -29,6 +32,7 @@ export function FirstShopScreen({
 }: FirstShopScreenProps) {
   const theme = useTheme();
   const [name, setName] = useState('');
+  const [salonType, setSalonType] = useState<SalonType | null>(null);
   const [address, setAddress] = useState('');
   const [phone, setPhone] = useState('');
   const [openingTime, setOpeningTime] = useState('09:00:00');
@@ -38,8 +42,15 @@ export function FirstShopScreen({
   const [creating, setCreating] = useState(false);
 
   const handleSubmit = async () => {
+    if (!salonType) {
+      Alert.alert(
+        'Select Salon Type',
+        "Please choose Men's Salon, Women's Salon, or Unisex Salon."
+      );
+      return;
+    }
     if (!name.trim() || !address.trim()) {
-      Alert.alert('Required Fields', 'Please provide both shop name and address.');
+      Alert.alert('Required Fields', 'Please provide both salon name and address.');
       return;
     }
 
@@ -64,6 +75,7 @@ export function FirstShopScreen({
     setCreating(true);
     const res = await onCreateShop({
       name: name.trim(),
+      salon_type: salonType,
       address: address.trim(),
       phone: phone.trim() || null,
       opening_time: formattedOpen,
@@ -106,12 +118,15 @@ export function FirstShopScreen({
           Welcome, {ownerName}!
         </AppText>
         <AppText variant="body" color="secondary" align="center">
-          Register your barbershop below to open your live queue, staff roster, and analytics.
+          Register your salon below to open your live queue, appointments, staff roster, and
+          analytics.
         </AppText>
 
         <View style={styles.formGap}>
+          <SalonTypeSelector value={salonType} onChange={setSalonType} disabled={creating} />
+
           <Input
-            label="Barbershop Name *"
+            label="Salon Name *"
             placeholder="e.g. Royal Cuts Lounge"
             value={name}
             onChangeText={setName}

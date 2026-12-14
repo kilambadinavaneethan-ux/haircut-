@@ -1,6 +1,8 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
+  formatCurrencyINR,
+  formatDurationLabel,
   formatEstimatedWaitDisplay,
   formatShopTime12h,
   QueueEntryWithDetails
@@ -54,7 +56,7 @@ export function LiveTicketHero({ entry, peopleAhead, estimatedMinutes }: LiveTic
       {/* Shop & Service Info */}
       <View style={styles.shopSection}>
         <AppText variant="heading" color="onInk" weight="800">
-          {entry.shop?.name || 'QuickCut Barbershop'}
+          {entry.shop?.name || 'QuickCut Salon'}
         </AppText>
         {entry.shop?.opening_time && entry.shop?.closing_time ? (
           <AppText variant="caption" color="onInk" style={styles.shopHoursText}>
@@ -64,31 +66,48 @@ export function LiveTicketHero({ entry, peopleAhead, estimatedMinutes }: LiveTic
         ) : null}
         <View style={styles.serviceRow}>
           <AppText variant="body" color="onInk" style={styles.serviceName}>
-            {entry.service?.name || 'Haircut & Styling'}
+            {entry.services_list && entry.services_list.length > 1
+              ? `${entry.services_list.length} Services (${entry.services_list.map(s => s.service_name_snapshot).join(', ')})`
+              : entry.service?.name || 'Salon Service'}
           </AppText>
           {entry.final_price_paise != null ? (
             <AppText variant="subheading" color="accent" weight="800">
-              ₹{entry.final_price_paise / 100}
+              {formatCurrencyINR(entry.final_price_paise)}
             </AppText>
           ) : null}
         </View>
+        {entry.total_duration_minutes ? (
+          <AppText variant="micro" color="onInk" style={styles.shopHoursText}>
+            Est. Duration: {formatDurationLabel(entry.total_duration_minutes)}
+          </AppText>
+        ) : null}
+        {entry.services_list && entry.services_list.length > 1 ? (
+          <View style={styles.multiServiceList}>
+            {entry.services_list.map(line => (
+              <AppText key={line.id} variant="micro" color="onInk">
+                {line.sequence_number}. {line.service_name_snapshot} •{' '}
+                {line.service_status.replace('_', ' ').toUpperCase()}
+              </AppText>
+            ))}
+          </View>
+        ) : null}
       </View>
 
       <View style={[styles.divider, { borderColor: theme.colors.accentBorder }]} />
 
       <AppText variant="caption" color="onInk">
-        {entry.barber?.name ?? 'Any available barber'}
+        {entry.barber?.name ?? 'Any qualified stylist'}
         {entry.fee_paise != null
           ? entry.fee_paise === 0
             ? ' · Convenience fee FREE'
             : ' · Convenience fee ₹' +
               entry.fee_paise / 100 +
-              (entry.is_walkin ? ' at shop' : entry.fee_collected ? ' paid' : ' pending')
+              (entry.is_walkin ? ' at salon' : entry.fee_collected ? ' paid' : ' pending')
           : ''}
       </AppText>
       {entry.status === 'called' ? (
         <AppText color="accent" weight="800">
-          Your turn! Please proceed to the barber chair.
+          Your turn! Please proceed to your stylist station.
         </AppText>
       ) : entry.status === 'skipped' ? (
         <AppText color="onInk" weight="700">
@@ -180,6 +199,11 @@ const styles = StyleSheet.create({
   },
   shopHoursText: {
     opacity: 0.78
+  },
+  multiServiceList: {
+    marginTop: 6,
+    gap: 2,
+    opacity: 0.9
   },
   serviceRow: {
     flexDirection: 'row',

@@ -1,10 +1,10 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { formatEstimatedWaitDisplay, type ShopOpenEvaluation } from '@quickcut/shared';
-import { Chip, ErrorBanner, SegmentedControl, StatusPill } from '@quickcut/ui';
+import { Chip, ErrorBanner, SalonTypeBadge, SegmentedControl, StatusPill } from '@quickcut/ui';
 import { formatTime12h, type ShopWithQueueInfo } from '../../utils/geo';
 
-export type ShopDetailTabKey = 'services' | 'queue' | 'info';
+export type ShopDetailTabKey = 'services' | 'stylists' | 'queue' | 'reviews' | 'info';
 
 interface ShopDetailHeaderProps {
   shop: ShopWithQueueInfo;
@@ -35,11 +35,13 @@ export function ShopDetailHeader({
 
   const tabOptions = [
     { key: 'services' as const, label: 'Services' },
+    { key: 'stylists' as const, label: 'Stylists' },
     {
       key: 'queue' as const,
-      label: showLiveEstimates ? `Queue (${queueLength ?? '—'})` : 'Barbers'
+      label: showLiveEstimates ? `Queue (${queueLength ?? '—'})` : 'Queue'
     },
-    { key: 'info' as const, label: 'Shop Info' }
+    { key: 'reviews' as const, label: 'Reviews' },
+    { key: 'info' as const, label: 'Info' }
   ];
 
   const pillTone =
@@ -74,6 +76,7 @@ export function ShopDetailHeader({
   return (
     <View style={styles.heroMeta}>
       <View style={styles.badgeRow}>
+        <SalonTypeBadge salonType={shop.salon_type} />
         <StatusPill label={pillLabel} tone={pillTone} icon={pillIcon} />
         <Chip
           label={

@@ -12,7 +12,13 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import * as Location from 'expo-location';
-import { type DeviceLatLng, resolveDeviceCoordinates, Shop } from '@quickcut/shared';
+import {
+  type DeviceLatLng,
+  filterAdminShopsByTypeAndStatus,
+  resolveDeviceCoordinates,
+  type SalonType,
+  Shop
+} from '@quickcut/shared';
 import {
   AppText,
   EmptyState,
@@ -66,6 +72,7 @@ export function ShopsScreen({
   const [viewMode, setViewMode] = useState<'map' | 'list'>(Platform.OS !== 'web' ? 'map' : 'list');
   const [search, setSearch] = useState('');
   const [cityFilter, setCityFilter] = useState<string>('all');
+  const [salonTypeFilter, setSalonTypeFilter] = useState<'all' | SalonType | 'unclassified'>('all');
   const [focusedShopId, setFocusedShopId] = useState<string | null>(null);
   const [selectedShop, setSelectedShop] = useState<Shop | null>(null);
   const [detailStats, setDetailStats] = useState<ShopDetailStats | null>(null);
@@ -97,8 +104,8 @@ export function ShopsScreen({
 
   const filteredShops = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return shops.filter(s => {
-      if (filter !== 'all' && s.status !== filter) return false;
+    const typedAndStatus = filterAdminShopsByTypeAndStatus(shops, salonTypeFilter, filter);
+    return typedAndStatus.filter(s => {
       if (cityFilter !== 'all' && (s.city || '').trim() !== cityFilter) return false;
       if (!q) return true;
       return (
@@ -109,7 +116,7 @@ export function ShopsScreen({
         (s.phone || '').toLowerCase().includes(q)
       );
     });
-  }, [cityFilter, filter, search, shops]);
+  }, [cityFilter, filter, salonTypeFilter, search, shops]);
 
   useEffect(() => {
     if (filteredShops.length === 0) {
@@ -366,6 +373,19 @@ export function ShopsScreen({
           options={filterOptions}
           value={filter}
           onChange={onChangeFilter}
+          scrollable
+          style={styles.filterRow}
+        />
+        <FilterChips
+          options={[
+            { key: 'all' as const, label: 'All Salons' },
+            { key: 'men' as const, label: 'Men' },
+            { key: 'women' as const, label: 'Women' },
+            { key: 'unisex' as const, label: 'Unisex' },
+            { key: 'unclassified' as const, label: 'Unclassified' }
+          ]}
+          value={salonTypeFilter}
+          onChange={setSalonTypeFilter}
           scrollable
           style={styles.filterRow}
         />

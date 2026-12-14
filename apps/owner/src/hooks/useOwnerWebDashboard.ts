@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Barber, QueueEntryWithDetails, Service, Shop } from '@quickcut/shared';
+import {
+  type Appointment,
+  Barber,
+  QueueEntryWithDetails,
+  type SalonType,
+  Service,
+  Shop,
+  type StaffService
+} from '@quickcut/shared';
 import {
   getCurrentOwnerSession,
   OwnerSessionUser,
@@ -14,10 +22,12 @@ import {
 import {
   addOwnerWebWalkin,
   QueueStatusUpdate,
-  updateQueueEntryStatus
+  updateQueueEntryStatus,
+  updateWebAppointmentStatus
 } from '../services/ownerWebQueueService';
 import {
   deleteShopService,
+  saveOwnerWebSalonProfileAndFacilities,
   setOwnerShopQueuePaused,
   updateOwnerShop
 } from '../services/ownerWebShopService';
@@ -42,6 +52,8 @@ export function useOwnerWebDashboard() {
   const [services, setServices] = useState<Service[]>([]);
   const [barbers, setBarbers] = useState<Barber[]>([]);
   const [staff, setStaff] = useState<OwnerStaffMember[]>([]);
+  const [staffServices, setStaffServices] = useState<StaffService[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [liveQueue, setLiveQueue] = useState<QueueEntryWithDetails[]>([]);
   const [allQueueEntries, setAllQueueEntries] = useState<QueueEntryWithDetails[]>([]);
 
@@ -115,6 +127,8 @@ export function useOwnerWebDashboard() {
       setServices(bundle.services);
       setBarbers(bundle.barbers);
       setStaff(bundle.staff);
+      setStaffServices(bundle.staffServices);
+      setAppointments(bundle.appointments);
       setLiveQueue(bundle.liveQueue);
       setAllQueueEntries(bundle.allQueueEntries);
     } catch (err) {
@@ -145,13 +159,35 @@ export function useOwnerWebDashboard() {
   );
 
   const handleAddWalkin = useCallback(
-    async (submission: { guestName: string; serviceId: string; customerId?: string | null }) => {
+    async (submission: {
+      guestName: string;
+      serviceId: string;
+      serviceIds?: string[];
+      customerId?: string | null;
+    }) => {
       if (!activeShop) throw new Error('No active shop selected.');
       await addOwnerWebWalkin(activeShop.id, submission);
       showToast(`Added ${submission.guestName} to the live queue.`);
       loadShopDetails();
     },
     [activeShop, loadShopDetails, showToast]
+  );
+
+  const handleUpdateAppointmentStatus = useCallback(
+    async (
+      appointmentId: string,
+      nextStatus: 'confirmed' | 'checked_in' | 'in_service' | 'completed' | 'cancelled'
+    ) => {
+      try {
+        await updateWebAppointmentStatus(appointmentId, nextStatus);
+        showToast(`Appointment updated to ${nextStatus.replace('_', ' ')}.`);
+        loadShopDetails();
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Error updating appointment';
+        showToast(msg, 'error');
+      }
+    },
+    [loadShopDetails, showToast]
   );
 
   const handleConfirmDeleteService = useCallback(async () => {
@@ -180,6 +216,12 @@ export function useOwnerWebDashboard() {
       emergencyClosed?: boolean;
       offerLabel?: string | null;
       weeklyHolidays?: number[];
+      salonType?: SalonType | null;
+      supportsLiveQueue?: boolean;
+      supportsAppointments?: boolean;
+      supportsWalkins?: boolean;
+      privateRoomAvailable?: boolean;
+      facilities?: Record<string, boolean>;
     }) => {
       if (!sessionUser || !activeShop) {
         throw new Error('No active shop selected.');
@@ -199,8 +241,26 @@ export function useOwnerWebDashboard() {
         offerLabel: values.offerLabel,
         weeklyHolidays: values.weeklyHolidays
       });
-      setShops(prev => prev.map(s => (s.id === updated.id ? updated : s)));
-      showToast('Shop settings & hours updated.');
+      const res = await saveOwnerWebSalonProfileAndFacilities(activeShop.id, {
+        salon_type: values.salonType,
+        supports_live_queue: values.supportsLiveQueue,
+        supports_appointments: values.supportsAppointments,
+        supports_walkins: values.supportsWalkins,
+        private_room_available: values.privateRoomAvailable,
+        facilities: values.facilities
+      });
+      const merged = {
+        ...updated,
+        salon_type: (res.salon_type as SalonType | null | undefined) ?? updated.salon_type,
+        pending_salon_type: (res.pending_salon_type as SalonType | null | undefined) ?? null,
+        salon_type_confirmed: Boolean(res.salon_type || updated.salon_type_confirmed),
+        supports_live_queue: values.supportsLiveQueue ?? updated.supports_live_queue,
+        supports_appointments: values.supportsAppointments ?? updated.supports_appointments,
+        supports_walkins: values.supportsWalkins ?? updated.supports_walkins,
+        private_room_available: values.privateRoomAvailable ?? updated.private_room_available
+      };
+      setShops(prev => prev.map(s => (s.id === merged.id ? merged : s)));
+      showToast('Salon settings, classification & facilities updated.');
     },
     [activeShop, sessionUser, showToast]
   );
@@ -258,7 +318,10 @@ export function useOwnerWebDashboard() {
     services,
     barbers,
     staff,
+    staffServices,
+    appointments,
     liveQueue,
+    allQueueEntries,
     filteredLiveQueue,
     isQueuePaused,
     setIsQueuePaused,
@@ -283,6 +346,7 @@ export function useOwnerWebDashboard() {
     loadOwnerShops,
     loadShopDetails,
     handleUpdateQueueStatus,
+    handleUpdateAppointmentStatus,
     handleAddWalkin,
     handleConfirmDeleteService,
     handleUpdateShopDetails,

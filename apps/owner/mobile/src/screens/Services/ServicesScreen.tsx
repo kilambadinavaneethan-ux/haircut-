@@ -101,6 +101,22 @@ export function ServicesScreen({
                       {service.name}
                     </AppText>
                     <StatusPill
+                      label={
+                        service.service_audience === 'men'
+                          ? 'Men'
+                          : service.service_audience === 'women'
+                            ? 'Women'
+                            : 'Common'
+                      }
+                      tone={
+                        service.service_audience === 'men'
+                          ? 'info'
+                          : service.service_audience === 'women'
+                            ? 'accent'
+                            : 'neutral'
+                      }
+                    />
+                    <StatusPill
                       label={service.is_active ? 'Active' : 'Inactive'}
                       tone={service.is_active ? 'success' : 'neutral'}
                     />
@@ -108,6 +124,7 @@ export function ServicesScreen({
 
                   <AppText variant="caption" color="muted">
                     {service.avg_minutes} mins estimated
+                    {service.supports_live_queue === false ? ' · Appointment only' : ''}
                   </AppText>
                 </View>
 

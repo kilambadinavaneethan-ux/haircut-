@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Profile, Shop } from '@quickcut/shared';
+import { getSalonTypeBadge, type Profile, type Shop } from '@quickcut/shared';
 
 interface ShopTableRowProps {
   shop: Shop;
@@ -7,6 +7,7 @@ interface ShopTableRowProps {
   isExpanded: boolean;
   onToggleExpand: () => void;
   onSelectAction: (nextStatus: Shop['status']) => void;
+  onApproveSalonType?: (approved: boolean) => void;
 }
 
 export function ShopTableRow({
@@ -14,7 +15,8 @@ export function ShopTableRow({
   owner,
   isExpanded,
   onToggleExpand,
-  onSelectAction
+  onSelectAction,
+  onApproveSalonType
 }: ShopTableRowProps) {
   const isPending = shop.status === 'pending';
   const isApproved = shop.status === 'approved';
@@ -45,9 +47,72 @@ export function ShopTableRow({
               {isExpanded ? '▲' : '▾'}
             </button>
             <div>
-              <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: 14 }}>
-                {shop.name}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: 14 }}>
+                  {shop.name}
+                </span>
+                <span
+                  style={{
+                    fontSize: 10.5,
+                    fontWeight: 700,
+                    padding: '2px 7px',
+                    borderRadius: 999,
+                    background: 'var(--bg-subtle)',
+                    border: '1px solid var(--border-color)',
+                    color: 'var(--text-secondary)'
+                  }}
+                >
+                  {shop.salon_type ? getSalonTypeBadge(shop.salon_type).label : 'Unclassified'}
+                </span>
               </div>
+              {shop.pending_salon_type ? (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    marginTop: 3,
+                    fontSize: 11,
+                    color: 'var(--accent-amber)',
+                    fontWeight: 600
+                  }}
+                >
+                  <span>Pending change → {getSalonTypeBadge(shop.pending_salon_type).label}</span>
+                  {onApproveSalonType ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onApproveSalonType(true)}
+                        style={{
+                          background: 'var(--accent-green)',
+                          color: 'var(--text-inverse)',
+                          padding: '1px 6px',
+                          borderRadius: 4,
+                          fontSize: 10.5,
+                          fontWeight: 700
+                        }}
+                      >
+                        Approve Type
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onApproveSalonType(false)}
+                        style={{
+                          background: 'var(--bg-subtle)',
+                          color: 'var(--text-primary)',
+                          border: '1px solid var(--border-color)',
+                          padding: '1px 6px',
+                          borderRadius: 4,
+                          fontSize: 10.5,
+                          fontWeight: 700
+                        }}
+                      >
+                        Reject
+                      </button>
+                    </>
+                  ) : null}
+                </div>
+              ) : null}
               <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
                 {shop.phone || 'No direct phone'} • Hours: {shop.opening_time.slice(0, 5)} -{' '}
                 {shop.closing_time.slice(0, 5)}

@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { QueueEntryWithDetails, Shop } from '@quickcut/shared';
-import { AppText, Button, Card, StatusPill, useTheme } from '@quickcut/ui';
+import { AppText, Button, Card, SalonTypeBadge, StatusPill, useTheme } from '@quickcut/ui';
 import {
   getFirstName,
   getShopOperationalStatus,
@@ -62,6 +62,7 @@ export function HomeHeroCard({
             {assignedShop.name}
           </AppText>
           <View style={styles.pillWrap}>
+            <SalonTypeBadge salonType={assignedShop.salon_type} compact />
             <StatusPill label={statusLabel} tone={statusTone} />
           </View>
         </View>
@@ -193,6 +194,10 @@ const styles = StyleSheet.create({
     opacity: 0.85
   },
   pillWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
     alignSelf: 'flex-start',
     marginTop: 6
   },

@@ -1,17 +1,25 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { CheckoutError, Service, type ShopOpenEvaluation } from '@quickcut/shared';
+import {
+  CheckoutError,
+  formatCurrencyINR,
+  formatDurationLabel,
+  type MultiServiceBookingSummary,
+  type ShopOpenEvaluation
+} from '@quickcut/shared';
 import { AppText, Button, Card, ErrorBanner, StatusPill } from '@quickcut/ui';
+import type { BookingMode } from '../../hooks/useShopDetail';
 
 interface JoinQueueFooterProps {
   fee: number | null;
   feesEnabled: boolean;
+  bookingMode: BookingMode;
+  selectedSlotIso: string | null;
   openEvaluation: ShopOpenEvaluation;
   hasActiveTicket: boolean;
   activeTicketNumber?: number;
   activeShopName?: string;
-  selectedService?: Service;
-  selectedServiceId: string | null;
+  multiSummary: MultiServiceBookingSummary;
   isJoining: boolean;
   checkoutError: CheckoutError | null;
   notifyRequested: boolean;
@@ -26,12 +34,13 @@ interface JoinQueueFooterProps {
 export function JoinQueueFooter({
   fee,
   feesEnabled,
+  bookingMode,
+  selectedSlotIso,
   openEvaluation,
   hasActiveTicket,
   activeTicketNumber,
   activeShopName,
-  selectedService,
-  selectedServiceId,
+  multiSummary,
   isJoining,
   checkoutError,
   notifyRequested,
@@ -67,7 +76,7 @@ export function JoinQueueFooter({
     );
   };
 
-  if (hasActiveTicket) {
+  if (bookingMode === 'live_queue' && hasActiveTicket) {
     return (
       <View style={styles.footerStack}>
         {renderCheckoutError()}
@@ -76,7 +85,8 @@ export function JoinQueueFooter({
             Ticket #{activeTicketNumber} Active
           </AppText>
           <AppText variant="caption" color="secondary">
-            At {activeShopName || 'another shop'} • Complete or leave it before joining another shop
+            At {activeShopName || 'another salon'} • Complete or leave it before joining another
+            live queue
           </AppText>
           {onNavigateToLiveQueue ? (
             <Button
@@ -92,7 +102,7 @@ export function JoinQueueFooter({
     );
   }
 
-  if (!openEvaluation.isOpen) {
+  if (bookingMode === 'live_queue' && !openEvaluation.isOpen) {
     return (
       <View style={styles.footerStack}>
         {openEvaluation.bannerMessage ? (
@@ -134,50 +144,67 @@ export function JoinQueueFooter({
     );
   }
 
+  const hasSelection = multiSummary.serviceCount > 0;
   const ctaLabel =
     fee == null
       ? 'Loading pricing...'
-      : fee > 0
-        ? 'Pay ₹' + fee / 100 + ' via Razorpay'
-        : 'Join Queue';
+      : bookingMode === 'appointment'
+        ? selectedSlotIso
+          ? fee > 0
+            ? `Book Slot • Pay ₹${fee / 100}`
+            : 'Book Appointment'
+          : 'Select Appointment Slot'
+        : fee > 0
+          ? `Pay ₹${fee / 100} via Razorpay`
+          : 'Join Queue';
+
+  const canSubmit =
+    hasSelection &&
+    fee != null &&
+    !isJoining &&
+    (bookingMode === 'live_queue' || Boolean(selectedSlotIso));
 
   return (
     <View style={styles.footerStack}>
       {renderCheckoutError()}
 
-      {selectedService && fee != null ? (
+      {hasSelection && fee != null ? (
         <Card muted style={styles.breakdownCard}>
           <View style={styles.breakdownRow}>
-            <AppText variant="caption" color="secondary">
-              Service Amount
-            </AppText>
             <AppText variant="caption" weight="700">
-              ₹{selectedService.price}
+              {multiSummary.serviceCount === 1
+                ? '1 Service Selected'
+                : `${multiSummary.serviceCount} Services Selected`}
+            </AppText>
+            <AppText variant="caption" weight="700" color="secondary">
+              {formatCurrencyINR(multiSummary.finalServicePaise)} •{' '}
+              {formatDurationLabel(multiSummary.totalDurationMinutes)}
             </AppText>
           </View>
           <View style={styles.breakdownRow}>
             <AppText variant="caption" color="secondary">
-              {fee > 0 ? 'QuickCut Fee' : 'Convenience Fee'}
+              {fee > 0 ? 'QuickCut Fee (1 per booking)' : 'Convenience Fee'}
             </AppText>
             <AppText variant="caption" weight="700" color={fee === 0 ? 'success' : 'primary'}>
-              {fee > 0 ? `₹${fee / 100}` : 'FREE'}
+              {fee > 0 ? formatCurrencyINR(fee) : 'FREE'}
             </AppText>
           </View>
           <View style={styles.breakdownRow}>
             <AppText variant="caption" weight="700">
-              {fee > 0 ? 'Total' : 'Total Payable at Shop'}
+              {fee > 0 ? 'Customer Total' : 'Total Payable at Salon'}
             </AppText>
             <AppText variant="caption" weight="800" color="accent">
-              ₹{(Math.round(selectedService.price * 100) + fee) / 100}
+              {formatCurrencyINR(multiSummary.customerTotalPaise)}
             </AppText>
           </View>
           {!feesEnabled || fee === 0 ? (
             <AppText variant="micro" color="muted">
-              Instant confirmation • Pay service amount directly at shop
+              Instant confirmation • Pay service amount directly at salon
             </AppText>
           ) : (
             <AppText variant="micro" color="muted">
-              Pay ₹{fee / 100} now via Razorpay + ₹{selectedService.price} at the shop
+              Pay {formatCurrencyINR(fee)} now via Razorpay +{' '}
+              {formatCurrencyINR(multiSummary.finalServicePaise)} at salon
             </AppText>
           )}
         </Card>
@@ -187,9 +214,9 @@ export function JoinQueueFooter({
         label={ctaLabel}
         variant="primary"
         size="lg"
-        iconRight={fee != null ? 'arrow-forward' : undefined}
+        iconRight={canSubmit ? 'arrow-forward' : undefined}
         loading={isJoining}
-        disabled={!selectedServiceId || fee == null || isJoining}
+        disabled={!canSubmit}
         fullWidth
         onPress={onJoinQueue}
       />

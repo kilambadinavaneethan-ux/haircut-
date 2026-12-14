@@ -1,10 +1,12 @@
 import {
+  type Appointment,
   Barber,
   Profile,
   QueueEntryWithDetails,
   Service,
   Shop,
   ShopStaff,
+  type StaffService,
   fetchShopQueueEntries,
   getSupabaseClient
 } from '@quickcut/shared';
@@ -26,6 +28,8 @@ export async function fetchOwnerShopScopedData(shopId: string): Promise<{
   completedEntries30d: QueueEntryWithDetails[];
   barbers: Barber[];
   staffList: StaffMemberWithProfile[];
+  staffServices: StaffService[];
+  appointments: Appointment[];
   partialError: string | null;
 }> {
   const supabase = getSupabaseClient();
@@ -39,7 +43,15 @@ export async function fetchOwnerShopScopedData(shopId: string): Promise<{
       })
     );
 
-  const [servicesRes, activeQueueRes, completedQueueRes, barbersRes, staffRes] = await Promise.all([
+  const [
+    servicesRes,
+    activeQueueRes,
+    completedQueueRes,
+    barbersRes,
+    staffRes,
+    staffSvcRes,
+    apptsRes
+  ] = await Promise.all([
     supabase.from('services').select('*').eq('shop_id', shopId).order('name'),
     wrapQueueFetch(
       fetchShopQueueEntries({
@@ -56,7 +68,15 @@ export async function fetchOwnerShopScopedData(shopId: string): Promise<{
       })
     ),
     supabase.from('barbers').select('*').eq('shop_id', shopId).order('name'),
-    supabase.from('shop_staff').select('*, profile:profiles(*)').eq('shop_id', shopId)
+    supabase.from('shop_staff').select('*, profile:profiles(*)').eq('shop_id', shopId),
+    supabase.from('staff_services').select('*').eq('shop_id', shopId).eq('is_active', true),
+    supabase
+      .from('appointments')
+      .select('*')
+      .eq('shop_id', shopId)
+      .in('appointment_status', ['pending_payment', 'confirmed', 'checked_in', 'in_service'])
+      .order('appointment_start', { ascending: true })
+      .limit(40)
   ]);
 
   const firstQueryErr =
@@ -74,6 +94,8 @@ export async function fetchOwnerShopScopedData(shopId: string): Promise<{
     completedEntries30d: completedRows,
     barbers: (barbersRes.data as Barber[]) || [],
     staffList: (staffRes.data as unknown as StaffMemberWithProfile[]) || [],
+    staffServices: (staffSvcRes.data as unknown as StaffService[]) || [],
+    appointments: (apptsRes.data as unknown as Appointment[]) || [],
 
     partialError: firstQueryErr
       ? firstQueryErr.message || 'Some shop data failed to load. Tap Retry to refresh.'

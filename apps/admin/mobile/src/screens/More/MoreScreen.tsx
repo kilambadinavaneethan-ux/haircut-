@@ -49,6 +49,12 @@ export function MoreScreen({
       icon: 'cash-outline'
     },
     {
+      key: 'categories',
+      title: 'Service Categories',
+      subtitle: "Manage Men's, Women's & Unisex catalog groups",
+      icon: 'grid-outline'
+    },
+    {
       key: 'staff',
       title: 'Staff Barbers',
       subtitle: `${barbersCount} barbers & chairs across shops`,

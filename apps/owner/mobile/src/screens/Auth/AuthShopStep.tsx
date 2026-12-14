@@ -1,12 +1,16 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import { type SalonType } from '@quickcut/shared';
 import { AppText, Button, Input } from '@quickcut/ui';
 import { LatLngPoint, LocationPicker } from '../../components/LocationPicker';
+import { SalonTypeSelector } from '../../components/SalonTypeSelector';
 import { ShopHoursPicker } from '../../components/ShopHoursPicker';
 
 interface AuthShopStepProps {
   shopName: string;
   onChangeShopName: (v: string) => void;
+  salonType: SalonType | null;
+  onChangeSalonType: (v: SalonType) => void;
   shopAddress: string;
   onChangeShopAddress: (v: string) => void;
   shopPhone: string;
@@ -25,6 +29,8 @@ interface AuthShopStepProps {
 export function AuthShopStep({
   shopName,
   onChangeShopName,
+  salonType,
+  onChangeSalonType,
   shopAddress,
   onChangeShopAddress,
   shopPhone,
@@ -42,12 +48,14 @@ export function AuthShopStep({
   return (
     <View style={styles.section}>
       <AppText variant="micro" color="accent" weight="800" style={styles.sectionLabel}>
-        2. YOUR BARBERSHOP DETAILS
+        2. YOUR SALON DETAILS
       </AppText>
 
+      <SalonTypeSelector value={salonType} onChange={onChangeSalonType} disabled={loggingIn} />
+
       <Input
-        label="Barbershop Name *"
-        placeholder="e.g. Malhotra Fades & Shaves"
+        label="Salon Name *"
+        placeholder="e.g. Royal Cuts & Beauty Lounge"
         value={shopName}
         onChangeText={onChangeShopName}
         editable={!loggingIn}

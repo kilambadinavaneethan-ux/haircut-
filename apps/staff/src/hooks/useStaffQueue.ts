@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Share } from 'react-native';
 import {
+  type Appointment,
+  type Barber,
   calculateShopCurrentWait,
   formatEstimatedWaitDisplay,
   getQueueEntryCustomerDisplayName,
@@ -11,9 +13,12 @@ import {
 } from '@quickcut/shared';
 import {
   addWalkinCustomer,
+  advanceServiceStage,
   callQueueEntry,
   completeQueueService,
+  fetchShopStylists,
   fetchTodayQueue,
+  fetchTodayShopAppointments,
   recallSkippedEntry,
   skipQueueEntry,
   startQueueService,
@@ -55,6 +60,8 @@ export function useStaffQueue({
   onOpenScannerForEntry
 }: UseStaffQueueOptions) {
   const [queue, setQueue] = useState<QueueEntryWithDetails[]>([]);
+  const [todayAppointments, setTodayAppointments] = useState<Appointment[]>([]);
+  const [shopStylists, setShopStylists] = useState<Barber[]>([]);
   const [loadingQueue, setLoadingQueue] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [queueError, setQueueError] = useState<string | null>(null);
@@ -75,11 +82,17 @@ export function useStaffQueue({
       }
       setQueueError(null);
       try {
-        const data = await fetchTodayQueue(assignedShop.id);
+        const [data, appts, stylists] = await Promise.all([
+          fetchTodayQueue(assignedShop.id),
+          fetchTodayShopAppointments(assignedShop.id),
+          fetchShopStylists(assignedShop.id)
+        ]);
         if (reqSeq !== requestSeqRef.current) return;
         setQueue(prev =>
           prev === data || JSON.stringify(prev) === JSON.stringify(data) ? prev : data
         );
+        setTodayAppointments(appts);
+        setShopStylists(stylists);
       } catch (err) {
         if (reqSeq !== requestSeqRef.current) return;
         const msg = err instanceof Error ? err.message : 'Could not load queue';
@@ -378,14 +391,20 @@ export function useStaffQueue({
   );
 
   const handleAddWalkin = useCallback(
-    async (submission: { guestName: string; serviceId: string; customerId?: string | null }) => {
+    async (submission: {
+      guestName: string;
+      serviceId: string;
+      serviceIds?: string[];
+      customerId?: string | null;
+    }) => {
       if (!assignedShop || !userId) return;
       await addWalkinCustomer(
         userId,
         assignedShop.id,
         submission.guestName,
         submission.serviceId,
-        submission.customerId
+        submission.customerId,
+        submission.serviceIds
       );
       await handleRefresh();
     },
@@ -415,10 +434,32 @@ export function useStaffQueue({
     }
   }, [assignedShop, isQueuePaused, setAssignedShop, setIsQueuePaused, userId]);
 
+  const handleAdvanceStage = useCallback(
+    async (
+      entryServiceId: string,
+      status: 'in_progress' | 'completed',
+      nextStylistId?: string | null
+    ) => {
+      if (!userId) return;
+      try {
+        await advanceServiceStage(userId, entryServiceId, status, nextStylistId);
+        await handleRefresh();
+      } catch (err: unknown) {
+        Alert.alert(
+          'Stage Update Failed',
+          err instanceof Error ? err.message : 'Could not update service stage'
+        );
+      }
+    },
+    [handleRefresh, userId]
+  );
+
   return {
     inChairEntry,
     waitingEntries,
     skippedEntries,
+    todayAppointments,
+    shopStylists,
     estimatedWaitLabel,
     loadingQueue,
     refreshing,
@@ -429,6 +470,7 @@ export function useStaffQueue({
     handleRecallEntry,
     handleStartService,
     handleCompleteService,
+    handleAdvanceStage,
     handleMarkCancelled,
     handleMarkNoShow,
     handleAddWalkin,

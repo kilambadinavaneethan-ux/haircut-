@@ -13,6 +13,7 @@ import { AuthScreen } from '../screens/Auth/AuthScreen';
 import { DashboardScreen } from '../screens/Dashboard/DashboardScreen';
 import { FeesScreen } from '../screens/Fees/FeesScreen';
 import { MoreScreen } from '../screens/More/MoreScreen';
+import { ServiceCategoriesScreen } from '../screens/More/ServiceCategoriesScreen';
 import { ProfileScreen } from '../screens/Profile/ProfileScreen';
 import { ShopsScreen } from '../screens/Shops/ShopsScreen';
 import { StaffScreen } from '../screens/Staff/StaffScreen';
@@ -270,6 +271,13 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       {activeTab === 'more' && moreSubScreen === 'fees' ? (
         <FeesScreen
           shops={data.shops}
+          bottomInset={insets.bottom}
+          onBack={() => setMoreSubScreen('menu')}
+        />
+      ) : null}
+
+      {activeTab === 'more' && moreSubScreen === 'categories' ? (
+        <ServiceCategoriesScreen
           bottomInset={insets.bottom}
           onBack={() => setMoreSubScreen('menu')}
         />

@@ -1,6 +1,7 @@
 import { readWalkinFee } from '../../utils/finance';
 import React, { useEffect, useState } from 'react';
 import {
+  calculateMultiServiceSummary,
   type CustomerLookupMatch,
   PRIVATE_CUSTOMER_LABEL,
   searchShopCustomersByCode,
@@ -17,6 +18,7 @@ interface AddWalkinWebModalProps {
   onAddWalkin: (submission: {
     guestName: string;
     serviceId: string;
+    serviceIds?: string[];
     customerId?: string | null;
   }) => Promise<void>;
 }
@@ -38,7 +40,7 @@ export function AddWalkinWebModal({
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerLookupMatch | null>(null);
 
   const [guestName, setGuestName] = useState('');
-  const [selectedServiceId, setSelectedServiceId] = useState('');
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -50,7 +52,7 @@ export function AddWalkinWebModal({
       setSelectedCustomer(null);
       setGuestName('');
       setErrorMessage(null);
-      setSelectedServiceId(serviceOptions[0]?.id ?? '');
+      setSelectedServiceIds(serviceOptions[0]?.id ? [serviceOptions[0].id] : []);
     }
     // Reset only when modal opens
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -114,9 +116,16 @@ export function AddWalkinWebModal({
     };
   }, [visible, shopId]);
   if (!visible) return null;
-  const price = serviceOptions.find(s => s.id === selectedServiceId)?.price;
-
-  const activeServiceId = selectedServiceId || serviceOptions[0]?.id || '';
+  const activeServiceIds =
+    selectedServiceIds.length > 0
+      ? selectedServiceIds
+      : serviceOptions[0]?.id
+        ? [serviceOptions[0].id]
+        : [];
+  const activeServiceId = activeServiceIds[0] || '';
+  const selectedServiceObjects = serviceOptions.filter(s => activeServiceIds.includes(s.id));
+  const summary = calculateMultiServiceSummary(selectedServiceObjects, fee ?? 0);
+  const price = summary.serviceCount > 0 ? summary.finalServicePaise / 100 : undefined;
 
   const handleSelectCustomer = (match: CustomerLookupMatch) => {
     if (match.has_active_ticket) {
@@ -156,6 +165,7 @@ export function AddWalkinWebModal({
             : selectedCustomer.full_name
           : guestName.trim(),
         serviceId: activeServiceId,
+        serviceIds: activeServiceIds,
         customerId: selectedCustomer?.id ?? null
       });
       onClose();
@@ -461,31 +471,67 @@ export function AddWalkinWebModal({
                 marginBottom: 6
               }}
             >
-              SERVICE
+              SERVICES ({summary.serviceCount} selected · {summary.totalDurationMinutes}m)
             </label>
-            <select
-              value={activeServiceId}
-              onChange={e => setSelectedServiceId(e.target.value)}
-              disabled={serviceOptions.length === 0}
-              style={{ width: '100%' }}
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+                maxHeight: 160,
+                overflowY: 'auto'
+              }}
             >
               {serviceOptions.length === 0 ? (
-                <option value="">No services configured</option>
+                <p style={{ fontSize: 12, color: THEME.colors.textMuted }}>
+                  No services configured
+                </p>
               ) : (
-                serviceOptions.map(svc => (
-                  <option key={svc.id} value={svc.id}>
-                    {svc.name} — ₹{svc.price} ({svc.avg_minutes}m)
-                  </option>
-                ))
+                serviceOptions.map(svc => {
+                  const checked = activeServiceIds.includes(svc.id);
+                  return (
+                    <label
+                      key={svc.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '8px 10px',
+                        borderRadius: THEME.radii.md,
+                        border: `1px solid ${checked ? THEME.colors.brandGold : THEME.colors.border}`,
+                        backgroundColor: checked ? THEME.colors.brandGoldLight : THEME.colors.card,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setSelectedServiceIds(prev => {
+                              if (prev.includes(svc.id)) {
+                                return prev.length > 1 ? prev.filter(id => id !== svc.id) : prev;
+                              }
+                              return [...prev, svc.id];
+                            })
+                          }
+                        />
+                        <strong>{svc.name}</strong>
+                      </span>
+                      <span style={{ fontSize: 12, fontWeight: 700 }}>
+                        ₹{svc.price} ({svc.avg_minutes}m)
+                      </span>
+                    </label>
+                  );
+                })
               )}
-            </select>
-            <p>
+            </div>
+            <p style={{ marginTop: 8, fontSize: 12.5, fontWeight: 700 }}>
               {fee == null || price == null
                 ? 'Checking fee…'
-                : 'Customer fee ₹' +
-                  fee / 100 +
-                  ' · Total at shop ₹' +
-                  (Math.round(price * 100) + fee) / 100}
+                : fee === 0
+                  ? `Services ₹${summary.finalServicePaise / 100} · Fee FREE · Total ₹${summary.customerTotalPaise / 100}`
+                  : `Services ₹${summary.finalServicePaise / 100} · Customer fee ₹${fee / 100} · Total at shop ₹${summary.customerTotalPaise / 100}`}
             </p>
           </div>
 

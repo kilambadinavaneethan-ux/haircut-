@@ -158,6 +158,11 @@ export type UpgradeTables = {
       queue_id: string | null;
       created_at: string;
       expires_at: string;
+      service_ids: string;
+      appointment_id: string | null;
+      preferred_stylist_gender: string | null;
+      customer_notes: string | null;
+      service_snapshots: string;
     };
     Insert: never;
     Update: never;
@@ -245,6 +250,217 @@ export type UpgradeTables = {
       district?: string | null;
       location_updated_at?: string | null;
     };
+    Relationships: [];
+  };
+  service_categories: {
+    Row: {
+      id: string;
+      name: string;
+      name_tamil: string | null;
+      description: string | null;
+      audience: string;
+      icon: string;
+      image_url: string | null;
+      display_order: number;
+      is_active: boolean;
+      created_at: string;
+      updated_at: string;
+    };
+    Insert: never;
+    Update: never;
+    Relationships: [];
+  };
+  staff_services: {
+    Row: {
+      id: string;
+      shop_id: string;
+      barber_id: string;
+      service_id: string;
+      custom_duration_minutes: number | null;
+      is_active: boolean;
+      created_at: string;
+    };
+    Insert: {
+      shop_id: string;
+      barber_id: string;
+      service_id: string;
+      custom_duration_minutes?: number | null;
+      is_active?: boolean;
+    };
+    Update: never;
+    Relationships: [];
+  };
+  staff_schedules: {
+    Row: {
+      id: string;
+      shop_id: string;
+      barber_id: string;
+      day_of_week: number;
+      start_time: string;
+      end_time: string;
+      is_working: boolean;
+      created_at: string;
+    };
+    Insert: {
+      shop_id: string;
+      barber_id: string;
+      day_of_week: number;
+      start_time: string;
+      end_time: string;
+      is_working?: boolean;
+    };
+    Update: never;
+    Relationships: [];
+  };
+  salon_facilities: {
+    Row: {
+      shop_id: string;
+      air_conditioning: boolean;
+      parking: boolean;
+      wifi: boolean;
+      drinking_water: boolean;
+      waiting_area: boolean;
+      private_service_room: boolean;
+      bridal_makeup_room: boolean;
+      hair_wash_station: boolean;
+      female_stylist_available: boolean;
+      male_stylist_available: boolean;
+      childrens_services: boolean;
+      wheelchair_accessible: boolean;
+      upi_payment: boolean;
+      cash_payment: boolean;
+      appointment_booking: boolean;
+      walkin_service: boolean;
+      updated_at: string;
+    };
+    Insert: never;
+    Update: never;
+    Relationships: [];
+  };
+  salon_resources: {
+    Row: {
+      id: string;
+      shop_id: string;
+      name: string;
+      resource_type: string;
+      quantity: number;
+      is_active: boolean;
+      created_at: string;
+    };
+    Insert: never;
+    Update: never;
+    Relationships: [];
+  };
+  appointments: {
+    Row: {
+      id: string;
+      customer_id: string | null;
+      shop_id: string;
+      queue_id: string | null;
+      selected_stylist_id: string | null;
+      preferred_stylist_gender: string | null;
+      appointment_date: string;
+      appointment_start: string;
+      appointment_end: string;
+      total_duration_minutes: number;
+      total_service_amount_paise: number;
+      convenience_fee_paise: number;
+      appointment_status: string;
+      payment_status: string;
+      qr_code_token: string;
+      customer_notes: string | null;
+      created_at: string;
+      updated_at: string;
+    };
+    Insert: never;
+    Update: never;
+    Relationships: [];
+  };
+  appointment_services: {
+    Row: {
+      id: string;
+      appointment_id: string;
+      shop_id: string;
+      service_id: string | null;
+      service_name_snapshot: string;
+      service_audience_snapshot: string;
+      price_snapshot_paise: number;
+      duration_snapshot_minutes: number;
+      assigned_stylist_id: string | null;
+      sequence_number: number;
+      service_status: string;
+      created_at: string;
+    };
+    Insert: never;
+    Update: never;
+    Relationships: [];
+  };
+  appointment_reservations: {
+    Row: {
+      id: string;
+      customer_id: string;
+      shop_id: string;
+      stylist_id: string | null;
+      slot_start: string;
+      slot_end: string;
+      payment_order_id: string | null;
+      status: string;
+      expires_at: string;
+      created_at: string;
+    };
+    Insert: never;
+    Update: never;
+    Relationships: [];
+  };
+  queue_entry_services: {
+    Row: {
+      id: string;
+      queue_entry_id: string;
+      shop_id: string;
+      service_id: string | null;
+      service_name_snapshot: string;
+      service_audience_snapshot: string;
+      price_snapshot_paise: number;
+      duration_snapshot_minutes: number;
+      assigned_stylist_id: string | null;
+      sequence_number: number;
+      service_status: string;
+      started_at: string | null;
+      completed_at: string | null;
+      created_at: string;
+    };
+    Insert: never;
+    Update: never;
+    Relationships: [];
+  };
+  customer_salon_preferences: {
+    Row: { customer_id: string; preferred_salon_type: string; updated_at: string };
+    Insert: { customer_id?: string; preferred_salon_type: string };
+    Update: { preferred_salon_type?: string; updated_at?: string };
+    Relationships: [];
+  };
+  stylist_reviews: {
+    Row: {
+      id: string;
+      queue_id: string | null;
+      appointment_id: string | null;
+      shop_id: string;
+      barber_id: string;
+      customer_id: string;
+      rating: number;
+      comment: string | null;
+      created_at: string;
+    };
+    Insert: {
+      queue_id?: string | null;
+      appointment_id?: string | null;
+      shop_id: string;
+      barber_id: string;
+      customer_id?: string;
+      rating: number;
+      comment?: string | null;
+    };
+    Update: never;
     Relationships: [];
   };
 };

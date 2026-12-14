@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import type { Profile, Shop } from '@quickcut/shared';
-import { updateWebShopStatus } from '../../services/adminWebShopService';
+import {
+  filterAdminShopsByTypeAndStatus,
+  type Profile,
+  type SalonType,
+  type Shop
+} from '@quickcut/shared';
+import { approveWebSalonTypeChange, updateWebShopStatus } from '../../services/adminWebShopService';
 import { AdminWebShopsMap } from './AdminWebShopsMap';
 import { ShopActionModal } from './ShopActionModal';
 import { ShopTableRow } from './ShopTableRow';
@@ -15,6 +20,7 @@ interface ShopManagementProps {
 export function ShopManagement({ adminId, shops, profiles, onShopUpdated }: ShopManagementProps) {
   const [viewMode, setViewMode] = useState<'map' | 'table'>('map');
   const [filter, setFilter] = useState<'all' | 'pending' | 'approved' | 'suspended'>('all');
+  const [salonTypeFilter, setSalonTypeFilter] = useState<'all' | SalonType | 'unclassified'>('all');
   const [districtFilter, setDistrictFilter] = useState<string>('all');
   const [cityFilter, setCityFilter] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -45,8 +51,9 @@ export function ShopManagement({ adminId, shops, profiles, onShopUpdated }: Shop
   ).sort();
   const cities = Array.from(new Set(shops.map(s => (s.city || '').trim()).filter(Boolean))).sort();
 
-  const filteredShops = shops.filter(s => {
-    const matchesFilter = filter === 'all' || s.status === filter;
+  const statusAndTypeFiltered = filterAdminShopsByTypeAndStatus(shops, salonTypeFilter, filter);
+
+  const filteredShops = statusAndTypeFiltered.filter(s => {
     const matchesDistrict =
       districtFilter === 'all' || (s.district || '').trim() === districtFilter;
     const matchesCity = cityFilter === 'all' || (s.city || '').trim() === cityFilter;
@@ -62,8 +69,27 @@ export function ShopManagement({ adminId, shops, profiles, onShopUpdated }: Shop
       ownerName.toLowerCase().includes(query) ||
       (s.phone && s.phone.toLowerCase().includes(query));
 
-    return matchesFilter && matchesDistrict && matchesCity && matchesSearch;
+    return matchesDistrict && matchesCity && matchesSearch;
   });
+
+  const handleSalonTypeDecision = async (shop: Shop, approved: boolean) => {
+    setFeedbackMessage(null);
+    try {
+      const updated = await approveWebSalonTypeChange({
+        adminId,
+        shop,
+        approved
+      });
+      onShopUpdated(updated);
+      setFeedbackMessage({
+        type: 'success',
+        text: `Salon type change ${approved ? 'approved' : 'rejected'} for "${shop.name}".`
+      });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Database error occurred';
+      setFeedbackMessage({ type: 'error', text: `Failed to update salon type: ${msg}` });
+    }
+  };
 
   useEffect(() => {
     if (filteredShops.length === 0) {
@@ -178,6 +204,18 @@ export function ShopManagement({ adminId, shops, profiles, onShopUpdated }: Shop
                 {c}
               </option>
             ))}
+          </select>
+
+          <select
+            aria-label="Filter by salon type"
+            value={salonTypeFilter}
+            onChange={e => setSalonTypeFilter(e.target.value as 'all' | SalonType | 'unclassified')}
+          >
+            <option value="all">All Salon Types</option>
+            <option value="men">Men&apos;s Salons</option>
+            <option value="women">Women&apos;s Salons</option>
+            <option value="unisex">Unisex Salons</option>
+            <option value="unclassified">Unclassified</option>
           </select>
 
           <div
@@ -303,6 +341,7 @@ export function ShopManagement({ adminId, shops, profiles, onShopUpdated }: Shop
                       isExpanded={!!expandedShopIds[shop.id]}
                       onToggleExpand={() => toggleExpand(shop.id)}
                       onSelectAction={nextStatus => setActionTarget({ shop, nextStatus })}
+                      onApproveSalonType={approved => void handleSalonTypeDecision(shop, approved)}
                     />
                   ))
                 )}

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Shop, parseAndFormatShopTime } from '@quickcut/shared';
+import { parseAndFormatShopTime, type SalonType, Shop } from '@quickcut/shared';
 import { THEME } from '../../theme';
 import { submitNewShop } from '../../services/ownerWebShopService';
 import { SubmitShopStepForm } from './SubmitShopStepForm';
@@ -25,6 +25,7 @@ export function SubmitShopModal({
   onShopSubmitted
 }: SubmitShopModalProps) {
   const [name, setName] = useState('');
+  const [salonType, setSalonType] = useState<SalonType | null>(null);
   const [address, setAddress] = useState('');
   const [phone, setPhone] = useState('+91 ');
   const [openingTime, setOpeningTime] = useState('09:00:00');
@@ -40,6 +41,7 @@ export function SubmitShopModal({
   useEffect(() => {
     if (visible) {
       setName('');
+      setSalonType(null);
       setAddress('');
       setPhone('+91 ');
       setOpeningTime('09:00:00');
@@ -63,8 +65,13 @@ export function SubmitShopModal({
     const cleanName = name.trim();
     const cleanAddress = address.trim();
 
+    if (!salonType) {
+      setErrorMsg("Please select your salon type (Men's Salon, Women's Salon, or Unisex Salon).");
+      return;
+    }
+
     if (!cleanName || !cleanAddress) {
-      setErrorMsg('Barbershop name and physical address are required.');
+      setErrorMsg('Salon name and physical address are required.');
       return;
     }
 
@@ -85,6 +92,7 @@ export function SubmitShopModal({
       const shop = await submitNewShop({
         ownerId,
         name: cleanName,
+        salonType,
         address: cleanAddress,
         phone: phone.trim() || null,
         openingTime: formattedOpen,
@@ -255,6 +263,8 @@ export function SubmitShopModal({
             activeStep={activeStep}
             name={name}
             onChangeName={setName}
+            salonType={salonType}
+            onChangeSalonType={setSalonType}
             phone={phone}
             onChangePhone={setPhone}
             address={address}

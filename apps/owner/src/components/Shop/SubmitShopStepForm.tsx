@@ -1,5 +1,10 @@
 import React, { useState } from 'react';
-import { formatShopTime12h, getWebBrowserCoordinates } from '@quickcut/shared';
+import {
+  formatShopTime12h,
+  getWebBrowserCoordinates,
+  SALON_TYPE_BADGES,
+  type SalonType
+} from '@quickcut/shared';
 import { THEME } from '../../theme';
 import { IconMapPin, IconPhone, IconStore } from '../../components/Icons';
 import { CLOSING_TIME_PRESETS, OPENING_TIME_PRESETS, ShopTimePicker } from './ShopTimePicker';
@@ -8,6 +13,8 @@ interface SubmitShopStepFormProps {
   activeStep: 1 | 2 | 3;
   name: string;
   onChangeName: (value: string) => void;
+  salonType: SalonType | null;
+  onChangeSalonType: (value: SalonType) => void;
   phone: string;
   onChangePhone: (value: string) => void;
   address: string;
@@ -26,6 +33,8 @@ export function SubmitShopStepForm({
   activeStep,
   name,
   onChangeName,
+  salonType,
+  onChangeSalonType,
   phone,
   onChangePhone,
   address,
@@ -76,10 +85,52 @@ export function SubmitShopStepForm({
               fontSize: 12,
               fontWeight: 600,
               color: THEME.colors.textPrimary,
+              marginBottom: 8
+            }}
+          >
+            Select Your Salon Type *
+          </label>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+            {(['men', 'women', 'unisex'] as const).map(type => {
+              const meta = SALON_TYPE_BADGES[type];
+              const isSelected = salonType === type;
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => onChangeSalonType(type)}
+                  style={{
+                    textAlign: 'left',
+                    padding: '12px',
+                    borderRadius: THEME.radii.md,
+                    border: `${isSelected ? 2 : 1}px solid ${isSelected ? meta.color : THEME.colors.border}`,
+                    backgroundColor: isSelected ? meta.bgColor : THEME.colors.bg,
+                    cursor: 'pointer'
+                  }}
+                >
+                  <div style={{ fontSize: 13, fontWeight: 700, color: THEME.colors.textPrimary }}>
+                    {meta.label}
+                  </div>
+                  <div style={{ fontSize: 11, color: THEME.colors.textSecondary, marginTop: 4 }}>
+                    {meta.description}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div>
+          <label
+            style={{
+              display: 'block',
+              fontSize: 12,
+              fontWeight: 600,
+              color: THEME.colors.textPrimary,
               marginBottom: 6
             }}
           >
-            Barbershop Name *
+            Salon Name *
           </label>
           <div style={{ position: 'relative' }}>
             <span

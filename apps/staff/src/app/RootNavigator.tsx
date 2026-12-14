@@ -128,6 +128,8 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           inChairEntry={station.inChairEntry}
           waitingEntries={station.waitingEntries}
           skippedEntries={station.skippedEntries}
+          todayAppointments={station.todayAppointments}
+          shopStylists={station.shopStylists}
           estimatedWaitLabel={station.estimatedWaitLabel}
           servedTodayCount={station.servedTodayCount}
           isQueuePaused={station.isQueuePaused}
@@ -147,6 +149,9 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onRecallCustomer={entry => void station.handleRecallEntry(entry)}
           onStartService={station.handleStartService}
           onCompleteService={station.handleCompleteService}
+          onAdvanceStage={(entryServiceId, status, nextStylistId) =>
+            void station.handleAdvanceStage(entryServiceId, status, nextStylistId)
+          }
           onMarkCancelled={station.handleMarkCancelled}
           onMarkNoShow={station.handleMarkNoShow}
         />

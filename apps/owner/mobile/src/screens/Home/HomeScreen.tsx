@@ -7,6 +7,7 @@ import {
   Button,
   ErrorBanner,
   LoadingState,
+  SalonTypeBadge,
   Screen,
   SectionCard,
   StatusPill,
@@ -28,6 +29,7 @@ export interface HomeScreenProps {
   onRetry: () => void;
   onRefresh: () => void;
   onToggleQueuePause: () => void;
+  onOpenEditShop?: () => void;
   onOpenAddService: () => void;
   onOpenGiveStaffAccount: () => void;
   onShareReferralCode: () => void;
@@ -45,6 +47,7 @@ export function HomeScreen({
   onRetry,
   onRefresh,
   onToggleQueuePause,
+  onOpenEditShop,
   onOpenAddService,
   onOpenGiveStaffAccount,
   onShareReferralCode
@@ -81,6 +84,33 @@ export function HomeScreen({
           onToggleQueuePause={onToggleQueuePause}
         />
       </View>
+
+      {(!activeShop.salon_type || !activeShop.salon_type_confirmed) && onOpenEditShop ? (
+        <View style={styles.sectionGap}>
+          <SectionCard
+            title="Complete your salon profile"
+            subtitle="Confirm whether this salon serves Men, Women, or Unisex clients so customers can discover you."
+          >
+            <Button
+              label="Select Salon Type & Facilities"
+              variant="accent"
+              icon="sparkles-outline"
+              onPress={onOpenEditShop}
+              fullWidth
+            />
+          </SectionCard>
+        </View>
+      ) : (
+        <View style={styles.badgeStrip}>
+          <SalonTypeBadge salonType={activeShop.salon_type} />
+          {activeShop.pending_salon_type ? (
+            <StatusPill
+              label={`Type change to ${activeShop.pending_salon_type} pending approval`}
+              tone="warning"
+            />
+          ) : null}
+        </View>
+      )}
 
       {loadingData && !refreshing ? (
         <View style={styles.sectionGap}>
@@ -155,5 +185,12 @@ const styles = StyleSheet.create({
   },
   quickStack: {
     gap: 8
+  },
+  badgeStrip: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12
   }
 });

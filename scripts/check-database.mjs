@@ -54,7 +54,18 @@ const names = [
   'staff_breaks',
   'device_push_tokens',
   'notification_logs',
-  'customer_location_preferences'
+  'customer_location_preferences',
+  'service_categories',
+  'staff_services',
+  'staff_schedules',
+  'salon_facilities',
+  'salon_resources',
+  'appointments',
+  'appointment_services',
+  'appointment_reservations',
+  'queue_entry_services',
+  'customer_salon_preferences',
+  'stylist_reviews'
 ];
 const tables = [];
 for (const name of names) {
@@ -89,7 +100,15 @@ for (const name of names) {
               ? '{shop_id:string;user_id:string;staff_name:string;amount_paise:number;pay_month:string;status?:string;notes?:string|null}'
               : name === 'customer_location_preferences'
                 ? '{user_id?:string;location_sharing_enabled:boolean;approximate_latitude?:number|null;approximate_longitude?:number|null;city?:string|null;district?:string|null;location_updated_at?:string|null}'
-                : 'never';
+                : name === 'customer_salon_preferences'
+                  ? '{customer_id?:string;preferred_salon_type:string}'
+                  : name === 'stylist_reviews'
+                    ? '{queue_id?:string|null;appointment_id?:string|null;shop_id:string;barber_id:string;customer_id?:string;rating:number;comment?:string|null}'
+                    : name === 'staff_services'
+                      ? '{shop_id:string;barber_id:string;service_id:string;custom_duration_minutes?:number|null;is_active?:boolean}'
+                      : name === 'staff_schedules'
+                        ? '{shop_id:string;barber_id:string;day_of_week:number;start_time:string;end_time:string;is_working?:boolean}'
+                        : 'never';
   const update =
     name === 'shop_expenses'
       ? '{category?:string;amount_paise?:number;expense_date?:string;description?:string|null;receipt_url?:string|null}'
@@ -99,7 +118,9 @@ for (const name of names) {
           ? '{amount_paise?:number;status?:string;paid_at?:string|null;notes?:string|null}'
           : name === 'customer_location_preferences'
             ? '{location_sharing_enabled?:boolean;approximate_latitude?:number|null;approximate_longitude?:number|null;city?:string|null;district?:string|null;location_updated_at?:string|null}'
-            : 'never';
+            : name === 'customer_salon_preferences'
+              ? '{preferred_salon_type?:string;updated_at?:string}'
+              : 'never';
   tables.push(
     name + ':{Row:{' + fields + '};Insert:' + insert + ';Update:' + update + ';Relationships:[]}'
   );

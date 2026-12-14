@@ -2,6 +2,7 @@ import { ownerRpc } from '../../../src/utils/finance';
 import {
   addShopWalkinCustomer,
   Barber,
+  callSupabaseRpc,
   createIsolatedAuthClient,
   createStaffJoinCode,
   getSupabaseClient,
@@ -65,11 +66,17 @@ export async function cancelOwnerTicket(entryId: string): Promise<void> {
 
 export async function addOwnerWalkinCustomer(
   shopId: string,
-  submission: { guestName: string; serviceId: string; customerId?: string | null }
+  submission: {
+    guestName: string;
+    serviceId: string;
+    serviceIds?: string[];
+    customerId?: string | null;
+  }
 ): Promise<void> {
   await addShopWalkinCustomer({
     shopId,
     serviceId: submission.serviceId,
+    serviceIds: submission.serviceIds,
     guestName: submission.guestName,
     customerId: submission.customerId || null
   });
@@ -191,7 +198,15 @@ export async function releaseStaffFromShop(params: {
 export async function saveShopService(
   shopId: string,
   editingServiceId: string | null,
-  values: { name: string; price: number; avg_minutes: number }
+  values: {
+    name: string;
+    price: number;
+    avg_minutes: number;
+    service_audience?: 'men' | 'women' | 'all';
+    supports_live_queue?: boolean;
+    supports_appointments?: boolean;
+    required_resource?: string | null;
+  }
 ): Promise<Service> {
   const supabase = getSupabaseClient();
   const servicesTable = supabase.from('services') as unknown as TableClient<Service>;
@@ -201,7 +216,17 @@ export async function saveShopService(
       .update({
         name: values.name,
         price: values.price,
-        avg_minutes: values.avg_minutes
+        avg_minutes: values.avg_minutes,
+        ...(values.service_audience ? { service_audience: values.service_audience } : {}),
+        ...(values.supports_live_queue !== undefined
+          ? { supports_live_queue: values.supports_live_queue }
+          : {}),
+        ...(values.supports_appointments !== undefined
+          ? { supports_appointments: values.supports_appointments }
+          : {}),
+        ...(values.required_resource !== undefined
+          ? { required_resource: values.required_resource }
+          : {})
       })
       .eq('id', editingServiceId)
       .eq('shop_id', shopId)
@@ -220,6 +245,10 @@ export async function saveShopService(
       name: values.name,
       price: values.price,
       avg_minutes: values.avg_minutes,
+      service_audience: values.service_audience ?? 'all',
+      supports_live_queue: values.supports_live_queue ?? true,
+      supports_appointments: values.supports_appointments ?? true,
+      required_resource: values.required_resource ?? null,
       is_active: true
     })
     .select()
@@ -281,4 +310,61 @@ export function generateOwnerJoinCode(params: {
 
 export function revokeOwnerJoinCode(codeId: string) {
   return revokeStaffJoinCode(codeId);
+}
+
+export async function updateOwnerAppointmentStatus(
+  appointmentId: string,
+  nextStatus: 'confirmed' | 'checked_in' | 'in_service' | 'completed' | 'cancelled' | 'no_show',
+  barberId?: string | null
+): Promise<void> {
+  const { error } = await callSupabaseRpc('owner_update_appointment_status', {
+    p_appointment_id: appointmentId,
+    p_next_status: nextStatus,
+    p_barber_id: barberId ?? null
+  });
+  if (error) {
+    const msg =
+      typeof error === 'object' && error && 'message' in error
+        ? String((error as { message?: string }).message)
+        : 'Could not update appointment.';
+    throw new Error(msg);
+  }
+}
+
+export async function saveOwnerBarberSkillsAndProfile(
+  shopId: string,
+  barberId: string,
+  payload: {
+    gender: 'male' | 'female' | 'non_binary' | 'prefer_not_to_say' | null;
+    specialization: string | null;
+    serviceIds: string[];
+  }
+): Promise<void> {
+  const { error: profErr } = await callSupabaseRpc('owner_update_barber_profile', {
+    p_shop_id: shopId,
+    p_barber_id: barberId,
+    p_gender: payload.gender,
+    p_specialization: payload.specialization,
+    p_years_experience: null
+  });
+  if (profErr) {
+    const msg =
+      typeof profErr === 'object' && profErr && 'message' in profErr
+        ? String((profErr as { message?: string }).message)
+        : 'Could not update stylist profile.';
+    throw new Error(msg);
+  }
+
+  const { error: skillErr } = await callSupabaseRpc('owner_assign_staff_services', {
+    p_shop_id: shopId,
+    p_barber_id: barberId,
+    p_service_ids: payload.serviceIds
+  });
+  if (skillErr) {
+    const msg =
+      typeof skillErr === 'object' && skillErr && 'message' in skillErr
+        ? String((skillErr as { message?: string }).message)
+        : 'Could not assign stylist services.';
+    throw new Error(msg);
+  }
 }

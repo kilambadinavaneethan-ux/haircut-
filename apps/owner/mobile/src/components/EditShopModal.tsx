@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
-import { Shop } from '@quickcut/shared';
+import { SALON_FACILITY_DEFS, type SalonType, Shop } from '@quickcut/shared';
 import { AppText, Button, Chip, ErrorBanner, Input, ModalSheet } from '@quickcut/ui';
+import { fetchOwnerShopFacilities } from '../services/ownerShopService';
 import { validateAndFormatTimeHHMMSS } from '../utils/stats';
+import { SalonTypeSelector } from './SalonTypeSelector';
 import { ShopHoursPicker } from './ShopHoursPicker';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
@@ -23,6 +25,12 @@ export interface EditShopModalProps {
     emergency_closed?: boolean;
     offer_label?: string | null;
     weekly_holidays?: number[];
+    salon_type?: SalonType | null;
+    supports_live_queue?: boolean;
+    supports_appointments?: boolean;
+    supports_walkins?: boolean;
+    private_room_available?: boolean;
+    facilities?: Record<string, boolean>;
   }) => Promise<{ ok: boolean; error?: string }>;
 }
 
@@ -38,6 +46,12 @@ export function EditShopModal({ visible, shop, onClose, onSave }: EditShopModalP
   const [weeklyHolidays, setWeeklyHolidays] = useState<number[]>([]);
   const [openingTime, setOpeningTime] = useState('09:00:00');
   const [closingTime, setClosingTime] = useState('21:00:00');
+  const [salonType, setSalonType] = useState<SalonType | null>(null);
+  const [supportsLiveQueue, setSupportsLiveQueue] = useState(true);
+  const [supportsAppointments, setSupportsAppointments] = useState(true);
+  const [supportsWalkins, setSupportsWalkins] = useState(true);
+  const [privateRoomAvailable, setPrivateRoomAvailable] = useState(false);
+  const [facilities, setFacilities] = useState<Record<string, boolean>>({});
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -54,8 +68,23 @@ export function EditShopModal({ visible, shop, onClose, onSave }: EditShopModalP
       setWeeklyHolidays(shop.weekly_holidays || []);
       setOpeningTime(shop.opening_time || '09:00:00');
       setClosingTime(shop.closing_time || '21:00:00');
+      setSalonType((shop.salon_type as SalonType | null | undefined) ?? null);
+      setSupportsLiveQueue(shop.supports_live_queue ?? true);
+      setSupportsAppointments(shop.supports_appointments ?? true);
+      setSupportsWalkins(shop.supports_walkins ?? true);
+      setPrivateRoomAvailable(Boolean(shop.private_room_available));
+      setFacilities({});
       setErrorMsg(null);
       setSaving(false);
+
+      void fetchOwnerShopFacilities(shop.id).then(loaded => {
+        if (!loaded) return;
+        const map: Record<string, boolean> = {};
+        for (const def of SALON_FACILITY_DEFS) {
+          map[def.key] = Boolean(loaded[def.key]);
+        }
+        setFacilities(map);
+      });
     }
   }, [shop, visible]);
 
@@ -100,7 +129,13 @@ export function EditShopModal({ visible, shop, onClose, onSave }: EditShopModalP
       queue_capacity: parsedCap,
       emergency_closed: emergencyClosed,
       offer_label: offerLabel.trim() || null,
-      weekly_holidays: weeklyHolidays
+      weekly_holidays: weeklyHolidays,
+      salon_type: salonType,
+      supports_live_queue: supportsLiveQueue,
+      supports_appointments: supportsAppointments,
+      supports_walkins: supportsWalkins,
+      private_room_available: privateRoomAvailable,
+      facilities
     });
     setSaving(false);
 
@@ -144,6 +179,72 @@ export function EditShopModal({ visible, shop, onClose, onSave }: EditShopModalP
           editable={!saving}
           leftIcon="storefront-outline"
         />
+
+        <SalonTypeSelector
+          value={salonType}
+          onChange={setSalonType}
+          disabled={saving}
+          title={
+            shop?.salon_type_confirmed
+              ? 'Salon Type (changes to an active salon require admin approval)'
+              : 'Select Your Salon Type *'
+          }
+        />
+
+        <View style={styles.switchRow}>
+          <AppText variant="body" weight="600" style={styles.flexOne}>
+            Accept Live Queue Bookings
+          </AppText>
+          <Switch
+            value={supportsLiveQueue}
+            onValueChange={setSupportsLiveQueue}
+            disabled={saving}
+          />
+        </View>
+
+        <View style={styles.switchRow}>
+          <AppText variant="body" weight="600" style={styles.flexOne}>
+            Accept Advance Appointments
+          </AppText>
+          <Switch
+            value={supportsAppointments}
+            onValueChange={setSupportsAppointments}
+            disabled={saving}
+          />
+        </View>
+
+        <View style={styles.switchRow}>
+          <AppText variant="body" weight="600" style={styles.flexOne}>
+            Private / Bridal Room Available
+          </AppText>
+          <Switch
+            value={privateRoomAvailable}
+            onValueChange={setPrivateRoomAvailable}
+            disabled={saving}
+          />
+        </View>
+
+        <View style={styles.weekdaySection}>
+          <AppText variant="caption" weight="700" color="secondary">
+            Salon Facilities (shown to customers)
+          </AppText>
+          <View style={styles.weekdayWrap}>
+            {SALON_FACILITY_DEFS.map(def => (
+              <Chip
+                key={def.key}
+                label={def.label}
+                selected={Boolean(facilities[def.key])}
+                disabled={saving}
+                onPress={() =>
+                  setFacilities(prev => ({
+                    ...prev,
+                    [def.key]: !prev[def.key]
+                  }))
+                }
+              />
+            ))}
+          </View>
+        </View>
 
         <Input
           label="Address *"

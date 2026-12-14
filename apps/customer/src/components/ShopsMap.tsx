@@ -21,7 +21,10 @@ import {
   buildFreeMapCommandScript,
   buildFreeMapHtml,
   type FreeMapDiscoveryState,
-  type FreeMapRegion
+  type FreeMapPinIcon,
+  type FreeMapRegion,
+  type FreeMapShopPin,
+  SALON_TYPE_COLORS
 } from '@quickcut/shared';
 import { AppText, Card, EmptyState, UI_FLOATING_TAB_BAR_HEIGHT, useTheme } from '@quickcut/ui';
 import {
@@ -111,15 +114,41 @@ export function ShopsMap({
   const bottomBarOffset = Math.max(bottomInset, 10) + UI_FLOATING_TAB_BAR_HEIGHT + 12;
   const mapBottomPadding = mappableShops.length > 0 ? bottomBarOffset + 205 : bottomBarOffset + 20;
 
+  function resolveShopPinVisual(
+    shop: ShopWithQueueInfo,
+    open: boolean
+  ): {
+    icon: FreeMapPinIcon;
+    color: string;
+  } {
+    if (!open) {
+      return { icon: 'clock', color: SALON_TYPE_COLORS.closed };
+    }
+    if (shop.salon_type === 'men') {
+      return { icon: 'scissors', color: SALON_TYPE_COLORS.men };
+    }
+    if (shop.salon_type === 'women') {
+      return { icon: 'sparkles', color: SALON_TYPE_COLORS.women };
+    }
+    return { icon: 'store', color: SALON_TYPE_COLORS.unisex };
+  }
+
   const discoveryState = useMemo<FreeMapDiscoveryState>(
     () => ({
-      shops: mappableShops.map(shop => ({
-        id: shop.id,
-        latitude: shop.latitude,
-        longitude: shop.longitude,
-        isSelected: shop.id === selectedShopId,
-        isDimmed: !isShopOpenNow(shop)
-      })),
+      shops: mappableShops.map((shop): FreeMapShopPin => {
+        const open = isShopOpenNow(shop);
+        const visual = resolveShopPinVisual(shop, open);
+        return {
+          id: shop.id,
+          latitude: shop.latitude,
+          longitude: shop.longitude,
+          isSelected: shop.id === selectedShopId,
+          isDimmed: !open,
+          icon: visual.icon,
+          color: visual.color
+        };
+      }),
+      enableClustering: true,
       userLocation,
       padding: {
         top: topPadding,

@@ -1,4 +1,4 @@
-import { getSupabaseClient, Profile, Service, Shop } from '@quickcut/shared';
+import { getSupabaseClient, Profile, type SalonType, Shop } from '@quickcut/shared';
 
 export interface OwnerUser {
   id: string;
@@ -17,6 +17,7 @@ export interface AuthSignUpPayload {
   fullName: string;
   phone: string;
   shopName: string;
+  salonType: SalonType | null;
   shopAddress: string;
   shopPhone: string;
   openingTime: string;
@@ -137,6 +138,7 @@ export async function signUpOwnerAndShop(
   });
 
   const shopsTable = supabase.from('shops') as unknown as TableClient<Shop>;
+  const nowIso = new Date().toISOString();
   const { data: createdShop, error: shopErr } = await shopsTable
     .insert({
       owner_id: userId,
@@ -148,44 +150,16 @@ export async function signUpOwnerAndShop(
       status: 'pending',
       is_queue_paused: false,
       opening_time: payload.openingTime || '09:00:00',
-      closing_time: payload.closingTime || '21:00:00'
+      closing_time: payload.closingTime || '21:00:00',
+      salon_type: payload.salonType ?? null,
+      salon_type_confirmed: Boolean(payload.salonType),
+      salon_type_updated_at: payload.salonType ? nowIso : null
     })
     .select()
     .single();
 
   if (shopErr) {
     throw new Error(shopErr.message || 'Could not create shop.');
-  }
-
-  if (createdShop?.id) {
-    try {
-      const servicesTable = supabase.from('services') as unknown as TableClient<Service>;
-      await servicesTable.insert([
-        {
-          shop_id: createdShop.id,
-          name: 'Classic Haircut',
-          price: 250,
-          avg_minutes: 25,
-          is_active: true
-        },
-        {
-          shop_id: createdShop.id,
-          name: 'Beard Trim & Shape',
-          price: 150,
-          avg_minutes: 15,
-          is_active: true
-        },
-        {
-          shop_id: createdShop.id,
-          name: 'Hair & Beard Combo',
-          price: 350,
-          avg_minutes: 35,
-          is_active: true
-        }
-      ]);
-    } catch {
-      // Non-critical if starter service seed fails
-    }
   }
 
   const { data: signInRes } = await supabase.auth.signInWithPassword({

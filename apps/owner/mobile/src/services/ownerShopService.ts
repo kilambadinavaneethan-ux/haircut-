@@ -1,4 +1,10 @@
-import { getSupabaseClient, Service, Shop } from '@quickcut/shared';
+import {
+  callSupabaseRpc,
+  getSupabaseClient,
+  type SalonFacilities,
+  type SalonType,
+  Shop
+} from '@quickcut/shared';
 import type { LatLngPoint } from './ownerAuthService';
 
 interface ShopTableClient<TRow> {
@@ -34,6 +40,7 @@ export async function createOwnerShop(
   ownerId: string,
   values: {
     name: string;
+    salon_type?: SalonType | null;
     address: string;
     phone: string | null;
     opening_time?: string;
@@ -44,6 +51,7 @@ export async function createOwnerShop(
 ): Promise<Shop> {
   const supabase = getSupabaseClient();
   const shopsTable = supabase.from('shops') as unknown as ShopTableClient<Shop>;
+  const nowIso = new Date().toISOString();
 
   const { data, error } = await shopsTable
     .insert({
@@ -56,7 +64,10 @@ export async function createOwnerShop(
       status: 'pending',
       is_queue_paused: false,
       opening_time: values.opening_time || '09:00:00',
-      closing_time: values.closing_time || '21:00:00'
+      closing_time: values.closing_time || '21:00:00',
+      salon_type: values.salon_type ?? null,
+      salon_type_confirmed: Boolean(values.salon_type),
+      salon_type_updated_at: values.salon_type ? nowIso : null
     })
     .select()
     .single();
@@ -65,25 +76,52 @@ export async function createOwnerShop(
     throw new Error(error?.message || 'Failed to register shop.');
   }
 
-  const servicesTable = supabase.from('services') as unknown as ShopTableClient<Service>;
-  await servicesTable.insert([
-    {
-      shop_id: data.id,
-      name: 'Classic Haircut',
-      price: 250,
-      avg_minutes: 25,
-      is_active: true
-    },
-    {
-      shop_id: data.id,
-      name: 'Beard Trim & Shape',
-      price: 150,
-      avg_minutes: 15,
-      is_active: true
-    }
-  ]);
-
   return data;
+}
+
+export async function fetchOwnerShopFacilities(shopId: string): Promise<SalonFacilities | null> {
+  try {
+    const { data, error } = await getSupabaseClient()
+      .from('salon_facilities')
+      .select('*')
+      .eq('shop_id', shopId)
+      .maybeSingle();
+    if (error || !data) return null;
+    return data as SalonFacilities;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveOwnerSalonProfileAndFacilities(
+  shopId: string,
+  payload: {
+    salon_type?: SalonType | null;
+    salon_description?: string | null;
+    supports_live_queue?: boolean;
+    supports_appointments?: boolean;
+    supports_walkins?: boolean;
+    private_room_available?: boolean;
+    accepts_cash?: boolean;
+    accepts_upi?: boolean;
+    facilities?: Record<string, boolean>;
+  }
+): Promise<{ salon_type?: string | null; pending_salon_type?: string | null }> {
+  const { data, error } = await callSupabaseRpc<{
+    salon_type?: string | null;
+    pending_salon_type?: string | null;
+  }>('owner_set_salon_profile_and_facilities', {
+    p_shop_id: shopId,
+    p_payload: payload
+  });
+  if (error) {
+    const msg =
+      typeof error === 'object' && error && 'message' in error
+        ? String((error as { message?: string }).message)
+        : 'Could not save salon profile and facilities';
+    throw new Error(msg);
+  }
+  return data ?? {};
 }
 
 export async function toggleOwnerShopQueuePaused(

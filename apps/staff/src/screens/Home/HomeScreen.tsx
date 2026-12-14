@@ -1,9 +1,16 @@
 import React from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { getSupabaseClient, QueueEntryWithDetails, Shop } from '@quickcut/shared';
+import {
+  type Appointment,
+  type Barber,
+  getSupabaseClient,
+  QueueEntryWithDetails,
+  Shop
+} from '@quickcut/shared';
 import {
   AppText,
   Button,
+  Card,
   EmptyState,
   ErrorBanner,
   IconButton,
@@ -24,6 +31,8 @@ export interface HomeScreenProps {
   inChairEntry: QueueEntryWithDetails | null;
   waitingEntries: QueueEntryWithDetails[];
   skippedEntries?: QueueEntryWithDetails[];
+  todayAppointments?: Appointment[];
+  shopStylists?: Barber[];
   estimatedWaitLabel: string;
   servedTodayCount: number;
   isQueuePaused: boolean;
@@ -40,6 +49,11 @@ export interface HomeScreenProps {
   onRecallCustomer?: (entry: QueueEntryWithDetails) => void;
   onStartService: (entry: QueueEntryWithDetails) => void;
   onCompleteService: (entry: QueueEntryWithDetails) => void;
+  onAdvanceStage?: (
+    entryServiceId: string,
+    status: 'in_progress' | 'completed',
+    nextStylistId?: string | null
+  ) => void;
   onMarkCancelled: (entry: QueueEntryWithDetails) => void;
   onMarkNoShow: (entry: QueueEntryWithDetails) => void;
 }
@@ -53,6 +67,8 @@ export function HomeScreen({
   inChairEntry,
   waitingEntries,
   skippedEntries = [],
+  todayAppointments = [],
+  shopStylists = [],
   estimatedWaitLabel,
   servedTodayCount,
   isQueuePaused,
@@ -69,6 +85,7 @@ export function HomeScreen({
   onRecallCustomer,
   onStartService,
   onCompleteService,
+  onAdvanceStage,
   onMarkCancelled,
   onMarkNoShow
 }: HomeScreenProps) {
@@ -195,8 +212,10 @@ export function HomeScreen({
             entry={inChairEntry}
             isNextUp={false}
             isInChair
+            shopStylists={shopStylists}
             onStartService={onStartService}
             onCompleteService={onCompleteService}
+            onAdvanceStage={onAdvanceStage}
             onMarkCancelled={onMarkCancelled}
             onMarkNoShow={onMarkNoShow}
             onOpenQRCheckIn={entry => onOpenQRScanner(entry)}
@@ -241,10 +260,12 @@ export function HomeScreen({
               isNextUp={index === 0}
               isInChair={false}
               queuePosition={index + 1}
+              shopStylists={shopStylists}
               onCallCustomer={onCallCustomer}
               onSkipCustomer={onSkipCustomer}
               onStartService={onStartService}
               onCompleteService={onCompleteService}
+              onAdvanceStage={onAdvanceStage}
               onMarkCancelled={onMarkCancelled}
               onMarkNoShow={onMarkNoShow}
               onOpenQRCheckIn={item => onOpenQRScanner(item)}
@@ -252,6 +273,34 @@ export function HomeScreen({
           ))
         )}
       </View>
+
+      {todayAppointments.length > 0 ? (
+        <View style={styles.sectionGap}>
+          <View style={styles.sectionHeader}>
+            <AppText variant="subheading" weight="800">
+              Upcoming Appointments ({todayAppointments.length})
+            </AppText>
+          </View>
+          {todayAppointments.map(appt => (
+            <Card key={appt.id} style={styles.apptCard}>
+              <View style={styles.sectionHeader}>
+                <AppText variant="body" weight="700">
+                  {new Date(appt.appointment_start).toLocaleTimeString('en-IN', {
+                    hour: '2-digit',
+                    minute: '2-digit'
+                  })}
+                </AppText>
+                <StatusPill label={appt.appointment_status.toUpperCase()} tone="info" />
+              </View>
+              <AppText variant="caption" color="secondary">
+                {appt.total_duration_minutes} mins · ₹
+                {Math.round(appt.total_service_amount_paise / 100)}
+                {appt.customer_notes ? ` · ${appt.customer_notes}` : ''}
+              </AppText>
+            </Card>
+          ))}
+        </View>
+      ) : null}
 
       {skippedEntries.length > 0 ? (
         <View style={styles.sectionGap}>
@@ -306,5 +355,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8
+  },
+  apptCard: {
+    marginBottom: 8,
+    gap: 4
   }
 });

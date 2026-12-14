@@ -83,6 +83,25 @@ export interface Database {
           emergency_closed?: boolean;
           offer_label?: string | null;
           referral_code?: string | null;
+          salon_type?: 'men' | 'women' | 'unisex' | null;
+          pending_salon_type?: 'men' | 'women' | 'unisex' | null;
+          salon_description?: string | null;
+          supports_live_queue?: boolean;
+          supports_appointments?: boolean;
+          supports_walkins?: boolean;
+          number_of_chairs?: number;
+          number_of_stylists?: number;
+          private_room_available?: boolean;
+          accepts_cash?: boolean;
+          accepts_upi?: boolean;
+          salon_type_confirmed?: boolean;
+          salon_type_updated_at?: string | null;
+          advance_booking_days?: number;
+          slot_interval_minutes?: number;
+          min_prep_minutes?: number;
+          cancellation_window_minutes?: number;
+          arrival_grace_minutes?: number;
+          max_daily_appointments?: number | null;
           created_at: string;
           updated_at: string;
         };
@@ -108,6 +127,25 @@ export interface Database {
           emergency_closed?: boolean;
           offer_label?: string | null;
           referral_code?: string | null;
+          salon_type?: 'men' | 'women' | 'unisex' | null;
+          pending_salon_type?: 'men' | 'women' | 'unisex' | null;
+          salon_description?: string | null;
+          supports_live_queue?: boolean;
+          supports_appointments?: boolean;
+          supports_walkins?: boolean;
+          number_of_chairs?: number;
+          number_of_stylists?: number;
+          private_room_available?: boolean;
+          accepts_cash?: boolean;
+          accepts_upi?: boolean;
+          salon_type_confirmed?: boolean;
+          salon_type_updated_at?: string | null;
+          advance_booking_days?: number;
+          slot_interval_minutes?: number;
+          min_prep_minutes?: number;
+          cancellation_window_minutes?: number;
+          arrival_grace_minutes?: number;
+          max_daily_appointments?: number | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -133,6 +171,25 @@ export interface Database {
           emergency_closed?: boolean;
           offer_label?: string | null;
           referral_code?: string | null;
+          salon_type?: 'men' | 'women' | 'unisex' | null;
+          pending_salon_type?: 'men' | 'women' | 'unisex' | null;
+          salon_description?: string | null;
+          supports_live_queue?: boolean;
+          supports_appointments?: boolean;
+          supports_walkins?: boolean;
+          number_of_chairs?: number;
+          number_of_stylists?: number;
+          private_room_available?: boolean;
+          accepts_cash?: boolean;
+          accepts_upi?: boolean;
+          salon_type_confirmed?: boolean;
+          salon_type_updated_at?: string | null;
+          advance_booking_days?: number;
+          slot_interval_minutes?: number;
+          min_prep_minutes?: number;
+          cancellation_window_minutes?: number;
+          arrival_grace_minutes?: number;
+          max_daily_appointments?: number | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -168,6 +225,13 @@ export interface Database {
           name: string;
           is_active: boolean;
           referral_code?: string | null;
+          gender?: 'male' | 'female' | 'non_binary' | 'prefer_not_to_say' | null;
+          specialization?: string | null;
+          years_experience?: number | null;
+          display_name?: string | null;
+          bio?: string | null;
+          shift_start?: string | null;
+          shift_end?: string | null;
           created_at: string;
         };
         Insert: {
@@ -177,6 +241,13 @@ export interface Database {
           name: string;
           is_active?: boolean;
           referral_code?: string | null;
+          gender?: 'male' | 'female' | 'non_binary' | 'prefer_not_to_say' | null;
+          specialization?: string | null;
+          years_experience?: number | null;
+          display_name?: string | null;
+          bio?: string | null;
+          shift_start?: string | null;
+          shift_end?: string | null;
           created_at?: string;
         };
         Update: {
@@ -186,6 +257,13 @@ export interface Database {
           name?: string;
           is_active?: boolean;
           referral_code?: string | null;
+          gender?: 'male' | 'female' | 'non_binary' | 'prefer_not_to_say' | null;
+          specialization?: string | null;
+          years_experience?: number | null;
+          display_name?: string | null;
+          bio?: string | null;
+          shift_start?: string | null;
+          shift_end?: string | null;
           created_at?: string;
         };
       };
@@ -236,6 +314,14 @@ export interface Database {
           discount_paise?: number;
           image_url?: string | null;
           is_package?: boolean;
+          category_id?: string | null;
+          service_audience?: 'men' | 'women' | 'all';
+          service_description?: string | null;
+          supports_live_queue?: boolean;
+          supports_appointments?: boolean;
+          required_resource?: string | null;
+          display_order?: number;
+          package_service_ids?: string[];
           created_at: string;
         };
         Insert: {
@@ -249,6 +335,14 @@ export interface Database {
           discount_paise?: number;
           image_url?: string | null;
           is_package?: boolean;
+          category_id?: string | null;
+          service_audience?: 'men' | 'women' | 'all';
+          service_description?: string | null;
+          supports_live_queue?: boolean;
+          supports_appointments?: boolean;
+          required_resource?: string | null;
+          display_order?: number;
+          package_service_ids?: string[];
           created_at?: string;
         };
         Update: {
@@ -262,6 +356,14 @@ export interface Database {
           discount_paise?: number;
           image_url?: string | null;
           is_package?: boolean;
+          category_id?: string | null;
+          service_audience?: 'men' | 'women' | 'all';
+          service_description?: string | null;
+          supports_live_queue?: boolean;
+          supports_appointments?: boolean;
+          required_resource?: string | null;
+          display_order?: number;
+          package_service_ids?: string[];
           created_at?: string;
         };
       };
@@ -296,6 +398,12 @@ export interface Database {
           is_billable: boolean;
           platform_fee_inr?: number;
           queue_date: string;
+          total_price_paise?: number | null;
+          total_duration_minutes?: number | null;
+          booking_type?: 'live_queue' | 'appointment';
+          preferred_stylist_gender?: 'any' | 'male' | 'female' | null;
+          customer_notes?: string | null;
+          appointment_id?: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -888,6 +996,92 @@ export interface Database {
       staff_leave_shop: {
         Args: {
           p_shop_id?: string | null;
+        };
+        Returns: Json;
+      };
+      join_multi_service_zero_fee_queue: {
+        Args: {
+          p_shop_id: string;
+          p_service_ids: string[];
+          p_barber_id?: string | null;
+          p_preferred_gender?: string | null;
+          p_customer_notes?: string | null;
+        };
+        Returns: Json;
+      };
+      book_salon_appointment: {
+        Args: {
+          p_shop_id: string;
+          p_service_ids: string[];
+          p_appointment_start: string;
+          p_stylist_id?: string | null;
+          p_preferred_gender?: string | null;
+          p_customer_notes?: string | null;
+        };
+        Returns: Json;
+      };
+      cancel_salon_appointment: {
+        Args: {
+          p_appointment_id: string;
+          p_reason?: string | null;
+        };
+        Returns: Json;
+      };
+      reschedule_salon_appointment: {
+        Args: {
+          p_appointment_id: string;
+          p_new_start: string;
+          p_new_stylist_id?: string | null;
+        };
+        Returns: Json;
+      };
+      update_booking_service_stage: {
+        Args: {
+          p_entry_service_id: string;
+          p_status: string;
+          p_next_stylist_id?: string | null;
+        };
+        Returns: Json;
+      };
+      owner_set_salon_profile_and_facilities: {
+        Args: {
+          p_shop_id: string;
+          p_payload: Json;
+        };
+        Returns: Json;
+      };
+      admin_approve_salon_type: {
+        Args: {
+          p_shop_id: string;
+          p_approved: boolean;
+          p_salon_type?: string | null;
+          p_note?: string | null;
+        };
+        Returns: Json;
+      };
+      add_walkin_multi_service_customer: {
+        Args: {
+          p_shop_id: string;
+          p_service_ids: string[];
+          p_guest_name?: string | null;
+          p_customer_id?: string | null;
+          p_barber_id?: string | null;
+          p_preferred_gender?: string | null;
+        };
+        Returns: Json;
+      };
+      admin_manage_service_category: {
+        Args: {
+          p_action: string;
+          p_payload: Json;
+        };
+        Returns: Json;
+      };
+      owner_assign_staff_services: {
+        Args: {
+          p_shop_id: string;
+          p_barber_id: string;
+          p_service_ids: string[];
         };
         Returns: Json;
       };

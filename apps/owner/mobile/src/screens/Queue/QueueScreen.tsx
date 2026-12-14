@@ -2,6 +2,7 @@ import { queuePrice } from '../../../../src/utils/report';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
+  type Appointment,
   getQueueEntryCustomerDisplayName,
   getQueueEntryCustomerPhone,
   QueueEntryWithDetails
@@ -22,6 +23,7 @@ import {
 
 export interface QueueScreenProps {
   activeQueueEntries: QueueEntryWithDetails[];
+  appointments?: Appointment[];
   loadingData: boolean;
   refreshing: boolean;
   isLive: boolean;
@@ -32,11 +34,16 @@ export interface QueueScreenProps {
   onStartService: (entry: QueueEntryWithDetails) => void;
   onCompleteService: (entry: QueueEntryWithDetails) => void;
   onCancelTicket: (entry: QueueEntryWithDetails) => void;
+  onUpdateAppointmentStatus?: (
+    appointmentId: string,
+    nextStatus: 'confirmed' | 'checked_in' | 'in_service' | 'completed' | 'cancelled'
+  ) => void;
   onOpenAddWalkin: () => void;
 }
 
 export function QueueScreen({
   activeQueueEntries,
+  appointments = [],
   loadingData,
   refreshing,
   isLive,
@@ -47,6 +54,7 @@ export function QueueScreen({
   onStartService,
   onCompleteService,
   onCancelTicket,
+  onUpdateAppointmentStatus,
   onOpenAddWalkin
 }: QueueScreenProps) {
   const theme = useTheme();
@@ -90,6 +98,67 @@ export function QueueScreen({
       {loadingData && !refreshing ? (
         <View style={styles.sectionGap}>
           <LoadingState message="Loading live queue..." size="small" />
+        </View>
+      ) : null}
+
+      {appointments.length > 0 ? (
+        <View style={styles.sectionGap}>
+          <AppText variant="subheading" weight="800" style={styles.apptHeader}>
+            Upcoming Appointments ({appointments.length})
+          </AppText>
+          <View style={styles.cardsGap}>
+            {appointments.map(appt => (
+              <Card key={appt.id} style={styles.queueCard}>
+                <View style={styles.cardTop}>
+                  <View style={styles.infoCol}>
+                    <AppText variant="body" weight="700">
+                      {new Date(appt.appointment_start).toLocaleString('en-IN', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short'
+                      })}
+                    </AppText>
+                    <AppText variant="caption" color="secondary">
+                      Duration: {appt.total_duration_minutes}m · Services ₹
+                      {Math.round((appt.total_service_amount_paise ?? 0) / 100)}
+                    </AppText>
+                  </View>
+                  <StatusPill
+                    label={appt.appointment_status.replace('_', ' ').toUpperCase()}
+                    tone={appt.appointment_status === 'confirmed' ? 'success' : 'warning'}
+                  />
+                </View>
+                {onUpdateAppointmentStatus ? (
+                  <View style={styles.actionsRow}>
+                    {appt.appointment_status === 'confirmed' ? (
+                      <Button
+                        label="Check In"
+                        variant="primary"
+                        size="sm"
+                        onPress={() => onUpdateAppointmentStatus(appt.id, 'checked_in')}
+                        style={styles.flexBtn}
+                      />
+                    ) : null}
+                    {appt.appointment_status === 'checked_in' ||
+                    appt.appointment_status === 'in_service' ? (
+                      <Button
+                        label="Complete"
+                        variant="accent"
+                        size="sm"
+                        onPress={() => onUpdateAppointmentStatus(appt.id, 'completed')}
+                        style={styles.flexBtn}
+                      />
+                    ) : null}
+                    <Button
+                      label="Cancel"
+                      variant="danger"
+                      size="sm"
+                      onPress={() => onUpdateAppointmentStatus(appt.id, 'cancelled')}
+                    />
+                  </View>
+                ) : null}
+              </Card>
+            ))}
+          </View>
         </View>
       ) : null}
 
@@ -218,6 +287,9 @@ export function QueueScreen({
 const styles = StyleSheet.create({
   sectionGap: {
     marginBottom: 14
+  },
+  apptHeader: {
+    marginBottom: 8
   },
   headerRow: {
     flexDirection: 'row',

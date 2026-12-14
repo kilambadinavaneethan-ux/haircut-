@@ -1,13 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { Shop, formatShopTime12h, parseAndFormatShopTime } from '@quickcut/shared';
+import {
+  formatShopTime12h,
+  parseAndFormatShopTime,
+  SALON_FACILITY_DEFS,
+  SALON_TYPE_BADGES,
+  type SalonType,
+  Shop
+} from '@quickcut/shared';
 import { THEME } from '../../theme';
 import { IconAlertCircle, IconPlus } from '../../components/Icons';
 import {
-  ShopTimePicker,
+  CLOSING_TIME_PRESETS,
   OPENING_TIME_PRESETS,
-  CLOSING_TIME_PRESETS
+  ShopTimePicker
 } from '../../components/Shop/ShopTimePicker';
 import { ShopHolidaysPanel } from '../../components/Shop/ShopHolidaysPanel';
+import { fetchOwnerWebFacilities } from '../../services/ownerWebShopService';
 
 interface ShopSettingsTabProps {
   activeShop: Shop;
@@ -23,6 +31,12 @@ interface ShopSettingsTabProps {
     emergencyClosed?: boolean;
     offerLabel?: string | null;
     weeklyHolidays?: number[];
+    salonType?: SalonType | null;
+    supportsLiveQueue?: boolean;
+    supportsAppointments?: boolean;
+    supportsWalkins?: boolean;
+    privateRoomAvailable?: boolean;
+    facilities?: Record<string, boolean>;
   }) => Promise<void>;
   onOpenSubmitShop: () => void;
 }
@@ -48,6 +62,20 @@ export function ShopSettingsTab({
   const [weeklyHolidays, setWeeklyHolidays] = useState<number[]>(activeShop.weekly_holidays || []);
   const [openingTime, setOpeningTime] = useState(activeShop.opening_time || '09:00:00');
   const [closingTime, setClosingTime] = useState(activeShop.closing_time || '21:00:00');
+  const [salonType, setSalonType] = useState<SalonType | null>(
+    (activeShop.salon_type as SalonType | null | undefined) ?? null
+  );
+  const [supportsLiveQueue, setSupportsLiveQueue] = useState(
+    activeShop.supports_live_queue ?? true
+  );
+  const [supportsAppointments, setSupportsAppointments] = useState(
+    activeShop.supports_appointments ?? true
+  );
+  const [supportsWalkins, setSupportsWalkins] = useState(activeShop.supports_walkins ?? true);
+  const [privateRoomAvailable, setPrivateRoomAvailable] = useState(
+    Boolean(activeShop.private_room_available)
+  );
+  const [facilities, setFacilities] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -64,7 +92,20 @@ export function ShopSettingsTab({
     setWeeklyHolidays(activeShop.weekly_holidays || []);
     setOpeningTime(activeShop.opening_time || '09:00:00');
     setClosingTime(activeShop.closing_time || '21:00:00');
+    setSalonType((activeShop.salon_type as SalonType | null | undefined) ?? null);
+    setSupportsLiveQueue(activeShop.supports_live_queue ?? true);
+    setSupportsAppointments(activeShop.supports_appointments ?? true);
+    setSupportsWalkins(activeShop.supports_walkins ?? true);
+    setPrivateRoomAvailable(Boolean(activeShop.private_room_available));
     setErrorMsg(null);
+    void fetchOwnerWebFacilities(activeShop.id).then(loaded => {
+      if (!loaded) return;
+      const map: Record<string, boolean> = {};
+      for (const def of SALON_FACILITY_DEFS) {
+        map[def.key] = Boolean(loaded[def.key]);
+      }
+      setFacilities(map);
+    });
   }, [
     activeShop.id,
     activeShop.name,
@@ -77,7 +118,12 @@ export function ShopSettingsTab({
     activeShop.offer_label,
     activeShop.weekly_holidays,
     activeShop.opening_time,
-    activeShop.closing_time
+    activeShop.closing_time,
+    activeShop.salon_type,
+    activeShop.supports_live_queue,
+    activeShop.supports_appointments,
+    activeShop.supports_walkins,
+    activeShop.private_room_available
   ]);
 
   const handleCancelEdit = () => {
@@ -138,7 +184,13 @@ export function ShopSettingsTab({
         queueCapacity: parsedCap,
         emergencyClosed,
         offerLabel: offerLabel.trim() || null,
-        weeklyHolidays
+        weeklyHolidays,
+        salonType,
+        supportsLiveQueue,
+        supportsAppointments,
+        supportsWalkins,
+        privateRoomAvailable,
+        facilities
       });
       setEditing(false);
     } catch (err: unknown) {
@@ -418,6 +470,161 @@ export function ShopSettingsTab({
                 >
                   Emergency closure (block new online bookings today)
                 </label>
+              </div>
+
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label
+                  style={{
+                    display: 'block',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: THEME.colors.textPrimary,
+                    marginBottom: 8
+                  }}
+                >
+                  Salon Classification *
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+                  {(['men', 'women', 'unisex'] as const).map(type => {
+                    const meta = SALON_TYPE_BADGES[type];
+                    const selected = salonType === type;
+                    return (
+                      <button
+                        key={type}
+                        type="button"
+                        disabled={saving}
+                        onClick={() => setSalonType(type)}
+                        style={{
+                          textAlign: 'left',
+                          padding: '10px 12px',
+                          borderRadius: THEME.radii.md,
+                          border: `${selected ? 2 : 1}px solid ${selected ? meta.color : THEME.colors.border}`,
+                          backgroundColor: selected ? meta.bgColor : THEME.colors.bg,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <div style={{ fontSize: 13, fontWeight: 700 }}>{meta.label}</div>
+                        <div style={{ fontSize: 11, color: THEME.colors.textSecondary }}>
+                          {meta.description}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div style={{ gridColumn: '1 / -1', display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    fontSize: 12,
+                    fontWeight: 600
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={supportsLiveQueue}
+                    onChange={e => setSupportsLiveQueue(e.target.checked)}
+                    disabled={saving}
+                  />
+                  Accept Live Queue
+                </label>
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    fontSize: 12,
+                    fontWeight: 600
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={supportsAppointments}
+                    onChange={e => setSupportsAppointments(e.target.checked)}
+                    disabled={saving}
+                  />
+                  Accept Appointments
+                </label>
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    fontSize: 12,
+                    fontWeight: 600
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={supportsWalkins}
+                    onChange={e => setSupportsWalkins(e.target.checked)}
+                    disabled={saving}
+                  />
+                  Accept Walk-ins
+                </label>
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    fontSize: 12,
+                    fontWeight: 600
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={privateRoomAvailable}
+                    onChange={e => setPrivateRoomAvailable(e.target.checked)}
+                    disabled={saving}
+                  />
+                  Private / Bridal Room
+                </label>
+              </div>
+
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label
+                  style={{
+                    display: 'block',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: THEME.colors.textPrimary,
+                    marginBottom: 8
+                  }}
+                >
+                  Available Facilities
+                </label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {SALON_FACILITY_DEFS.map(def => {
+                    const active = Boolean(facilities[def.key]);
+                    return (
+                      <button
+                        key={def.key}
+                        type="button"
+                        disabled={saving}
+                        onClick={() =>
+                          setFacilities(prev => ({ ...prev, [def.key]: !prev[def.key] }))
+                        }
+                        style={{
+                          padding: '6px 10px',
+                          borderRadius: 999,
+                          fontSize: 11,
+                          fontWeight: 600,
+                          border: `1px solid ${active ? THEME.colors.brandGold : THEME.colors.border}`,
+                          backgroundColor: active
+                            ? THEME.colors.brandGoldLight
+                            : THEME.colors.bgSubtle,
+                          color: THEME.colors.textPrimary,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {def.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div style={{ gridColumn: '1 / -1' }}>

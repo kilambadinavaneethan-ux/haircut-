@@ -1,8 +1,12 @@
 import {
   addShopWalkinCustomer,
+  type Appointment,
+  type Barber,
+  callSupabaseRpc,
   fetchShopQueueEntries,
   getSupabaseClient,
   parseQueueQRPayload,
+  type QueueEntryService,
   QueueEntryWithDetails
 } from '@quickcut/shared';
 
@@ -50,10 +54,97 @@ export async function logStaffAuditEvent(
 }
 
 export async function fetchTodayQueue(shopId: string): Promise<QueueEntryWithDetails[]> {
-  return fetchShopQueueEntries({
+  const entries = await fetchShopQueueEntries({
     shopId,
     statuses: ['waiting', 'called', 'skipped', 'in_service']
   });
+
+  if (entries.length === 0) return entries;
+  try {
+    const ids = entries.map(e => e.id);
+    const { data, error } = await getSupabaseClient()
+      .from('queue_entry_services')
+      .select('*')
+      .in('queue_entry_id', ids)
+      .order('sequence_number', { ascending: true });
+    if (!error && Array.isArray(data)) {
+      const grouped = new Map<string, QueueEntryService[]>();
+      for (const row of data as QueueEntryService[]) {
+        const list = grouped.get(row.queue_entry_id) ?? [];
+        list.push(row);
+        grouped.set(row.queue_entry_id, list);
+      }
+      return entries.map(e => ({
+        ...e,
+        services_list: grouped.get(e.id) ?? e.services_list
+      }));
+    }
+  } catch {
+    // Legacy schema fallback
+  }
+  return entries;
+}
+
+export async function fetchTodayShopAppointments(shopId: string): Promise<Appointment[]> {
+  try {
+    const { data, error } = await getSupabaseClient()
+      .from('appointments')
+      .select('*')
+      .eq('shop_id', shopId)
+      .in('appointment_status', ['confirmed', 'checked_in', 'in_service'])
+      .order('appointment_start', { ascending: true })
+      .limit(25);
+    if (error || !Array.isArray(data)) return [];
+    return data as Appointment[];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchShopStylists(shopId: string): Promise<Barber[]> {
+  try {
+    const { data, error } = await getSupabaseClient()
+      .from('barbers')
+      .select('*')
+      .eq('shop_id', shopId)
+      .eq('is_active', true)
+      .order('name');
+    if (error || !Array.isArray(data)) return [];
+    return data as Barber[];
+  } catch {
+    return [];
+  }
+}
+
+export async function advanceServiceStage(
+  userId: string,
+  entryServiceId: string,
+  status: 'in_progress' | 'completed',
+  nextStylistId?: string | null
+): Promise<{ remaining_stages: number; ready_to_complete_booking: boolean }> {
+  const { data, error } = await callSupabaseRpc<{
+    remaining_stages?: number;
+    ready_to_complete_booking?: boolean;
+  }>('update_booking_service_stage', {
+    p_entry_service_id: entryServiceId,
+    p_status: status,
+    p_next_stylist_id: nextStylistId ?? null
+  });
+  if (error) {
+    const msg =
+      typeof error === 'object' && error && 'message' in error
+        ? String((error as { message?: string }).message)
+        : 'Could not update service stage';
+    throw new Error(msg);
+  }
+  await logStaffAuditEvent(userId, 'SERVICE_STAGE_UPDATED', entryServiceId, {
+    status,
+    next_stylist_id: nextStylistId ?? null
+  });
+  return {
+    remaining_stages: Number(data?.remaining_stages ?? 0),
+    ready_to_complete_booking: Boolean(data?.ready_to_complete_booking)
+  };
 }
 
 export async function callQueueEntry(
@@ -204,8 +295,38 @@ export async function addWalkinCustomer(
   shopId: string,
   guestName: string,
   serviceId: string,
-  customerId?: string | null
+  customerId?: string | null,
+  serviceIds?: string[]
 ): Promise<void> {
+  if (Array.isArray(serviceIds) && serviceIds.length > 1) {
+    const { data, error } = await callSupabaseRpc<{ id?: string; queue_number?: number }>(
+      'add_walkin_multi_service_customer',
+      {
+        p_shop_id: shopId,
+        p_service_ids: serviceIds,
+        p_guest_name: guestName,
+        p_customer_id: customerId || null
+      }
+    );
+    if (error) {
+      const msg =
+        typeof error === 'object' && error && 'message' in error
+          ? String((error as { message?: string }).message)
+          : 'Could not add multi-service walk-in';
+      throw new Error(msg);
+    }
+    if (data?.id) {
+      await logStaffAuditEvent(userId, 'WALKIN_CUSTOMER_ADDED', data.id, {
+        queue_number: data.queue_number,
+        service_count: serviceIds.length,
+        customer_id: customerId || null,
+        is_walkin: true,
+        is_billable: false
+      });
+    }
+    return;
+  }
+
   const data = await addShopWalkinCustomer({
     shopId,
     serviceId,

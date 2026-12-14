@@ -1,7 +1,15 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { evaluateShopBookingAvailability, formatEstimatedWaitDisplay } from '@quickcut/shared';
-import { AppText, Button, Card, StatusPill, usePreferences, useTheme } from '@quickcut/ui';
+import {
+  AppText,
+  Button,
+  Card,
+  SalonTypeBadge,
+  StatusPill,
+  usePreferences,
+  useTheme
+} from '@quickcut/ui';
 import {
   estimateTravelMinutes,
   formatDistanceAndEta,
@@ -105,9 +113,13 @@ export function ShopCard({
         {shop.address}
       </AppText>
 
-      {/* Status Pill & Operating Hours */}
+      {/* Status Pill, Salon Type Badge & Operating Hours */}
       <View style={styles.statusRow}>
+        <SalonTypeBadge salonType={shop.salon_type} compact />
         <StatusPill label={statusLabel} tone={statusTone} />
+        {shop.supports_appointments !== false ? (
+          <StatusPill label="Appointments" tone="info" icon="calendar-outline" />
+        ) : null}
         {shop.offer_label ? <StatusPill label={shop.offer_label} tone="accent" /> : null}
         <AppText variant="caption" color="muted" numberOfLines={1}>
           {formatTime12h(shop.opening_time)} – {formatTime12h(shop.closing_time)}

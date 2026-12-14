@@ -1,6 +1,24 @@
 import { ownerRpc, completeTicket } from '../utils/finance';
 import { queuePrice, Transaction } from '../utils/report';
-import { addShopWalkinCustomer, getSupabaseClient } from '@quickcut/shared';
+import { addShopWalkinCustomer, callSupabaseRpc, getSupabaseClient } from '@quickcut/shared';
+
+export async function updateWebAppointmentStatus(
+  appointmentId: string,
+  nextStatus: 'confirmed' | 'checked_in' | 'in_service' | 'completed' | 'cancelled'
+): Promise<void> {
+  const { error } = await callSupabaseRpc('owner_update_appointment_status', {
+    p_appointment_id: appointmentId,
+    p_next_status: nextStatus,
+    p_barber_id: null
+  });
+  if (error) {
+    const msg =
+      typeof error === 'object' && error && 'message' in error
+        ? String((error as { message?: string }).message)
+        : 'Could not update appointment.';
+    throw new Error(msg);
+  }
+}
 
 export type QueueStatusUpdate = 'in_service' | 'completed' | 'no_show' | 'cancelled';
 
@@ -58,11 +76,17 @@ export async function updateQueueEntryStatus(
 
 export async function addOwnerWebWalkin(
   shopId: string,
-  submission: { guestName: string; serviceId: string; customerId?: string | null }
+  submission: {
+    guestName: string;
+    serviceId: string;
+    serviceIds?: string[];
+    customerId?: string | null;
+  }
 ): Promise<void> {
   await addShopWalkinCustomer({
     shopId,
     serviceId: submission.serviceId,
+    serviceIds: submission.serviceIds,
     guestName: submission.guestName,
     customerId: submission.customerId || null
   });

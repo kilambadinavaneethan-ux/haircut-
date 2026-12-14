@@ -167,6 +167,13 @@ export const MAP_ROLE_PIN_COLORS = {
   admin: '#DC2626'
 } as const;
 
+export const SALON_TYPE_COLORS = {
+  men: '#2563EB',
+  women: '#7C3AED',
+  unisex: '#C6923A',
+  closed: '#6B7280'
+} as const;
+
 export const TYPOGRAPHY = {
   display: { fontSize: 32, fontWeight: '800' as const, lineHeight: 40 },
   title: { fontSize: 24, fontWeight: '700' as const, lineHeight: 32 },

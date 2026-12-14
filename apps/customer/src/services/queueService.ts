@@ -1,7 +1,10 @@
 import {
+  type Appointment,
+  callSupabaseRpc,
   Database,
   getSupabaseClient,
   logSafeDiagnostic,
+  QueueEntryService,
   QueueEntryWithDetails,
   sanitizeDiagnosticText
 } from '@quickcut/shared';
@@ -83,7 +86,55 @@ export async function fetchActiveQueueEntry(
     });
     throw error;
   }
-  return (data as unknown as QueueEntryWithDetails) || null;
+  const entry = (data as unknown as QueueEntryWithDetails) || null;
+  if (!entry) return null;
+
+  try {
+    const { data: svcRows } = await supabase
+      .from('queue_entry_services')
+      .select('*')
+      .eq('queue_entry_id', entry.id)
+      .order('sequence_number', { ascending: true });
+    if (Array.isArray(svcRows) && svcRows.length > 0) {
+      entry.services_list = svcRows as QueueEntryService[];
+    }
+  } catch {
+    // Optional multi-service stage details unavailable in legacy snapshot
+  }
+
+  return entry;
+}
+
+export interface CustomerAppointmentItem extends Appointment {
+  shop?: { name: string; address: string } | null;
+  barber?: { name: string; display_name?: string | null } | null;
+}
+
+export async function fetchCustomerAppointments(
+  customerId: string
+): Promise<CustomerAppointmentItem[]> {
+  try {
+    const { data, error } = await getSupabaseClient()
+      .from('appointments')
+      .select('*, shop:shops(name,address), barber:barbers(name,display_name)')
+      .eq('customer_id', customerId)
+      .order('appointment_start', { ascending: false })
+      .limit(20);
+    if (error || !Array.isArray(data)) return [];
+    return data as unknown as CustomerAppointmentItem[];
+  } catch {
+    return [];
+  }
+}
+
+export async function cancelCustomerAppointment(appointmentId: string): Promise<void> {
+  const { error } = await callSupabaseRpc('cancel_salon_appointment', {
+    p_appointment_id: appointmentId,
+    p_reason: 'Cancelled by customer'
+  });
+  if (error) {
+    throw new Error(sanitizeDiagnosticText(error));
+  }
 }
 
 export async function fetchPendingCheckoutOrder(

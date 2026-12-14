@@ -15,7 +15,8 @@ export interface FreeMapPadding {
   left: number;
 }
 
-export type FreeMapPinIcon = 'scissors' | 'person' | 'store' | 'shield' | 'cluster';
+export type FreeMapPinIcon =
+  'scissors' | 'person' | 'store' | 'shield' | 'cluster' | 'sparkles' | 'clock';
 
 export interface FreeMapShopPin extends FreeMapLatLng {
   id: string;
@@ -436,11 +437,23 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
         '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>' +
         '<path d="M9 12l2 2 4-4"></path>' +
         '</svg>';
+      var SPARKLES_SVG =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"></path>' +
+        '<path d="M5 3v4"></path><path d="M3 5h4"></path><path d="M19 17v4"></path><path d="M17 19h4"></path>' +
+        '</svg>';
+      var CLOCK_SVG =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
+        '<circle cx="12" cy="12" r="9"></circle>' +
+        '<polyline points="12 7 12 12 15.5 14"></polyline>' +
+        '</svg>';
       var PIN_ICONS = {
         scissors: SCISSORS_SVG,
         person: PERSON_SVG,
         store: STORE_SVG,
-        shield: SHIELD_SVG
+        shield: SHIELD_SVG,
+        sparkles: SPARKLES_SVG,
+        clock: CLOCK_SVG
       };
 
       function safePinColor(color) {

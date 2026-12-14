@@ -107,6 +107,10 @@ export async function fetchCoreDashboardData(): Promise<CoreDashboardBundle> {
   const approved = shops.filter(s => s.status === 'approved').length;
   const pending = shops.filter(s => s.status === 'pending').length;
   const suspended = shops.filter(s => s.status === 'suspended').length;
+  const shopsMen = shops.filter(s => s.salon_type === 'men').length;
+  const shopsWomen = shops.filter(s => s.salon_type === 'women').length;
+  const shopsUnisex = shops.filter(s => s.salon_type === 'unisex').length;
+  const shopsUnclassified = shops.filter(s => !s.salon_type).length;
   const openTicketsCount = tickets.filter(
     t => t.status === 'open' || t.status === 'in_progress'
   ).length;
@@ -130,6 +134,10 @@ export async function fetchCoreDashboardData(): Promise<CoreDashboardBundle> {
       shopsApproved: approved,
       shopsPending: pending,
       shopsSuspended: suspended,
+      shopsMen,
+      shopsWomen,
+      shopsUnisex,
+      shopsUnclassified,
       customersCount: custCountRes.count ?? 0,
       ownersCount: ownerCountRes.count ?? 0,
       staffCount: staffCountRes.count ?? 0,

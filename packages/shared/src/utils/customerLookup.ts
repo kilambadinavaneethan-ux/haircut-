@@ -16,6 +16,7 @@ export interface CustomerLookupMatch {
 export interface AddWalkinInput {
   shopId: string;
   serviceId: string;
+  serviceIds?: string[];
   guestName?: string;
   customerId?: string | null;
   barberId?: string | null;
@@ -224,9 +225,41 @@ export async function addShopWalkinCustomer(input: AddWalkinInput): Promise<AddW
 
   const supabase = getSupabaseClient();
   const rpcClient = supabase as unknown as RpcClient;
+  const serviceIds =
+    Array.isArray(input.serviceIds) && input.serviceIds.length > 0
+      ? input.serviceIds
+      : [input.serviceId];
+
+  if (serviceIds.length > 1) {
+    const { data: multiData, error: multiErr } = await rpcClient.rpc(
+      'add_walkin_multi_service_customer',
+      {
+        p_shop_id: input.shopId,
+        p_service_ids: serviceIds,
+        p_guest_name: trimmedName || null,
+        p_customer_id: input.customerId || null,
+        p_barber_id: input.barberId || null
+      }
+    );
+    if (!multiErr && multiData && typeof multiData === 'object') {
+      const row = multiData as Partial<AddWalkinResult>;
+      if (row.id && typeof row.queue_number === 'number') {
+        return {
+          id: row.id,
+          queue_number: row.queue_number,
+          customer_id: input.customerId ?? null,
+          guest_name: trimmedName || PRIVATE_CUSTOMER_LABEL
+        };
+      }
+    }
+    if (multiErr && !isMissingRpcError(multiErr)) {
+      throw new Error(multiErr.message || 'Could not add multi-service walk-in customer.');
+    }
+  }
+
   const { data, error } = await rpcClient.rpc('add_walkin_customer', {
     p_shop_id: input.shopId,
-    p_service_id: input.serviceId,
+    p_service_id: serviceIds[0],
     p_guest_name: trimmedName || null,
     p_customer_id: input.customerId || null,
     p_barber_id: input.barberId || null

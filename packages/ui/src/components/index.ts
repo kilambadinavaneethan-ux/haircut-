@@ -10,6 +10,7 @@ export * from './SettlementCard';
 export * from './DetailRow';
 export * from './Chip';
 export * from './StatusPill';
+export * from './SalonTypeBadge';
 export * from './Avatar';
 export * from './Input';
 export * from './SearchBar';

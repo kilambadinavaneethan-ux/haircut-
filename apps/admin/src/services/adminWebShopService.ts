@@ -1,4 +1,4 @@
-import { Shop, getSupabaseClient } from '@quickcut/shared';
+import { callSupabaseRpc, SalonType, Shop, getSupabaseClient } from '@quickcut/shared';
 import { logAdminAction } from '../utils/adminAudit';
 
 type ShopTableOps = {
@@ -42,6 +42,45 @@ export async function updateWebShopStatus(params: {
   return {
     ...params.shop,
     status: params.nextStatus,
+    updated_at: now
+  };
+}
+
+export async function approveWebSalonTypeChange(params: {
+  adminId: string;
+  shop: Shop;
+  approved: boolean;
+  nextSalonType?: SalonType;
+}): Promise<Shop> {
+  const { error } = await callSupabaseRpc('admin_approve_salon_type', {
+    p_shop_id: params.shop.id,
+    p_approved: params.approved,
+    p_salon_type: params.nextSalonType ?? params.shop.pending_salon_type ?? params.shop.salon_type,
+    p_note: params.approved ? 'Approved by admin web dashboard' : 'Rejected by admin web dashboard'
+  });
+  if (error) throw error;
+
+  await logAdminAction(
+    params.adminId,
+    params.approved ? 'SALON_TYPE_APPROVED' : 'SALON_TYPE_REJECTED',
+    'shops',
+    params.shop.id,
+    {
+      shop_name: params.shop.name,
+      pending_salon_type: params.shop.pending_salon_type,
+      approved: params.approved
+    }
+  );
+
+  const now = new Date().toISOString();
+  return {
+    ...params.shop,
+    salon_type: params.approved
+      ? (params.nextSalonType ?? params.shop.pending_salon_type ?? params.shop.salon_type)
+      : params.shop.salon_type,
+    pending_salon_type: null,
+    salon_type_confirmed: params.approved ? true : params.shop.salon_type_confirmed,
+    salon_type_updated_at: now,
     updated_at: now
   };
 }

@@ -1,15 +1,20 @@
 import { queueSnapshot, checkoutUrl } from '../utils/queueState';
 import {
+  type Appointment,
   Barber,
+  callSupabaseRpc,
   CheckoutError,
   classifyNetworkOrInvokeError,
   classifyServerBusinessMessage,
   getSupabaseClient,
   logSafeDiagnostic,
+  type SalonFacilities,
+  type SalonFilterCategory,
   sanitizeDiagnosticText,
   Service,
   Shop,
-  type ShopQueueSummaryMetric
+  type ShopQueueSummaryMetric,
+  type StaffService
 } from '@quickcut/shared';
 import type { ShopWithQueueInfo } from '../utils/geo';
 
@@ -136,16 +141,25 @@ export async function fetchApprovedShops(
 
 export async function fetchShopCatalog(shopId: string) {
   const supabase = getSupabaseClient();
-  const [svc, barbers, policy, holidays] = await Promise.all([
+  const [svc, barbers, policy, holidays, staffSvcRes, facilitiesRes, apptsRes] = await Promise.all([
     supabase
       .from('services')
       .select('*')
       .eq('shop_id', shopId)
       .eq('is_active', true)
+      .order('display_order', { ascending: true })
       .order('price'),
     supabase.from('barbers').select('*').eq('shop_id', shopId).eq('is_active', true),
     supabase.rpc('get_fee_policy'),
-    supabase.from('shop_holidays').select('holiday_date').eq('shop_id', shopId)
+    supabase.from('shop_holidays').select('holiday_date').eq('shop_id', shopId),
+    supabase.from('staff_services').select('*').eq('shop_id', shopId).eq('is_active', true),
+    supabase.from('salon_facilities').select('*').eq('shop_id', shopId).maybeSingle(),
+    supabase
+      .from('appointments')
+      .select('id, selected_stylist_id, appointment_start, appointment_end, appointment_status')
+      .eq('shop_id', shopId)
+      .in('appointment_status', ['pending_payment', 'confirmed', 'checked_in', 'in_service'])
+      .gte('appointment_end', new Date().toISOString())
   ]);
 
   const policyData = policy.data as {
@@ -175,7 +189,7 @@ export async function fetchShopCatalog(shopId: string) {
     }
     throw new CheckoutError({
       code: 'NETWORK_UNAVAILABLE',
-      message: 'Unable to load services and barber availability. Check your connection and retry.'
+      message: 'Unable to load services and stylist availability. Check your connection and retry.'
     });
   }
 
@@ -196,22 +210,49 @@ export async function fetchShopCatalog(shopId: string) {
     barbers: barbers.data as Barber[],
     fee,
     feesEnabled,
-    holidayDates
+    holidayDates,
+    staffServices:
+      !staffSvcRes.error && Array.isArray(staffSvcRes.data)
+        ? (staffSvcRes.data as StaffService[])
+        : [],
+    facilities:
+      !facilitiesRes.error && facilitiesRes.data ? (facilitiesRes.data as SalonFacilities) : null,
+    upcomingAppointments:
+      !apptsRes.error && Array.isArray(apptsRes.data)
+        ? (apptsRes.data as Pick<
+            Appointment,
+            | 'id'
+            | 'selected_stylist_id'
+            | 'appointment_start'
+            | 'appointment_end'
+            | 'appointment_status'
+          >[])
+        : []
   };
 }
 
 export async function joinShopQueue(body: {
   shop_id: string;
   service_id: string;
+  service_ids?: string[];
   barber_id: string | null;
+  preferred_gender?: string | null;
+  customer_notes?: string | null;
   expected_fee_paise: number;
   fees_enabled?: boolean;
 }): Promise<{ entryId?: string; url?: string; orderId?: string; testMode?: boolean }> {
   const supabase = getSupabaseClient();
+  const serviceIds =
+    Array.isArray(body.service_ids) && body.service_ids.length > 0
+      ? body.service_ids
+      : [body.service_id];
   const payload = {
     shop_id: body.shop_id,
-    service_id: body.service_id,
+    service_id: serviceIds[0],
+    service_ids: serviceIds,
     barber_id: body.barber_id,
+    preferred_gender: body.preferred_gender ?? null,
+    customer_notes: body.customer_notes ?? null,
     expected_fee_paise: body.expected_fee_paise
   };
 
@@ -237,44 +278,163 @@ export async function joinShopQueue(body: {
       });
 
   // Zero-Fee Test Mode: ONLY allowed when server platform_settings has fees_enabled = false (fee = 0).
-  // Database RPC join_zero_fee_queue re-verifies fees_enabled = false server-side and rejects paid fees.
   if (
     body.expected_fee_paise === 0 &&
     body.fees_enabled === false &&
     (classified.code === 'FUNCTION_NOT_DEPLOYED' || classified.code === 'NETWORK_UNAVAILABLE')
   ) {
-    const rpcClient = supabase as unknown as {
-      rpc: (
-        fn: 'join_zero_fee_queue',
-        args: { p_shop_id: string; p_service_id: string; p_barber_id: string | null }
-      ) => Promise<{
-        data: { ticket?: string; test_mode?: boolean } | null;
-        error: unknown;
-      }>;
-    };
-    const { data: rpcData, error: rpcError } = await rpcClient.rpc('join_zero_fee_queue', {
-      p_shop_id: body.shop_id,
-      p_service_id: body.service_id,
-      p_barber_id: body.barber_id
-    });
-    if (rpcError) {
-      const rpcMsg = sanitizeDiagnosticText(rpcError);
-      logSafeDiagnostic({
-        operation: 'rpc.join_zero_fee_queue',
-        dbCode:
-          typeof rpcError === 'object' && rpcError && 'code' in rpcError
-            ? String((rpcError as { code: unknown }).code)
-            : undefined,
-        sanitizedMessage: rpcMsg
-      });
-      throw classifyServerBusinessMessage(rpcMsg);
-    }
-    if (rpcData?.ticket) {
-      return { entryId: rpcData.ticket, testMode: true };
+    if (serviceIds.length > 1 || body.preferred_gender || body.customer_notes) {
+      const { data: multiData, error: multiErr } = await callSupabaseRpc<{ ticket?: string }>(
+        'join_multi_service_zero_fee_queue',
+        {
+          p_shop_id: body.shop_id,
+          p_service_ids: serviceIds,
+          p_barber_id: body.barber_id,
+          p_preferred_gender: body.preferred_gender ?? null,
+          p_customer_notes: body.customer_notes ?? null
+        }
+      );
+      if (multiErr) {
+        const rpcMsg = sanitizeDiagnosticText(multiErr);
+        throw classifyServerBusinessMessage(rpcMsg);
+      }
+      if (multiData?.ticket) {
+        return { entryId: multiData.ticket, testMode: true };
+      }
+    } else {
+      const { data: rpcData, error: rpcError } = await callSupabaseRpc<{ ticket?: string }>(
+        'join_zero_fee_queue',
+        {
+          p_shop_id: body.shop_id,
+          p_service_id: serviceIds[0],
+          p_barber_id: body.barber_id
+        }
+      );
+      if (rpcError) {
+        const rpcMsg = sanitizeDiagnosticText(rpcError);
+        logSafeDiagnostic({
+          operation: 'rpc.join_zero_fee_queue',
+          dbCode:
+            typeof rpcError === 'object' && rpcError && 'code' in rpcError
+              ? String((rpcError as { code: unknown }).code)
+              : undefined,
+          sanitizedMessage: rpcMsg
+        });
+        throw classifyServerBusinessMessage(rpcMsg);
+      }
+      if (rpcData?.ticket) {
+        return { entryId: rpcData.ticket, testMode: true };
+      }
     }
   }
 
   throw classified;
+}
+
+export async function bookShopAppointment(body: {
+  shop_id: string;
+  service_ids: string[];
+  appointment_start: string;
+  stylist_id: string | null;
+  preferred_gender?: string | null;
+  customer_notes?: string | null;
+}): Promise<{
+  appointmentId: string;
+  appointmentStatus: string;
+  requiresPayment: boolean;
+  convenienceFeePaise: number;
+}> {
+  const { data, error } = await callSupabaseRpc<{
+    appointment_id?: string;
+    appointment_status?: string;
+    requires_payment?: boolean;
+    convenience_fee_paise?: number;
+  }>('book_salon_appointment', {
+    p_shop_id: body.shop_id,
+    p_service_ids: body.service_ids,
+    p_appointment_start: body.appointment_start,
+    p_stylist_id: body.stylist_id,
+    p_preferred_gender: body.preferred_gender ?? null,
+    p_customer_notes: body.customer_notes ?? null
+  });
+  if (error) {
+    throw classifyServerBusinessMessage(sanitizeDiagnosticText(error));
+  }
+  const row = data ?? {};
+  if (!row.appointment_id) {
+    throw new CheckoutError({
+      code: 'SERVER_ERROR',
+      message: 'Appointment confirmation failed. Please retry.'
+    });
+  }
+  return {
+    appointmentId: row.appointment_id,
+    appointmentStatus: row.appointment_status || 'confirmed',
+    requiresPayment: Boolean(row.requires_payment),
+    convenienceFeePaise: Number(row.convenience_fee_paise ?? 0)
+  };
+}
+
+export async function checkoutAppointmentFee(body: {
+  shop_id: string;
+  appointment_id: string;
+  expected_fee_paise: number;
+}): Promise<{ url?: string; orderId?: string; confirmed?: boolean }> {
+  const { data, error } = await getSupabaseClient().functions.invoke('checkout', {
+    body: {
+      shop_id: body.shop_id,
+      appointment_id: body.appointment_id,
+      expected_fee_paise: body.expected_fee_paise
+    }
+  });
+  if (!error && data) {
+    if (data.confirmed) {
+      return { confirmed: true };
+    }
+    return {
+      url: checkoutUrl(data.url),
+      orderId: typeof data.order_id === 'string' ? data.order_id : undefined
+    };
+  }
+  throw error
+    ? await parseEdgeInvokeError(error, 'checkout.appointment')
+    : new CheckoutError({
+        code: 'SERVER_ERROR',
+        message: 'Could not start appointment fee checkout. Please retry.'
+      });
+}
+
+export async function fetchCustomerSalonPreference(
+  customerId: string
+): Promise<SalonFilterCategory | null> {
+  try {
+    const { data, error } = await getSupabaseClient()
+      .from('customer_salon_preferences')
+      .select('preferred_salon_type')
+      .eq('customer_id', customerId)
+      .maybeSingle();
+    if (error || !data) return null;
+    const val = (data as { preferred_salon_type?: string }).preferred_salon_type;
+    if (val === 'all' || val === 'men' || val === 'women' || val === 'unisex') return val;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveCustomerSalonPreference(
+  customerId: string,
+  category: SalonFilterCategory
+): Promise<void> {
+  try {
+    await getSupabaseClient()
+      .from('customer_salon_preferences')
+      .upsert({ customer_id: customerId, preferred_salon_type: category } as never, {
+        onConflict: 'customer_id'
+      });
+  } catch {
+    // Non-critical preference sync failure; device storage remains source
+  }
 }
 
 export async function verifyPendingOrder(orderId: string): Promise<{

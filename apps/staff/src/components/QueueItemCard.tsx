@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
+  type Barber,
   getQueueEntryCustomerDisplayName,
   getQueueEntryCustomerPhone,
   QueueEntryWithDetails
@@ -22,6 +23,12 @@ interface QueueItemCardProps {
   onMarkCancelled: (entry: QueueEntryWithDetails) => void;
   onMarkNoShow: (entry: QueueEntryWithDetails) => void;
   onOpenQRCheckIn: (entry: QueueEntryWithDetails) => void;
+  shopStylists?: Barber[];
+  onAdvanceStage?: (
+    entryServiceId: string,
+    status: 'in_progress' | 'completed',
+    nextStylistId?: string | null
+  ) => void;
 }
 
 export function QueueItemCard({
@@ -36,7 +43,9 @@ export function QueueItemCard({
   onCompleteService,
   onMarkCancelled,
   onMarkNoShow,
-  onOpenQRCheckIn
+  onOpenQRCheckIn,
+  shopStylists = [],
+  onAdvanceStage
 }: QueueItemCardProps) {
   const theme = useTheme();
   const isCheckedIn = !!entry.checked_in_at;
@@ -131,9 +140,11 @@ export function QueueItemCard({
             </AppText>
           ) : null}
 
-          <AppText variant="caption" color="secondary" numberOfLines={1}>
-            {entry.service?.name || 'Standard Service'} • ~{entry.service?.avg_minutes || 20}m •{' '}
-            {serviceRupees == null ? 'Price unknown' : `₹${serviceRupees}`}
+          <AppText variant="caption" color="secondary" numberOfLines={2}>
+            {entry.services_list && entry.services_list.length > 1
+              ? `${entry.services_list.length} Services (${entry.services_list.map(s => s.service_name_snapshot).join(', ')}) • ~${entry.total_duration_minutes ?? entry.service?.avg_minutes ?? 20}m`
+              : `${entry.service?.name || 'Standard Service'} • ~${entry.total_duration_minutes ?? entry.service?.avg_minutes ?? 20}m`}{' '}
+            • {serviceRupees == null ? 'Price unknown' : `₹${serviceRupees}`}
           </AppText>
           <AppText variant="caption" color="secondary">
             {entry.fee_paise == null
@@ -162,13 +173,62 @@ export function QueueItemCard({
         )}
       </View>
 
-      {/* Assigned Barber */}
+      {/* Assigned Stylist */}
       {entry.barber?.name ? (
         <View style={styles.barberRow}>
           <Ionicons name="person-circle-outline" size={15} color={theme.colors.textSecondary} />
           <AppText variant="caption" color="secondary">
-            Barber: {entry.barber.name}
+            Stylist: {entry.barber.name}
           </AppText>
+        </View>
+      ) : null}
+
+      {/* Sequential Multi-Service Stages */}
+      {entry.services_list && entry.services_list.length > 1 && onAdvanceStage ? (
+        <View
+          style={[
+            styles.stagesBox,
+            { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border }
+          ]}
+        >
+          <AppText variant="micro" weight="800" color="secondary">
+            SERVICE STAGES (
+            {entry.services_list.filter(s => s.service_status === 'completed').length}/
+            {entry.services_list.length})
+          </AppText>
+          {entry.services_list.map(stage => (
+            <View key={stage.id} style={styles.stageRow}>
+              <AppText variant="caption" weight="600" style={{ flex: 1 }}>
+                {stage.sequence_number}. {stage.service_name_snapshot} (
+                {stage.service_status.replace('_', ' ')})
+              </AppText>
+              {stage.service_status === 'ready' || stage.service_status === 'pending' ? (
+                <Chip
+                  label="Start"
+                  icon="play-outline"
+                  onPress={() => onAdvanceStage(stage.id, 'in_progress')}
+                />
+              ) : stage.service_status === 'in_progress' ? (
+                <View style={styles.stageActions}>
+                  <Chip
+                    label="Done"
+                    icon="checkmark-outline"
+                    onPress={() => onAdvanceStage(stage.id, 'completed')}
+                  />
+                  {shopStylists.length > 1 ? (
+                    <Chip
+                      label="Transfer"
+                      icon="swap-horizontal-outline"
+                      onPress={() => {
+                        const other = shopStylists.find(b => b.id !== stage.assigned_stylist_id);
+                        onAdvanceStage(stage.id, 'completed', other?.id ?? null);
+                      }}
+                    />
+                  ) : null}
+                </View>
+              ) : null}
+            </View>
+          ))}
         </View>
       ) : null}
 
@@ -354,5 +414,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8
+  },
+  stagesBox: {
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 10,
+    gap: 6
+  },
+  stageRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8
+  },
+  stageActions: {
+    flexDirection: 'row',
+    gap: 6
   }
 });

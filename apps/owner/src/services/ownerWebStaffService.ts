@@ -1,4 +1,5 @@
 import {
+  callSupabaseRpc,
   createIsolatedAuthClient,
   createStaffJoinCode,
   getSupabaseClient,
@@ -39,6 +40,43 @@ export async function addBarberStation(shopId: string, name: string): Promise<vo
 export async function setBarberDutyStatus(barberId: string, isActive: boolean): Promise<void> {
   const { error } = await table('barbers').update({ is_active: isActive }).eq('id', barberId);
   if (error) throw error;
+}
+
+export async function saveWebBarberSkillsAndProfile(
+  shopId: string,
+  barberId: string,
+  payload: {
+    gender: 'male' | 'female' | 'non_binary' | 'prefer_not_to_say' | null;
+    specialization: string | null;
+    serviceIds: string[];
+  }
+): Promise<void> {
+  const { error: profErr } = await callSupabaseRpc('owner_update_barber_profile', {
+    p_shop_id: shopId,
+    p_barber_id: barberId,
+    p_gender: payload.gender,
+    p_specialization: payload.specialization,
+    p_years_experience: null
+  });
+  if (profErr) {
+    const msg =
+      typeof profErr === 'object' && profErr && 'message' in profErr
+        ? String((profErr as { message?: string }).message)
+        : 'Could not update stylist profile';
+    throw new Error(msg);
+  }
+  const { error: skillErr } = await callSupabaseRpc('owner_assign_staff_services', {
+    p_shop_id: shopId,
+    p_barber_id: barberId,
+    p_service_ids: payload.serviceIds
+  });
+  if (skillErr) {
+    const msg =
+      typeof skillErr === 'object' && skillErr && 'message' in skillErr
+        ? String((skillErr as { message?: string }).message)
+        : 'Could not assign stylist skills';
+    throw new Error(msg);
+  }
 }
 
 export async function deleteBarberStation(shopId: string, barberId: string): Promise<void> {

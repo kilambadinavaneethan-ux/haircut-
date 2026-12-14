@@ -25,6 +25,10 @@ export function Overview({
   const pendingShops = shops.filter(s => s.status === 'pending');
   const activeShops = shops.filter(s => s.status === 'approved');
   const suspendedShops = shops.filter(s => s.status === 'suspended');
+  const menSalons = shops.filter(s => s.salon_type === 'men').length;
+  const womenSalons = shops.filter(s => s.salon_type === 'women').length;
+  const unisexSalons = shops.filter(s => s.salon_type === 'unisex').length;
+  const unclassifiedSalons = shops.filter(s => !s.salon_type).length;
   const customerCount = profiles.filter(p => p.role === 'customer').length;
   const staffCount = profiles.filter(p => p.role === 'staff' || p.role === 'owner').length;
   const activeQueues = queueEntries.filter(
@@ -135,6 +139,10 @@ export function Overview({
                 ✓ {activeShops.length} Active Partners
               </span>
             )}
+          </div>
+          <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 6 }}>
+            Men {menSalons} • Women {womenSalons} • Unisex {unisexSalons} • Unset{' '}
+            {unclassifiedSalons}
           </div>
         </div>
 

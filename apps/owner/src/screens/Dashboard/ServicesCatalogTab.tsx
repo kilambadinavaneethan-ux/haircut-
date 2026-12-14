@@ -87,12 +87,38 @@ export function ServicesCatalogTab({
                 >
                   {svc.name}
                 </h4>
-                <span
-                  className={`badge ${svc.is_active ? 'badge-approved' : 'badge-suspended'}`}
-                  style={{ fontSize: 10 }}
-                >
-                  {svc.is_active ? 'Active' : 'Disabled'}
-                </span>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <span
+                    className="badge"
+                    style={{
+                      fontSize: 10,
+                      backgroundColor:
+                        svc.service_audience === 'men'
+                          ? THEME.colors.status.infoBg
+                          : svc.service_audience === 'women'
+                            ? THEME.colors.brandGoldLight
+                            : THEME.colors.bgSubtle,
+                      color:
+                        svc.service_audience === 'men'
+                          ? THEME.colors.status.info
+                          : svc.service_audience === 'women'
+                            ? THEME.colors.brandEspresso
+                            : THEME.colors.textSecondary
+                    }}
+                  >
+                    {svc.service_audience === 'men'
+                      ? 'Men'
+                      : svc.service_audience === 'women'
+                        ? 'Women'
+                        : 'Common'}
+                  </span>
+                  <span
+                    className={`badge ${svc.is_active ? 'badge-approved' : 'badge-suspended'}`}
+                    style={{ fontSize: 10 }}
+                  >
+                    {svc.is_active ? 'Active' : 'Disabled'}
+                  </span>
+                </div>
               </div>
 
               <p
@@ -118,6 +144,7 @@ export function ServicesCatalogTab({
                 <IconClock size={14} color={THEME.colors.textMuted} />
                 <span>
                   Estimated duration: <strong>{svc.avg_minutes} mins</strong>
+                  {svc.supports_live_queue === false ? ' · Appointment only' : ''}
                 </span>
               </div>
             </div>

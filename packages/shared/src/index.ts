@@ -16,5 +16,7 @@ export * from './utils/freeMapHtml';
 export * from './supabase/client';
 export * from './theme';
 export * from './utils/language';
+export * from './utils/salon';
+export * from './utils/appointments';
 export * from './utils/errors';
 export * from './utils/adminAuthProvisioning';

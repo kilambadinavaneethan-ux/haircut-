@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { type SalonType } from '@quickcut/shared';
 import {
   AppText,
   Button,
@@ -46,6 +47,7 @@ export function AuthScreen({
   const [phone, setPhone] = useState('');
 
   const [shopName, setShopName] = useState('');
+  const [salonType, setSalonType] = useState<SalonType | null>(null);
   const [shopAddress, setShopAddress] = useState('');
   const [shopPhone, setShopPhone] = useState('');
   const [openingTime, setOpeningTime] = useState('09:00:00');
@@ -63,6 +65,7 @@ export function AuthScreen({
         fullName,
         phone,
         shopName,
+        salonType,
         shopAddress,
         shopPhone,
         openingTime,
@@ -195,6 +198,8 @@ export function AuthScreen({
             <AuthShopStep
               shopName={shopName}
               onChangeShopName={setShopName}
+              salonType={salonType}
+              onChangeSalonType={setSalonType}
               shopAddress={shopAddress}
               onChangeShopAddress={setShopAddress}
               shopPhone={shopPhone}

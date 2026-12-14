@@ -28,7 +28,7 @@ export function ThemeProvider({ children, mode = 'light' }: ThemeProviderProps) 
           const value = JSON.parse(raw);
           setDisplay({
             mode: value.mode === 'dark' ? 'dark' : 'light',
-            language: 'en'
+            language: value.language === 'ta' ? 'ta' : 'en'
           });
         }
       } catch {
