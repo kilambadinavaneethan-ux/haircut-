@@ -204,9 +204,11 @@ export async function saveShopService(
     price: number;
     avg_minutes: number;
     service_audience?: 'men' | 'women' | 'all';
+    category?: string | null;
     supports_live_queue?: boolean;
     supports_appointments?: boolean;
     required_resource?: string | null;
+    is_active?: boolean;
   }
 ): Promise<Service> {
   const supabase = getSupabaseClient();
@@ -219,6 +221,7 @@ export async function saveShopService(
         price: values.price,
         avg_minutes: values.avg_minutes,
         ...(values.service_audience ? { service_audience: values.service_audience } : {}),
+        ...(values.category !== undefined ? { category: values.category } : {}),
         ...(values.supports_live_queue !== undefined
           ? { supports_live_queue: values.supports_live_queue }
           : {}),
@@ -227,7 +230,8 @@ export async function saveShopService(
           : {}),
         ...(values.required_resource !== undefined
           ? { required_resource: values.required_resource }
-          : {})
+          : {}),
+        ...(values.is_active !== undefined ? { is_active: values.is_active } : {})
       })
       .eq('id', editingServiceId)
       .eq('shop_id', shopId)
@@ -247,10 +251,11 @@ export async function saveShopService(
       price: values.price,
       avg_minutes: values.avg_minutes,
       service_audience: values.service_audience ?? 'all',
+      ...(values.category ? { category: values.category } : {}),
       supports_live_queue: values.supports_live_queue ?? true,
       supports_appointments: values.supports_appointments ?? true,
       required_resource: values.required_resource ?? null,
-      is_active: true
+      is_active: values.is_active ?? true
     })
     .select()
     .single();

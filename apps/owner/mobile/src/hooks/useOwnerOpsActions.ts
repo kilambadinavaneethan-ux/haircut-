@@ -273,9 +273,11 @@ export function useOwnerOpsActions({
       price: number;
       avg_minutes: number;
       service_audience?: 'men' | 'women' | 'all';
+      category?: string | null;
       supports_live_queue?: boolean;
       supports_appointments?: boolean;
       required_resource?: string | null;
+      is_active?: boolean;
     }) => {
       if (!activeShop) return { ok: false, error: 'No shop selected.' };
       try {

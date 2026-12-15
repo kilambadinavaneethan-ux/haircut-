@@ -5,6 +5,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AppText, FloatingTabBar, LoadingState, useTheme, WalkinCustomerModal } from '@quickcut/ui';
 import { AddShopModal } from '../components/AddShopModal';
 import { EditShopModal } from '../components/EditShopModal';
+import { GenerateJoiningCodeSheet } from '../components/GenerateJoiningCodeSheet';
 import { ServiceModal } from '../components/ServiceModal';
 import { ShopSwitcher } from '../components/ShopSwitcher';
 import { StaffAccountModal } from '../components/StaffAccountModal';
@@ -21,6 +22,7 @@ import { ReportsScreen } from '../screens/Reports/ReportsScreen';
 import { StaffSalariesScreen } from '../screens/Salaries/StaffSalariesScreen';
 import { ServicesScreen } from '../screens/Services/ServicesScreen';
 import { SettlementsScreen } from '../screens/Settlements/SettlementsScreen';
+import { InvitationHistoryScreen } from '../screens/Staff/InvitationHistoryScreen';
 import { StaffScreen } from '../screens/Staff/StaffScreen';
 import { ownerT } from '../utils/ownerI18n';
 
@@ -32,10 +34,16 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const app = useOwnerApp();
+  const [joiningCodeOpen, setJoiningCodeOpen] = React.useState(false);
+  const [inviteRefreshSignal, setInviteRefreshSignal] = React.useState(0);
 
   // Android back: close open modal -> return to Home tab -> exit
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (joiningCodeOpen) {
+        setJoiningCodeOpen(false);
+        return true;
+      }
       if (app.walkinModalVisible) {
         app.setWalkinModalVisible(false);
         return true;
@@ -77,7 +85,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     });
 
     return () => sub.remove();
-  }, [app, onBack]);
+  }, [app, joiningCodeOpen, onBack]);
 
   if (app.authLoading) {
     return (
@@ -183,6 +191,13 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           staffList={app.staffList}
           onBack={() => app.setSubScreen(null)}
         />
+      ) : app.subScreen === 'invitation_history' ? (
+        <InvitationHistoryScreen
+          activeShop={app.activeShop}
+          refreshSignal={inviteRefreshSignal}
+          onBack={() => app.setSubScreen(null)}
+          onOpenGenerateCode={() => setJoiningCodeOpen(true)}
+        />
       ) : app.activeTab === 'home' ? (
         <HomeScreen
           ownerName={app.ownerProfile?.full_name || app.ownerUser.name}
@@ -244,6 +259,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           staffList={app.staffList}
           services={app.services}
           staffServices={app.staffServices}
+          activeQueueEntries={app.activeQueueEntries}
           completedEntries30d={app.completedEntries30d}
           loadingData={app.loadingData}
           refreshing={app.refreshing}
@@ -251,6 +267,9 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onRetry={() => void app.loadOwnerData()}
           onRefresh={app.handleRefresh}
           onOpenGiveStaffAccount={() => app.setStaffModalVisible(true)}
+          onOpenGenerateJoiningCode={() => setJoiningCodeOpen(true)}
+          onOpenInvitationHistory={() => app.setSubScreen('invitation_history')}
+          onOpenSalaries={() => app.setSubScreen('salaries')}
           onToggleBarberActive={b => void app.handleToggleBarberActive(b)}
           onLeaveBarber={app.handleLeaveBarber}
           onSaveBarberSkills={app.handleSaveBarberSkills}
@@ -275,6 +294,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           }}
           onToggleServiceActive={svc => void app.handleToggleServiceActive(svc)}
           onDeleteService={app.handleDeleteService}
+          onManageStylists={() => app.setActiveTab('staff')}
         />
       ) : null}
 
@@ -323,11 +343,13 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       <ServiceModal
         visible={app.serviceModalVisible}
         editingService={app.editingService}
+        existingServices={app.services}
         salonType={app.activeShop.salon_type}
         onClose={() => {
           app.setServiceModalVisible(false);
           app.setEditingService(null);
         }}
+        onManageStylists={() => app.setActiveTab('staff')}
         onSave={app.handleSaveService}
       />
 
@@ -354,6 +376,14 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       <StaffCredentialsReceiptModal
         credentials={app.issuedCredentials}
         onClose={() => app.setIssuedCredentials(null)}
+      />
+
+      <GenerateJoiningCodeSheet
+        visible={joiningCodeOpen}
+        shopId={app.activeShop.id}
+        shopName={app.activeShop.name}
+        onClose={() => setJoiningCodeOpen(false)}
+        onGenerated={() => setInviteRefreshSignal(n => n + 1)}
       />
 
       <WalkinCustomerModal

@@ -41,7 +41,8 @@ export type OwnerSubScreen =
   | 'expenses'
   | 'settlements'
   | 'salaries'
-  | 'salon_settings';
+  | 'salon_settings'
+  | 'invitation_history';
 
 export interface IssuedStaffCredentials {
   name: string;
