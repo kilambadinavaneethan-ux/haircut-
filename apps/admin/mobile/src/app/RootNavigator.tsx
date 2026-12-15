@@ -3,6 +3,7 @@ import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, FloatingTabBar, IconButton, useTheme } from '@quickcut/ui';
+import { type SalonType } from '@quickcut/shared';
 import { ADMIN_TABS, AdminTabKey, MoreSubScreenKey, ShopFilterKey } from '../constants/admin';
 import { useAdminActions } from '../hooks/useAdminActions';
 import { useAdminAuth } from '../hooks/useAdminAuth';
@@ -41,6 +42,9 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   const [activeTab, setActiveTab] = useState<AdminTabKey>('home');
   const [moreSubScreen, setMoreSubScreen] = useState<MoreSubScreenKey>('menu');
   const [shopFilter, setShopFilter] = useState<ShopFilterKey>('all');
+  const [shopSalonTypeFilter, setShopSalonTypeFilter] = useState<
+    'all' | SalonType | 'unclassified'
+  >('all');
 
   const data = useAdminData(adminUser);
   const actions = useAdminActions({
@@ -170,10 +174,17 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           <AppText variant="subheading" weight="800" color="ink">
             QuickCut Admin
           </AppText>
-          <AppText variant="micro" color="secondary" numberOfLines={1}>
-            {adminUser.name} • {adminUser.email}
-          </AppText>
         </View>
+
+        <IconButton
+          icon="notifications-outline"
+          variant="surface"
+          onPress={() => {
+            setActiveTab('more');
+            setMoreSubScreen('tickets');
+          }}
+          accessibilityLabel="Open notifications and support tickets"
+        />
 
         <IconButton
           icon="person-outline"
@@ -190,7 +201,11 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         <DashboardScreen
           adminName={adminUser.name}
           metrics={data.metrics}
-
+          shops={data.shops}
+          mappableAccounts={data.accountMap.mappableAccounts}
+          missingLocationCount={data.accountMap.missingLocationCount}
+          mapLoading={data.accountMap.loadingMapProfiles}
+          isLive={!data.dataError && data.metrics.lastSyncedAt > 0}
           loading={data.loadingCore}
           refreshing={data.refreshing}
           dataError={data.dataError}
@@ -198,8 +213,18 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onRetry={() => void data.loadCoreDashboardData()}
           onRefresh={data.handleRefreshAll}
           onOpenPendingShops={() => {
+            setShopSalonTypeFilter('all');
             setShopFilter('pending');
             setActiveTab('shops');
+          }}
+          onOpenShopsByType={salonType => {
+            setShopFilter('all');
+            setShopSalonTypeFilter(salonType);
+            setActiveTab('shops');
+          }}
+          onOpenAccountsByRole={role => {
+            data.accountMap.setRoleFilter(role);
+            setActiveTab('accounts');
           }}
           onOpenSupportDesk={() => {
             setActiveTab('more');
@@ -213,6 +238,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         <ShopsScreen
           shops={data.shops}
           filter={shopFilter}
+          initialSalonTypeFilter={shopSalonTypeFilter}
           onChangeFilter={setShopFilter}
           loading={data.loadingCore}
           refreshing={data.refreshing}
@@ -339,6 +365,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       <FloatingTabBar
         tabs={tabsWithBadges}
         activeTab={activeTab}
+        compact
         onSelectTab={nextTab => {
           setActiveTab(nextTab);
           if (nextTab === 'more') {

@@ -36,6 +36,7 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
   const [staffServices, setStaffServices] = useState<StaffService[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loadingData, setLoadingData] = useState(false);
+  const [loadedOwnerId, setLoadedOwnerId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
   const [isLive, setIsLive] = useState(false);
@@ -65,6 +66,7 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
     setDataError(null);
     setIsLive(false);
     setLoadingData(false);
+    setLoadedOwnerId(null);
     setRefreshing(false);
   }, []);
 
@@ -89,6 +91,7 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
         }
 
         setShops(base.shops);
+        setLoadedOwnerId(ownerUser.id);
 
         const requestedShopId = options?.shopIdOverride ?? activeShopIdRef.current;
         const targetId =
@@ -226,6 +229,7 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
     appointments: upcomingAppointments,
     overdueAppointments,
     loadingData,
+    hasLoadedShops: Boolean(ownerUser && (loadedOwnerId === ownerUser.id || shops.length > 0)),
     refreshing,
     dataError,
     isLive,

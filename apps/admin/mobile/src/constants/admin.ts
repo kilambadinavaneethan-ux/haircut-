@@ -67,11 +67,22 @@ export interface DashboardMetrics {
   staffCount: number;
   adminsCount: number;
   inQueueNow: number;
+  waitingNow: number;
+  inServiceNow: number;
   completedToday: number;
   completed7d: number;
   completed30d: number;
   newSignupsToday: number;
   openTicketsCount: number;
+  openDisputesCount: number;
+  feesAvailable: boolean;
+  feesEnabled: boolean;
+  onlineFeesPaise: number;
+  walkinFeesPaise: number;
+  pendingSettlementPaise: number;
+  settledPaise: number;
+  dailyCompleted7d: { label: string; count: number }[];
+  lastSyncedAt: number;
   currentMonth: string;
 }
 
@@ -99,11 +110,22 @@ export const EMPTY_METRICS: DashboardMetrics = {
   staffCount: 0,
   adminsCount: 0,
   inQueueNow: 0,
+  waitingNow: 0,
+  inServiceNow: 0,
   completedToday: 0,
   completed7d: 0,
   completed30d: 0,
   newSignupsToday: 0,
   openTicketsCount: 0,
+  openDisputesCount: 0,
+  feesAvailable: false,
+  feesEnabled: false,
+  onlineFeesPaise: 0,
+  walkinFeesPaise: 0,
+  pendingSettlementPaise: 0,
+  settledPaise: 0,
+  dailyCompleted7d: [],
+  lastSyncedAt: 0,
   currentMonth: getCurrentMonthYYYYMM()
 };
 

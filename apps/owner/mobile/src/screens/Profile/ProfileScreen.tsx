@@ -1,14 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
-import {
-  Alert,
-  Linking,
-  Pressable,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Switch,
-  View
-} from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Alert, Linking, Pressable, Share, StyleSheet, Switch, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Clipboard from 'expo-clipboard';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type Language, Profile, Shop } from '@quickcut/shared';
 import {
@@ -21,15 +14,12 @@ import {
   Screen,
   SectionCard,
   showConfirmDialog,
-  StatusPill,
   UI_FLOATING_TAB_BAR_HEIGHT,
   usePreferences,
   useTheme
 } from '@quickcut/ui';
 import { useFinance } from '../../../../src/utils/finance';
 import { LatLngPoint, LocationPicker } from '../../components/LocationPicker';
-import { ProfilePersonalSection } from './ProfilePersonalSection';
-import { ProfileShopsSection } from './ProfileShopsSection';
 
 export interface ProfileScreenProps {
   ownerEmail: string;
@@ -38,21 +28,20 @@ export interface ProfileScreenProps {
   shops: Shop[];
   activeShop: Shop;
   scrollToLocationSignal: number;
+  openHolidaysSignal?: number;
+  onConsumeLocationSignal?: () => void;
+  onConsumeHolidaysSignal?: () => void;
   language: Language;
   notificationsEnabled: boolean;
   autoRefreshQueue: boolean;
   onChangeLanguage: (lang: Language) => void;
   onToggleNotifications: (enabled: boolean) => void;
   onToggleAutoRefresh: (enabled: boolean) => void;
-  onSelectShop: (shopId: string) => void;
-  onOpenAddShop: () => void;
-  onOpenEditShop: (shop: Shop) => void;
+  onOpenEditProfile: () => void;
+  onOpenMySalons: () => void;
+  onOpenSalonSettings: () => void;
   onOpenSettlements: () => void;
   onOpenReports: () => void;
-  onSavePersonalDetails: (updates: {
-    full_name: string;
-    phone: string | null;
-  }) => Promise<{ ok: boolean; error?: string }>;
   onSaveShopLocation: (
     shopId: string,
     coords: LatLngPoint
@@ -67,54 +56,54 @@ export function ProfileScreen({
   shops,
   activeShop,
   scrollToLocationSignal,
+  openHolidaysSignal = 0,
+  onConsumeLocationSignal,
+  onConsumeHolidaysSignal,
   language,
   notificationsEnabled,
   autoRefreshQueue,
   onChangeLanguage,
   onToggleNotifications,
   onToggleAutoRefresh,
-  onSelectShop,
-  onOpenAddShop,
-  onOpenEditShop,
+  onOpenEditProfile,
+  onOpenMySalons,
+  onOpenSalonSettings,
   onOpenSettlements,
   onOpenReports,
-  onSavePersonalDetails,
   onSaveShopLocation,
   onSignOut
 }: ProfileScreenProps) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const { display, change } = usePreferences();
   const finance = useFinance(activeShop.id, url => Linking.openURL(url));
-  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
-  const locationSectionYRef = useRef(0);
 
   const displayName =
     ownerProfile?.full_name?.trim() || ownerName || ownerEmail.split('@')[0] || 'Shop Owner';
 
-  const [editingPersonal, setEditingPersonal] = useState(false);
-  const [nameInput, setNameInput] = useState(displayName);
-  const [phoneInput, setPhoneInput] = useState(ownerProfile?.phone || '');
-  const [savingPersonal, setSavingPersonal] = useState(false);
-  const [personalError, setPersonalError] = useState<string | null>(null);
-  const [personalSuccess, setPersonalSuccess] = useState<string | null>(null);
-
-  const [locationExpanded, setLocationExpanded] = useState(false);
-  const [savingLocation, setSavingLocation] = useState(false);
+  // Bottom sheets
+  const [locationModalOpen, setLocationModalOpen] = useState(false);
   const [holidaysOpen, setHolidaysOpen] = useState(false);
-  const [infoModal, setInfoModal] = useState<'help' | 'privacy' | 'terms' | null>(null);
+  const [holidayCalendarOpen, setHolidayCalendarOpen] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date());
+  const [referralOpen, setReferralOpen] = useState(false);
+  const [languageOpen, setLanguageOpen] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [appSettingsOpen, setAppSettingsOpen] = useState(false);
+  const [helpLegalOpen, setHelpLegalOpen] = useState(false);
+  const [legalDetail, setLegalDetail] = useState<'help' | 'privacy' | 'terms' | 'about' | null>(
+    null
+  );
+  const [accountSecurityOpen, setAccountSecurityOpen] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [savingLocation, setSavingLocation] = useState(false);
 
   const [draftLocation, setDraftLocation] = useState<LatLngPoint | null>(
     activeShop.latitude != null && activeShop.longitude != null
       ? { latitude: activeShop.latitude, longitude: activeShop.longitude }
       : null
   );
-
-  useEffect(() => {
-    if (!editingPersonal) {
-      setNameInput(displayName);
-      setPhoneInput(ownerProfile?.phone || '');
-    }
-  }, [displayName, editingPersonal, ownerProfile?.phone]);
 
   useEffect(() => {
     setDraftLocation(
@@ -126,40 +115,28 @@ export function ProfileScreen({
 
   useEffect(() => {
     if (scrollToLocationSignal > 0) {
-      setLocationExpanded(true);
-      const timer = setTimeout(() => {
-        scrollRef.current?.scrollTo({
-          y: Math.max(0, locationSectionYRef.current - 12),
-          animated: true
-        });
-      }, 150);
-      return () => clearTimeout(timer);
+      setLocationModalOpen(true);
+      onConsumeLocationSignal?.();
     }
-  }, [scrollToLocationSignal]);
+  }, [onConsumeLocationSignal, scrollToLocationSignal]);
 
-  const handleSavePersonal = async () => {
-    const trimmedName = nameInput.trim();
-    if (trimmedName.length < 2) {
-      setPersonalError('Full name must be at least 2 characters.');
-      setPersonalSuccess(null);
-      return;
+  useEffect(() => {
+    if (openHolidaysSignal > 0) {
+      setHolidaysOpen(true);
+      onConsumeHolidaysSignal?.();
     }
+  }, [onConsumeHolidaysSignal, openHolidaysSignal]);
 
-    setSavingPersonal(true);
-    setPersonalError(null);
-    setPersonalSuccess(null);
-    const res = await onSavePersonalDetails({
-      full_name: trimmedName,
-      phone: phoneInput.trim() || null
-    });
-    setSavingPersonal(false);
-    if (res.ok) {
-      setEditingPersonal(false);
-      setPersonalSuccess('Personal details saved.');
-    } else {
-      setPersonalError(res.error || 'Could not update personal details.');
-    }
-  };
+  const calendarDays = useMemo(() => {
+    const year = calendarMonth.getFullYear();
+    const month = calendarMonth.getMonth();
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const cells: (number | null)[] = [];
+    for (let i = 0; i < firstDay; i++) cells.push(null);
+    for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+    return { year, month, cells };
+  }, [calendarMonth]);
 
   const handleSaveLocation = async () => {
     if (!draftLocation) {
@@ -171,7 +148,7 @@ export function ProfileScreen({
     setSavingLocation(false);
     if (res.ok) {
       Alert.alert('Location Saved', `${activeShop.name} map location has been updated.`);
-      setLocationExpanded(false);
+      setLocationModalOpen(false);
     } else {
       Alert.alert('Could Not Save', res.error || 'Please try again.');
     }
@@ -179,6 +156,12 @@ export function ProfileScreen({
 
   const shopReferralCode =
     activeShop.referral_code || `${activeShop.name.replace(/[^a-zA-Z0-9]/g, '').toUpperCase()}2026`;
+
+  const handleCopyReferral = async () => {
+    await Clipboard.setStringAsync(shopReferralCode);
+    setCopiedCode(true);
+    setTimeout(() => setCopiedCode(false), 2000);
+  };
 
   const handleShareReferral = async () => {
     try {
@@ -193,7 +176,7 @@ export function ProfileScreen({
   const handleSignOutPress = () => {
     showConfirmDialog({
       title: 'Logout',
-      message: 'Sign out of QuickCut Owner?',
+      message: 'Are you sure you want to log out?',
       confirmLabel: 'Logout',
       cancelLabel: 'Cancel',
       destructive: true,
@@ -201,79 +184,88 @@ export function ProfileScreen({
     });
   };
 
+  const holidaySubtitle =
+    finance.holidays.length === 0
+      ? 'No upcoming holidays'
+      : finance.holidays.length === 1
+        ? '1 upcoming holiday'
+        : `${finance.holidays.length} upcoming holidays`;
+
+  const salonCountLabel = `${shops.length}`;
+  const locationSubtitle =
+    activeShop.latitude != null ? 'Location configured' : 'Set your salon location';
+
   return (
     <Screen
       scroll
-      scrollRef={scrollRef}
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 28}
+      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + Math.max(insets.bottom, 12) + 20}
       edges={['left', 'right']}
     >
-      {/* Header Card */}
-      <Card style={[styles.identityCard, styles.sectionGap]}>
-        <Avatar name={displayName} size="lg" variant="ink" />
-        <AppText variant="heading" weight="800">
-          {displayName}
-        </AppText>
-        <StatusPill label="Shop Owner" tone="accent" icon="shield-checkmark-outline" />
-        <AppText variant="caption" color="secondary" selectable>
-          {ownerEmail}
-        </AppText>
+      {/* 1. COMPACT OWNER HEADER */}
+      <Card onPress={onOpenEditProfile} padding={14} style={[styles.ownerCard, styles.sectionGap]}>
+        <Avatar name={displayName} size="md" variant="ink" />
+        <View style={styles.ownerInfoCol}>
+          <AppText variant="subheading" weight="800" numberOfLines={1}>
+            {displayName}
+          </AppText>
+          <AppText variant="caption" color="accent" weight="700" numberOfLines={1}>
+            Salon Owner
+          </AppText>
+          <AppText variant="caption" color="secondary" numberOfLines={1}>
+            {ownerEmail}
+          </AppText>
+        </View>
+        <Pressable
+          onPress={onOpenEditProfile}
+          hitSlop={8}
+          accessibilityLabel="Edit profile"
+          style={styles.editIconBtn}
+        >
+          <Ionicons name="create-outline" size={20} color={theme.colors.textSecondary} />
+        </Pressable>
       </Card>
 
-      {/* 1. OWNER INFORMATION */}
+      {/* 2. BUSINESS */}
       <View style={styles.sectionGap}>
-        <ProfilePersonalSection
-          displayName={displayName}
-          phone={ownerProfile?.phone}
-          ownerEmail={ownerEmail}
-          editing={editingPersonal}
-          nameInput={nameInput}
-          onChangeName={setNameInput}
-          phoneInput={phoneInput}
-          onChangePhone={setPhoneInput}
-          saving={savingPersonal}
-          error={personalError}
-          success={personalSuccess}
-          onStartEdit={() => {
-            setPersonalError(null);
-            setPersonalSuccess(null);
-            setEditingPersonal(true);
-          }}
-          onCancelEdit={() => {
-            setEditingPersonal(false);
-            setPersonalError(null);
-          }}
-          onSave={handleSavePersonal}
-        />
-      </View>
-
-      {/* 2. SALON MANAGEMENT */}
-      <View style={styles.sectionGap}>
-        <ProfileShopsSection
-          shops={shops}
-          activeShopId={activeShop.id}
-          onSelectShop={onSelectShop}
-          onOpenAddShop={onOpenAddShop}
-          onOpenEditShop={onOpenEditShop}
-        />
-      </View>
-
-      <View
-        style={styles.sectionGap}
-        onLayout={e => {
-          locationSectionYRef.current = e.nativeEvent.layout.y;
-        }}
-      >
-        <SectionCard title="Salon Settings">
+        <SectionCard title="Business">
           <Pressable
-            onPress={() => onOpenEditShop(activeShop)}
-            style={[styles.listRow, { borderBottomColor: theme.colors.borderSubtle }]}
+            onPress={onOpenMySalons}
+            style={[styles.menuRow, { borderBottomColor: theme.colors.borderSubtle }]}
           >
-            <Ionicons name="options-outline" size={20} color={theme.colors.textSecondary} />
-            <View style={styles.rowTextCol}>
-              <AppText variant="body" weight="600">Edit salon, type & facilities</AppText>
+            <Ionicons name="storefront-outline" size={20} color={theme.colors.textSecondary} />
+            <AppText variant="body" weight="600" style={styles.menuTitle}>
+              My Salons ({salonCountLabel})
+            </AppText>
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+          </Pressable>
+
+          <Pressable
+            onPress={onOpenSalonSettings}
+            style={[styles.menuRow, { borderBottomColor: theme.colors.borderSubtle }]}
+          >
+            <Ionicons name="settings-outline" size={20} color={theme.colors.textSecondary} />
+            <View style={styles.menuTitleCol}>
+              <AppText variant="body" weight="600">
+                Salon Settings
+              </AppText>
+              <AppText variant="caption" color="secondary" numberOfLines={1}>
+                {activeShop.name}
+              </AppText>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+          </Pressable>
+
+          <Pressable
+            onPress={() => setLocationModalOpen(true)}
+            style={[styles.menuRow, { borderBottomColor: theme.colors.borderSubtle }]}
+          >
+            <Ionicons name="location-outline" size={20} color={theme.colors.textSecondary} />
+            <View style={styles.menuTitleCol}>
+              <AppText variant="body" weight="600">
+                Salon Location
+              </AppText>
               <AppText variant="caption" color="secondary">
-                Opening hours, photos & booking preferences
+                {locationSubtitle}
               </AppText>
             </View>
             <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
@@ -281,222 +273,302 @@ export function ProfileScreen({
 
           <Pressable
             onPress={() => setHolidaysOpen(true)}
-            style={[styles.listRow, { borderBottomColor: theme.colors.borderSubtle }]}
+            style={[styles.menuRow, { borderBottomColor: theme.colors.borderSubtle }]}
           >
             <Ionicons name="calendar-outline" size={20} color={theme.colors.textSecondary} />
-            <View style={styles.rowTextCol}>
-              <AppText variant="body" weight="600">Holiday management</AppText>
+            <View style={styles.menuTitleCol}>
+              <AppText variant="body" weight="600">
+                Holiday Management
+              </AppText>
               <AppText variant="caption" color="secondary">
-                {finance.holidays.length} upcoming holiday(s)
+                {holidaySubtitle}
               </AppText>
             </View>
             <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
           </Pressable>
 
-          <Pressable
-            onPress={() => setLocationExpanded(prev => !prev)}
-            style={styles.listRowNoBorder}
-          >
-            <Ionicons name="location-outline" size={20} color={theme.colors.textSecondary} />
-            <View style={styles.rowTextCol}>
-              <AppText variant="body" weight="600">Map location</AppText>
-              <AppText variant="caption" color="secondary">
-                {activeShop.latitude != null ? 'Pin set on map' : 'Not set yet'}
-              </AppText>
-            </View>
-            <Ionicons
-              name={locationExpanded ? 'chevron-up' : 'chevron-down'}
-              size={18}
-              color={theme.colors.textMuted}
-            />
-          </Pressable>
-
-          {locationExpanded ? (
-            <View style={styles.locationExpand}>
-              <LocationPicker value={draftLocation} onChange={setDraftLocation} />
-              <Button
-                label="Save Location"
-                variant="primary"
-                loading={savingLocation}
-                onPress={() => void handleSaveLocation()}
-                fullWidth
-              />
-            </View>
-          ) : null}
-        </SectionCard>
-      </View>
-
-      {/* 3. BUSINESS SETTINGS */}
-      <View style={styles.sectionGap}>
-        <SectionCard title="Business Settings">
-          <Pressable
-            onPress={() => void handleShareReferral()}
-            style={[styles.listRow, { borderBottomColor: theme.colors.borderSubtle }]}
-          >
+          <Pressable onPress={() => setReferralOpen(true)} style={styles.menuRowNoBorder}>
             <Ionicons name="share-social-outline" size={20} color={theme.colors.textSecondary} />
-            <View style={styles.rowTextCol}>
-              <AppText variant="body" weight="600">Referral code</AppText>
-              <AppText variant="caption" color="accent" weight="700">
-                {shopReferralCode} · Tap to share
-              </AppText>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
-          </Pressable>
-
-          <Pressable
-            onPress={onOpenSettlements}
-            style={[styles.listRow, { borderBottomColor: theme.colors.borderSubtle }]}
-          >
-            <Ionicons name="wallet-outline" size={20} color={theme.colors.textSecondary} />
-            <AppText variant="body" weight="600" style={styles.flexLabel}>
-              Settlement history
+            <AppText variant="body" weight="600" style={styles.menuTitle}>
+              Referral Code
+            </AppText>
+            <AppText variant="caption" color="accent" weight="700">
+              Share
             </AppText>
             <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
           </Pressable>
+        </SectionCard>
+      </View>
 
-          <Pressable onPress={onOpenReports} style={styles.listRowNoBorder}>
+      {/* 3. FINANCE */}
+      <View style={styles.sectionGap}>
+        <SectionCard title="Finance">
+          <Pressable
+            onPress={onOpenReports}
+            style={[styles.menuRow, { borderBottomColor: theme.colors.borderSubtle }]}
+          >
             <Ionicons name="bar-chart-outline" size={20} color={theme.colors.textSecondary} />
-            <AppText variant="body" weight="600" style={styles.flexLabel}>
+            <AppText variant="body" weight="600" style={styles.menuTitle}>
               Reports
             </AppText>
             <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
           </Pressable>
+
+          <Pressable onPress={onOpenSettlements} style={styles.menuRowNoBorder}>
+            <Ionicons name="wallet-outline" size={20} color={theme.colors.textSecondary} />
+            <AppText variant="body" weight="600" style={styles.menuTitle}>
+              Settlement History
+            </AppText>
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+          </Pressable>
         </SectionCard>
       </View>
 
-      {/* 4. APPLICATION SETTINGS */}
+      {/* 4. PREFERENCES */}
       <View style={styles.sectionGap}>
-        <SectionCard title="Application Settings">
+        <SectionCard title="Preferences">
           <Pressable
-            onPress={() => onChangeLanguage(language === 'en' ? 'ta' : 'en')}
-            style={[styles.listRow, { borderBottomColor: theme.colors.borderSubtle }]}
+            onPress={() => setLanguageOpen(true)}
+            style={[styles.menuRow, { borderBottomColor: theme.colors.borderSubtle }]}
           >
             <Ionicons name="language-outline" size={20} color={theme.colors.textSecondary} />
-            <View style={styles.rowTextCol}>
-              <AppText variant="body" weight="600">Language</AppText>
-              <AppText variant="caption" color="secondary">
-                {language === 'ta' ? 'தமிழ் (Tamil)' : 'English'}
-              </AppText>
-            </View>
+            <AppText variant="body" weight="600" style={styles.menuTitle}>
+              Language
+            </AppText>
+            <AppText variant="caption" color="secondary">
+              {language === 'ta' ? 'தமிழ்' : 'English'}
+            </AppText>
             <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
           </Pressable>
 
           <Pressable
-            onPress={() => change({ mode: display.mode === 'light' ? 'dark' : 'light' })}
-            style={[styles.listRow, { borderBottomColor: theme.colors.borderSubtle }]}
+            onPress={() => setThemeOpen(true)}
+            style={[styles.menuRow, { borderBottomColor: theme.colors.borderSubtle }]}
           >
             <Ionicons
-              name={display.mode === 'light' ? 'moon-outline' : 'sunny-outline'}
+              name={display.mode === 'dark' ? 'moon-outline' : 'sunny-outline'}
               size={20}
               color={theme.colors.textSecondary}
             />
-            <View style={styles.rowTextCol}>
-              <AppText variant="body" weight="600">Theme</AppText>
-              <AppText variant="caption" color="secondary">
-                {display.mode === 'dark' ? 'Dark mode' : 'Light mode'}
-              </AppText>
-            </View>
+            <AppText variant="body" weight="600" style={styles.menuTitle}>
+              Theme
+            </AppText>
+            <AppText variant="caption" color="secondary">
+              {display.mode === 'dark' ? 'Dark' : 'Light'}
+            </AppText>
             <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
           </Pressable>
 
-          <View style={[styles.listRow, { borderBottomColor: theme.colors.borderSubtle }]}>
-            <Ionicons name="notifications-outline" size={20} color={theme.colors.textSecondary} />
-            <View style={styles.rowTextCol}>
-              <AppText variant="body" weight="600">Notifications</AppText>
-              <AppText variant="caption" color="secondary">
-                {notificationsEnabled ? 'Queue & appointment alerts on' : 'Muted'}
-              </AppText>
-            </View>
-            <Switch
-              value={notificationsEnabled}
-              onValueChange={onToggleNotifications}
-              trackColor={{ false: theme.colors.borderStrong, true: theme.colors.ink }}
-              thumbColor={theme.colors.surface}
-            />
-          </View>
-
-          <View style={[styles.listRow, { borderBottomColor: theme.colors.borderSubtle }]}>
-            <Ionicons name="sync-outline" size={20} color={theme.colors.textSecondary} />
-            <View style={styles.rowTextCol}>
-              <AppText variant="body" weight="600">Auto refresh</AppText>
-              <AppText variant="caption" color="secondary">
-                {autoRefreshQueue ? 'On · Realtime + fallback polling' : 'Off'}
-              </AppText>
-            </View>
-            <Switch
-              value={autoRefreshQueue}
-              onValueChange={onToggleAutoRefresh}
-              trackColor={{ false: theme.colors.borderStrong, true: theme.colors.ink }}
-              thumbColor={theme.colors.surface}
-            />
-          </View>
-
           <Pressable
-            onPress={() => setInfoModal('help')}
-            style={[styles.listRow, { borderBottomColor: theme.colors.borderSubtle }]}
+            onPress={() => setNotificationsOpen(true)}
+            style={[styles.menuRow, { borderBottomColor: theme.colors.borderSubtle }]}
+          >
+            <Ionicons
+              name="notifications-outline"
+              size={20}
+              color={theme.colors.textSecondary}
+            />
+            <AppText variant="body" weight="600" style={styles.menuTitle}>
+              Notifications
+            </AppText>
+            <AppText variant="caption" color="secondary">
+              {notificationsEnabled ? 'On' : 'Off'}
+            </AppText>
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+          </Pressable>
+
+          <Pressable onPress={() => setAppSettingsOpen(true)} style={styles.menuRowNoBorder}>
+            <Ionicons name="options-outline" size={20} color={theme.colors.textSecondary} />
+            <AppText variant="body" weight="600" style={styles.menuTitle}>
+              App Settings
+            </AppText>
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+          </Pressable>
+        </SectionCard>
+      </View>
+
+      {/* 5. SUPPORT AND ACCOUNT */}
+      <View style={styles.sectionGap}>
+        <SectionCard title="Support & Account">
+          <Pressable
+            onPress={() => {
+              setLegalDetail(null);
+              setHelpLegalOpen(true);
+            }}
+            style={[styles.menuRow, { borderBottomColor: theme.colors.borderSubtle }]}
           >
             <Ionicons name="help-circle-outline" size={20} color={theme.colors.textSecondary} />
-            <AppText variant="body" weight="600" style={styles.flexLabel}>
-              Help and support
+            <AppText variant="body" weight="600" style={styles.menuTitle}>
+              Help & Legal
             </AppText>
             <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
           </Pressable>
 
-          <Pressable
-            onPress={() => setInfoModal('privacy')}
-            style={[styles.listRow, { borderBottomColor: theme.colors.borderSubtle }]}
-          >
-            <Ionicons name="shield-outline" size={20} color={theme.colors.textSecondary} />
-            <AppText variant="body" weight="600" style={styles.flexLabel}>
-              Privacy policy
-            </AppText>
-            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
-          </Pressable>
-
-          <Pressable onPress={() => setInfoModal('terms')} style={styles.listRowNoBorder}>
-            <Ionicons name="document-text-outline" size={20} color={theme.colors.textSecondary} />
-            <AppText variant="body" weight="600" style={styles.flexLabel}>
-              Terms and conditions
+          <Pressable onPress={() => setAccountSecurityOpen(true)} style={styles.menuRowNoBorder}>
+            <Ionicons
+              name="shield-checkmark-outline"
+              size={20}
+              color={theme.colors.textSecondary}
+            />
+            <AppText variant="body" weight="600" style={styles.menuTitle}>
+              Account & Security
             </AppText>
             <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
           </Pressable>
         </SectionCard>
       </View>
 
-      {/* 5. ACCOUNT */}
-      <View style={styles.sectionGap}>
-        <SectionCard title="Account">
-          <Pressable onPress={handleSignOutPress} style={styles.listRowNoBorder}>
-            <Ionicons name="log-out-outline" size={20} color={theme.colors.status.danger.solid} />
-            <AppText variant="body" weight="600" color="danger" style={styles.flexLabel}>
-              Logout
-            </AppText>
-            <Ionicons name="chevron-forward" size={18} color={theme.colors.status.danger.solid} />
-          </Pressable>
-        </SectionCard>
-      </View>
+      {/* 6. LOGOUT */}
+      <Pressable
+        onPress={handleSignOutPress}
+        accessibilityRole="button"
+        style={[
+          styles.logoutRow,
+          {
+            backgroundColor: theme.colors.status.danger.bg,
+            borderColor: theme.colors.status.danger.border,
+            borderRadius: theme.radius.lg
+          }
+        ]}
+      >
+        <Ionicons name="log-out-outline" size={20} color={theme.colors.status.danger.solid} />
+        <AppText variant="body" weight="700" color="danger">
+          Logout
+        </AppText>
+      </Pressable>
 
-      {/* Holiday Management Sheet */}
+      {/* Salon Location Modal */}
       <ModalSheet
-        visible={holidaysOpen}
-        onClose={() => setHolidaysOpen(false)}
-        title="Shop Holidays"
+        visible={locationModalOpen}
+        onClose={() => setLocationModalOpen(false)}
+        title="Salon Location"
         subtitle={activeShop.name}
       >
         <View style={styles.sheetGap}>
-          <Input
-            label="Holiday Date (YYYY-MM-DD)"
-            value={finance.holidayDate}
-            onChangeText={finance.setHolidayDate}
-            placeholder="2026-12-25"
-            maxLength={10}
+          <AppText variant="caption" color="secondary">
+            {activeShop.address}
+          </AppText>
+          <LocationPicker value={draftLocation} onChange={setDraftLocation} />
+          <Button
+            label="Save Location"
+            variant="primary"
+            fullWidth
+            loading={savingLocation}
+            onPress={() => void handleSaveLocation()}
           />
+        </View>
+      </ModalSheet>
+
+      {/* Holiday Management Modal */}
+      <ModalSheet
+        visible={holidaysOpen}
+        onClose={() => setHolidaysOpen(false)}
+        title="Holiday Management"
+        subtitle={activeShop.name}
+      >
+        <View style={styles.sheetGap}>
+          <Pressable
+            onPress={() => setHolidayCalendarOpen(prev => !prev)}
+            style={[
+              styles.dropdownTrigger,
+              {
+                borderColor: theme.colors.border,
+                backgroundColor: theme.colors.surfaceMuted,
+                borderRadius: theme.radius.md
+              }
+            ]}
+          >
+            <Ionicons name="calendar-outline" size={18} color={theme.colors.textSecondary} />
+            <AppText variant="body" weight="600" style={styles.menuTitle}>
+              {finance.holidayDate || 'Select holiday date'}
+            </AppText>
+            <Ionicons
+              name={holidayCalendarOpen ? 'chevron-up' : 'chevron-down'}
+              size={18}
+              color={theme.colors.textSecondary}
+            />
+          </Pressable>
+
+          {holidayCalendarOpen ? (
+            <View
+              style={[
+                styles.calendarCard,
+                {
+                  borderColor: theme.colors.border,
+                  backgroundColor: theme.colors.surface,
+                  borderRadius: theme.radius.md
+                }
+              ]}
+            >
+              <View style={styles.calendarHeader}>
+                <Pressable
+                  onPress={() =>
+                    setCalendarMonth(
+                      prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1)
+                    )
+                  }
+                  hitSlop={8}
+                >
+                  <Ionicons name="chevron-back" size={20} color={theme.colors.text} />
+                </Pressable>
+                <AppText variant="body" weight="700">
+                  {calendarMonth.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}
+                </AppText>
+                <Pressable
+                  onPress={() =>
+                    setCalendarMonth(
+                      prev => new Date(prev.getFullYear(), prev.getMonth() + 1, 1)
+                    )
+                  }
+                  hitSlop={8}
+                >
+                  <Ionicons name="chevron-forward" size={20} color={theme.colors.text} />
+                </Pressable>
+              </View>
+              <View style={styles.calendarGrid}>
+                {calendarDays.cells.map((day, idx) => {
+                  if (!day) return <View key={`empty-${idx}`} style={styles.calendarCell} />;
+                  const iso = `${calendarDays.year}-${String(calendarDays.month + 1).padStart(
+                    2,
+                    '0'
+                  )}-${String(day).padStart(2, '0')}`;
+                  const isSelected = iso === finance.holidayDate;
+                  return (
+                    <Pressable
+                      key={iso}
+                      onPress={() => {
+                        finance.setHolidayDate(iso);
+                        setHolidayCalendarOpen(false);
+                      }}
+                      style={[
+                        styles.calendarCell,
+                        isSelected && {
+                          backgroundColor: theme.colors.ink,
+                          borderRadius: theme.radius.sm
+                        }
+                      ]}
+                    >
+                      <AppText
+                        variant="caption"
+                        weight={isSelected ? '800' : '500'}
+                        color={isSelected ? 'onInk' : 'primary'}
+                      >
+                        {day}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
+
           <Input
-            label="Reason (optional)"
+            label="Holiday description (optional)"
             value={finance.holidayReason}
             onChangeText={finance.setHolidayReason}
             placeholder="Festival or maintenance"
           />
+
           <Button
             label="Add Holiday"
             variant="primary"
@@ -504,42 +576,270 @@ export function ProfileScreen({
             loading={finance.busy}
             onPress={finance.addHoliday}
           />
-          {finance.holidays.map(h => (
-            <View key={h.id} style={styles.holidayRow}>
-              <View style={styles.rowTextCol}>
-                <AppText variant="body" weight="700">{h.holiday_date}</AppText>
-                <AppText variant="caption" color="secondary">{h.reason || 'Shop Holiday'}</AppText>
+
+          {finance.holidays.length === 0 ? (
+            <AppText variant="caption" color="muted">
+              No upcoming holidays
+            </AppText>
+          ) : (
+            finance.holidays.map(h => (
+              <View key={h.id} style={styles.holidayRow}>
+                <View style={styles.menuTitleCol}>
+                  <AppText variant="body" weight="700">{h.holiday_date}</AppText>
+                  <AppText variant="caption" color="secondary">
+                    {h.reason || 'Shop Holiday'}
+                  </AppText>
+                </View>
+                <Button
+                  label="Remove"
+                  variant="ghost"
+                  size="sm"
+                  onPress={() => finance.removeHoliday(h.id)}
+                />
               </View>
-              <Button
-                label="Remove"
-                variant="ghost"
-                size="sm"
-                onPress={() => finance.removeHoliday(h.id)}
-              />
-            </View>
+            ))
+          )}
+        </View>
+      </ModalSheet>
+
+      {/* Referral Code Sheet */}
+      <ModalSheet
+        visible={referralOpen}
+        onClose={() => setReferralOpen(false)}
+        title="Referral Code"
+        subtitle={activeShop.name}
+      >
+        <View style={styles.sheetGap}>
+          <Card
+            style={[
+              styles.refCodeCard,
+              { backgroundColor: theme.colors.ink, borderColor: theme.colors.accent }
+            ]}
+          >
+            <AppText variant="title" color="accent" weight="800" align="center" selectable>
+              {shopReferralCode}
+            </AppText>
+          </Card>
+          <View style={styles.actionPair}>
+            <Button
+              label={copiedCode ? 'Copied' : 'Copy Code'}
+              variant="outline"
+              icon={copiedCode ? 'checkmark' : 'copy-outline'}
+              onPress={() => void handleCopyReferral()}
+              style={styles.flexBtn}
+            />
+            <Button
+              label="Share"
+              variant="accent"
+              icon="share-social-outline"
+              onPress={() => void handleShareReferral()}
+              style={styles.flexBtn}
+            />
+          </View>
+        </View>
+      </ModalSheet>
+
+      {/* Language Sheet */}
+      <ModalSheet visible={languageOpen} onClose={() => setLanguageOpen(false)} title="Language">
+        <View style={styles.sheetGap}>
+          {(
+            [
+              { key: 'en', label: 'English' },
+              { key: 'ta', label: 'தமிழ் (Tamil)' }
+            ] as const
+          ).map(opt => (
+            <Pressable
+              key={opt.key}
+              onPress={() => {
+                onChangeLanguage(opt.key);
+                setLanguageOpen(false);
+              }}
+              style={[styles.sheetOptionRow, { borderColor: theme.colors.border }]}
+            >
+              <AppText
+                variant="body"
+                weight={language === opt.key ? '700' : '500'}
+                style={styles.menuTitle}
+              >
+                {opt.label}
+              </AppText>
+              {language === opt.key ? (
+                <Ionicons name="checkmark" size={18} color={theme.colors.ink} />
+              ) : null}
+            </Pressable>
           ))}
         </View>
       </ModalSheet>
 
-      {/* Info Modal */}
+      {/* Theme Sheet */}
+      <ModalSheet visible={themeOpen} onClose={() => setThemeOpen(false)} title="Theme">
+        <View style={styles.sheetGap}>
+          {(
+            [
+              { key: 'light', label: 'Light' },
+              { key: 'dark', label: 'Dark' }
+            ] as const
+          ).map(opt => (
+            <Pressable
+              key={opt.key}
+              onPress={() => {
+                change({ mode: opt.key });
+                setThemeOpen(false);
+              }}
+              style={[styles.sheetOptionRow, { borderColor: theme.colors.border }]}
+            >
+              <AppText
+                variant="body"
+                weight={display.mode === opt.key ? '700' : '500'}
+                style={styles.menuTitle}
+              >
+                {opt.label}
+              </AppText>
+              {display.mode === opt.key ? (
+                <Ionicons name="checkmark" size={18} color={theme.colors.ink} />
+              ) : null}
+            </Pressable>
+          ))}
+        </View>
+      </ModalSheet>
+
+      {/* Notifications Sheet */}
       <ModalSheet
-        visible={!!infoModal}
-        onClose={() => setInfoModal(null)}
+        visible={notificationsOpen}
+        onClose={() => setNotificationsOpen(false)}
+        title="Notifications"
+      >
+        <View style={styles.sheetGap}>
+          <View style={styles.switchRow}>
+            <View style={styles.menuTitleCol}>
+              <AppText variant="body" weight="600">
+                Salon alerts & updates
+              </AppText>
+              <AppText variant="caption" color="secondary">
+                Queue, appointment, staff and settlement reminders
+              </AppText>
+            </View>
+            <Switch
+              value={notificationsEnabled}
+              onValueChange={onToggleNotifications}
+              trackColor={{ false: theme.colors.borderStrong, true: theme.colors.ink }}
+              thumbColor={notificationsEnabled ? theme.colors.accent : theme.colors.surface}
+            />
+          </View>
+        </View>
+      </ModalSheet>
+
+      {/* App Settings Sheet */}
+      <ModalSheet
+        visible={appSettingsOpen}
+        onClose={() => setAppSettingsOpen(false)}
+        title="App Settings"
+      >
+        <View style={styles.sheetGap}>
+          <View style={styles.switchRow}>
+            <View style={styles.menuTitleCol}>
+              <AppText variant="body" weight="600">
+                Auto refresh
+              </AppText>
+              <AppText variant="caption" color="secondary">
+                Automatically update salon information.
+              </AppText>
+            </View>
+            <Switch
+              value={autoRefreshQueue}
+              onValueChange={onToggleAutoRefresh}
+              trackColor={{ false: theme.colors.borderStrong, true: theme.colors.ink }}
+              thumbColor={autoRefreshQueue ? theme.colors.accent : theme.colors.surface}
+            />
+          </View>
+          <View style={[styles.versionRow, { borderTopColor: theme.colors.borderSubtle }]}>
+            <AppText variant="caption" color="secondary">Application version</AppText>
+            <AppText variant="caption" weight="700">1.0.0</AppText>
+          </View>
+        </View>
+      </ModalSheet>
+
+      {/* Help & Legal Sheet */}
+      <ModalSheet
+        visible={helpLegalOpen}
+        onClose={() => setHelpLegalOpen(false)}
         title={
-          infoModal === 'help'
+          legalDetail === 'help'
             ? 'Help & Support'
-            : infoModal === 'privacy'
+            : legalDetail === 'privacy'
               ? 'Privacy Policy'
-              : 'Terms & Conditions'
+              : legalDetail === 'terms'
+                ? 'Terms & Conditions'
+                : legalDetail === 'about'
+                  ? 'About QuickCut'
+                  : 'Help & Legal'
         }
       >
-        <AppText variant="body" color="secondary">
-          {infoModal === 'help'
-            ? 'Need assistance with settlements, staff accounts, or salon settings? Contact QuickCut Support via your registered owner email.'
-            : infoModal === 'privacy'
-              ? 'QuickCut protects customer and owner data. Customer phone numbers and names respect each customer’s privacy settings.'
-              : 'Salon owners retain 100% of service revenue. Walk-in convenience fees collected on behalf of QuickCut are settled per your shop schedule.'}
-        </AppText>
+        {legalDetail ? (
+          <View style={styles.sheetGap}>
+            <AppText variant="body" color="secondary">
+              {legalDetail === 'help'
+                ? 'For assistance with salon settings, staff accounts, or settlements, reach out through your registered QuickCut owner email.'
+                : legalDetail === 'privacy'
+                  ? 'QuickCut protects customer, staff, and owner data. Customer names and phone numbers respect each customer’s privacy settings.'
+                  : legalDetail === 'terms'
+                    ? 'Salon owners retain 100% of service revenue. Walk-in convenience fees collected on behalf of QuickCut are settled per your shop schedule.'
+                    : 'QuickCut Owner Mobile — Version 1.0.0'}
+            </AppText>
+            <Button label="Back" variant="outline" onPress={() => setLegalDetail(null)} />
+          </View>
+        ) : (
+          <View style={styles.sheetGap}>
+            {(
+              [
+                { key: 'help', label: 'Help & Support', icon: 'help-circle-outline' },
+                { key: 'privacy', label: 'Privacy Policy', icon: 'shield-outline' },
+                { key: 'terms', label: 'Terms & Conditions', icon: 'document-text-outline' },
+                { key: 'about', label: 'About QuickCut (v1.0.0)', icon: 'information-circle-outline' }
+              ] as const
+            ).map(item => (
+              <Pressable
+                key={item.key}
+                onPress={() => setLegalDetail(item.key)}
+                style={[styles.sheetOptionRow, { borderColor: theme.colors.border }]}
+              >
+                <Ionicons name={item.icon} size={20} color={theme.colors.textSecondary} />
+                <AppText variant="body" weight="600" style={styles.menuTitle}>
+                  {item.label}
+                </AppText>
+                <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </ModalSheet>
+
+      {/* Account & Security Sheet */}
+      <ModalSheet
+        visible={accountSecurityOpen}
+        onClose={() => setAccountSecurityOpen(false)}
+        title="Account & Security"
+        subtitle={ownerEmail}
+      >
+        <View style={styles.sheetGap}>
+          <Pressable
+            onPress={() => {
+              setAccountSecurityOpen(false);
+              onOpenEditProfile();
+            }}
+            style={[styles.sheetOptionRow, { borderColor: theme.colors.border }]}
+          >
+            <Ionicons name="person-outline" size={20} color={theme.colors.textSecondary} />
+            <AppText variant="body" weight="600" style={styles.menuTitle}>
+              Personal details
+            </AppText>
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+          </Pressable>
+          <AppText variant="caption" color="secondary">
+            Email changes and password resets are managed securely through your registered sign-in
+            account.
+          </AppText>
+        </View>
       </ModalSheet>
     </Screen>
   );
@@ -549,44 +849,121 @@ const styles = StyleSheet.create({
   sectionGap: {
     marginBottom: 14
   },
-  identityCard: {
+  ownerCard: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingVertical: 16
+    gap: 12
   },
-  listRow: {
+  ownerInfoCol: {
+    flex: 1,
+    gap: 1
+  },
+  editIconBtn: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     paddingVertical: 12,
-    minHeight: 48,
+    minHeight: 50,
     borderBottomWidth: StyleSheet.hairlineWidth
   },
-  listRowNoBorder: {
+  menuRowNoBorder: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     paddingVertical: 12,
-    minHeight: 48
+    minHeight: 50
   },
-  rowTextCol: {
-    flex: 1,
-    gap: 2
-  },
-  flexLabel: {
+  menuTitle: {
     flex: 1
   },
-  locationExpand: {
-    marginTop: 10,
-    gap: 10
+  menuTitleCol: {
+    flex: 1,
+    gap: 1
+  },
+  logoutRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderWidth: 1,
+    minHeight: 50,
+    marginBottom: 8
   },
   sheetGap: {
     gap: 10
+  },
+  dropdownTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    minHeight: 48
+  },
+  calendarCard: {
+    borderWidth: 1,
+    padding: 10,
+    gap: 8
+  },
+  calendarHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between'
+  },
+  calendarGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap'
+  },
+  calendarCell: {
+    width: '14.28%',
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center'
   },
   holidayRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 6
+    paddingVertical: 4
+  },
+  refCodeCard: {
+    borderWidth: 1.5,
+    paddingVertical: 16
+  },
+  actionPair: {
+    flexDirection: 'row',
+    gap: 10
+  },
+  flexBtn: {
+    flex: 1
+  },
+  sheetOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 48
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12
+  },
+  versionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 10,
+    marginTop: 4
   }
 });

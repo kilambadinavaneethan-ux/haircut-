@@ -28,10 +28,23 @@ export function generateTemporaryPassword(length = 10): string {
   return chars.join('');
 }
 
+const GENERIC_ADMIN_TITLES = new Set([
+  'platform administrator',
+  'platform admin',
+  'super admin',
+  'administrator',
+  'admin'
+]);
+
 export function getFirstName(fullName?: string | null): string {
   const trimmed = (fullName || '').trim();
   if (!trimmed) return 'Admin';
-  return trimmed.split(/\s+/)[0] || 'Admin';
+  if (GENERIC_ADMIN_TITLES.has(trimmed.toLowerCase())) return 'Admin';
+  const first = trimmed.split(/\s+/)[0] || 'Admin';
+  if (GENERIC_ADMIN_TITLES.has(first.toLowerCase()) && trimmed.toLowerCase().includes('admin')) {
+    return 'Admin';
+  }
+  return first;
 }
 
 export function getGreeting(): string {

@@ -39,6 +39,7 @@ import { ShopDetailModal } from './ShopDetailModal';
 export interface ShopsScreenProps {
   shops: Shop[];
   filter: ShopFilterKey;
+  initialSalonTypeFilter?: 'all' | SalonType | 'unclassified';
   onChangeFilter: (next: ShopFilterKey) => void;
   loading: boolean;
   refreshing: boolean;
@@ -55,6 +56,7 @@ export interface ShopsScreenProps {
 export function ShopsScreen({
   shops,
   filter,
+  initialSalonTypeFilter = 'all',
   onChangeFilter,
   loading,
   refreshing,
@@ -72,7 +74,13 @@ export function ShopsScreen({
   const [viewMode, setViewMode] = useState<'map' | 'list'>(Platform.OS !== 'web' ? 'map' : 'list');
   const [search, setSearch] = useState('');
   const [cityFilter, setCityFilter] = useState<string>('all');
-  const [salonTypeFilter, setSalonTypeFilter] = useState<'all' | SalonType | 'unclassified'>('all');
+  const [salonTypeFilter, setSalonTypeFilter] = useState<'all' | SalonType | 'unclassified'>(
+    initialSalonTypeFilter
+  );
+
+  useEffect(() => {
+    setSalonTypeFilter(initialSalonTypeFilter);
+  }, [initialSalonTypeFilter]);
   const [focusedShopId, setFocusedShopId] = useState<string | null>(null);
   const [selectedShop, setSelectedShop] = useState<Shop | null>(null);
   const [detailStats, setDetailStats] = useState<ShopDetailStats | null>(null);

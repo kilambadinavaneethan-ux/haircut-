@@ -29,11 +29,14 @@ export async function fetchCoreDashboardData(): Promise<CoreDashboardBundle> {
     ownerCountRes,
     staffCountRes,
     adminCountRes,
-    inQueueRes,
+    waitingRes,
+    inServiceRes,
     completedTodayRes,
-    completed7dRes,
+    completed7dRowsRes,
     completed30dRes,
-    signupsTodayRes
+    signupsTodayRes,
+    feePolicyRes,
+    settlementOverviewRes
   ] = await Promise.all([
     supabase.from('shops').select('*').order('created_at', { ascending: false }),
     supabase.from('support_tickets').select('*').order('created_at', { ascending: false }),
@@ -55,7 +58,11 @@ export async function fetchCoreDashboardData(): Promise<CoreDashboardBundle> {
     supabase
       .from('queue_entries')
       .select('id', { count: 'exact', head: true })
-      .in('status', ['waiting', 'in_service']),
+      .eq('status', 'waiting'),
+    supabase
+      .from('queue_entries')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'in_service'),
     supabase
       .from('queue_entries')
       .select('id', { count: 'exact', head: true })
@@ -63,7 +70,7 @@ export async function fetchCoreDashboardData(): Promise<CoreDashboardBundle> {
       .gte('completed_at', todayIso),
     supabase
       .from('queue_entries')
-      .select('id', { count: 'exact', head: true })
+      .select('completed_at')
       .eq('status', 'completed')
       .gte('completed_at', sevenDaysIso),
     supabase
@@ -74,7 +81,33 @@ export async function fetchCoreDashboardData(): Promise<CoreDashboardBundle> {
     supabase
       .from('profiles')
       .select('id', { count: 'exact', head: true })
-      .gte('created_at', todayIso)
+      .gte('created_at', todayIso),
+    (
+      supabase as unknown as {
+        rpc: (name: string) => Promise<{
+          data: { fees_enabled?: boolean } | null;
+          error: unknown;
+        }>;
+      }
+    )
+      .rpc('get_fee_policy')
+      .catch(() => ({ data: null, error: true })),
+    (
+      supabase as unknown as {
+        rpc: (name: string) => Promise<{
+          data: {
+            total_pending_paise?: number;
+            total_collected_paise?: number;
+            total_settled_paise?: number;
+            total_online_paise?: number;
+            open_disputes_count?: number;
+          } | null;
+          error: unknown;
+        }>;
+      }
+    )
+      .rpc('admin_settlement_overview')
+      .catch(() => ({ data: null, error: true }))
   ]);
 
   const shops = (shopsRes.data as unknown as Shop[]) || [];
@@ -115,12 +148,44 @@ export async function fetchCoreDashboardData(): Promise<CoreDashboardBundle> {
     t => t.status === 'open' || t.status === 'in_progress'
   ).length;
 
+  const completed7dRows =
+    (completed7dRowsRes.data as unknown as { completed_at?: string | null }[] | null) ?? [];
+
+  const dailyBuckets: { dateKey: string; label: string; count: number }[] = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate()
+    ).padStart(2, '0')}`;
+    const label = d.toLocaleDateString('en-IN', { weekday: 'short' }).slice(0, 2);
+    dailyBuckets.push({ dateKey, label, count: 0 });
+  }
+  const bucketMap = new Map(dailyBuckets.map(b => [b.dateKey, b]));
+  for (const row of completed7dRows) {
+    if (!row.completed_at) continue;
+    const d = new Date(row.completed_at);
+    if (Number.isNaN(d.getTime())) continue;
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate()
+    ).padStart(2, '0')}`;
+    const bucket = bucketMap.get(key);
+    if (bucket) bucket.count += 1;
+  }
+
+  const waitingNow = waitingRes.count ?? 0;
+  const inServiceNow = inServiceRes.count ?? 0;
+  const ov = settlementOverviewRes.data;
+  const feesAvailable = Boolean(ov && !settlementOverviewRes.error);
+  const feesEnabled = Boolean(feePolicyRes.data?.fees_enabled);
+
   const firstErr =
     shopsRes.error ||
     ticketsRes.error ||
     barbersRes.error ||
     staffRes.error ||
-    inQueueRes.error ||
+    waitingRes.error ||
+    inServiceRes.error ||
     custCountRes.error;
 
   return {
@@ -142,12 +207,23 @@ export async function fetchCoreDashboardData(): Promise<CoreDashboardBundle> {
       ownersCount: ownerCountRes.count ?? 0,
       staffCount: staffCountRes.count ?? 0,
       adminsCount: adminCountRes.count ?? 0,
-      inQueueNow: inQueueRes.count ?? 0,
+      inQueueNow: waitingNow + inServiceNow,
+      waitingNow,
+      inServiceNow,
       completedToday: completedTodayRes.count ?? 0,
-      completed7d: completed7dRes.count ?? 0,
+      completed7d: completed7dRows.length,
       completed30d: completed30dRes.count ?? 0,
       newSignupsToday: signupsTodayRes.count ?? 0,
       openTicketsCount,
+      openDisputesCount: Number(ov?.open_disputes_count ?? 0),
+      feesAvailable,
+      feesEnabled,
+      onlineFeesPaise: Number(ov?.total_online_paise ?? 0),
+      walkinFeesPaise: Number(ov?.total_collected_paise ?? 0),
+      pendingSettlementPaise: Number(ov?.total_pending_paise ?? 0),
+      settledPaise: Number(ov?.total_settled_paise ?? 0),
+      dailyCompleted7d: dailyBuckets.map(b => ({ label: b.label, count: b.count })),
+      lastSyncedAt: Date.now(),
       currentMonth
     },
     firstError: firstErr

@@ -42,7 +42,9 @@ export type OwnerSubScreen =
   | 'settlements'
   | 'salaries'
   | 'salon_settings'
-  | 'invitation_history';
+  | 'invitation_history'
+  | 'edit_profile'
+  | 'my_salons';
 
 export interface IssuedStaffCredentials {
   name: string;
@@ -65,6 +67,7 @@ export function useOwnerApp() {
   const [subScreen, setSubScreen] = useState<OwnerSubScreen>(null);
   const [settings, setSettings] = useState<OwnerSettings>(DEFAULT_OWNER_SETTINGS);
   const [scrollToLocationSignal, setScrollToLocationSignal] = useState(0);
+  const [openHolidaysSignal, setOpenHolidaysSignal] = useState(0);
 
   const setActiveTab = useCallback((tab: OwnerTabKey) => {
     setSubScreen(null);
@@ -412,6 +415,10 @@ export function useOwnerApp() {
     handleUpdateSettings,
     scrollToLocationSignal,
     triggerScrollToLocation: () => setScrollToLocationSignal(n => n + 1),
+    clearScrollToLocation: () => setScrollToLocationSignal(0),
+    openHolidaysSignal,
+    triggerOpenHolidays: () => setOpenHolidaysSignal(n => n + 1),
+    clearOpenHolidays: () => setOpenHolidaysSignal(0),
     addShopVisible,
     setAddShopVisible,
     editingShop,

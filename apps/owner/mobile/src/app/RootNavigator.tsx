@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppText, FloatingTabBar, LoadingState, useTheme, WalkinCustomerModal } from '@quickcut/ui';
+import { AppText, Button, ErrorBanner, FloatingTabBar, LoadingState, useTheme, WalkinCustomerModal } from '@quickcut/ui';
 import { AddShopModal } from '../components/AddShopModal';
 import { EditShopModal } from '../components/EditShopModal';
 import { GenerateJoiningCodeSheet } from '../components/GenerateJoiningCodeSheet';
@@ -16,7 +16,10 @@ import { AuthScreen } from '../screens/Auth/AuthScreen';
 import { ExpensesScreen } from '../screens/Expenses/ExpensesScreen';
 import { HomeScreen } from '../screens/Home/HomeScreen';
 import { FirstShopScreen } from '../screens/Onboarding/FirstShopScreen';
+import { EditOwnerProfileScreen } from '../screens/Profile/EditOwnerProfileScreen';
+import { MySalonsScreen } from '../screens/Profile/MySalonsScreen';
 import { ProfileScreen } from '../screens/Profile/ProfileScreen';
+import { SalonSettingsScreen } from '../screens/Profile/SalonSettingsScreen';
 import { QueueScreen } from '../screens/Queue/QueueScreen';
 import { ReportsScreen } from '../screens/Reports/ReportsScreen';
 import { StaffSalariesScreen } from '../screens/Salaries/StaffSalariesScreen';
@@ -87,7 +90,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     return () => sub.remove();
   }, [app, joiningCodeOpen, onBack]);
 
-  if (app.authLoading) {
+  if (app.authLoading || (app.ownerUser && !app.hasLoadedShops && !app.dataError)) {
     return (
       <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
         <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
@@ -103,6 +106,19 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         </View>
         <LoadingState message="Loading QuickCut Owner App..." />
       </View>
+    );
+  }
+
+  if (app.ownerUser && !app.hasLoadedShops && app.dataError) {
+    return (
+      <SafeAreaView
+        style={[styles.centerContainer, { backgroundColor: theme.colors.background, padding: 20 }]}
+        edges={['top', 'left', 'right']}
+      >
+        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
+        <ErrorBanner message={app.dataError} onRetry={() => void app.loadOwnerData()} />
+        <Button label="Sign Out" variant="outline" onPress={() => void app.handleSignOut()} />
+      </SafeAreaView>
     );
   }
 
@@ -197,6 +213,50 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           refreshSignal={inviteRefreshSignal}
           onBack={() => app.setSubScreen(null)}
           onOpenGenerateCode={() => setJoiningCodeOpen(true)}
+        />
+      ) : app.subScreen === 'edit_profile' ? (
+        <EditOwnerProfileScreen
+          ownerId={app.ownerUser.id}
+          ownerEmail={app.ownerUser.email}
+          ownerName={app.ownerUser.name}
+          ownerProfile={app.ownerProfile}
+          onBack={() => app.setSubScreen(null)}
+          onSave={app.handleSavePersonalDetails}
+        />
+      ) : app.subScreen === 'my_salons' ? (
+        <MySalonsScreen
+          shops={app.shops}
+          activeShopId={app.activeShop.id}
+          onBack={() => app.setSubScreen(null)}
+          onSelectShop={app.selectShop}
+          onOpenAddShop={() => app.setAddShopVisible(true)}
+          onOpenEditShop={shop => app.setEditingShop(shop)}
+          onOpenLocation={() => {
+            app.setSubScreen(null);
+            app.setActiveTab('profile');
+            app.triggerScrollToLocation();
+          }}
+          onOpenHolidays={() => {
+            app.setSubScreen(null);
+            app.setActiveTab('profile');
+            app.triggerOpenHolidays();
+          }}
+        />
+      ) : app.subScreen === 'salon_settings' ? (
+        <SalonSettingsScreen
+          activeShop={app.activeShop}
+          onBack={() => app.setSubScreen(null)}
+          onOpenEditShop={shop => app.setEditingShop(shop)}
+          onOpenLocation={() => {
+            app.setSubScreen(null);
+            app.setActiveTab('profile');
+            app.triggerScrollToLocation();
+          }}
+          onOpenHolidays={() => {
+            app.setSubScreen(null);
+            app.setActiveTab('profile');
+            app.triggerOpenHolidays();
+          }}
         />
       ) : app.activeTab === 'home' ? (
         <HomeScreen
@@ -306,6 +366,9 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           shops={app.shops}
           activeShop={app.activeShop}
           scrollToLocationSignal={app.scrollToLocationSignal}
+          openHolidaysSignal={app.openHolidaysSignal}
+          onConsumeLocationSignal={app.clearScrollToLocation}
+          onConsumeHolidaysSignal={app.clearOpenHolidays}
           language={app.settings.language}
           notificationsEnabled={app.settings.notificationsEnabled}
           autoRefreshQueue={app.settings.autoRefreshQueue}
@@ -316,12 +379,11 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onToggleAutoRefresh={autoRefreshQueue =>
             app.handleUpdateSettings({ autoRefreshQueue })
           }
-          onSelectShop={app.selectShop}
-          onOpenAddShop={() => app.setAddShopVisible(true)}
-          onOpenEditShop={shop => app.setEditingShop(shop)}
+          onOpenEditProfile={() => app.setSubScreen('edit_profile')}
+          onOpenMySalons={() => app.setSubScreen('my_salons')}
+          onOpenSalonSettings={() => app.setSubScreen('salon_settings')}
           onOpenSettlements={() => app.setSubScreen('settlements')}
           onOpenReports={() => app.setSubScreen('reports')}
-          onSavePersonalDetails={app.handleSavePersonalDetails}
           onSaveShopLocation={app.handleSaveShopLocation}
           onSignOut={() => void app.handleSignOut()}
         />
