@@ -49,8 +49,9 @@ export async function fetchShopDetailsBundle(shopId: string): Promise<ShopDetail
         .select('*')
         .eq('shop_id', shopId)
         .in('appointment_status', ['pending_payment', 'confirmed', 'checked_in', 'in_service'])
+        .gte('appointment_end', new Date(Date.now() - 24 * 3600_000).toISOString())
         .order('appointment_start', { ascending: true })
-        .limit(50),
+        .limit(60),
       fetchShopQueueEntries({
         shopId,
         statuses: ['waiting', 'in_service']
@@ -83,6 +84,16 @@ export function subscribeToShopQueueChanges(shopId: string, onChange: () => void
         event: '*',
         schema: 'public',
         table: 'queue_entries',
+        filter: `shop_id=eq.${shopId}`
+      },
+      onChange
+    )
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'appointments',
         filter: `shop_id=eq.${shopId}`
       },
       onChange

@@ -39,6 +39,115 @@ export const TRANSLATIONS: Record<string, { en: string; ta: string }> = {
   select_salon_type: {
     en: 'Select Your Salon Type',
     ta: 'உங்கள் சலூன் வகையைத் தேர்வு செய்யவும்'
+  },
+  // Validation & Auth Messages (English + Tamil)
+  'validation.full_name_required': {
+    en: 'Please enter your full name.',
+    ta: 'உங்கள் முழுப் பெயரை உள்ளிடவும்.'
+  },
+  'validation.full_name_invalid': {
+    en: 'Please enter a valid name.',
+    ta: 'சரியான பெயரை உள்ளிடவும்.'
+  },
+  'validation.email_required': {
+    en: 'Please enter your email address.',
+    ta: 'உங்கள் மின்னஞ்சல் முகவரியை உள்ளிடவும்.'
+  },
+  'validation.email_invalid': {
+    en: 'Please enter a valid email address.',
+    ta: 'சரியான மின்னஞ்சல் முகவரியை உள்ளிடவும்.'
+  },
+  'validation.mobile_required': {
+    en: 'Please enter your mobile number.',
+    ta: 'உங்கள் மொபைல் எண்ணை உள்ளிடவும்.'
+  },
+  'validation.mobile_invalid': {
+    en: 'Please enter a valid 10-digit mobile number.',
+    ta: 'சரியான 10 இலக்க மொபைல் எண்ணை உள்ளிடவும்.'
+  },
+  'validation.password_required': {
+    en: 'Please enter your password.',
+    ta: 'உங்கள் கடவுச்சொல்லை உள்ளிடவும்.'
+  },
+  'validation.password_policy': {
+    en: 'Password must be between 6 and 72 characters.',
+    ta: 'கடவுச்சொல் 6 முதல் 72 எழுத்துகளுக்குள் இருக்க வேண்டும்.'
+  },
+  'validation.confirm_password_required': {
+    en: 'Please confirm your password.',
+    ta: 'உங்கள் கடவுச்சொல்லை உறுதிப்படுத்தவும்.'
+  },
+  'validation.passwords_mismatch': {
+    en: 'Passwords do not match.',
+    ta: 'கடவுச்சொற்கள் பொருந்தவில்லை.'
+  },
+  'validation.terms_required': {
+    en: 'Please accept the Terms and Conditions to continue.',
+    ta: 'தொடர விதிமுறைகள் மற்றும் நிபந்தனைகளை ஏற்கவும்.'
+  },
+  'validation.salon_type_required': {
+    en: "Please select Men's, Women's or Unisex Salon.",
+    ta: 'உங்கள் சலூன் வகையைத் தேர்வு செய்யவும்.'
+  },
+  'validation.salon_name_required': {
+    en: 'Please enter your salon name.',
+    ta: 'உங்கள் சலூன் பெயரை உள்ளிடவும்.'
+  },
+  'validation.salon_address_required': {
+    en: 'Please enter your salon address.',
+    ta: 'உங்கள் சலூன் முகவரியை உள்ளிடவும்.'
+  },
+  'validation.salon_location_required': {
+    en: 'Please select your salon location on the map.',
+    ta: 'உங்கள் சலூன் இருப்பிடத்தைத் தேர்வு செய்யவும்.'
+  },
+  'validation.pin_invalid': {
+    en: 'Please enter a valid 6-digit PIN code.',
+    ta: 'சரியான 6 இலக்க அஞ்சல் குறியீட்டை உள்ளிடவும்.'
+  },
+  'validation.hours_invalid': {
+    en: 'Please select valid opening and closing hours.',
+    ta: 'சரியான திறப்பு மற்றும் மூடும் நேரத்தைத் தேர்வு செய்யவும்.'
+  },
+  'validation.joining_code_required': {
+    en: 'Please enter your joining code.',
+    ta: 'உங்கள் இணைப்புக் குறியீட்டை உள்ளிடவும்.'
+  },
+  'validation.joining_code_invalid': {
+    en: 'Invalid or expired joining code.',
+    ta: 'தவறான அல்லது காலாவதியான இணைப்புக் குறியீடு.'
+  },
+  'validation.salon_required': {
+    en: 'Please select a salon.',
+    ta: 'ஒரு சலூனைத் தேர்வு செய்யவும்.'
+  },
+  'validation.unable_join_salon': {
+    en: 'Unable to join this salon.',
+    ta: 'இந்த சலூனில் இணைய முடியவில்லை.'
+  },
+  'validation.staff_details_required': {
+    en: 'Please complete all required staff details.',
+    ta: 'தேவையான அனைத்து ஊழியர் விவரங்களையும் நிரப்பவும்.'
+  },
+  'validation.complete_required': {
+    en: 'Please complete all required fields.',
+    ta: 'தேவையான அனைத்து விவரங்களையும் நிரப்பவும்.'
+  },
+  'validation.check_internet': {
+    en: 'Please check your internet connection and try again.',
+    ta: 'உங்கள் இணைய இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.'
+  },
+  'validation.timeout': {
+    en: 'Registration is taking longer than expected. Please check your email or sign-in status before retrying.',
+    ta: 'பதிவு எதிர்பார்த்ததை விட அதிக நேரம் எடுக்கிறது. மீண்டும் முயற்சிக்கும் முன் உங்கள் மின்னஞ்சலைச் சரிபார்க்கவும்.'
+  },
+  'validation.registration_success': {
+    en: 'Registration successful.',
+    ta: 'பதிவு வெற்றிகரமாக முடிந்தது.'
+  },
+  'validation.registration_failed': {
+    en: 'Registration failed. Please try again.',
+    ta: 'பதிவு தோல்வியடைந்தது. மீண்டும் முயற்சிக்கவும்.'
   }
 };
 

@@ -75,8 +75,9 @@ export async function fetchOwnerShopScopedData(shopId: string): Promise<{
       .select('*')
       .eq('shop_id', shopId)
       .in('appointment_status', ['pending_payment', 'confirmed', 'checked_in', 'in_service'])
+      .gte('appointment_end', new Date(Date.now() - 24 * 3600_000).toISOString())
       .order('appointment_start', { ascending: true })
-      .limit(40)
+      .limit(60)
   ]);
 
   const firstQueryErr =
@@ -119,6 +120,19 @@ export function subscribeToOwnerShopQueue(
         event: '*',
         schema: 'public',
         table: 'queue_entries',
+        filter: `shop_id=eq.${shopId}`
+      },
+      () => {
+        if (debounceTimer) clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(onChange, 500);
+      }
+    )
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'appointments',
         filter: `shop_id=eq.${shopId}`
       },
       () => {

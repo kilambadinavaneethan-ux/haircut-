@@ -32,16 +32,23 @@ export interface FloatingTabBarProps<T extends string = string> {
   activeTab: T;
   onSelectTab: (tab: T) => void;
   embedded?: boolean;
+  compact?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
 interface AnimatedTabButtonProps<T extends string> {
   tab: FloatingTabItem<T>;
   active: boolean;
+  compact?: boolean;
   onPress: () => void;
 }
 
-function AnimatedTabButton<T extends string>({ tab, active, onPress }: AnimatedTabButtonProps<T>) {
+function AnimatedTabButton<T extends string>({
+  tab,
+  active,
+  compact = false,
+  onPress
+}: AnimatedTabButtonProps<T>) {
   const theme = useTheme();
   const { t } = usePreferences();
   const badgeCount = tab.badge && tab.badge > 0 ? tab.badge : 0;
@@ -139,7 +146,7 @@ function AnimatedTabButton<T extends string>({ tab, active, onPress }: AnimatedT
       accessibilityRole="tab"
       accessibilityLabel={badgeCount > 0 ? `${t(tab.label)}, ${badgeCount}` : t(tab.label)}
       accessibilityState={{ selected: active }}
-      style={[styles.tabBtn, { borderRadius: theme.radius.full }]}
+      style={[styles.tabBtn, compact && styles.tabBtnCompact, { borderRadius: theme.radius.full }]}
     >
       <Animated.View style={[styles.tabInner, { transform: [{ scale: pressScale }] }]}>
         <View style={styles.iconWrap}>
@@ -213,6 +220,7 @@ export function FloatingTabBar<T extends string = string>({
   activeTab,
   onSelectTab,
   embedded = false,
+  compact = false,
   style
 }: FloatingTabBarProps<T>) {
   const theme = useTheme();
@@ -260,6 +268,7 @@ export function FloatingTabBar<T extends string = string>({
       accessibilityRole="tablist"
       style={[
         styles.bar,
+        compact && styles.barCompact,
         {
           backgroundColor: theme.colors.ink,
           borderColor: theme.colors.accentBorder,
@@ -290,6 +299,7 @@ export function FloatingTabBar<T extends string = string>({
             key={tab.key}
             tab={tab}
             active={tab.key === activeTab}
+            compact={compact}
             onPress={() => onSelectTab(tab.key)}
           />
         ))}
@@ -320,6 +330,9 @@ const styles = StyleSheet.create({
     padding: 6,
     borderWidth: 1
   },
+  barCompact: {
+    padding: 4
+  },
   tabTrack: {
     position: 'relative',
     flexDirection: 'row',
@@ -339,6 +352,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 6,
     paddingHorizontal: 4
+  },
+  tabBtnCompact: {
+    minHeight: 42,
+    paddingVertical: 4
   },
   tabInner: {
     alignItems: 'center',

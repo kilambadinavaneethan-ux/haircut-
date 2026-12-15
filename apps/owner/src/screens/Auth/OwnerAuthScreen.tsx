@@ -1,8 +1,19 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import {
+  mapSupabaseAuthError,
+  translate,
+  validateConfirmPassword,
+  validateEmail,
+  validateFullName,
+  validateMobileNumber,
+  validateOwnerAccountStep,
+  validatePassword,
+  validateTermsAccepted
+} from '@quickcut/shared';
 import { THEME } from '../../theme';
 import { signInOwnerWithPassword, signUpOwnerAccount } from '../../services/ownerWebAuthService';
 import { ForgotPasswordModal } from './ForgotPasswordModal';
-import { OwnerAuthFormFields } from './OwnerAuthFormFields';
+import { OwnerAuthFormFields, OwnerWebAuthField } from './OwnerAuthFormFields';
 import { IconAlertCircle, IconCheckCircle } from '../../components/Icons';
 
 interface OwnerAuthScreenProps {
@@ -14,79 +25,147 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [phone, setPhone] = useState('');
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
+  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<OwnerWebAuthField, string>>>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
 
-  const formatOwnerAuthError = (err: unknown): string => {
-    const raw = err instanceof Error ? err.message : 'Authentication failed';
-    if (raw.includes('Database error querying schema')) {
-      return 'Database schema error: auth.users has NULL token columns. Please execute supabase/fix_auth_schema.sql in your Supabase SQL Editor.';
-    }
-    return raw;
+  const submitLockRef = useRef(false);
+  const fullNameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const confirmPasswordRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
+  const termsRef = useRef<HTMLInputElement>(null);
+
+  const fieldRefs = {
+    fullName: fullNameRef,
+    email: emailRef,
+    password: passwordRef,
+    confirmPassword: confirmPasswordRef,
+    phone: phoneRef,
+    terms: termsRef
   };
 
-  const executeOwnerSignIn = async (cleanEmail: string, cleanPassword: string) => {
+  const focusField = (field: OwnerWebAuthField | null) => {
+    if (!field) return;
+    const el = fieldRefs[field]?.current;
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.focus();
+    }
+  };
+
+  const updateSingleError = (field: OwnerWebAuthField, errMsg: string | null) => {
+    setFieldErrors(prev => {
+      if (!prev[field] && !errMsg) return prev;
+      const next = { ...prev };
+      if (errMsg) next[field] = errMsg;
+      else delete next[field];
+      return next;
+    });
+  };
+
+  const executeOwnerSignIn = async (cleanEmail: string, rawPassword: string) => {
+    if (submitLockRef.current) return;
+    submitLockRef.current = true;
     setErrorMessage(null);
     setSuccessMessage(null);
     setLoading(true);
     try {
-      const signedIn = await signInOwnerWithPassword(cleanEmail, cleanPassword);
+      const signedIn = await signInOwnerWithPassword(cleanEmail, rawPassword);
       if (signedIn) {
         onAuthSuccess();
       }
     } catch (err: unknown) {
-      setErrorMessage(formatOwnerAuthError(err));
+      setErrorMessage(mapSupabaseAuthError(err, { context: 'signin' }));
     } finally {
+      submitLockRef.current = false;
       setLoading(false);
     }
   };
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || loading) return;
     setErrorMessage(null);
     setSuccessMessage(null);
-
-    const cleanEmail = email.trim();
-    const cleanPassword = password.trim();
-
-    if (!cleanEmail || !cleanPassword) {
-      setErrorMessage('Please provide both your email address and password.');
-      return;
-    }
-
-    if (isSignUp && !fullName.trim()) {
-      setErrorMessage('Please provide your full legal name or shop owner name.');
-      return;
-    }
+    setHasAttemptedSubmit(true);
 
     if (!isSignUp) {
-      await executeOwnerSignIn(cleanEmail, cleanPassword);
+      const nextErrors: Partial<Record<OwnerWebAuthField, string>> = {};
+      const emailErr = validateEmail(email);
+      if (emailErr) nextErrors.email = emailErr;
+      if (!password) nextErrors.password = translate('validation.password_required', 'en');
+      setFieldErrors(nextErrors);
+      if (Object.keys(nextErrors).length > 0) {
+        focusField(nextErrors.email ? 'email' : 'password');
+        return;
+      }
+      await executeOwnerSignIn(email.trim(), password);
       return;
     }
 
+    const validation = validateOwnerAccountStep({
+      fullName,
+      phone,
+      email,
+      password,
+      confirmPassword,
+      termsAccepted,
+      requireTerms: true,
+      requirePhone: false
+    });
+    setFieldErrors(validation.errors as Partial<Record<OwnerWebAuthField, string>>);
+    if (!validation.valid) {
+      focusField((validation.firstErrorField as OwnerWebAuthField) ?? null);
+      return;
+    }
+
+    submitLockRef.current = true;
     setLoading(true);
     try {
-      const created = await signUpOwnerAccount({
-        email: cleanEmail,
-        password: cleanPassword,
+      const result = await signUpOwnerAccount({
+        email: email.trim(),
+        password,
         fullName: fullName.trim(),
         phone: phone.trim() || null
       });
 
-      if (created) {
-        setSuccessMessage('Account created successfully! Signing in...');
+      if (result.alreadyExists) {
+        setErrorMessage(
+          'Unable to complete registration. If you already have an account, try signing in or resetting your password.'
+        );
+        return;
+      }
+
+      if (result.needsEmailConfirmation) {
+        setIsSignUp(false);
+        setFieldErrors({});
+        setHasAttemptedSubmit(false);
+        setSuccessMessage(
+          'Account created! Please check your email inbox to confirm your address before signing in.'
+        );
+        return;
+      }
+
+      if (result.signedIn) {
+        setSuccessMessage('Account created successfully! Opening dashboard...');
         setTimeout(() => {
           onAuthSuccess();
-        }, 600);
+        }, 500);
       }
     } catch (err: unknown) {
-      setErrorMessage(formatOwnerAuthError(err));
+      setErrorMessage(mapSupabaseAuthError(err, { context: 'signup' }));
     } finally {
+      submitLockRef.current = false;
       setLoading(false);
     }
   };
@@ -96,6 +175,8 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
     const devPassword = 'Password123!';
     setEmail(devEmail);
     setPassword(devPassword);
+    setFieldErrors({});
+    setHasAttemptedSubmit(false);
     setIsSignUp(false);
     void executeOwnerSignIn(devEmail, devPassword);
   };
@@ -179,6 +260,8 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
               type="button"
               onClick={() => {
                 setIsSignUp(false);
+                setFieldErrors({});
+                setHasAttemptedSubmit(false);
                 setErrorMessage(null);
                 setSuccessMessage(null);
               }}
@@ -200,6 +283,8 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
               type="button"
               onClick={() => {
                 setIsSignUp(true);
+                setFieldErrors({});
+                setHasAttemptedSubmit(false);
                 setErrorMessage(null);
                 setSuccessMessage(null);
               }}
@@ -289,15 +374,61 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
           <OwnerAuthFormFields
             isSignUp={isSignUp}
             fullName={fullName}
-            onChangeFullName={setFullName}
+            onChangeFullName={val => {
+              setFullName(val);
+              if (hasAttemptedSubmit || fieldErrors.fullName) {
+                updateSingleError('fullName', validateFullName(val));
+              }
+            }}
             email={email}
-            onChangeEmail={setEmail}
+            onChangeEmail={val => {
+              setEmail(val);
+              if (hasAttemptedSubmit || fieldErrors.email) {
+                updateSingleError('email', validateEmail(val));
+              }
+            }}
             password={password}
-            onChangePassword={setPassword}
+            onChangePassword={val => {
+              setPassword(val);
+              if (hasAttemptedSubmit || fieldErrors.password) {
+                updateSingleError(
+                  'password',
+                  isSignUp
+                    ? validatePassword(val)
+                    : !val
+                      ? translate('validation.password_required', 'en')
+                      : null
+                );
+              }
+              if (isSignUp && (hasAttemptedSubmit || fieldErrors.confirmPassword)) {
+                updateSingleError('confirmPassword', validateConfirmPassword(val, confirmPassword));
+              }
+            }}
+            confirmPassword={confirmPassword}
+            onChangeConfirmPassword={val => {
+              setConfirmPassword(val);
+              if (hasAttemptedSubmit || fieldErrors.confirmPassword) {
+                updateSingleError('confirmPassword', validateConfirmPassword(password, val));
+              }
+            }}
             showPassword={showPassword}
             onToggleShowPassword={() => setShowPassword(!showPassword)}
             phone={phone}
-            onChangePhone={setPhone}
+            onChangePhone={val => {
+              setPhone(val);
+              if (hasAttemptedSubmit || fieldErrors.phone) {
+                updateSingleError('phone', validateMobileNumber(val, { required: false }));
+              }
+            }}
+            termsAccepted={termsAccepted}
+            onToggleTerms={checked => {
+              setTermsAccepted(checked);
+              if (hasAttemptedSubmit || fieldErrors.terms) {
+                updateSingleError('terms', validateTermsAccepted(checked, true));
+              }
+            }}
+            fieldErrors={fieldErrors}
+            fieldRefs={fieldRefs}
             loading={loading}
             onOpenForgotPassword={() => setForgotPasswordOpen(true)}
             onSubmit={handleAuth}

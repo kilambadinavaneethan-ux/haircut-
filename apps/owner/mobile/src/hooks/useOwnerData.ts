@@ -6,7 +6,8 @@ import {
   QueueEntryWithDetails,
   Service,
   Shop,
-  type StaffService
+  type StaffService,
+  splitShopAppointments
 } from '@quickcut/shared';
 import type { OwnerUser } from '../services/ownerAuthService';
 import {
@@ -38,6 +39,7 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
   const [refreshing, setRefreshing] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
   const [isLive, setIsLive] = useState(false);
+  const [clockTick, setClockTick] = useState(() => Date.now());
 
   const requestSeqRef = useRef(0);
   const activeShopIdRef = useRef(activeShopId);
@@ -170,6 +172,13 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
   }, [loadOwnerData]);
 
   useEffect(() => {
+    const timer = setInterval(() => setClockTick(Date.now()), 30_000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, []);
+
+  useEffect(() => {
     const shopId = activeShop?.id;
     if (!ownerUser || !shopId) {
       setIsLive(false);
@@ -179,11 +188,23 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
     return subscribeToOwnerShopQueue(
       shopId,
       () => {
+        setClockTick(Date.now());
         void loadOwnerData({ shopIdOverride: shopId, silent: true });
       },
       setIsLive
     );
   }, [activeShop?.id, loadOwnerData, ownerUser]);
+
+  const { upcoming: upcomingAppointments, overdue: overdueAppointments } = useMemo(
+    () =>
+      splitShopAppointments(
+        appointments,
+        activeShop?.timezone || 'Asia/Kolkata',
+        clockTick,
+        activeShop?.arrival_grace_minutes ?? 15
+      ),
+    [activeShop?.arrival_grace_minutes, activeShop?.timezone, appointments, clockTick]
+  );
 
   return {
     ownerProfile,
@@ -202,7 +223,8 @@ export function useOwnerData(ownerUser: OwnerUser | null) {
     staffList,
     setStaffList,
     staffServices,
-    appointments,
+    appointments: upcomingAppointments,
+    overdueAppointments,
     loadingData,
     refreshing,
     dataError,

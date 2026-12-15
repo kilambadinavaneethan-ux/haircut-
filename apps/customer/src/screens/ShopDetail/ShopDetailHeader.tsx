@@ -1,128 +1,315 @@
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { formatEstimatedWaitDisplay, type ShopOpenEvaluation } from '@quickcut/shared';
-import { Chip, ErrorBanner, SalonTypeBadge, SegmentedControl, StatusPill } from '@quickcut/ui';
-import { formatTime12h, type ShopWithQueueInfo } from '../../utils/geo';
+import React, { useState } from 'react';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { type Barber, getSalonTypeBadge, type ShopOpenEvaluation } from '@quickcut/shared';
+import { AppText, ErrorBanner, useTheme } from '@quickcut/ui';
+import { formatCompactDistance, formatShortTime12h } from '../../utils/discoveryFilters';
+import type { ShopWithQueueInfo } from '../../utils/geo';
+import { ShopBarbersQueueSection } from './ShopBarbersQueueSection';
 
-export type ShopDetailTabKey = 'services' | 'stylists' | 'queue' | 'reviews' | 'info';
+export type ShopDetailTabKey = 'services' | 'reviews' | 'info';
 
 interface ShopDetailHeaderProps {
   shop: ShopWithQueueInfo;
+  favourite: boolean;
+  onToggleFavourite: (shopId: string) => void;
+  onClose: () => void;
   openEvaluation: ShopOpenEvaluation;
   queueLength: number | null;
   estimatedWaitMinutes: number;
+  barbers: Barber[];
+  distanceKm?: number | null;
+  distanceUnit?: 'km' | 'mi';
   activeTab: ShopDetailTabKey;
   onChangeTab: (tab: ShopDetailTabKey) => void;
   errorMsg: string | null;
   onRetry: () => void;
 }
 
+const TABS: readonly { key: ShopDetailTabKey; label: string }[] = [
+  { key: 'services', label: 'Services' },
+  { key: 'reviews', label: 'Reviews' },
+  { key: 'info', label: 'Info' }
+];
+
 export function ShopDetailHeader({
   shop,
+  favourite,
+  onToggleFavourite,
+  onClose,
   openEvaluation,
   queueLength,
   estimatedWaitMinutes,
+  barbers,
+  distanceKm = null,
+  distanceUnit = 'km',
   activeTab,
   onChangeTab,
   errorMsg,
   onRetry
 }: ShopDetailHeaderProps) {
-  const showLiveEstimates =
-    openEvaluation.withinHours &&
-    openEvaluation.reason !== 'holiday' &&
-    openEvaluation.reason !== 'emergency_closed' &&
-    openEvaluation.reason !== 'unapproved';
+  const theme = useTheme();
+  const [queueExpanded, setQueueExpanded] = useState(false);
 
-  const tabOptions = [
-    { key: 'services' as const, label: 'Services' },
-    { key: 'stylists' as const, label: 'Stylists' },
-    {
-      key: 'queue' as const,
-      label: showLiveEstimates ? `Queue (${queueLength ?? '—'})` : 'Queue'
-    },
-    { key: 'reviews' as const, label: 'Reviews' },
-    { key: 'info' as const, label: 'Info' }
-  ];
+  const typeLabel = getSalonTypeBadge(shop.salon_type, 'en').shortLabel;
+  const distText = formatCompactDistance(distanceKm, distanceUnit);
 
-  const pillTone =
-    openEvaluation.reason === 'emergency_closed' || openEvaluation.reason === 'unapproved'
-      ? 'danger'
-      : openEvaluation.reason === 'paused' || openEvaluation.reason === 'queue_full'
-        ? 'warning'
-        : openEvaluation.isOpen
-          ? 'success'
-          : 'neutral';
-
-  const pillLabel =
-    openEvaluation.reason === 'paused'
-      ? 'Queue Paused'
-      : openEvaluation.reason === 'emergency_closed'
-        ? 'Closed Today'
-        : openEvaluation.reason === 'holiday'
-          ? 'Holiday · Closed'
+  const statusText =
+    openEvaluation.reason === 'emergency_closed'
+      ? 'Closed today'
+      : openEvaluation.reason === 'holiday'
+        ? 'Holiday · Closed'
+        : openEvaluation.reason === 'paused'
+          ? 'Queue Paused'
           : openEvaluation.reason === 'queue_full'
             ? 'Queue Full'
             : openEvaluation.isOpen
-              ? `Open till ${formatTime12h(shop.closing_time)}`
-              : `Closed · opens ${formatTime12h(shop.opening_time)}`;
+              ? `Open until ${formatShortTime12h(shop.closing_time)}`
+              : `Closed · Opens at ${formatShortTime12h(shop.opening_time)}`;
 
-  const pillIcon =
-    openEvaluation.reason === 'paused'
-      ? 'pause'
-      : openEvaluation.isOpen
-        ? 'checkmark-circle'
-        : 'time-outline';
+  const statusRowParts = [statusText, typeLabel, distText ? `${distText} away` : null].filter(
+    Boolean
+  );
+
+  let queueLine: string;
+  if (
+    !openEvaluation.withinHours ||
+    openEvaluation.reason === 'holiday' ||
+    openEvaluation.reason === 'emergency_closed' ||
+    openEvaluation.reason === 'unapproved'
+  ) {
+    queueLine = `Live queue closed · Opens at ${formatShortTime12h(shop.opening_time)}`;
+  } else if (openEvaluation.reason === 'paused') {
+    queueLine =
+      queueLength == null ? 'Queue paused right now' : `${queueLength} waiting · Queue paused`;
+  } else if (queueLength == null || estimatedWaitMinutes < 0) {
+    queueLine = shop.stale ? 'Queue offline · Pull to refresh later' : 'Queue status unavailable';
+  } else if (estimatedWaitMinutes < 5) {
+    queueLine = `${queueLength} waiting · Ready in under 5 minutes`;
+  } else {
+    queueLine = `${queueLength} waiting · Est. ${estimatedWaitMinutes} mins wait`;
+  }
 
   return (
-    <View style={styles.heroMeta}>
-      <View style={styles.badgeRow}>
-        <SalonTypeBadge salonType={shop.salon_type} />
-        <StatusPill label={pillLabel} tone={pillTone} icon={pillIcon} />
-        <Chip
-          label={
-            openEvaluation.withinHours
-              ? `Closes ${formatTime12h(shop.closing_time)}`
-              : `Hours ${formatTime12h(shop.opening_time)} – ${formatTime12h(shop.closing_time)}`
-          }
-          icon="moon-outline"
-          onPress={() => onChangeTab('info')}
-        />
-        {showLiveEstimates ? (
-          <>
-            <Chip
-              label={queueLength == null ? 'Queue unavailable' : `${queueLength} in line`}
-              icon="people-outline"
-              onPress={() => onChangeTab('queue')}
-            />
-            <Chip
-              label={
-                queueLength == null
-                  ? 'Wait unknown'
-                  : formatEstimatedWaitDisplay(estimatedWaitMinutes)
-              }
-              icon="time-outline"
-              onPress={() => onChangeTab('queue')}
-            />
-          </>
-        ) : null}
+    <View style={styles.wrap}>
+      {/* Row 1: Salon Name + Favourite Heart + Close */}
+      <View style={styles.row1}>
+        <AppText variant="heading" weight="800" numberOfLines={1} style={styles.salonName}>
+          {shop.name}
+        </AppText>
+
+        <TouchableOpacity
+          onPress={() => onToggleFavourite(shop.id)}
+          activeOpacity={0.75}
+          accessibilityRole="button"
+          accessibilityLabel={favourite ? 'Remove from favourites' : 'Save to favourites'}
+          accessibilityState={{ selected: favourite }}
+          style={styles.iconActionBtn}
+        >
+          <Ionicons
+            name={favourite ? 'heart' : 'heart-outline'}
+            size={22}
+            color={favourite ? theme.colors.status.danger.solid : theme.colors.text}
+          />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={onClose}
+          activeOpacity={0.75}
+          accessibilityRole="button"
+          accessibilityLabel="Close salon details"
+          style={[styles.iconActionBtn, { backgroundColor: theme.colors.surfaceMuted }]}
+        >
+          <Ionicons name="close" size={20} color={theme.colors.text} />
+        </TouchableOpacity>
       </View>
 
-      <SegmentedControl options={tabOptions} value={activeTab} onChange={onChangeTab} />
+      {/* Row 2: Salon Address */}
+      <AppText variant="caption" color="secondary" numberOfLines={2} style={styles.addressText}>
+        {shop.address}
+      </AppText>
 
-      {errorMsg ? <ErrorBanner message={errorMsg} onRetry={onRetry} /> : null}
+      {/* Row 3: Open Status · Type · Distance */}
+      <View style={styles.row3}>
+        <View
+          style={[
+            styles.statusDot,
+            {
+              backgroundColor:
+                openEvaluation.reason === 'paused' || openEvaluation.reason === 'queue_full'
+                  ? theme.colors.status.warning.solid
+                  : openEvaluation.isOpen
+                    ? theme.colors.status.success.solid
+                    : theme.colors.status.danger.solid
+            }
+          ]}
+        />
+        <AppText
+          variant="caption"
+          weight="600"
+          color="primary"
+          numberOfLines={1}
+          style={styles.flex1}
+        >
+          {statusRowParts.join(' · ')}
+        </AppText>
+      </View>
+
+      {/* Row 4: Tappable Live Queue Summary -> Expands Queue Info */}
+      <TouchableOpacity
+        onPress={() => setQueueExpanded(prev => !prev)}
+        activeOpacity={0.75}
+        accessibilityRole="button"
+        accessibilityLabel="Toggle live queue details"
+        accessibilityState={{ expanded: queueExpanded }}
+        style={[
+          styles.queueRow,
+          {
+            backgroundColor:
+              shop.stale && openEvaluation.isOpen
+                ? theme.colors.status.warning.bg
+                : theme.colors.surfaceMuted,
+            borderRadius: theme.radius.sm
+          }
+        ]}
+      >
+        <Ionicons
+          name={shop.stale && openEvaluation.isOpen ? 'cloud-offline-outline' : 'people-outline'}
+          size={15}
+          color={
+            shop.stale && openEvaluation.isOpen
+              ? theme.colors.status.warning.text
+              : theme.colors.ink
+          }
+        />
+        <AppText
+          variant="caption"
+          weight="600"
+          color={shop.stale && openEvaluation.isOpen ? 'warning' : 'secondary'}
+          numberOfLines={1}
+          style={styles.flex1}
+        >
+          {queueLine}
+        </AppText>
+        <Ionicons
+          name={queueExpanded ? 'chevron-up' : 'chevron-down'}
+          size={16}
+          color={theme.colors.textMuted}
+        />
+      </TouchableOpacity>
+
+      {queueExpanded ? (
+        <View style={styles.expandedQueueWrap}>
+          <ShopBarbersQueueSection
+            queueLength={openEvaluation.withinHours ? queueLength : null}
+            estimatedWaitMinutes={openEvaluation.withinHours ? estimatedWaitMinutes : -1}
+            barbers={barbers}
+          />
+        </View>
+      ) : null}
+
+      {/* Minimal Underline 3-Tab Navigation: Services | Reviews | Info */}
+      <View style={[styles.tabRow, { borderBottomColor: theme.colors.borderSubtle }]}>
+        {TABS.map(tab => {
+          const isActive = activeTab === tab.key;
+          return (
+            <TouchableOpacity
+              key={tab.key}
+              onPress={() => onChangeTab(tab.key)}
+              activeOpacity={0.8}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isActive }}
+              style={[
+                styles.tabBtn,
+                isActive && {
+                  borderBottomColor: theme.colors.ink,
+                  borderBottomWidth: 2.5
+                }
+              ]}
+            >
+              <AppText
+                variant="body"
+                weight={isActive ? '800' : '600'}
+                color={isActive ? 'ink' : 'muted'}
+              >
+                {tab.label}
+              </AppText>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {errorMsg ? (
+        <View style={styles.errorWrap}>
+          <ErrorBanner message={errorMsg} onRetry={onRetry} />
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  heroMeta: {
-    gap: 12,
-    marginBottom: 16
+  wrap: {
+    gap: 6
   },
-  badgeRow: {
+  row1: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 8
+    gap: 6
+  },
+  salonName: {
+    flex: 1
+  },
+  iconActionBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  addressText: {
+    marginTop: -2
+  },
+  row3: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6
+  },
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4
+  },
+  flex1: {
+    flex: 1
+  },
+  queueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    minHeight: 40,
+    marginTop: 2
+  },
+  expandedQueueWrap: {
+    paddingVertical: 8
+  },
+  tabRow: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    marginTop: 4
+  },
+  tabBtn: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    borderBottomWidth: 2.5,
+    borderBottomColor: 'transparent'
+  },
+  errorWrap: {
+    marginTop: 8
   }
 });

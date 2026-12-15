@@ -1,7 +1,11 @@
-import React from 'react';
+import React, { RefObject } from 'react';
+import { translate } from '@quickcut/shared';
 import { THEME } from '../../theme';
 import { IssuedStaffCredentials, StaffRoleOption } from '../../utils/ownerStats';
-import { IconCheckCircle, IconClose } from '../../components/Icons';
+import { getWebInputErrorStyle, WebFieldError, WebValidationSummary } from '../WebValidationUI';
+import { IconAlertCircle, IconCheckCircle, IconClose } from '../../components/Icons';
+
+export type OwnerWebStaffField = 'fullName' | 'email' | 'password' | 'phone';
 
 interface ConfirmDeleteTarget {
   type: 'barber' | 'staff';
@@ -26,6 +30,9 @@ interface StaffModalsProps {
   onChangeInvitePhone: (value: string) => void;
   inviteRole: StaffRoleOption;
   onChangeInviteRole: (value: StaffRoleOption) => void;
+  inviteErrors: Partial<Record<OwnerWebStaffField, string>>;
+  inviteServerError?: string | null;
+  inviteFieldRefs: Partial<Record<OwnerWebStaffField, RefObject<HTMLInputElement | null>>>;
   invitingStaff: boolean;
   onSubmitInvite: (e: React.FormEvent) => void;
   onAutofillDemo: () => void;
@@ -50,6 +57,9 @@ export function StaffModals({
   onChangeInvitePhone,
   inviteRole,
   onChangeInviteRole,
+  inviteErrors,
+  inviteServerError,
+  inviteFieldRefs,
   invitingStaff,
   onSubmitInvite,
   onAutofillDemo,
@@ -161,7 +171,28 @@ export function StaffModals({
               </button>
             </div>
 
+            {inviteServerError && (
+              <div
+                style={{
+                  backgroundColor: THEME.colors.status.errorBg,
+                  border: `1px solid ${THEME.colors.status.errorBorder}`,
+                  color: THEME.colors.status.error,
+                  padding: '10px 12px',
+                  borderRadius: THEME.radii.md,
+                  fontSize: 12.5,
+                  marginBottom: 14,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8
+                }}
+              >
+                <IconAlertCircle size={16} color={THEME.colors.status.error} />
+                <span>{inviteServerError}</span>
+              </div>
+            )}
+
             <form
+              noValidate
               onSubmit={onSubmitInvite}
               style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
             >
@@ -170,13 +201,18 @@ export function StaffModals({
                   Staff Barber Full Name *
                 </label>
                 <input
+                  ref={inviteFieldRefs.fullName}
                   type="text"
                   placeholder="e.g. Marcus Vance"
                   value={inviteName}
                   onChange={e => onChangeInviteName(e.target.value)}
-                  style={{ width: '100%', boxSizing: 'border-box' }}
-                  required
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    ...getWebInputErrorStyle(Boolean(inviteErrors.fullName))
+                  }}
                 />
+                <WebFieldError message={inviteErrors.fullName} />
               </div>
 
               <div>
@@ -184,13 +220,18 @@ export function StaffModals({
                   Staff Login Email *
                 </label>
                 <input
+                  ref={inviteFieldRefs.email}
                   type="email"
                   placeholder="marcus.barber@quickcut.com"
                   value={inviteEmail}
                   onChange={e => onChangeInviteEmail(e.target.value)}
-                  style={{ width: '100%', boxSizing: 'border-box' }}
-                  required
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    ...getWebInputErrorStyle(Boolean(inviteErrors.email))
+                  }}
                 />
+                <WebFieldError message={inviteErrors.email} />
               </div>
 
               <div>
@@ -198,13 +239,23 @@ export function StaffModals({
                   Initial Password *
                 </label>
                 <input
+                  ref={inviteFieldRefs.password}
                   type="text"
-                  placeholder="Password123!"
+                  placeholder="Minimum 6 characters"
                   value={invitePassword}
                   onChange={e => onChangeInvitePassword(e.target.value)}
-                  style={{ width: '100%', boxSizing: 'border-box' }}
-                  required
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    ...getWebInputErrorStyle(Boolean(inviteErrors.password))
+                  }}
                 />
+                {!inviteErrors.password && (
+                  <div style={{ fontSize: 11.5, color: THEME.colors.textMuted, marginTop: 4 }}>
+                    {translate('validation.password_policy', 'en')}
+                  </div>
+                )}
+                <WebFieldError message={inviteErrors.password} />
               </div>
 
               <div>
@@ -212,12 +263,18 @@ export function StaffModals({
                   Phone Number (Optional)
                 </label>
                 <input
+                  ref={inviteFieldRefs.phone}
                   type="tel"
                   placeholder="+91 98888 12345"
                   value={invitePhone}
                   onChange={e => onChangeInvitePhone(e.target.value)}
-                  style={{ width: '100%', boxSizing: 'border-box' }}
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    ...getWebInputErrorStyle(Boolean(inviteErrors.phone))
+                  }}
                 />
+                <WebFieldError message={inviteErrors.phone} />
               </div>
 
               <div>
@@ -235,6 +292,10 @@ export function StaffModals({
                   <option value="receptionist">Front Desk / Reception</option>
                 </select>
               </div>
+
+              <WebValidationSummary
+                errorCount={Object.values(inviteErrors).filter(Boolean).length}
+              />
 
               <div style={{ marginTop: 4 }}>
                 <button
@@ -293,7 +354,7 @@ export function StaffModals({
                     fontWeight: 700
                   }}
                 >
-                  {invitingStaff ? 'Provisioning...' : 'Create Staff Account'}
+                  {invitingStaff ? 'Creating Account...' : 'Create Staff Account'}
                 </button>
               </div>
             </form>

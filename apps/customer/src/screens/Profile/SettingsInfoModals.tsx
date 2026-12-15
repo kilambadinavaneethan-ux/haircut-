@@ -1,9 +1,17 @@
 import React, { useState } from 'react';
-import { Alert, Linking, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { AppText, Button, Input, type IoniconName, ModalSheet, useTheme } from '@quickcut/ui';
+import {
+  AppText,
+  Button,
+  ErrorBanner,
+  Input,
+  type IoniconName,
+  ModalSheet,
+  useTheme
+} from '@quickcut/ui';
 
-export type GuideTopicKey = 'checkin' | 'waittimes' | 'privacy';
+export type GuideTopicKey = 'checkin' | 'waittimes' | 'privacy' | 'faqs' | 'legal';
 
 interface GuideTopicContent {
   title: string;
@@ -13,65 +21,107 @@ interface GuideTopicContent {
 
 const GUIDE_TOPICS: Record<GuideTopicKey, GuideTopicContent> = {
   checkin: {
-    title: 'How Queue Check-In Works',
-    subtitle: 'Join remotely, check in with your QR pass, pay at the shop',
+    title: 'How Check-In Works',
+    subtitle: 'Join remotely, scan on arrival, pay the salon directly',
     points: [
       {
         icon: 'ticket-outline',
-        heading: '1. Join from anywhere',
-        body: 'Pick a nearby barbershop and take a live queue ticket before leaving home.'
+        heading: '1. Join or book remotely',
+        body: 'Select an open salon and join the live queue or book an appointment slot before leaving home.'
       },
       {
         icon: 'qr-code-outline',
-        heading: '2. Scan on arrival',
-        body: 'Open Live Queue and show your Arrival Check-In Pass QR code to your barber when you walk in.'
+        heading: '2. Show QR pass on arrival',
+        body: 'Open My Queue and present your arrival QR pass or Customer ID at the front desk to check in.'
       },
       {
         icon: 'cash-outline',
-        heading: '3. Pay the shop directly',
-        body: 'Settle your haircut bill at the counter via cash, UPI, or card once your cut is done.'
+        heading: '3. Pay service fee at salon',
+        body: 'Settle your haircut or grooming service total at the shop via cash, UPI, or card once complete.'
       }
     ]
   },
   waittimes: {
     title: 'How Wait Times Work',
-    subtitle: 'Dynamic estimates powered by live shop capacity',
+    subtitle: 'Real-time estimates from active stylists and queue capacity',
     points: [
       {
         icon: 'people-outline',
-        heading: 'Active barber routing',
-        body: 'Wait estimates simulate active barbers and sum the service durations of tickets ahead of yours.'
+        heading: 'Active stylist simulation',
+        body: 'Estimates model active stylists and sum service durations across active tickets and overlapping appointments.'
       },
       {
         icon: 'sync-outline',
-        heading: 'Realtime sync (30-second fallback)',
-        body: 'As barbers start or complete cuts, your queue position and wait time update automatically.'
+        heading: 'Live updates',
+        body: 'Wait times refresh via Supabase Realtime with automatic 30-second fallback polling when enabled.'
       },
       {
         icon: 'notifications-outline',
-        heading: '2-ahead heads-up',
-        body: 'When Queue Turn Alerts are enabled, QuickCut notifies you when only 2 customers remain ahead.'
+        heading: 'Turn alerts',
+        body: 'When Queue turn alerts are enabled, QuickCut notifies you as your chair turn approaches.'
+      }
+    ]
+  },
+  faqs: {
+    title: 'Frequently Asked Questions',
+    subtitle: 'Quick answers about queues, appointments, and fees',
+    points: [
+      {
+        icon: 'card-outline',
+        heading: 'How do convenience fees work?',
+        body: 'When enabled, QuickCut charges one small convenience fee per booking. Haircut charges are paid directly at the salon.'
+      },
+      {
+        icon: 'calendar-outline',
+        heading: 'Live queue vs appointment?',
+        body: 'Live Queue holds your place right away during open hours. Appointments let you reserve a future date and time slot.'
+      },
+      {
+        icon: 'shield-checkmark-outline',
+        heading: 'Can I hide my phone or name?',
+        body: 'Yes. Open Settings > Privacy to show only your Customer QC ID to salon staff instead of your name or phone.'
       }
     ]
   },
   privacy: {
-    title: 'Privacy & Legal',
-    subtitle: 'How QuickCut protects your account & telemetry',
+    title: 'Privacy Policy',
+    subtitle: 'How QuickCut handles your account and location data',
     points: [
       {
         icon: 'shield-checkmark-outline',
-        heading: 'Protected account data',
-        body: 'Your profile, phone number, and queue history are scoped strictly to your authenticated session. Use the Privacy switches in Settings to hide your name or phone number from shop owners and staff.'
+        heading: 'Scoped customer records',
+        body: 'Your profile, phone number, and queue history are scoped to your authenticated account with Row Level Security.'
       },
       {
         icon: 'location-outline',
-        heading: 'On-demand location',
-        body: 'GPS coordinates are only used locally to calculate distances to approved barbershops nearby.'
+        heading: 'Foreground location only',
+        body: 'Location is used only to discover nearby salons, calculate distances, and sync authorized preferences in the foreground.'
       },
       {
         icon: 'lock-closed-outline',
-        heading: 'No third-party contact sales',
-        body: 'QuickCut never sells or shares your personal contact details with advertisers.'
+        heading: 'No third-party ad sales',
+        body: 'QuickCut never sells your contact details or personal queue history to third-party advertisers.'
+      }
+    ]
+  },
+  legal: {
+    title: 'Legal Information',
+    subtitle: 'Terms of service, payments, and account recovery',
+    points: [
+      {
+        icon: 'document-text-outline',
+        heading: 'Independent salon services',
+        body: 'Salons and stylists operate independently and receive 100% of haircut service revenue paid at the counter.'
+      },
+      {
+        icon: 'receipt-outline',
+        heading: 'Booking records & receipts',
+        body: 'Platform transaction ledgers retain historical fee snapshots for accounting and customer refund protection.'
+      },
+      {
+        icon: 'time-outline',
+        heading: 'Account deletion recovery window',
+        body: 'Deletion requests immediately disable sign-in access while keeping statutory records during the recovery period.'
       }
     ]
   }
@@ -92,7 +142,7 @@ export function SettingsGuideModal({ topic, onClose }: SettingsGuideModalProps) 
       onClose={onClose}
       title={content?.title}
       subtitle={content?.subtitle}
-      footer={<Button label="Got it" variant="primary" fullWidth onPress={onClose} />}
+      footer={<Button label="Close" variant="primary" fullWidth onPress={onClose} />}
     >
       {content ? (
         <View style={styles.pointsList}>
@@ -137,21 +187,44 @@ export function SettingsGuideModal({ topic, onClose }: SettingsGuideModalProps) 
 
 interface FeedbackModalProps {
   visible: boolean;
+  mode?: 'feedback' | 'contact';
   userEmail?: string;
   onClose: () => void;
+  onSuccessMessage?: (msg: string) => void;
 }
 
-export function FeedbackModal({ visible, userEmail, onClose }: FeedbackModalProps) {
+export function FeedbackModal({
+  visible,
+  mode = 'feedback',
+  userEmail,
+  onClose,
+  onSuccessMessage
+}: FeedbackModalProps) {
   const [message, setMessage] = useState('');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const isContact = mode === 'contact';
+  const title = isContact ? 'Contact QuickCut Team' : 'Send Feedback';
+  const subtitle = isContact
+    ? 'Reach our support team at support@quickcut.com'
+    : 'Share suggestions or report an issue with QuickCut';
+
+  const handleClose = () => {
+    setErrorMsg(null);
+    onClose();
+  };
 
   const handleSend = () => {
     const trimmed = message.trim();
     if (!trimmed) {
-      Alert.alert('Message Needed', 'Please enter your idea or question before sending.');
+      setErrorMsg('Please enter your message before sending.');
       return;
     }
+    setErrorMsg(null);
 
-    const subject = encodeURIComponent('QuickCut Customer Feedback');
+    const subject = encodeURIComponent(
+      isContact ? 'QuickCut Customer Support Request' : 'QuickCut Customer Feedback'
+    );
     const body = encodeURIComponent(
       `${trimmed}\n\n---\nAccount: ${userEmail || 'QuickCut Customer'}`
     );
@@ -159,38 +232,33 @@ export function FeedbackModal({ visible, userEmail, onClose }: FeedbackModalProp
 
     Linking.canOpenURL(mailUrl)
       .then(async supported => {
-        if (supported) {
-          await Linking.openURL(mailUrl);
-          setMessage('');
-          onClose();
-          Alert.alert(
-            'Thank You',
-            'Your note is ready for our team at support@quickcut.com. We read every message.'
-          );
-        } else {
-          Alert.alert(
-            'Email App Unavailable',
-            'Please write to support@quickcut.com with your feedback.'
-          );
+        if (!supported) {
+          setErrorMsg('No email app found. Write directly to support@quickcut.com.');
+          return;
         }
+        await Linking.openURL(mailUrl);
+        setMessage('');
+        onClose();
+        onSuccessMessage?.(
+          isContact
+            ? 'Email composer opened for support@quickcut.com.'
+            : 'Feedback ready in your email app.'
+        );
       })
       .catch(() => {
-        Alert.alert(
-          'Email App Unavailable',
-          'Please write to support@quickcut.com with your feedback.'
-        );
+        setErrorMsg('Unable to open email app. Write directly to support@quickcut.com.');
       });
   };
 
   return (
     <ModalSheet
       visible={visible}
-      onClose={onClose}
-      title="Got an Idea?"
-      subtitle="We read every message — share feedback or ask for help"
+      onClose={handleClose}
+      title={title}
+      subtitle={subtitle}
       footer={
         <View style={styles.footerRow}>
-          <Button label="Cancel" variant="outline" onPress={onClose} style={styles.footerBtn} />
+          <Button label="Cancel" variant="outline" onPress={handleClose} style={styles.footerBtn} />
           <Button
             label="Send Message"
             variant="primary"
@@ -201,19 +269,29 @@ export function FeedbackModal({ visible, userEmail, onClose }: FeedbackModalProp
         </View>
       }
     >
-      <Input
-        label="Your message"
-        placeholder="Tell us what would make QuickCut better for your visits..."
-        value={message}
-        onChangeText={setMessage}
-        multiline
-        numberOfLines={4}
-        textAlignVertical="top"
-        style={styles.multilineInput}
-      />
-      <AppText variant="caption" color="muted">
-        Direct concierge email: support@quickcut.com
-      </AppText>
+      <View style={styles.modalStack}>
+        {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
+        <Input
+          label="Your message"
+          placeholder={
+            isContact
+              ? 'Describe how our team can help you...'
+              : 'Tell us what would make QuickCut better...'
+          }
+          value={message}
+          onChangeText={val => {
+            setMessage(val);
+            if (errorMsg) setErrorMsg(null);
+          }}
+          multiline
+          numberOfLines={4}
+          textAlignVertical="top"
+          style={styles.multilineInput}
+        />
+        <AppText variant="caption" color="muted">
+          Support email: support@quickcut.com
+        </AppText>
+      </View>
     </ModalSheet>
   );
 }
@@ -238,6 +316,9 @@ const styles = StyleSheet.create({
   pointText: {
     flex: 1,
     gap: 2
+  },
+  modalStack: {
+    gap: 10
   },
   footerRow: {
     flexDirection: 'row',

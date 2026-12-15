@@ -1,12 +1,25 @@
 import React from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
-import { UserRole } from '@quickcut/shared';
-import { AppText, Button, ErrorBanner, FilterChips, Input, ModalSheet } from '@quickcut/ui';
+import { translate, UserRole } from '@quickcut/shared';
+import {
+  AppText,
+  Button,
+  FilterChips,
+  FormErrorBanner,
+  FormInput,
+  ModalSheet,
+  PasswordInput,
+  SubmitButton,
+  ValidationSummary
+} from '@quickcut/ui';
+
+export type AdminProvisionField = 'role' | 'fullName' | 'email' | 'phone' | 'password';
 
 interface ProvisionAccountModalProps {
   visible: boolean;
   creating: boolean;
   createError: string | null;
+  fieldErrors: Partial<Record<AdminProvisionField, string>>;
   newRole: UserRole;
   onChangeRole: (role: UserRole) => void;
   newName: string;
@@ -18,6 +31,7 @@ interface ProvisionAccountModalProps {
   newPassword: string;
   onChangePassword: (value: string) => void;
   onRegeneratePassword: () => void;
+  onDismissError?: () => void;
   onClose: () => void;
   onSubmit: () => void;
 }
@@ -33,6 +47,7 @@ export function ProvisionAccountModal({
   visible,
   creating,
   createError,
+  fieldErrors,
   newRole,
   onChangeRole,
   newName,
@@ -44,9 +59,13 @@ export function ProvisionAccountModal({
   newPassword,
   onChangePassword,
   onRegeneratePassword,
+  onDismissError,
   onClose,
   onSubmit
 }: ProvisionAccountModalProps) {
+  const lang = 'en' as const;
+  const errorCount = Object.values(fieldErrors).filter(Boolean).length;
+
   return (
     <ModalSheet
       visible={visible}
@@ -62,8 +81,9 @@ export function ProvisionAccountModal({
             disabled={creating}
             style={styles.flexBtn}
           />
-          <Button
+          <SubmitButton
             label="Create Account"
+            loadingLabel="Creating Account..."
             variant="primary"
             loading={creating}
             onPress={onSubmit}
@@ -72,7 +92,14 @@ export function ProvisionAccountModal({
         </View>
       }
     >
-      {createError ? <ErrorBanner message={createError} style={styles.errorBox} /> : null}
+      {createError ? (
+        <FormErrorBanner
+          message={createError}
+          onRetry={onDismissError}
+          retryLabel="Dismiss"
+          style={styles.errorBox}
+        />
+      ) : null}
 
       <AppText variant="micro" weight="800" color="muted" style={styles.roleLabel}>
         ROLE
@@ -84,28 +111,34 @@ export function ProvisionAccountModal({
         style={styles.roleRow}
       />
 
-      <Input
+      <FormInput
         label="Full Name *"
         placeholder="Rohan Verma"
         value={newName}
         onChangeText={onChangeName}
+        errorText={fieldErrors.fullName}
+        editable={!creating}
       />
 
-      <Input
+      <FormInput
         label="Email *"
         placeholder="rohan@example.com"
         value={newEmail}
         onChangeText={onChangeEmail}
+        errorText={fieldErrors.email}
         keyboardType="email-address"
         autoCapitalize="none"
+        editable={!creating}
       />
 
-      <Input
+      <FormInput
         label="Phone (Optional)"
         placeholder="+91 98765 43210"
         value={newPhone}
         onChangeText={onChangePhone}
+        errorText={fieldErrors.phone}
         keyboardType="phone-pad"
+        editable={!creating}
       />
 
       <View style={styles.pwHeader}>
@@ -124,12 +157,15 @@ export function ProvisionAccountModal({
         </TouchableOpacity>
       </View>
 
-      <Input
+      <PasswordInput
         value={newPassword}
         onChangeText={onChangePassword}
-        secureTextEntry
-        autoCapitalize="none"
+        errorText={fieldErrors.password}
+        helperText={translate('validation.password_policy', lang)}
+        editable={!creating}
       />
+
+      <ValidationSummary errorCount={errorCount} />
     </ModalSheet>
   );
 }

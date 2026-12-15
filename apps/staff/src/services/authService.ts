@@ -1,4 +1,4 @@
-import { getSupabaseClient } from '@quickcut/shared';
+import { getSupabaseClient, withAuthTimeout } from '@quickcut/shared';
 
 export interface StaffSessionUser {
   id: string;
@@ -35,10 +35,12 @@ export async function signInStaffWithPassword(
   password: string
 ): Promise<StaffSessionUser> {
   const supabase = getSupabaseClient();
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email: email.trim(),
-    password
-  });
+  const { data, error } = await withAuthTimeout(
+    supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password
+    })
+  );
 
   if (error) throw error;
   if (!data.user) {

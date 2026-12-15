@@ -1,215 +1,321 @@
-import { Payments } from './Payments';
-import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  RefreshControl,
+  SectionList,
+  StyleSheet,
+  TouchableOpacity,
+  View
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { formatCurrencyINR } from '@quickcut/shared';
 import {
   AppText,
-  Button,
-  Card,
-  EmptyState,
   ErrorBanner,
   LoadingState,
-  Screen,
-  StatusPill,
   UI_FLOATING_TAB_BAR_HEIGHT,
   useTheme
 } from '@quickcut/ui';
 import { useVisitHistory } from '../../hooks/useVisitHistory';
 import {
-  cancelCustomerAppointment,
-  type CustomerAppointmentItem,
-  fetchCustomerAppointments
-} from '../../services/queueService';
+  type HistoryMonthSection,
+  type HistoryReviewData,
+  type HistoryTabKey,
+  type UnifiedBookingRecord
+} from '../../utils/historyUi';
 import { HistoryVisitCard } from './HistoryVisitCard';
+import { RatingBottomSheet } from './RatingBottomSheet';
+import { VisitDetailsSheet } from './VisitDetailsSheet';
 
 interface HistoryScreenProps {
   customerId: string;
-  onBrowseShops?: () => void;
+  refreshKey?: number;
+  onNavigateToLiveQueue?: () => void;
+  onRebookShop?: (
+    shopId: string,
+    preferredServiceIds?: string[],
+    mode?: 'live_queue' | 'appointment'
+  ) => Promise<void> | void;
 }
 
-export function HistoryScreen({ customerId, onBrowseShops }: HistoryScreenProps) {
+const EMPTY_MESSAGES: Record<HistoryTabKey, string> = {
+  upcoming: 'No upcoming appointments',
+  completed: 'No completed visits yet',
+  cancelled: 'No cancelled bookings'
+};
+
+export function HistoryScreen({
+  customerId,
+  refreshKey = 0,
+  onNavigateToLiveQueue,
+  onRebookShop
+}: HistoryScreenProps) {
   const theme = useTheme();
-  const { history, groupedHistory, loading, refreshing, errorMessage, onRefresh, reloadHistory } =
-    useVisitHistory(customerId);
-  const [appointments, setAppointments] = useState<CustomerAppointmentItem[]>([]);
+  const insets = useSafeAreaInsets();
+  const [activeTab, setActiveTab] = useState<HistoryTabKey>('upcoming');
+  const [selectedRecordKey, setSelectedRecordKey] = useState<string | null>(null);
+  const [ratingRecordKey, setRatingRecordKey] = useState<string | null>(null);
 
-  const loadAppointments = useCallback(async () => {
-    const list = await fetchCustomerAppointments(customerId);
-    setAppointments(list);
-  }, [customerId]);
+  const {
+    upcomingCount,
+    upcomingSections,
+    completedSections,
+    cancelledSections,
+    findRecordByKey,
+    loading,
+    refreshing,
+    loadingMore,
+    hasMoreHistory,
+    errorMessage,
+    onRefresh,
+    loadMore,
+    reloadHistory,
+    updateReviewLocally,
+    markOrderExpiredLocally
+  } = useVisitHistory(customerId, refreshKey);
 
-  useEffect(() => {
-    void loadAppointments();
-  }, [loadAppointments]);
+  const activeSections = useMemo<HistoryMonthSection[]>(() => {
+    if (activeTab === 'upcoming') return upcomingSections;
+    if (activeTab === 'completed') return completedSections;
+    return cancelledSections;
+  }, [activeTab, cancelledSections, completedSections, upcomingSections]);
 
-  const handleRefreshAll = useCallback(() => {
-    onRefresh();
-    void loadAppointments();
-  }, [onRefresh, loadAppointments]);
+  const selectedRecord = useMemo(
+    () => findRecordByKey(selectedRecordKey),
+    [findRecordByKey, selectedRecordKey]
+  );
 
-  const handleCancelAppt = async (apptId: string) => {
-    try {
-      await cancelCustomerAppointment(apptId);
-      await loadAppointments();
-    } catch (err: unknown) {
-      Alert.alert(
-        'Cancellation Failed',
-        err instanceof Error ? err.message : 'Could not cancel appointment.'
-      );
-    }
-  };
+  const ratingRecord = useMemo(
+    () => findRecordByKey(ratingRecordKey),
+    [findRecordByKey, ratingRecordKey]
+  );
+
+  const tabs: { key: HistoryTabKey; label: string }[] = useMemo(
+    () => [
+      {
+        key: 'upcoming',
+        label: upcomingCount > 0 ? `Upcoming (${upcomingCount})` : 'Upcoming'
+      },
+      { key: 'completed', label: 'Completed' },
+      { key: 'cancelled', label: 'Cancelled' }
+    ],
+    [upcomingCount]
+  );
+
+  const bottomListPadding = UI_FLOATING_TAB_BAR_HEIGHT + Math.max(insets.bottom, 8) + 20;
 
   if (loading) {
     return (
-      <Screen edges={['left', 'right']}>
-        <LoadingState message="Loading your visit history..." />
-      </Screen>
+      <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+        <View style={styles.header}>
+          <AppText variant="title" weight="800" numberOfLines={1}>
+            Bookings & History
+          </AppText>
+        </View>
+        <LoadingState message="Loading bookings..." />
+      </View>
     );
   }
 
   return (
-    <Screen
-      scroll
-      refreshing={refreshing}
-      onRefresh={handleRefreshAll}
-      paddingTop={12}
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 32}
-      edges={['left', 'right']}
-    >
-      <View style={styles.headerArea}>
-        {onBrowseShops ? (
-          <View style={styles.backRow}>
-            <Button
-              label="Back to Salons"
-              variant="ghost"
-              size="sm"
-              icon="arrow-back"
-              onPress={onBrowseShops}
-            />
-          </View>
-        ) : null}
-        <AppText variant="title" weight="800">
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      {/* Compact Header */}
+      <View style={styles.header}>
+        <AppText variant="title" weight="800" numberOfLines={1}>
           Bookings & History
-        </AppText>
-        <AppText variant="caption" color="secondary">
-          Scheduled appointments, styling visits, and queue receipts
         </AppText>
       </View>
 
-      {appointments.length > 0 ? (
-        <View style={styles.groupSection}>
-          <View style={styles.sectionHeaderRow}>
-            <Ionicons name="calendar-outline" size={14} color={theme.colors.accent} />
-            <AppText variant="caption" weight="700" color="secondary">
-              Your Appointments
-            </AppText>
-          </View>
-          <View style={styles.cardsStack}>
-            {appointments.map(appt => (
-              <Card key={appt.id} style={styles.groupSection}>
-                <View style={styles.sectionHeaderRow}>
-                  <AppText variant="body" weight="700" style={{ flex: 1 }}>
-                    {appt.shop?.name || 'QuickCut Salon'}
-                  </AppText>
-                  <StatusPill
-                    label={appt.appointment_status.toUpperCase()}
-                    tone={
-                      appt.appointment_status === 'confirmed'
-                        ? 'success'
-                        : appt.appointment_status === 'cancelled'
-                          ? 'neutral'
-                          : 'warning'
-                    }
-                  />
-                </View>
-                <AppText variant="caption" color="secondary">
-                  {new Date(appt.appointment_start).toLocaleString('en-IN', {
-                    dateStyle: 'medium',
-                    timeStyle: 'short'
-                  })}{' '}
-                  • {appt.total_duration_minutes} mins •{' '}
-                  {formatCurrencyINR(appt.total_service_amount_paise)}
-                </AppText>
-                {appt.barber?.name ? (
-                  <AppText variant="micro" color="muted">
-                    Stylist: {appt.barber.display_name || appt.barber.name}
-                  </AppText>
-                ) : null}
-                {(appt.appointment_status === 'confirmed' ||
-                  appt.appointment_status === 'pending_payment') && (
-                  <Button
-                    label="Cancel Appointment"
-                    size="sm"
-                    variant="outline"
-                    onPress={() => void handleCancelAppt(appt.id)}
-                  />
-                )}
-              </Card>
-            ))}
-          </View>
-        </View>
-      ) : null}
+      {/* Three Compact Category Tabs */}
+      <View
+        style={[
+          styles.tabsBar,
+          {
+            borderBottomColor: theme.colors.borderSubtle
+          }
+        ]}
+      >
+        {tabs.map(tab => {
+          const selected = activeTab === tab.key;
+          return (
+            <TouchableOpacity
+              key={tab.key}
+              activeOpacity={0.75}
+              onPress={() => setActiveTab(tab.key)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              style={[
+                styles.tabButton,
+                {
+                  borderBottomColor: selected ? theme.colors.ink : 'transparent'
+                }
+              ]}
+            >
+              <AppText
+                variant="caption"
+                weight={selected ? '800' : '600'}
+                color={selected ? 'ink' : 'secondary'}
+                numberOfLines={1}
+              >
+                {tab.label}
+              </AppText>
+              {selected ? (
+                <View style={[styles.goldDot, { backgroundColor: theme.colors.accent }]} />
+              ) : null}
+            </TouchableOpacity>
+          );
+        })}
+      </View>
 
-      <Payments customerId={customerId} refreshing={refreshing} />
       {errorMessage ? (
-        <View style={styles.errorBox}>
+        <View style={styles.errorWrap}>
           <ErrorBanner message={errorMessage} onRetry={reloadHistory} />
         </View>
       ) : null}
 
-      {!errorMessage && history.length === 0 ? (
-        <EmptyState
-          icon="receipt-outline"
-          title="No Past Visits Yet"
-          subtitle="Your completed salon visits and queue tickets will be cataloged here once you finish a session."
-          actionLabel={onBrowseShops ? 'Browse Salons' : undefined}
-          onAction={onBrowseShops}
-        />
-      ) : (
-        groupedHistory.map(group => (
-          <View key={group.monthYear} style={styles.groupSection}>
-            <View style={styles.sectionHeaderRow}>
+      <SectionList<UnifiedBookingRecord, HistoryMonthSection>
+        sections={activeSections}
+        keyExtractor={item => item.uniqueKey}
+        stickySectionHeadersEnabled={false}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.listContent,
+          { paddingBottom: bottomListPadding },
+          activeSections.length === 0 && styles.emptyListContainer
+        ]}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={theme.colors.ink}
+            colors={[theme.colors.ink]}
+          />
+        }
+        onEndReached={() => {
+          if (activeTab !== 'upcoming' && hasMoreHistory && !loadingMore) {
+            void loadMore();
+          }
+        }}
+        onEndReachedThreshold={0.4}
+        renderSectionHeader={({ section }) =>
+          section.title ? (
+            <View style={styles.monthHeader}>
               <Ionicons name="calendar-outline" size={14} color={theme.colors.accent} />
               <AppText variant="caption" weight="700" color="secondary">
-                {group.monthYear}
+                {section.title}
               </AppText>
             </View>
-
-            <View style={styles.cardsStack}>
-              {group.entries.map(entry => (
-                <HistoryVisitCard key={entry.id} entry={entry} />
-              ))}
-            </View>
+          ) : null
+        }
+        renderItem={({ item }) => (
+          <View style={styles.itemGap}>
+            <HistoryVisitCard
+              record={item}
+              onPress={rec => setSelectedRecordKey(rec.uniqueKey)}
+              onRatePress={rec => setRatingRecordKey(rec.uniqueKey)}
+            />
           </View>
-        ))
-      )}
-    </Screen>
+        )}
+        ListEmptyComponent={
+          <View style={styles.emptyBox}>
+            <AppText variant="body" weight="600" color="secondary" align="center">
+              {EMPTY_MESSAGES[activeTab]}
+            </AppText>
+          </View>
+        }
+        ListFooterComponent={
+          loadingMore && activeTab !== 'upcoming' ? (
+            <View style={styles.loadingMoreWrap}>
+              <ActivityIndicator size="small" color={theme.colors.ink} />
+            </View>
+          ) : undefined
+        }
+      />
+
+      <VisitDetailsSheet
+        visible={selectedRecord !== null}
+        record={selectedRecord}
+        onClose={() => setSelectedRecordKey(null)}
+        onOpenRating={rec => setRatingRecordKey(rec.uniqueKey)}
+        onAppointmentCancelled={reloadHistory}
+        onPaymentUpdated={reloadHistory}
+        onOrderCancelledLocally={markOrderExpiredLocally}
+        onNavigateToLiveQueue={onNavigateToLiveQueue}
+        onRebookShop={onRebookShop}
+      />
+
+      <RatingBottomSheet
+        visible={ratingRecord !== null}
+        record={ratingRecord}
+        onClose={() => setRatingRecordKey(null)}
+        onReviewSaved={(queueId: string, review: HistoryReviewData) => {
+          updateReviewLocally(queueId, review);
+        }}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  headerArea: {
-    gap: 4,
-    marginBottom: 18
+  container: {
+    flex: 1
   },
-  backRow: {
-    alignSelf: 'flex-start',
-    marginBottom: 4
+  header: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 8
   },
-  errorBox: {
-    marginBottom: 16
+  tabsBar: {
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 12
   },
-  groupSection: {
-    marginBottom: 22
+  tabButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 10,
+    minHeight: 44,
+    borderBottomWidth: 2.5
   },
-  sectionHeaderRow: {
+  goldDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3
+  },
+  errorWrap: {
+    paddingHorizontal: 16,
+    paddingTop: 12
+  },
+  listContent: {
+    paddingHorizontal: 16,
+    paddingTop: 12
+  },
+  emptyListContainer: {
+    flexGrow: 1,
+    justifyContent: 'center'
+  },
+  monthHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    marginTop: 6,
+    marginBottom: 8
+  },
+  itemGap: {
     marginBottom: 10
   },
-  cardsStack: {
-    gap: 12
+  emptyBox: {
+    paddingVertical: 48,
+    paddingHorizontal: 24,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  loadingMoreWrap: {
+    paddingVertical: 16,
+    alignItems: 'center'
   }
 });

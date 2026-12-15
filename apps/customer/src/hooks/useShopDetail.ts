@@ -33,6 +33,8 @@ interface UseShopDetailOptions {
   hasActiveTicket: boolean;
   activeTicketNumber?: number;
   activeShopName?: string;
+  initialBookingMode?: BookingMode;
+  initialSelectedServiceIds?: string[];
   onJoinedQueueSuccess: (queueEntryId: string) => void;
   onClose: () => void;
 }
@@ -67,6 +69,8 @@ export function useShopDetail({
   hasActiveTicket,
   activeTicketNumber,
   activeShopName,
+  initialBookingMode,
+  initialSelectedServiceIds,
   onJoinedQueueSuccess,
   onClose
 }: UseShopDetailOptions) {
@@ -114,7 +118,7 @@ export function useShopDetail({
     setCheckoutError(null);
     setAppointmentSuccessMsg(null);
     setBarberId(null);
-    setSelectedServiceIds([]);
+    setSelectedServiceIds(initialSelectedServiceIds ?? []);
     setAudienceFilter('all');
     setPreferredGender('any');
     setSelectedSlotIso(null);
@@ -127,7 +131,13 @@ export function useShopDetail({
     setUpcomingAppointments([]);
     setHolidayDates([]);
     setNotifyRequested(false);
-    setBookingMode(shop?.supports_live_queue === false ? 'appointment' : 'live_queue');
+    const preferredMode: BookingMode =
+      initialBookingMode === 'appointment' && shop?.supports_appointments !== false
+        ? 'appointment'
+        : shop?.supports_live_queue === false && shop?.supports_appointments !== false
+          ? 'appointment'
+          : 'live_queue';
+    setBookingMode(preferredMode);
     setAppointmentDate(formatShopLocalDate(Date.now(), shop?.timezone || 'Asia/Kolkata'));
 
     try {
@@ -141,9 +151,6 @@ export function useShopDetail({
       setStaffServices(result.staffServices);
       setFacilities(result.facilities);
       setUpcomingAppointments(result.upcomingAppointments);
-      if (result.services[0]?.id) {
-        setSelectedServiceIds([result.services[0].id]);
-      }
     } catch (err: unknown) {
       if (id === generation.current) {
         const msg =
@@ -155,7 +162,15 @@ export function useShopDetail({
     } finally {
       if (id === generation.current) setLoadingServices(false);
     }
-  }, [visible, shopId, shop?.supports_live_queue, shop?.timezone]);
+  }, [
+    visible,
+    shopId,
+    shop?.supports_live_queue,
+    shop?.supports_appointments,
+    shop?.timezone,
+    initialBookingMode,
+    initialSelectedServiceIds
+  ]);
 
   useEffect(() => {
     const gen = generation;

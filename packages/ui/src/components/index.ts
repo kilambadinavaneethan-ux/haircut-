@@ -13,6 +13,7 @@ export * from './StatusPill';
 export * from './SalonTypeBadge';
 export * from './Avatar';
 export * from './Input';
+export * from './FormPrimitives';
 export * from './SearchBar';
 export * from './FilterChips';
 export * from './SegmentedControl';

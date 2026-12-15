@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type Appointment,
   Barber,
@@ -6,7 +6,9 @@ import {
   type SalonType,
   Service,
   Shop,
-  type StaffService
+  type StaffService,
+  formatAppointmentActionError,
+  splitShopAppointments
 } from '@quickcut/shared';
 import {
   getCurrentOwnerSession,
@@ -65,6 +67,9 @@ export function useOwnerWebDashboard() {
   const [serviceToEdit, setServiceToEdit] = useState<Service | null>(null);
   const [serviceToDelete, setServiceToDelete] = useState<Service | null>(null);
   const [toastMessage, setToastMessage] = useState<OwnerToastMessage | null>(null);
+  const [processingAppointmentId, setProcessingAppointmentId] = useState<string | null>(null);
+  const [clockTick, setClockTick] = useState(() => Date.now());
+  const processingApptRef = useRef<string | null>(null);
 
   const activeShop = shops.find(shop => shop.id === activeShopId) || shops[0] || null;
 
@@ -173,21 +178,42 @@ export function useOwnerWebDashboard() {
     [activeShop, loadShopDetails, showToast]
   );
 
+  useEffect(() => {
+    const timer = setInterval(() => setClockTick(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
   const handleUpdateAppointmentStatus = useCallback(
     async (
       appointmentId: string,
-      nextStatus: 'confirmed' | 'checked_in' | 'in_service' | 'completed' | 'cancelled'
+      nextStatus: 'confirmed' | 'checked_in' | 'in_service' | 'completed' | 'cancelled' | 'no_show'
     ) => {
+      if (processingApptRef.current === appointmentId) return;
+      processingApptRef.current = appointmentId;
+      setProcessingAppointmentId(appointmentId);
       try {
         await updateWebAppointmentStatus(appointmentId, nextStatus);
-        showToast(`Appointment updated to ${nextStatus.replace('_', ' ')}.`);
+        showToast(`Appointment updated to ${nextStatus.replaceAll('_', ' ')}.`);
         loadShopDetails();
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : 'Error updating appointment';
-        showToast(msg, 'error');
+        showToast(formatAppointmentActionError(err, nextStatus), 'error');
+      } finally {
+        processingApptRef.current = null;
+        setProcessingAppointmentId(null);
       }
     },
     [loadShopDetails, showToast]
+  );
+
+  const { upcoming: upcomingAppointments, overdue: overdueAppointments } = useMemo(
+    () =>
+      splitShopAppointments(
+        appointments,
+        activeShop?.timezone || 'Asia/Kolkata',
+        clockTick,
+        activeShop?.arrival_grace_minutes ?? 15
+      ),
+    [activeShop?.arrival_grace_minutes, activeShop?.timezone, appointments, clockTick]
   );
 
   const handleConfirmDeleteService = useCallback(async () => {
@@ -319,7 +345,9 @@ export function useOwnerWebDashboard() {
     barbers,
     staff,
     staffServices,
-    appointments,
+    appointments: upcomingAppointments,
+    overdueAppointments,
+    processingAppointmentId,
     liveQueue,
     allQueueEntries,
     filteredLiveQueue,

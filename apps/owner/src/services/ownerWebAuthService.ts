@@ -1,8 +1,14 @@
-import { getSupabaseClient } from '@quickcut/shared';
+import { getSupabaseClient, normalizeIndianMobile, withAuthTimeout } from '@quickcut/shared';
 
 export interface OwnerSessionUser {
   id: string;
   email: string;
+}
+
+export interface SignUpOwnerWebResult {
+  signedIn: boolean;
+  alreadyExists: boolean;
+  needsEmailConfirmation: boolean;
 }
 
 export async function getCurrentOwnerSession(): Promise<OwnerSessionUser | null> {
@@ -40,7 +46,9 @@ export function subscribeToOwnerAuth(
 
 export async function signInOwnerWithPassword(email: string, password: string): Promise<boolean> {
   const supabase = getSupabaseClient();
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await withAuthTimeout(
+    supabase.auth.signInWithPassword({ email: email.trim(), password })
+  );
   if (error) throw error;
   return Boolean(data.user);
 }
@@ -50,22 +58,34 @@ export async function signUpOwnerAccount(params: {
   password: string;
   fullName: string;
   phone: string | null;
-}): Promise<boolean> {
+}): Promise<SignUpOwnerWebResult> {
   const supabase = getSupabaseClient();
-  const { data, error } = await supabase.auth.signUp({
-    email: params.email,
-    password: params.password,
-    options: {
-      data: {
-        full_name: params.fullName,
-        phone: params.phone,
-        role: 'owner'
+  const normalizedPhone = params.phone?.trim() ? normalizeIndianMobile(params.phone) : null;
+  const { data, error } = await withAuthTimeout(
+    supabase.auth.signUp({
+      email: params.email.trim(),
+      password: params.password,
+      options: {
+        data: {
+          full_name: params.fullName.trim(),
+          phone: normalizedPhone,
+          role: 'owner'
+        }
       }
-    }
-  });
+    })
+  );
 
   if (error) throw error;
-  return Boolean(data.user);
+
+  if (data.user && data.user.identities && data.user.identities.length === 0) {
+    return { signedIn: false, alreadyExists: true, needsEmailConfirmation: false };
+  }
+
+  return {
+    signedIn: Boolean(data.session?.user),
+    alreadyExists: false,
+    needsEmailConfirmation: Boolean(data.user && !data.session?.user)
+  };
 }
 
 export async function sendOwnerPasswordReset(email: string, redirectTo: string): Promise<void> {

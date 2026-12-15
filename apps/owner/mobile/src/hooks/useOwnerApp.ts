@@ -1,7 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Share } from 'react-native';
-import { parseAndFormatShopTime, type SalonType, Service, Shop } from '@quickcut/shared';
+import {
+  mapSupabaseAuthError,
+  parseAndFormatShopTime,
+  type SalonType,
+  Service,
+  Shop
+} from '@quickcut/shared';
 import { OwnerTabKey } from '../constants/owner';
+import {
+  DEFAULT_OWNER_SETTINGS,
+  loadOwnerSettings,
+  type OwnerSettings,
+  saveOwnerSettings
+} from '../services/ownerSettingsService';
 import {
   AuthSignUpPayload,
   checkOwnerSession,
@@ -23,6 +35,14 @@ import { addOwnerWalkinCustomer } from '../services/ownerOperationsService';
 import { useOwnerData } from './useOwnerData';
 import { useOwnerOpsActions } from './useOwnerOpsActions';
 
+export type OwnerSubScreen =
+  | null
+  | 'reports'
+  | 'expenses'
+  | 'settlements'
+  | 'salaries'
+  | 'salon_settings';
+
 export interface IssuedStaffCredentials {
   name: string;
   email: string;
@@ -36,8 +56,37 @@ export function useOwnerApp() {
   const [authLoading, setAuthLoading] = useState(true);
   const [loggingIn, setLoggingIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<OwnerTabKey>('home');
+  const [pendingShopRecovery, setPendingShopRecovery] = useState<{
+    draft?: Partial<AuthSignUpPayload>;
+    error?: string | null;
+  } | null>(null);
+  const [activeTab, setActiveTabState] = useState<OwnerTabKey>('home');
+  const [subScreen, setSubScreen] = useState<OwnerSubScreen>(null);
+  const [settings, setSettings] = useState<OwnerSettings>(DEFAULT_OWNER_SETTINGS);
   const [scrollToLocationSignal, setScrollToLocationSignal] = useState(0);
+
+  const setActiveTab = useCallback((tab: OwnerTabKey) => {
+    setSubScreen(null);
+    setActiveTabState(tab);
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    void loadOwnerSettings().then(loaded => {
+      if (alive) setSettings(loaded);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const handleUpdateSettings = useCallback((patch: Partial<OwnerSettings>) => {
+    setSettings(prev => {
+      const next = { ...prev, ...patch };
+      void saveOwnerSettings(next);
+      return next;
+    });
+  }, []);
 
   const [addShopVisible, setAddShopVisible] = useState(false);
   const [editingShop, setEditingShop] = useState<Shop | null>(null);
@@ -64,95 +113,96 @@ export function useOwnerApp() {
     void init();
   }, []);
 
-  const handleSignIn = useCallback(async (email: string, password: string) => {
-    if (!email.trim() || !password.trim()) {
-      setAuthError('Please fill in both email and password.');
-      return;
-    }
-
-    setLoggingIn(true);
-    setAuthError(null);
-    try {
-      const user = await signInOwnerWithPassword(email, password);
-      setActiveTab('home');
-      setOwnerUser(user);
-    } catch (err: unknown) {
-      setAuthError(err instanceof Error ? err.message : 'Authentication failed');
-    } finally {
-      setLoggingIn(false);
-    }
-  }, []);
-
-  const handleSignUp = useCallback(
-    async (payload: AuthSignUpPayload) => {
-      if (!payload.email.trim() || !payload.password.trim()) {
-        setAuthError('Please fill in both email and password.');
-        return;
-      }
-      if (!payload.fullName.trim()) {
-        setAuthError('Please enter your full name.');
-        return;
-      }
-      if (!payload.shopName.trim()) {
-        setAuthError('Please enter your salon name.');
-        return;
-      }
-      if (!payload.salonType) {
-        setAuthError("Please select your salon type (Men's, Women's, or Unisex).");
-        return;
-      }
-      if (!payload.shopAddress.trim()) {
-        setAuthError('Please enter your salon address.');
-        return;
-      }
-      const formattedOpen = parseAndFormatShopTime(payload.openingTime);
-      if (!formattedOpen) {
-        setAuthError('Opening time must be valid (e.g. 09:00 or 9:00 AM).');
-        return;
-      }
-      const formattedClose = parseAndFormatShopTime(payload.closingTime);
-      if (!formattedClose) {
-        setAuthError('Closing time must be valid (e.g. 21:00 or 9:00 PM).');
-        return;
-      }
-      if (payload.password.length < 6) {
-        setAuthError('Password must be at least 6 characters.');
-        return;
+  const handleSignIn = useCallback(
+    async (email: string, password: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!email.trim() || !password) {
+        const msg = 'Please enter both email and password.';
+        setAuthError(msg);
+        return { ok: false, error: msg };
       }
 
       setLoggingIn(true);
       setAuthError(null);
+      try {
+        const user = await signInOwnerWithPassword(email, password);
+        setActiveTab('home');
+        setOwnerUser(user);
+        return { ok: true };
+      } catch (err: unknown) {
+        const msg = mapSupabaseAuthError(err, { context: 'signin' });
+        setAuthError(msg);
+        return { ok: false, error: msg };
+      } finally {
+        setLoggingIn(false);
+      }
+    },
+    [setActiveTab]
+  );
+
+  const handleSignUp = useCallback(
+    async (
+      payload: AuthSignUpPayload
+    ): Promise<{ ok: boolean; error?: string; needsEmailConfirmation?: boolean }> => {
+      const formattedOpen = parseAndFormatShopTime(payload.openingTime) || '09:00:00';
+      const formattedClose = parseAndFormatShopTime(payload.closingTime) || '21:00:00';
+
+      setLoggingIn(true);
+      setAuthError(null);
+      setPendingShopRecovery(null);
       try {
         const res = await signUpOwnerAndShop({
           ...payload,
           openingTime: formattedOpen,
           closingTime: formattedClose
         });
-        setActiveTab('home');
-        setOwnerUser(res.ownerUser);
-        if (res.createdShop) {
-          data.setShops([res.createdShop]);
-          data.setActiveShopId(res.createdShop.id);
+        if (res.alreadyExists) {
+          const msg =
+            'Unable to complete registration. If you already have an account, try signing in or resetting your password.';
+          setAuthError(msg);
+          return { ok: false, error: msg };
         }
-        Alert.alert(
-          'Account & Shop Created!',
-          `Welcome, ${payload.fullName.trim()}! Your shop "${payload.shopName.trim()}" has been registered and submitted for admin approval.`
-        );
+        if (res.needsEmailConfirmation) {
+          return { ok: true, needsEmailConfirmation: true };
+        }
+        if (res.ownerUser) {
+          setActiveTab('home');
+          setOwnerUser(res.ownerUser);
+          if (res.createdShop) {
+            data.setShops([res.createdShop]);
+            data.setActiveShopId(res.createdShop.id);
+            Alert.alert(
+              'Account & Shop Created!',
+              `Welcome, ${payload.fullName.trim()}! Your shop "${payload.shopName.trim()}" has been registered and submitted for admin approval.`
+            );
+          } else if (res.shopCreationError) {
+            setPendingShopRecovery({
+              draft: res.pendingShopDraft ?? payload,
+              error: res.shopCreationError
+            });
+          }
+          return { ok: true };
+        }
+        const fallbackErr = 'Registration failed. Please try again.';
+        setAuthError(fallbackErr);
+        return { ok: false, error: fallbackErr };
       } catch (err: unknown) {
-        setAuthError(err instanceof Error ? err.message : 'Registration failed');
+        const msg = mapSupabaseAuthError(err, { context: 'signup' });
+        setAuthError(msg);
+        return { ok: false, error: msg };
       } finally {
         setLoggingIn(false);
       }
     },
-    [data]
+    [data, setActiveTab]
   );
 
   const handleSignOut = useCallback(async () => {
     await signOutOwnerSession();
     setOwnerUser(null);
+    setPendingShopRecovery(null);
     data.resetAllData();
     setActiveTab('home');
-  }, [data]);
+  }, [data, setActiveTab]);
 
   const createAdditionalShop = useCallback(
     async (values: {
@@ -168,6 +218,7 @@ export function useOwnerApp() {
       if (!ownerUser) return { ok: false, error: 'Not signed in.' };
       try {
         const created = await createOwnerShop(ownerUser.id, values);
+        setPendingShopRecovery(null);
         data.setShops(prev => [created, ...prev]);
         data.selectShop(created.id);
         setAddShopVisible(false);
@@ -176,7 +227,7 @@ export function useOwnerApp() {
       } catch (err: unknown) {
         return {
           ok: false,
-          error: err instanceof Error ? err.message : 'Failed to register shop.'
+          error: mapSupabaseAuthError(err, { context: 'shop' })
         };
       }
     },
@@ -351,8 +402,13 @@ export function useOwnerApp() {
     loggingIn,
     authError,
     setAuthError,
+    pendingShopRecovery,
     activeTab,
     setActiveTab,
+    subScreen,
+    setSubScreen,
+    settings,
+    handleUpdateSettings,
     scrollToLocationSignal,
     triggerScrollToLocation: () => setScrollToLocationSignal(n => n + 1),
     addShopVisible,

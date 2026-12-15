@@ -1,33 +1,54 @@
-import { openShopDirections } from '../../utils/geo';
-import React, { useMemo } from 'react';
-import { Alert, Linking, StyleSheet, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Linking,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  View
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { generateQueueQRPayload, QueueEntryWithDetails } from '@quickcut/shared';
+import { formatCurrencyINR, generateQueueQRPayload, QueueEntryWithDetails } from '@quickcut/shared';
 import {
   AppText,
   Button,
   Card,
+  DetailRow,
   EmptyState,
   ErrorBanner,
   LoadingSkeleton,
-  Screen,
-  SectionCard,
+  ModalSheet,
   showConfirmDialog,
   StatusPill,
   UI_FLOATING_TAB_BAR_HEIGHT,
   useTheme
 } from '@quickcut/ui';
-import { QRCodeDisplay } from '../../components/QRCodeDisplay';
 import type { ActiveTicketViewState } from '../../hooks/useActiveTicket';
 import { useLiveQueue } from '../../hooks/useLiveQueue';
 import type { NotifyTurnOptions } from '../../services/notifications';
-import type { PendingPaymentOrder } from '../../services/queueService';
+import type { CustomerAppointmentItem, PendingPaymentOrder } from '../../services/queueService';
+import { openShopDirections } from '../../utils/geo';
+import { formatHistoryDateTime } from '../../utils/historyUi';
 import { checkoutUrl } from '../../utils/queueState';
+import {
+  buildQueueServiceSummary,
+  canLeaveQueueEntry,
+  evaluateQrPassState,
+  formatShopHoursRange
+} from '../../utils/queueUi';
 import { LiveTicketHero } from './LiveTicketHero';
+import { QrCheckinModal } from './QrCheckinModal';
+import { QueueProgressTracker } from './QueueProgressTracker';
 
 interface LiveQueueScreenProps {
   ticketState: ActiveTicketViewState;
   activeEntry: QueueEntryWithDetails | null;
+  recentTerminalEntry?: QueueEntryWithDetails | null;
+  upcomingAppointment?: CustomerAppointmentItem | null;
+  onDismissTerminalEntry?: () => void;
   pendingOrder: PendingPaymentOrder | null;
   ticketError: boolean;
   errorMessage: string | null;
@@ -48,6 +69,9 @@ interface LiveQueueScreenProps {
 export function LiveQueueScreen({
   ticketState,
   activeEntry,
+  recentTerminalEntry = null,
+  upcomingAppointment = null,
+  onDismissTerminalEntry,
   pendingOrder,
   ticketError,
   errorMessage: ticketFetchErrorMessage,
@@ -64,9 +88,16 @@ export function LiveQueueScreen({
   onSignOut
 }: LiveQueueScreenProps) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const [servicesExpanded, setServicesExpanded] = useState(false);
+  const [qrModalVisible, setQrModalVisible] = useState(false);
+  const [apptQrModalVisible, setApptQrModalVisible] = useState(false);
+  const [detailsModalVisible, setDetailsModalVisible] = useState(false);
+
   const {
     peopleAhead,
     estimatedMinutes,
+    barbersById,
     lastUpdatedAt,
     refreshing,
     cancelling,
@@ -75,24 +106,6 @@ export function LiveQueueScreen({
     leaveQueue,
     retrySync
   } = useLiveQueue(activeEntry, onRefresh, autoRefreshEnabled, alertOptions);
-
-  const handleLeavePress = () => {
-    showConfirmDialog({
-      title: 'Leave Queue',
-      message: 'Are you sure you want to surrender your spot in line?',
-      confirmLabel: 'Leave Queue',
-      cancelLabel: 'Keep Spot',
-      destructive: true,
-      onConfirm: async () => {
-        try {
-          await leaveQueue();
-        } catch (err: unknown) {
-          const message = err instanceof Error ? err.message : 'Could not leave queue';
-          Alert.alert('Error', message);
-        }
-      }
-    });
-  };
 
   const activeEntryId = activeEntry?.id;
   const activeShopId = activeEntry?.shop_id;
@@ -106,23 +119,222 @@ export function LiveQueueScreen({
     return generateQueueQRPayload(activeEntryId, activeShopId, activeQrToken, stableTimestamp);
   }, [activeEntryId, activeShopId, activeQrToken, activeCreatedAt]);
 
+  const apptQrPayload = useMemo(() => {
+    if (
+      !upcomingAppointment?.id ||
+      !upcomingAppointment.shop_id ||
+      !upcomingAppointment.qr_code_token
+    ) {
+      return '';
+    }
+    const parsedCreatedAt = upcomingAppointment.created_at
+      ? Date.parse(upcomingAppointment.created_at)
+      : Number.NaN;
+    const stableTimestamp = Number.isFinite(parsedCreatedAt) ? parsedCreatedAt : 0;
+    return generateQueueQRPayload(
+      upcomingAppointment.id,
+      upcomingAppointment.shop_id,
+      upcomingAppointment.qr_code_token,
+      stableTimestamp
+    );
+  }, [
+    upcomingAppointment?.id,
+    upcomingAppointment?.shop_id,
+    upcomingAppointment?.qr_code_token,
+    upcomingAppointment?.created_at
+  ]);
+
+  const renderUpcomingAppointmentCard = () => {
+    if (!upcomingAppointment) return null;
+    const apptServices =
+      upcomingAppointment.appointment_services &&
+      upcomingAppointment.appointment_services.length > 0
+        ? upcomingAppointment.appointment_services.map(s => s.service_name_snapshot).join(', ')
+        : 'Scheduled Appointment';
+    const apptTotalPaise =
+      upcomingAppointment.total_service_amount_paise +
+      (upcomingAppointment.convenience_fee_paise ?? 0);
+    const apptDateText = formatHistoryDateTime(
+      upcomingAppointment.appointment_start,
+      upcomingAppointment.shop?.timezone || 'Asia/Kolkata'
+    );
+    const apptStatusLabel =
+      upcomingAppointment.appointment_status === 'checked_in'
+        ? 'Checked In'
+        : upcomingAppointment.appointment_status === 'in_service'
+          ? 'In Service'
+          : upcomingAppointment.appointment_status === 'pending_payment'
+            ? 'Pending'
+            : 'Confirmed';
+    const apptStatusTone =
+      upcomingAppointment.appointment_status === 'pending_payment' ? 'warning' : 'success';
+
+    return (
+      <View
+        style={[
+          styles.apptCard,
+          {
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.border
+          }
+        ]}
+      >
+        <View style={styles.apptHeaderRow}>
+          <View style={styles.apptTitleCol}>
+            <AppText variant="micro" weight="700" color="muted">
+              UPCOMING APPOINTMENT
+            </AppText>
+            <AppText variant="subheading" weight="800" numberOfLines={1}>
+              {upcomingAppointment.shop?.name || 'QuickCut Salon'}
+            </AppText>
+          </View>
+          <StatusPill label={apptStatusLabel} tone={apptStatusTone} icon="calendar-outline" />
+        </View>
+
+        <AppText variant="body" weight="700" color="ink">
+          {apptDateText} · {upcomingAppointment.total_duration_minutes} mins
+        </AppText>
+        <AppText variant="caption" color="secondary" numberOfLines={2}>
+          {apptServices} · {formatCurrencyINR(apptTotalPaise)}
+          {upcomingAppointment.barber?.display_name || upcomingAppointment.barber?.name
+            ? ` · ${upcomingAppointment.barber?.display_name || upcomingAppointment.barber?.name}`
+            : ''}
+        </AppText>
+
+        <View style={styles.secondaryRow}>
+          {apptQrPayload ? (
+            <Button
+              label="Show Check-in QR"
+              variant="primary"
+              icon="qr-code-outline"
+              onPress={() => setApptQrModalVisible(true)}
+              style={styles.secondaryBtn}
+            />
+          ) : null}
+          <Button
+            label="View Bookings"
+            variant="outline"
+            icon="calendar-outline"
+            onPress={onNavigateToHistory}
+            style={styles.secondaryBtn}
+          />
+        </View>
+      </View>
+    );
+  };
+
+  const effectiveSyncedAt = lastUpdatedAt ?? lastSyncedAt;
+  const bottomScrollPadding = UI_FLOATING_TAB_BAR_HEIGHT + Math.max(insets.bottom, 8) + 20;
+
+  const handleManualRefresh = () => {
+    if (activeEntry) {
+      void handlePullRefresh();
+      return;
+    }
+    void onRefresh();
+  };
+
+  const handleLeavePress = () => {
+    if (cancelling || !canLeaveQueueEntry(activeEntry)) return;
+    showConfirmDialog({
+      title: 'Leave Queue',
+      message: 'Are you sure you want to leave this queue? Your spot cannot be restored.',
+      confirmLabel: 'Leave Queue',
+      cancelLabel: 'Stay in Line',
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          await leaveQueue();
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : 'Could not leave queue';
+          Alert.alert('Unable to Leave Queue', message);
+        }
+      }
+    });
+  };
+
+  const renderHeader = () => {
+    const syncText = !autoRefreshEnabled
+      ? 'Auto-refresh off'
+      : effectiveSyncedAt
+        ? `Updated ${new Date(effectiveSyncedAt).toLocaleTimeString('en-IN', {
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true
+          })}`
+        : 'Live queue';
+
+    return (
+      <View
+        style={[
+          styles.header,
+          {
+            borderBottomColor: theme.colors.borderSubtle
+          }
+        ]}
+      >
+        <View style={styles.headerLeft}>
+          <AppText variant="title" weight="800" numberOfLines={1}>
+            My Queue
+          </AppText>
+          <View style={styles.syncMetaRow}>
+            <View
+              style={[
+                styles.liveDot,
+                {
+                  backgroundColor:
+                    ticketError || errorMessage
+                      ? theme.colors.status.warning.solid
+                      : autoRefreshEnabled
+                        ? theme.colors.status.success.solid
+                        : theme.colors.textMuted
+                }
+              ]}
+            />
+            <AppText variant="micro" color="muted" numberOfLines={1}>
+              {ticketError || errorMessage ? `${syncText} · Connection stale` : syncText}
+            </AppText>
+          </View>
+        </View>
+
+        <TouchableOpacity
+          onPress={handleManualRefresh}
+          disabled={refreshing}
+          activeOpacity={0.75}
+          accessibilityRole="button"
+          accessibilityLabel="Refresh queue status"
+          style={[
+            styles.refreshButton,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border
+            }
+          ]}
+        >
+          {refreshing ? (
+            <ActivityIndicator size="small" color={theme.colors.ink} />
+          ) : (
+            <Ionicons name="refresh-outline" size={20} color={theme.colors.ink} />
+          )}
+        </TouchableOpacity>
+      </View>
+    );
+  };
+
   // STATE 1: LOADING
   if (ticketState === 'loading') {
     return (
-      <Screen
-        paddingTop={16}
-        bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 32}
-        edges={['left', 'right']}
-      >
-        <View style={styles.stateContainer}>
+      <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+        {renderHeader()}
+        <View style={styles.stateBody}>
           <Card style={styles.skeletonCard}>
             <AppText variant="subheading" weight="700">
               Checking your queue ticket...
             </AppText>
-            <LoadingSkeleton lines={5} height={24} />
+            <LoadingSkeleton lines={4} height={22} />
           </Card>
         </View>
-      </Screen>
+      </View>
     );
   }
 
@@ -131,15 +343,18 @@ export function LiveQueueScreen({
     const isRefunding =
       pendingOrder.status === 'refund_pending' || pendingOrder.status === 'refunding';
     return (
-      <Screen
-        scroll
-        refreshing={checkingPayment}
-        onRefresh={() => void onCheckPaymentStatus()}
-        paddingTop={16}
-        bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 32}
-        edges={['left', 'right']}
-      >
-        <View style={styles.stateContainer}>
+      <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+        {renderHeader()}
+        <ScrollView
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomScrollPadding }]}
+          refreshControl={
+            <RefreshControl
+              refreshing={checkingPayment}
+              onRefresh={() => void onCheckPaymentStatus()}
+              tintColor={theme.colors.ink}
+            />
+          }
+        >
           <Card style={styles.pendingCard}>
             <StatusPill
               label={isRefunding ? 'Refund Pending' : 'Verification Pending'}
@@ -152,16 +367,13 @@ export function LiveQueueScreen({
                 : 'Your payment is being verified.'}
             </AppText>
             <AppText variant="body" color="secondary">
-              {pendingOrder.shop?.name || 'QuickCut Shop'} · Convenience fee ₹
-              {pendingOrder.amount_paise / 100}
-            </AppText>
-            <AppText variant="micro" color="muted" selectable>
-              Order {pendingOrder.id}
+              {pendingOrder.shop?.name || 'QuickCut Shop'} ·{' '}
+              {formatCurrencyINR(pendingOrder.amount_paise)}
             </AppText>
             <AppText variant="caption" color="secondary">
               {isRefunding
-                ? 'A booking slot could not be confirmed (for example, the shop closed or filled during checkout), so an automatic refund has been queued.'
-                : 'If you already completed payment in Razorpay, tap Check Payment Status to recover your queue ticket immediately.'}
+                ? 'This booking could not be confirmed, so an automatic refund has been queued.'
+                : 'If you completed payment in Razorpay, tap Check Payment Status to restore your ticket.'}
             </AppText>
 
             {paymentActionError ? <ErrorBanner message={paymentActionError} /> : null}
@@ -177,7 +389,7 @@ export function LiveQueueScreen({
 
             {!isRefunding && pendingOrder.checkout_url ? (
               <Button
-                label="Resume Razorpay Checkout"
+                label="Resume Checkout"
                 variant="outline"
                 icon="open-outline"
                 fullWidth
@@ -202,313 +414,652 @@ export function LiveQueueScreen({
             {!isRefunding && pendingOrder.status === 'pending' ? (
               <Button
                 label="Cancel Pending Checkout"
-                variant="danger"
+                variant="outline"
                 size="sm"
                 fullWidth
                 onPress={() => void onCancelPendingOrder()}
               />
             ) : null}
           </Card>
-        </View>
-      </Screen>
+        </ScrollView>
+      </View>
     );
   }
 
   // STATE 5: REAL NETWORK FAILURE
   if (ticketState === 'network_error') {
     return (
-      <Screen
-        paddingTop={16}
-        bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 32}
-        edges={['left', 'right']}
-      >
-        <View style={styles.emptyWrap}>
+      <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+        {renderHeader()}
+        <View style={[styles.emptyWrap, { paddingBottom: bottomScrollPadding }]}>
           <EmptyState
             icon="cloud-offline-outline"
             title="Unable to Connect"
-            subtitle="Unable to connect. Please check your internet."
+            subtitle="Check your internet connection and pull or tap retry."
             actionLabel="Retry"
             onAction={() => void onRefresh()}
           />
         </View>
-      </Screen>
+      </View>
     );
   }
 
   // STATE 6: SESSION EXPIRED
   if (ticketState === 'session_expired') {
     return (
-      <Screen
-        paddingTop={16}
-        bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 32}
-        edges={['left', 'right']}
-      >
-        <View style={styles.emptyWrap}>
+      <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+        {renderHeader()}
+        <View style={[styles.emptyWrap, { paddingBottom: bottomScrollPadding }]}>
           <EmptyState
             icon="lock-closed-outline"
             title="Session Expired"
-            subtitle={
-              ticketFetchErrorMessage ||
-              'Your login session has expired. Please sign in again to load your queue ticket.'
-            }
+            subtitle={ticketFetchErrorMessage || 'Please sign in again to load your queue ticket.'}
             actionLabel="Sign In Again"
             onAction={() => void onSignOut()}
           />
         </View>
-      </Screen>
+      </View>
     );
   }
 
   // STATE 7: DATABASE OR SERVER FAILURE
   if (ticketState === 'server_error') {
     return (
-      <Screen
-        paddingTop={16}
-        bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 32}
-        edges={['left', 'right']}
-      >
-        <View style={styles.emptyWrap}>
+      <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+        {renderHeader()}
+        <View style={[styles.emptyWrap, { paddingBottom: bottomScrollPadding }]}>
           <EmptyState
             icon="server-outline"
             title="Queue Service Unavailable"
             subtitle={
               ticketFetchErrorMessage ||
-              'We could not load your queue status from the server right now. Please try again.'
+              'Could not load your queue status right now. Please try again.'
             }
             actionLabel="Retry"
             onAction={() => void onRefresh()}
           />
         </View>
-      </Screen>
+      </View>
     );
   }
 
-  // STATE 2: NO ACTIVE TICKET (EMPTY STATE)
+  // RECENTLY COMPLETED / CANCELLED TICKET TRANSITION
+  if (!activeEntry && recentTerminalEntry) {
+    return (
+      <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+        {renderHeader()}
+        <ScrollView
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomScrollPadding }]}
+          showsVerticalScrollIndicator={false}
+        >
+          <LiveTicketHero entry={recentTerminalEntry} peopleAhead={0} estimatedMinutes={0} />
+          <QueueProgressTracker
+            status={recentTerminalEntry.status}
+            checkedInAt={recentTerminalEntry.checked_in_at}
+          />
+          <View style={styles.terminalActions}>
+            <Button
+              label="Explore Barbershops"
+              variant="primary"
+              fullWidth
+              onPress={() => {
+                onDismissTerminalEntry?.();
+                onNavigateToShops();
+              }}
+            />
+            <Button
+              label="View Receipt in History"
+              variant="outline"
+              fullWidth
+              onPress={() => {
+                onDismissTerminalEntry?.();
+                onNavigateToHistory();
+              }}
+            />
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // UPCOMING APPOINTMENT ONLY (NO ACTIVE LIVE QUEUE TICKET)
+  if (!activeEntry && upcomingAppointment) {
+    return (
+      <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+        {renderHeader()}
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomScrollPadding }]}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void onRefresh()}
+              tintColor={theme.colors.ink}
+            />
+          }
+        >
+          {renderUpcomingAppointmentCard()}
+
+          <Button
+            label="Explore Barbershops"
+            variant="outline"
+            fullWidth
+            onPress={onNavigateToShops}
+          />
+        </ScrollView>
+
+        <QrCheckinModal
+          visible={apptQrModalVisible}
+          appointment={upcomingAppointment}
+          qrPayload={apptQrPayload}
+          refreshing={refreshing}
+          onRefresh={() => void onRefresh()}
+          onClose={() => setApptQrModalVisible(false)}
+        />
+      </View>
+    );
+  }
+
+  // STATE 2: EMPTY QUEUE STATE
   if (!activeEntry) {
     return (
-      <Screen edges={['left', 'right']} bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 32}>
-        <View style={styles.emptyWrap}>
-          <EmptyState
-            icon="ticket-outline"
-            title="No active queue"
-            subtitle="Find a nearby barber shop and join a queue."
-            actionLabel="Explore Barber Shops"
-            onAction={onNavigateToShops}
-          />
+      <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+        {renderHeader()}
+        <View style={[styles.emptyWrap, { paddingBottom: bottomScrollPadding }]}>
+          <View
+            style={[
+              styles.emptyIconCircle,
+              {
+                backgroundColor: theme.colors.accentSoft,
+                borderColor: theme.colors.accentBorder
+              }
+            ]}
+          >
+            <Ionicons name="ticket-outline" size={32} color={theme.colors.ink} />
+          </View>
+          <AppText variant="subheading" weight="800" align="center">
+            {"You're not in a queue"}
+          </AppText>
+          <AppText variant="caption" color="secondary" align="center">
+            Find a nearby barbershop to get started
+          </AppText>
+          <View style={styles.emptyActionWrap}>
+            <Button
+              label="Explore Barbershops"
+              variant="primary"
+              fullWidth
+              onPress={onNavigateToShops}
+            />
+          </View>
         </View>
-      </Screen>
+      </View>
     );
   }
 
   // STATE 4: ACTIVE QUEUE
-  const isCheckedIn = !!activeEntry.checked_in_at;
-  const effectiveSyncedAt = lastUpdatedAt ?? lastSyncedAt;
-
-  const statusTone =
-    activeEntry.status === 'in_service'
-      ? 'accent'
-      : activeEntry.status === 'called'
-        ? 'success'
-        : activeEntry.status === 'skipped'
-          ? 'danger'
-          : isCheckedIn
-            ? 'success'
-            : 'warning';
-
-  const statusLabel =
-    activeEntry.status === 'in_service'
-      ? 'Currently In Chair'
-      : activeEntry.status === 'called'
-        ? 'Called • Proceed to Chair'
-        : activeEntry.status === 'skipped'
-          ? 'Skipped • Check with Staff'
-          : isCheckedIn
-            ? 'Checked In • Ready for Cut'
-            : 'Waiting in Queue';
-
-  const statusIcon =
-    activeEntry.status === 'in_service'
-      ? 'cut-outline'
-      : activeEntry.status === 'called'
-        ? 'notifications'
-        : activeEntry.status === 'skipped'
-          ? 'alert-circle-outline'
-          : isCheckedIn
-            ? 'checkmark-circle'
-            : 'time-outline';
+  const qrPassState = evaluateQrPassState(activeEntry);
+  const serviceSummary = buildQueueServiceSummary(activeEntry, barbersById);
+  const shopHours = formatShopHoursRange(activeEntry);
+  const showLeaveButton = canLeaveQueueEntry(activeEntry);
 
   return (
-    <Screen
-      scroll
-      refreshing={refreshing}
-      onRefresh={handlePullRefresh}
-      paddingTop={12}
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 32}
-      edges={['left', 'right']}
-    >
-      <View style={styles.topRow}>
-        <Button
-          label="Back to Barbershops"
-          variant="ghost"
-          size="sm"
-          icon="arrow-back"
-          onPress={onNavigateToShops}
-        />
-        <StatusPill label={statusLabel} tone={statusTone} icon={statusIcon} />
-      </View>
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      {renderHeader()}
 
-      <View style={styles.autoSyncRow}>
-        <StatusPill
-          label={autoRefreshEnabled ? 'Realtime live' : 'Auto-refresh OFF'}
-          tone={autoRefreshEnabled ? 'success' : 'neutral'}
-          icon={autoRefreshEnabled ? 'sync-outline' : 'pause-circle-outline'}
-        />
-        {effectiveSyncedAt ? (
-          <AppText variant="micro" color="muted">
-            Synced{' '}
-            {new Date(effectiveSyncedAt).toLocaleTimeString([], {
-              hour: '2-digit',
-              minute: '2-digit',
-              second: '2-digit'
-            })}
-          </AppText>
-        ) : null}
-      </View>
-
-      {ticketError ? (
-        <View style={styles.sectionSpacing}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomScrollPadding }]}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void handlePullRefresh()}
+            tintColor={theme.colors.ink}
+            colors={[theme.colors.ink]}
+          />
+        }
+      >
+        {ticketError ? (
           <ErrorBanner
             message="Showing last known ticket status. Check connection."
+            retryLabel="Retry"
             onRetry={() => void onRefresh()}
           />
-        </View>
-      ) : null}
-      {errorMessage ? (
-        <View style={styles.sectionSpacing}>
-          <ErrorBanner message={errorMessage} onRetry={retrySync} />
-        </View>
-      ) : null}
+        ) : null}
 
-      <View style={styles.sectionSpacing}>
+        {errorMessage ? (
+          <ErrorBanner message={errorMessage} retryLabel="Retry" onRetry={() => void retrySync()} />
+        ) : null}
+
+        {/* 1. Compact Premium Digital Ticket Card */}
         <LiveTicketHero
           entry={activeEntry}
           peopleAhead={peopleAhead}
           estimatedMinutes={estimatedMinutes}
         />
-      </View>
 
-      <View style={styles.sectionSpacing}>
-        <SectionCard
-          title={isCheckedIn ? 'Checked In with Barber' : 'Arrival Check-In Pass'}
-          subtitle={
-            isCheckedIn
-              ? 'Your arrival is confirmed'
-              : 'Show this QR pass to your barber upon arrival'
-          }
+        {/* 2. Visual Queue Progress Tracker */}
+        <QueueProgressTracker status={activeEntry.status} checkedInAt={activeEntry.checked_in_at} />
+
+        {/* 3. Expandable Booking & Service Summary */}
+        <View
+          style={[
+            styles.summaryCard,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border
+            }
+          ]}
         >
-          {isCheckedIn ? (
-            <View style={styles.checkedInBox}>
-              <View
-                style={[
-                  styles.checkedInCircle,
-                  {
-                    backgroundColor: theme.colors.status.success.bg,
-                    borderColor: theme.colors.status.success.border
-                  }
-                ]}
-              >
-                <Ionicons name="checkmark" size={28} color={theme.colors.status.success.text} />
-              </View>
-              <AppText variant="body" color="secondary" align="center">
-                Your arrival has been verified. Please take a seat in the waiting lounge — your
-                barber will call #{activeEntry.queue_number} shortly.
+          <TouchableOpacity
+            onPress={() => setServicesExpanded(prev => !prev)}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel={
+              servicesExpanded
+                ? 'Collapse booking service details'
+                : 'Expand booking service details'
+            }
+            style={styles.summaryToggleRow}
+          >
+            <View style={styles.summaryLeft}>
+              <AppText variant="body" weight="700" numberOfLines={1}>
+                {serviceSummary.assignedBarberName}
+              </AppText>
+              <AppText variant="caption" color="secondary" numberOfLines={1}>
+                {serviceSummary.serviceCountLabel}
+                {serviceSummary.totalDurationLabel ? ` · ${serviceSummary.totalDurationLabel}` : ''}
               </AppText>
             </View>
-          ) : (
-            <View style={styles.qrCenter}>
-              <QRCodeDisplay value={qrPayload} size={170} label="Show this to your barber" />
-            </View>
-          )}
-        </SectionCard>
-      </View>
 
-      {activeEntry.shop ? (
-        <Button
-          label="Directions to shop"
-          icon="navigate-outline"
-          variant="ghost"
-          onPress={() => {
-            if (activeEntry.shop) openShopDirections(activeEntry.shop);
-          }}
-        />
-      ) : null}
-      {activeEntry.status === 'waiting' ||
-      activeEntry.status === 'called' ||
-      activeEntry.status === 'skipped' ? (
-        <Button
-          label="Leave Queue"
-          variant="danger"
-          icon="exit-outline"
-          loading={cancelling}
-          fullWidth
-          onPress={handleLeavePress}
-        />
-      ) : null}
-    </Screen>
+            <View style={styles.summaryRight}>
+              {serviceSummary.totalAmountLabel ? (
+                <AppText variant="body" weight="800" color="ink">
+                  {serviceSummary.totalAmountLabel}
+                </AppText>
+              ) : null}
+              <Ionicons
+                name={servicesExpanded ? 'chevron-up' : 'chevron-down'}
+                size={18}
+                color={theme.colors.textSecondary}
+              />
+            </View>
+          </TouchableOpacity>
+
+          {servicesExpanded ? (
+            <View style={[styles.expandedBody, { borderTopColor: theme.colors.borderSubtle }]}>
+              {serviceSummary.lines.map(line => (
+                <View key={line.id} style={styles.serviceLineRow}>
+                  <View style={styles.serviceLineLeft}>
+                    <AppText variant="caption" weight="700">
+                      {line.name}
+                    </AppText>
+                    <AppText variant="micro" color="muted">
+                      {[
+                        line.durationMinutes ? `${line.durationMinutes} min` : null,
+                        line.stylistName,
+                        line.statusLabel
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </AppText>
+                  </View>
+
+                  {line.pricePaise != null ? (
+                    <AppText variant="caption" weight="700">
+                      {formatCurrencyINR(line.pricePaise)}
+                    </AppText>
+                  ) : null}
+                </View>
+              ))}
+
+              {serviceSummary.hasConvenienceFee ? (
+                <DetailRow
+                  label="QuickCut convenience fee"
+                  value={formatCurrencyINR(serviceSummary.feePaise)}
+                />
+              ) : null}
+
+              {serviceSummary.totalAmountLabel ? (
+                <DetailRow label="Total" value={serviceSummary.totalAmountLabel} />
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+
+        {/* 4. Action Hierarchy */}
+        <View style={styles.actionsBlock}>
+          {/* Primary Action: Check-in QR OR Checked In Indicator */}
+          {qrPassState.status === 'verified' ? (
+            <View
+              style={[
+                styles.verifiedBanner,
+                {
+                  backgroundColor: theme.colors.status.success.bg,
+                  borderColor: theme.colors.status.success.border
+                }
+              ]}
+            >
+              <Ionicons
+                name="checkmark-circle"
+                size={22}
+                color={theme.colors.status.success.text}
+              />
+              <View style={styles.verifiedTextCol}>
+                <AppText variant="body" weight="700" color="success">
+                  Checked In
+                </AppText>
+                <AppText variant="micro" color="secondary">
+                  {qrPassState.description}
+                </AppText>
+              </View>
+            </View>
+          ) : (
+            <Button
+              label="Show Check-in QR"
+              variant="primary"
+              size="lg"
+              icon="qr-code-outline"
+              fullWidth
+              onPress={() => setQrModalVisible(true)}
+            />
+          )}
+
+          {/* Secondary Actions */}
+          <View style={styles.secondaryRow}>
+            {activeEntry.shop ? (
+              <Button
+                label="Directions to shop"
+                variant="outline"
+                icon="navigate-outline"
+                onPress={() => {
+                  if (activeEntry.shop) openShopDirections(activeEntry.shop);
+                }}
+                style={styles.secondaryBtn}
+              />
+            ) : null}
+
+            <Button
+              label="View booking details"
+              variant="outline"
+              icon="information-circle-outline"
+              onPress={() => setDetailsModalVisible(true)}
+              style={styles.secondaryBtn}
+            />
+          </View>
+
+          {/* Compact Destructive Action */}
+          {showLeaveButton ? (
+            <TouchableOpacity
+              onPress={handleLeavePress}
+              disabled={cancelling}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel="Leave Queue"
+              style={[
+                styles.leaveButton,
+                {
+                  borderColor: theme.colors.status.danger.border,
+                  backgroundColor: theme.colors.surface,
+                  opacity: cancelling ? 0.6 : 1
+                }
+              ]}
+            >
+              {cancelling ? (
+                <ActivityIndicator size="small" color={theme.colors.status.danger.text} />
+              ) : (
+                <Ionicons name="exit-outline" size={16} color={theme.colors.status.danger.text} />
+              )}
+              <AppText variant="caption" weight="700" color="danger">
+                {cancelling ? 'Leaving Queue...' : 'Leave Queue'}
+              </AppText>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        {renderUpcomingAppointmentCard()}
+      </ScrollView>
+
+      <QrCheckinModal
+        visible={qrModalVisible}
+        entry={activeEntry}
+        qrPayload={qrPayload}
+        refreshing={refreshing}
+        onRefresh={() => void handlePullRefresh()}
+        onClose={() => setQrModalVisible(false)}
+      />
+
+      <QrCheckinModal
+        visible={apptQrModalVisible}
+        appointment={upcomingAppointment}
+        qrPayload={apptQrPayload}
+        refreshing={refreshing}
+        onRefresh={() => void onRefresh()}
+        onClose={() => setApptQrModalVisible(false)}
+      />
+
+      <ModalSheet
+        visible={detailsModalVisible}
+        onClose={() => setDetailsModalVisible(false)}
+        title={activeEntry.shop?.name || 'Booking Details'}
+        subtitle={activeEntry.shop?.address ?? undefined}
+        footer={
+          <Button
+            label="Close"
+            variant="primary"
+            fullWidth
+            onPress={() => setDetailsModalVisible(false)}
+          />
+        }
+      >
+        <View style={styles.detailsSheetBody}>
+          <DetailRow label="Ticket Number" value={`#${activeEntry.queue_number}`} />
+          <DetailRow label="Booking Ref" value={activeEntry.id.slice(0, 8).toUpperCase()} />
+          <DetailRow label="Assigned Barber" value={serviceSummary.assignedBarberName} />
+          {shopHours ? <DetailRow label="Opening Hours" value={shopHours} /> : null}
+          <DetailRow
+            label="Joined Queue"
+            value={new Date(activeEntry.created_at).toLocaleString('en-IN', {
+              day: 'numeric',
+              month: 'short',
+              hour: 'numeric',
+              minute: '2-digit',
+              hour12: true
+            })}
+          />
+          <DetailRow label="Check-in Status" value={qrPassState.badgeLabel} />
+          {serviceSummary.hasConvenienceFee ? (
+            <DetailRow label="Convenience Fee" value={formatCurrencyINR(serviceSummary.feePaise)} />
+          ) : null}
+          {serviceSummary.totalAmountLabel ? (
+            <DetailRow label="Total Amount" value={serviceSummary.totalAmountLabel} />
+          ) : null}
+        </View>
+      </ModalSheet>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  emptyWrap: {
+  container: {
+    flex: 1
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth
+  },
+  headerLeft: {
     flex: 1,
+    minWidth: 0,
+    gap: 2
+  },
+  syncMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6
+  },
+  liveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4
+  },
+  refreshButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 1,
+    alignItems: 'center',
     justifyContent: 'center'
   },
-  stateContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingVertical: 16
+  scroll: {
+    flex: 1
+  },
+  scrollContent: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    gap: 12
+  },
+  stateBody: {
+    paddingHorizontal: 16,
+    paddingTop: 16
   },
   skeletonCard: {
-    gap: 14,
-    padding: 18
+    gap: 12,
+    padding: 16
   },
   pendingCard: {
     gap: 12,
-    padding: 18
+    padding: 16
   },
-  topRow: {
+  emptyWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    gap: 8
+  },
+  emptyIconCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6
+  },
+  emptyActionWrap: {
+    width: '100%',
+    maxWidth: 260,
+    marginTop: 12
+  },
+  terminalActions: {
+    gap: 10,
+    marginTop: 4
+  },
+  summaryCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: 'hidden'
+  },
+  summaryToggleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 8
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 54
   },
-  autoSyncRow: {
+  summaryLeft: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2
+  },
+  summaryRight: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
+    flexShrink: 0
+  },
+  expandedBody: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 8
+  },
+  serviceLineRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
-    gap: 8,
-    marginBottom: 12
+    gap: 10
   },
-  sectionSpacing: {
-    marginBottom: 16
+  serviceLineLeft: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1
   },
-  checkedInBox: {
+  actionsBlock: {
+    gap: 10,
+    marginTop: 2
+  },
+  verifiedBanner: {
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingVertical: 8
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 52
   },
-  checkedInCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center'
+  verifiedTextCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1
   },
-  qrCenter: {
+  secondaryRow: {
+    flexDirection: 'row',
+    gap: 10
+  },
+  secondaryBtn: {
+    flex: 1
+  },
+  leaveButton: {
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 6
+    justifyContent: 'center',
+    gap: 6,
+    borderRadius: 12,
+    borderWidth: 1,
+    minHeight: 48,
+    paddingHorizontal: 14
+  },
+  detailsSheetBody: {
+    gap: 6,
+    paddingBottom: 6
+  },
+  apptCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+    gap: 8
+  },
+  apptHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10
+  },
+  apptTitleCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2
   }
 });

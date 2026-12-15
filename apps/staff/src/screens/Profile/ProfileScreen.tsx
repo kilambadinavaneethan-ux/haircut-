@@ -1,8 +1,7 @@
-import { DisplaySettings } from '@quickcut/ui';
 import React, { useEffect, useState } from 'react';
-import { Alert, Linking, Platform, Share, StyleSheet, Switch, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, Share, StyleSheet, Switch, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Profile, Shop } from '@quickcut/shared';
+import { type Language, Profile, Shop } from '@quickcut/shared';
 import {
   AppText,
   Avatar,
@@ -15,12 +14,14 @@ import {
   showConfirmDialog,
   StatusPill,
   UI_FLOATING_TAB_BAR_HEIGHT,
+  usePreferences,
   useTheme
 } from '@quickcut/ui';
 import { fetchStaffBreakHistory } from '../../services/staffQueueService';
 import type { StaffNumbers } from '../../services/staffShopService';
 import {
   formatRoleLabel,
+  formatShortDate,
   getShopOperationalStatus,
   validateAndNormalizePhone
 } from '../../utils/staffFormat';
@@ -33,6 +34,7 @@ export interface ProfileScreenProps {
   profile: Profile | null;
   assignedShop: Shop;
   staffRole: string;
+  myBarberName?: string | null;
   myBarberIsActive: boolean;
   hasActiveInChair?: boolean;
   shopStaffCreatedAt: string | null;
@@ -41,13 +43,30 @@ export interface ProfileScreenProps {
   referralCount: number;
   staffNumbers: StaffNumbers;
   autoRefreshQueue: boolean;
+  notificationsEnabled: boolean;
+  language: Language;
   stationError?: string | null;
   onRetryLoadShop?: () => void;
   onUpdateProfile: (updates: { full_name: string; phone: string | null }) => Promise<boolean>;
   onToggleAutoRefresh: (enabled: boolean) => void;
+  onToggleNotifications: (enabled: boolean) => void;
+  onChangeLanguage: (lang: Language) => void;
   onOpenSwitchShop: () => void;
   onLeaveShop: () => void | Promise<void>;
   onSignOut: () => void;
+}
+
+function getSalonTypeLabel(salonType: string | null | undefined): string {
+  switch (salonType) {
+    case 'mens':
+      return "Men's Salon";
+    case 'womens':
+      return "Women's Salon";
+    case 'unisex':
+      return 'Unisex Salon';
+    default:
+      return 'Salon';
+  }
 }
 
 export function ProfileScreen({
@@ -56,6 +75,7 @@ export function ProfileScreen({
   profile,
   assignedShop,
   staffRole,
+  myBarberName,
   myBarberIsActive,
   hasActiveInChair = false,
   shopStaffCreatedAt,
@@ -64,15 +84,20 @@ export function ProfileScreen({
   referralCount,
   staffNumbers,
   autoRefreshQueue,
+  notificationsEnabled,
+  language,
   stationError,
   onRetryLoadShop,
   onUpdateProfile,
   onToggleAutoRefresh,
+  onToggleNotifications,
+  onChangeLanguage,
   onOpenSwitchShop,
   onLeaveShop,
   onSignOut
 }: ProfileScreenProps) {
   const theme = useTheme();
+  const { display, change } = usePreferences();
   const displayName = profile?.full_name?.trim() || email.split('@')[0] || 'Barber';
 
   const [editing, setEditing] = useState(false);
@@ -218,22 +243,25 @@ export function ProfileScreen({
       ? `${assignedShop.opening_time.slice(0, 5)} – ${assignedShop.closing_time.slice(0, 5)}`
       : 'Not set';
 
+  const specializationLabel = formatRoleLabel(staffRole);
+  const assignedChairLabel = myBarberName ? myBarberName : 'Not assigned';
+
   return (
-    <Screen scroll bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 32} edges={['left', 'right']}>
+    <Screen scroll bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 24} edges={['left', 'right']}>
       {stationError ? (
         <View style={styles.sectionGap}>
           <ErrorBanner message={stationError} onRetry={onRetryLoadShop} />
         </View>
       ) : null}
 
-      {/* Identity Card */}
+      {/* Staff Header Card */}
       <Card style={[styles.identityCard, styles.sectionGap]}>
         <Avatar name={displayName} size="lg" variant="ink" />
         <AppText variant="heading" weight="800">
           {displayName}
         </AppText>
         <View style={styles.badgesRow}>
-          <StatusPill label={formatRoleLabel(staffRole)} tone="accent" icon="cut-outline" />
+          <StatusPill label={specializationLabel} tone="accent" icon="cut-outline" />
           <StatusPill
             label={myBarberIsActive ? 'Active' : 'Inactive'}
             tone={myBarberIsActive ? 'success' : 'neutral'}
@@ -241,14 +269,14 @@ export function ProfileScreen({
         </View>
       </Card>
 
+      {/* 1. PERSONAL INFORMATION */}
       <View style={styles.sectionGap}>
         <ProfilePersonalSection
           displayName={displayName}
           email={email}
           phone={profile?.phone}
           userId={userId}
-          profileCreatedAt={profile?.created_at}
-          shopStaffCreatedAt={shopStaffCreatedAt}
+          specialization={specializationLabel}
           editing={editing}
           nameInput={nameInput}
           onChangeName={setNameInput}
@@ -263,70 +291,87 @@ export function ProfileScreen({
         />
       </View>
 
+      {/* 2. SALON INFORMATION */}
       <View style={styles.sectionGap}>
-        <SectionCard title="Shop details">
-          <DetailRow label="Shop name" icon="storefront-outline" value={assignedShop.name} />
-          <DetailRow label="Address" icon="location-outline" value={assignedShop.address} />
-          <DetailRow label="Phone" icon="call-outline" value={assignedShop.phone || 'Not set'} />
-          <DetailRow label="Hours" icon="time-outline" value={hoursLabel} />
-          <DetailRow label="Queue status" icon="pulse-outline" value={shopStatusLabel} isLast />
-          <Button
-            label="Directions"
-            variant="outline"
-            size="sm"
-            icon="navigate-outline"
-            onPress={handleOpenWorkplaceDirections}
+        <SectionCard title="Salon Information">
+          <DetailRow label="Salon name" icon="storefront-outline" value={assignedShop.name} />
+          <DetailRow
+            label="Salon type"
+            icon="people-outline"
+            value={`${getSalonTypeLabel(assignedShop.salon_type)} · ${shopStatusLabel}`}
           />
+          <DetailRow label="Salon address" icon="location-outline" value={assignedShop.address} />
+          <DetailRow label="Assigned chair" icon="person-outline" value={assignedChairLabel} />
+          <DetailRow label="Working hours" icon="time-outline" value={hoursLabel} />
+          <DetailRow
+            label="Joining date"
+            icon="calendar-outline"
+            value={formatShortDate(shopStaffCreatedAt)}
+            isLast
+          />
+          <View style={styles.directionsWrap}>
+            <Button
+              label="Directions"
+              variant="outline"
+              size="sm"
+              icon="navigate-outline"
+              onPress={handleOpenWorkplaceDirections}
+            />
+          </View>
         </SectionCard>
       </View>
 
-      <View style={styles.sectionGap}>
-        <SectionCard title="Break & shift history">
-          {breaks.length === 0 ? (
-            <AppText variant="caption" color="muted">
-              No recent breaks or shift ends recorded.
-            </AppText>
-          ) : (
-            breaks.slice(0, 5).map(b => (
-              <AppText key={b.id} variant="caption" color="secondary">
-                {b.kind === 'shift_end' ? 'Shift end' : 'Break'} ·{' '}
-                {new Date(b.started_at).toLocaleString()}
-                {b.ended_at ? ` → ${new Date(b.ended_at).toLocaleTimeString()}` : ' (Active)'}
-              </AppText>
-            ))
-          )}
-        </SectionCard>
-      </View>
-
+      {/* 3. MY PERFORMANCE */}
       <View style={styles.sectionGap}>
         <ProfileMetricsSection
           staffNumbers={staffNumbers}
           referralCount={referralCount}
           staffReferralCode={staffReferralCode}
+          breaks={breaks}
+          myBarberIsActive={myBarberIsActive}
           onShareReferral={handleShareReferral}
         />
       </View>
 
+      {/* 4. SETTINGS */}
       <View style={styles.sectionGap}>
         <SectionCard title="Settings">
-          <View style={styles.settingRow}>
-            <View style={styles.settingIconWrap}>
-              <Ionicons name="sync-outline" size={20} color={theme.colors.textSecondary} />
-            </View>
+          {/* Language */}
+          <Pressable
+            onPress={() => onChangeLanguage(language === 'en' ? 'ta' : 'en')}
+            style={[styles.listRow, { borderBottomColor: theme.colors.borderSubtle }]}
+          >
+            <Ionicons name="language-outline" size={20} color={theme.colors.textSecondary} />
             <View style={styles.settingTextCol}>
-              <AppText variant="body" weight="600" color="primary">
-                Live queue auto-refresh
+              <AppText variant="body" weight="600">
+                Language
               </AppText>
               <AppText variant="caption" color="secondary">
-                {autoRefreshQueue
-                  ? 'On · updates queue & wait times every 15s (Realtime primary)'
-                  : 'Off · pull down or tap refresh manually'}
+                {language === 'ta' ? 'தமிழ் (Tamil)' : 'English'}
+              </AppText>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+          </Pressable>
+
+          {/* Notifications */}
+          <View style={[styles.listRow, { borderBottomColor: theme.colors.borderSubtle }]}>
+            <Ionicons
+              name="notifications-outline"
+              size={20}
+              color={theme.colors.textSecondary}
+            />
+            <View style={styles.settingTextCol}>
+              <AppText variant="body" weight="600">
+                Notifications
+              </AppText>
+              <AppText variant="caption" color="secondary">
+                {notificationsEnabled ? 'Queue & appointment alerts on' : 'Muted'}
               </AppText>
             </View>
             <Switch
-              value={autoRefreshQueue}
-              onValueChange={onToggleAutoRefresh}
-              accessibilityLabel="Live queue auto-refresh every 15 seconds"
+              value={notificationsEnabled}
+              onValueChange={onToggleNotifications}
+              accessibilityLabel="Notifications"
               trackColor={{
                 false: theme.colors.borderStrong,
                 true: theme.colors.ink
@@ -334,68 +379,130 @@ export function ProfileScreen({
               thumbColor={theme.colors.surface}
             />
           </View>
+
+          {/* Auto refresh */}
+          <View style={[styles.listRow, { borderBottomColor: theme.colors.borderSubtle }]}>
+            <Ionicons name="sync-outline" size={20} color={theme.colors.textSecondary} />
+            <View style={styles.settingTextCol}>
+              <AppText variant="body" weight="600">
+                Auto refresh
+              </AppText>
+              <AppText variant="caption" color="secondary">
+                {autoRefreshQueue ? 'On · every 15s + Realtime' : 'Off · manual refresh'}
+              </AppText>
+            </View>
+            <Switch
+              value={autoRefreshQueue}
+              onValueChange={onToggleAutoRefresh}
+              accessibilityLabel="Auto refresh queue"
+              trackColor={{
+                false: theme.colors.borderStrong,
+                true: theme.colors.ink
+              }}
+              thumbColor={theme.colors.surface}
+            />
+          </View>
+
+          {/* Appearance */}
+          <Pressable
+            onPress={() => change({ mode: display.mode === 'light' ? 'dark' : 'light' })}
+            style={styles.listRowNoBorder}
+          >
+            <Ionicons
+              name={display.mode === 'light' ? 'moon-outline' : 'sunny-outline'}
+              size={20}
+              color={theme.colors.textSecondary}
+            />
+            <View style={styles.settingTextCol}>
+              <AppText variant="body" weight="600">
+                Appearance
+              </AppText>
+              <AppText variant="caption" color="secondary">
+                {display.mode === 'dark' ? 'Dark mode' : 'Light mode'}
+              </AppText>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+          </Pressable>
         </SectionCard>
       </View>
 
-      <View style={styles.actionsGap}>
-        <Button
-          label="Change shop with owner code"
-          variant="outline"
-          icon="key-outline"
-          fullWidth
-          onPress={onOpenSwitchShop}
-        />
-        <Button
-          label="Leave owner shop"
-          variant="outline"
-          icon="exit-outline"
-          fullWidth
-          onPress={handleLeaveShopPress}
-        />
-        <Button
-          label="Log Out"
-          variant="danger"
-          icon="log-out-outline"
-          fullWidth
-          onPress={handleLogOutPress}
-        />
+      {/* 5. ACCOUNT */}
+      <View style={styles.sectionGap}>
+        <SectionCard title="Account">
+          <Pressable
+            onPress={onOpenSwitchShop}
+            style={[styles.listRow, { borderBottomColor: theme.colors.borderSubtle }]}
+          >
+            <Ionicons name="key-outline" size={20} color={theme.colors.textSecondary} />
+            <AppText variant="body" weight="600" style={styles.accountLabel}>
+              Join Another Shop
+            </AppText>
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+          </Pressable>
+
+          <Pressable
+            onPress={handleLeaveShopPress}
+            style={[styles.listRow, { borderBottomColor: theme.colors.borderSubtle }]}
+          >
+            <Ionicons name="exit-outline" size={20} color={theme.colors.textSecondary} />
+            <AppText variant="body" weight="600" style={styles.accountLabel}>
+              Leave Shop
+            </AppText>
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+          </Pressable>
+
+          <Pressable onPress={handleLogOutPress} style={styles.listRowNoBorder}>
+            <Ionicons name="log-out-outline" size={20} color={theme.colors.status.danger.solid} />
+            <AppText variant="body" weight="600" color="danger" style={styles.accountLabel}>
+              Logout
+            </AppText>
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.status.danger.solid} />
+          </Pressable>
+        </SectionCard>
       </View>
-      <DisplaySettings />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   sectionGap: {
-    marginBottom: 16
+    marginBottom: 14
   },
   identityCard: {
     alignItems: 'center',
-    gap: 10,
-    paddingVertical: 20
+    gap: 8,
+    paddingVertical: 16
   },
   badgesRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8
   },
-  settingRow: {
+  directionsWrap: {
+    marginTop: 8,
+    alignSelf: 'flex-start'
+  },
+  listRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 4
+    paddingVertical: 12,
+    minHeight: 48,
+    borderBottomWidth: StyleSheet.hairlineWidth
   },
-  settingIconWrap: {
-    width: 24,
+  listRowNoBorder: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center'
+    gap: 12,
+    paddingVertical: 12,
+    minHeight: 48
   },
   settingTextCol: {
     flex: 1,
     minWidth: 0,
     gap: 2
   },
-  actionsGap: {
-    gap: 10
+  accountLabel: {
+    flex: 1
   }
 });

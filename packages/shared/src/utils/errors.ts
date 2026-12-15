@@ -385,3 +385,52 @@ export function classifyQueueFetchError(err: unknown): {
     httpStatus
   };
 }
+
+/**
+ * Formats appointment mutation/RPC errors into user-safe messages while logging sanitized
+ * technical details only in development/test builds (never raw PostgreSQL internals in prod).
+ */
+export function formatAppointmentActionError(err: unknown, nextStatus?: string): string {
+  const sanitized = sanitizeDiagnosticText(err);
+  const obj = typeof err === 'object' && err !== null ? (err as Record<string, unknown>) : {};
+  const dbCode = typeof obj.code === 'string' ? obj.code : undefined;
+
+  logSafeDiagnostic({
+    operation: `appointment.${nextStatus || 'update'}`,
+    dbCode,
+    sanitizedMessage: sanitized
+  });
+
+  if (/check-?in window has expired|overdue|expired/i.test(sanitized)) {
+    return 'This appointment is overdue and can no longer be checked in. Mark it as no-show instead.';
+  }
+  if (/already holds an active queue ticket|already queued/i.test(sanitized)) {
+    return 'Customer already holds an active queue ticket. Complete or close it before checking in.';
+  }
+  if (/payment must be completed|pending_payment/i.test(sanitized)) {
+    return 'Appointment payment must be completed before check-in.';
+  }
+  if (/missing services|no valid service|unable to copy appointment services/i.test(sanitized)) {
+    return 'Appointment services are missing or unavailable. Please refresh and verify the booking.';
+  }
+  if (/stylist unavailable|barber/i.test(sanitized)) {
+    return 'Selected stylist is unavailable. Choose another stylist and try again.';
+  }
+  if (
+    /closed appointments|already closed|only confirmed appointments|cannot be moved/i.test(
+      sanitized
+    )
+  ) {
+    return 'This appointment is already closed or cannot transition to that status.';
+  }
+  if (/unauthorized|sign in required|permission denied/i.test(sanitized)) {
+    return 'You do not have permission to update this appointment.';
+  }
+  if (/network request failed|failed to fetch|timed out|offline/i.test(sanitized)) {
+    return 'Unable to connect. Check your internet connection and try again.';
+  }
+
+  return nextStatus === 'checked_in'
+    ? 'Unable to check in this appointment. Please refresh and try again.'
+    : 'Unable to update this appointment. Please refresh and try again.';
+}

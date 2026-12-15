@@ -1,7 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { type SalonType } from '@quickcut/shared';
-import { AppText, Button, ErrorBanner, Input, ModalSheet } from '@quickcut/ui';
+import {
+  normalizeIndianMobile,
+  type SalonType,
+  UI_ERROR_COLORS,
+  validateOwnerShopStep
+} from '@quickcut/shared';
+import {
+  AppText,
+  Button,
+  FieldError,
+  FormErrorBanner,
+  FormInput,
+  ModalSheet,
+  SubmitButton,
+  usePreferences,
+  useTheme,
+  ValidationSummary
+} from '@quickcut/ui';
 import { validateAndFormatTimeHHMMSS } from '../utils/stats';
 import { LatLngPoint, LocationPicker } from './LocationPicker';
 import { SalonTypeSelector } from './SalonTypeSelector';
@@ -23,6 +39,11 @@ export interface AddShopModalProps {
 }
 
 export function AddShopModal({ visible, onClose, onSubmit }: AddShopModalProps) {
+  const theme = useTheme();
+  const { display } = usePreferences();
+  const lang = 'en' as const;
+  const isDark = display.mode === 'dark';
+
   const [name, setName] = useState('');
   const [salonType, setSalonType] = useState<SalonType | null>(null);
   const [address, setAddress] = useState('');
@@ -31,6 +52,8 @@ export function AddShopModal({ visible, onClose, onSubmit }: AddShopModalProps) 
   const [closingTime, setClosingTime] = useState('21:00:00');
   const [location, setLocation] = useState<LatLngPoint | null>(null);
   const [showLocationPicker, setShowLocationPicker] = useState(true);
+  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -44,57 +67,75 @@ export function AddShopModal({ visible, onClose, onSubmit }: AddShopModalProps) 
       setClosingTime('21:00:00');
       setLocation(null);
       setShowLocationPicker(true);
+      setHasAttemptedSubmit(false);
+      setFieldErrors({});
       setErrorMsg(null);
       setSaving(false);
     }
   }, [visible]);
 
+  const revalidate = (overrides: Record<string, unknown> = {}) => {
+    const res = validateOwnerShopStep({
+      salonType: ('salonType' in overrides ? overrides.salonType : salonType) as SalonType | null,
+      shopName: ('name' in overrides ? overrides.name : name) as string,
+      shopAddress: ('address' in overrides ? overrides.address : address) as string,
+      shopPhone: ('phone' in overrides ? overrides.phone : phone) as string,
+      openingTime: ('openingTime' in overrides ? overrides.openingTime : openingTime) as string,
+      closingTime: ('closingTime' in overrides ? overrides.closingTime : closingTime) as string,
+      lang
+    });
+    setFieldErrors(res.errors as Record<string, string>);
+    return res;
+  };
+
   const handleSubmit = async () => {
-    if (!salonType) {
-      setErrorMsg("Please select your salon type (Men's, Women's, or Unisex).");
-      return;
-    }
-    if (!name.trim() || !address.trim()) {
-      setErrorMsg('Please provide both salon name and address.');
+    if (saving) return;
+    setHasAttemptedSubmit(true);
+    setErrorMsg(null);
+
+    const validation = revalidate();
+    if (!validation.valid) {
       return;
     }
 
-    const formattedOpen = validateAndFormatTimeHHMMSS(openingTime);
-    if (!formattedOpen) {
-      setErrorMsg('Opening time must be valid (e.g. 09:00 or 9:00 AM).');
-      return;
-    }
-
-    const formattedClose = validateAndFormatTimeHHMMSS(closingTime);
-    if (!formattedClose) {
-      setErrorMsg('Closing time must be valid (e.g. 21:00 or 9:00 PM).');
-      return;
-    }
+    const formattedOpen = validateAndFormatTimeHHMMSS(openingTime) || '09:00:00';
+    const formattedClose = validateAndFormatTimeHHMMSS(closingTime) || '21:00:00';
+    const normalizedPhone = phone.trim() ? normalizeIndianMobile(phone) : null;
 
     setSaving(true);
-    setErrorMsg(null);
-    const res = await onSubmit({
-      name: name.trim(),
-      salon_type: salonType,
-      address: address.trim(),
-      phone: phone.trim() || null,
-      opening_time: formattedOpen,
-      closing_time: formattedClose,
-      latitude: location?.latitude ?? null,
-      longitude: location?.longitude ?? null
-    });
-    setSaving(false);
-
-    if (!res.ok) {
-      setErrorMsg(res.error || 'Failed to register shop.');
+    try {
+      const res = await onSubmit({
+        name: name.trim(),
+        salon_type: salonType,
+        address: address.trim(),
+        phone: normalizedPhone,
+        opening_time: formattedOpen,
+        closing_time: formattedClose,
+        latitude: location?.latitude ?? null,
+        longitude: location?.longitude ?? null
+      });
+      if (!res.ok) {
+        setErrorMsg(res.error || 'Failed to register shop.');
+      }
+    } finally {
+      setSaving(false);
     }
+  };
+
+  const errorCount = Object.values(fieldErrors).filter(Boolean).length;
+  const boxErrorStyle = {
+    borderWidth: 1,
+    borderRadius: theme.radius.md,
+    borderColor: isDark ? theme.colors.status.danger.border : UI_ERROR_COLORS.border,
+    backgroundColor: isDark ? theme.colors.status.danger.bg : UI_ERROR_COLORS.background,
+    padding: 8
   };
 
   return (
     <ModalSheet
       visible={visible}
       onClose={onClose}
-      title="Register Another Barbershop"
+      title="Register Another Salon"
       subtitle="Add another branch to your owner account. Admin approves before bookings open."
       footer={
         <View style={styles.footerRow}>
@@ -105,8 +146,9 @@ export function AddShopModal({ visible, onClose, onSubmit }: AddShopModalProps) 
             onPress={onClose}
             style={styles.footerBtn}
           />
-          <Button
+          <SubmitButton
             label="Register Shop"
+            loadingLabel="Creating Salon..."
             variant="primary"
             loading={saving}
             onPress={handleSubmit}
@@ -116,45 +158,84 @@ export function AddShopModal({ visible, onClose, onSubmit }: AddShopModalProps) 
       }
     >
       <View style={styles.formGap}>
-        {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
+        {errorMsg ? (
+          <FormErrorBanner
+            message={errorMsg}
+            onRetry={() => setErrorMsg(null)}
+            retryLabel="Dismiss"
+          />
+        ) : null}
 
-        <SalonTypeSelector value={salonType} onChange={setSalonType} disabled={saving} />
+        <View style={fieldErrors.salonType ? boxErrorStyle : undefined}>
+          <SalonTypeSelector
+            value={salonType}
+            onChange={val => {
+              setSalonType(val);
+              if (hasAttemptedSubmit || fieldErrors.salonType) revalidate({ salonType: val });
+            }}
+            disabled={saving}
+          />
+          <FieldError message={fieldErrors.salonType} />
+        </View>
 
-        <Input
+        <FormInput
           label="Salon Name *"
           placeholder="Crown & Blade - Indiranagar"
           value={name}
-          onChangeText={setName}
+          onChangeText={val => {
+            setName(val);
+            if (hasAttemptedSubmit || fieldErrors.shopName) revalidate({ name: val });
+          }}
+          errorText={fieldErrors.shopName}
           editable={!saving}
           leftIcon="storefront-outline"
         />
 
-        <Input
+        <FormInput
           label="Shop Address *"
           placeholder="100ft Road, Indiranagar"
           value={address}
-          onChangeText={setAddress}
+          onChangeText={val => {
+            setAddress(val);
+            if (hasAttemptedSubmit || fieldErrors.shopAddress) revalidate({ address: val });
+          }}
+          errorText={fieldErrors.shopAddress}
           editable={!saving}
           leftIcon="location-outline"
         />
 
-        <Input
+        <FormInput
           label="Phone Number (Optional)"
-          placeholder="+91 80 4999 8888"
+          placeholder="+91 98765 43210"
           value={phone}
-          onChangeText={setPhone}
+          onChangeText={val => {
+            setPhone(val);
+            if (hasAttemptedSubmit || fieldErrors.shopPhone) revalidate({ phone: val });
+          }}
+          errorText={fieldErrors.shopPhone}
           keyboardType="phone-pad"
           editable={!saving}
           leftIcon="call-outline"
         />
 
-        <ShopHoursPicker
-          openingTime={openingTime}
-          closingTime={closingTime}
-          onChangeOpeningTime={setOpeningTime}
-          onChangeClosingTime={setClosingTime}
-          disabled={saving}
-        />
+        <View style={fieldErrors.hours ? boxErrorStyle : undefined}>
+          <ShopHoursPicker
+            openingTime={openingTime}
+            closingTime={closingTime}
+            onChangeOpeningTime={val => {
+              setOpeningTime(val);
+              if (hasAttemptedSubmit || fieldErrors.hours) revalidate({ openingTime: val });
+            }}
+            onChangeClosingTime={val => {
+              setClosingTime(val);
+              if (hasAttemptedSubmit || fieldErrors.hours) revalidate({ closingTime: val });
+            }}
+            disabled={saving}
+          />
+          <FieldError message={fieldErrors.hours} />
+        </View>
+
+        <ValidationSummary errorCount={errorCount} />
 
         <View style={styles.locHeader}>
           <AppText variant="micro" color="muted" weight="700">

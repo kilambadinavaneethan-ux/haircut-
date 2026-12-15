@@ -107,7 +107,7 @@ export async function fetchApprovedShops(
 ) {
   let query = getSupabaseClient()
     .from('shops')
-    .select('*, services(name,price,is_active), barbers(id,is_active)')
+    .select('*, services(name,price,is_active), barbers(id,name,display_name,is_active)')
     .eq('status', 'approved');
   if (center) {
     const lat = radius / 110,
@@ -123,7 +123,7 @@ export async function fetchApprovedShops(
   return (
     data as unknown as (Shop & {
       services: Pick<Service, 'name' | 'price' | 'is_active'>[];
-      barbers?: Pick<Barber, 'id' | 'is_active'>[];
+      barbers?: Pick<Barber, 'id' | 'name' | 'display_name' | 'is_active'>[];
     })[]
   ).map(({ services, barbers, ...shop }): ShopWithQueueInfo => {
     const activeServices = (services ?? []).filter(s => s.is_active);
@@ -133,6 +133,9 @@ export async function fetchApprovedShops(
       ...shop,
       minPrice: prices.length ? Math.min(...prices) : undefined,
       serviceNames: activeServices.map(s => s.name),
+      barberNames: activeBarbers
+        .map(b => b.display_name || b.name)
+        .filter((n): n is string => Boolean(n && n.trim())),
       hasAvailableBarber: activeBarbers.length > 0,
       ...queueSnapshot()
     };

@@ -1,8 +1,16 @@
-import React, { useEffect, useState } from 'react';
-import { parseAndFormatShopTime, type SalonType, Shop } from '@quickcut/shared';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  mapSupabaseAuthError,
+  normalizeIndianMobile,
+  parseAndFormatShopTime,
+  type SalonType,
+  Shop,
+  validateOwnerShopStep
+} from '@quickcut/shared';
 import { THEME } from '../../theme';
 import { submitNewShop } from '../../services/ownerWebShopService';
-import { SubmitShopStepForm } from './SubmitShopStepForm';
+import { WebValidationSummary } from '../WebValidationUI';
+import { SubmitShopField, SubmitShopStepForm } from './SubmitShopStepForm';
 import { IconAlertCircle, IconCheckCircle, IconClose } from '../../components/Icons';
 
 interface SubmitShopModalProps {
@@ -27,7 +35,7 @@ export function SubmitShopModal({
   const [name, setName] = useState('');
   const [salonType, setSalonType] = useState<SalonType | null>(null);
   const [address, setAddress] = useState('');
-  const [phone, setPhone] = useState('+91 ');
+  const [phone, setPhone] = useState('');
   const [openingTime, setOpeningTime] = useState('09:00:00');
   const [closingTime, setClosingTime] = useState('21:00:00');
   const [latitude, setLatitude] = useState('12.9716');
@@ -35,21 +43,30 @@ export function SubmitShopModal({
 
   const [activeStep, setActiveStep] = useState<1 | 2 | 3>(1);
   const [submitting, setSubmitting] = useState(false);
+  const [hasAttemptedStep, setHasAttemptedStep] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<SubmitShopField, string>>>({});
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const submitLockRef = useRef(false);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const phoneInputRef = useRef<HTMLInputElement>(null);
+  const addressInputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (visible) {
       setName('');
       setSalonType(null);
       setAddress('');
-      setPhone('+91 ');
+      setPhone('');
       setOpeningTime('09:00:00');
       setClosingTime('21:00:00');
       setLatitude('12.9716');
       setLongitude('77.5946');
       setActiveStep(1);
       setSubmitting(false);
+      setHasAttemptedStep(false);
+      setFieldErrors({});
       setErrorMsg(null);
       setSuccessMsg(null);
     }
@@ -57,36 +74,106 @@ export function SubmitShopModal({
 
   if (!visible) return null;
 
+  const focusShopError = (field: SubmitShopField | null) => {
+    setTimeout(() => {
+      if (field === 'shopName') nameInputRef.current?.focus();
+      else if (field === 'shopPhone') phoneInputRef.current?.focus();
+      else if (field === 'shopAddress') addressInputRef.current?.focus();
+    }, 40);
+  };
+
+  const getAllShopValidation = (
+    overrides?: Partial<{
+      salonType: SalonType | null;
+      name: string;
+      address: string;
+      phone: string;
+      openingTime: string;
+      closingTime: string;
+    }>
+  ) => {
+    return validateOwnerShopStep({
+      salonType: overrides?.salonType !== undefined ? overrides.salonType : salonType,
+      shopName: overrides?.name !== undefined ? overrides.name : name,
+      shopAddress: overrides?.address !== undefined ? overrides.address : address,
+      shopPhone: overrides?.phone !== undefined ? overrides.phone : phone,
+      openingTime: overrides?.openingTime !== undefined ? overrides.openingTime : openingTime,
+      closingTime: overrides?.closingTime !== undefined ? overrides.closingTime : closingTime
+    });
+  };
+
+  const handleContinueStep = () => {
+    setErrorMsg(null);
+    setHasAttemptedStep(true);
+    const full = getAllShopValidation();
+    if (activeStep === 1) {
+      const step1Errors: Partial<Record<SubmitShopField, string>> = {};
+      if (full.errors.salonType) step1Errors.salonType = full.errors.salonType;
+      if (full.errors.shopName) step1Errors.shopName = full.errors.shopName;
+      if (full.errors.shopPhone) step1Errors.shopPhone = full.errors.shopPhone;
+      setFieldErrors(step1Errors);
+      if (Object.keys(step1Errors).length > 0) {
+        const first: SubmitShopField = step1Errors.salonType
+          ? 'salonType'
+          : step1Errors.shopName
+            ? 'shopName'
+            : 'shopPhone';
+        focusShopError(first);
+        return;
+      }
+      setFieldErrors({});
+      setHasAttemptedStep(false);
+      setActiveStep(2);
+      return;
+    }
+    if (activeStep === 2) {
+      const step2Errors: Partial<Record<SubmitShopField, string>> = {};
+      if (full.errors.shopAddress) step2Errors.shopAddress = full.errors.shopAddress;
+      setFieldErrors(step2Errors);
+      if (step2Errors.shopAddress) {
+        focusShopError('shopAddress');
+        return;
+      }
+      setFieldErrors({});
+      setHasAttemptedStep(false);
+      setActiveStep(3);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || submitting) return;
     setErrorMsg(null);
     setSuccessMsg(null);
+    setHasAttemptedStep(true);
+
+    const full = getAllShopValidation();
+    if (!full.valid) {
+      setFieldErrors(full.errors as Partial<Record<SubmitShopField, string>>);
+      if (full.errors.salonType || full.errors.shopName || full.errors.shopPhone) {
+        setActiveStep(1);
+        const first: SubmitShopField = full.errors.salonType
+          ? 'salonType'
+          : full.errors.shopName
+            ? 'shopName'
+            : 'shopPhone';
+        focusShopError(first);
+      } else if (full.errors.shopAddress) {
+        setActiveStep(2);
+        focusShopError('shopAddress');
+      } else {
+        setActiveStep(3);
+      }
+      return;
+    }
 
     const cleanName = name.trim();
     const cleanAddress = address.trim();
+    const normalizedPhone = phone.trim() ? normalizeIndianMobile(phone) : null;
+    const formattedOpen = parseAndFormatShopTime(openingTime) || '09:00:00';
+    const formattedClose = parseAndFormatShopTime(closingTime) || '21:00:00';
 
-    if (!salonType) {
-      setErrorMsg("Please select your salon type (Men's Salon, Women's Salon, or Unisex Salon).");
-      return;
-    }
-
-    if (!cleanName || !cleanAddress) {
-      setErrorMsg('Salon name and physical address are required.');
-      return;
-    }
-
-    const formattedOpen = parseAndFormatShopTime(openingTime);
-    if (!formattedOpen) {
-      setErrorMsg('Please select a valid opening time.');
-      return;
-    }
-
-    const formattedClose = parseAndFormatShopTime(closingTime);
-    if (!formattedClose) {
-      setErrorMsg('Please select a valid closing time.');
-      return;
-    }
-
+    submitLockRef.current = true;
     setSubmitting(true);
     try {
       const shop = await submitNewShop({
@@ -94,7 +181,7 @@ export function SubmitShopModal({
         name: cleanName,
         salonType,
         address: cleanAddress,
-        phone: phone.trim() || null,
+        phone: normalizedPhone,
         openingTime: formattedOpen,
         closingTime: formattedClose,
         latitude: parseFloat(latitude) || 12.9716,
@@ -107,9 +194,9 @@ export function SubmitShopModal({
         onClose();
       }, 800);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Could not submit shop registration';
-      setErrorMsg(msg);
+      setErrorMsg(mapSupabaseAuthError(err, { context: 'shop' }));
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   };
@@ -258,26 +345,102 @@ export function SubmitShopModal({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <form
+          noValidate
+          onSubmit={handleSubmit}
+          style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+        >
           <SubmitShopStepForm
             activeStep={activeStep}
             name={name}
-            onChangeName={setName}
+            onChangeName={val => {
+              setName(val);
+              if (hasAttemptedStep || fieldErrors.shopName) {
+                const full = getAllShopValidation({ name: val });
+                setFieldErrors(prev => {
+                  const next = { ...prev };
+                  if (full.errors.shopName) next.shopName = full.errors.shopName;
+                  else delete next.shopName;
+                  return next;
+                });
+              }
+            }}
             salonType={salonType}
-            onChangeSalonType={setSalonType}
+            onChangeSalonType={val => {
+              setSalonType(val);
+              if (hasAttemptedStep || fieldErrors.salonType) {
+                const full = getAllShopValidation({ salonType: val });
+                setFieldErrors(prev => {
+                  const next = { ...prev };
+                  if (full.errors.salonType) next.salonType = full.errors.salonType;
+                  else delete next.salonType;
+                  return next;
+                });
+              }
+            }}
             phone={phone}
-            onChangePhone={setPhone}
+            onChangePhone={val => {
+              setPhone(val);
+              if (hasAttemptedStep || fieldErrors.shopPhone) {
+                const full = getAllShopValidation({ phone: val });
+                setFieldErrors(prev => {
+                  const next = { ...prev };
+                  if (full.errors.shopPhone) next.shopPhone = full.errors.shopPhone;
+                  else delete next.shopPhone;
+                  return next;
+                });
+              }
+            }}
             address={address}
-            onChangeAddress={setAddress}
+            onChangeAddress={val => {
+              setAddress(val);
+              if (hasAttemptedStep || fieldErrors.shopAddress) {
+                const full = getAllShopValidation({ address: val });
+                setFieldErrors(prev => {
+                  const next = { ...prev };
+                  if (full.errors.shopAddress) next.shopAddress = full.errors.shopAddress;
+                  else delete next.shopAddress;
+                  return next;
+                });
+              }
+            }}
             latitude={latitude}
             onChangeLatitude={setLatitude}
             longitude={longitude}
             onChangeLongitude={setLongitude}
             openingTime={openingTime}
-            onChangeOpeningTime={setOpeningTime}
+            onChangeOpeningTime={val => {
+              setOpeningTime(val);
+              if (hasAttemptedStep || fieldErrors.hours) {
+                const full = getAllShopValidation({ openingTime: val });
+                setFieldErrors(prev => {
+                  const next = { ...prev };
+                  if (full.errors.hours) next.hours = full.errors.hours;
+                  else delete next.hours;
+                  return next;
+                });
+              }
+            }}
             closingTime={closingTime}
-            onChangeClosingTime={setClosingTime}
+            onChangeClosingTime={val => {
+              setClosingTime(val);
+              if (hasAttemptedStep || fieldErrors.hours) {
+                const full = getAllShopValidation({ closingTime: val });
+                setFieldErrors(prev => {
+                  const next = { ...prev };
+                  if (full.errors.hours) next.hours = full.errors.hours;
+                  else delete next.hours;
+                  return next;
+                });
+              }
+            }}
+            fieldErrors={fieldErrors}
+            nameInputRef={nameInputRef}
+            phoneInputRef={phoneInputRef}
+            addressInputRef={addressInputRef}
           />
+
+          <WebValidationSummary errorCount={Object.values(fieldErrors).filter(Boolean).length} />
 
           <div
             style={{
@@ -329,14 +492,7 @@ export function SubmitShopModal({
               {activeStep < 3 ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    if (activeStep === 1 && !name.trim()) {
-                      setErrorMsg('Please specify a barbershop name first.');
-                      return;
-                    }
-                    setErrorMsg(null);
-                    setActiveStep(prev => (prev + 1) as 1 | 2 | 3);
-                  }}
+                  onClick={handleContinueStep}
                   style={{
                     backgroundColor: THEME.colors.brandEspresso,
                     color: THEME.colors.textInverse,

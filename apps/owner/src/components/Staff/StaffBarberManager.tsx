@@ -1,5 +1,16 @@
-import React, { useMemo, useState } from 'react';
-import { Barber, Service, StaffService } from '@quickcut/shared';
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  Barber,
+  mapSupabaseAuthError,
+  normalizeIndianMobile,
+  Service,
+  StaffService,
+  validateEmail,
+  validateFullName,
+  validateMobileNumber,
+  validatePassword,
+  validateStaffProvision
+} from '@quickcut/shared';
 import { THEME } from '../../theme';
 import {
   addBarberStation,
@@ -13,7 +24,7 @@ import { IssuedStaffCredentials, OwnerStaffMember, StaffRoleOption } from '../..
 import { BarberChairsColumn } from './BarberChairsColumn';
 import { StaffInviteCard } from './StaffInviteCard';
 import { StaffJoinCodes } from './StaffJoinCodes';
-import { StaffModals } from './StaffModals';
+import { OwnerWebStaffField, StaffModals } from './StaffModals';
 import { StaffRosterColumn } from './StaffRosterColumn';
 import { IconAlertCircle, IconCheckCircle, IconClose } from '../../components/Icons';
 
@@ -78,6 +89,21 @@ export function StaffBarberManager({
   const [invitePhone, setInvitePhone] = useState('');
   const [inviteRole, setInviteRole] = useState<StaffRoleOption>('barber');
   const [invitingStaff, setInvitingStaff] = useState(false);
+  const [hasAttemptedInvite, setHasAttemptedInvite] = useState(false);
+  const [inviteErrors, setInviteErrors] = useState<Partial<Record<OwnerWebStaffField, string>>>({});
+  const [inviteServerError, setInviteServerError] = useState<string | null>(null);
+
+  const inviteLockRef = useRef(false);
+  const inviteNameRef = useRef<HTMLInputElement>(null);
+  const inviteEmailRef = useRef<HTMLInputElement>(null);
+  const invitePasswordRef = useRef<HTMLInputElement>(null);
+  const invitePhoneRef = useRef<HTMLInputElement>(null);
+  const inviteFieldRefs = {
+    fullName: inviteNameRef,
+    email: inviteEmailRef,
+    password: invitePasswordRef,
+    phone: invitePhoneRef
+  };
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(
@@ -152,18 +178,28 @@ export function StaffBarberManager({
 
   const handleInviteStaff = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanEmail = inviteEmail.trim();
-    const cleanName = inviteName.trim();
-    const cleanPassword = invitePassword.trim();
+    if (inviteLockRef.current || invitingStaff) return;
+    setHasAttemptedInvite(true);
+    setInviteServerError(null);
 
-    if (!cleanEmail || !cleanName) {
-      setFeedback({
-        type: 'error',
-        text: 'Please provide both staff full name and email address.'
-      });
+    const validation = validateStaffProvision({
+      fullName: inviteName,
+      email: inviteEmail,
+      phone: invitePhone,
+      password: invitePassword
+    });
+    setInviteErrors(validation.errors as Partial<Record<OwnerWebStaffField, string>>);
+    if (!validation.valid) {
+      const first = validation.firstErrorField as OwnerWebStaffField | null;
+      if (first) inviteFieldRefs[first]?.current?.focus();
       return;
     }
 
+    const cleanEmail = inviteEmail.trim();
+    const cleanName = inviteName.trim();
+    const normalizedPhone = invitePhone.trim() ? normalizeIndianMobile(invitePhone) : null;
+
+    inviteLockRef.current = true;
     setInvitingStaff(true);
     setFeedback(null);
     try {
@@ -171,22 +207,24 @@ export function StaffBarberManager({
         shopId,
         name: cleanName,
         email: cleanEmail,
-        password: cleanPassword,
-        phone: invitePhone.trim() || null,
+        password: invitePassword,
+        phone: normalizedPhone,
         role: inviteRole
       });
       setIssuedCredentials(credentials);
       setInviteEmail('');
       setInviteName('');
       setInvitePhone('');
+      setInviteErrors({});
+      setHasAttemptedInvite(false);
       setCreateModalOpen(false);
       setFeedback({ type: 'success', text: `Staff account provisioned for ${cleanName}.` });
       clearFeedbackAfterTimeout();
       onReload();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Staff account creation failed';
-      setFeedback({ type: 'error', text: msg });
+      setInviteServerError(mapSupabaseAuthError(err, { context: 'provision' }));
     } finally {
+      inviteLockRef.current = false;
       setInvitingStaff(false);
     }
   };
@@ -379,17 +417,69 @@ export function StaffBarberManager({
         onConfirmDeleteStaff={handleConfirmRemoveStaff}
         onConfirmDeleteBarber={handleConfirmRemoveBarber}
         createModalOpen={createModalOpen}
-        onCloseCreateModal={() => setCreateModalOpen(false)}
+        onCloseCreateModal={() => {
+          setCreateModalOpen(false);
+          setInviteErrors({});
+          setInviteServerError(null);
+          setHasAttemptedInvite(false);
+        }}
         inviteName={inviteName}
-        onChangeInviteName={setInviteName}
+        onChangeInviteName={val => {
+          setInviteName(val);
+          if (hasAttemptedInvite || inviteErrors.fullName) {
+            const err = validateFullName(val);
+            setInviteErrors(prev => {
+              const next = { ...prev };
+              if (err) next.fullName = err;
+              else delete next.fullName;
+              return next;
+            });
+          }
+        }}
         inviteEmail={inviteEmail}
-        onChangeInviteEmail={setInviteEmail}
+        onChangeInviteEmail={val => {
+          setInviteEmail(val);
+          if (hasAttemptedInvite || inviteErrors.email) {
+            const err = validateEmail(val);
+            setInviteErrors(prev => {
+              const next = { ...prev };
+              if (err) next.email = err;
+              else delete next.email;
+              return next;
+            });
+          }
+        }}
         invitePassword={invitePassword}
-        onChangeInvitePassword={setInvitePassword}
+        onChangeInvitePassword={val => {
+          setInvitePassword(val);
+          if (hasAttemptedInvite || inviteErrors.password) {
+            const err = validatePassword(val);
+            setInviteErrors(prev => {
+              const next = { ...prev };
+              if (err) next.password = err;
+              else delete next.password;
+              return next;
+            });
+          }
+        }}
         invitePhone={invitePhone}
-        onChangeInvitePhone={setInvitePhone}
+        onChangeInvitePhone={val => {
+          setInvitePhone(val);
+          if (hasAttemptedInvite || inviteErrors.phone) {
+            const err = validateMobileNumber(val, { required: false });
+            setInviteErrors(prev => {
+              const next = { ...prev };
+              if (err) next.phone = err;
+              else delete next.phone;
+              return next;
+            });
+          }
+        }}
         inviteRole={inviteRole}
         onChangeInviteRole={setInviteRole}
+        inviteErrors={inviteErrors}
+        inviteServerError={inviteServerError}
+        inviteFieldRefs={inviteFieldRefs}
         invitingStaff={invitingStaff}
         onSubmitInvite={handleInviteStaff}
         onAutofillDemo={handleAutofillDemo}

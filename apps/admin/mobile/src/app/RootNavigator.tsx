@@ -90,12 +90,12 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   };
 
   const handleSignUp = async (params: Parameters<typeof signUp>[0]) => {
-    const ok = await signUp(params);
-    if (ok) {
+    const res = await signUp(params);
+    if (res.signedIn) {
       setActiveTab('home');
       setMoreSubScreen('menu');
     }
-    return ok;
+    return res;
   };
 
   const handleSignOut = async () => {

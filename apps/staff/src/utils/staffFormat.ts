@@ -120,3 +120,27 @@ export function getLocalWeekStartIso(): string {
   const diffToMonday = day === 0 ? 6 : day - 1;
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() - diffToMonday).toISOString();
 }
+
+export function getLocalMonthStartIso(): string {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+}
+
+export function formatElapsedMmSs(startedAtIso: string | null | undefined, nowMs: number): string {
+  if (!startedAtIso) return '00:00';
+  const startMs = new Date(startedAtIso).getTime();
+  if (Number.isNaN(startMs)) return '00:00';
+  const totalSec = Math.max(0, Math.floor((nowMs - startMs) / 1000));
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+}
+
+export function formatCountdownMmSs(remainingMs: number): string {
+  const totalSec = Math.max(0, Math.ceil(remainingMs / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}

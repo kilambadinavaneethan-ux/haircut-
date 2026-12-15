@@ -19,6 +19,8 @@ import {
 const DEFAULT_NUMBERS: StaffNumbers = {
   servedToday: 0,
   servedThisWeek: 0,
+  servedThisMonth: 0,
+  avgServiceMinutes: null,
   isShopTotal: true
 };
 
@@ -28,7 +30,9 @@ export function useStaffAuthAndShop() {
   const [assignedShop, setAssignedShop] = useState<Shop | null>(null);
   const [staffRole, setStaffRole] = useState<string>('barber');
   const [myBarberId, setMyBarberId] = useState<string | null>(null);
+  const [myBarberName, setMyBarberName] = useState<string | null>(null);
   const [myBarberIsActive, setMyBarberIsActive] = useState<boolean>(true);
+  const [activeBreakKind, setActiveBreakKind] = useState<'break' | 'shift_end' | null>(null);
   const [shopStaffCreatedAt, setShopStaffCreatedAt] = useState<string | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [authLoading, setAuthLoading] = useState(true);
@@ -45,7 +49,9 @@ export function useStaffAuthAndShop() {
   const clearShopScopedState = useCallback(() => {
     setAssignedShop(null);
     setMyBarberId(null);
+    setMyBarberName(null);
     setMyBarberIsActive(true);
+    setActiveBreakKind(null);
     setShopStaffCreatedAt(null);
     setServices([]);
     setServedTodayCount(0);
@@ -65,7 +71,9 @@ export function useStaffAuthAndShop() {
         setStaffRole(ctx.staffRole);
         setShopStaffCreatedAt(ctx.shopStaffCreatedAt);
         setMyBarberId(ctx.myBarberId);
+        setMyBarberName(ctx.myBarberName);
         setMyBarberIsActive(ctx.myBarberIsActive);
+        setActiveBreakKind(ctx.activeBreakKind);
         setStaffReferralCode(ctx.staffReferralCode);
         setReferralCount(ctx.referralCount);
 
@@ -204,7 +212,9 @@ export function useStaffAuthAndShop() {
     setAssignedShop,
     staffRole,
     myBarberId,
+    myBarberName,
     myBarberIsActive,
+    activeBreakKind,
     shopStaffCreatedAt,
     services,
     authLoading,

@@ -1,22 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import {
-  Button,
-  AppText,
-  FilterChips,
-  Input,
-  ModalSheet,
-  SegmentedControl,
-  StatusPill
-} from '@quickcut/ui';
-import { useShopDetail } from '../../hooks/useShopDetail';
-import type { ShopWithQueueInfo } from '../../utils/geo';
+import { AppText, Button, FilterChips, Input, StatusPill } from '@quickcut/ui';
+import { BookingTypeSheet } from '../../components/BookingTypeSheet';
+import { StylistSelectorSheet } from '../../components/StylistSelectorSheet';
+import { type BookingMode, useShopDetail } from '../../hooks/useShopDetail';
+import { openShopDirections, type ShopWithQueueInfo } from '../../utils/geo';
 import { JoinQueueFooter } from './JoinQueueFooter';
-import {
-  ShopBarbersQueueSection,
-  ShopInfoSection,
-  ShopStylistsSection
-} from './ShopBarbersQueueSection';
+import { SalonDetailBottomSheet } from './SalonDetailBottomSheet';
+import { ShopInfoSection, ShopStylistsSection } from './ShopBarbersQueueSection';
 import { ShopDetailHeader, ShopDetailTabKey } from './ShopDetailHeader';
 import { ShopReviews } from './ShopReviews';
 import { ShopServicesSection } from './ShopServicesSection';
@@ -28,6 +19,10 @@ interface ShopDetailModalProps {
   shop: ShopWithQueueInfo | null;
   queueLength: number | null;
   estimatedWaitMinutes: number;
+  distanceKm?: number | null;
+  distanceUnit?: 'km' | 'mi';
+  initialBookingMode?: BookingMode;
+  initialSelectedServiceIds?: string[];
   hasActiveTicket: boolean;
   activeTicketNumber?: number;
   activeShopName?: string;
@@ -37,12 +32,6 @@ interface ShopDetailModalProps {
   onNavigateToHistory?: () => void;
 }
 
-const GENDER_PREF_OPTIONS = [
-  { key: 'any' as const, label: 'Any Qualified' },
-  { key: 'male' as const, label: 'Male Stylist' },
-  { key: 'female' as const, label: 'Female Stylist' }
-];
-
 export function ShopDetailModal({
   favourite,
   onFavourite,
@@ -50,6 +39,10 @@ export function ShopDetailModal({
   shop,
   queueLength,
   estimatedWaitMinutes,
+  distanceKm = null,
+  distanceUnit = 'km',
+  initialBookingMode,
+  initialSelectedServiceIds,
   hasActiveTicket,
   activeTicketNumber,
   activeShopName,
@@ -72,6 +65,7 @@ export function ShopDetailModal({
     qualifiedStylists,
     loadingServices,
     selectedServiceIds,
+    selectedServices,
     multiSummary,
     toggleServiceId,
     audienceFilter,
@@ -105,6 +99,8 @@ export function ShopDetailModal({
     hasActiveTicket,
     activeTicketNumber,
     activeShopName,
+    initialBookingMode,
+    initialSelectedServiceIds,
     onJoinedQueueSuccess,
     onClose
   });
@@ -120,93 +116,64 @@ export function ShopDetailModal({
   const supportsLiveQueue = shop.supports_live_queue !== false && multiSummary.allSupportLiveQueue;
   const supportsAppointments = shop.supports_appointments !== false;
 
+  const headerElement = (
+    <ShopDetailHeader
+      shop={shop}
+      favourite={favourite}
+      onToggleFavourite={onFavourite}
+      onClose={onClose}
+      openEvaluation={openEvaluation}
+      queueLength={queueLength}
+      estimatedWaitMinutes={estimatedWaitMinutes}
+      barbers={barbers}
+      distanceKm={distanceKm}
+      distanceUnit={distanceUnit}
+      activeTab={activeTab}
+      onChangeTab={setActiveTab}
+      errorMsg={catalogError}
+      onRetry={reloadCatalog}
+    />
+  );
+
+  const footerElement = (
+    <JoinQueueFooter
+      fee={fee}
+      feesEnabled={feesEnabled}
+      bookingMode={bookingMode}
+      selectedSlotIso={selectedSlotIso}
+      openEvaluation={openEvaluation}
+      hasActiveTicket={hasActiveTicket}
+      activeTicketNumber={activeTicketNumber}
+      activeShopName={activeShopName}
+      selectedServices={selectedServices}
+      multiSummary={multiSummary}
+      isJoining={isJoining}
+      checkoutError={checkoutError}
+      notifyRequested={notifyRequested}
+      onNotifyWhenOpen={handleNotifyWhenOpen}
+      onRefreshCatalog={reloadCatalog}
+      onClearCheckoutError={clearCheckoutError}
+      onJoinQueue={handleJoinQueue}
+      onNavigateToLiveQueue={onNavigateToLiveQueue}
+      onNavigateToHistory={onNavigateToHistory}
+    />
+  );
+
   return (
-    <ModalSheet
+    <SalonDetailBottomSheet
       visible={visible}
       onClose={onClose}
-      title={shop.name}
-      subtitle={shop.address}
-      footer={
-        <JoinQueueFooter
-          fee={fee}
-          feesEnabled={feesEnabled}
-          bookingMode={bookingMode}
-          selectedSlotIso={selectedSlotIso}
-          openEvaluation={openEvaluation}
-          hasActiveTicket={hasActiveTicket}
-          activeTicketNumber={activeTicketNumber}
-          activeShopName={activeShopName}
-          multiSummary={multiSummary}
-          isJoining={isJoining}
-          checkoutError={checkoutError}
-          notifyRequested={notifyRequested}
-          onNotifyWhenOpen={handleNotifyWhenOpen}
-          onRefreshCatalog={reloadCatalog}
-          onClearCheckoutError={clearCheckoutError}
-          onJoinQueue={handleJoinQueue}
-          onNavigateToLiveQueue={
-            onNavigateToLiveQueue
-              ? () => {
-                  onClose();
-                  onNavigateToLiveQueue();
-                }
-              : undefined
-          }
-          onNavigateToHistory={
-            onNavigateToHistory
-              ? () => {
-                  onClose();
-                  onNavigateToHistory();
-                }
-              : undefined
-          }
-        />
-      }
+      header={headerElement}
+      footer={footerElement}
     >
-      {shop.stale && openEvaluation.isOpen ? (
-        <AppText variant="caption">
-          Queue offline
-          {shop.syncedAt ? ' · Last synced ' + new Date(shop.syncedAt).toLocaleTimeString() : ''}
-        </AppText>
-      ) : null}
-
-      <Button
-        size="sm"
-        variant="ghost"
-        label={favourite ? 'Remove from favourites' : 'Save to favourites'}
-        icon={favourite ? 'heart' : 'heart-outline'}
-        onPress={() => onFavourite(shop.id)}
-      />
-
-      <ShopDetailHeader
-        shop={shop}
-        openEvaluation={openEvaluation}
-        queueLength={queueLength}
-        estimatedWaitMinutes={estimatedWaitMinutes}
-        activeTab={activeTab}
-        onChangeTab={setActiveTab}
-        errorMsg={catalogError}
-        onRetry={reloadCatalog}
-      />
-
       {activeTab === 'services' ? (
         <View style={styles.stack}>
-          {supportsLiveQueue && supportsAppointments ? (
-            <SegmentedControl
-              options={[
-                { key: 'live_queue', label: 'Join Live Queue' },
-                { key: 'appointment', label: 'Book Appointment' }
-              ]}
-              value={bookingMode}
-              onChange={setBookingMode}
-            />
-          ) : !supportsLiveQueue && supportsAppointments ? (
-            <StatusPill
-              label="Selected services require advance appointment booking"
-              tone="info"
-              icon="calendar-outline"
-            />
-          ) : null}
+          <BookingTypeSheet
+            bookingMode={bookingMode}
+            onChangeBookingMode={setBookingMode}
+            supportsLiveQueue={supportsLiveQueue}
+            supportsAppointments={supportsAppointments}
+          />
 
           <ShopServicesSection
             loading={loadingServices}
@@ -218,40 +185,17 @@ export function ShopDetailModal({
             onToggleService={toggleServiceId}
           />
 
-          {barbers.length > 0 ? (
-            <View style={styles.sectionBlock}>
-              <AppText variant="body" weight="700">
-                Stylist Preference
-              </AppText>
-              <FilterChips
-                scrollable
-                options={GENDER_PREF_OPTIONS}
-                value={preferredGender}
-                onChange={setPreferredGender}
-              />
-
-              {qualifiedStylists.length === 0 ? (
-                <StatusPill
-                  label="No qualified stylist available for current selection"
-                  tone="warning"
-                  icon="alert-circle-outline"
-                />
-              ) : (
-                <FilterChips
-                  scrollable
-                  options={[
-                    { key: 'any', label: 'Any qualified' },
-                    ...qualifiedStylists.map(b => ({
-                      key: b.id,
-                      label: b.display_name || b.name
-                    }))
-                  ]}
-                  value={barberId ?? 'any'}
-                  onChange={id => setBarberId(id === 'any' ? null : id)}
-                />
-              )}
-            </View>
-          ) : null}
+          <StylistSelectorSheet
+            barbers={barbers}
+            qualifiedStylists={qualifiedStylists}
+            staffServices={staffServices}
+            selectedServices={selectedServices}
+            barberId={barberId}
+            preferredGender={preferredGender}
+            estimatedWaitMinutes={openEvaluation.withinHours ? estimatedWaitMinutes : -1}
+            onSelectBarber={setBarberId}
+            onSelectGender={setPreferredGender}
+          />
 
           {bookingMode === 'appointment' ? (
             <View style={styles.sectionBlock}>
@@ -295,36 +239,38 @@ export function ShopDetailModal({
         </View>
       ) : null}
 
-      {activeTab === 'stylists' ? (
-        <ShopStylistsSection
-          barbers={barbers}
-          qualifiedStylists={qualifiedStylists}
-          staffServices={staffServices}
-          selectedServiceIds={selectedServiceIds}
-        />
-      ) : null}
-
-      {activeTab === 'queue' ? (
-        <ShopBarbersQueueSection
-          queueLength={openEvaluation.withinHours ? queueLength : null}
-          estimatedWaitMinutes={openEvaluation.withinHours ? estimatedWaitMinutes : -1}
-          barbers={barbers}
-        />
-      ) : null}
-
       {activeTab === 'reviews' ? <ShopReviews key={shop.id} shopId={shop.id} /> : null}
 
-      {activeTab === 'info' ? <ShopInfoSection shop={shop} facilities={facilities} /> : null}
-    </ModalSheet>
+      {activeTab === 'info' ? (
+        <View style={styles.stack}>
+          <ShopInfoSection shop={shop} facilities={facilities} />
+
+          <ShopStylistsSection
+            barbers={barbers}
+            qualifiedStylists={qualifiedStylists}
+            staffServices={staffServices}
+            selectedServiceIds={selectedServiceIds}
+          />
+
+          <Button
+            label="Get Directions"
+            variant="outline"
+            icon="navigate-outline"
+            fullWidth
+            onPress={() => openShopDirections(shop)}
+          />
+        </View>
+      ) : null}
+    </SalonDetailBottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
   stack: {
-    gap: 12
+    gap: 14
   },
   sectionBlock: {
     gap: 8,
-    marginTop: 4
+    marginTop: 2
   }
 });

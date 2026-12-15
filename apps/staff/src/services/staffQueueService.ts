@@ -1,14 +1,28 @@
 import {
   addShopWalkinCustomer,
   type Appointment,
+  type AppointmentService,
   type Barber,
   callSupabaseRpc,
   fetchShopQueueEntries,
+  filterUpcomingShopAppointments,
+  formatAppointmentActionError,
   getSupabaseClient,
   parseQueueQRPayload,
   type QueueEntryService,
-  QueueEntryWithDetails
+  QueueEntryWithDetails,
+  splitShopAppointments
 } from '@quickcut/shared';
+
+export interface StaffAppointmentItem extends Appointment {
+  customer?: {
+    full_name?: string | null;
+    customer_code?: string | null;
+    hide_name_from_shop?: boolean | null;
+  } | null;
+  barber?: { name?: string | null; display_name?: string | null } | null;
+  appointment_services?: AppointmentService[];
+}
 
 interface RpcClient {
   rpc: (
@@ -85,20 +99,101 @@ export async function fetchTodayQueue(shopId: string): Promise<QueueEntryWithDet
   return entries;
 }
 
-export async function fetchTodayShopAppointments(shopId: string): Promise<Appointment[]> {
-  try {
-    const { data, error } = await getSupabaseClient()
-      .from('appointments')
-      .select('*')
-      .eq('shop_id', shopId)
-      .in('appointment_status', ['confirmed', 'checked_in', 'in_service'])
-      .order('appointment_start', { ascending: true })
-      .limit(25);
-    if (error || !Array.isArray(data)) return [];
-    return data as Appointment[];
-  } catch {
-    return [];
+export async function fetchRawShopAppointments(shopId: string): Promise<StaffAppointmentItem[]> {
+  const supabase = getSupabaseClient();
+  const minWindowIso = new Date(Date.now() - 24 * 3600_000).toISOString();
+  const selects = [
+    '*, customer:profiles(full_name,customer_code,hide_name_from_shop), barber:barbers(name,display_name)',
+    '*, barber:barbers(name)',
+    '*'
+  ];
+
+  let items: StaffAppointmentItem[] | null = null;
+  for (const selectFields of selects) {
+    try {
+      const { data, error } = await supabase
+        .from('appointments')
+        .select(selectFields)
+        .eq('shop_id', shopId)
+        .in('appointment_status', ['confirmed', 'checked_in', 'in_service'])
+        .gte('appointment_end', minWindowIso)
+        .order('appointment_start', { ascending: true })
+        .limit(60);
+      if (!error && Array.isArray(data)) {
+        items = data as unknown as StaffAppointmentItem[];
+        break;
+      }
+    } catch {
+      // Retry simpler select
+    }
   }
+
+  if (!items) return [];
+
+  const apptIds = items.map(a => a.id).filter(Boolean);
+  if (apptIds.length > 0) {
+    try {
+      const { data: svcRows } = await supabase
+        .from('appointment_services')
+        .select('*')
+        .in('appointment_id', apptIds)
+        .order('sequence_number', { ascending: true });
+      if (Array.isArray(svcRows)) {
+        const grouped = new Map<string, AppointmentService[]>();
+        for (const row of svcRows as unknown as AppointmentService[]) {
+          const list = grouped.get(row.appointment_id) ?? [];
+          list.push(row);
+          grouped.set(row.appointment_id, list);
+        }
+        items = items.map(appt => ({
+          ...appt,
+          appointment_services: grouped.get(appt.id) ?? appt.appointment_services
+        }));
+      }
+    } catch {
+      // Optional multi-service breakdown unavailable
+    }
+  }
+
+  return items;
+}
+
+export async function fetchTodayShopAppointments(
+  shopId: string,
+  shopTimezone: string = 'Asia/Kolkata',
+  graceMinutes: number = 15
+): Promise<StaffAppointmentItem[]> {
+  const items = await fetchRawShopAppointments(shopId);
+  return filterUpcomingShopAppointments(items, shopTimezone, Date.now(), graceMinutes);
+}
+
+export async function fetchShopAppointmentsGrouped(
+  shopId: string,
+  shopTimezone: string = 'Asia/Kolkata',
+  graceMinutes: number = 15
+): Promise<{ upcoming: StaffAppointmentItem[]; overdue: StaffAppointmentItem[] }> {
+  const items = await fetchRawShopAppointments(shopId);
+  return splitShopAppointments(items, shopTimezone, Date.now(), graceMinutes);
+}
+
+export async function updateStaffAppointmentStatus(
+  userId: string,
+  appointmentId: string,
+  nextStatus: 'checked_in' | 'in_service' | 'completed' | 'no_show' | 'cancelled',
+  barberId?: string | null
+): Promise<void> {
+  const { error } = await callSupabaseRpc('owner_update_appointment_status', {
+    p_appointment_id: appointmentId,
+    p_next_status: nextStatus,
+    p_barber_id: barberId ?? null
+  });
+  if (error) {
+    throw new Error(formatAppointmentActionError(error, nextStatus));
+  }
+  await logStaffAuditEvent(userId, 'APPOINTMENT_STATUS_UPDATED', appointmentId, {
+    next_status: nextStatus,
+    barber_id: barberId ?? null
+  });
 }
 
 export async function fetchShopStylists(shopId: string): Promise<Barber[]> {
@@ -212,6 +307,18 @@ export function subscribeToStaffShopQueue(shopId: string, onChange: () => void):
         onChange();
       }
     )
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'appointments',
+        filter: `shop_id=eq.${shopId}`
+      },
+      () => {
+        onChange();
+      }
+    )
     .subscribe();
 
   return () => {
@@ -290,36 +397,78 @@ export async function updateQueueEntryStatus(
   });
 }
 
+export async function reassignQueueEntryStylist(
+  userId: string,
+  entry: QueueEntryWithDetails,
+  barberId: string | null
+): Promise<void> {
+  const supabase = getSupabaseClient();
+  const { error } = await (
+    supabase.from('queue_entries') as unknown as {
+      update: (values: Record<string, unknown>) => {
+        eq: (col: string, val: string) => Promise<{ error: { message?: string } | null }>;
+      };
+    }
+  )
+    .update({ barber_id: barberId })
+    .eq('id', entry.id);
+
+  if (error) {
+    throw new Error(error.message || 'Could not reassign stylist');
+  }
+
+  await logStaffAuditEvent(userId, 'QUEUE_STYLIST_REASSIGNED', entry.id, {
+    queue_number: entry.queue_number,
+    barber_id: barberId
+  });
+}
+
+export async function reportQueueIssue(
+  userId: string,
+  entry: QueueEntryWithDetails,
+  reason: string
+): Promise<void> {
+  await logStaffAuditEvent(userId, 'STAFF_REPORTED_ISSUE', entry.id, {
+    queue_number: entry.queue_number,
+    reason
+  });
+}
+
 export async function addWalkinCustomer(
   userId: string,
   shopId: string,
   guestName: string,
   serviceId: string,
   customerId?: string | null,
-  serviceIds?: string[]
+  serviceIds?: string[],
+  barberId?: string | null
 ): Promise<void> {
-  if (Array.isArray(serviceIds) && serviceIds.length > 1) {
+  if ((Array.isArray(serviceIds) && serviceIds.length > 1) || barberId) {
+    const resolvedIds =
+      Array.isArray(serviceIds) && serviceIds.length > 0 ? serviceIds : [serviceId];
     const { data, error } = await callSupabaseRpc<{ id?: string; queue_number?: number }>(
       'add_walkin_multi_service_customer',
       {
         p_shop_id: shopId,
-        p_service_ids: serviceIds,
+        p_service_ids: resolvedIds,
         p_guest_name: guestName,
-        p_customer_id: customerId || null
+        p_customer_id: customerId || null,
+        p_barber_id: barberId || null
       }
     );
     if (error) {
       const msg =
         typeof error === 'object' && error && 'message' in error
           ? String((error as { message?: string }).message)
-          : 'Could not add multi-service walk-in';
+          : 'Could not add walk-in customer';
       throw new Error(msg);
     }
     if (data?.id) {
       await logStaffAuditEvent(userId, 'WALKIN_CUSTOMER_ADDED', data.id, {
         queue_number: data.queue_number,
-        service_count: serviceIds.length,
+        service_count: resolvedIds.length,
         customer_id: customerId || null,
+        barber_id: barberId || null,
         is_walkin: true,
         is_billable: false
       });
@@ -348,7 +497,8 @@ export async function verifyQueueQRCheckin(
   shopId: string,
   queue: QueueEntryWithDetails[],
   targetEntryForQR: QueueEntryWithDetails | null,
-  codeOrToken: string
+  codeOrToken: string,
+  appointments: StaffAppointmentItem[] = []
 ): Promise<void> {
   const trimmed = codeOrToken.trim();
   const parsedQR = parseQueueQRPayload(trimmed);
@@ -363,27 +513,40 @@ export async function verifyQueueQRCheckin(
       ? queue.find(e => e.id === parsedQR.entryId)
       : queue.find(e => e.qr_code_token.toLowerCase() === trimmed.toLowerCase()));
 
-  if (!target) {
-    throw new Error('No waiting ticket matched the provided QR pass.');
+  const matchedAppointment = !target
+    ? parsedQR
+      ? appointments.find(a => a.id === parsedQR.entryId)
+      : appointments.find(a => (a.qr_code_token || '').toLowerCase() === trimmed.toLowerCase())
+    : undefined;
+
+  const targetId = target?.id || matchedAppointment?.id;
+  const targetShopId = target?.shop_id || matchedAppointment?.shop_id;
+
+  if (!targetId || !targetShopId) {
+    throw new Error('No waiting ticket or confirmed appointment matched the provided QR pass.');
   }
 
-  if (target.shop_id !== shopId) {
-    throw new Error('Ticket does not belong to your shop.');
+  if (targetShopId !== shopId) {
+    throw new Error('Pass does not belong to your shop.');
   }
 
   const supabase = getSupabaseClient();
   const rpcClient = supabase as unknown as RpcClient;
   const { error } = await rpcClient.rpc('verify_qr_checkin', {
-    p_entry_id: target.id,
+    p_entry_id: targetId,
     p_qr_token: trimmed
   });
 
   if (error) {
+    if (matchedAppointment) {
+      throw new Error(formatAppointmentActionError(error, 'checked_in'));
+    }
     throw new Error(error.message || 'Could not verify check-in');
   }
 
-  await logStaffAuditEvent(userId, 'CUSTOMER_QR_CHECKED_IN', target.id, {
-    queue_number: target.queue_number,
+  await logStaffAuditEvent(userId, 'CUSTOMER_QR_CHECKED_IN', targetId, {
+    queue_number: target?.queue_number ?? null,
+    appointment_id: matchedAppointment?.id ?? target?.appointment_id ?? null,
     verified_by_staff: true
   });
 }

@@ -44,15 +44,17 @@ export default function RootMonorepoApp() {
     return (
       <View style={styles.fullScreenWrapper}>
         <CustomerApp onBack={handleBackToApps} />
-        <TouchableOpacity
-          style={styles.floatingBackButton}
-          onPress={handleBackToApps}
-          activeOpacity={0.8}
-          accessibilityLabel="Back to All Apps"
-        >
-          <Text style={styles.floatingBackButtonArrow}>←</Text>
-          <Text style={styles.floatingBackButtonText}>Back to All Apps</Text>
-        </TouchableOpacity>
+        {__DEV__ ? (
+          <TouchableOpacity
+            style={styles.floatingBackButton}
+            onPress={handleBackToApps}
+            activeOpacity={0.8}
+            accessibilityLabel="Back to All Apps"
+          >
+            <Text style={styles.floatingBackButtonArrow}>←</Text>
+            <Text style={styles.floatingBackButtonText}>Back to All Apps</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     );
   }
@@ -62,15 +64,17 @@ export default function RootMonorepoApp() {
     return (
       <View style={styles.fullScreenWrapper}>
         <StaffApp onBack={handleBackToApps} />
-        <TouchableOpacity
-          style={styles.floatingBackButton}
-          onPress={handleBackToApps}
-          activeOpacity={0.8}
-          accessibilityLabel="Back to All Apps"
-        >
-          <Text style={styles.floatingBackButtonArrow}>←</Text>
-          <Text style={styles.floatingBackButtonText}>Back to All Apps</Text>
-        </TouchableOpacity>
+        {__DEV__ ? (
+          <TouchableOpacity
+            style={styles.floatingBackButton}
+            onPress={handleBackToApps}
+            activeOpacity={0.8}
+            accessibilityLabel="Back to All Apps"
+          >
+            <Text style={styles.floatingBackButtonArrow}>←</Text>
+            <Text style={styles.floatingBackButtonText}>Back to All Apps</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     );
   }
@@ -80,15 +84,17 @@ export default function RootMonorepoApp() {
     return (
       <View style={styles.fullScreenWrapper}>
         <OwnerMobileApp onBack={handleBackToApps} />
-        <TouchableOpacity
-          style={styles.floatingBackButton}
-          onPress={handleBackToApps}
-          activeOpacity={0.8}
-          accessibilityLabel="Back to All Apps"
-        >
-          <Text style={styles.floatingBackButtonArrow}>←</Text>
-          <Text style={styles.floatingBackButtonText}>Back to All Apps</Text>
-        </TouchableOpacity>
+        {__DEV__ ? (
+          <TouchableOpacity
+            style={styles.floatingBackButton}
+            onPress={handleBackToApps}
+            activeOpacity={0.8}
+            accessibilityLabel="Back to All Apps"
+          >
+            <Text style={styles.floatingBackButtonArrow}>←</Text>
+            <Text style={styles.floatingBackButtonText}>Back to All Apps</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     );
   }
@@ -98,15 +104,17 @@ export default function RootMonorepoApp() {
     return (
       <View style={styles.fullScreenWrapper}>
         <AdminMobileApp onBack={handleBackToApps} />
-        <TouchableOpacity
-          style={styles.floatingBackButton}
-          onPress={handleBackToApps}
-          activeOpacity={0.8}
-          accessibilityLabel="Back to All Apps"
-        >
-          <Text style={styles.floatingBackButtonArrow}>←</Text>
-          <Text style={styles.floatingBackButtonText}>Back to All Apps</Text>
-        </TouchableOpacity>
+        {__DEV__ ? (
+          <TouchableOpacity
+            style={styles.floatingBackButton}
+            onPress={handleBackToApps}
+            activeOpacity={0.8}
+            accessibilityLabel="Back to All Apps"
+          >
+            <Text style={styles.floatingBackButtonArrow}>←</Text>
+            <Text style={styles.floatingBackButtonText}>Back to All Apps</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     );
   }

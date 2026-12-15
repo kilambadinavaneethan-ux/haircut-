@@ -3,7 +3,8 @@ import {
   Profile,
   UserRole,
   getSupabaseClient,
-  provisionAdminAccountWithAuthorizer
+  provisionAdminAccountWithAuthorizer,
+  withAuthTimeout
 } from '@quickcut/shared';
 import { AdminUser } from '../constants/admin';
 
@@ -66,10 +67,12 @@ export async function getVerifiedAdminSession(): Promise<AdminUser | null> {
 
 export async function signInVerifiedAdmin(email: string, password: string): Promise<AdminUser> {
   const supabase = getSupabaseClient();
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email: email.trim(),
-    password
-  });
+  const { data, error } = await withAuthTimeout(
+    supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password
+    })
+  );
 
   if (error) throw error;
   if (!data.user) {

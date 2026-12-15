@@ -138,3 +138,131 @@ export function generateAppointmentSlots(params: {
 
   return slots;
 }
+
+export type AppointmentDueCheckInput = Pick<
+  Appointment,
+  'appointment_date' | 'appointment_start' | 'appointment_end' | 'appointment_status'
+>;
+
+/**
+ * Computes the effective check-in/expiration cutoff timestamp (in UTC ms) for an appointment,
+ * taking the shop's arrival grace window into account.
+ */
+export function getAppointmentGraceCutoffMs(
+  appt: Pick<AppointmentDueCheckInput, 'appointment_start' | 'appointment_end'>,
+  graceMinutes: number = 0
+): number {
+  const startMs = Date.parse(appt.appointment_start);
+  const endMs = Date.parse(appt.appointment_end || appt.appointment_start);
+  if (!Number.isFinite(endMs)) return Number.NaN;
+  const safeGraceMs = Number.isFinite(graceMinutes) && graceMinutes > 0 ? graceMinutes * 60_000 : 0;
+  if (Number.isFinite(startMs) && safeGraceMs > 0) {
+    return Math.max(endMs, startMs + safeGraceMs);
+  }
+  return endMs;
+}
+
+/**
+ * Returns true if an uncompleted/unchecked-in appointment's scheduled window (and optional grace)
+ * has already passed in the shop's timezone.
+ * Never marks resolved ('completed', 'cancelled', 'no_show', etc.) or active ('checked_in', 'in_service') rows past-due.
+ */
+export function isAppointmentPastDue(
+  appt: AppointmentDueCheckInput,
+  shopTimezone: string = 'Asia/Kolkata',
+  nowMs: number = Date.now(),
+  graceMinutes: number = 0
+): boolean {
+  const status = appt.appointment_status;
+  if (
+    status === 'completed' ||
+    status === 'cancelled' ||
+    status === 'no_show' ||
+    status === 'expired' ||
+    status === 'rescheduled'
+  ) {
+    return false;
+  }
+  if (status === 'checked_in' || status === 'in_service') {
+    return false;
+  }
+
+  const cutoffMs = getAppointmentGraceCutoffMs(appt, graceMinutes);
+  if (Number.isFinite(cutoffMs) && cutoffMs <= nowMs) {
+    return true;
+  }
+
+  const { localDate } = getShopLocalClock(nowMs, shopTimezone || 'Asia/Kolkata');
+  if (appt.appointment_date && appt.appointment_date < localDate) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Returns true when an unstarted confirmed appointment is past its scheduled start
+ * but still within the shop's late arrival grace window.
+ */
+export function isAppointmentInGraceWindow(
+  appt: AppointmentDueCheckInput,
+  shopTimezone: string = 'Asia/Kolkata',
+  nowMs: number = Date.now(),
+  graceMinutes: number = 15
+): boolean {
+  if (appt.appointment_status !== 'confirmed') return false;
+  const startMs = Date.parse(appt.appointment_start);
+  if (!Number.isFinite(startMs) || nowMs <= startMs) return false;
+  return !isAppointmentPastDue(appt, shopTimezone, nowMs, graceMinutes);
+}
+
+/**
+ * Separates active shop appointments into:
+ * - upcoming: confirmed/checked_in/in_service within valid window
+ * - overdue: confirmed/pending_payment whose scheduled window & grace have elapsed
+ */
+export function splitShopAppointments<T extends AppointmentDueCheckInput>(
+  appointments: readonly T[],
+  shopTimezone: string = 'Asia/Kolkata',
+  nowMs: number = Date.now(),
+  graceMinutes: number = 0
+): { upcoming: T[]; overdue: T[] } {
+  const upcoming: T[] = [];
+  const overdue: T[] = [];
+
+  for (const appt of appointments) {
+    const status = appt.appointment_status;
+    if (status === 'checked_in' || status === 'in_service') {
+      upcoming.push(appt);
+      continue;
+    }
+    if (status === 'confirmed' || status === 'pending_payment') {
+      if (isAppointmentPastDue(appt, shopTimezone, nowMs, graceMinutes)) {
+        overdue.push(appt);
+      } else if (status === 'confirmed') {
+        upcoming.push(appt);
+      }
+    }
+  }
+
+  const byStartAsc = (a: T, b: T) =>
+    (Date.parse(a.appointment_start) || 0) - (Date.parse(b.appointment_start) || 0);
+
+  return {
+    upcoming: upcoming.sort(byStartAsc),
+    overdue: overdue.sort(byStartAsc)
+  };
+}
+
+/**
+ * Filters shop appointments strictly to active upcoming/in-progress slots (excluding expired past bookings)
+ * and sorts nearest start time first.
+ */
+export function filterUpcomingShopAppointments<T extends AppointmentDueCheckInput>(
+  appointments: readonly T[],
+  shopTimezone: string = 'Asia/Kolkata',
+  nowMs: number = Date.now(),
+  graceMinutes: number = 0
+): T[] {
+  return splitShopAppointments(appointments, shopTimezone, nowMs, graceMinutes).upcoming;
+}

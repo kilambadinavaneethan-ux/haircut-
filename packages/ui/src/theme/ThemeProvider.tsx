@@ -28,7 +28,7 @@ export function ThemeProvider({ children, mode = 'light' }: ThemeProviderProps) 
           const value = JSON.parse(raw);
           setDisplay({
             mode: value.mode === 'dark' ? 'dark' : 'light',
-            language: value.language === 'ta' ? 'ta' : 'en'
+            language: 'en'
           });
         }
       } catch {
@@ -40,14 +40,14 @@ export function ThemeProvider({ children, mode = 'light' }: ThemeProviderProps) 
     };
   }, []);
   function change(patch: Partial<Display>) {
-    const next = { ...display, ...patch };
+    const next: Display = { ...display, ...patch, language: 'en' };
     setDisplay(next);
     void Promise.resolve(storage.setItem('preferences', JSON.stringify(next))).catch(
       () => undefined
     );
   }
   return (
-    <Preferences.Provider value={{ display, change, t: key => translate(key, display.language) }}>
+    <Preferences.Provider value={{ display, change, t: key => translate(key, 'en') }}>
       <ThemeContext.Provider value={display.mode === 'dark' ? darkTheme : lightTheme}>
         {children}
       </ThemeContext.Provider>

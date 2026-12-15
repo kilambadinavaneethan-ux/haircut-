@@ -1,56 +1,81 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Shop } from '@quickcut/shared';
+import { type Language, Shop } from '@quickcut/shared';
 import { AppText, Button, Card, useTheme } from '@quickcut/ui';
+import { ownerT } from '../../utils/ownerI18n';
 import { DashboardStats, getFirstName } from '../../utils/stats';
 
 interface HomeHeroCardProps {
   ownerName: string;
   activeShop: Shop;
   stats: DashboardStats;
+  language?: Language;
   onToggleQueuePause: () => void;
+  onPressRevenue: () => void;
+  onPressServed: () => void;
+  onPressWaiting: () => void;
+  onPressInService: () => void;
 }
 
-function getTimeGreeting(): string {
+function getTimeGreetingKey(): 'good_morning' | 'good_afternoon' | 'good_evening' {
   const hour = new Date().getHours();
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  return 'Good evening';
+  if (hour < 12) return 'good_morning';
+  if (hour < 17) return 'good_afternoon';
+  return 'good_evening';
 }
 
 export function HomeHeroCard({
   ownerName,
   activeShop,
   stats,
-  onToggleQueuePause
+  language = 'en',
+  onToggleQueuePause,
+  onPressRevenue,
+  onPressServed,
+  onPressWaiting,
+  onPressInService
 }: HomeHeroCardProps) {
   const theme = useTheme();
   const paused = !!activeShop.is_queue_paused;
+  const greeting = ownerT(getTimeGreetingKey(), language);
 
   return (
     <Card
+      padding={0}
       style={[
         styles.heroCard,
         {
           backgroundColor: theme.colors.ink,
           borderColor: theme.colors.accentBorder
-        },
-        theme.shadows.lg
+        }
       ]}
     >
+      {/* Greeting + Queue Status + Pause Button */}
       <View style={styles.headerRow}>
         <View style={styles.greetingCol}>
-          <AppText variant="title" color="onInk" weight="800" numberOfLines={1}>
-            {getTimeGreeting()}, {getFirstName(ownerName)}
+          <AppText variant="body" color="onInk" weight="800" numberOfLines={1}>
+            {greeting}, {getFirstName(ownerName)}
           </AppText>
-          <AppText variant="caption" color="onInk" style={styles.subGreeting}>
-            {paused ? 'Queue is currently paused' : 'Live queue is accepting customers'}
-          </AppText>
+          <View style={styles.queueStatusRow}>
+            <View
+              style={[
+                styles.statusDot,
+                {
+                  backgroundColor: paused
+                    ? theme.colors.status.warning.solid
+                    : theme.colors.status.success.solid
+                }
+              ]}
+            />
+            <AppText variant="caption" color="onInk" style={styles.subGreeting}>
+              {paused ? ownerT('queue_paused', language) : ownerT('queue_open', language)}
+            </AppText>
+          </View>
         </View>
 
         <Button
-          label={paused ? 'Resume' : 'Pause'}
+          label={paused ? ownerT('resume', language) : ownerT('pause', language)}
           variant={paused ? 'accent' : 'outline'}
           size="sm"
           icon={paused ? 'play' : 'pause'}
@@ -58,104 +83,111 @@ export function HomeHeroCard({
         />
       </View>
 
-      <View style={[styles.divider, { backgroundColor: theme.colors.accentBorder }]} />
+      <AppText variant="micro" color="accent" weight="800" style={styles.overviewLabel}>
+        {ownerT('todays_overview', language)}
+      </AppText>
 
+      {/* Compact 2x2 Tappable Overview Grid */}
       <View style={styles.statsGrid}>
-        <View
-          style={[
+        <Pressable
+          onPress={onPressRevenue}
+          accessibilityRole="button"
+          accessibilityLabel={`Revenue today ₹${stats.revenueToday.toLocaleString()}`}
+          style={({ pressed }) => [
             styles.statCell,
             {
               backgroundColor: theme.colors.accentSoft,
               borderColor: theme.colors.accentBorder,
-              borderRadius: theme.radius.md
+              borderRadius: theme.radius.md,
+              opacity: pressed ? 0.8 : 1
             }
           ]}
         >
           <View style={styles.statTop}>
             <AppText variant="micro" color="onInk" weight="700" numberOfLines={1}>
-              REVENUE TODAY
+              {ownerT('revenue', language)}
             </AppText>
-            <Ionicons name="cash-outline" size={14} color={theme.colors.accent} />
+            <Ionicons name="chevron-forward" size={12} color={theme.colors.accent} />
           </View>
-          <AppText variant="heading" color="accent" weight="800">
-            ₹{stats.revenueToday.toLocaleString()}
+          <AppText variant="subheading" color="accent" weight="800" numberOfLines={1}>
+            ₹{stats.revenueToday.toLocaleString('en-IN')}
           </AppText>
-          <AppText variant="micro" color="onInk" style={styles.subGreeting}>
-            Since local midnight
-          </AppText>
-        </View>
+        </Pressable>
 
-        <View
-          style={[
+        <Pressable
+          onPress={onPressServed}
+          accessibilityRole="button"
+          accessibilityLabel={`Completed services today ${stats.servedToday}`}
+          style={({ pressed }) => [
             styles.statCell,
             {
               backgroundColor: theme.colors.accentSoft,
               borderColor: theme.colors.accentBorder,
-              borderRadius: theme.radius.md
+              borderRadius: theme.radius.md,
+              opacity: pressed ? 0.8 : 1
             }
           ]}
         >
           <View style={styles.statTop}>
             <AppText variant="micro" color="onInk" weight="700" numberOfLines={1}>
-              SERVED TODAY
+              {ownerT('served', language)}
             </AppText>
-            <Ionicons name="checkmark-done-outline" size={14} color={theme.colors.accent} />
+            <Ionicons name="chevron-forward" size={12} color={theme.colors.accent} />
           </View>
-          <AppText variant="heading" color="accent" weight="800">
+          <AppText variant="subheading" color="accent" weight="800" numberOfLines={1}>
             {stats.servedToday}
           </AppText>
-          <AppText variant="micro" color="onInk" style={styles.subGreeting}>
-            Completed cuts
-          </AppText>
-        </View>
+        </Pressable>
 
-        <View
-          style={[
+        <Pressable
+          onPress={onPressWaiting}
+          accessibilityRole="button"
+          accessibilityLabel={`Waiting customers ${stats.waitingNow}`}
+          style={({ pressed }) => [
             styles.statCell,
             {
               backgroundColor: theme.colors.accentSoft,
               borderColor: theme.colors.accentBorder,
-              borderRadius: theme.radius.md
+              borderRadius: theme.radius.md,
+              opacity: pressed ? 0.8 : 1
             }
           ]}
         >
           <View style={styles.statTop}>
             <AppText variant="micro" color="onInk" weight="700" numberOfLines={1}>
-              WAITING NOW
+              {ownerT('waiting', language)}
             </AppText>
-            <Ionicons name="people-outline" size={14} color={theme.colors.accent} />
+            <Ionicons name="chevron-forward" size={12} color={theme.colors.accent} />
           </View>
-          <AppText variant="heading" color="accent" weight="800">
+          <AppText variant="subheading" color="accent" weight="800" numberOfLines={1}>
             {stats.waitingNow}
           </AppText>
-          <AppText variant="micro" color="onInk" style={styles.subGreeting}>
-            In waiting line
-          </AppText>
-        </View>
+        </Pressable>
 
-        <View
-          style={[
+        <Pressable
+          onPress={onPressInService}
+          accessibilityRole="button"
+          accessibilityLabel={`In service ${stats.inChairNow}`}
+          style={({ pressed }) => [
             styles.statCell,
             {
               backgroundColor: theme.colors.accentSoft,
               borderColor: theme.colors.accentBorder,
-              borderRadius: theme.radius.md
+              borderRadius: theme.radius.md,
+              opacity: pressed ? 0.8 : 1
             }
           ]}
         >
           <View style={styles.statTop}>
             <AppText variant="micro" color="onInk" weight="700" numberOfLines={1}>
-              IN CHAIR NOW
+              {ownerT('in_service', language)}
             </AppText>
-            <Ionicons name="cut-outline" size={14} color={theme.colors.accent} />
+            <Ionicons name="chevron-forward" size={12} color={theme.colors.accent} />
           </View>
-          <AppText variant="heading" color="accent" weight="800">
+          <AppText variant="subheading" color="accent" weight="800" numberOfLines={1}>
             {stats.inChairNow}
           </AppText>
-          <AppText variant="micro" color="onInk" style={styles.subGreeting}>
-            Being served
-          </AppText>
-        </View>
+        </Pressable>
       </View>
     </Card>
   );
@@ -163,8 +195,9 @@ export function HomeHeroCard({
 
 const styles = StyleSheet.create({
   heroCard: {
-    gap: 14,
-    padding: 18
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 8
   },
   headerRow: {
     flexDirection: 'row',
@@ -176,23 +209,35 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2
   },
+  queueStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4
+  },
   subGreeting: {
     opacity: 0.85
   },
-  divider: {
-    height: 1
+  overviewLabel: {
+    letterSpacing: 0.5,
+    marginTop: 2
   },
   statsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10
+    gap: 8
   },
   statCell: {
     width: '48%',
     flexGrow: 1,
     borderWidth: 1,
-    padding: 12,
-    gap: 3
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 2
   },
   statTop: {
     flexDirection: 'row',

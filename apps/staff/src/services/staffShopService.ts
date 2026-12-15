@@ -7,12 +7,18 @@ import {
   Shop,
   staffLeaveShop
 } from '@quickcut/shared';
-import { getLocalMidnightIso, getLocalWeekStartIso } from '../utils/staffFormat';
+import {
+  getLocalMidnightIso,
+  getLocalMonthStartIso,
+  getLocalWeekStartIso
+} from '../utils/staffFormat';
 import { logStaffAuditEvent } from './staffQueueService';
 
 export interface StaffNumbers {
   servedToday: number;
   servedThisWeek: number;
+  servedThisMonth: number;
+  avgServiceMinutes: number | null;
   isShopTotal: boolean;
 }
 
@@ -26,7 +32,9 @@ export interface StaffShopContext {
   assignedShop: Shop | null;
   staffRole: string;
   myBarberId: string | null;
+  myBarberName: string | null;
   myBarberIsActive: boolean;
+  activeBreakKind: 'break' | 'shift_end' | null;
   shopStaffCreatedAt: string | null;
   profile: Profile | null;
   services: Service[];
@@ -71,8 +79,9 @@ export async function loadShopStats(
   const supabase = getSupabaseClient();
   const todayIso = getLocalMidnightIso();
   const weekIso = getLocalWeekStartIso();
+  const monthIso = getLocalMonthStartIso();
 
-  const [barbersRes, shopTodayRes, shopWeekRes] = await Promise.all([
+  const [barbersRes, shopTodayRes, shopWeekRes, shopMonthRes] = await Promise.all([
     supabase
       .from('barbers')
       .select('id', { count: 'exact', head: true })
@@ -89,14 +98,49 @@ export async function loadShopStats(
       .select('id', { count: 'exact', head: true })
       .eq('shop_id', shopId)
       .eq('status', 'completed')
-      .gte('completed_at', weekIso)
+      .gte('completed_at', weekIso),
+    supabase
+      .from('queue_entries')
+      .select('started_at, completed_at, total_duration_minutes')
+      .eq('shop_id', shopId)
+      .eq('status', 'completed')
+      .gte('completed_at', monthIso)
+      .limit(200)
   ]);
+
+  const computeAvgMinutes = (
+    rows: { started_at?: string | null; completed_at?: string | null; total_duration_minutes?: number | null }[] | null
+  ): number | null => {
+    if (!rows || rows.length === 0) return null;
+    const durations: number[] = [];
+    for (const r of rows) {
+      if (r.started_at && r.completed_at) {
+        const mins = Math.round(
+          (new Date(r.completed_at).getTime() - new Date(r.started_at).getTime()) / 60000
+        );
+        if (mins > 0 && mins <= 240) {
+          durations.push(mins);
+          continue;
+        }
+      }
+      if (typeof r.total_duration_minutes === 'number' && r.total_duration_minutes > 0) {
+        durations.push(r.total_duration_minutes);
+      }
+    }
+    if (durations.length === 0) return null;
+    return Math.round(durations.reduce((a, b) => a + b, 0) / durations.length);
+  };
 
   const shopTodayCount = shopTodayRes.count ?? 0;
   const shopWeekCount = shopWeekRes.count ?? 0;
+  const shopMonthRows = (shopMonthRes.data as unknown as
+    | { started_at?: string | null; completed_at?: string | null; total_duration_minutes?: number | null }[]
+    | null) ?? [];
+  const shopMonthCount = shopMonthRows.length;
+  const shopAvgMinutes = computeAvgMinutes(shopMonthRows);
 
   if (barberId) {
-    const [barberTodayRes, barberWeekRes] = await Promise.all([
+    const [barberTodayRes, barberWeekRes, barberMonthRes] = await Promise.all([
       supabase
         .from('queue_entries')
         .select('id', { count: 'exact', head: true })
@@ -110,18 +154,31 @@ export async function loadShopStats(
         .eq('shop_id', shopId)
         .eq('barber_id', barberId)
         .eq('status', 'completed')
-        .gte('completed_at', weekIso)
+        .gte('completed_at', weekIso),
+      supabase
+        .from('queue_entries')
+        .select('started_at, completed_at, total_duration_minutes')
+        .eq('shop_id', shopId)
+        .eq('barber_id', barberId)
+        .eq('status', 'completed')
+        .gte('completed_at', monthIso)
+        .limit(200)
     ]);
 
     const barberToday = barberTodayRes.count ?? 0;
     const barberWeek = barberWeekRes.count ?? 0;
-    if (barberWeek > 0) {
+    const barberMonthRows = (barberMonthRes.data as unknown as
+      | { started_at?: string | null; completed_at?: string | null; total_duration_minutes?: number | null }[]
+      | null) ?? [];
+    if (barberWeek > 0 || barberMonthRows.length > 0) {
       return {
         activeBarbersCount: barbersRes.count ?? 0,
         servedTodayCount: shopTodayCount,
         staffNumbers: {
           servedToday: barberToday,
           servedThisWeek: barberWeek,
+          servedThisMonth: barberMonthRows.length,
+          avgServiceMinutes: computeAvgMinutes(barberMonthRows),
           isShopTotal: false
         }
       };
@@ -134,6 +191,8 @@ export async function loadShopStats(
     staffNumbers: {
       servedToday: shopTodayCount,
       servedThisWeek: shopWeekCount,
+      servedThisMonth: shopMonthCount,
+      avgServiceMinutes: shopAvgMinutes,
       isShopTotal: true
     }
   };
@@ -213,14 +272,37 @@ export async function loadStaffShopContext(userId: string): Promise<StaffShopCon
   }
 
   const myBarberId = bData?.id ?? null;
+  const myBarberName = bData?.name ?? null;
   const staffReferralCode = bData?.referral_code || profData?.referral_code || null;
+
+  let activeBreakKind: 'break' | 'shift_end' | null = null;
+  if (myBarberId && bData?.is_active === false) {
+    try {
+      const { data: openBreaks } = await supabase
+        .from('staff_breaks')
+        .select('kind')
+        .eq('barber_id', myBarberId)
+        .eq('user_id', userId)
+        .is('ended_at', null)
+        .order('started_at', { ascending: false })
+        .limit(1);
+      const kind = ((openBreaks as unknown as { kind?: string }[] | null) ?? [])[0]?.kind;
+      if (kind === 'break' || kind === 'shift_end') {
+        activeBreakKind = kind;
+      }
+    } catch {
+      // ignore
+    }
+  }
 
   if (!resolvedShop) {
     return {
       assignedShop: null,
       staffRole: resolvedRole,
       myBarberId,
+      myBarberName,
       myBarberIsActive: bData ? bData.is_active !== false : true,
+      activeBreakKind,
       shopStaffCreatedAt: resolvedSince,
       profile: profData,
       services: [],
@@ -229,7 +311,13 @@ export async function loadStaffShopContext(userId: string): Promise<StaffShopCon
       stats: {
         activeBarbersCount: 1,
         servedTodayCount: 0,
-        staffNumbers: { servedToday: 0, servedThisWeek: 0, isShopTotal: true }
+        staffNumbers: {
+          servedToday: 0,
+          servedThisWeek: 0,
+          servedThisMonth: 0,
+          avgServiceMinutes: null,
+          isShopTotal: true
+        }
       }
     };
   }
@@ -243,7 +331,9 @@ export async function loadStaffShopContext(userId: string): Promise<StaffShopCon
     assignedShop: resolvedShop,
     staffRole: resolvedRole,
     myBarberId,
+    myBarberName,
     myBarberIsActive: bData ? bData.is_active !== false : true,
+    activeBreakKind,
     shopStaffCreatedAt: resolvedSince,
     profile: profData,
     services,

@@ -9,7 +9,18 @@ import {
   View
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Profile, Shop, UserRole } from '@quickcut/shared';
+import {
+  mapSupabaseAuthError,
+  normalizeIndianMobile,
+  Profile,
+  Shop,
+  UserRole,
+  validateAdminProvisionAccount,
+  validateEmail,
+  validateFullName,
+  validateMobileNumber,
+  validatePassword
+} from '@quickcut/shared';
 import {
   AppText,
   Button,
@@ -123,6 +134,8 @@ export function AccountsScreen({
   const [newPhone, setNewPhone] = useState('');
   const [newPassword, setNewPassword] = useState(() => generateTemporaryPassword(10));
   const [creating, setCreating] = useState(false);
+  const [hasAttemptedCreate, setHasAttemptedCreate] = useState(false);
+  const [createFieldErrors, setCreateFieldErrors] = useState<Record<string, string>>({});
   const [createError, setCreateError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<ProvisionedAccountReceipt | null>(null);
 
@@ -173,42 +186,62 @@ export function AccountsScreen({
     setNewEmail('');
     setNewPhone('');
     setNewPassword(generateTemporaryPassword(10));
+    setHasAttemptedCreate(false);
+    setCreateFieldErrors({});
     setCreateError(null);
     setCreateVisible(true);
   };
 
   const handleCreateSubmit = async () => {
-    if (!newName.trim() || !newEmail.trim() || !newPassword.trim()) {
-      setCreateError('Please fill in Name, Email, and Password.');
-      return;
-    }
-    if (newPassword.length < 6) {
-      setCreateError('Temporary password must be at least 6 characters.');
+    if (creating) return;
+    setHasAttemptedCreate(true);
+    setCreateError(null);
+
+    const validation = validateAdminProvisionAccount({
+      role: newRole,
+      fullName: newName,
+      email: newEmail,
+      phone: newPhone,
+      password: newPassword,
+      confirmPassword: newPassword
+    });
+    setCreateFieldErrors(validation.errors as Record<string, string>);
+    if (!validation.valid) {
       return;
     }
 
     setCreating(true);
-    setCreateError(null);
-    const res = await onProvisionAccount({
-      role: newRole,
-      name: newName.trim(),
-      email: newEmail.trim(),
-      phone: newPhone.trim() || null,
-      password: newPassword
-    });
-    setCreating(false);
+    try {
+      const normalizedPhone = newPhone.trim() ? normalizeIndianMobile(newPhone) : null;
+      const res = await onProvisionAccount({
+        role: newRole,
+        name: newName.trim(),
+        email: newEmail.trim(),
+        phone: normalizedPhone,
+        password: newPassword
+      });
 
-    if (!res.ok) {
-      setCreateError(res.error || 'Could not create account.');
-      return;
-    }
+      if (!res.ok) {
+        setCreateError(
+          mapSupabaseAuthError(
+            { message: res.error || 'Could not create account.' },
+            {
+              context: 'provision'
+            }
+          )
+        );
+        return;
+      }
 
-    setCreateVisible(false);
-    if (res.receipt) {
-      setReceipt(res.receipt);
+      setCreateVisible(false);
+      if (res.receipt) {
+        setReceipt(res.receipt);
+      }
+      void onLoadPage({ roleFilter, search, reset: true });
+      void accountMap.reloadDirectoryProfiles();
+    } finally {
+      setCreating(false);
     }
-    void onLoadPage({ roleFilter, search, reset: true });
-    void accountMap.reloadDirectoryProfiles();
   };
 
   const handleConfirmRoleSave = () => {
@@ -496,17 +529,73 @@ export function AccountsScreen({
         visible={createVisible}
         creating={creating}
         createError={createError}
+        fieldErrors={createFieldErrors}
         newRole={newRole}
         onChangeRole={setNewRole}
         newName={newName}
-        onChangeName={setNewName}
+        onChangeName={val => {
+          setNewName(val);
+          if (hasAttemptedCreate || createFieldErrors.fullName) {
+            const err = validateFullName(val);
+            setCreateFieldErrors(prev => {
+              const next = { ...prev };
+              if (err) next.fullName = err;
+              else delete next.fullName;
+              return next;
+            });
+          }
+        }}
         newEmail={newEmail}
-        onChangeEmail={setNewEmail}
+        onChangeEmail={val => {
+          setNewEmail(val);
+          if (hasAttemptedCreate || createFieldErrors.email) {
+            const err = validateEmail(val);
+            setCreateFieldErrors(prev => {
+              const next = { ...prev };
+              if (err) next.email = err;
+              else delete next.email;
+              return next;
+            });
+          }
+        }}
         newPhone={newPhone}
-        onChangePhone={setNewPhone}
+        onChangePhone={val => {
+          setNewPhone(val);
+          if (hasAttemptedCreate || createFieldErrors.phone) {
+            const err = validateMobileNumber(val, { required: false });
+            setCreateFieldErrors(prev => {
+              const next = { ...prev };
+              if (err) next.phone = err;
+              else delete next.phone;
+              return next;
+            });
+          }
+        }}
         newPassword={newPassword}
-        onChangePassword={setNewPassword}
-        onRegeneratePassword={() => setNewPassword(generateTemporaryPassword(10))}
+        onChangePassword={val => {
+          setNewPassword(val);
+          if (hasAttemptedCreate || createFieldErrors.password) {
+            const err = validatePassword(val);
+            setCreateFieldErrors(prev => {
+              const next = { ...prev };
+              if (err) next.password = err;
+              else delete next.password;
+              return next;
+            });
+          }
+        }}
+        onRegeneratePassword={() => {
+          const nextPw = generateTemporaryPassword(10);
+          setNewPassword(nextPw);
+          if (createFieldErrors.password) {
+            setCreateFieldErrors(prev => {
+              const next = { ...prev };
+              delete next.password;
+              return next;
+            });
+          }
+        }}
+        onDismissError={() => setCreateError(null)}
         onClose={() => setCreateVisible(false)}
         onSubmit={() => void handleCreateSubmit()}
       />

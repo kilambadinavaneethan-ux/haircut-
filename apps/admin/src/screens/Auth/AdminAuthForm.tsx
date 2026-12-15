@@ -1,5 +1,19 @@
-import React from 'react';
-import { ADMIN_PROVISION_SCOPES, type AdminProvisionScope } from '@quickcut/shared';
+import React, { RefObject } from 'react';
+import { ADMIN_PROVISION_SCOPES, type AdminProvisionScope, translate } from '@quickcut/shared';
+import {
+  getWebInputErrorStyle,
+  WebFieldError,
+  WebValidationSummary
+} from '../../components/WebValidationUI';
+
+export type AdminWebAuthField =
+  | 'fullName'
+  | 'phone'
+  | 'email'
+  | 'password'
+  | 'confirmPassword'
+  | 'authorizerEmail'
+  | 'authorizerPassword';
 
 interface AdminAuthFormProps {
   isSignUp: boolean;
@@ -11,6 +25,8 @@ interface AdminAuthFormProps {
   onChangeEmail: (value: string) => void;
   password: string;
   onChangePassword: (value: string) => void;
+  confirmPassword: string;
+  onChangeConfirmPassword: (value: string) => void;
   adminScope: AdminProvisionScope;
   onChangeAdminScope: (scope: AdminProvisionScope) => void;
   authorizerEmail: string;
@@ -20,6 +36,8 @@ interface AdminAuthFormProps {
   onFillDevAuthorizer?: () => void;
   twoFactorCode: string;
   onChangeTwoFactorCode: (value: string) => void;
+  fieldErrors: Partial<Record<AdminWebAuthField, string>>;
+  fieldRefs: Partial<Record<AdminWebAuthField, RefObject<HTMLInputElement | null>>>;
   loading: boolean;
   onSubmit: (e: React.FormEvent) => void;
 }
@@ -51,6 +69,8 @@ export function AdminAuthForm({
   onChangeEmail,
   password,
   onChangePassword,
+  confirmPassword,
+  onChangeConfirmPassword,
   adminScope,
   onChangeAdminScope,
   authorizerEmail,
@@ -60,36 +80,53 @@ export function AdminAuthForm({
   onFillDevAuthorizer,
   twoFactorCode,
   onChangeTwoFactorCode,
+  fieldErrors,
+  fieldRefs,
   loading,
   onSubmit
 }: AdminAuthFormProps) {
+  const errorCount = Object.values(fieldErrors).filter(Boolean).length;
+
   return (
-    <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <form
+      noValidate
+      onSubmit={onSubmit}
+      style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+    >
       {isSignUp && (
         <>
           <div>
-            <label style={labelStyle}>Full Legal Name</label>
+            <label style={labelStyle}>Full Legal Name *</label>
             <input
+              ref={fieldRefs.fullName}
               type="text"
-              required
               placeholder="e.g. Elena Rostova"
               value={fullName}
               onChange={e => onChangeFullName(e.target.value)}
               disabled={loading}
-              style={darkFieldStyle}
+              style={{
+                ...darkFieldStyle,
+                ...getWebInputErrorStyle(Boolean(fieldErrors.fullName), true)
+              }}
             />
+            <WebFieldError message={fieldErrors.fullName} />
           </div>
 
           <div>
             <label style={labelStyle}>Contact Phone (Optional)</label>
             <input
+              ref={fieldRefs.phone}
               type="tel"
               placeholder="+91 98000 12345"
               value={phone}
               onChange={e => onChangePhone(e.target.value)}
               disabled={loading}
-              style={darkFieldStyle}
+              style={{
+                ...darkFieldStyle,
+                ...getWebInputErrorStyle(Boolean(fieldErrors.phone), true)
+              }}
             />
+            <WebFieldError message={fieldErrors.phone} />
           </div>
 
           <div>
@@ -111,30 +148,62 @@ export function AdminAuthForm({
       )}
 
       <div>
-        <label style={labelStyle}>{isSignUp ? 'New Admin Email' : 'Admin Email'}</label>
+        <label style={labelStyle}>{isSignUp ? 'New Admin Email *' : 'Admin Email *'}</label>
         <input
+          ref={fieldRefs.email}
           type="email"
-          required
           placeholder="admin@quickcut.com"
           value={email}
           onChange={e => onChangeEmail(e.target.value)}
           disabled={loading}
-          style={darkFieldStyle}
+          style={{
+            ...darkFieldStyle,
+            ...getWebInputErrorStyle(Boolean(fieldErrors.email), true)
+          }}
         />
+        <WebFieldError message={fieldErrors.email} />
       </div>
 
       <div>
-        <label style={labelStyle}>{isSignUp ? 'New Password (min 6 chars)' : 'Password'}</label>
+        <label style={labelStyle}>{isSignUp ? 'New Password *' : 'Password *'}</label>
         <input
+          ref={fieldRefs.password}
           type="password"
-          required
           placeholder="••••••••••••"
           value={password}
           onChange={e => onChangePassword(e.target.value)}
           disabled={loading}
-          style={darkFieldStyle}
+          style={{
+            ...darkFieldStyle,
+            ...getWebInputErrorStyle(Boolean(fieldErrors.password), true)
+          }}
         />
+        {isSignUp && !fieldErrors.password ? (
+          <div style={{ fontSize: 11, color: 'var(--text-sidebar-muted)', marginTop: 4 }}>
+            {translate('validation.password_policy', 'en')}
+          </div>
+        ) : null}
+        <WebFieldError message={fieldErrors.password} />
       </div>
+
+      {isSignUp ? (
+        <div>
+          <label style={labelStyle}>Confirm Password *</label>
+          <input
+            ref={fieldRefs.confirmPassword}
+            type="password"
+            placeholder="Re-enter password"
+            value={confirmPassword}
+            onChange={e => onChangeConfirmPassword(e.target.value)}
+            disabled={loading}
+            style={{
+              ...darkFieldStyle,
+              ...getWebInputErrorStyle(Boolean(fieldErrors.confirmPassword), true)
+            }}
+          />
+          <WebFieldError message={fieldErrors.confirmPassword} />
+        </div>
+      ) : null}
 
       {!isSignUp ? (
         <div>
@@ -219,31 +288,41 @@ export function AdminAuthForm({
             ) : null}
           </div>
           <div>
-            <label style={labelStyle}>Authorizing Admin Email</label>
+            <label style={labelStyle}>Authorizing Admin Email *</label>
             <input
+              ref={fieldRefs.authorizerEmail}
               type="email"
-              required
               placeholder="admin@quickcut.com"
               value={authorizerEmail}
               onChange={e => onChangeAuthorizerEmail(e.target.value)}
               disabled={loading}
-              style={darkFieldStyle}
+              style={{
+                ...darkFieldStyle,
+                ...getWebInputErrorStyle(Boolean(fieldErrors.authorizerEmail), true)
+              }}
             />
+            <WebFieldError message={fieldErrors.authorizerEmail} />
           </div>
           <div>
-            <label style={labelStyle}>Authorizing Admin Password</label>
+            <label style={labelStyle}>Authorizing Admin Password *</label>
             <input
+              ref={fieldRefs.authorizerPassword}
               type="password"
-              required
               placeholder="••••••••••••"
               value={authorizerPassword}
               onChange={e => onChangeAuthorizerPassword(e.target.value)}
               disabled={loading}
-              style={darkFieldStyle}
+              style={{
+                ...darkFieldStyle,
+                ...getWebInputErrorStyle(Boolean(fieldErrors.authorizerPassword), true)
+              }}
             />
+            <WebFieldError message={fieldErrors.authorizerPassword} />
           </div>
         </div>
       )}
+
+      <WebValidationSummary errorCount={errorCount} dark />
 
       <button
         type="submit"
@@ -261,7 +340,7 @@ export function AdminAuthForm({
       >
         {loading
           ? isSignUp
-            ? 'Creating Admin Account...'
+            ? 'Creating Account...'
             : 'Verifying Credentials...'
           : isSignUp
             ? 'Create Admin Account'

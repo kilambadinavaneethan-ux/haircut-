@@ -1,5 +1,9 @@
-import React from 'react';
-import type { Profile } from '@quickcut/shared';
+import React, { RefObject } from 'react';
+import { type Profile, translate, UI_ERROR_COLORS } from '@quickcut/shared';
+import { getWebInputErrorStyle, WebFieldError, WebValidationSummary } from '../WebValidationUI';
+
+export type AdminWebProvisionField =
+  'role' | 'fullName' | 'email' | 'phone' | 'password' | 'confirmPassword';
 
 interface EditRoleModalProps {
   target: Profile;
@@ -116,12 +120,17 @@ interface ProvisionAccountModalProps {
   email: string;
   phone: string;
   password: string;
+  confirmPassword: string;
   loading: boolean;
+  fieldErrors: Partial<Record<AdminWebProvisionField, string>>;
+  serverError?: string | null;
+  fieldRefs: Partial<Record<AdminWebProvisionField, RefObject<HTMLInputElement | null>>>;
   onRoleChange: (role: Profile['role']) => void;
   onNameChange: (val: string) => void;
   onEmailChange: (val: string) => void;
   onPhoneChange: (val: string) => void;
   onPasswordChange: (val: string) => void;
+  onConfirmPasswordChange: (val: string) => void;
   onClose: () => void;
   onSubmit: (e: React.FormEvent) => void;
 }
@@ -134,15 +143,22 @@ export function ProvisionAccountModal({
   email,
   phone,
   password,
+  confirmPassword,
   loading,
+  fieldErrors,
+  serverError,
+  fieldRefs,
   onRoleChange,
   onNameChange,
   onEmailChange,
   onPhoneChange,
   onPasswordChange,
+  onConfirmPasswordChange,
   onClose,
   onSubmit
 }: ProvisionAccountModalProps) {
+  const errorCount = Object.values(fieldErrors).filter(Boolean).length;
+
   return (
     <div className="modal-overlay">
       <div className="modal-content" style={{ maxWidth: 480 }}>
@@ -151,7 +167,29 @@ export function ProvisionAccountModal({
           Create an authenticated user record with an assigned role directly in Supabase.
         </p>
 
-        <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {serverError ? (
+          <div
+            role="alert"
+            style={{
+              backgroundColor: UI_ERROR_COLORS.background,
+              border: `1px solid ${UI_ERROR_COLORS.border}`,
+              color: UI_ERROR_COLORS.text,
+              padding: '10px 12px',
+              borderRadius: 8,
+              fontSize: 12.5,
+              fontWeight: 600,
+              marginBottom: 14
+            }}
+          >
+            {serverError}
+          </div>
+        ) : null}
+
+        <form
+          noValidate
+          onSubmit={onSubmit}
+          style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+        >
           <div>
             <label
               style={{
@@ -203,13 +241,17 @@ export function ProvisionAccountModal({
               Full Name *
             </label>
             <input
+              ref={fieldRefs.fullName}
               type="text"
-              required
               placeholder="e.g. Jordan Rivera"
               value={name}
               onChange={e => onNameChange(e.target.value)}
-              style={{ width: '100%' }}
+              style={{
+                width: '100%',
+                ...getWebInputErrorStyle(Boolean(fieldErrors.fullName))
+              }}
             />
+            <WebFieldError message={fieldErrors.fullName} />
           </div>
 
           <div>
@@ -225,13 +267,43 @@ export function ProvisionAccountModal({
               Email Address *
             </label>
             <input
+              ref={fieldRefs.email}
               type="email"
-              required
               placeholder="jordan@quickcut.com"
               value={email}
               onChange={e => onEmailChange(e.target.value)}
-              style={{ width: '100%' }}
+              style={{
+                width: '100%',
+                ...getWebInputErrorStyle(Boolean(fieldErrors.email))
+              }}
             />
+            <WebFieldError message={fieldErrors.email} />
+          </div>
+
+          <div>
+            <label
+              style={{
+                display: 'block',
+                fontSize: 12,
+                fontWeight: 700,
+                color: 'var(--text-secondary)',
+                marginBottom: 4
+              }}
+            >
+              Phone (optional)
+            </label>
+            <input
+              ref={fieldRefs.phone}
+              type="tel"
+              placeholder="+91 98765 43210"
+              value={phone}
+              onChange={e => onPhoneChange(e.target.value)}
+              style={{
+                width: '100%',
+                ...getWebInputErrorStyle(Boolean(fieldErrors.phone))
+              }}
+            />
+            <WebFieldError message={fieldErrors.phone} />
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
@@ -245,15 +317,25 @@ export function ProvisionAccountModal({
                   marginBottom: 4
                 }}
               >
-                Phone (optional)
+                Temporary Password *
               </label>
               <input
-                type="tel"
-                placeholder="+1 (555) 234-5678"
-                value={phone}
-                onChange={e => onPhoneChange(e.target.value)}
-                style={{ width: '100%' }}
+                ref={fieldRefs.password}
+                type="password"
+                placeholder="Min 6 characters"
+                value={password}
+                onChange={e => onPasswordChange(e.target.value)}
+                style={{
+                  width: '100%',
+                  ...getWebInputErrorStyle(Boolean(fieldErrors.password))
+                }}
               />
+              {!fieldErrors.password ? (
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
+                  {translate('validation.password_policy', 'en')}
+                </div>
+              ) : null}
+              <WebFieldError message={fieldErrors.password} />
             </div>
 
             <div>
@@ -266,18 +348,24 @@ export function ProvisionAccountModal({
                   marginBottom: 4
                 }}
               >
-                Temporary Password *
+                Confirm Password *
               </label>
               <input
-                type="text"
-                required
-                minLength={6}
-                value={password}
-                onChange={e => onPasswordChange(e.target.value)}
-                style={{ width: '100%' }}
+                ref={fieldRefs.confirmPassword}
+                type="password"
+                placeholder="Re-enter password"
+                value={confirmPassword}
+                onChange={e => onConfirmPasswordChange(e.target.value)}
+                style={{
+                  width: '100%',
+                  ...getWebInputErrorStyle(Boolean(fieldErrors.confirmPassword))
+                }}
               />
+              <WebFieldError message={fieldErrors.confirmPassword} />
             </div>
           </div>
+
+          <WebValidationSummary errorCount={errorCount} />
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
             <button
@@ -307,7 +395,7 @@ export function ProvisionAccountModal({
                 fontWeight: 700
               }}
             >
-              {loading ? 'Provisioning...' : 'Provision Account'}
+              {loading ? 'Creating Account...' : 'Create Account'}
             </button>
           </div>
         </form>

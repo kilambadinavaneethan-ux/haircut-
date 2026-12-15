@@ -1,8 +1,20 @@
-import React, { useState } from 'react';
-import type { AdminProvisionScope, Profile } from '@quickcut/shared';
+import React, { useRef, useState } from 'react';
+import {
+  type AdminProvisionScope,
+  mapSupabaseAuthError,
+  normalizeIndianMobile,
+  type Profile,
+  translate,
+  validateAdminAuthSignUp,
+  validateConfirmPassword,
+  validateEmail,
+  validateFullName,
+  validateMobileNumber,
+  validatePassword
+} from '@quickcut/shared';
 import type { User } from '@supabase/supabase-js';
 import { signInWebAdmin, signUpWebAdmin } from '../../services/adminWebAuthService';
-import { AdminAuthForm } from './AdminAuthForm';
+import { AdminAuthForm, type AdminWebAuthField } from './AdminAuthForm';
 
 interface AdminAuthScreenProps {
   onLoginSuccess: (user: User, profile: Profile) => void;
@@ -13,28 +25,101 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [phone, setPhone] = useState('');
   const [adminScope, setAdminScope] = useState<AdminProvisionScope>('super_admin');
   const [authorizerEmail, setAuthorizerEmail] = useState('');
   const [authorizerPassword, setAuthorizerPassword] = useState('');
   const [twoFactorCode, setTwoFactorCode] = useState('');
   const [loading, setLoading] = useState(false);
+  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<AdminWebAuthField, string>>>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  const submitLockRef = useRef(false);
+  const fullNameRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const confirmPasswordRef = useRef<HTMLInputElement>(null);
+  const authorizerEmailRef = useRef<HTMLInputElement>(null);
+  const authorizerPasswordRef = useRef<HTMLInputElement>(null);
+
+  const fieldRefs = {
+    fullName: fullNameRef,
+    phone: phoneRef,
+    email: emailRef,
+    password: passwordRef,
+    confirmPassword: confirmPasswordRef,
+    authorizerEmail: authorizerEmailRef,
+    authorizerPassword: authorizerPasswordRef
+  };
+
+  const focusField = (field: AdminWebAuthField | null) => {
+    if (!field) return;
+    const el = fieldRefs[field]?.current;
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.focus();
+    }
+  };
+
+  const updateError = (field: AdminWebAuthField, msg: string | null) => {
+    setFieldErrors(prev => {
+      if (!prev[field] && !msg) return prev;
+      const next = { ...prev };
+      if (msg) next[field] = msg;
+      else delete next[field];
+      return next;
+    });
+  };
+
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || loading) return;
     setErrorMessage(null);
     setSuccessMessage(null);
-    setLoading(true);
+    setHasAttemptedSubmit(true);
 
+    if (!isSignUp) {
+      const nextErrors: Partial<Record<AdminWebAuthField, string>> = {};
+      const emailErr = validateEmail(email);
+      if (emailErr) nextErrors.email = emailErr;
+      if (!password) nextErrors.password = translate('validation.password_required', 'en');
+      setFieldErrors(nextErrors);
+      if (Object.keys(nextErrors).length > 0) {
+        focusField(nextErrors.email ? 'email' : 'password');
+        return;
+      }
+    } else {
+      const validation = validateAdminAuthSignUp({
+        fullName,
+        phone,
+        email,
+        password,
+        confirmPassword,
+        scope: adminScope,
+        authorizerEmail,
+        authorizerPassword
+      });
+      setFieldErrors(validation.errors as Partial<Record<AdminWebAuthField, string>>);
+      if (!validation.valid) {
+        focusField((validation.firstErrorField as AdminWebAuthField) ?? null);
+        return;
+      }
+    }
+
+    submitLockRef.current = true;
+    setLoading(true);
     try {
       if (isSignUp) {
+        const normalizedPhone = phone.trim() ? normalizeIndianMobile(phone) : null;
         const result = await signUpWebAdmin({
           fullName: fullName.trim(),
           email: email.trim(),
           password,
-          phone: phone.trim() || null,
+          phone: normalizedPhone,
           scope: adminScope,
           authorizerEmail: authorizerEmail.trim(),
           authorizerPassword
@@ -46,6 +131,8 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
         }
 
         setIsSignUp(false);
+        setFieldErrors({});
+        setHasAttemptedSubmit(false);
         setSuccessMessage(
           result.pendingEmailConfirmation
             ? 'Admin account created! Confirm your email link, then sign in below.'
@@ -56,12 +143,9 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
         onLoginSuccess(result.user, result.profile);
       }
     } catch (err: unknown) {
-      setErrorMessage(
-        err instanceof Error
-          ? err.message
-          : 'Authentication error. Please re-enter your credentials.'
-      );
+      setErrorMessage(mapSupabaseAuthError(err, { context: isSignUp ? 'signup' : 'signin' }));
     } finally {
+      submitLockRef.current = false;
       setLoading(false);
     }
   };
@@ -164,6 +248,8 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
             type="button"
             onClick={() => {
               setIsSignUp(false);
+              setFieldErrors({});
+              setHasAttemptedSubmit(false);
               setErrorMessage(null);
               setSuccessMessage(null);
             }}
@@ -184,6 +270,8 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
             type="button"
             onClick={() => {
               setIsSignUp(true);
+              setFieldErrors({});
+              setHasAttemptedSubmit(false);
               setErrorMessage(null);
               setSuccessMessage(null);
             }}
@@ -247,22 +335,78 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
         <AdminAuthForm
           isSignUp={isSignUp}
           fullName={fullName}
-          onChangeFullName={setFullName}
+          onChangeFullName={val => {
+            setFullName(val);
+            if (hasAttemptedSubmit || fieldErrors.fullName) {
+              updateError('fullName', validateFullName(val));
+            }
+          }}
           phone={phone}
-          onChangePhone={setPhone}
+          onChangePhone={val => {
+            setPhone(val);
+            if (hasAttemptedSubmit || fieldErrors.phone) {
+              updateError('phone', validateMobileNumber(val, { required: false }));
+            }
+          }}
           email={email}
-          onChangeEmail={setEmail}
+          onChangeEmail={val => {
+            setEmail(val);
+            if (hasAttemptedSubmit || fieldErrors.email) {
+              updateError('email', validateEmail(val));
+            }
+          }}
           password={password}
-          onChangePassword={setPassword}
+          onChangePassword={val => {
+            setPassword(val);
+            if (hasAttemptedSubmit || fieldErrors.password) {
+              updateError(
+                'password',
+                isSignUp
+                  ? validatePassword(val)
+                  : !val
+                    ? translate('validation.password_required', 'en')
+                    : null
+              );
+            }
+            if (isSignUp && (hasAttemptedSubmit || fieldErrors.confirmPassword)) {
+              updateError('confirmPassword', validateConfirmPassword(val, confirmPassword));
+            }
+          }}
+          confirmPassword={confirmPassword}
+          onChangeConfirmPassword={val => {
+            setConfirmPassword(val);
+            if (hasAttemptedSubmit || fieldErrors.confirmPassword) {
+              updateError('confirmPassword', validateConfirmPassword(password, val));
+            }
+          }}
           adminScope={adminScope}
           onChangeAdminScope={setAdminScope}
           authorizerEmail={authorizerEmail}
-          onChangeAuthorizerEmail={setAuthorizerEmail}
+          onChangeAuthorizerEmail={val => {
+            setAuthorizerEmail(val);
+            if (hasAttemptedSubmit || fieldErrors.authorizerEmail) {
+              updateError('authorizerEmail', validateEmail(val));
+            }
+          }}
           authorizerPassword={authorizerPassword}
-          onChangeAuthorizerPassword={setAuthorizerPassword}
-          onFillDevAuthorizer={fillDevAuthorizer}
+          onChangeAuthorizerPassword={val => {
+            setAuthorizerPassword(val);
+            if (hasAttemptedSubmit || fieldErrors.authorizerPassword) {
+              updateError(
+                'authorizerPassword',
+                !val ? translate('validation.password_required', 'en') : null
+              );
+            }
+          }}
+          onFillDevAuthorizer={() => {
+            fillDevAuthorizer();
+            updateError('authorizerEmail', null);
+            updateError('authorizerPassword', null);
+          }}
           twoFactorCode={twoFactorCode}
           onChangeTwoFactorCode={setTwoFactorCode}
+          fieldErrors={fieldErrors}
+          fieldRefs={fieldRefs}
           loading={loading}
           onSubmit={handleAuth}
         />

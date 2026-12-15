@@ -1,14 +1,21 @@
+import type { Language } from '@quickcut/shared';
 import { createExpoSupabaseStorage } from '@quickcut/ui';
 
 export interface StaffSettings {
   autoRefreshQueue: boolean;
+  notificationsEnabled: boolean;
+  language: Language;
+  breakEndsAt: number | null;
 }
 
 const STAFF_SETTINGS_STORAGE_KEY = 'quickcut-staff-settings-v1';
 const staffStorage = createExpoSupabaseStorage('quickcut-staff');
 
 export const DEFAULT_STAFF_SETTINGS: StaffSettings = {
-  autoRefreshQueue: true
+  autoRefreshQueue: true,
+  notificationsEnabled: true,
+  language: 'en',
+  breakEndsAt: null
 };
 
 function normalizeStaffSettings(raw: unknown): StaffSettings {
@@ -20,7 +27,16 @@ function normalizeStaffSettings(raw: unknown): StaffSettings {
     autoRefreshQueue:
       typeof obj.autoRefreshQueue === 'boolean'
         ? obj.autoRefreshQueue
-        : DEFAULT_STAFF_SETTINGS.autoRefreshQueue
+        : DEFAULT_STAFF_SETTINGS.autoRefreshQueue,
+    notificationsEnabled:
+      typeof obj.notificationsEnabled === 'boolean'
+        ? obj.notificationsEnabled
+        : DEFAULT_STAFF_SETTINGS.notificationsEnabled,
+    language: obj.language === 'ta' ? 'ta' : 'en',
+    breakEndsAt:
+      typeof obj.breakEndsAt === 'number' && Number.isFinite(obj.breakEndsAt)
+        ? obj.breakEndsAt
+        : null
   };
 }
 

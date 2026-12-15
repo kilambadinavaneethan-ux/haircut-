@@ -1,6 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AppText, Button, Chip, ErrorBanner, Input, ModalSheet } from '@quickcut/ui';
+import {
+  mapSupabaseAuthError,
+  normalizeIndianMobile,
+  translate,
+  validateStaffProvision
+} from '@quickcut/shared';
+import {
+  AppText,
+  Button,
+  Chip,
+  FormErrorBanner,
+  FormInput,
+  ModalSheet,
+  PasswordInput,
+  SubmitButton,
+  ValidationSummary
+} from '@quickcut/ui';
 import type { ProvisionableStaffRole } from '../services/ownerOperationsService';
 import { generateTemporaryPassword } from '../utils/stats';
 
@@ -31,11 +47,15 @@ export function StaffAccountModal({
   onClose,
   onCreate
 }: StaffAccountModalProps) {
+  const lang = 'en' as const;
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState(() => generateTemporaryPassword(10));
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState<ProvisionableStaffRole>('barber');
+  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
 
@@ -46,38 +66,58 @@ export function StaffAccountModal({
       setPassword(generateTemporaryPassword(10));
       setPhone('');
       setRole('barber');
+      setHasAttemptedSubmit(false);
+      setFieldErrors({});
       setErrorMsg(null);
       setCreating(false);
     }
   }, [visible]);
 
+  const revalidate = (overrides: Record<string, string> = {}) => {
+    const res = validateStaffProvision({
+      fullName: 'name' in overrides ? overrides.name : name,
+      email: 'email' in overrides ? overrides.email : email,
+      phone: 'phone' in overrides ? overrides.phone : phone,
+      password: 'password' in overrides ? overrides.password : password,
+      lang
+    });
+    setFieldErrors(res.errors as Record<string, string>);
+    return res;
+  };
+
   const handleSubmit = async () => {
-    if (!name.trim()) {
-      setErrorMsg('Please enter the barber staff full name.');
-      return;
-    }
-    if (!email.trim()) {
-      setErrorMsg('Please enter the staff login email.');
-      return;
-    }
-    if (!password || password.length < 6) {
-      setErrorMsg('Password must be at least 6 characters.');
+    if (creating) return;
+    setHasAttemptedSubmit(true);
+    setErrorMsg(null);
+
+    const validation = revalidate();
+    if (!validation.valid) {
       return;
     }
 
     setCreating(true);
-    setErrorMsg(null);
-    const res = await onCreate({
-      name: name.trim(),
-      email: email.trim(),
-      password,
-      phone: phone.trim() || null,
-      role
-    });
-    setCreating(false);
-
-    if (!res.ok) {
-      setErrorMsg(res.error || 'Failed to create staff account.');
+    try {
+      const normalizedPhone = phone.trim() ? normalizeIndianMobile(phone) : null;
+      const res = await onCreate({
+        name: name.trim(),
+        email: email.trim(),
+        password,
+        phone: normalizedPhone,
+        role
+      });
+      if (!res.ok) {
+        setErrorMsg(
+          mapSupabaseAuthError(
+            { message: res.error || 'Failed to create staff account.' },
+            {
+              lang,
+              context: 'provision'
+            }
+          )
+        );
+      }
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -88,7 +128,11 @@ export function StaffAccountModal({
     setPassword(generateTemporaryPassword(10));
     setPhone('+91 97777 33333');
     setRole('barber');
+    setFieldErrors({});
+    setErrorMsg(null);
   };
+
+  const errorCount = Object.values(fieldErrors).filter(Boolean).length;
 
   return (
     <ModalSheet
@@ -105,8 +149,9 @@ export function StaffAccountModal({
             onPress={onClose}
             style={styles.footerBtn}
           />
-          <Button
+          <SubmitButton
             label="Create Account"
+            loadingLabel="Creating Account..."
             variant="primary"
             loading={creating}
             onPress={handleSubmit}
@@ -116,22 +161,36 @@ export function StaffAccountModal({
       }
     >
       <View style={styles.formGap}>
-        {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
+        {errorMsg ? (
+          <FormErrorBanner
+            message={errorMsg}
+            onRetry={() => setErrorMsg(null)}
+            retryLabel="Dismiss"
+          />
+        ) : null}
 
-        <Input
+        <FormInput
           label="Full Name *"
           placeholder="e.g. Sam Wilson"
           value={name}
-          onChangeText={setName}
+          onChangeText={val => {
+            setName(val);
+            if (hasAttemptedSubmit || fieldErrors.fullName) revalidate({ name: val });
+          }}
+          errorText={fieldErrors.fullName}
           editable={!creating}
           leftIcon="person-outline"
         />
 
-        <Input
+        <FormInput
           label="Login Email *"
           placeholder="staff.sam@quickcut.com"
           value={email}
-          onChangeText={setEmail}
+          onChangeText={val => {
+            setEmail(val);
+            if (hasAttemptedSubmit || fieldErrors.email) revalidate({ email: val });
+          }}
+          errorText={fieldErrors.email}
           keyboardType="email-address"
           autoCapitalize="none"
           editable={!creating}
@@ -148,28 +207,40 @@ export function StaffAccountModal({
               variant="ghost"
               size="sm"
               disabled={creating}
-              onPress={() => setPassword(generateTemporaryPassword(10))}
+              onPress={() => {
+                const nextPw = generateTemporaryPassword(10);
+                setPassword(nextPw);
+                if (hasAttemptedSubmit || fieldErrors.password) revalidate({ password: nextPw });
+              }}
             />
           </View>
-          <Input
+          <PasswordInput
             value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-            autoCapitalize="none"
+            onChangeText={val => {
+              setPassword(val);
+              if (hasAttemptedSubmit || fieldErrors.password) revalidate({ password: val });
+            }}
+            errorText={fieldErrors.password}
+            helperText={translate('validation.password_policy', lang)}
             editable={!creating}
-            leftIcon="lock-closed-outline"
           />
         </View>
 
-        <Input
+        <FormInput
           label="Phone (Optional)"
           placeholder="+91 97777 33333"
           value={phone}
-          onChangeText={setPhone}
+          onChangeText={val => {
+            setPhone(val);
+            if (hasAttemptedSubmit || fieldErrors.phone) revalidate({ phone: val });
+          }}
+          errorText={fieldErrors.phone}
           keyboardType="phone-pad"
           editable={!creating}
           leftIcon="call-outline"
         />
+
+        <ValidationSummary errorCount={errorCount} />
 
         <View style={styles.roleWrap}>
           <AppText variant="micro" color="muted" weight="700">

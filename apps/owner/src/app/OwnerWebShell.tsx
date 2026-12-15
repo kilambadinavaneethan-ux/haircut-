@@ -42,6 +42,8 @@ export function OwnerWebShell() {
     staff,
     staffServices,
     appointments,
+    overdueAppointments,
+    processingAppointmentId,
     liveQueue,
     filteredLiveQueue,
     isQueuePaused,
@@ -344,6 +346,9 @@ export function OwnerWebShell() {
               entries={filteredLiveQueue}
               allLiveEntries={liveQueue}
               appointments={appointments}
+              overdueAppointments={overdueAppointments}
+              shopTimezone={activeShop?.timezone || 'Asia/Kolkata'}
+              processingAppointmentId={processingAppointmentId}
               services={services}
               activeBarberIds={barbers.filter(b => b.is_active).map(b => b.id)}
               queueFilter={queueFilter}

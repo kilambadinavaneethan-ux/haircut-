@@ -1,12 +1,34 @@
-import React from 'react';
-import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
+import React, { RefObject } from 'react';
+import {
+  ActivityIndicator,
+  LayoutChangeEvent,
+  StyleSheet,
+  TouchableOpacity,
+  View
+} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { ReferralValidationResult } from '@quickcut/shared';
-import { AppText, Button, Card, Input, SegmentedControl, useTheme } from '@quickcut/ui';
+import { ReferralValidationResult, translate, UI_ERROR_COLORS } from '@quickcut/shared';
+import {
+  AppText,
+  Button,
+  Card,
+  FieldError,
+  FocusableInputHandle,
+  FormErrorBanner,
+  FormInput,
+  PasswordInput,
+  SegmentedControl,
+  SubmitButton,
+  usePreferences,
+  useTheme,
+  ValidationSummary
+} from '@quickcut/ui';
 
 declare const __DEV__: boolean | undefined;
 
 export type AuthMode = 'signin' | 'signup';
+export type CustomerAuthField =
+  'fullName' | 'email' | 'password' | 'confirmPassword' | 'phone' | 'terms';
 
 interface AuthFormCardProps {
   mode: AuthMode;
@@ -17,12 +39,21 @@ interface AuthFormCardProps {
   onChangeEmail: (val: string) => void;
   password: string;
   onChangePassword: (val: string) => void;
+  confirmPassword: string;
+  onChangeConfirmPassword: (val: string) => void;
   phone: string;
   onChangePhone: (val: string) => void;
   referralCode: string;
   onChangeReferralCode: (val: string) => void;
+  termsAccepted: boolean;
+  onToggleTerms: () => void;
   validatingReferral: boolean;
   referralValidation: ReferralValidationResult | null;
+  fieldErrors: Partial<Record<CustomerAuthField, string>>;
+  formBanner?: { text: string; type: 'error' | 'success' } | null;
+  onDismissBanner?: () => void;
+  fieldRefs: Partial<Record<CustomerAuthField, RefObject<FocusableInputHandle | null>>>;
+  onFieldLayout: (field: CustomerAuthField, event: LayoutChangeEvent) => void;
   loading: boolean;
   onSubmit: () => void;
   onForgotPassword: () => void;
@@ -43,25 +74,50 @@ export function AuthFormCard({
   onChangeEmail,
   password,
   onChangePassword,
+  confirmPassword,
+  onChangeConfirmPassword,
   phone,
   onChangePhone,
   referralCode,
   onChangeReferralCode,
+  termsAccepted,
+  onToggleTerms,
   validatingReferral,
   referralValidation,
+  fieldErrors,
+  formBanner,
+  onDismissBanner,
+  fieldRefs,
+  onFieldLayout,
   loading,
   onSubmit,
   onForgotPassword,
   onFillDevCredentials
 }: AuthFormCardProps) {
   const theme = useTheme();
+  const { display } = usePreferences();
+  const lang = 'en' as const;
+  const isDark = display.mode === 'dark';
   const isSignUp = mode === 'signup';
 
+  const errorCount = Object.values(fieldErrors).filter(Boolean).length;
   const referralHelper = validatingReferral
     ? 'Validating referral code...'
     : referralValidation?.valid
       ? `Applied: ${referralValidation.referrer_name || referralValidation.referral_code}`
       : undefined;
+
+  const termsHasError = Boolean(fieldErrors.terms);
+  const termsBorderColor = termsHasError
+    ? isDark
+      ? theme.colors.status.danger.border
+      : UI_ERROR_COLORS.border
+    : theme.colors.borderStrong;
+  const termsBg = termsHasError
+    ? isDark
+      ? theme.colors.status.danger.bg
+      : UI_ERROR_COLORS.background
+    : theme.colors.surface;
 
   return (
     <Card style={styles.card}>
@@ -72,51 +128,110 @@ export function AuthFormCard({
         style={styles.switcher}
       />
 
+      {formBanner ? (
+        formBanner.type === 'error' ? (
+          <View style={styles.bannerWrap}>
+            <FormErrorBanner
+              message={formBanner.text}
+              onRetry={onDismissBanner}
+              retryLabel="Dismiss"
+            />
+          </View>
+        ) : (
+          <TouchableOpacity activeOpacity={0.9} onPress={onDismissBanner}>
+            <Card
+              style={[
+                styles.successBanner,
+                {
+                  backgroundColor: theme.colors.status.success.bg,
+                  borderColor: theme.colors.status.success.border
+                }
+              ]}
+            >
+              <Ionicons
+                name="checkmark-circle"
+                size={18}
+                color={theme.colors.status.success.text}
+              />
+              <AppText variant="caption" color="success" weight="600" style={styles.successText}>
+                {formBanner.text}
+              </AppText>
+              <Ionicons name="close" size={16} color={theme.colors.textMuted} />
+            </Card>
+          </TouchableOpacity>
+        )
+      ) : null}
+
       <View style={styles.formGap}>
         {isSignUp ? (
-          <Input
+          <FormInput
+            ref={fieldRefs.fullName}
+            onWrapperLayout={e => onFieldLayout('fullName', e)}
             label="Full Name"
             placeholder="Your full name"
             value={fullName}
             onChangeText={onChangeFullName}
+            errorText={fieldErrors.fullName}
             autoCapitalize="words"
             leftIcon="person-outline"
+            returnKeyType="next"
           />
         ) : null}
 
-        <Input
+        <FormInput
+          ref={fieldRefs.email}
+          onWrapperLayout={e => onFieldLayout('email', e)}
           label="Email Address"
           placeholder="you@example.com"
           value={email}
           onChangeText={onChangeEmail}
+          errorText={fieldErrors.email}
           keyboardType="email-address"
           autoCapitalize="none"
+          autoCorrect={false}
           leftIcon="mail-outline"
+          returnKeyType="next"
         />
 
-        <Input
+        <PasswordInput
+          ref={fieldRefs.password}
+          onWrapperLayout={e => onFieldLayout('password', e)}
           label="Password"
           placeholder="Enter password"
           value={password}
           onChangeText={onChangePassword}
-          secureTextEntry
-          autoCapitalize="none"
-          leftIcon="lock-closed-outline"
+          errorText={fieldErrors.password}
+          helperText={isSignUp ? translate('validation.password_policy', lang) : undefined}
+          returnKeyType={isSignUp ? 'next' : 'done'}
         />
 
         {isSignUp ? (
           <>
-            <Input
+            <PasswordInput
+              ref={fieldRefs.confirmPassword}
+              onWrapperLayout={e => onFieldLayout('confirmPassword', e)}
+              label="Confirm Password"
+              placeholder="Re-enter password"
+              value={confirmPassword}
+              onChangeText={onChangeConfirmPassword}
+              errorText={fieldErrors.confirmPassword}
+              returnKeyType="next"
+            />
+
+            <FormInput
+              ref={fieldRefs.phone}
+              onWrapperLayout={e => onFieldLayout('phone', e)}
               label="Phone Number (Optional)"
               placeholder="+91 98765 43210"
               value={phone}
               onChangeText={onChangePhone}
+              errorText={fieldErrors.phone}
               keyboardType="phone-pad"
               leftIcon="call-outline"
             />
 
             <View>
-              <Input
+              <FormInput
                 label="Referral Code (Optional)"
                 placeholder="QC1234"
                 value={referralCode}
@@ -139,6 +254,39 @@ export function AuthFormCard({
                 </View>
               ) : null}
             </View>
+
+            <View onLayout={e => onFieldLayout('terms', e)}>
+              <TouchableOpacity
+                onPress={onToggleTerms}
+                activeOpacity={0.8}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: termsAccepted }}
+                style={[
+                  styles.termsRow,
+                  {
+                    backgroundColor: termsBg,
+                    borderColor: termsBorderColor,
+                    borderRadius: theme.radius.md
+                  }
+                ]}
+              >
+                <Ionicons
+                  name={termsAccepted ? 'checkbox' : 'square-outline'}
+                  size={20}
+                  color={
+                    termsHasError
+                      ? UI_ERROR_COLORS.text
+                      : termsAccepted
+                        ? theme.colors.ink
+                        : theme.colors.textMuted
+                  }
+                />
+                <AppText variant="caption" weight="600" style={styles.termsText}>
+                  I accept the QuickCut Terms and Conditions & Privacy Policy.
+                </AppText>
+              </TouchableOpacity>
+              <FieldError message={fieldErrors.terms} />
+            </View>
           </>
         ) : (
           <TouchableOpacity onPress={onForgotPassword} style={styles.forgotBtn} activeOpacity={0.7}>
@@ -148,8 +296,11 @@ export function AuthFormCard({
           </TouchableOpacity>
         )}
 
-        <Button
+        <ValidationSummary errorCount={errorCount} />
+
+        <SubmitButton
           label={isSignUp ? 'Create Account' : 'Sign In'}
+          loadingLabel={isSignUp ? 'Creating Account...' : 'Signing In...'}
           variant="primary"
           size="lg"
           fullWidth
@@ -185,8 +336,21 @@ const styles = StyleSheet.create({
   switcher: {
     marginBottom: 16
   },
+  bannerWrap: {
+    marginBottom: 12
+  },
+  successBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 12,
+    padding: 12
+  },
+  successText: {
+    flex: 1
+  },
   formGap: {
-    gap: 12
+    gap: 6
   },
   forgotBtn: {
     alignSelf: 'flex-end',
@@ -198,6 +362,19 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 12,
     top: 38
+  },
+  termsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    minHeight: 46
+  },
+  termsText: {
+    flex: 1,
+    lineHeight: 18
   },
   devBtn: {
     alignSelf: 'center',

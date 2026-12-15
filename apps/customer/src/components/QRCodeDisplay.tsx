@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { toQR } from 'toqr';
-import { AppText, useTheme } from '@quickcut/ui';
+import { AppText, lightTheme, useTheme } from '@quickcut/ui';
 
 interface QRCodeDisplayProps {
   value: string;
@@ -19,7 +19,7 @@ function buildQRBitmapDataUri(value: string): string | null {
     if (!value) return null;
     const qr = toQR(value);
     const matrixSize = Math.round(Math.sqrt(qr.length));
-    const border = 3;
+    const border = 4;
     const totalSize = matrixSize + border * 2;
     const rowBytes = Math.ceil(totalSize / 32) * 4;
     const imageSize = rowBytes * totalSize;
@@ -157,9 +157,9 @@ export const QRCodeDisplay = React.memo(function QRCodeDisplay({
         style={[
           styles.qrSurface,
           {
-            backgroundColor: theme.colors.surface,
+            backgroundColor: lightTheme.colors.surface,
             borderRadius: theme.radius.md,
-            padding: theme.spacing.sm
+            padding: theme.spacing.md
           }
         ]}
       >

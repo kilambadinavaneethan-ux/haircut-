@@ -1,9 +1,10 @@
 import { watchPush } from '../services/notifications';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, Easing, StyleSheet, View } from 'react-native';
+import { Alert, Animated, BackHandler, Easing, StyleSheet, View } from 'react-native';
 import * as Location from 'expo-location';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getSupabaseClient } from '@quickcut/shared';
 import { AppText, FloatingTabBar, LoadingState, useTheme } from '@quickcut/ui';
 import { CUSTOMER_TABS, CustomerTabKey } from '../constants/customer';
 import { useActiveTicket } from '../hooks/useActiveTicket';
@@ -34,7 +35,14 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   const insets = useSafeAreaInsets();
   const [currentTab, setCurrentTab] = useState<CustomerTabKey>('home');
   const [detailShop, setDetailShop] = useState<ShopWithQueueInfo | null>(null);
+  const [detailBookingMode, setDetailBookingMode] = useState<'live_queue' | 'appointment'>(
+    'live_queue'
+  );
+  const [detailInitialServices, setDetailInitialServices] = useState<string[] | undefined>(
+    undefined
+  );
   const [detailModalVisible, setDetailModalVisible] = useState(false);
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
   const [preferencesLoaded, setLoaded] = useState(false);
   const [settings, setSettings] = useState<CustomerSettings>(DEFAULT_CUSTOMER_SETTINGS);
   const tabTransitionAnim = useRef(new Animated.Value(1)).current;
@@ -64,6 +72,9 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   const {
     ticketState,
     activeQueueEntry,
+    recentTerminalEntry,
+    upcomingAppointment,
+    dismissTerminalEntry,
     pendingOrder,
     ticketError,
     errorMessage: ticketErrorMessage,
@@ -170,8 +181,43 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     tab.key === 'live_queue' ? { ...tab, dot: !!activeQueueEntry } : tab
   );
 
-  const handleOpenShopDetail = (shop: ShopWithQueueInfo) => {
+  const handleOpenShopDetail = (
+    shop: ShopWithQueueInfo,
+    mode: 'live_queue' | 'appointment' = 'live_queue'
+  ) => {
     setDetailShop(shop);
+    setDetailBookingMode(mode);
+    setDetailInitialServices(undefined);
+    setDetailModalVisible(true);
+  };
+
+  const handleRebookShop = async (
+    shopId: string,
+    preferredServiceIds?: string[],
+    mode: 'live_queue' | 'appointment' = 'live_queue'
+  ) => {
+    let targetShop: ShopWithQueueInfo | undefined = discovery.shops.find(s => s.id === shopId);
+    if (!targetShop) {
+      const { data, error } = await getSupabaseClient()
+        .from('shops')
+        .select('*')
+        .eq('id', shopId)
+        .eq('status', 'approved')
+        .maybeSingle();
+      if (error || !data) {
+        Alert.alert('Salon Unavailable', 'This salon is currently not accepting new bookings.');
+        return;
+      }
+      targetShop = {
+        ...(data as unknown as ShopWithQueueInfo),
+        queueLength: null,
+        estimatedWaitMinutes: -1
+      };
+    }
+
+    setDetailShop(targetShop);
+    setDetailBookingMode(mode);
+    setDetailInitialServices(preferredServiceIds);
     setDetailModalVisible(true);
   };
 
@@ -180,6 +226,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   };
 
   const handleQueueJoined = async () => {
+    setHistoryRefreshKey(k => k + 1);
     await Promise.all([loadActiveTicket(), discovery.loadShops()]);
     setCurrentTab('live_queue');
   };
@@ -229,8 +276,12 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onChangeSearchQuery={discovery.setSearchQuery}
           salonCategory={discovery.salonCategory}
           onChangeSalonCategory={discovery.setSalonCategory}
-          activeFilter={discovery.activeFilter}
-          onChangeFilter={discovery.setActiveFilter}
+          filters={discovery.filters}
+          onChangeFilters={discovery.setFilters}
+          onResetFilters={discovery.resetFilters}
+          activeFilterCount={discovery.activeFilterCount}
+          priceCapOptions={discovery.priceCapOptions}
+          favourites={discovery.favourites}
           selectedShopId={discovery.selectedShopId}
           onSelectShop={discovery.setSelectedShopId}
           userLocation={discovery.userLocation}
@@ -238,7 +289,6 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           isCenteredOnUser={discovery.isCenteredOnUser}
           distancesMap={discovery.distancesMap}
           distanceUnit={settings.distanceUnit}
-          locationBannerText={discovery.locationBannerText}
           activeQueueEntry={activeQueueEntry}
           mapRef={discovery.mapRef}
           onMapReady={discovery.handleMapReady}
@@ -252,27 +302,31 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       ) : (
         <SafeAreaView
           style={[styles.container, { backgroundColor: theme.colors.background }]}
-          edges={['top', 'left', 'right']}
+          edges={
+            currentTab === 'profile' ? ['top', 'left', 'right', 'bottom'] : ['top', 'left', 'right']
+          }
         >
-          <View
-            style={[
-              styles.brandHeader,
-              {
-                borderBottomColor: theme.colors.borderSubtle,
-                backgroundColor: theme.colors.background
-              }
-            ]}
-          >
-            <View style={styles.brandLogoRow}>
-              <AppText variant="heading" weight="800">
-                QuickCut
+          {currentTab !== 'profile' && currentTab !== 'live_queue' ? (
+            <View
+              style={[
+                styles.brandHeader,
+                {
+                  borderBottomColor: theme.colors.borderSubtle,
+                  backgroundColor: theme.colors.background
+                }
+              ]}
+            >
+              <View style={styles.brandLogoRow}>
+                <AppText variant="heading" weight="800">
+                  QuickCut
+                </AppText>
+                <View style={[styles.brandDot, { backgroundColor: theme.colors.accent }]} />
+              </View>
+              <AppText variant="caption" color="secondary" weight="600">
+                {profile?.full_name?.split(' ')[0] || 'Sir'}
               </AppText>
-              <View style={[styles.brandDot, { backgroundColor: theme.colors.accent }]} />
             </View>
-            <AppText variant="caption" color="secondary" weight="600">
-              {profile?.full_name?.split(' ')[0] || 'Sir'}
-            </AppText>
-          </View>
+          ) : null}
 
           <Animated.View
             style={[
@@ -294,6 +348,9 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
               <LiveQueueScreen
                 ticketState={ticketState}
                 activeEntry={activeQueueEntry}
+                recentTerminalEntry={recentTerminalEntry}
+                upcomingAppointment={upcomingAppointment}
+                onDismissTerminalEntry={dismissTerminalEntry}
                 pendingOrder={pendingOrder}
                 loadingTicket={loadingTicket}
                 checkingPayment={checkingPayment}
@@ -320,7 +377,9 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
             {currentTab === 'history' ? (
               <HistoryScreen
                 customerId={sessionUser.id}
-                onBrowseShops={() => setCurrentTab('home')}
+                refreshKey={historyRefreshKey}
+                onNavigateToLiveQueue={() => setCurrentTab('live_queue')}
+                onRebookShop={handleRebookShop}
               />
             ) : null}
 
@@ -335,7 +394,6 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
                 onUpdateSettings={handleUpdateSettings}
                 onResetSettings={handleResetSettings}
                 onSyncData={handleRefreshShopsAndTicket}
-                onNavigateToHistory={() => setCurrentTab('history')}
                 onBack={() => setCurrentTab('home')}
                 onSignOut={signOut}
               />
@@ -344,17 +402,20 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         </SafeAreaView>
       )}
 
-      <View
-        pointerEvents="box-none"
-        style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 10) }]}
-      >
-        <FloatingTabBar
-          tabs={tabsWithStatus}
-          activeTab={currentTab}
-          onSelectTab={setCurrentTab}
-          embedded
-        />
-      </View>
+      {currentTab !== 'profile' ? (
+        <View
+          pointerEvents="box-none"
+          style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 8) }]}
+        >
+          <FloatingTabBar
+            tabs={tabsWithStatus}
+            activeTab={currentTab}
+            onSelectTab={setCurrentTab}
+            embedded
+            compact
+          />
+        </View>
+      ) : null}
 
       <ShopDetailModal
         favourite={!!activeDetailShop && discovery.favourites.includes(activeDetailShop.id)}
@@ -363,10 +424,17 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         shop={activeDetailShop}
         queueLength={activeDetailShop?.queueLength ?? null}
         estimatedWaitMinutes={activeDetailShop?.estimatedWaitMinutes ?? -1}
+        distanceKm={activeDetailShop ? (discovery.distancesMap[activeDetailShop.id] ?? null) : null}
+        distanceUnit={settings.distanceUnit}
+        initialBookingMode={detailBookingMode}
+        initialSelectedServiceIds={detailInitialServices}
         hasActiveTicket={!!activeQueueEntry}
         activeTicketNumber={activeQueueEntry?.queue_number}
         activeShopName={activeQueueEntry?.shop?.name}
-        onClose={() => setDetailModalVisible(false)}
+        onClose={() => {
+          setDetailModalVisible(false);
+          setHistoryRefreshKey(k => k + 1);
+        }}
         onJoinedQueueSuccess={handleQueueJoined}
         onNavigateToLiveQueue={() => setCurrentTab('live_queue')}
         onNavigateToHistory={() => setCurrentTab('history')}

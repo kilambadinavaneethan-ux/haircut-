@@ -8,8 +8,11 @@ import {
 } from '@quickcut/shared';
 import { LIVE_QUEUE_POLL_INTERVAL_MS } from '../constants/customer';
 import {
+  type CustomerAppointmentItem,
   fetchActiveQueueEntry,
+  fetchNextUpcomingAppointment,
   fetchPendingCheckoutOrder,
+  fetchQueueEntryById,
   type PendingPaymentOrder,
   subscribeToCustomerQueue,
   tryRefreshCustomerSession
@@ -27,6 +30,12 @@ export type ActiveTicketViewState =
 
 export function useActiveTicket(customerId: string | undefined, autoRefreshEnabled = true) {
   const [activeQueueEntry, setActiveQueueEntry] = useState<QueueEntryWithDetails | null>(null);
+  const [recentTerminalEntry, setRecentTerminalEntry] = useState<QueueEntryWithDetails | null>(
+    null
+  );
+  const [upcomingAppointment, setUpcomingAppointment] = useState<CustomerAppointmentItem | null>(
+    null
+  );
   const [pendingOrder, setPendingOrder] = useState<PendingPaymentOrder | null>(null);
   const [loadingTicket, setLoadingTicket] = useState(false);
   const [checkingPayment, setCheckingPayment] = useState(false);
@@ -39,6 +48,7 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
   const requestSeqRef = useRef(0);
   const inFlightRef = useRef(false);
   const lastCustomerIdRef = useRef<string | undefined>(undefined);
+  const prevActiveEntryRef = useRef<QueueEntryWithDetails | null>(null);
 
   const loadActiveTicket = useCallback(
     async (options?: { silent?: boolean }) => {
@@ -50,7 +60,10 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
       const reqSeq = ++requestSeqRef.current;
 
       if (!targetCustomerId) {
+        prevActiveEntryRef.current = null;
         setActiveQueueEntry(null);
+        setRecentTerminalEntry(null);
+        setUpcomingAppointment(null);
         setPendingOrder(null);
         setTicketError(false);
         setErrorKind(null);
@@ -65,15 +78,16 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
       }
 
       const executeLoad = async () => {
-        const [entry, pending] = await Promise.all([
+        const [entry, pending, nextAppt] = await Promise.all([
           fetchActiveQueueEntry(targetCustomerId),
-          fetchPendingCheckoutOrder(targetCustomerId)
+          fetchPendingCheckoutOrder(targetCustomerId),
+          fetchNextUpcomingAppointment(targetCustomerId)
         ]);
-        return { entry, pending };
+        return { entry, pending, nextAppt };
       };
 
       try {
-        let { entry, pending } = await executeLoad();
+        let { entry, pending, nextAppt } = await executeLoad();
         if (reqSeq !== requestSeqRef.current) return;
 
         // If no ticket yet and a pending checkout exists, try silent background verification once
@@ -84,6 +98,7 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
             const refreshed = await executeLoad();
             entry = refreshed.entry;
             pending = refreshed.pending;
+            nextAppt = refreshed.nextAppt;
           }
         }
 
@@ -93,11 +108,30 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
         setErrorMessage(null);
         setPaymentActionError(null);
         setLastSyncedAt(Date.now());
+
+        const prevEntry = prevActiveEntryRef.current;
+        if (entry) {
+          prevActiveEntryRef.current = entry;
+          setRecentTerminalEntry(null);
+        } else if (prevEntry) {
+          prevActiveEntryRef.current = null;
+          const resolved = await fetchQueueEntryById(prevEntry.id);
+          if (
+            resolved &&
+            (resolved.status === 'completed' ||
+              resolved.status === 'cancelled' ||
+              resolved.status === 'no_show')
+          ) {
+            setRecentTerminalEntry(resolved);
+          }
+        }
+
         setActiveQueueEntry(prev =>
           prev === entry || (prev && entry && JSON.stringify(prev) === JSON.stringify(entry))
             ? prev
             : entry
         );
+        setUpcomingAppointment(nextAppt);
         setPendingOrder(entry ? null : pending);
       } catch (err: unknown) {
         if (reqSeq !== requestSeqRef.current) return;
@@ -107,13 +141,16 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
           const refreshedOk = await tryRefreshCustomerSession();
           if (refreshedOk) {
             try {
-              const { entry, pending } = await executeLoad();
+              const { entry, pending, nextAppt } = await executeLoad();
               if (reqSeq !== requestSeqRef.current) return;
               setTicketError(false);
               setErrorKind(null);
               setErrorMessage(null);
               setLastSyncedAt(Date.now());
+              prevActiveEntryRef.current = entry;
+              if (entry) setRecentTerminalEntry(null);
               setActiveQueueEntry(entry);
+              setUpcomingAppointment(nextAppt);
               setPendingOrder(entry ? null : pending);
               return;
             } catch (retryErr: unknown) {
@@ -142,6 +179,10 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
     },
     [customerId]
   );
+
+  const dismissTerminalEntry = useCallback(() => {
+    setRecentTerminalEntry(null);
+  }, []);
 
   const checkPendingPaymentStatus = useCallback(async () => {
     if (!pendingOrder || checkingPayment) return;
@@ -179,7 +220,10 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
   useEffect(() => {
     if (lastCustomerIdRef.current !== customerId) {
       lastCustomerIdRef.current = customerId;
+      prevActiveEntryRef.current = null;
       setActiveQueueEntry(null);
+      setRecentTerminalEntry(null);
+      setUpcomingAppointment(null);
       setPendingOrder(null);
       setTicketError(false);
       setErrorKind(null);
@@ -236,6 +280,9 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
     errorMessage,
     lastSyncedAt,
     activeQueueEntry,
+    recentTerminalEntry,
+    upcomingAppointment,
+    dismissTerminalEntry,
     pendingOrder,
     loadingTicket,
     checkingPayment,

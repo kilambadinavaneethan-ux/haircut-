@@ -16,6 +16,7 @@ export interface Coordinates {
 export interface ShopWithQueueInfo extends Shop, QueueSnapshot {
   minPrice?: number;
   serviceNames?: string[];
+  barberNames?: string[];
   hasAvailableBarber?: boolean;
 }
 

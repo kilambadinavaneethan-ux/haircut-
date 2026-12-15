@@ -1,23 +1,49 @@
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { QueueEntryWithDetails, Shop } from '@quickcut/shared';
-import { AppText, Button, Card, SalonTypeBadge, StatusPill, useTheme } from '@quickcut/ui';
+import { type Language, QueueEntryWithDetails, Shop } from '@quickcut/shared';
+import { AppText, Card, ModalSheet, useTheme } from '@quickcut/ui';
 import {
+  formatCountdownMmSs,
   getFirstName,
   getShopOperationalStatus,
   getTimeOfDayGreeting
 } from '../../utils/staffFormat';
+import { staffT } from '../../utils/staffI18n';
+import {
+  getAvailabilityLabel,
+  getAvailabilityStatusColor,
+  type StaffAvailabilityStatus
+} from '../../components/StaffAvailabilitySheet';
 
 interface HomeHeroCardProps {
   staffName: string;
   assignedShop: Shop;
   inChairEntry: QueueEntryWithDetails | null;
   waitingCount: number;
-  estimatedWaitLabel: string;
   servedTodayCount: number;
   isQueuePaused: boolean;
+  canManageQueuePause?: boolean;
+  availabilityStatus: StaffAvailabilityStatus;
+  breakEndsAt: number | null;
+  language: Language;
+  onOpenAvailability: () => void;
   onTogglePauseQueue: () => void;
+  onRefresh: () => void;
+  onViewSalonInfo: () => void;
+}
+
+function getSalonTypeDisplay(salonType: string | null | undefined, language: Language): string {
+  switch (salonType) {
+    case 'mens':
+      return staffT('mens_salon', language, "Men's Salon");
+    case 'womens':
+      return staffT('womens_salon', language, "Women's Salon");
+    case 'unisex':
+      return staffT('unisex_salon', language, 'Unisex Salon');
+    default:
+      return staffT('unclassified_salon', language, 'Salon');
+  }
 }
 
 export function HomeHeroCard({
@@ -25,213 +51,352 @@ export function HomeHeroCard({
   assignedShop,
   inChairEntry,
   waitingCount,
-  estimatedWaitLabel,
   servedTodayCount,
   isQueuePaused,
-  onTogglePauseQueue
+  canManageQueuePause = true,
+  availabilityStatus,
+  breakEndsAt,
+  language,
+  onOpenAvailability,
+  onTogglePauseQueue,
+  onRefresh,
+  onViewSalonInfo
 }: HomeHeroCardProps) {
   const theme = useTheme();
-  const greeting = getTimeOfDayGreeting();
+  const [menuVisible, setMenuVisible] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (availabilityStatus !== 'on_break' || !breakEndsAt) return;
+    setNowMs(Date.now());
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [availabilityStatus, breakEndsAt]);
+
+  const greetingKey =
+    getTimeOfDayGreeting() === 'Good morning'
+      ? 'good_morning'
+      : getTimeOfDayGreeting() === 'Good afternoon'
+        ? 'good_afternoon'
+        : 'good_evening';
+  const greeting = staffT(greetingKey, language, getTimeOfDayGreeting());
   const firstName = getFirstName(staffName);
   const shopStatus = getShopOperationalStatus(assignedShop, isQueuePaused);
 
-  const statusTone =
-    shopStatus === 'closed' ? 'neutral' : shopStatus === 'paused' ? 'warning' : 'success';
-
   const statusLabel =
-    shopStatus === 'closed' ? 'Closed' : shopStatus === 'paused' ? 'Paused' : 'Open';
+    shopStatus === 'closed'
+      ? staffT('closed', language, 'Closed')
+      : shopStatus === 'paused'
+        ? staffT('paused', language, 'Paused')
+        : staffT('open', language, 'Open');
+  const salonTypeLabel = getSalonTypeDisplay(assignedShop.salon_type, language);
+
+  const availColor = getAvailabilityStatusColor(availabilityStatus, theme);
+  const availLabel = getAvailabilityLabel(availabilityStatus, language);
+  const remainingMs =
+    availabilityStatus === 'on_break' && breakEndsAt ? Math.max(0, breakEndsAt - nowMs) : 0;
+
+  const handlePauseAction = () => {
+    setMenuVisible(false);
+    if (isQueuePaused) {
+      onTogglePauseQueue();
+      return;
+    }
+    Alert.alert(
+      'Pause Salon Queue?',
+      'This pauses online check-ins for the entire salon, not just your personal chair. For a personal break, use your availability dropdown instead.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Pause Salon Queue',
+          style: 'destructive',
+          onPress: onTogglePauseQueue
+        }
+      ]
+    );
+  };
 
   return (
-    <Card
-      style={[
-        styles.heroCard,
-        {
-          backgroundColor: theme.colors.ink,
-          borderColor: theme.colors.accentBorder
-        },
-        theme.shadows.lg
-      ]}
-    >
-      {/* Top Identity & Pause Action */}
-      <View style={styles.headerRow}>
-        <View style={styles.headerText}>
-          <AppText variant="caption" color="onInk" style={styles.greeting}>
-            {greeting}, {firstName}
-          </AppText>
-          <AppText variant="title" color="onInk" weight="800" numberOfLines={1}>
-            {assignedShop.name}
-          </AppText>
-          <View style={styles.pillWrap}>
-            <SalonTypeBadge salonType={assignedShop.salon_type} compact />
-            <StatusPill label={statusLabel} tone={statusTone} />
+    <>
+      <Card
+        padding={0}
+        style={[
+          styles.heroCard,
+          {
+            backgroundColor: theme.colors.ink,
+            borderColor: theme.colors.accentBorder
+          }
+        ]}
+      >
+        {/* Top Greeting, Salon Name (2 lines max), Status + Three-Dot Menu */}
+        <View style={styles.topRow}>
+          <View style={styles.identityCol}>
+            <AppText variant="caption" color="onInk" style={styles.greeting} numberOfLines={1}>
+              {greeting}, {firstName}
+            </AppText>
+            <AppText
+              variant="subheading"
+              color="onInk"
+              weight="800"
+              numberOfLines={2}
+              style={styles.salonName}
+            >
+              {assignedShop.name}
+            </AppText>
+            <AppText variant="caption" color="accent" weight="600" numberOfLines={1}>
+              {statusLabel} · {salonTypeLabel}
+            </AppText>
           </View>
+
+          <Pressable
+            onPress={() => setMenuVisible(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Salon actions menu"
+            hitSlop={6}
+            style={styles.menuButton}
+          >
+            <Ionicons name="ellipsis-vertical" size={20} color={theme.colors.onInk} />
+          </Pressable>
         </View>
 
-        <Button
-          label={isQueuePaused ? 'Resume' : 'Pause'}
-          variant={isQueuePaused ? 'accent' : 'outline'}
-          size="sm"
-          icon={isQueuePaused ? 'play' : 'pause'}
-          onPress={onTogglePauseQueue}
-          accessibilityLabel={isQueuePaused ? 'Resume queue' : 'Pause queue'}
-        />
-      </View>
-
-      {isQueuePaused ? (
-        <View
+        {/* Single Staff Availability Dropdown */}
+        <Pressable
+          onPress={onOpenAvailability}
+          accessibilityRole="button"
+          accessibilityLabel={`Staff availability: ${availLabel}`}
           style={[
-            styles.pausedBanner,
-            {
-              backgroundColor: theme.colors.status.warning.bg,
-              borderColor: theme.colors.status.warning.border,
-              borderRadius: theme.radius.md
-            }
-          ]}
-        >
-          <Ionicons name="pause-circle" size={18} color={theme.colors.status.warning.text} />
-          <AppText variant="caption" color="warning" weight="600" style={styles.pausedText}>
-            Queue is paused — new online check-ins are temporarily on hold.
-          </AppText>
-        </View>
-      ) : null}
-
-      <View style={[styles.divider, { backgroundColor: theme.colors.accentBorder }]} />
-
-      {/* Three Gold Stats inside Espresso Hero Card */}
-      <View style={styles.statsRow}>
-        <View
-          style={[
-            styles.statCell,
+            styles.availabilityPill,
             {
               backgroundColor: theme.colors.accentSoft,
               borderColor: theme.colors.accentBorder,
-              borderRadius: theme.radius.md
+              borderRadius: theme.radius.full
             }
           ]}
         >
-          <View style={styles.statTop}>
-            <AppText variant="micro" color="onInk" weight="700" numberOfLines={1}>
-              WAITING
-            </AppText>
-            <Ionicons name="people-outline" size={14} color={theme.colors.accent} />
-          </View>
-          <AppText variant="title" color="accent" weight="800">
-            {waitingCount}
+          <View style={[styles.availDot, { backgroundColor: availColor }]} />
+          <AppText variant="caption" color="onInk" weight="700" numberOfLines={1}>
+            {availLabel}
+            {remainingMs > 0 ? ` · ${formatCountdownMmSs(remainingMs)}` : ''}
           </AppText>
-          <AppText variant="micro" color="onInk" numberOfLines={1} style={styles.statHint}>
-            {estimatedWaitLabel}
-          </AppText>
-        </View>
+          <Ionicons name="chevron-down" size={14} color={theme.colors.onInk} />
+        </Pressable>
 
-        <View
-          style={[
-            styles.statCell,
-            {
-              backgroundColor: theme.colors.accentSoft,
-              borderColor: theme.colors.accentBorder,
-              borderRadius: theme.radius.md
-            }
-          ]}
-        >
-          <View style={styles.statTop}>
-            <AppText variant="micro" color="onInk" weight="700" numberOfLines={1}>
-              IN CHAIR
+        {/* Compact Paused Warning (only when salon queue is paused) */}
+        {isQueuePaused ? (
+          <View
+            style={[
+              styles.pausedBanner,
+              {
+                backgroundColor: theme.colors.status.warning.bg,
+                borderColor: theme.colors.status.warning.border,
+                borderRadius: theme.radius.sm
+              }
+            ]}
+          >
+            <Ionicons name="pause-circle" size={15} color={theme.colors.status.warning.text} />
+            <AppText variant="micro" color="warning" weight="700" style={styles.pausedText}>
+              {staffT('queue_paused_banner', language)}
             </AppText>
-            <Ionicons name="cut-outline" size={14} color={theme.colors.accent} />
           </View>
-          <AppText variant="title" color="accent" weight="800">
-            {inChairEntry ? 1 : 0}
-          </AppText>
-          <AppText variant="micro" color="onInk" numberOfLines={1} style={styles.statHint}>
-            {inChairEntry ? `#${inChairEntry.queue_number}` : 'Chair free'}
-          </AppText>
-        </View>
+        ) : null}
 
-        <View
-          style={[
-            styles.statCell,
-            {
-              backgroundColor: theme.colors.accentSoft,
-              borderColor: theme.colors.accentBorder,
-              borderRadius: theme.radius.md
-            }
-          ]}
-        >
-          <View style={styles.statTop}>
-            <AppText variant="micro" color="onInk" weight="700" numberOfLines={1}>
-              SERVED
+        {/* Compact Horizontal Statistics Row */}
+        <View style={[styles.statsRow, { borderTopColor: theme.colors.accentBorder }]}>
+          <View style={styles.statCol}>
+            <AppText variant="micro" color="onInk" style={styles.statLabel} numberOfLines={1}>
+              {staffT('waiting', language)}
             </AppText>
-            <Ionicons name="checkmark-done-outline" size={14} color={theme.colors.accent} />
+            <AppText variant="heading" color="accent" weight="800" numberOfLines={1}>
+              {waitingCount}
+            </AppText>
           </View>
-          <AppText variant="title" color="accent" weight="800">
-            {servedTodayCount}
-          </AppText>
-          <AppText variant="micro" color="onInk" numberOfLines={1} style={styles.statHint}>
-            Today
-          </AppText>
+
+          <View style={[styles.statSep, { backgroundColor: theme.colors.accentBorder }]} />
+
+          <View style={styles.statCol}>
+            <AppText variant="micro" color="onInk" style={styles.statLabel} numberOfLines={1}>
+              {staffT('in_chair', language)}
+            </AppText>
+            <AppText variant="heading" color="accent" weight="800" numberOfLines={1}>
+              {inChairEntry ? 1 : 0}
+            </AppText>
+          </View>
+
+          <View style={[styles.statSep, { backgroundColor: theme.colors.accentBorder }]} />
+
+          <View style={styles.statCol}>
+            <AppText variant="micro" color="onInk" style={styles.statLabel} numberOfLines={1}>
+              {staffT('served_today', language)}
+            </AppText>
+            <AppText variant="heading" color="accent" weight="800" numberOfLines={1}>
+              {servedTodayCount}
+            </AppText>
+          </View>
         </View>
-      </View>
-    </Card>
+      </Card>
+
+      {/* Three-dot Menu Sheet */}
+      <ModalSheet
+        visible={menuVisible}
+        onClose={() => setMenuVisible(false)}
+        title={assignedShop.name}
+        subtitle={`${statusLabel} · ${salonTypeLabel}`}
+      >
+        <View style={styles.menuList}>
+          <Pressable
+            style={[styles.menuItem, { borderColor: theme.colors.border }]}
+            onPress={() => {
+              setMenuVisible(false);
+              onViewSalonInfo();
+            }}
+          >
+            <Ionicons name="storefront-outline" size={20} color={theme.colors.text} />
+            <AppText variant="body" weight="600" style={styles.menuItemText}>
+              View salon information
+            </AppText>
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+          </Pressable>
+
+          {canManageQueuePause ? (
+            <Pressable
+              style={[styles.menuItem, { borderColor: theme.colors.border }]}
+              onPress={handlePauseAction}
+            >
+              <Ionicons
+                name={isQueuePaused ? 'play-circle-outline' : 'pause-circle-outline'}
+                size={20}
+                color={
+                  isQueuePaused ? theme.colors.status.success.solid : theme.colors.status.warning.solid
+                }
+              />
+              <View style={styles.menuItemTextCol}>
+                <AppText variant="body" weight="600">
+                  {isQueuePaused ? 'Resume salon queue' : 'Pause salon queue'}
+                </AppText>
+                <AppText variant="micro" color="secondary">
+                  {isQueuePaused
+                    ? 'Allow online check-ins for the entire salon'
+                    : 'Holds new online check-ins for the entire salon'}
+                </AppText>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+            </Pressable>
+          ) : null}
+
+          <Pressable
+            style={[styles.menuItem, { borderColor: theme.colors.border }]}
+            onPress={() => {
+              setMenuVisible(false);
+              onRefresh();
+            }}
+          >
+            <Ionicons name="refresh-outline" size={20} color={theme.colors.text} />
+            <AppText variant="body" weight="600" style={styles.menuItemText}>
+              Refresh data
+            </AppText>
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+          </Pressable>
+        </View>
+      </ModalSheet>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   heroCard: {
-    gap: 14,
-    padding: 18
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    paddingBottom: 10,
+    gap: 8
   },
-  headerRow: {
+  topRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    gap: 12
+    gap: 8
   },
-  headerText: {
+  identityCol: {
     flex: 1,
     gap: 2
   },
   greeting: {
-    opacity: 0.85
+    opacity: 0.82
   },
-  pillWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  salonName: {
+    lineHeight: 22
+  },
+  menuButton: {
+    width: 48,
+    height: 48,
+    marginTop: -6,
+    marginRight: -10,
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'center'
+  },
+  availabilityPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
     alignSelf: 'flex-start',
-    marginTop: 6
+    gap: 6,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    minHeight: 34
+  },
+  availDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4
   },
   pausedBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8
+    paddingHorizontal: 10,
+    paddingVertical: 6
   },
   pausedText: {
     flex: 1
   },
-  divider: {
-    height: 1
-  },
   statsRow: {
     flexDirection: 'row',
+    alignItems: 'center',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 8,
+    marginTop: 2
+  },
+  statCol: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 1
+  },
+  statLabel: {
+    opacity: 0.78
+  },
+  statSep: {
+    width: 1,
+    height: 26,
+    opacity: 0.45
+  },
+  menuList: {
     gap: 8
   },
-  statCell: {
-    flex: 1,
-    borderWidth: 1,
-    padding: 10,
-    gap: 3
-  },
-  statTop: {
+  menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 4
+    gap: 12,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 52
   },
-  statHint: {
-    opacity: 0.82
+  menuItemText: {
+    flex: 1
+  },
+  menuItemTextCol: {
+    flex: 1,
+    gap: 2
   }
 });

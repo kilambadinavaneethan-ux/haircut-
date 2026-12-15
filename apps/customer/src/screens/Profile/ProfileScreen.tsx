@@ -1,16 +1,22 @@
-import { DisplaySettings } from '@quickcut/ui';
-import React, { useState } from 'react';
-import { Alert, StyleSheet, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Alert,
+  BackHandler,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  TouchableOpacity,
+  View
+} from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { getSupabaseClient, Profile } from '@quickcut/shared';
+import { Profile } from '@quickcut/shared';
 import {
   AppText,
   Avatar,
   ErrorBanner,
-  Screen,
   showConfirmDialog,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  usePreferences,
   useTheme
 } from '@quickcut/ui';
 import {
@@ -18,8 +24,21 @@ import {
   DEFAULT_CUSTOMER_SETTINGS
 } from '../../services/customerSettingsService';
 import { updateUserPrivacySettings, updateUserProfile } from '../../services/profileService';
+import {
+  getCustomerAppVersionInfo,
+  resolveSettingsBackAction,
+  SETTINGS_ROUTE_TITLES,
+  type SettingsRouteKey
+} from '../../utils/settingsUi';
 import { EditProfileModal } from './EditProfileModal';
-import { ProfileSettingsSections } from './ProfileSettingsSections';
+import {
+  AboutQuickCutView,
+  AccountManagementView,
+  AppPreferencesView,
+  HelpSupportView,
+  NotificationsSettingsView,
+  PrivacySettingsView
+} from './ProfileSettingsSections';
 import { FeedbackModal, type GuideTopicKey, SettingsGuideModal } from './SettingsInfoModals';
 import { SettingsRow, SettingsSection } from './SettingsPrimitives';
 
@@ -33,10 +52,14 @@ interface ProfileScreenProps {
   onUpdateSettings?: (patch: Partial<CustomerSettings>) => void;
   onResetSettings?: () => void;
   onSyncData?: () => Promise<void> | void;
-  onNavigateToHistory?: () => void;
   onBack?: () => void;
   onSignOut: () => void | Promise<void>;
 }
+
+type FeedbackNotice = {
+  kind: 'success' | 'error';
+  message: string;
+};
 
 export function ProfileScreen({
   profile,
@@ -48,19 +71,61 @@ export function ProfileScreen({
   onUpdateSettings,
   onResetSettings,
   onSyncData,
-  onNavigateToHistory,
   onBack,
   onSignOut
 }: ProfileScreenProps) {
   const theme = useTheme();
+  const { display, change } = usePreferences();
+  const appVersion = useMemo(() => getCustomerAppVersionInfo(), []);
+
+  const [route, setRoute] = useState<SettingsRouteKey>('main');
+  const [notice, setNotice] = useState<FeedbackNotice | null>(null);
+
   const [editModalVisible, setEditModalVisible] = useState(false);
-  const [feedbackModalVisible, setFeedbackModalVisible] = useState(false);
+  const [feedbackModalMode, setFeedbackModalMode] = useState<'feedback' | 'contact' | null>(null);
   const [guideTopic, setGuideTopic] = useState<GuideTopicKey | null>(null);
+
   const [fullNameInput, setFullNameInput] = useState(profile?.full_name || '');
   const [phoneInput, setPhoneInput] = useState(profile?.phone || '');
-  const [saving, setSaving] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
   const [savingPrivacy, setSavingPrivacy] = useState(false);
   const [syncingData, setSyncingData] = useState(false);
+
+  const showNotice = (kind: FeedbackNotice['kind'], message: string) => {
+    setNotice({ kind, message });
+  };
+
+  useEffect(() => {
+    if (!notice || notice.kind === 'error') return;
+    const timer = setTimeout(() => {
+      setNotice(current => (current?.message === notice.message ? null : current));
+    }, 3200);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  // Android hardware back: step back from subpages to Main Settings first
+  useEffect(() => {
+    if (route === 'main') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      const next = resolveSettingsBackAction(route);
+      if (next.action === 'navigate_subpage') {
+        setRoute(next.nextRoute);
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [route]);
+
+  const handleHeaderBack = () => {
+    setNotice(null);
+    const next = resolveSettingsBackAction(route);
+    if (next.action === 'navigate_subpage') {
+      setRoute(next.nextRoute);
+      return;
+    }
+    onBack?.();
+  };
 
   const handleOpenEdit = () => {
     setFullNameInput(profile?.full_name || '');
@@ -70,7 +135,11 @@ export function ProfileScreen({
 
   const handleSaveProfile = async () => {
     if (!profile?.id) return;
-    setSaving(true);
+    if (!fullNameInput.trim()) {
+      Alert.alert('Invalid Name', 'Please enter your full name.');
+      return;
+    }
+    setSavingProfile(true);
     try {
       const updated = await updateUserProfile(profile.id, {
         fullName: fullNameInput,
@@ -78,51 +147,24 @@ export function ProfileScreen({
       });
       onProfileUpdated?.(updated);
       setEditModalVisible(false);
-      Alert.alert('Profile Updated', 'Your profile details have been successfully saved.');
+      showNotice('success', 'Profile details saved.');
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Could not save profile';
-      Alert.alert('Error', msg);
+      const msg = err instanceof Error ? err.message : 'Could not save profile.';
+      Alert.alert('Update Failed', msg);
+      showNotice('error', msg);
     } finally {
-      setSaving(false);
+      setSavingProfile(false);
     }
   };
-
-  const handleSyncDataPress = async () => {
-    if (!onSyncData) return;
-    setSyncingData(true);
-    try {
-      await onSyncData();
-      Alert.alert('Refresh finished', 'Check Explore and Live Queue for sync status.');
-    } finally {
-      setSyncingData(false);
-    }
-  };
-
-  const handleSignOutPress = () => {
-    showConfirmDialog({
-      title: 'Sign Out',
-      message: 'Are you sure you want to log out of QuickCut?',
-      confirmLabel: 'Sign Out',
-      cancelLabel: 'Cancel',
-      destructive: true,
-      onConfirm: onSignOut
-    });
-  };
-
-  const displayName = profile?.full_name || 'Customer';
-  const accountEmail = email || 'customer@quickcut.com';
-  const customerCode = profile?.customer_code || '';
 
   const handleCopyCustomerId = async () => {
-    if (!customerCode) return;
+    const code = profile?.customer_code;
+    if (!code) return;
     try {
-      await Clipboard.setStringAsync(customerCode);
-      Alert.alert(
-        'Customer ID Copied',
-        `Your Customer ID (${customerCode}) is copied. Share it with the barber or owner for walk-in check-in.`
-      );
+      await Clipboard.setStringAsync(code);
+      showNotice('success', `Customer ID ${code} copied.`);
     } catch {
-      Alert.alert('Customer ID', `Your Customer ID is ${customerCode}`);
+      Alert.alert('Customer ID', code);
     }
   };
 
@@ -150,384 +192,419 @@ export function ProfileScreen({
     try {
       const updated = await updateUserPrivacySettings(profile.id, patch);
       onProfileUpdated?.(updated);
+      showNotice('success', 'Privacy setting updated.');
     } catch (err: unknown) {
       onProfileUpdated?.(prevProfile);
-      const msg = err instanceof Error ? err.message : 'Could not update privacy setting';
-      Alert.alert('Privacy Update Failed', msg);
+      const msg = err instanceof Error ? err.message : 'Could not update privacy setting.';
+      showNotice('error', msg);
     } finally {
       setSavingPrivacy(false);
     }
   };
 
+  const handleSettingsPatch = (patch: Partial<CustomerSettings>, feedback?: string) => {
+    onUpdateSettings?.(patch);
+    if (feedback) {
+      showNotice('success', feedback);
+    }
+  };
+
+  const handleSyncDataPress = async () => {
+    if (!onSyncData || syncingData) return;
+    setSyncingData(true);
+    try {
+      await onSyncData();
+      showNotice('success', 'Shops and wait times synced.');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unable to sync right now.';
+      showNotice('error', msg);
+    } finally {
+      setSyncingData(false);
+    }
+  };
+
+  const handleResetConfirmed = () => {
+    onResetSettings?.();
+    showNotice('success', 'Preferences restored to defaults.');
+  };
+
+  const handleSignOutPress = () => {
+    showConfirmDialog({
+      title: 'Sign Out',
+      message: 'Are you sure you want to sign out of QuickCut?',
+      confirmLabel: 'Sign Out',
+      cancelLabel: 'Cancel',
+      destructive: true,
+      onConfirm: onSignOut
+    });
+  };
+
+  const displayName = profile?.full_name || 'Customer';
+  const accountEmail = email || 'customer@quickcut.com';
+  const customerCode = profile?.customer_code || '';
+  const isDark = display.mode === 'dark';
+
+  const switchTrackColors = {
+    false: theme.colors.borderStrong,
+    true: theme.colors.ink
+  };
+
   return (
-    <Screen
-      scroll
-      paddingTop={12}
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 28}
-      edges={['left', 'right']}
-    >
-      {/* Top Settings Header */}
-      <View style={styles.headerRow}>
-        {onBack ? (
-          <TouchableOpacity
-            onPress={onBack}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel="Back to Barbershops"
-            style={[
-              styles.backCircleBtn,
-              {
-                backgroundColor: theme.colors.surfaceMuted,
-                borderColor: theme.colors.border
-              }
-            ]}
-          >
-            <Ionicons name="chevron-back" size={20} color={theme.colors.text} />
-          </TouchableOpacity>
-        ) : null}
-        <AppText variant="title" weight="800" color="primary">
-          Settings
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      {/* Single Compact Header */}
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: theme.colors.background,
+            borderBottomColor: theme.colors.borderSubtle
+          }
+        ]}
+      >
+        <TouchableOpacity
+          onPress={handleHeaderBack}
+          activeOpacity={0.75}
+          accessibilityRole="button"
+          accessibilityLabel={route === 'main' ? 'Back to Home' : 'Back to Settings'}
+          style={styles.backButton}
+        >
+          <Ionicons name="arrow-back" size={22} color={theme.colors.text} />
+        </TouchableOpacity>
+        <AppText variant="subheading" weight="700" color="primary" numberOfLines={1}>
+          {SETTINGS_ROUTE_TITLES[route]}
         </AppText>
       </View>
 
-      {/* Hero Feedback Banner */}
-      <View
-        style={[
-          styles.ideaBanner,
-          {
-            backgroundColor: theme.colors.ink,
-            borderColor: theme.colors.accentBorder,
-            borderRadius: theme.radius.xl
-          },
-          theme.shadows.md
-        ]}
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.ideaBannerLeft}>
-          <AppText variant="heading" weight="800" color="onInk">
-            Got an idea?
-          </AppText>
-          <AppText variant="caption" color="onInk" style={styles.ideaSubtitle}>
-            We read every message.
-          </AppText>
-          <TouchableOpacity
-            onPress={() => setFeedbackModalVisible(true)}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityLabel="Tell us your feedback"
-            style={[
-              styles.tellUsBtn,
-              {
-                backgroundColor: theme.colors.surface,
-                borderRadius: theme.radius.full
-              }
-            ]}
-          >
-            <AppText variant="caption" weight="700" color="ink">
-              Tell us
-            </AppText>
-            <Ionicons name="arrow-forward" size={14} color={theme.colors.ink} />
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.ideaArtWrap} pointerEvents="none">
-          <View
-            style={[
-              styles.ideaBubbleBack,
-              { backgroundColor: theme.colors.accentSoft, borderColor: theme.colors.accentBorder }
-            ]}
-          >
-            <Ionicons name="chatbubble" size={18} color={theme.colors.accent} />
-          </View>
-          <View style={[styles.ideaBubbleFront, { backgroundColor: theme.colors.accent }]}>
-            <Ionicons name="chatbubble-ellipses" size={24} color={theme.colors.onAccent} />
-          </View>
-        </View>
-      </View>
-
-      {profileError ? (
-        <View style={styles.sectionGap}>
-          <ErrorBanner message={profileError} onRetry={onRetryProfile} />
-        </View>
-      ) : null}
-
-      {/* ACCOUNT */}
-      <SettingsSection title="Account">
-        <View
-          style={[
-            styles.accountRow,
-            {
-              borderBottomColor: theme.colors.borderSubtle
-            }
-          ]}
-        >
-          <TouchableOpacity
-            onPress={handleOpenEdit}
-            activeOpacity={0.75}
-            accessibilityRole="button"
-            accessibilityLabel="Edit account profile"
-            style={styles.accountIdentityBtn}
-          >
-            <Avatar name={displayName} size="sm" variant="ink" />
-            <View style={styles.accountTextCol}>
-              <AppText variant="body" weight="700" color="primary" numberOfLines={1}>
-                {displayName}
-              </AppText>
-              <AppText variant="caption" color="secondary" numberOfLines={1}>
-                {accountEmail}
+        {notice ? (
+          notice.kind === 'error' ? (
+            <View style={styles.noticeWrap}>
+              <ErrorBanner message={notice.message} />
+            </View>
+          ) : (
+            <View
+              style={[
+                styles.successBanner,
+                {
+                  backgroundColor: theme.colors.status.success.bg,
+                  borderColor: theme.colors.status.success.border
+                }
+              ]}
+            >
+              <Ionicons
+                name="checkmark-circle-outline"
+                size={16}
+                color={theme.colors.status.success.text}
+              />
+              <AppText variant="caption" weight="600" color="success" style={styles.flex1}>
+                {notice.message}
               </AppText>
             </View>
-          </TouchableOpacity>
+          )
+        ) : null}
 
-          <TouchableOpacity
-            onPress={handleSignOutPress}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel="Sign out"
-            style={[
-              styles.signOutPill,
-              {
-                backgroundColor: theme.colors.surfaceMuted,
-                borderColor: theme.colors.border,
-                borderRadius: theme.radius.full
-              }
-            ]}
-          >
-            <AppText variant="caption" weight="700" color="primary">
-              Sign out
-            </AppText>
-          </TouchableOpacity>
-        </View>
+        {profileError && route === 'main' ? (
+          <View style={styles.noticeWrap}>
+            <ErrorBanner message={profileError} onRetry={onRetryProfile} />
+          </View>
+        ) : null}
 
-        <SettingsRow
-          icon="id-card-outline"
-          title={customerCode ? `Customer ID · ${customerCode}` : 'Customer ID'}
-          subtitle={
-            customerCode
-              ? 'Share this ID at the shop for walk-in check-in'
-              : 'Run database sync to assign your Customer ID'
-          }
-          trailing={
-            customerCode ? (
-              <TouchableOpacity
-                onPress={() => {
-                  void handleCopyCustomerId();
-                }}
-                activeOpacity={0.8}
-                accessibilityRole="button"
-                accessibilityLabel={`Copy Customer ID ${customerCode}`}
-                style={[
-                  styles.copyIdPill,
-                  {
-                    backgroundColor: theme.colors.accentSoft,
-                    borderColor: theme.colors.accentBorder,
-                    borderRadius: theme.radius.full
-                  }
-                ]}
-              >
-                <Ionicons name="copy-outline" size={13} color={theme.colors.ink} />
-                <AppText variant="caption" weight="700" color="ink">
-                  Copy
-                </AppText>
-              </TouchableOpacity>
-            ) : null
-          }
-        />
-
-        <SettingsRow
-          icon="create-outline"
-          title="Edit profile details"
-          subtitle={profile?.phone ? `${displayName} · ${profile.phone}` : 'Update name & phone'}
-          onPress={handleOpenEdit}
-          isLast
-        />
-      </SettingsSection>
-
-      <ProfileSettingsSections
-        settings={settings}
-        hideNameFromShop={Boolean(profile?.hide_name_from_shop)}
-        hidePhoneFromShop={Boolean(profile?.hide_phone_from_shop)}
-        customerCode={customerCode || undefined}
-        privacyDisabled={!profile?.id || savingPrivacy}
-        syncingData={syncingData}
-        onTogglePrivacy={patch => {
-          void handleTogglePrivacy(patch);
-        }}
-        onUpdateSettings={patch => onUpdateSettings?.(patch)}
-        onResetSettings={() => onResetSettings?.()}
-        onSyncData={handleSyncDataPress}
-        onNavigateToHistory={onNavigateToHistory}
-        onOpenFeedback={() => setFeedbackModalVisible(true)}
-        onOpenGuide={setGuideTopic}
-      />
-
-      <SettingsSection title="Account recovery">
-        <SettingsRow
-          title="Request account deletion"
-          subtitle="Disable access and start the recovery period"
-          icon="trash-outline"
-          onPress={() =>
-            showConfirmDialog({
-              title: 'Request deletion?',
-              message:
-                'Access will stop immediately. Business records are retained. Contact support during the recovery period to restore access.',
-              confirmLabel: 'Request deletion',
-              cancelLabel: 'Keep account',
-              destructive: true,
-              onConfirm: async () => {
-                const { data, error } = await getSupabaseClient().rpc(
-                  'request_my_account_deletion' as never
-                );
-                const result = data as { success: boolean; recovery_until: string } | null;
-                if (error || !result?.success) {
-                  Alert.alert(
-                    'Deletion Failed',
-                    'Could not confirm deletion request. Contact support.'
-                  );
-                  return;
+        {route === 'main' ? (
+          <>
+            {/* 1. Compact Profile Card */}
+            <View
+              style={[
+                styles.profileCard,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border
                 }
-                Alert.alert(
-                  'Request recorded',
-                  'Recovery available until ' + new Date(result.recovery_until).toLocaleString()
-                );
-                await onSignOut();
-              }
-            })
-          }
-        />
-      </SettingsSection>
+              ]}
+            >
+              <TouchableOpacity
+                onPress={handleOpenEdit}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+                accessibilityLabel="Edit profile"
+                style={styles.profileMainTap}
+              >
+                <Avatar name={displayName} size="md" variant="ink" />
+
+                <View style={styles.profileMeta}>
+                  <AppText variant="body" weight="700" color="primary" numberOfLines={1}>
+                    {displayName}
+                  </AppText>
+
+                  <View style={styles.idRow}>
+                    <AppText variant="caption" color="secondary" numberOfLines={1}>
+                      {customerCode ? `ID: ${customerCode}` : accountEmail}
+                    </AppText>
+
+                    {customerCode ? (
+                      <TouchableOpacity
+                        onPress={() => {
+                          void handleCopyCustomerId();
+                        }}
+                        activeOpacity={0.75}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Copy Customer ID ${customerCode}`}
+                        style={styles.copyIconBtn}
+                      >
+                        <Ionicons
+                          name="copy-outline"
+                          size={15}
+                          color={theme.colors.textSecondary}
+                        />
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                </View>
+
+                <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+
+            {/* 2–8. Main Settings Navigation Group */}
+            <SettingsSection>
+              <SettingsRow
+                icon="lock-closed-outline"
+                title="Privacy"
+                onPress={() => {
+                  setNotice(null);
+                  setRoute('privacy');
+                }}
+              />
+              <SettingsRow
+                icon="notifications-outline"
+                title="Notifications"
+                onPress={() => {
+                  setNotice(null);
+                  setRoute('notifications');
+                }}
+              />
+              <SettingsRow
+                icon="options-outline"
+                title="App Preferences"
+                onPress={() => {
+                  setNotice(null);
+                  setRoute('preferences');
+                }}
+              />
+              <SettingsRow
+                icon="moon-outline"
+                title="Dark Mode"
+                trailing={
+                  <Switch
+                    value={isDark}
+                    onValueChange={val => {
+                      change({ mode: val ? 'dark' : 'light' });
+                      showNotice('success', val ? 'Dark Mode enabled.' : 'Light Mode enabled.');
+                    }}
+                    accessibilityLabel="Dark Mode"
+                    trackColor={switchTrackColors}
+                    thumbColor={theme.colors.surface}
+                  />
+                }
+              />
+              <SettingsRow
+                icon="help-circle-outline"
+                title="Help & Support"
+                onPress={() => {
+                  setNotice(null);
+                  setRoute('support');
+                }}
+              />
+              <SettingsRow
+                icon="information-circle-outline"
+                title="About QuickCut"
+                onPress={() => {
+                  setNotice(null);
+                  setRoute('about');
+                }}
+              />
+              <SettingsRow
+                icon="shield-outline"
+                title="Account Management"
+                onPress={() => {
+                  setNotice(null);
+                  setRoute('account');
+                }}
+                isLast
+              />
+            </SettingsSection>
+
+            {/* 9. Sign Out */}
+            <SettingsSection style={styles.signOutSection}>
+              <SettingsRow
+                icon="log-out-outline"
+                title="Sign Out"
+                destructive
+                onPress={handleSignOutPress}
+                isLast
+              />
+            </SettingsSection>
+
+            {/* App Version Footer */}
+            <AppText variant="caption" color="muted" align="center" style={styles.versionFooter}>
+              QuickCut v{appVersion.version}
+            </AppText>
+          </>
+        ) : null}
+
+        {route === 'privacy' ? (
+          <PrivacySettingsView
+            hideNameFromShop={Boolean(profile?.hide_name_from_shop)}
+            hidePhoneFromShop={Boolean(profile?.hide_phone_from_shop)}
+            customerCode={customerCode || undefined}
+            disabled={!profile?.id || savingPrivacy}
+            onTogglePrivacy={patch => {
+              void handleTogglePrivacy(patch);
+            }}
+          />
+        ) : null}
+
+        {route === 'notifications' ? (
+          <NotificationsSettingsView settings={settings} onUpdateSettings={handleSettingsPatch} />
+        ) : null}
+
+        {route === 'preferences' ? (
+          <AppPreferencesView
+            settings={settings}
+            syncingData={syncingData}
+            onUpdateSettings={handleSettingsPatch}
+            onSyncData={handleSyncDataPress}
+          />
+        ) : null}
+
+        {route === 'support' ? (
+          <HelpSupportView
+            onOpenFeedback={() => setFeedbackModalMode('feedback')}
+            onContactTeam={() => setFeedbackModalMode('contact')}
+            onOpenGuide={setGuideTopic}
+          />
+        ) : null}
+
+        {route === 'about' ? (
+          <AboutQuickCutView appVersion={appVersion} onOpenGuide={setGuideTopic} />
+        ) : null}
+
+        {route === 'account' ? (
+          <AccountManagementView
+            onResetSettings={handleResetConfirmed}
+            onSignOut={onSignOut}
+            onError={msg => showNotice('error', msg)}
+          />
+        ) : null}
+      </ScrollView>
+
       <EditProfileModal
         visible={editModalVisible}
         fullName={fullNameInput}
         onChangeFullName={setFullNameInput}
         phone={phoneInput}
         onChangePhone={setPhoneInput}
-        saving={saving}
+        saving={savingProfile}
         onClose={() => setEditModalVisible(false)}
         onSave={handleSaveProfile}
       />
 
       <FeedbackModal
-        visible={feedbackModalVisible}
+        visible={feedbackModalMode !== null}
+        mode={feedbackModalMode ?? 'feedback'}
         userEmail={accountEmail}
-        onClose={() => setFeedbackModalVisible(false)}
+        onClose={() => setFeedbackModalMode(null)}
+        onSuccessMessage={msg => showNotice('success', msg)}
       />
 
       <SettingsGuideModal topic={guideTopic} onClose={() => setGuideTopic(null)} />
-      <DisplaySettings />
-    </Screen>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  headerRow: {
+  container: {
+    flex: 1
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    minHeight: 52,
+    borderBottomWidth: StyleSheet.hairlineWidth
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    marginLeft: -8,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  scroll: {
+    flex: 1
+  },
+  scrollContent: {
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 24
+  },
+  noticeWrap: {
+    marginBottom: 12
+  },
+  successBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginBottom: 12
+  },
+  flex1: {
+    flex: 1
+  },
+  profileCard: {
+    borderWidth: 1,
+    borderRadius: 14,
+    marginBottom: 14
+  },
+  profileMainTap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginBottom: 16
-  },
-  backCircleBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  ideaBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 18,
-    borderWidth: 1,
-    marginBottom: 20,
-    gap: 12
-  },
-  ideaBannerLeft: {
-    flex: 1,
-    alignItems: 'flex-start',
-    gap: 4
-  },
-  ideaSubtitle: {
-    opacity: 0.82,
-    marginBottom: 10
-  },
-  tellUsBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    minHeight: 40,
     paddingHorizontal: 16,
-    paddingVertical: 8
-  },
-  ideaArtWrap: {
-    width: 84,
-    height: 68,
-    position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  ideaBubbleBack: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  ideaBubbleFront: {
-    position: 'absolute',
-    bottom: 4,
-    left: 6,
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  sectionGap: {
-    marginBottom: 16
-  },
-  accountRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
     paddingVertical: 14,
-    borderBottomWidth: 1
+    minHeight: 72
   },
-  accountIdentityBtn: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12
-  },
-  accountTextCol: {
+  profileMeta: {
     flex: 1,
     minWidth: 0,
     gap: 2
   },
-  signOutPill: {
-    minHeight: 40,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderWidth: 1,
+  idRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6
+  },
+  copyIconBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center'
   },
-  copyIdPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    minHeight: 36,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderWidth: 1
+  signOutSection: {
+    marginBottom: 10
+  },
+  versionFooter: {
+    marginTop: 4
   }
 });

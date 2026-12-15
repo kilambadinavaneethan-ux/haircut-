@@ -1,5 +1,5 @@
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   filterServicesByAudience,
@@ -7,15 +7,11 @@ import {
   Service,
   type ServiceAudience
 } from '@quickcut/shared';
+import { AppText, EmptyState, LoadingState, ModalSheet, useTheme } from '@quickcut/ui';
 import {
-  AppText,
-  Card,
-  EmptyState,
-  FilterChips,
-  LoadingState,
-  StatusPill,
-  useTheme
-} from '@quickcut/ui';
+  type AudienceFilterOptionKey,
+  getAvailableServiceAudiences
+} from '../../utils/salonBookingUi';
 
 interface ShopServicesSectionProps {
   loading: boolean;
@@ -27,16 +23,8 @@ interface ShopServicesSectionProps {
   onToggleService: (id: string) => void;
 }
 
-const AUDIENCE_FILTER_OPTIONS = [
-  { key: 'all' as const, label: 'All Services' },
-  { key: 'men' as const, label: "Men's" },
-  { key: 'women' as const, label: "Women's" },
-  { key: 'common' as const, label: 'Common' }
-];
-
 export function ShopServicesSection({
   loading,
-  salonType,
   services,
   selectedServiceIds,
   audienceFilter,
@@ -44,6 +32,22 @@ export function ShopServicesSection({
   onToggleService
 }: ShopServicesSectionProps) {
   const theme = useTheme();
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+
+  const audienceOptions = useMemo(() => getAvailableServiceAudiences(services), [services]);
+  const showAudienceDropdown = audienceOptions.length > 1;
+
+  const activeAudienceLabel = useMemo(() => {
+    const matched = audienceOptions.find(opt => opt.key === audienceFilter);
+    return matched ? matched.label : 'All Services';
+  }, [audienceFilter, audienceOptions]);
+
+  const displayedServices = useMemo(() => {
+    if (!showAudienceDropdown) {
+      return services;
+    }
+    return filterServicesByAudience(services, audienceFilter);
+  }, [audienceFilter, services, showAudienceDropdown]);
 
   if (loading) {
     return <LoadingState message="Loading salon menu..." />;
@@ -59,159 +63,212 @@ export function ShopServicesSection({
     );
   }
 
-  const showAudienceFilter = salonType === 'unisex';
-  const displayedServices = showAudienceFilter
-    ? filterServicesByAudience(services, audienceFilter)
-    : services;
+  const handleSelectAudience = (key: AudienceFilterOptionKey) => {
+    onChangeAudienceFilter(key);
+    setFilterSheetOpen(false);
+  };
 
   return (
-    <View style={styles.sectionGap}>
+    <View style={styles.section}>
       <View style={styles.headerRow}>
-        <AppText variant="subheading" weight="700">
+        <AppText variant="body" weight="700">
           Select Services
         </AppText>
-        <AppText variant="micro" color="muted">
-          Tap to add multiple services
-        </AppText>
-      </View>
 
-      {showAudienceFilter ? (
-        <FilterChips
-          scrollable
-          options={AUDIENCE_FILTER_OPTIONS}
-          value={audienceFilter}
-          onChange={onChangeAudienceFilter}
-        />
-      ) : null}
+        {showAudienceDropdown ? (
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() => setFilterSheetOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Filter services, currently ${activeAudienceLabel}`}
+            style={[
+              styles.dropdownTrigger,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.borderStrong
+              }
+            ]}
+          >
+            <AppText variant="caption" weight="600" color="secondary">
+              {activeAudienceLabel}
+            </AppText>
+            <Ionicons name="chevron-down" size={14} color={theme.colors.textSecondary} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
 
       {displayedServices.length === 0 ? (
         <EmptyState
           icon="filter-outline"
           title="No Matching Services"
-          subtitle="No services match the selected audience filter."
+          subtitle="No services match the selected category filter."
         />
       ) : (
-        displayedServices.map(service => {
-          const isSelected = selectedServiceIds.includes(service.id);
-          const audienceLabel =
-            service.service_audience === 'men'
-              ? 'Men'
-              : service.service_audience === 'women'
-                ? 'Women'
-                : 'Common';
+        <View
+          style={[
+            styles.listContainer,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border
+            }
+          ]}
+        >
+          {displayedServices.map((service, index) => {
+            const isSelected = selectedServiceIds.includes(service.id);
+            const isLast = index === displayedServices.length - 1;
+            const durationText = `${service.avg_minutes} minutes`;
+            const metaLine =
+              service.supports_live_queue === false
+                ? `${durationText} · Appointment only`
+                : durationText;
 
-          return (
-            <Card
-              key={service.id}
-              highlighted={isSelected}
-              onPress={() => onToggleService(service.id)}
-              accessibilityLabel={`${service.name}, ₹${service.price}, ${service.avg_minutes} minutes`}
-              style={[
-                styles.serviceCard,
-                isSelected && { borderColor: theme.colors.accent, borderWidth: 1.5 }
-              ]}
-            >
-              <View
+            return (
+              <TouchableOpacity
+                key={service.id}
+                activeOpacity={0.75}
+                onPress={() => onToggleService(service.id)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: isSelected }}
+                accessibilityLabel={`${service.name}, ₹${service.price}, ${durationText}`}
                 style={[
-                  styles.checkBox,
+                  styles.serviceRow,
                   {
-                    borderColor: isSelected ? theme.colors.ink : theme.colors.borderStrong,
-                    backgroundColor: isSelected ? theme.colors.ink : theme.colors.surface
+                    backgroundColor: isSelected ? theme.colors.accentSoft : theme.colors.surface,
+                    borderBottomWidth: isLast ? 0 : StyleSheet.hairlineWidth,
+                    borderBottomColor: theme.colors.border
                   }
                 ]}
               >
-                {isSelected ? (
-                  <Ionicons name="checkmark" size={14} color={theme.colors.accent} />
-                ) : null}
-              </View>
+                <View
+                  style={[
+                    styles.checkBox,
+                    {
+                      borderColor: isSelected ? theme.colors.ink : theme.colors.borderStrong,
+                      backgroundColor: isSelected ? theme.colors.ink : theme.colors.surface
+                    }
+                  ]}
+                >
+                  {isSelected ? (
+                    <Ionicons name="checkmark" size={13} color={theme.colors.onInk} />
+                  ) : null}
+                </View>
 
-              <View style={styles.serviceDetails}>
-                <View style={styles.titleRow}>
-                  <AppText variant="body" weight="700" style={styles.serviceName}>
+                <View style={styles.serviceDetails}>
+                  <AppText variant="body" weight="600" style={styles.serviceName}>
                     {service.name}
                   </AppText>
-                  {salonType === 'unisex' ? (
-                    <StatusPill
-                      label={audienceLabel}
-                      tone={
-                        service.service_audience === 'men'
-                          ? 'info'
-                          : service.service_audience === 'women'
-                            ? 'accent'
-                            : 'neutral'
-                      }
-                    />
-                  ) : null}
-                </View>
-
-                {service.service_description ? (
-                  <AppText variant="micro" color="secondary" numberOfLines={2}>
-                    {service.service_description}
-                  </AppText>
-                ) : null}
-
-                <View style={styles.durationRow}>
-                  <Ionicons name="time-outline" size={12} color={theme.colors.textMuted} />
                   <AppText variant="caption" color="muted">
-                    {service.avg_minutes} mins
+                    {metaLine}
                   </AppText>
-                  {service.supports_live_queue === false ? (
-                    <StatusPill label="Appointment only" tone="warning" icon="calendar-outline" />
-                  ) : null}
                 </View>
-              </View>
 
-              <AppText variant="subheading" color="accent" weight="800">
-                ₹{service.price}
-              </AppText>
-            </Card>
-          );
-        })
+                <AppText variant="body" weight="700" color={isSelected ? 'ink' : 'primary'}>
+                  ₹{service.price}
+                </AppText>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
       )}
+
+      <ModalSheet
+        visible={filterSheetOpen}
+        onClose={() => setFilterSheetOpen(false)}
+        title="Service Category"
+      >
+        <View style={styles.sheetList}>
+          {audienceOptions.map(option => {
+            const active = option.key === audienceFilter;
+            return (
+              <TouchableOpacity
+                key={option.key}
+                activeOpacity={0.75}
+                onPress={() => handleSelectAudience(option.key)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={[
+                  styles.sheetOption,
+                  {
+                    backgroundColor: active ? theme.colors.accentSoft : theme.colors.surface,
+                    borderColor: active ? theme.colors.accent : theme.colors.border
+                  }
+                ]}
+              >
+                <AppText variant="body" weight={active ? '700' : '500'}>
+                  {option.label}
+                </AppText>
+                {active ? (
+                  <Ionicons name="checkmark-circle" size={18} color={theme.colors.ink} />
+                ) : null}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </ModalSheet>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  sectionGap: {
-    gap: 10
+  section: {
+    gap: 8
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between'
+    justifyContent: 'space-between',
+    gap: 8
   },
-  serviceCard: {
+  dropdownTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    minHeight: 34
+  },
+  listContainer: {
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: 'hidden'
+  },
+  serviceRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 14
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    minHeight: 64
   },
   checkBox: {
-    width: 22,
-    height: 22,
+    width: 20,
+    height: 20,
     borderRadius: 6,
-    borderWidth: 2,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center'
   },
   serviceDetails: {
     flex: 1,
-    gap: 4
+    gap: 2
   },
-  titleRow: {
+  serviceName: {
+    lineHeight: 20
+  },
+  sheetList: {
+    gap: 8,
+    paddingBottom: 8
+  },
+  sheetOption: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 6
-  },
-  serviceName: {
-    flex: 1
-  },
-  durationRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 6
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    minHeight: 48
   }
 });

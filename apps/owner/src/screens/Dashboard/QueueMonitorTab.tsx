@@ -17,6 +17,9 @@ interface QueueMonitorTabProps {
   entries: QueueEntryWithDetails[];
   allLiveEntries?: QueueEntryWithDetails[];
   appointments?: Appointment[];
+  overdueAppointments?: Appointment[];
+  shopTimezone?: string;
+  processingAppointmentId?: string | null;
   services?: Service[];
   activeBarberIds?: string[];
   queueFilter: QueueFilterKey;
@@ -27,7 +30,7 @@ interface QueueMonitorTabProps {
   onUpdateStatus: (entryId: string, newStatus: QueueStatusUpdate) => void;
   onUpdateAppointmentStatus?: (
     appointmentId: string,
-    nextStatus: 'confirmed' | 'checked_in' | 'in_service' | 'completed' | 'cancelled'
+    nextStatus: 'confirmed' | 'checked_in' | 'in_service' | 'completed' | 'cancelled' | 'no_show'
   ) => void;
 }
 
@@ -35,6 +38,9 @@ export function QueueMonitorTab({
   entries,
   allLiveEntries,
   appointments = [],
+  overdueAppointments = [],
+  shopTimezone = 'Asia/Kolkata',
+  processingAppointmentId = null,
   services = [],
   activeBarberIds = [],
   queueFilter,
@@ -401,87 +407,190 @@ export function QueueMonitorTab({
             Upcoming Salon Appointments ({appointments.length})
           </h3>
           <div style={{ display: 'grid', gap: 10 }}>
-            {appointments.map(appt => (
-              <div
-                key={appt.id}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: 12,
-                  padding: '12px 14px',
-                  borderRadius: THEME.radii.lg,
-                  border: `1px solid ${THEME.colors.border}`,
-                  backgroundColor: THEME.colors.bgSubtle
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: 14, color: THEME.colors.textPrimary }}>
-                    {new Date(appt.appointment_start).toLocaleString('en-IN', {
-                      dateStyle: 'medium',
-                      timeStyle: 'short'
-                    })}
+            {appointments.map(appt => {
+              const busy = processingAppointmentId === appt.id;
+              return (
+                <div
+                  key={appt.id}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 12,
+                    padding: '12px 14px',
+                    borderRadius: THEME.radii.lg,
+                    border: `1px solid ${THEME.colors.border}`,
+                    backgroundColor: THEME.colors.bgSubtle
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14, color: THEME.colors.textPrimary }}>
+                      {new Date(appt.appointment_start).toLocaleString('en-IN', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                        timeZone: shopTimezone
+                      })}
+                    </div>
+                    <div style={{ fontSize: 12, color: THEME.colors.textSecondary }}>
+                      Duration: {appt.total_duration_minutes}m · Services ₹
+                      {Math.round((appt.total_service_amount_paise ?? 0) / 100)} · Status:{' '}
+                      {appt.appointment_status.replaceAll('_', ' ').toUpperCase()}
+                    </div>
                   </div>
-                  <div style={{ fontSize: 12, color: THEME.colors.textSecondary }}>
-                    Duration: {appt.total_duration_minutes}m · Services ₹
-                    {Math.round((appt.total_service_amount_paise ?? 0) / 100)} · Status:{' '}
-                    {appt.appointment_status.replace('_', ' ').toUpperCase()}
-                  </div>
+                  {onUpdateAppointmentStatus ? (
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      {appt.appointment_status === 'confirmed' ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => onUpdateAppointmentStatus(appt.id, 'checked_in')}
+                          style={{
+                            backgroundColor: THEME.colors.brandGold,
+                            color: THEME.colors.brandEspresso,
+                            padding: '6px 12px',
+                            borderRadius: THEME.radii.md,
+                            fontSize: 12,
+                            fontWeight: 700,
+                            opacity: busy ? 0.6 : 1,
+                            cursor: busy ? 'not-allowed' : 'pointer'
+                          }}
+                        >
+                          {busy ? 'Checking In...' : 'Check In'}
+                        </button>
+                      ) : null}
+                      {appt.appointment_status === 'checked_in' ||
+                      appt.appointment_status === 'in_service' ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => onUpdateAppointmentStatus(appt.id, 'completed')}
+                          style={{
+                            backgroundColor: THEME.colors.status.success,
+                            color: THEME.colors.textInverse,
+                            padding: '6px 12px',
+                            borderRadius: THEME.radii.md,
+                            fontSize: 12,
+                            fontWeight: 700,
+                            opacity: busy ? 0.6 : 1,
+                            cursor: busy ? 'not-allowed' : 'pointer'
+                          }}
+                        >
+                          Complete
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => onUpdateAppointmentStatus(appt.id, 'cancelled')}
+                        style={{
+                          backgroundColor: THEME.colors.status.errorBg,
+                          color: THEME.colors.status.error,
+                          padding: '6px 12px',
+                          borderRadius: THEME.radii.md,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          opacity: busy ? 0.6 : 1,
+                          cursor: busy ? 'not-allowed' : 'pointer'
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
-                {onUpdateAppointmentStatus ? (
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    {appt.appointment_status === 'confirmed' ? (
-                      <button
-                        type="button"
-                        onClick={() => onUpdateAppointmentStatus(appt.id, 'checked_in')}
-                        style={{
-                          backgroundColor: THEME.colors.brandGold,
-                          color: THEME.colors.brandEspresso,
-                          padding: '6px 12px',
-                          borderRadius: THEME.radii.md,
-                          fontSize: 12,
-                          fontWeight: 700
-                        }}
-                      >
-                        Check In
-                      </button>
-                    ) : null}
-                    {appt.appointment_status === 'checked_in' ||
-                    appt.appointment_status === 'in_service' ? (
-                      <button
-                        type="button"
-                        onClick={() => onUpdateAppointmentStatus(appt.id, 'completed')}
-                        style={{
-                          backgroundColor: THEME.colors.status.success,
-                          color: THEME.colors.textInverse,
-                          padding: '6px 12px',
-                          borderRadius: THEME.radii.md,
-                          fontSize: 12,
-                          fontWeight: 700
-                        }}
-                      >
-                        Complete
-                      </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      onClick={() => onUpdateAppointmentStatus(appt.id, 'cancelled')}
-                      style={{
-                        backgroundColor: THEME.colors.status.errorBg,
-                        color: THEME.colors.status.error,
-                        padding: '6px 12px',
-                        borderRadius: THEME.radii.md,
-                        fontSize: 12,
-                        fontWeight: 700
-                      }}
-                    >
-                      Cancel
-                    </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {overdueAppointments.length > 0 && (
+        <div
+          style={{
+            backgroundColor: THEME.colors.card,
+            border: `1px solid ${THEME.colors.border}`,
+            borderRadius: THEME.radii.xl,
+            padding: '20px',
+            boxShadow: THEME.shadows.card
+          }}
+        >
+          <h3 style={{ margin: '0 0 12px 0', fontSize: 16, fontWeight: 700 }}>
+            Overdue Appointments ({overdueAppointments.length})
+          </h3>
+          <div style={{ display: 'grid', gap: 10 }}>
+            {overdueAppointments.map(appt => {
+              const busy = processingAppointmentId === appt.id;
+              return (
+                <div
+                  key={appt.id}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 12,
+                    padding: '12px 14px',
+                    borderRadius: THEME.radii.lg,
+                    border: `1px solid ${THEME.colors.border}`,
+                    backgroundColor: THEME.colors.bgSubtle
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14, color: THEME.colors.textPrimary }}>
+                      {new Date(appt.appointment_start).toLocaleString('en-IN', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                        timeZone: shopTimezone
+                      })}
+                    </div>
+                    <div style={{ fontSize: 12, color: THEME.colors.status.error }}>
+                      Duration: {appt.total_duration_minutes}m · Services ₹
+                      {Math.round((appt.total_service_amount_paise ?? 0) / 100)} · OVERDUE
+                    </div>
                   </div>
-                ) : null}
-              </div>
-            ))}
+                  {onUpdateAppointmentStatus ? (
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => onUpdateAppointmentStatus(appt.id, 'no_show')}
+                        style={{
+                          backgroundColor: THEME.colors.card,
+                          color: THEME.colors.textPrimary,
+                          border: `1px solid ${THEME.colors.border}`,
+                          padding: '6px 12px',
+                          borderRadius: THEME.radii.md,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          opacity: busy ? 0.6 : 1,
+                          cursor: busy ? 'not-allowed' : 'pointer'
+                        }}
+                      >
+                        No Show
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => onUpdateAppointmentStatus(appt.id, 'cancelled')}
+                        style={{
+                          backgroundColor: THEME.colors.status.errorBg,
+                          color: THEME.colors.status.error,
+                          padding: '6px 12px',
+                          borderRadius: THEME.radii.md,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          opacity: busy ? 0.6 : 1,
+                          cursor: busy ? 'not-allowed' : 'pointer'
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

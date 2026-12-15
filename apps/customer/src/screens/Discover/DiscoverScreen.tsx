@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import {
+  evaluateShopBookingAvailability,
   MAP_LOCATE_COLORS,
   QueueEntryWithDetails,
   type SalonFilterCategory,
@@ -19,26 +20,28 @@ import {
 } from '@quickcut/shared';
 import {
   AppText,
-  Avatar,
   EmptyState,
   ErrorBanner,
   FilterChips,
   LoadingState,
   SearchBar,
-  StatusPill,
-  UI_FLOATING_TAB_BAR_HEIGHT,
-  usePreferences,
   useTheme
 } from '@quickcut/ui';
-import {
-  SALON_CATEGORY_OPTIONS,
-  SHOP_FILTER_OPTIONS,
-  ShopFilterKey,
-  ShopViewMode
-} from '../../constants/customer';
+import { SALON_CATEGORY_OPTIONS, ShopViewMode } from '../../constants/customer';
+import { BookingSelectionSheet } from '../../components/BookingSelectionSheet';
+import { FilterSortSheet } from '../../components/FilterSortSheet';
 import { ShopCard } from '../../components/ShopCard';
 import { ShopsMap, type ShopsMapHandle } from '../../components/ShopsMap';
-import { Coordinates, openShopDirections, ShopWithQueueInfo } from '../../utils/geo';
+import {
+  type DiscoveryFiltersState,
+  resolveSalonPrimaryAction
+} from '../../utils/discoveryFilters';
+import {
+  Coordinates,
+  hasValidCoordinates,
+  openShopDirections,
+  ShopWithQueueInfo
+} from '../../utils/geo';
 
 interface DiscoverScreenProps {
   onBack?: () => void;
@@ -54,8 +57,12 @@ interface DiscoverScreenProps {
   onChangeSearchQuery: (val: string) => void;
   salonCategory: SalonFilterCategory;
   onChangeSalonCategory: (next: SalonFilterCategory) => void;
-  activeFilter: ShopFilterKey;
-  onChangeFilter: (next: ShopFilterKey) => void;
+  filters: DiscoveryFiltersState;
+  onChangeFilters: (next: DiscoveryFiltersState) => void;
+  onResetFilters: () => void;
+  activeFilterCount: number;
+  priceCapOptions: readonly number[];
+  favourites: readonly string[];
   selectedShopId: string | null;
   onSelectShop: (shopId: string) => void;
   userLocation: Coordinates | null;
@@ -63,16 +70,25 @@ interface DiscoverScreenProps {
   isCenteredOnUser?: boolean;
   distancesMap: Record<string, number>;
   distanceUnit?: 'km' | 'mi';
-  locationBannerText: string | null;
   activeQueueEntry: QueueEntryWithDetails | null;
   mapRef: React.RefObject<ShopsMapHandle | null>;
   onMapReady: () => void;
   onMapUserPan?: () => void;
   onLocateMe: () => void;
   onRefresh: () => void;
-  onOpenShopDetail: (shop: ShopWithQueueInfo) => void;
+  onOpenShopDetail: (shop: ShopWithQueueInfo, mode?: 'live_queue' | 'appointment') => void;
   onNavigateToLiveQueue: () => void;
   onNavigateToProfile: () => void;
+}
+
+const COMPACT_TAB_BAR_HEIGHT = 58;
+const COMPACT_CARD_HEIGHT_ALLOWANCE = 166;
+
+function extractInitials(name?: string): string {
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'QC';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 export function DiscoverScreen({
@@ -89,8 +105,12 @@ export function DiscoverScreen({
   onChangeSearchQuery,
   salonCategory,
   onChangeSalonCategory,
-  activeFilter,
-  onChangeFilter,
+  filters,
+  onChangeFilters,
+  onResetFilters,
+  activeFilterCount,
+  priceCapOptions,
+  favourites,
   selectedShopId,
   onSelectShop,
   userLocation,
@@ -98,7 +118,6 @@ export function DiscoverScreen({
   isCenteredOnUser = false,
   distancesMap,
   distanceUnit = 'km',
-  locationBannerText,
   activeQueueEntry,
   mapRef,
   onMapReady,
@@ -110,9 +129,10 @@ export function DiscoverScreen({
   onNavigateToProfile
 }: DiscoverScreenProps) {
   const theme = useTheme();
-  const { t } = usePreferences();
   const insets = useSafeAreaInsets();
   const locatePulseAnim = useRef(new Animated.Value(0)).current;
+  const [filterSheetVisible, setFilterSheetVisible] = useState(false);
+  const [bookingChoiceShop, setBookingChoiceShop] = useState<ShopWithQueueInfo | null>(null);
 
   useEffect(() => {
     if (locatingLocation) {
@@ -148,10 +168,34 @@ export function DiscoverScreen({
     outputRange: [1, 1.18, 1]
   });
 
-  const topOverlayOffset = insets.top + (onBack ? 42 : 8);
+  const topOverlayOffset = insets.top + (onBack ? 38 : 8);
   const topMapPadding =
-    topOverlayOffset + (errorMessage && (shopViewMode === 'map' || shops.length > 0) ? 242 : 202);
-  const carouselTopClearance = Math.max(insets.bottom, 10) + UI_FLOATING_TAB_BAR_HEIGHT + 225;
+    topOverlayOffset + (errorMessage && (shopViewMode === 'map' || shops.length > 0) ? 168 : 114);
+  const hasMappableShops = filteredShops.some(hasValidCoordinates);
+  const rightControlsBottom =
+    Math.max(insets.bottom, 8) +
+    COMPACT_TAB_BAR_HEIGHT +
+    (shopViewMode === 'map' && hasMappableShops ? COMPACT_CARD_HEIGHT_ALLOWANCE + 16 : 16);
+
+  const handlePrimaryActionPress = (shop: ShopWithQueueInfo) => {
+    const openEval = evaluateShopBookingAvailability(shop, { queueLength: shop.queueLength });
+    const action = resolveSalonPrimaryAction({
+      shop,
+      openEval,
+      hasActiveTicket: Boolean(activeQueueEntry),
+      activeTicketShopId: activeQueueEntry?.shop_id ?? null
+    });
+
+    if (action.kind === 'view_queue') {
+      onNavigateToLiveQueue();
+      return;
+    }
+    if (action.kind === 'book_now') {
+      setBookingChoiceShop(shop);
+      return;
+    }
+    onOpenShopDetail(shop, action.targetMode ?? 'live_queue');
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
@@ -163,13 +207,16 @@ export function DiscoverScreen({
           userLocation={userLocation}
           distancesMap={distancesMap}
           distanceUnit={distanceUnit}
+          hasActiveTicket={Boolean(activeQueueEntry)}
+          activeTicketShopId={activeQueueEntry?.shop_id ?? null}
           topPadding={topMapPadding}
           bottomInset={insets.bottom}
           onMapReady={onMapReady}
           onUserPan={onMapUserPan}
           onSelectShop={onSelectShop}
+          onPressCard={shop => onOpenShopDetail(shop, 'live_queue')}
           onPressDirections={openShopDirections}
-          onPressJoinQueue={onOpenShopDetail}
+          onPressJoinQueue={handlePrimaryActionPress}
           onSwitchToList={() => onChangeViewMode('list')}
         />
       ) : (
@@ -180,7 +227,7 @@ export function DiscoverScreen({
             styles.listContent,
             {
               paddingTop: topMapPadding + 8,
-              paddingBottom: Math.max(insets.bottom, 10) + UI_FLOATING_TAB_BAR_HEIGHT + 28
+              paddingBottom: Math.max(insets.bottom, 8) + COMPACT_TAB_BAR_HEIGHT + 72
             }
           ]}
           showsVerticalScrollIndicator={false}
@@ -197,9 +244,12 @@ export function DiscoverScreen({
               shop={item}
               distanceKm={distancesMap[item.id] ?? null}
               distanceUnit={distanceUnit}
+              hasActiveTicket={Boolean(activeQueueEntry)}
+              activeTicketShopId={activeQueueEntry?.shop_id ?? null}
               showMissingCoordsTag
+              onPressCard={shop => onOpenShopDetail(shop, 'live_queue')}
               onPressDirections={openShopDirections}
-              onPressJoinQueue={onOpenShopDetail}
+              onPressJoinQueue={handlePrimaryActionPress}
             />
           )}
           ListEmptyComponent={
@@ -218,16 +268,16 @@ export function DiscoverScreen({
                   title="No Salons Found"
                   subtitle="Try adjusting your category, search or filter selection."
                   actionLabel={
-                    searchQuery || activeFilter !== 'all' || salonCategory !== 'all'
+                    searchQuery || activeFilterCount > 0 || salonCategory !== 'all'
                       ? 'Reset Filters'
                       : undefined
                   }
                   onAction={
-                    searchQuery || activeFilter !== 'all' || salonCategory !== 'all'
+                    searchQuery || activeFilterCount > 0 || salonCategory !== 'all'
                       ? () => {
                           onChangeSearchQuery('');
                           onChangeSalonCategory('all');
-                          onChangeFilter('all');
+                          onResetFilters();
                         }
                       : undefined
                   }
@@ -238,15 +288,15 @@ export function DiscoverScreen({
         />
       )}
 
-      {/* Floating Top Search, Filter & Context Pills */}
+      {/* Minimal Floating Top Search + Single Category Row */}
       <View pointerEvents="box-none" style={[styles.topOverlay, { top: topOverlayOffset }]}>
         <View style={styles.searchRow}>
           <SearchBar
             value={searchQuery}
             onChangeText={onChangeSearchQuery}
-            placeholder={t('search_salons_placeholder')}
-            accessibilityLabel={t('search_salons_placeholder')}
-            style={[styles.searchInputFlex, theme.shadows.md]}
+            placeholder="Search salons, services or stylists"
+            accessibilityLabel="Search salons, services or stylists"
+            style={[styles.searchBar, theme.shadows.md]}
           />
 
           <TouchableOpacity
@@ -254,106 +304,106 @@ export function DiscoverScreen({
             activeOpacity={0.85}
             accessibilityRole="button"
             accessibilityLabel="Open profile and settings"
-            style={[styles.profileButton, theme.shadows.md]}
-          >
-            <Avatar name={customerName || 'Customer'} size="md" variant="ink" />
-          </TouchableOpacity>
-        </View>
-
-        <FilterChips
-          options={SALON_CATEGORY_OPTIONS}
-          value={salonCategory}
-          onChange={onChangeSalonCategory}
-          scrollable
-          chipStyle={theme.shadows.sm}
-        />
-
-        <FilterChips
-          options={SHOP_FILTER_OPTIONS}
-          value={activeFilter}
-          onChange={onChangeFilter}
-          scrollable
-          chipStyle={theme.shadows.sm}
-        />
-
-        {errorMessage && (shopViewMode === 'map' || shops.length > 0) ? (
-          <ErrorBanner message={errorMessage} onRetry={onRefresh} />
-        ) : null}
-
-        <View pointerEvents="box-none" style={styles.subPillsRow}>
-          <View pointerEvents="box-none" style={styles.subPillsLeft}>
-            {activeQueueEntry ? (
-              <TouchableOpacity
-                onPress={onNavigateToLiveQueue}
-                activeOpacity={0.85}
-                style={[
-                  styles.ticketPill,
-                  {
-                    backgroundColor: theme.colors.ink,
-                    borderColor: theme.colors.accent
-                  },
-                  theme.shadows.sm
-                ]}
-              >
-                <View
-                  style={[styles.liveDot, { backgroundColor: theme.colors.status.success.solid }]}
-                />
-                <AppText variant="caption" color="accent" weight="700">
-                  Ticket #{activeQueueEntry.queue_number}
-                </AppText>
-                <Ionicons name="chevron-forward" size={13} color={theme.colors.accent} />
-              </TouchableOpacity>
-            ) : null}
-
-            {locationBannerText ? (
-              <StatusPill label={locationBannerText} tone="info" icon="location-outline" />
-            ) : null}
-          </View>
-
-          <TouchableOpacity
-            onPress={() => onChangeViewMode(shopViewMode === 'map' ? 'list' : 'map')}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityLabel={
-              shopViewMode === 'map' ? 'Switch to list view' : 'Switch to map view'
-            }
             style={[
-              styles.viewSwitchPill,
+              styles.profileAvatarBtn,
               {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.borderStrong
+                backgroundColor: theme.colors.ink,
+                borderColor: theme.colors.accent
               },
               theme.shadows.md
             ]}
           >
-            <Ionicons
-              name={shopViewMode === 'map' ? 'list-outline' : 'map-outline'}
-              size={16}
-              color={theme.colors.text}
-            />
-            <AppText variant="caption" weight="700" color="primary">
-              {shopViewMode === 'map' ? 'List' : 'Map'}
+            <AppText variant="body" weight="800" color="onInk">
+              {extractInitials(customerName)}
             </AppText>
           </TouchableOpacity>
         </View>
+
+        <View style={styles.categoryRow}>
+          <View style={styles.categoryChipsWrap}>
+            <FilterChips
+              options={SALON_CATEGORY_OPTIONS}
+              value={salonCategory}
+              onChange={onChangeSalonCategory}
+              scrollable
+              chipStyle={theme.shadows.sm}
+            />
+          </View>
+
+          <TouchableOpacity
+            onPress={() => setFilterSheetVisible(true)}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={
+              activeFilterCount > 0
+                ? `Filters and sort (${activeFilterCount} active)`
+                : 'Filters and sort'
+            }
+            style={[
+              styles.filterIconBtn,
+              {
+                backgroundColor: activeFilterCount > 0 ? theme.colors.ink : theme.colors.surface,
+                borderColor: activeFilterCount > 0 ? theme.colors.ink : theme.colors.borderStrong
+              },
+              theme.shadows.sm
+            ]}
+          >
+            <Ionicons
+              name="options-outline"
+              size={19}
+              color={activeFilterCount > 0 ? theme.colors.onInk : theme.colors.text}
+            />
+            {activeFilterCount > 0 ? (
+              <View style={[styles.filterBadge, { backgroundColor: theme.colors.accent }]}>
+                <AppText
+                  variant="micro"
+                  weight="800"
+                  style={{ color: theme.colors.onAccent, fontSize: 10, lineHeight: 12 }}
+                >
+                  {activeFilterCount}
+                </AppText>
+              </View>
+            ) : null}
+          </TouchableOpacity>
+        </View>
+
+        {errorMessage && (shopViewMode === 'map' || shops.length > 0) ? (
+          <ErrorBanner message={errorMessage} onRetry={onRefresh} />
+        ) : null}
       </View>
 
-      {/* Right-edge Floating Location Control (Map View only) */}
-      {shopViewMode === 'map' ? (
-        <View
-          pointerEvents="box-none"
+      {/* Two Primary Floating Controls on the Right: List/Map Toggle + Current Location */}
+      <View
+        pointerEvents="box-none"
+        style={[styles.rightControls, { bottom: rightControlsBottom }]}
+      >
+        <TouchableOpacity
+          onPress={() => onChangeViewMode(shopViewMode === 'map' ? 'list' : 'map')}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={shopViewMode === 'map' ? 'Switch to list view' : 'Switch to map view'}
           style={[
-            styles.rightControls,
+            styles.circleControlBtn,
             {
-              bottom: carouselTopClearance
-            }
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.borderStrong
+            },
+            theme.shadows.md
           ]}
         >
+          <Ionicons
+            name={shopViewMode === 'map' ? 'list-outline' : 'map-outline'}
+            size={21}
+            color={theme.colors.ink}
+          />
+        </TouchableOpacity>
+
+        {shopViewMode === 'map' ? (
           <TouchableOpacity
             onPress={onLocateMe}
             activeOpacity={0.8}
             accessibilityRole="button"
-            accessibilityLabel="My Location"
+            accessibilityLabel="Current location"
             accessibilityState={{ busy: locatingLocation, selected: isCenteredOnUser }}
             style={styles.locateButton}
           >
@@ -374,7 +424,7 @@ export function DiscoverScreen({
             >
               <MaterialIcons
                 name={locatingLocation ? 'location-searching' : 'my-location'}
-                size={22}
+                size={21}
                 color={
                   locatingLocation || isCenteredOnUser
                     ? MAP_LOCATE_COLORS.active
@@ -383,8 +433,34 @@ export function DiscoverScreen({
               />
             </Animated.View>
           </TouchableOpacity>
-        </View>
-      ) : null}
+        ) : null}
+      </View>
+
+      <FilterSortSheet
+        visible={filterSheetVisible}
+        initialFilters={filters}
+        shops={shops}
+        salonCategory={salonCategory}
+        searchQuery={searchQuery}
+        favourites={favourites}
+        distancesMap={distancesMap}
+        hasLocation={Boolean(userLocation)}
+        priceCapOptions={priceCapOptions}
+        onClose={() => setFilterSheetVisible(false)}
+        onApply={onChangeFilters}
+      />
+
+      <BookingSelectionSheet
+        visible={Boolean(bookingChoiceShop)}
+        shop={bookingChoiceShop}
+        distanceKm={bookingChoiceShop ? (distancesMap[bookingChoiceShop.id] ?? null) : null}
+        distanceUnit={distanceUnit}
+        onClose={() => setBookingChoiceShop(null)}
+        onSelectMode={(shop, mode) => {
+          setBookingChoiceShop(null);
+          onOpenShopDetail(shop, mode);
+        }}
+      />
     </View>
   );
 }
@@ -397,65 +473,63 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16
   },
   listGap: {
-    height: 12
+    height: 10
   },
   listFeedbackBox: {
-    paddingTop: 48
+    paddingTop: 40
   },
   topOverlay: {
     position: 'absolute',
     left: 16,
     right: 16,
-    gap: 10
+    gap: 8
   },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8
+    gap: 10
   },
-  searchInputFlex: {
-    flex: 1
-  },
-  profileButton: {
-    borderRadius: 22
-  },
-  subPillsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8
-  },
-  subPillsLeft: {
+  searchBar: {
     flex: 1,
+    minHeight: 50,
+    borderRadius: 16
+  },
+  profileAvatarBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  categoryRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8
   },
-  viewSwitchPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    minHeight: 34
+  categoryChipsWrap: {
+    flex: 1,
+    minWidth: 0
   },
-  ticketPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  filterIconBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    minHeight: 32
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative'
   },
-  liveDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4
+  filterBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 17,
+    height: 17,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3
   },
   rightControls: {
     position: 'absolute',
@@ -463,10 +537,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10
   },
+  circleControlBtn: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
   locateButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     backgroundColor: MAP_LOCATE_COLORS.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: MAP_LOCATE_COLORS.border,
@@ -481,7 +563,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    borderRadius: 24,
+    borderRadius: 23,
     borderWidth: 2,
     borderColor: MAP_LOCATE_COLORS.active
   }

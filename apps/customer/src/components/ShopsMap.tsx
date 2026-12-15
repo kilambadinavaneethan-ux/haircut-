@@ -26,7 +26,7 @@ import {
   type FreeMapShopPin,
   SALON_TYPE_COLORS
 } from '@quickcut/shared';
-import { AppText, Card, EmptyState, UI_FLOATING_TAB_BAR_HEIGHT, useTheme } from '@quickcut/ui';
+import { AppText, Card, EmptyState, useTheme } from '@quickcut/ui';
 import {
   Coordinates,
   hasValidCoordinates,
@@ -59,11 +59,14 @@ interface ShopsMapProps {
   userLocation: Coordinates | null;
   distancesMap: Record<string, number>;
   distanceUnit?: 'km' | 'mi';
+  hasActiveTicket?: boolean;
+  activeTicketShopId?: string | null;
   topPadding: number;
   bottomInset: number;
   onMapReady: () => void;
   onUserPan?: () => void;
   onSelectShop: (shopId: string) => void;
+  onPressCard?: (shop: ShopWithQueueInfo) => void;
   onPressDirections: (shop: ShopWithQueueInfo) => void;
   onPressJoinQueue: (shop: ShopWithQueueInfo) => void;
   onSwitchToList?: () => void;
@@ -86,11 +89,14 @@ export function ShopsMap({
   userLocation,
   distancesMap,
   distanceUnit = 'km',
+  hasActiveTicket = false,
+  activeTicketShopId = null,
   topPadding,
   bottomInset,
   onMapReady,
   onUserPan,
   onSelectShop,
+  onPressCard,
   onPressDirections,
   onPressJoinQueue,
   onSwitchToList
@@ -111,8 +117,8 @@ export function ShopsMap({
 
   const mappableShops = useMemo(() => shops.filter(shop => hasValidCoordinates(shop)), [shops]);
 
-  const bottomBarOffset = Math.max(bottomInset, 10) + UI_FLOATING_TAB_BAR_HEIGHT + 12;
-  const mapBottomPadding = mappableShops.length > 0 ? bottomBarOffset + 205 : bottomBarOffset + 20;
+  const bottomBarOffset = Math.max(bottomInset, 8) + 64;
+  const mapBottomPadding = mappableShops.length > 0 ? bottomBarOffset + 158 : bottomBarOffset + 20;
 
   function resolveShopPinVisual(
     shop: ShopWithQueueInfo,
@@ -157,7 +163,7 @@ export function ShopsMap({
         left: 16
       },
       attributionBottomOffset:
-        mappableShops.length > 0 ? bottomBarOffset + 206 : bottomBarOffset + 96
+        mappableShops.length > 0 ? bottomBarOffset + 162 : bottomBarOffset + 84
     }),
     [mappableShops, selectedShopId, userLocation, topPadding, mapBottomPadding, bottomBarOffset]
   );
@@ -463,9 +469,12 @@ export function ShopsMap({
                 distanceUnit={distanceUnit}
                 isSelected={item.id === selectedShopId}
                 cardWidth={cardWidth}
+                hasActiveTicket={hasActiveTicket}
+                activeTicketShopId={activeTicketShopId}
                 onPressCard={pressed => {
                   onSelectShop(pressed.id);
                   animateToShop(pressed);
+                  onPressCard?.(pressed);
                 }}
                 onPressDirections={onPressDirections}
                 onPressJoinQueue={onPressJoinQueue}

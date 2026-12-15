@@ -1,7 +1,9 @@
 import {
   getSupabaseClient,
+  normalizeIndianMobile,
   ReferralValidationResult,
-  validateReferralCode
+  validateReferralCode,
+  withAuthTimeout
 } from '@quickcut/shared';
 import { ensureCustomerSupabaseStorage } from './supabaseStorage';
 
@@ -25,6 +27,7 @@ export interface SignUpCustomerParams {
 
 export interface SignUpCustomerResult {
   user: SessionUser | null;
+  needsEmailConfirmation: boolean;
   needsManualSignIn: boolean;
   alreadyExists: boolean;
 }
@@ -56,10 +59,12 @@ export function subscribeToAuthChanges(
 
 export async function signInWithEmail(email: string, password: string): Promise<SessionUser> {
   const supabase = getCustomerClient();
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email: email.trim(),
-    password
-  });
+  const { data, error } = await withAuthTimeout(
+    supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password
+    })
+  );
 
   if (error) throw error;
   if (!data.user) {
@@ -73,38 +78,49 @@ export async function signUpCustomerAccount(
 ): Promise<SignUpCustomerResult> {
   const supabase = getCustomerClient();
   const trimmedEmail = params.email.trim();
+  const normalizedPhone = params.phone?.trim() ? normalizeIndianMobile(params.phone) : null;
 
-  const { data, error } = await supabase.auth.signUp({
-    email: trimmedEmail,
-    password: params.password,
-    options: {
-      data: {
-        full_name: params.fullName.trim(),
-        phone: params.phone?.trim() || null,
-        role: 'customer',
-        referral_code: params.referralCode || null
+  const { data, error } = await withAuthTimeout(
+    supabase.auth.signUp({
+      email: trimmedEmail,
+      password: params.password,
+      options: {
+        data: {
+          full_name: params.fullName.trim(),
+          phone: normalizedPhone,
+          role: 'customer',
+          referral_code: params.referralCode || null
+        }
       }
-    }
-  });
+    })
+  );
 
   if (error) throw error;
 
   if (data.session?.user) {
     return {
       user: { id: data.session.user.id, email: data.session.user.email || '' },
+      needsEmailConfirmation: false,
       needsManualSignIn: false,
       alreadyExists: false
     };
   }
 
   if (data.user && data.user.identities && data.user.identities.length === 0) {
-    return { user: null, needsManualSignIn: false, alreadyExists: true };
+    return {
+      user: null,
+      needsEmailConfirmation: false,
+      needsManualSignIn: false,
+      alreadyExists: true
+    };
   }
 
-  const { data: signInData } = await supabase.auth.signInWithPassword({
-    email: trimmedEmail,
-    password: params.password
-  });
+  const { data: signInData, error: signInError } = await withAuthTimeout(
+    supabase.auth.signInWithPassword({
+      email: trimmedEmail,
+      password: params.password
+    })
+  );
 
   if (signInData?.session?.user) {
     return {
@@ -112,16 +128,42 @@ export async function signUpCustomerAccount(
         id: signInData.session.user.id,
         email: signInData.session.user.email || ''
       },
+      needsEmailConfirmation: false,
       needsManualSignIn: false,
       alreadyExists: false
     };
   }
 
-  if (data.user) {
-    return { user: null, needsManualSignIn: true, alreadyExists: false };
+  if (signInError) {
+    const msg = signInError.message.toLowerCase();
+    if (msg.includes('email not confirmed')) {
+      return {
+        user: null,
+        needsEmailConfirmation: true,
+        needsManualSignIn: true,
+        alreadyExists: false
+      };
+    }
+    if (!msg.includes('invalid login credentials')) {
+      throw signInError;
+    }
   }
 
-  return { user: null, needsManualSignIn: false, alreadyExists: false };
+  if (data.user) {
+    return {
+      user: null,
+      needsEmailConfirmation: !data.user.email_confirmed_at,
+      needsManualSignIn: true,
+      alreadyExists: false
+    };
+  }
+
+  return {
+    user: null,
+    needsEmailConfirmation: false,
+    needsManualSignIn: false,
+    alreadyExists: false
+  };
 }
 
 export async function sendPasswordResetEmail(email: string): Promise<void> {

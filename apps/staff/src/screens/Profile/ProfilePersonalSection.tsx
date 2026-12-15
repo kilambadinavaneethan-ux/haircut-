@@ -1,15 +1,13 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button, DetailRow, ErrorBanner, Input, SectionCard } from '@quickcut/ui';
-import { formatShortDate } from '../../utils/staffFormat';
 
 interface ProfilePersonalSectionProps {
   displayName: string;
   email: string;
   phone: string | null | undefined;
   userId: string;
-  profileCreatedAt: string | null | undefined;
-  shopStaffCreatedAt: string | null;
+  specialization: string;
   editing: boolean;
   nameInput: string;
   onChangeName: (val: string) => void;
@@ -28,8 +26,7 @@ export function ProfilePersonalSection({
   email,
   phone,
   userId,
-  profileCreatedAt,
-  shopStaffCreatedAt,
+  specialization,
   editing,
   nameInput,
   onChangeName,
@@ -52,7 +49,7 @@ export function ProfilePersonalSection({
   );
 
   return (
-    <SectionCard title="Personal details" rightAction={rightAction}>
+    <SectionCard title="Personal Information" rightAction={rightAction}>
       {formError ? (
         <View style={styles.errorWrap}>
           <ErrorBanner message={formError} />
@@ -95,15 +92,9 @@ export function ProfilePersonalSection({
       />
 
       <DetailRow
-        label="Member since"
-        icon="calendar-outline"
-        value={formatShortDate(profileCreatedAt)}
-      />
-
-      <DetailRow
-        label="At this shop since"
-        icon="time-outline"
-        value={formatShortDate(shopStaffCreatedAt)}
+        label="Specialization"
+        icon="cut-outline"
+        value={specialization}
         isLast
       />
     </SectionCard>

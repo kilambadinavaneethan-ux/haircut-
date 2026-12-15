@@ -1,10 +1,20 @@
-import React, { useMemo, useState } from 'react';
-import type { Profile } from '@quickcut/shared';
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  mapSupabaseAuthError,
+  normalizeIndianMobile,
+  type Profile,
+  validateAdminProvisionAccount,
+  validateConfirmPassword,
+  validateEmail,
+  validateFullName,
+  validateMobileNumber,
+  validatePassword
+} from '@quickcut/shared';
 import { AccountAccess } from './AccountAccess';
 import { getWebAccountEmail } from '../../utils/anomalyDetector';
 import { provisionWebAccount, updateWebUserRole } from '../../services/adminWebAccountService';
 import { AccountTable } from './AccountTable';
-import { EditRoleModal, ProvisionAccountModal } from './AccountModals';
+import { AdminWebProvisionField, EditRoleModal, ProvisionAccountModal } from './AccountModals';
 
 interface AccountManagementProps {
   adminId: string;
@@ -30,7 +40,27 @@ export function AccountManagement({ adminId, profiles, onProfileUpdated }: Accou
   const [newEmail, setNewEmail] = useState('');
   const [newPhone, setNewPhone] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [newConfirmPassword, setNewConfirmPassword] = useState('');
   const [newRole, setNewRole] = useState<Profile['role']>('staff');
+  const [hasAttemptedProvision, setHasAttemptedProvision] = useState(false);
+  const [provisionFieldErrors, setProvisionFieldErrors] = useState<
+    Partial<Record<AdminWebProvisionField, string>>
+  >({});
+  const [provisionServerError, setProvisionServerError] = useState<string | null>(null);
+
+  const provisionLockRef = useRef(false);
+  const fullNameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const confirmPasswordRef = useRef<HTMLInputElement>(null);
+  const provisionFieldRefs = {
+    fullName: fullNameRef,
+    email: emailRef,
+    phone: phoneRef,
+    password: passwordRef,
+    confirmPassword: confirmPasswordRef
+  };
 
   const [loading, setLoading] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState<{
@@ -93,18 +123,43 @@ export function AccountManagement({ adminId, profiles, onProfileUpdated }: Accou
 
   const handleProvisionAccount = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newName.trim() || !newEmail.trim() || !newPassword.trim()) return;
+    if (provisionLockRef.current || loading) return;
+    setHasAttemptedProvision(true);
+    setProvisionServerError(null);
 
+    const validation = validateAdminProvisionAccount({
+      role: newRole,
+      fullName: newName,
+      email: newEmail,
+      phone: newPhone,
+      password: newPassword,
+      confirmPassword: newConfirmPassword
+    });
+    setProvisionFieldErrors(validation.errors as Partial<Record<AdminWebProvisionField, string>>);
+    if (!validation.valid) {
+      const first = validation.firstErrorField as AdminWebProvisionField | null;
+      if (first && first !== 'role') {
+        const el = provisionFieldRefs[first]?.current;
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.focus();
+        }
+      }
+      return;
+    }
+
+    provisionLockRef.current = true;
     setLoading(true);
     setFeedbackMessage(null);
 
     try {
+      const normalizedPhone = newPhone.trim() ? normalizeIndianMobile(newPhone) : null;
       const created = await provisionWebAccount({
         adminId,
         role: newRole,
         name: newName.trim(),
         email: newEmail.trim(),
-        phone: newPhone.trim() || null,
+        phone: normalizedPhone,
         password: newPassword
       });
 
@@ -113,20 +168,21 @@ export function AccountManagement({ adminId, profiles, onProfileUpdated }: Accou
 
       setFeedbackMessage({
         type: 'success',
-        text: `Successfully provisioned ${newRole.toUpperCase()} account for ${newName} (${newEmail}).`
+        text: `Successfully provisioned ${newRole.toUpperCase()} account for ${newName.trim()} (${newEmail.trim()}).`
       });
       setShowProvisionModal(false);
       setNewName('');
       setNewEmail('');
       setNewPhone('');
       setNewPassword('');
+      setNewConfirmPassword('');
+      setHasAttemptedProvision(false);
+      setProvisionFieldErrors({});
+      setProvisionServerError(null);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Auth provisioning failed';
-      setFeedbackMessage({
-        type: 'error',
-        text: `Provisioning failed: ${msg}`
-      });
+      setProvisionServerError(mapSupabaseAuthError(err, { context: 'provision' }));
     } finally {
+      provisionLockRef.current = false;
       setLoading(false);
     }
   };
@@ -169,7 +225,12 @@ export function AccountManagement({ adminId, profiles, onProfileUpdated }: Accou
 
         <button
           type="button"
-          onClick={() => setShowProvisionModal(true)}
+          onClick={() => {
+            setProvisionFieldErrors({});
+            setProvisionServerError(null);
+            setHasAttemptedProvision(false);
+            setShowProvisionModal(true);
+          }}
           style={{
             background: 'var(--accent-gold)',
             color: 'var(--text-inverse)',
@@ -285,13 +346,87 @@ export function AccountManagement({ adminId, profiles, onProfileUpdated }: Accou
           email={newEmail}
           phone={newPhone}
           password={newPassword}
+          confirmPassword={newConfirmPassword}
           loading={loading}
+          fieldErrors={provisionFieldErrors}
+          serverError={provisionServerError}
+          fieldRefs={provisionFieldRefs}
           onRoleChange={setNewRole}
-          onNameChange={setNewName}
-          onEmailChange={setNewEmail}
-          onPhoneChange={setNewPhone}
-          onPasswordChange={setNewPassword}
-          onClose={() => setShowProvisionModal(false)}
+          onNameChange={val => {
+            setNewName(val);
+            if (hasAttemptedProvision || provisionFieldErrors.fullName) {
+              const err = validateFullName(val);
+              setProvisionFieldErrors(prev => {
+                const next = { ...prev };
+                if (err) next.fullName = err;
+                else delete next.fullName;
+                return next;
+              });
+            }
+          }}
+          onEmailChange={val => {
+            setNewEmail(val);
+            if (hasAttemptedProvision || provisionFieldErrors.email) {
+              const err = validateEmail(val);
+              setProvisionFieldErrors(prev => {
+                const next = { ...prev };
+                if (err) next.email = err;
+                else delete next.email;
+                return next;
+              });
+            }
+          }}
+          onPhoneChange={val => {
+            setNewPhone(val);
+            if (hasAttemptedProvision || provisionFieldErrors.phone) {
+              const err = validateMobileNumber(val, { required: false });
+              setProvisionFieldErrors(prev => {
+                const next = { ...prev };
+                if (err) next.phone = err;
+                else delete next.phone;
+                return next;
+              });
+            }
+          }}
+          onPasswordChange={val => {
+            setNewPassword(val);
+            if (hasAttemptedProvision || provisionFieldErrors.password) {
+              const err = validatePassword(val);
+              setProvisionFieldErrors(prev => {
+                const next = { ...prev };
+                if (err) next.password = err;
+                else delete next.password;
+                return next;
+              });
+            }
+            if (hasAttemptedProvision || provisionFieldErrors.confirmPassword) {
+              const err = validateConfirmPassword(val, newConfirmPassword);
+              setProvisionFieldErrors(prev => {
+                const next = { ...prev };
+                if (err) next.confirmPassword = err;
+                else delete next.confirmPassword;
+                return next;
+              });
+            }
+          }}
+          onConfirmPasswordChange={val => {
+            setNewConfirmPassword(val);
+            if (hasAttemptedProvision || provisionFieldErrors.confirmPassword) {
+              const err = validateConfirmPassword(newPassword, val);
+              setProvisionFieldErrors(prev => {
+                const next = { ...prev };
+                if (err) next.confirmPassword = err;
+                else delete next.confirmPassword;
+                return next;
+              });
+            }
+          }}
+          onClose={() => {
+            setShowProvisionModal(false);
+            setProvisionFieldErrors({});
+            setProvisionServerError(null);
+            setHasAttemptedProvision(false);
+          }}
           onSubmit={e => void handleProvisionAccount(e)}
         />
       )}

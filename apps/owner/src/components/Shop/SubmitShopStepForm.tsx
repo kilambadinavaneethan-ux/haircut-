@@ -1,13 +1,17 @@
-import React, { useState } from 'react';
+import React, { RefObject, useState } from 'react';
 import {
   formatShopTime12h,
   getWebBrowserCoordinates,
   SALON_TYPE_BADGES,
-  type SalonType
+  type SalonType,
+  UI_ERROR_COLORS
 } from '@quickcut/shared';
 import { THEME } from '../../theme';
+import { getWebInputErrorStyle, WebFieldError } from '../WebValidationUI';
 import { IconMapPin, IconPhone, IconStore } from '../../components/Icons';
 import { CLOSING_TIME_PRESETS, OPENING_TIME_PRESETS, ShopTimePicker } from './ShopTimePicker';
+
+export type SubmitShopField = 'salonType' | 'shopName' | 'shopPhone' | 'shopAddress' | 'hours';
 
 interface SubmitShopStepFormProps {
   activeStep: 1 | 2 | 3;
@@ -27,6 +31,10 @@ interface SubmitShopStepFormProps {
   onChangeOpeningTime: (value: string) => void;
   closingTime: string;
   onChangeClosingTime: (value: string) => void;
+  fieldErrors?: Partial<Record<SubmitShopField, string>>;
+  nameInputRef?: RefObject<HTMLInputElement | null>;
+  phoneInputRef?: RefObject<HTMLInputElement | null>;
+  addressInputRef?: RefObject<HTMLTextAreaElement | null>;
 }
 
 export function SubmitShopStepForm({
@@ -46,7 +54,11 @@ export function SubmitShopStepForm({
   openingTime,
   onChangeOpeningTime,
   closingTime,
-  onChangeClosingTime
+  onChangeClosingTime,
+  fieldErrors = {},
+  nameInputRef,
+  phoneInputRef,
+  addressInputRef
 }: SubmitShopStepFormProps) {
   const [locatingGps, setLocatingGps] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
@@ -78,7 +90,18 @@ export function SubmitShopStepForm({
   if (activeStep === 1) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div>
+        <div
+          style={
+            fieldErrors.salonType
+              ? {
+                  padding: 10,
+                  borderRadius: THEME.radii.md,
+                  border: `1px solid ${UI_ERROR_COLORS.border}`,
+                  backgroundColor: UI_ERROR_COLORS.background
+                }
+              : undefined
+          }
+        >
           <label
             style={{
               display: 'block',
@@ -118,6 +141,7 @@ export function SubmitShopStepForm({
               );
             })}
           </div>
+          <WebFieldError message={fieldErrors.salonType} />
         </div>
 
         <div>
@@ -148,14 +172,20 @@ export function SubmitShopStepForm({
               <IconStore size={16} />
             </span>
             <input
+              ref={nameInputRef}
               type="text"
               placeholder="e.g. Royal Fade Studio"
               value={name}
               onChange={e => onChangeName(e.target.value)}
-              style={{ width: '100%', paddingLeft: 38, boxSizing: 'border-box' }}
-              required
+              style={{
+                width: '100%',
+                paddingLeft: 38,
+                boxSizing: 'border-box',
+                ...getWebInputErrorStyle(Boolean(fieldErrors.shopName))
+              }}
             />
           </div>
+          <WebFieldError message={fieldErrors.shopName} />
         </div>
 
         <div>
@@ -186,13 +216,20 @@ export function SubmitShopStepForm({
               <IconPhone size={16} />
             </span>
             <input
+              ref={phoneInputRef}
               type="text"
-              placeholder="+91 80 1234 5678"
+              placeholder="+91 98765 43210"
               value={phone}
               onChange={e => onChangePhone(e.target.value)}
-              style={{ width: '100%', paddingLeft: 38, boxSizing: 'border-box' }}
+              style={{
+                width: '100%',
+                paddingLeft: 38,
+                boxSizing: 'border-box',
+                ...getWebInputErrorStyle(Boolean(fieldErrors.shopPhone))
+              }}
             />
           </div>
+          <WebFieldError message={fieldErrors.shopPhone} />
         </div>
 
         <div
@@ -258,6 +295,7 @@ export function SubmitShopStepForm({
               <IconMapPin size={16} />
             </span>
             <textarea
+              ref={addressInputRef}
               rows={2}
               placeholder="e.g. 74 100ft Road, Indiranagar, Bengaluru, Karnataka 560038"
               value={address}
@@ -266,11 +304,12 @@ export function SubmitShopStepForm({
                 width: '100%',
                 paddingLeft: 38,
                 boxSizing: 'border-box',
-                resize: 'vertical'
+                resize: 'vertical',
+                ...getWebInputErrorStyle(Boolean(fieldErrors.shopAddress))
               }}
-              required
             />
           </div>
+          <WebFieldError message={fieldErrors.shopAddress} />
         </div>
 
         <div>
@@ -392,21 +431,35 @@ export function SubmitShopStepForm({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-        <ShopTimePicker
-          label="Opening Time"
-          value={openingTime}
-          onChange={onChangeOpeningTime}
-          presets={OPENING_TIME_PRESETS}
-          fallbackTime="09:00:00"
-        />
-        <ShopTimePicker
-          label="Closing Time"
-          value={closingTime}
-          onChange={onChangeClosingTime}
-          presets={CLOSING_TIME_PRESETS}
-          fallbackTime="21:00:00"
-        />
+      <div
+        style={
+          fieldErrors.hours
+            ? {
+                padding: 10,
+                borderRadius: THEME.radii.md,
+                border: `1px solid ${UI_ERROR_COLORS.border}`,
+                backgroundColor: UI_ERROR_COLORS.background
+              }
+            : undefined
+        }
+      >
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+          <ShopTimePicker
+            label="Opening Time"
+            value={openingTime}
+            onChange={onChangeOpeningTime}
+            presets={OPENING_TIME_PRESETS}
+            fallbackTime="09:00:00"
+          />
+          <ShopTimePicker
+            label="Closing Time"
+            value={closingTime}
+            onChange={onChangeClosingTime}
+            presets={CLOSING_TIME_PRESETS}
+            fallbackTime="21:00:00"
+          />
+        </div>
+        <WebFieldError message={fieldErrors.hours} />
       </div>
 
       <div

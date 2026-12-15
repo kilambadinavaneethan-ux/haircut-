@@ -2,15 +2,17 @@ import React, { useEffect } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppText, FloatingTabBar, LoadingState, useTheme, WalkinCustomerModal } from '@quickcut/ui';
+import { AppText, FloatingTabBar, LoadingState, useTheme } from '@quickcut/ui';
 import { JoinShopCodeModal } from '../components/JoinShopCodeModal';
 import { StaffQRScannerModal } from '../components/StaffQRScannerModal';
+import { StaffWalkinModal } from '../components/StaffWalkinModal';
 import { STAFF_TABS } from '../constants/staff';
 import { useStaffStation } from '../hooks/useStaffStation';
 import { StaffAuthScreen } from '../screens/Auth/StaffAuthScreen';
 import { HomeScreen } from '../screens/Home/HomeScreen';
 import { ProfileScreen } from '../screens/Profile/ProfileScreen';
 import { JoinShopEmptyScreen } from '../screens/Unassigned/JoinShopEmptyScreen';
+import { staffT } from '../utils/staffI18n';
 
 interface RootNavigatorProps {
   onBack?: () => void;
@@ -105,11 +107,13 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   const staffName =
     station.profile?.full_name?.trim() || station.sessionUser.email.split('@')[0] || 'Barber';
 
-  const tabsWithBadge = STAFF_TABS.map(tab =>
-    tab.key === 'home' && station.waitingEntries.length > 0
-      ? { ...tab, badge: station.waitingEntries.length }
-      : tab
-  );
+  const tabsWithBadge = STAFF_TABS.map(tab => ({
+    ...tab,
+    label: staffT(tab.key, station.settings.language, tab.label),
+    ...(tab.key === 'home' && station.waitingEntries.length > 0
+      ? { badge: station.waitingEntries.length }
+      : {})
+  }));
 
   return (
     <SafeAreaView
@@ -122,6 +126,9 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         <HomeScreen
           chair={station.myBarberId}
           available={station.myBarberIsActive}
+          activeBreakKind={station.activeBreakKind}
+          breakEndsAt={station.settings.breakEndsAt}
+          language={station.settings.language}
           reload={station.retryLoadShop}
           staffName={staffName}
           assignedShop={station.assignedShop}
@@ -129,16 +136,18 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           waitingEntries={station.waitingEntries}
           skippedEntries={station.skippedEntries}
           todayAppointments={station.todayAppointments}
+          overdueAppointments={station.overdueAppointments}
+          processingAppointmentId={station.processingAppointmentId}
           shopStylists={station.shopStylists}
-          estimatedWaitLabel={station.estimatedWaitLabel}
           servedTodayCount={station.servedTodayCount}
           isQueuePaused={station.isQueuePaused}
           loadingQueue={station.loadingQueue}
           refreshing={station.refreshing}
           queueError={station.queueError}
-          onBack={onBack}
           onRefresh={station.handleRefresh}
           onTogglePauseQueue={station.handleTogglePauseQueue}
+          onSetBreakEndTime={breakEndsAt => station.handleUpdateSettings({ breakEndsAt })}
+          onViewSalonInfo={() => station.setActiveTab('profile')}
           onOpenQRScanner={entry => {
             station.setTargetEntryForQR(entry);
             station.setScannerVisible(true);
@@ -152,8 +161,13 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onAdvanceStage={(entryServiceId, status, nextStylistId) =>
             void station.handleAdvanceStage(entryServiceId, status, nextStylistId)
           }
+          onReassignStylist={(entry, barberId) =>
+            void station.handleReassignStylist(entry, barberId)
+          }
+          onReportIssue={(entry, reason) => void station.handleReportIssue(entry, reason)}
           onMarkCancelled={station.handleMarkCancelled}
           onMarkNoShow={station.handleMarkNoShow}
+          onUpdateAppointmentStatus={station.handleUpdateAppointmentStatus}
         />
       ) : (
         <ProfileScreen
@@ -162,6 +176,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           profile={station.profile}
           assignedShop={station.assignedShop}
           staffRole={station.staffRole}
+          myBarberName={station.myBarberName}
           myBarberIsActive={station.myBarberIsActive}
           hasActiveInChair={!!station.inChairEntry}
           shopStaffCreatedAt={station.shopStaffCreatedAt}
@@ -170,12 +185,18 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           referralCount={station.referralCount}
           staffNumbers={station.staffNumbers}
           autoRefreshQueue={station.settings.autoRefreshQueue}
+          notificationsEnabled={station.settings.notificationsEnabled}
+          language={station.settings.language}
           stationError={station.stationError}
           onRetryLoadShop={station.retryLoadShop}
           onUpdateProfile={station.handleUpdateProfile}
           onToggleAutoRefresh={enabled =>
             station.handleUpdateSettings({ autoRefreshQueue: enabled })
           }
+          onToggleNotifications={enabled =>
+            station.handleUpdateSettings({ notificationsEnabled: enabled })
+          }
+          onChangeLanguage={language => station.handleUpdateSettings({ language })}
           onOpenSwitchShop={() => station.setJoinShopModalVisible(true)}
           onLeaveShop={station.handleLeaveShop}
           onSignOut={station.handleSignOut}
@@ -184,13 +205,14 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
 
       <View
         pointerEvents="box-none"
-        style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 10) }]}
+        style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 8) }]}
       >
         <FloatingTabBar
           tabs={tabsWithBadge}
           activeTab={station.activeTab}
           onSelectTab={station.setActiveTab}
           embedded
+          compact
         />
       </View>
 
@@ -203,10 +225,12 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         onVerifyCode={station.handleVerifyQRScan}
       />
 
-      <WalkinCustomerModal
+      <StaffWalkinModal
         visible={station.walkinModalVisible}
         shopId={station.assignedShop.id}
         services={station.services}
+        shopStylists={station.shopStylists}
+        defaultBarberId={station.myBarberId}
         onClose={() => station.setWalkinModalVisible(false)}
         onAddWalkin={station.handleAddWalkin}
       />

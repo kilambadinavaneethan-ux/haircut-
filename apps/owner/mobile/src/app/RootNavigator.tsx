@@ -12,12 +12,17 @@ import { StaffCredentialsReceiptModal } from '../components/StaffCredentialsRece
 import { OWNER_TABS } from '../constants/owner';
 import { useOwnerApp } from '../hooks/useOwnerApp';
 import { AuthScreen } from '../screens/Auth/AuthScreen';
+import { ExpensesScreen } from '../screens/Expenses/ExpensesScreen';
 import { HomeScreen } from '../screens/Home/HomeScreen';
 import { FirstShopScreen } from '../screens/Onboarding/FirstShopScreen';
 import { ProfileScreen } from '../screens/Profile/ProfileScreen';
 import { QueueScreen } from '../screens/Queue/QueueScreen';
+import { ReportsScreen } from '../screens/Reports/ReportsScreen';
+import { StaffSalariesScreen } from '../screens/Salaries/StaffSalariesScreen';
 import { ServicesScreen } from '../screens/Services/ServicesScreen';
+import { SettlementsScreen } from '../screens/Settlements/SettlementsScreen';
 import { StaffScreen } from '../screens/Staff/StaffScreen';
+import { ownerT } from '../utils/ownerI18n';
 
 interface RootNavigatorProps {
   onBack?: () => void;
@@ -54,6 +59,10 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       }
       if (app.addShopVisible) {
         app.setAddShopVisible(false);
+        return true;
+      }
+      if (app.subScreen) {
+        app.setSubScreen(null);
         return true;
       }
       if (app.ownerUser && app.activeShop && app.activeTab !== 'home') {
@@ -117,6 +126,8 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
         <FirstShopScreen
           ownerName={app.ownerUser.name}
+          initialDraft={app.pendingShopRecovery?.draft}
+          initialError={app.pendingShopRecovery?.error}
           onBack={onBack}
           onSignOut={() => void app.handleSignOut()}
           onCreateShop={app.createAdditionalShop}
@@ -125,11 +136,11 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     );
   }
 
-  const tabsWithBadge = OWNER_TABS.map(tab =>
-    tab.key === 'queue' && app.waitingBadgeCount > 0
-      ? { ...tab, badge: app.waitingBadgeCount }
-      : tab
-  );
+  const tabsWithBadge = OWNER_TABS.map(tab => ({
+    ...tab,
+    label: ownerT(tab.key, app.settings.language, tab.label),
+    ...(tab.key === 'queue' && app.waitingBadgeCount > 0 ? { badge: app.waitingBadgeCount } : {})
+  }));
 
   return (
     <SafeAreaView
@@ -141,42 +152,74 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       <ShopSwitcher
         shops={app.shops}
         activeShop={app.activeShop}
+        ownerName={app.ownerProfile?.full_name || app.ownerUser.name}
         onSelectShop={app.selectShop}
         onOpenAddShop={() => app.setAddShopVisible(true)}
         onPressSetLocation={() => {
           app.setActiveTab('profile');
           app.triggerScrollToLocation();
         }}
+        onOpenProfile={() => app.setActiveTab('profile')}
         onBack={onBack}
       />
 
-      {app.activeTab === 'home' ? (
+      {app.subScreen === 'reports' ? (
+        <ReportsScreen
+          activeShop={app.activeShop}
+          activeQueueEntries={app.activeQueueEntries}
+          completedEntries30d={app.completedEntries30d}
+          appointments={app.appointments}
+          barbers={app.barbers}
+          onBack={() => app.setSubScreen(null)}
+        />
+      ) : app.subScreen === 'expenses' ? (
+        <ExpensesScreen activeShop={app.activeShop} onBack={() => app.setSubScreen(null)} />
+      ) : app.subScreen === 'settlements' ? (
+        <SettlementsScreen activeShop={app.activeShop} onBack={() => app.setSubScreen(null)} />
+      ) : app.subScreen === 'salaries' ? (
+        <StaffSalariesScreen
+          activeShop={app.activeShop}
+          barbers={app.barbers}
+          staffList={app.staffList}
+          onBack={() => app.setSubScreen(null)}
+        />
+      ) : app.activeTab === 'home' ? (
         <HomeScreen
           ownerName={app.ownerProfile?.full_name || app.ownerUser.name}
           activeShop={app.activeShop}
           activeQueueEntries={app.activeQueueEntries}
           completedEntries30d={app.completedEntries30d}
+          appointments={app.appointments}
           barbers={app.barbers}
+          services={app.services}
+          language={app.settings.language}
           loadingData={app.loadingData}
           refreshing={app.refreshing}
           dataError={app.dataError}
           onRetry={() => void app.loadOwnerData()}
           onRefresh={app.handleRefresh}
           onToggleQueuePause={() => void app.handleToggleQueuePause()}
-          onOpenEditShop={() => app.setEditingShop(app.activeShop)}
-          onOpenAddService={() => {
-            app.setEditingService(null);
-            app.setServiceModalVisible(true);
+          onOpenReports={() => app.setSubScreen('reports')}
+          onOpenExpenses={() => app.setSubScreen('expenses')}
+          onOpenSettlements={() => app.setSubScreen('settlements')}
+          onOpenSalaries={() => app.setSubScreen('salaries')}
+          onOpenQueue={() => app.setActiveTab('queue')}
+          onOpenStaff={() => app.setActiveTab('staff')}
+          onOpenSalonSettings={() => {
+            app.setActiveTab('profile');
+            app.setEditingShop(app.activeShop);
           }}
-          onOpenGiveStaffAccount={() => app.setStaffModalVisible(true)}
-          onShareReferralCode={() => void app.handleShareActiveReferral()}
         />
       ) : null}
 
-      {app.activeTab === 'queue' ? (
+      {!app.subScreen && app.activeTab === 'queue' ? (
         <QueueScreen
           activeQueueEntries={app.activeQueueEntries}
+          completedEntries30d={app.completedEntries30d}
           appointments={app.appointments}
+          overdueAppointments={app.overdueAppointments}
+          shopTimezone={app.activeShop?.timezone || 'Asia/Kolkata'}
+          processingAppointmentId={app.processingAppointmentId}
           loadingData={app.loadingData}
           refreshing={app.refreshing}
           isLive={app.isLive}
@@ -194,13 +237,14 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         />
       ) : null}
 
-      {app.activeTab === 'staff' ? (
+      {!app.subScreen && app.activeTab === 'staff' ? (
         <StaffScreen
           activeShop={app.activeShop}
           barbers={app.barbers}
           staffList={app.staffList}
           services={app.services}
           staffServices={app.staffServices}
+          completedEntries30d={app.completedEntries30d}
           loadingData={app.loadingData}
           refreshing={app.refreshing}
           dataError={app.dataError}
@@ -213,7 +257,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         />
       ) : null}
 
-      {app.activeTab === 'services' ? (
+      {!app.subScreen && app.activeTab === 'services' ? (
         <ServicesScreen
           services={app.services}
           loadingData={app.loadingData}
@@ -234,7 +278,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         />
       ) : null}
 
-      {app.activeTab === 'profile' ? (
+      {!app.subScreen && app.activeTab === 'profile' ? (
         <ProfileScreen
           ownerEmail={app.ownerUser.email}
           ownerName={app.ownerUser.name}
@@ -242,9 +286,21 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           shops={app.shops}
           activeShop={app.activeShop}
           scrollToLocationSignal={app.scrollToLocationSignal}
+          language={app.settings.language}
+          notificationsEnabled={app.settings.notificationsEnabled}
+          autoRefreshQueue={app.settings.autoRefreshQueue}
+          onChangeLanguage={language => app.handleUpdateSettings({ language })}
+          onToggleNotifications={notificationsEnabled =>
+            app.handleUpdateSettings({ notificationsEnabled })
+          }
+          onToggleAutoRefresh={autoRefreshQueue =>
+            app.handleUpdateSettings({ autoRefreshQueue })
+          }
           onSelectShop={app.selectShop}
           onOpenAddShop={() => app.setAddShopVisible(true)}
           onOpenEditShop={shop => app.setEditingShop(shop)}
+          onOpenSettlements={() => app.setSubScreen('settlements')}
+          onOpenReports={() => app.setSubScreen('reports')}
           onSavePersonalDetails={app.handleSavePersonalDetails}
           onSaveShopLocation={app.handleSaveShopLocation}
           onSignOut={() => void app.handleSignOut()}
@@ -253,13 +309,14 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
 
       <View
         pointerEvents="box-none"
-        style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 10) }]}
+        style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 8) }]}
       >
         <FloatingTabBar
           tabs={tabsWithBadge}
           activeTab={app.activeTab}
           onSelectTab={app.setActiveTab}
           embedded
+          compact
         />
       </View>
 

@@ -24,10 +24,8 @@ export function SettingsSection({ title, children, style }: SettingsSectionProps
           styles.card,
           {
             backgroundColor: theme.colors.surface,
-            borderColor: theme.colors.border,
-            borderRadius: theme.radius.xl
-          },
-          theme.shadows.sm
+            borderColor: theme.colors.border
+          }
         ]}
       >
         {children}
@@ -44,6 +42,7 @@ interface SettingsRowProps {
   trailingText?: string;
   onPress?: () => void;
   destructive?: boolean;
+  disabled?: boolean;
   isLast?: boolean;
   accessibilityLabel?: string;
   children?: React.ReactNode;
@@ -57,6 +56,7 @@ export function SettingsRow({
   trailingText,
   onPress,
   destructive = false,
+  disabled = false,
   isLast = false,
   accessibilityLabel,
   children
@@ -69,8 +69,9 @@ export function SettingsRow({
       style={[
         styles.rowContainer,
         {
-          borderBottomWidth: isLast ? 0 : 1,
-          borderBottomColor: theme.colors.borderSubtle
+          borderBottomWidth: isLast ? 0 : StyleSheet.hairlineWidth,
+          borderBottomColor: theme.colors.borderSubtle,
+          opacity: disabled ? 0.6 : 1
         }
       ]}
     >
@@ -119,7 +120,8 @@ export function SettingsRow({
     return (
       <TouchableOpacity
         onPress={onPress}
-        activeOpacity={0.75}
+        disabled={disabled}
+        activeOpacity={0.72}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? title}
         style={styles.pressable}
@@ -134,22 +136,26 @@ export function SettingsRow({
 
 const styles = StyleSheet.create({
   sectionWrap: {
-    marginBottom: 18
+    marginBottom: 14
   },
   sectionTitle: {
-    letterSpacing: 0.9,
-    marginBottom: 8,
+    letterSpacing: 0.7,
+    marginBottom: 6,
     marginLeft: 4
   },
   card: {
     borderWidth: 1,
-    paddingHorizontal: 16
+    borderRadius: 14,
+    overflow: 'hidden'
   },
   pressable: {
-    minHeight: 48
+    minHeight: 52
   },
   rowContainer: {
-    paddingVertical: 14
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    minHeight: 52,
+    justifyContent: 'center'
   },
   rowMain: {
     flexDirection: 'row',
@@ -165,7 +171,7 @@ const styles = StyleSheet.create({
   textCol: {
     flex: 1,
     minWidth: 0,
-    gap: 2
+    gap: 1
   },
   trailingWrap: {
     marginLeft: 8,
@@ -179,6 +185,6 @@ const styles = StyleSheet.create({
     marginLeft: 8
   },
   extraContent: {
-    marginTop: 12
+    marginTop: 10
   }
 });

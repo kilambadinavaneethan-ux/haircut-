@@ -6,7 +6,7 @@ import {
   normalizeShopJoinCode,
   type RedeemShopJoinCodeResult
 } from '@quickcut/shared';
-import { AppText, Button, Card, ErrorBanner, Input, ModalSheet, useTheme } from '@quickcut/ui';
+import { AppText, Button, Card, Input, ModalSheet, useTheme } from '@quickcut/ui';
 import { redeemStaffShopCode } from '../services/staffShopService';
 
 function mapRedeemError(result: RedeemShopJoinCodeResult): string {
@@ -68,8 +68,13 @@ export function JoinShopCodeForm({
   };
 
   const handlePrimaryPress = async () => {
-    if (!isComplete || submitting) {
-      setErrorMsg('Enter the full 8-character owner code (XXXX-XXXX).');
+    if (submitting) return;
+    if (!normalized) {
+      setErrorMsg('Please enter your joining code.');
+      return;
+    }
+    if (!isComplete) {
+      setErrorMsg('Invalid or expired joining code. Enter all 8 characters (XXXX-XXXX).');
       return;
     }
 
@@ -114,8 +119,6 @@ export function JoinShopCodeForm({
         selectTextOnFocus
         errorText={errorMsg ?? undefined}
       />
-
-      {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
 
       {confirming && hasCurrentShop ? (
         <Card
@@ -162,7 +165,6 @@ export function JoinShopCodeForm({
           }
           variant="primary"
           loading={submitting}
-          disabled={!isComplete}
           onPress={handlePrimaryPress}
           style={styles.actionBtn}
         />

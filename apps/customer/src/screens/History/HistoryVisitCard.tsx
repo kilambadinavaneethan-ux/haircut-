@@ -1,158 +1,143 @@
-import { Review } from './Review';
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { QueueEntryWithDetails } from '@quickcut/shared';
-import { AppText, Card, StatusPill, useTheme } from '@quickcut/ui';
+import { AppText, StatusPill, useTheme } from '@quickcut/ui';
+import {
+  formatHistoryDateTime,
+  formatRecordCurrency,
+  getHistoryStatusPresentation,
+  type UnifiedBookingRecord
+} from '../../utils/historyUi';
+import { Review } from './Review';
 
 interface HistoryVisitCardProps {
-  entry: QueueEntryWithDetails;
+  record: UnifiedBookingRecord;
+  onPress: (record: UnifiedBookingRecord) => void;
+  onRatePress?: (record: UnifiedBookingRecord) => void;
 }
 
-function getStatusBadgeProps(status: string) {
-  switch (status) {
-    case 'completed':
-      return {
-        label: 'Completed',
-        tone: 'success' as const,
-        icon: 'checkmark-done' as const
-      };
-    case 'cancelled':
-      return {
-        label: 'Cancelled',
-        tone: 'neutral' as const,
-        icon: 'close-circle-outline' as const
-      };
-    case 'no_show':
-      return {
-        label: 'No Show',
-        tone: 'warning' as const,
-        icon: 'alert-circle-outline' as const
-      };
-    default:
-      return {
-        label: status,
-        tone: 'neutral' as const,
-        icon: 'ellipse-outline' as const
-      };
-  }
-}
-
-export function HistoryVisitCard({ entry }: HistoryVisitCardProps) {
+export const HistoryVisitCard = React.memo(function HistoryVisitCard({
+  record,
+  onPress,
+  onRatePress
+}: HistoryVisitCardProps) {
   const theme = useTheme();
-  const entryDate = new Date(entry.created_at);
-  const formattedDate = entryDate.toLocaleDateString('en-US', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric'
-  });
-  const formattedTime = entryDate.toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit'
-  });
+  const statusBadge = getHistoryStatusPresentation(record.displayStatus);
+  const priceText = formatRecordCurrency(record.totalAmountPaise);
+  const dateText = formatHistoryDateTime(record.timestampIso, record.shopTimezone);
+  const isUpcoming = record.tab === 'upcoming';
 
-  const badge = getStatusBadgeProps(entry.status);
+  const dateLine =
+    isUpcoming && record.durationMinutes ? `${dateText} · ${record.durationMinutes} min` : dateText;
 
   return (
-    <Card style={styles.card}>
-      <View style={styles.cardHeader}>
-        <View style={styles.shopInfo}>
-          <AppText variant="subheading" weight="700" numberOfLines={1}>
-            {entry.shop?.name || 'QuickCut Barbershop'}
-          </AppText>
-          <AppText variant="caption" color="muted">
-            Ticket #{entry.queue_number}
-          </AppText>
+    <TouchableOpacity
+      activeOpacity={0.78}
+      onPress={() => onPress(record)}
+      accessibilityRole="button"
+      accessibilityLabel={`${record.shopName}, ${record.serviceName}, ${statusBadge.label}, ${dateText}`}
+      style={[
+        styles.card,
+        {
+          backgroundColor: theme.colors.surface,
+          borderColor: theme.colors.border
+        }
+      ]}
+    >
+      {/* Row 1: Salon name + Status pill + Chevron */}
+      <View style={styles.topRow}>
+        <AppText variant="body" weight="700" numberOfLines={1} style={styles.shopName}>
+          {record.shopName}
+        </AppText>
+
+        <View style={styles.topRight}>
+          <StatusPill label={statusBadge.label} tone={statusBadge.tone} icon={statusBadge.icon} />
+          <Ionicons name="chevron-forward" size={16} color={theme.colors.textMuted} />
         </View>
-        <StatusPill label={badge.label} tone={badge.tone} icon={badge.icon} />
       </View>
 
-      <View
-        style={[
-          styles.serviceRow,
-          {
-            borderTopColor: theme.colors.borderSubtle,
-            borderBottomColor: theme.colors.borderSubtle
-          }
-        ]}
-      >
-        <View style={styles.serviceLeft}>
-          <Ionicons name="cut-outline" size={14} color={theme.colors.accent} />
-          <AppText variant="body" weight="600" numberOfLines={2} style={styles.serviceName}>
-            {entry.service?.name || 'Standard Cut'}
-          </AppText>
-        </View>
-        {entry.final_price_paise != null ? (
-          <AppText variant="body" color="accent" weight="800" style={styles.servicePrice}>
-            ₹{entry.final_price_paise / 100}
+      {/* Row 2: Service name + Price */}
+      <View style={styles.middleRow}>
+        <AppText
+          variant="caption"
+          weight="600"
+          color="secondary"
+          numberOfLines={1}
+          style={styles.serviceName}
+        >
+          {record.serviceName}
+        </AppText>
+
+        {priceText ? (
+          <AppText variant="body" weight="700" color="ink" style={styles.priceText}>
+            {priceText}
           </AppText>
         ) : null}
       </View>
 
-      <View style={styles.footerRow}>
-        <View style={styles.metaItem}>
-          <Ionicons name="time-outline" size={13} color={theme.colors.textMuted} />
-          <AppText variant="caption" color="secondary">
-            {formattedDate} • {formattedTime}
+      {/* Row 3: Date/time (+ duration on upcoming) + Rating / View Details */}
+      <View style={styles.bottomRow}>
+        <AppText variant="micro" color="muted" numberOfLines={1} style={styles.dateText}>
+          {dateLine}
+        </AppText>
+
+        {isUpcoming ? (
+          <AppText variant="micro" weight="700" color="ink">
+            View Details
           </AppText>
-        </View>
-        {entry.checked_in_at ? (
-          <StatusPill label="QR Verified" tone="accent" icon="qr-code-outline" />
+        ) : record.canRate && onRatePress ? (
+          <Review review={record.review} onPress={() => onRatePress(record)} />
         ) : null}
       </View>
-      {entry.status === 'completed' ? <Review entry={entry} /> : null}
-    </Card>
+    </TouchableOpacity>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {
-    gap: 10
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 6
   },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 10
-  },
-  shopInfo: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2
-  },
-  serviceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 10,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    gap: 12
-  },
-  serviceLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flex: 1,
-    minWidth: 0
-  },
-  serviceName: {
-    flex: 1,
-    flexShrink: 1
-  },
-  servicePrice: {
-    flexShrink: 0
-  },
-  footerRow: {
+  topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8
   },
-  metaItem: {
+  shopName: {
+    flex: 1,
+    minWidth: 0
+  },
+  topRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
+    flexShrink: 0
+  },
+  middleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10
+  },
+  serviceName: {
+    flex: 1,
+    minWidth: 0
+  },
+  priceText: {
+    flexShrink: 0
+  },
+  bottomRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 2
+  },
+  dateText: {
     flex: 1,
     minWidth: 0
   }

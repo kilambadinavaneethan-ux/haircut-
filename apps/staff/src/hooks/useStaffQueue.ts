@@ -1,29 +1,34 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Share } from 'react-native';
 import {
-  type Appointment,
   type Barber,
   calculateShopCurrentWait,
+  formatAppointmentActionError,
   formatEstimatedWaitDisplay,
   getQueueEntryCustomerDisplayName,
   PLATFORM_CONFIG,
   QueueEntryWithDetails,
   Service,
-  Shop
+  Shop,
+  splitShopAppointments
 } from '@quickcut/shared';
 import {
   addWalkinCustomer,
   advanceServiceStage,
   callQueueEntry,
   completeQueueService,
+  fetchRawShopAppointments,
   fetchShopStylists,
   fetchTodayQueue,
-  fetchTodayShopAppointments,
   recallSkippedEntry,
+  reassignQueueEntryStylist,
+  reportQueueIssue,
   skipQueueEntry,
+  type StaffAppointmentItem,
   startQueueService,
   subscribeToStaffShopQueue,
   updateQueueEntryStatus,
+  updateStaffAppointmentStatus,
   verifyQueueQRCheckin
 } from '../services/staffQueueService';
 import { toggleShopQueuePaused } from '../services/staffShopService';
@@ -60,23 +65,30 @@ export function useStaffQueue({
   onOpenScannerForEntry
 }: UseStaffQueueOptions) {
   const [queue, setQueue] = useState<QueueEntryWithDetails[]>([]);
-  const [todayAppointments, setTodayAppointments] = useState<Appointment[]>([]);
+  const [todayAppointments, setTodayAppointments] = useState<StaffAppointmentItem[]>([]);
   const [shopStylists, setShopStylists] = useState<Barber[]>([]);
   const [loadingQueue, setLoadingQueue] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [queueError, setQueueError] = useState<string | null>(null);
   const [clockTick, setClockTick] = useState(() => Date.now());
+  const [processingAppointmentId, setProcessingAppointmentId] = useState<string | null>(null);
   const requestSeqRef = useRef(0);
   const inFlightRef = useRef(false);
+  const queuedSilentRefreshRef = useRef(false);
+  const processingApptRef = useRef<string | null>(null);
 
   const loadTodayQueue = useCallback(
     async (options?: { silent?: boolean }) => {
       if (!assignedShop) return;
       const silent = options?.silent ?? false;
-      if (silent && inFlightRef.current) return;
+      if (silent && inFlightRef.current) {
+        queuedSilentRefreshRef.current = true;
+        return;
+      }
 
       const reqSeq = ++requestSeqRef.current;
       inFlightRef.current = true;
+      queuedSilentRefreshRef.current = false;
       if (!silent) {
         setLoadingQueue(true);
       }
@@ -84,7 +96,7 @@ export function useStaffQueue({
       try {
         const [data, appts, stylists] = await Promise.all([
           fetchTodayQueue(assignedShop.id),
-          fetchTodayShopAppointments(assignedShop.id),
+          fetchRawShopAppointments(assignedShop.id),
           fetchShopStylists(assignedShop.id)
         ]);
         if (reqSeq !== requestSeqRef.current) return;
@@ -105,6 +117,10 @@ export function useStaffQueue({
         if (reqSeq === requestSeqRef.current && !silent) {
           setLoadingQueue(false);
           setRefreshing(false);
+        }
+        if (queuedSilentRefreshRef.current) {
+          queuedSilentRefreshRef.current = false;
+          void loadTodayQueue({ silent: true });
         }
       }
     },
@@ -177,6 +193,17 @@ export function useStaffQueue({
   );
 
   const skippedEntries = useMemo(() => queue.filter(e => e.status === 'skipped'), [queue]);
+
+  const { upcoming: upcomingAppointments, overdue: overdueAppointments } = useMemo(
+    () =>
+      splitShopAppointments(
+        todayAppointments,
+        assignedShop?.timezone || 'Asia/Kolkata',
+        clockTick,
+        assignedShop?.arrival_grace_minutes ?? 15
+      ),
+    [assignedShop?.arrival_grace_minutes, assignedShop?.timezone, clockTick, todayAppointments]
+  );
 
   const handleCallEntry = useCallback(
     async (entry: QueueEntryWithDetails) => {
@@ -396,6 +423,7 @@ export function useStaffQueue({
       serviceId: string;
       serviceIds?: string[];
       customerId?: string | null;
+      barberId?: string | null;
     }) => {
       if (!assignedShop || !userId) return;
       await addWalkinCustomer(
@@ -404,21 +432,66 @@ export function useStaffQueue({
         submission.guestName,
         submission.serviceId,
         submission.customerId,
-        submission.serviceIds
+        submission.serviceIds,
+        submission.barberId
       );
       await handleRefresh();
     },
     [assignedShop, handleRefresh, userId]
   );
 
+  const handleReassignStylist = useCallback(
+    async (entry: QueueEntryWithDetails, barberId: string | null) => {
+      if (!userId) return;
+      try {
+        await reassignQueueEntryStylist(userId, entry, barberId);
+        await handleRefresh();
+      } catch (err: unknown) {
+        Alert.alert(
+          'Reassign Failed',
+          err instanceof Error ? err.message : 'Could not reassign stylist'
+        );
+      }
+    },
+    [handleRefresh, userId]
+  );
+
+  const handleReportIssue = useCallback(
+    async (entry: QueueEntryWithDetails, reason: string) => {
+      if (!userId) return;
+      try {
+        await reportQueueIssue(userId, entry, reason);
+        Alert.alert('Issue Reported', `Logged issue for ticket #${entry.queue_number}.`);
+      } catch {
+        Alert.alert('Error', 'Could not submit issue report.');
+      }
+    },
+    [userId]
+  );
+
   const handleVerifyQRScan = useCallback(
     async (codeOrToken: string) => {
       if (!assignedShop || !userId) return;
-      await verifyQueueQRCheckin(userId, assignedShop.id, queue, targetEntryForQR, codeOrToken);
+      await verifyQueueQRCheckin(
+        userId,
+        assignedShop.id,
+        queue,
+        targetEntryForQR,
+        codeOrToken,
+        upcomingAppointments
+      );
       setTargetEntryForQR(null);
       await handleRefresh();
     },
-    [assignedShop, handleRefresh, queue, setTargetEntryForQR, targetEntryForQR, userId]
+    [
+      assignedShop,
+      handleRefresh,
+      queue,
+      setTargetEntryForQR,
+      targetEntryForQR,
+      upcomingAppointments,
+      userId
+    ]
   );
 
   const handleTogglePauseQueue = useCallback(async () => {
@@ -454,11 +527,51 @@ export function useStaffQueue({
     [handleRefresh, userId]
   );
 
+  const handleUpdateAppointmentStatus = useCallback(
+    (
+      appt: StaffAppointmentItem,
+      nextStatus: 'checked_in' | 'in_service' | 'completed' | 'no_show'
+    ) => {
+      if (!userId || processingApptRef.current === appt.id) return;
+      const runUpdate = async () => {
+        processingApptRef.current = appt.id;
+        setProcessingAppointmentId(appt.id);
+        try {
+          await updateStaffAppointmentStatus(
+            userId,
+            appt.id,
+            nextStatus,
+            appt.selected_stylist_id ?? chair
+          );
+          await handleRefresh();
+        } catch (err: unknown) {
+          Alert.alert('Appointment Update Failed', formatAppointmentActionError(err, nextStatus));
+        } finally {
+          processingApptRef.current = null;
+          setProcessingAppointmentId(null);
+        }
+      };
+
+      if (nextStatus === 'no_show') {
+        Alert.alert('Mark No Show?', 'Are you sure this customer missed their appointment?', [
+          { text: 'Keep', style: 'cancel' },
+          { text: 'Mark No Show', style: 'destructive', onPress: () => void runUpdate() }
+        ]);
+        return;
+      }
+
+      void runUpdate();
+    },
+    [chair, handleRefresh, userId]
+  );
+
   return {
     inChairEntry,
     waitingEntries,
     skippedEntries,
-    todayAppointments,
+    todayAppointments: upcomingAppointments,
+    overdueAppointments,
+    processingAppointmentId,
     shopStylists,
     estimatedWaitLabel,
     loadingQueue,
@@ -471,9 +584,12 @@ export function useStaffQueue({
     handleStartService,
     handleCompleteService,
     handleAdvanceStage,
+    handleUpdateAppointmentStatus,
     handleMarkCancelled,
     handleMarkNoShow,
     handleAddWalkin,
+    handleReassignStylist,
+    handleReportIssue,
     handleVerifyQRScan,
     handleTogglePauseQueue
   };

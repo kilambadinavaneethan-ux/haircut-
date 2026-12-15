@@ -3,20 +3,22 @@ import { queueSnapshot, retryDelay } from '../utils/queueState';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
-import {
-  filterSalonsByCategory,
-  resolveDeviceCoordinates,
-  type SalonFilterCategory
-} from '@quickcut/shared';
+import { resolveDeviceCoordinates, type SalonFilterCategory } from '@quickcut/shared';
 import { openDeviceLocationSettings } from '@quickcut/ui';
 import type { ShopsMapHandle } from '../components/ShopsMap';
 import {
   DISCOVERY_REFRESH_MS,
   type ManualLocationPreset,
   NEARBY_RADIUS_KM,
-  ShopFilterKey,
   ShopViewMode
 } from '../constants/customer';
+import {
+  countActiveDiscoveryFilters,
+  DEFAULT_DISCOVERY_FILTERS,
+  deriveRealPriceCapOptions,
+  type DiscoveryFiltersState,
+  filterAndSortDiscoveryShops
+} from '../utils/discoveryFilters';
 import {
   fetchApprovedShops,
   fetchCustomerFavourites,
@@ -26,12 +28,10 @@ import {
   syncCustomerFavourite
 } from '../services/shopsService';
 import {
-  estimateTravelMinutes,
   Coordinates,
   hasValidCoordinates,
   haversineDistanceKm,
   isMapViewSupported,
-  isShopOpenNow,
   ShopWithQueueInfo
 } from '../utils/geo';
 
@@ -104,7 +104,7 @@ export function useShopsDiscovery(
     }
   };
   const [salonCategory, setSalonCategory] = useState<SalonFilterCategory>('all');
-  const [activeFilter, setActiveFilter] = useState<ShopFilterKey>('all');
+  const [filters, setFilters] = useState<DiscoveryFiltersState>(DEFAULT_DISCOVERY_FILTERS);
   const [selectedShopId, setSelectedShopId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -171,7 +171,7 @@ export function useShopsDiscovery(
   const prevShopsTabActiveRef = useRef(isShopsTabActive);
 
   const shopIds = useRef<string[]>([]);
-  const scoped = activeFilter === 'nearest' ? effectiveLocation : null;
+  const scoped = filters.sortBy === 'nearest' ? effectiveLocation : null;
   const sync = useCallback(
     async (full: boolean) => {
       const id = ++generation.current;
@@ -459,73 +459,26 @@ export function useShopsDiscovery(
     }
   }, [locationStatus, shops, hasNearbyShop, applyCameraPolicy, fitMapToShops]);
 
-  const categoryScopedShops = useMemo(
-    () => filterSalonsByCategory(shops, salonCategory),
-    [shops, salonCategory]
+  const priceCapOptions = useMemo(() => deriveRealPriceCapOptions(shops), [shops]);
+  const activeFilterCount = useMemo(() => countActiveDiscoveryFilters(filters), [filters]);
+
+  const filteredShops = useMemo(
+    () =>
+      filterAndSortDiscoveryShops({
+        shops,
+        salonCategory,
+        searchQuery: queryText,
+        filters,
+        favourites,
+        distancesMap,
+        hasLocation: Boolean(effectiveLocation)
+      }),
+    [shops, salonCategory, queryText, filters, favourites, distancesMap, effectiveLocation]
   );
 
-  const filteredShops = useMemo(() => {
-    const query = queryText.toLowerCase().trim();
-    const list = categoryScopedShops.filter(shop => {
-      if (query) {
-        const nameMatch = shop.name.toLowerCase().includes(query);
-        const addrMatch = shop.address?.toLowerCase().includes(query) ?? false;
-        const cityMatch = shop.city?.toLowerCase().includes(query) ?? false;
-        const districtMatch = shop.district?.toLowerCase().includes(query) ?? false;
-        const typeMatch = (shop.salon_type ?? '').toLowerCase().includes(query);
-        const serviceMatch = (shop.serviceNames ?? []).some(svc =>
-          svc.toLowerCase().includes(query)
-        );
-        if (!nameMatch && !addrMatch && !cityMatch && !districtMatch && !typeMatch && !serviceMatch)
-          return false;
-      }
-      if (activeFilter === 'favourites') return favourites.includes(shop.id);
-      if (activeFilter === 'nearest') return distancesMap[shop.id] <= nearbyRadiusKm;
-      if (activeFilter === 'fastest')
-        return (
-          !shop.stale &&
-          shop.estimatedWaitMinutes >= 0 &&
-          isShopOpenNow(shop) &&
-          Number.isFinite(distancesMap[shop.id])
-        );
-      if (activeFilter === 'wait') return !shop.stale && shop.estimatedWaitMinutes >= 0;
-      if (activeFilter === 'open') return isShopOpenNow(shop);
-      if (activeFilter === 'appointments') return shop.supports_appointments !== false;
-      if (activeFilter === 'available_barber')
-        return Boolean(shop.hasAvailableBarber) && isShopOpenNow(shop);
-      if (activeFilter === 'short_wait') {
-        return !shop.stale && shop.estimatedWaitMinutes >= 0 && shop.estimatedWaitMinutes <= 15;
-      }
-      if (activeFilter === 'no_wait') return !shop.stale && shop.queueLength === 0;
-      return true;
-    });
-
-    return [...list].sort((a, b) => {
-      if (activeFilter === 'fastest')
-        return (
-          a.estimatedWaitMinutes +
-          estimateTravelMinutes(distancesMap[a.id]) -
-          b.estimatedWaitMinutes -
-          estimateTravelMinutes(distancesMap[b.id])
-        );
-      if (activeFilter === 'wait') return a.estimatedWaitMinutes - b.estimatedWaitMinutes;
-      if (activeFilter === 'price') return (a.minPrice ?? Infinity) - (b.minPrice ?? Infinity);
-      if (effectiveLocation) {
-        const distA = distancesMap[a.id] ?? Infinity;
-        const distB = distancesMap[b.id] ?? Infinity;
-        if (distA !== distB) return distA - distB;
-      }
-      return a.name.localeCompare(b.name);
-    });
-  }, [
-    categoryScopedShops,
-    queryText,
-    favourites,
-    activeFilter,
-    effectiveLocation,
-    distancesMap,
-    nearbyRadiusKm
-  ]);
+  const resetFilters = useCallback(() => {
+    setFilters(DEFAULT_DISCOVERY_FILTERS);
+  }, []);
 
   useEffect(() => {
     if (filteredShops.length === 0) {
@@ -586,8 +539,11 @@ export function useShopsDiscovery(
     setSearchQuery,
     salonCategory,
     setSalonCategory: handleChangeSalonCategory,
-    activeFilter,
-    setActiveFilter,
+    filters,
+    setFilters,
+    resetFilters,
+    activeFilterCount,
+    priceCapOptions,
     selectedShopId,
     setSelectedShopId,
     userLocation: effectiveLocation,

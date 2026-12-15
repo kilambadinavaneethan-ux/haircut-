@@ -2,14 +2,16 @@ import React, { useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Shop } from '@quickcut/shared';
-import { AppText, Button, Card, IconButton, ModalSheet, StatusPill, useTheme } from '@quickcut/ui';
+import { AppText, Avatar, Button, Card, IconButton, ModalSheet, StatusPill, useTheme } from '@quickcut/ui';
 
 export interface ShopSwitcherProps {
   shops: Shop[];
   activeShop: Shop;
+  ownerName?: string;
   onSelectShop: (shopId: string) => void;
   onOpenAddShop: () => void;
   onPressSetLocation: () => void;
+  onOpenProfile?: () => void;
   onBack?: () => void;
 }
 
@@ -26,9 +28,11 @@ function getStatusPillProps(status: Shop['status']) {
 export function ShopSwitcher({
   shops,
   activeShop,
+  ownerName = 'Owner',
   onSelectShop,
   onOpenAddShop,
   onPressSetLocation,
+  onOpenProfile,
   onBack
 }: ShopSwitcherProps) {
   const theme = useTheme();
@@ -73,13 +77,24 @@ export function ShopSwitcher({
           ]}
         >
           <Ionicons name="storefront-outline" size={16} color={theme.colors.accent} />
-          <AppText variant="body" weight="700" numberOfLines={1} style={styles.shopName}>
+          <AppText variant="body" weight="700" numberOfLines={2} style={styles.shopName}>
             {activeShop.name}
           </AppText>
           <Ionicons name="chevron-down" size={15} color={theme.colors.textSecondary} />
         </TouchableOpacity>
 
         <StatusPill label={badge.label} tone={badge.tone} />
+
+        {onOpenProfile ? (
+          <TouchableOpacity
+            onPress={onOpenProfile}
+            accessibilityRole="button"
+            accessibilityLabel="Open owner profile"
+            activeOpacity={0.8}
+          >
+            <Avatar name={ownerName} size="sm" variant="ink" />
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       {activeShop.status === 'pending' ? (

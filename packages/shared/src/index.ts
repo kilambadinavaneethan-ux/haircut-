@@ -20,3 +20,4 @@ export * from './utils/salon';
 export * from './utils/appointments';
 export * from './utils/errors';
 export * from './utils/adminAuthProvisioning';
+export * from './utils/validation';

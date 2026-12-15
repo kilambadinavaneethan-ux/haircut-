@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { AdminProvisionScope } from '@quickcut/shared';
+import {
+  type AdminProvisionScope,
+  mapSupabaseAuthError,
+  normalizeIndianMobile
+} from '@quickcut/shared';
 import { AdminUser } from '../constants/admin';
 import {
   getVerifiedAdminSession,
@@ -34,7 +38,7 @@ export function useAdminAuth() {
   const signIn = useCallback(async (email: string, password: string): Promise<boolean> => {
     setAuthError(null);
     setAuthSuccess(null);
-    if (!email.trim() || !password.trim()) {
+    if (!email.trim() || !password) {
       setAuthError('Please enter admin email and password.');
       return false;
     }
@@ -45,7 +49,7 @@ export function useAdminAuth() {
       setAdminUser(verified);
       return true;
     } catch (err: unknown) {
-      setAuthError(err instanceof Error ? err.message : 'Authentication failed');
+      setAuthError(mapSupabaseAuthError(err, { context: 'signin' }));
       return false;
     } finally {
       setLoggingIn(false);
@@ -61,25 +65,31 @@ export function useAdminAuth() {
       scope: AdminProvisionScope;
       authorizerEmail: string;
       authorizerPassword: string;
-    }): Promise<boolean> => {
+    }): Promise<{ signedIn: boolean; shouldSwitchToSignIn?: boolean }> => {
       setAuthError(null);
       setAuthSuccess(null);
       setLoggingIn(true);
       try {
-        const res = await signUpVerifiedAdmin(params);
+        const normalizedPhone = params.phone?.trim()
+          ? normalizeIndianMobile(params.phone)
+          : undefined;
+        const res = await signUpVerifiedAdmin({
+          ...params,
+          phone: normalizedPhone ?? undefined
+        });
         if (res.adminUser) {
           setAdminUser(res.adminUser);
-          return true;
+          return { signedIn: true };
         }
         setAuthSuccess(
           res.pendingEmailConfirmation
             ? 'Admin account created! Confirm the email link, then sign in.'
             : 'Admin account created! You can now sign in below.'
         );
-        return false;
+        return { signedIn: false, shouldSwitchToSignIn: true };
       } catch (err: unknown) {
-        setAuthError(err instanceof Error ? err.message : 'Account creation failed');
-        return false;
+        setAuthError(mapSupabaseAuthError(err, { context: 'signup' }));
+        return { signedIn: false, shouldSwitchToSignIn: false };
       } finally {
         setLoggingIn(false);
       }

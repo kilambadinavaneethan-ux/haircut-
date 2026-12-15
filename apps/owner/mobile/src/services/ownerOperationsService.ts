@@ -5,6 +5,7 @@ import {
   callSupabaseRpc,
   createIsolatedAuthClient,
   createStaffJoinCode,
+  formatAppointmentActionError,
   getSupabaseClient,
   listStaffJoinCodes,
   ownerReleaseStaffFromShop,
@@ -323,11 +324,7 @@ export async function updateOwnerAppointmentStatus(
     p_barber_id: barberId ?? null
   });
   if (error) {
-    const msg =
-      typeof error === 'object' && error && 'message' in error
-        ? String((error as { message?: string }).message)
-        : 'Could not update appointment.';
-    throw new Error(msg);
+    throw new Error(formatAppointmentActionError(error, nextStatus));
   }
 }
 

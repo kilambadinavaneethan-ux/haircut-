@@ -1,12 +1,13 @@
 import { completeTicket, Method } from '../../../src/utils/finance';
 import { queuePrice, Transaction } from '../../../src/utils/report';
-import { useCallback } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import {
   Barber,
   QueueEntryWithDetails,
   Service,
   Shop,
+  formatAppointmentActionError,
   getQueueEntryCustomerDisplayName
 } from '@quickcut/shared';
 import type { OwnerUser } from '../services/ownerAuthService';
@@ -54,6 +55,9 @@ export function useOwnerOpsActions({
   setStaffModalVisible,
   setIssuedCredentials
 }: UseOwnerOpsActionsOptions) {
+  const [processingAppointmentId, setProcessingAppointmentId] = useState<string | null>(null);
+  const processingApptRef = useRef<string | null>(null);
+
   const handleOwnerVerifyCheckIn = useCallback(
     async (entry: QueueEntryWithDetails) => {
       try {
@@ -358,15 +362,30 @@ export function useOwnerOpsActions({
       appointmentId: string,
       nextStatus: 'confirmed' | 'checked_in' | 'in_service' | 'completed' | 'cancelled' | 'no_show'
     ) => {
-      try {
-        await updateOwnerAppointmentStatus(appointmentId, nextStatus);
-        await loadOwnerData();
-      } catch (err: unknown) {
-        Alert.alert(
-          'Appointment Update Failed',
-          err instanceof Error ? err.message : 'Could not update appointment.'
-        );
+      if (processingApptRef.current === appointmentId) return;
+      const execute = async () => {
+        processingApptRef.current = appointmentId;
+        setProcessingAppointmentId(appointmentId);
+        try {
+          await updateOwnerAppointmentStatus(appointmentId, nextStatus);
+          await loadOwnerData();
+        } catch (err: unknown) {
+          Alert.alert('Appointment Update Failed', formatAppointmentActionError(err, nextStatus));
+        } finally {
+          processingApptRef.current = null;
+          setProcessingAppointmentId(null);
+        }
+      };
+
+      if (nextStatus === 'no_show') {
+        Alert.alert('Mark No Show?', 'Mark this overdue or missed appointment as No Show?', [
+          { text: 'Keep', style: 'cancel' },
+          { text: 'Mark No Show', style: 'destructive', onPress: () => void execute() }
+        ]);
+        return;
       }
+
+      await execute();
     },
     [loadOwnerData]
   );
@@ -396,6 +415,7 @@ export function useOwnerOpsActions({
   );
 
   return {
+    processingAppointmentId,
     handleOwnerVerifyCheckIn,
     handleOwnerStartService,
     handleOwnerCompleteService,
