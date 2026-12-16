@@ -1,5 +1,12 @@
-import React from 'react';
-import { StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
+import React, { useRef } from 'react';
+import {
+  Animated,
+  Pressable,
+  StyleProp,
+  StyleSheet,
+  View,
+  ViewStyle
+} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppText, type IoniconName, useTheme } from '@quickcut/ui';
 
@@ -38,6 +45,7 @@ interface SettingsRowProps {
   icon: IoniconName;
   title: string;
   subtitle?: string;
+  badge?: string;
   trailing?: React.ReactNode;
   trailingText?: string;
   onPress?: () => void;
@@ -52,6 +60,7 @@ export function SettingsRow({
   icon,
   title,
   subtitle,
+  badge,
   trailing,
   trailingText,
   onPress,
@@ -62,7 +71,24 @@ export function SettingsRow({
   children
 }: SettingsRowProps) {
   const theme = useTheme();
+  const scaleAnim = useRef(new Animated.Value(1)).current;
   const iconColor = destructive ? theme.colors.status.danger.text : theme.colors.textSecondary;
+
+  const handlePressIn = () => {
+    Animated.timing(scaleAnim, {
+      toValue: 0.985,
+      duration: 90,
+      useNativeDriver: true
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.timing(scaleAnim, {
+      toValue: 1,
+      duration: 120,
+      useNativeDriver: true
+    }).start();
+  };
 
   const rowInner = (
     <View
@@ -77,7 +103,7 @@ export function SettingsRow({
     >
       <View style={styles.rowMain}>
         <View style={styles.iconWrap}>
-          <Ionicons name={icon} size={20} color={iconColor} />
+          <Ionicons name={icon} size={22} color={iconColor} />
         </View>
 
         <View style={styles.textCol}>
@@ -95,6 +121,22 @@ export function SettingsRow({
             </AppText>
           ) : null}
         </View>
+
+        {badge ? (
+          <View
+            style={[
+              styles.badgePill,
+              {
+                backgroundColor: theme.colors.accentSoft,
+                borderColor: theme.colors.accentBorder
+              }
+            ]}
+          >
+            <AppText variant="micro" weight="800" color="accent" numberOfLines={1}>
+              {badge}
+            </AppText>
+          </View>
+        ) : null}
 
         {trailing ? (
           <View style={styles.trailingWrap}>{trailing}</View>
@@ -118,16 +160,17 @@ export function SettingsRow({
 
   if (onPress) {
     return (
-      <TouchableOpacity
+      <Pressable
         onPress={onPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
         disabled={disabled}
-        activeOpacity={0.72}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? title}
         style={styles.pressable}
       >
-        {rowInner}
-      </TouchableOpacity>
+        <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>{rowInner}</Animated.View>
+      </Pressable>
     );
   }
 
@@ -136,7 +179,7 @@ export function SettingsRow({
 
 const styles = StyleSheet.create({
   sectionWrap: {
-    marginBottom: 14
+    marginBottom: 12
   },
   sectionTitle: {
     letterSpacing: 0.7,
@@ -145,23 +188,23 @@ const styles = StyleSheet.create({
   },
   card: {
     borderWidth: 1,
-    borderRadius: 14,
+    borderRadius: 18,
     overflow: 'hidden'
   },
   pressable: {
-    minHeight: 52
+    minHeight: 54
   },
   rowContainer: {
     paddingHorizontal: 16,
     paddingVertical: 12,
-    minHeight: 52,
+    minHeight: 54,
     justifyContent: 'center'
   },
   rowMain: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    minHeight: 28
+    minHeight: 30
   },
   iconWrap: {
     width: 24,
@@ -172,6 +215,13 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     gap: 1
+  },
+  badgePill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+    marginLeft: 6
   },
   trailingWrap: {
     marginLeft: 8,

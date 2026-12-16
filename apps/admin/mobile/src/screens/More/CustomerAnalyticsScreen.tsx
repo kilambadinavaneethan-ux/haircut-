@@ -76,7 +76,7 @@ export function CustomerAnalyticsScreen({ bottomInset, onBack }: CustomerAnalyti
     });
     const csv = buildCustomerDemographicsCsv(report, label);
     await Share.share({
-      title: `QuickCut Customer Analytics (${label})`,
+      title: `Trimly Customer Analytics (${label})`,
       message: csv
     }).catch(() => undefined);
   };

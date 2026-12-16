@@ -58,7 +58,7 @@ const GUIDE_TOPICS: Record<GuideTopicKey, GuideTopicContent> = {
       {
         icon: 'notifications-outline',
         heading: 'Turn alerts',
-        body: 'When Queue turn alerts are enabled, QuickCut notifies you as your chair turn approaches.'
+        body: 'When Queue turn alerts are enabled, Trimly notifies you as your chair turn approaches.'
       }
     ]
   },
@@ -69,7 +69,7 @@ const GUIDE_TOPICS: Record<GuideTopicKey, GuideTopicContent> = {
       {
         icon: 'card-outline',
         heading: 'How do convenience fees work?',
-        body: 'When enabled, QuickCut charges one small convenience fee per booking. Haircut charges are paid directly at the salon.'
+        body: 'When enabled, Trimly charges one small convenience fee per booking. Haircut charges are paid directly at the salon.'
       },
       {
         icon: 'calendar-outline',
@@ -85,7 +85,7 @@ const GUIDE_TOPICS: Record<GuideTopicKey, GuideTopicContent> = {
   },
   privacy: {
     title: 'Privacy Policy',
-    subtitle: 'How QuickCut handles your account and location data',
+    subtitle: 'How Trimly handles your account and location data',
     points: [
       {
         icon: 'shield-checkmark-outline',
@@ -100,7 +100,7 @@ const GUIDE_TOPICS: Record<GuideTopicKey, GuideTopicContent> = {
       {
         icon: 'lock-closed-outline',
         heading: 'No third-party ad sales',
-        body: 'QuickCut never sells your contact details or personal queue history to third-party advertisers.'
+        body: 'Trimly never sells your contact details or personal queue history to third-party advertisers.'
       }
     ]
   },
@@ -204,10 +204,10 @@ export function FeedbackModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const isContact = mode === 'contact';
-  const title = isContact ? 'Contact QuickCut Team' : 'Send Feedback';
+  const title = isContact ? 'Contact Trimly Team' : 'Send Feedback';
   const subtitle = isContact
     ? 'Reach our support team at support@quickcut.com'
-    : 'Share suggestions or report an issue with QuickCut';
+    : 'Share suggestions or report an issue with Trimly';
 
   const handleClose = () => {
     setErrorMsg(null);
@@ -223,10 +223,10 @@ export function FeedbackModal({
     setErrorMsg(null);
 
     const subject = encodeURIComponent(
-      isContact ? 'QuickCut Customer Support Request' : 'QuickCut Customer Feedback'
+      isContact ? 'Trimly Customer Support Request' : 'Trimly Customer Feedback'
     );
     const body = encodeURIComponent(
-      `${trimmed}\n\n---\nAccount: ${userEmail || 'QuickCut Customer'}`
+      `${trimmed}\n\n---\nAccount: ${userEmail || 'Trimly Customer'}`
     );
     const mailUrl = `mailto:support@quickcut.com?subject=${subject}&body=${body}`;
 
@@ -276,7 +276,7 @@ export function FeedbackModal({
           placeholder={
             isContact
               ? 'Describe how our team can help you...'
-              : 'Tell us what would make QuickCut better...'
+              : 'Tell us what would make Trimly better...'
           }
           value={message}
           onChangeText={val => {

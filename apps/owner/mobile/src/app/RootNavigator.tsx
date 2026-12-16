@@ -104,7 +104,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
             QO
           </AppText>
         </View>
-        <LoadingState message="Loading QuickCut Owner App..." />
+        <LoadingState message="Loading Trimly Partner App..." />
       </View>
     );
   }

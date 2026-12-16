@@ -1,5 +1,5 @@
 import React, { ComponentRef, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   mapSupabaseAuthError,
@@ -125,14 +125,19 @@ export function StaffAuthScreen({ onLoginSuccess, onBack }: StaffAuthScreenProps
               theme.shadows.md
             ]}
           >
-            <Ionicons name="cut" size={30} color={theme.colors.accent} />
+            <Image
+              source={require('../../../assets/trimly-logo-transparent.png')}
+              style={{ width: 42, height: 42 }}
+              resizeMode="contain"
+              accessibilityLabel="Trimly Staff"
+            />
           </View>
           <AppText variant="title" weight="800">
-            QuickCut
+            Trimly Staff
           </AppText>
           <View style={[styles.brandDivider, { backgroundColor: theme.colors.accent }]} />
           <AppText variant="subheading" color="accent" weight="700">
-            Staff Station
+            Your Style. Your Time.
           </AppText>
           <AppText variant="caption" color="secondary" align="center">
             Manage today&apos;s queue, walk-ins, and chair stations

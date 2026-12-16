@@ -2,10 +2,15 @@ import React, { useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
+  calculateWalletDeduction,
   CheckoutError,
+  type CustomerWallet,
+  formatCurrencyINR,
+  getAvailableWalletBalancePaise,
   type MultiServiceBookingSummary,
   type Service,
-  type ShopOpenEvaluation
+  type ShopOpenEvaluation,
+  type WalletOperatingMode
 } from '@quickcut/shared';
 import { AppText, Button, ErrorBanner, useTheme } from '@quickcut/ui';
 import type { BookingMode } from '../../hooks/useShopDetail';
@@ -31,6 +36,11 @@ interface JoinQueueFooterProps {
   onJoinQueue: () => void;
   onNavigateToLiveQueue?: () => void;
   onNavigateToHistory?: () => void;
+  wallet?: CustomerWallet | null;
+  walletMode?: WalletOperatingMode;
+  paymentSource?: 'wallet' | 'online';
+  onChangePaymentSource?: (source: 'wallet' | 'online') => void;
+  onOpenAddMoney?: () => void;
 }
 
 export function JoinQueueFooter({
@@ -52,12 +62,25 @@ export function JoinQueueFooter({
   onClearCheckoutError,
   onJoinQueue,
   onNavigateToLiveQueue,
-  onNavigateToHistory
+  onNavigateToHistory,
+  wallet = null,
+  walletMode = 'sandbox',
+  paymentSource = 'online',
+  onChangePaymentSource,
+  onOpenAddMoney
 }: JoinQueueFooterProps) {
   const theme = useTheme();
   const [expanded, setExpanded] = useState(false);
 
   const effectiveFee = fee == null ? null : feesEnabled ? fee : 0;
+  const feePaise = effectiveFee ?? 0;
+  const availableWalletPaise = getAvailableWalletBalancePaise(wallet);
+  const walletBreakdown = calculateWalletDeduction(
+    wallet?.cash_paise ?? 0,
+    wallet?.credits_paise ?? 0,
+    feePaise,
+    walletMode
+  );
 
   const actionState = resolveFooterActionState({
     fee: effectiveFee,
@@ -194,7 +217,7 @@ export function JoinQueueFooter({
               >
                 {breakdown.isFreeFee
                   ? 'Convenience fee: FREE'
-                  : `QuickCut fee payable now: ${breakdown.feeText}`}
+                  : `Trimly fee payable now: ${breakdown.feeText}`}
               </AppText>
               <Ionicons
                 name={expanded ? 'chevron-down' : 'chevron-up'}
@@ -246,7 +269,7 @@ export function JoinQueueFooter({
                   </View>
                   <View style={styles.breakdownRow}>
                     <AppText variant="caption" color="secondary">
-                      QuickCut convenience fee
+                      Trimly convenience fee
                     </AppText>
                     <AppText variant="caption" weight="700" color="success">
                       FREE
@@ -268,6 +291,69 @@ export function JoinQueueFooter({
                       {breakdown.totalCustomerCostText}
                     </AppText>
                   </View>
+
+                  {wallet && onChangePaymentSource ? (
+                    <View style={styles.walletPaySection}>
+                      <AppText variant="micro" color="secondary" weight="700">
+                        PAY CONVENIENCE FEE USING ({formatCurrencyINR(availableWalletPaise, 2)} AVAILABLE)
+                      </AppText>
+                      <View style={styles.paySourceRow}>
+                        <TouchableOpacity
+                          style={[
+                            styles.paySourceChip,
+                            paymentSource === 'wallet' ? styles.paySourceActive : null
+                          ]}
+                          onPress={() => onChangePaymentSource('wallet')}
+                          activeOpacity={0.8}
+                        >
+                          <AppText
+                            variant="caption"
+                            weight="700"
+                            style={{ color: paymentSource === 'wallet' ? '#FFFFFF' : '#3B2115' }}
+                          >
+                            Trimly Wallet
+                          </AppText>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[
+                            styles.paySourceChip,
+                            paymentSource === 'online' ? styles.paySourceActive : null
+                          ]}
+                          onPress={() => onChangePaymentSource('online')}
+                          activeOpacity={0.8}
+                        >
+                          <AppText
+                            variant="caption"
+                            weight="700"
+                            style={{ color: paymentSource === 'online' ? '#FFFFFF' : '#3B2115' }}
+                          >
+                            Online Payment
+                          </AppText>
+                        </TouchableOpacity>
+                      </View>
+                      {paymentSource === 'wallet' ? (
+                        walletBreakdown.canPay ? (
+                          <AppText variant="micro" color="secondary">
+                            Uses {formatCurrencyINR(walletBreakdown.creditsUsedPaise, 2)} Credits +{' '}
+                            {formatCurrencyINR(walletBreakdown.cashUsedPaise, 2)} Cash
+                          </AppText>
+                        ) : (
+                          <View style={styles.insufficientRow}>
+                            <AppText variant="micro" color="danger">
+                              Insufficient wallet balance.
+                            </AppText>
+                            {onOpenAddMoney ? (
+                              <TouchableOpacity onPress={onOpenAddMoney}>
+                                <AppText variant="micro" weight="800" color="accent">
+                                  Add Money
+                                </AppText>
+                              </TouchableOpacity>
+                            ) : null}
+                          </View>
+                        )
+                      ) : null}
+                    </View>
+                  ) : null}
                 </>
               ) : (
                 <>
@@ -289,7 +375,7 @@ export function JoinQueueFooter({
                   </View>
                   <View style={styles.breakdownRow}>
                     <AppText variant="caption" color="secondary">
-                      QuickCut fee payable now
+                      Trimly fee payable now
                     </AppText>
                     <AppText variant="caption" weight="700" color="accent">
                       {breakdown.payNowText}
@@ -303,6 +389,69 @@ export function JoinQueueFooter({
                       {breakdown.totalCustomerCostText}
                     </AppText>
                   </View>
+
+                  {wallet && onChangePaymentSource ? (
+                    <View style={styles.walletPaySection}>
+                      <AppText variant="micro" color="secondary" weight="700">
+                        PAY CONVENIENCE FEE USING ({formatCurrencyINR(availableWalletPaise, 2)} AVAILABLE)
+                      </AppText>
+                      <View style={styles.paySourceRow}>
+                        <TouchableOpacity
+                          style={[
+                            styles.paySourceChip,
+                            paymentSource === 'wallet' ? styles.paySourceActive : null
+                          ]}
+                          onPress={() => onChangePaymentSource('wallet')}
+                          activeOpacity={0.8}
+                        >
+                          <AppText
+                            variant="caption"
+                            weight="700"
+                            style={{ color: paymentSource === 'wallet' ? '#FFFFFF' : '#3B2115' }}
+                          >
+                            Trimly Wallet
+                          </AppText>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[
+                            styles.paySourceChip,
+                            paymentSource === 'online' ? styles.paySourceActive : null
+                          ]}
+                          onPress={() => onChangePaymentSource('online')}
+                          activeOpacity={0.8}
+                        >
+                          <AppText
+                            variant="caption"
+                            weight="700"
+                            style={{ color: paymentSource === 'online' ? '#FFFFFF' : '#3B2115' }}
+                          >
+                            Online Payment
+                          </AppText>
+                        </TouchableOpacity>
+                      </View>
+                      {paymentSource === 'wallet' ? (
+                        walletBreakdown.canPay ? (
+                          <AppText variant="micro" color="secondary">
+                            Uses {formatCurrencyINR(walletBreakdown.creditsUsedPaise, 2)} Credits +{' '}
+                            {formatCurrencyINR(walletBreakdown.cashUsedPaise, 2)} Cash
+                          </AppText>
+                        ) : (
+                          <View style={styles.insufficientRow}>
+                            <AppText variant="micro" color="danger">
+                              Insufficient wallet balance.
+                            </AppText>
+                            {onOpenAddMoney ? (
+                              <TouchableOpacity onPress={onOpenAddMoney}>
+                                <AppText variant="micro" weight="800" color="accent">
+                                  Add Money
+                                </AppText>
+                              </TouchableOpacity>
+                            ) : null}
+                          </View>
+                        )
+                      ) : null}
+                    </View>
+                  ) : null}
                 </>
               )}
             </View>
@@ -381,5 +530,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8
+  },
+  walletPaySection: {
+    marginTop: 6,
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#D6CBBF',
+    gap: 6
+  },
+  paySourceRow: {
+    flexDirection: 'row',
+    gap: 8
+  },
+  paySourceChip: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#D6CBBF',
+    backgroundColor: '#FAF8F3'
+  },
+  paySourceActive: {
+    backgroundColor: '#3B2115',
+    borderColor: '#3B2115'
+  },
+  insufficientRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between'
   }
 });

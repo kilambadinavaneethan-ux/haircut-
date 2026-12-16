@@ -174,7 +174,7 @@ export async function requestNotificationPermissions(): Promise<boolean> {
     ) {
       try {
         await Notifications.setNotificationChannelAsync('quickcut-queue', {
-          name: 'QuickCut Queue Alerts',
+          name: 'Trimly Queue Alerts',
           importance: Notifications.AndroidImportance?.MAX ?? 5,
           vibrationPattern: [0, 250, 250, 250],
           lightColor: COLORS.brand.gold

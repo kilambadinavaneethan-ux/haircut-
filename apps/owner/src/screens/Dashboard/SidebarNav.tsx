@@ -74,16 +74,17 @@ export function SidebarNav({
                 width: 36,
                 height: 36,
                 borderRadius: THEME.radii.md,
-                background: `linear-gradient(135deg, ${THEME.colors.brandGold} 0%, ${THEME.colors.brandGoldHover} 100%)`,
-                color: THEME.colors.brandEspresso,
+                background: '#381B15',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center',
-                fontWeight: 900,
-                fontSize: 16
+                justifyContent: 'center'
               }}
             >
-              QC
+              <img
+                src="/trimly-logo-transparent.png"
+                alt="Trimly Partner"
+                style={{ width: 26, height: 26, objectFit: 'contain' }}
+              />
             </div>
             <div>
               <h1
@@ -94,7 +95,7 @@ export function SidebarNav({
                   color: THEME.colors.textInverse
                 }}
               >
-                QuickCut
+                Trimly Partner
               </h1>
               <p
                 style={{ margin: 0, fontSize: 11, color: THEME.colors.brandGold, fontWeight: 600 }}

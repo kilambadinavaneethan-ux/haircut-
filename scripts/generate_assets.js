@@ -60,138 +60,68 @@ function createPng(width, height, colorFn) {
   return Buffer.concat([signature, ihdrChunk, idatChunk, iendChunk]);
 }
 
-// Color generators
-function customerIconShader(x, y, w, h) {
-  const cx = w / 2;
-  const cy = h / 2;
-  const dx = x - cx;
-  const dy = y - cy;
-  const dist = Math.sqrt(dx * dx + dy * dy);
-  const rNorm = dist / (w / 2);
+// Trimly Theme Colors: Dark Brown (#3C2415), Premium Gold (#C8A96E), Cream (#FAF7F2)
+const DARK_BROWN = [60, 36, 21, 255];
+const DEEP_ESPRESSO = [42, 24, 13, 255];
+const GOLD = [200, 169, 110, 255];
+const CREAM = [250, 247, 242, 255];
 
-  // Background dark gradient
-  let r = 15;
-  let g = 23;
-  let b = 42;
-  let a = 255;
-
-  // Gold circular crest ring
-  const ringDist = Math.abs(dist - w * 0.36);
-  if (ringDist < w * 0.02) {
-    return [245, 158, 11, 255]; // Amber gold
-  }
-
-  // Inner gold emblem
-  if (dist < w * 0.34) {
-    // Subtle radial glow
-    r = Math.min(255, 15 + Math.round((1 - rNorm) * 40));
-    g = Math.min(255, 23 + Math.round((1 - rNorm) * 50));
-    b = Math.min(255, 42 + Math.round((1 - rNorm) * 90));
-
-    // Cross scissor emblem lines
-    const onDiag1 =
-      Math.abs(dx - dy) < w * 0.025 && Math.abs(dx) < w * 0.22 && Math.abs(dy) < w * 0.22;
-    const onDiag2 =
-      Math.abs(dx + dy) < w * 0.025 && Math.abs(dx) < w * 0.22 && Math.abs(dy) < w * 0.22;
-    if (onDiag1 || onDiag2) {
-      return [251, 191, 36, 255]; // Bright Gold
-    }
-
-    // Central circular gem
-    if (dist < w * 0.07) {
-      return [245, 158, 11, 255];
-    }
-  }
-
-  return [r, g, b, a];
+function isInsideMonogramT(dx, dy, scale) {
+  const topBar = dy >= -scale * 0.34 && dy <= -scale * 0.2 && Math.abs(dx) <= scale * 0.3;
+  const stem = dy >= -scale * 0.22 && dy <= scale * 0.36 && Math.abs(dx) <= scale * 0.085;
+  return topBar || stem;
 }
 
-function staffIconShader(x, y, w, h) {
-  const cx = w / 2;
-  const cy = h / 2;
-  const dx = x - cx;
-  const dy = y - cy;
-  const dist = Math.sqrt(dx * dx + dy * dy);
-
-  // Background deep charcoal
-  let r = 9;
-  let g = 13;
-  let b = 22;
-  let a = 255;
-
-  // Cyan diamond border
-  const manhattan = (Math.abs(dx) + Math.abs(dy)) / (w / 2);
-  if (Math.abs(manhattan - 0.72) < 0.04) {
-    return [56, 189, 248, 255]; // Sky Blue
-  }
-
-  // Inner tactical crest
-  if (manhattan < 0.68) {
-    // Crosshair lines
-    const onH = Math.abs(dy) < w * 0.02 && Math.abs(dx) < w * 0.22;
-    const onV = Math.abs(dx) < w * 0.02 && Math.abs(dy) < w * 0.22;
-    if (onH || onV) {
-      return [56, 189, 248, 255];
-    }
-    if (dist < w * 0.08) {
-      return [245, 158, 11, 255]; // Amber center
-    }
-  }
-
-  return [r, g, b, a];
-}
-
-function splashShader(isStaff) {
+function trimlyIconShader(accentRing) {
   return function (x, y, w, h) {
     const cx = w / 2;
     const cy = h / 2;
     const dx = x - cx;
     const dy = y - cy;
     const dist = Math.sqrt(dx * dx + dy * dy);
+    const scale = Math.min(w, h) * 0.5;
 
-    let r = isStaff ? 9 : 15;
-    let g = isStaff ? 13 : 23;
-    let b = isStaff ? 22 : 42;
-
-    // Center subtle glow
-    const glow = Math.max(0, 1 - dist / (w * 0.6));
-    if (isStaff) {
-      r += Math.round(glow * 20);
-      g += Math.round(glow * 45);
-      b += Math.round(glow * 60);
-    } else {
-      r += Math.round(glow * 50);
-      g += Math.round(glow * 35);
-      b += Math.round(glow * 15);
+    if (Math.abs(dist - scale * 0.78) < scale * 0.045) {
+      return accentRing;
     }
 
-    // Emblem in center of splash
-    if (dist < w * 0.18) {
-      const ring = Math.abs(dist - w * 0.16);
-      if (ring < w * 0.015) {
-        return isStaff ? [56, 189, 248, 255] : [245, 158, 11, 255];
-      }
-      const onDiag1 = Math.abs(dx - dy) < w * 0.02 && dist < w * 0.12;
-      const onDiag2 = Math.abs(dx + dy) < w * 0.02 && dist < w * 0.12;
-      if (onDiag1 || onDiag2) {
-        return isStaff ? [56, 189, 248, 255] : [251, 191, 36, 255];
-      }
+    if (isInsideMonogramT(dx, dy, scale)) {
+      return GOLD;
     }
 
-    return [Math.min(255, r), Math.min(255, g), Math.min(255, b), 255];
+    if (dist < scale * 0.74) {
+      return DEEP_ESPRESSO;
+    }
+
+    return DARK_BROWN;
   };
+}
+
+function trimlySplashShader(x, y, w, h) {
+  const cx = w / 2;
+  const cy = h / 2;
+  const dx = x - cx;
+  const dy = y - cy;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+  const scale = Math.min(w, h) * 0.28;
+
+  if (Math.abs(dist - scale * 0.85) < scale * 0.045) {
+    return GOLD;
+  }
+  if (dist < scale * 0.81) {
+    return isInsideMonogramT(dx, dy, scale) ? GOLD : DARK_BROWN;
+  }
+
+  return CREAM;
 }
 
 // Targets to generate
 const targets = [
-  {
-    dir: path.resolve(__dirname, '../apps/customer/assets'),
-    isStaff: false
-  },
-  {
-    dir: path.resolve(__dirname, '../apps/staff/assets'),
-    isStaff: true
-  }
+  { name: 'Root Launcher', dir: path.resolve(__dirname, '../assets'), ring: GOLD },
+  { name: 'Customer (Trimly)', dir: path.resolve(__dirname, '../apps/customer/assets'), ring: GOLD },
+  { name: 'Staff (Trimly Staff)', dir: path.resolve(__dirname, '../apps/staff/assets'), ring: GOLD },
+  { name: 'Owner (Trimly Partner)', dir: path.resolve(__dirname, '../apps/owner/mobile/assets'), ring: GOLD },
+  { name: 'Admin (Trimly Admin)', dir: path.resolve(__dirname, '../apps/admin/mobile/assets'), ring: GOLD }
 ];
 
 for (const target of targets) {
@@ -199,27 +129,14 @@ for (const target of targets) {
     fs.mkdirSync(target.dir, { recursive: true });
   }
 
-  const shader = target.isStaff ? staffIconShader : customerIconShader;
+  const shader = trimlyIconShader(target.ring);
 
-  console.log(`Generating assets in ${target.dir}...`);
+  console.log(`Generating Trimly monogram assets in ${target.dir}...`);
 
-  // 1. icon.png (512x512)
-  const icon = createPng(512, 512, shader);
-  fs.writeFileSync(path.join(target.dir, 'icon.png'), icon);
+  fs.writeFileSync(path.join(target.dir, 'icon.png'), createPng(512, 512, shader));
+  fs.writeFileSync(path.join(target.dir, 'adaptive-icon.png'), createPng(512, 512, shader));
+  fs.writeFileSync(path.join(target.dir, 'splash.png'), createPng(600, 1000, trimlySplashShader));
+  fs.writeFileSync(path.join(target.dir, 'favicon.png'), createPng(48, 48, shader));
 
-  // 2. adaptive-icon.png (512x512)
-  const adaptiveIcon = createPng(512, 512, shader);
-  fs.writeFileSync(path.join(target.dir, 'adaptive-icon.png'), adaptiveIcon);
-
-  // 3. splash.png (600x1000)
-  const splash = createPng(600, 1000, splashShader(target.isStaff));
-  fs.writeFileSync(path.join(target.dir, 'splash.png'), splash);
-
-  // 4. favicon.png (48x48)
-  const favicon = createPng(48, 48, shader);
-  fs.writeFileSync(path.join(target.dir, 'favicon.png'), favicon);
-
-  console.log(
-    `✓ All assets created successfully for ${target.isStaff ? 'Staff' : 'Customer'} App.`
-  );
+  console.log(`✓ All assets created successfully for ${target.name}.`);
 }

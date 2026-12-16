@@ -167,7 +167,7 @@ export function FirstShopScreen({
             <View />
           )}
           <AppText variant="subheading" weight="800">
-            QuickCut Owner
+            Trimly Partner
           </AppText>
           <Button label="Sign Out" variant="ghost" size="sm" onPress={onSignOut} />
         </View>

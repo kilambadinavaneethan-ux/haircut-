@@ -12,6 +12,7 @@ import {
   useTheme
 } from '@quickcut/ui';
 import { cancelCustomerAppointment } from '../../services/queueService';
+import { FavouriteHeartButton } from '../Favourites/FavouriteHeartButton';
 import { cancelPendingCheckout, verifyPendingOrder } from '../../services/shopsService';
 import {
   formatHistoryDateTime,
@@ -30,6 +31,8 @@ interface VisitDetailsSheetProps {
   onPaymentUpdated: () => Promise<void> | void;
   onOrderCancelledLocally: (orderId: string) => void;
   onNavigateToLiveQueue?: () => void;
+  favouriteSalonIds?: readonly string[];
+  onToggleFavouriteSalon?: (shopId: string) => void;
   onRebookShop?: (
     shopId: string,
     preferredServiceIds?: string[],
@@ -48,6 +51,8 @@ export function VisitDetailsSheet({
   onPaymentUpdated,
   onOrderCancelledLocally,
   onNavigateToLiveQueue,
+  favouriteSalonIds = [],
+  onToggleFavouriteSalon,
   onRebookShop
 }: VisitDetailsSheetProps) {
   const theme = useTheme();
@@ -270,6 +275,13 @@ export function VisitDetailsSheet({
               Ticket #{record.ticketNumber}
             </AppText>
           ) : null}
+          {record.shopId && onToggleFavouriteSalon ? (
+            <FavouriteHeartButton
+              isFavourite={favouriteSalonIds.includes(record.shopId)}
+              onPress={() => onToggleFavouriteSalon(record.shopId!)}
+              size={18}
+            />
+          ) : null}
         </View>
 
         {actionError ? <ErrorBanner message={actionError} /> : null}
@@ -344,7 +356,7 @@ export function VisitDetailsSheet({
           {serviceSubtotalText ? (
             <DetailRow label="Service Subtotal" value={serviceSubtotalText} />
           ) : null}
-          <DetailRow label="QuickCut Convenience Fee" value={feeText || 'FREE'} />
+          <DetailRow label="Trimly Convenience Fee" value={feeText || 'FREE'} />
           {discountText ? <DetailRow label="Discount" value={`-${discountText}`} /> : null}
           {totalText ? <DetailRow label="Total Amount" value={totalText} /> : null}
         </View>

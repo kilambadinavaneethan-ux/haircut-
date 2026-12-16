@@ -246,7 +246,7 @@ export function AccountManagement({ adminId, profiles, onProfileUpdated }: Accou
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 800 }}>User Account Management</h1>
           <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', marginTop: 2 }}>
-            Manage customers, salon owners, barbers, and administrators across QuickCut
+            Manage customers, salon owners, barbers, and administrators across Trimly
           </p>
         </div>
 

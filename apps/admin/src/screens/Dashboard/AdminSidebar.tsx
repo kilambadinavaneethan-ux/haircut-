@@ -69,7 +69,11 @@ export function AdminSidebar({
               letterSpacing: 0.5
             }}
           >
-            QC
+            <img
+              src="/trimly-logo-transparent.png"
+              alt="Trimly Admin"
+              style={{ width: 26, height: 26, objectFit: 'contain' }}
+            />
           </div>
           <div>
             <div
@@ -80,7 +84,11 @@ export function AdminSidebar({
                 letterSpacing: '-0.01em'
               }}
             >
-              QuickCut Admin
+              <img
+              src="/trimly-logo-transparent.png"
+              alt="Trimly Admin"
+              style={{ width: 26, height: 26, objectFit: 'contain' }}
+            />rimly Admin
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-sidebar-muted)', fontWeight: 500 }}>
               Platform Governance

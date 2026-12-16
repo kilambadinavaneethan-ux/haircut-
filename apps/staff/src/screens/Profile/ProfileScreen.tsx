@@ -180,7 +180,7 @@ export function ProfileScreen({
     if (!staffReferralCode) return;
     try {
       await Share.share({
-        message: `Join QuickCut using my referral code ${staffReferralCode} at ${assignedShop.name}!`
+        message: `Join Trimly using my referral code ${staffReferralCode} at ${assignedShop.name}!`
       });
     } catch {
       Alert.alert('Share Failed', 'Could not open share sheet.');

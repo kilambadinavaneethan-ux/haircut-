@@ -64,6 +64,7 @@ interface AuthFormCardProps {
   onFieldLayout: (field: CustomerAuthField, event: LayoutChangeEvent) => void;
   loading: boolean;
   onSubmit: () => void;
+  onGoogleSignIn?: () => void;
   onForgotPassword: () => void;
   onFillDevCredentials: () => void;
 }
@@ -101,6 +102,7 @@ export function AuthFormCard({
   onFieldLayout,
   loading,
   onSubmit,
+  onGoogleSignIn,
   onForgotPassword,
   onFillDevCredentials
 }: AuthFormCardProps) {
@@ -303,7 +305,7 @@ export function AuthFormCard({
                   }
                 />
                 <AppText variant="caption" weight="600" style={styles.termsText}>
-                  I accept the QuickCut Terms and Conditions & Privacy Policy. *
+                  I accept the Trimly Terms and Conditions & Privacy Policy. *
                 </AppText>
               </TouchableOpacity>
               <FieldError message={fieldErrors.terms} />
@@ -329,8 +331,20 @@ export function AuthFormCard({
           onPress={onSubmit}
         />
 
+        {onGoogleSignIn ? (
+          <Button
+            label="Continue with Google"
+            variant="outline"
+            size="lg"
+            icon="logo-google"
+            fullWidth
+            disabled={loading}
+            onPress={onGoogleSignIn}
+          />
+        ) : null}
+
         <AppText variant="caption" color="muted" align="center">
-          Email sign-in secured with Supabase Authentication
+          Secured with Supabase Authentication
         </AppText>
 
         {__DEV__ ? (

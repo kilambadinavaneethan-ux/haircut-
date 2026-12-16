@@ -12,14 +12,28 @@ export interface CustomerAppVersionInfo {
 }
 
 export const SETTINGS_ROUTE_TITLES: Record<SettingsRouteKey, string> = {
-  main: 'Settings',
+  main: 'Profile',
   privacy: 'Privacy',
   notifications: 'Notifications',
   preferences: 'App Preferences',
   support: 'Help & Support',
-  about: 'About QuickCut',
+  about: 'About Trimly',
   account: 'Account Management'
 };
+
+const SETTINGS_ROUTE_TITLES_TA: Record<SettingsRouteKey, string> = {
+  main: 'சுயவிவரம்',
+  privacy: 'தனியுரிமை',
+  notifications: 'அறிவிப்புகள்',
+  preferences: 'பயன்பாட்டு விருப்பங்கள்',
+  support: 'உதவி & ஆதரவு',
+  about: 'டிரிம்லி பற்றி',
+  account: 'கணக்கு மேலாண்மை'
+};
+
+export function getSettingsRouteTitle(route: SettingsRouteKey, language: 'en' | 'ta' = 'en'): string {
+  return language === 'ta' ? SETTINGS_ROUTE_TITLES_TA[route] : SETTINGS_ROUTE_TITLES[route];
+}
 
 export function resolveSettingsBackAction(
   currentRoute: SettingsRouteKey
@@ -33,7 +47,7 @@ export function resolveSettingsBackAction(
 export function getCustomerAppVersionInfo(): CustomerAppVersionInfo {
   const version = appManifest?.expo?.version || '1.0.0';
   const versionCode = appManifest?.expo?.android?.versionCode ?? 1;
-  const name = appManifest?.expo?.name || 'QuickCut Customer';
+  const name = appManifest?.expo?.name || 'Trimly';
   return {
     name,
     version,

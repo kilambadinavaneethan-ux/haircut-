@@ -1,6 +1,7 @@
 import React, { ComponentRef, useRef, useState } from 'react';
 import {
   Alert,
+  Image,
   KeyboardAvoidingView,
   LayoutChangeEvent,
   Platform,
@@ -27,6 +28,7 @@ import {
   sendPasswordResetEmail,
   SessionUser,
   signInWithEmail,
+  signInWithGoogle,
   signUpCustomerAccount,
   validateCustomerReferral
 } from '../../services/authService';
@@ -253,6 +255,27 @@ export function AuthScreen({ onAuthSuccess, onBack }: AuthScreenProps) {
     void executeSignIn(devEmail, devPassword);
   };
 
+  const handleGoogleSignIn = async () => {
+    if (submitLockRef.current || loading) return;
+    submitLockRef.current = true;
+    setLoading(true);
+    setFormBanner(null);
+    try {
+      const user = await signInWithGoogle();
+      if (user) {
+        onAuthSuccess(user);
+      }
+    } catch (err: unknown) {
+      setFormBanner({
+        text: mapSupabaseAuthError(err, { lang, context: 'signin' }),
+        type: 'error'
+      });
+    } finally {
+      submitLockRef.current = false;
+      setLoading(false);
+    }
+  };
+
   const handleForgotPassword = () => {
     const emailErr = validateEmail(email, lang);
     if (emailErr) {
@@ -318,16 +341,19 @@ export function AuthScreen({ onAuthSuccess, onBack }: AuthScreenProps) {
             ]}
           >
             <View style={[styles.logoInnerBorder, { borderColor: theme.colors.accentBorder }]}>
-              <AppText variant="title" color="accent" weight="800">
-                QC
-              </AppText>
+              <Image
+                source={require('../../../assets/trimly-logo-transparent.png')}
+                style={{ width: 46, height: 46 }}
+                resizeMode="contain"
+                accessibilityLabel="Trimly"
+              />
             </View>
           </View>
           <AppText variant="title" weight="800">
-            QuickCut
+            Trimly
           </AppText>
           <AppText variant="caption" color="secondary">
-            Smart Salon Booking & Queue Platform
+            Your Style. Your Time.
           </AppText>
         </View>
 
@@ -414,6 +440,9 @@ export function AuthScreen({ onAuthSuccess, onBack }: AuthScreenProps) {
             onFieldLayout={handleFieldLayout}
             loading={loading}
             onSubmit={handleAuth}
+            onGoogleSignIn={() => {
+              void handleGoogleSignIn();
+            }}
             onForgotPassword={handleForgotPassword}
             onFillDevCredentials={handleQuickTestLogin}
           />

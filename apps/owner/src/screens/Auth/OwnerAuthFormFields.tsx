@@ -360,7 +360,7 @@ export function OwnerAuthFormFields({
                 onChange={e => onToggleTerms(e.target.checked)}
                 style={{ marginTop: 2 }}
               />
-              <span>I accept the QuickCut Partner Terms and Conditions & Privacy Policy.</span>
+              <span>I accept the Trimly Partner Terms and Conditions & Privacy Policy.</span>
             </label>
             <WebFieldError message={fieldErrors.terms} />
           </div>

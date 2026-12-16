@@ -1,16 +1,16 @@
 {
   "expo": {
-    "name": "QuickCut Staff",
+    "name": "Trimly Staff",
     "slug": "quickcut-staff",
     "version": "1.0.0",
     "scheme": "quickcut-staff",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/trimly-icon.png",
     "userInterfaceStyle": "automatic",
     "splash": {
-      "image": "./assets/splash.png",
+      "image": "./assets/trimly-splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#FAF7F2"
+      "backgroundColor": "#381B15"
     },
     "ios": {
       "supportsTablet": true
@@ -19,13 +19,13 @@
       "versionCode": 1,
       "package": "com.quickcut.staff",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#FAF7F2"
+        "foregroundImage": "./assets/trimly-adaptive-icon.png",
+        "backgroundColor": "#381B15"
       },
       "permissions": ["CAMERA", "INTERNET", "ACCESS_NETWORK_STATE", "POST_NOTIFICATIONS"]
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/trimly-favicon.png"
     }
   }
 }

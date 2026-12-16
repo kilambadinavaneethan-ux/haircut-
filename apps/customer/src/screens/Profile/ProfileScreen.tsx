@@ -1,24 +1,38 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   BackHandler,
+  Image,
   ScrollView,
+  Share,
   StyleSheet,
   Switch,
   TouchableOpacity,
   View
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { CustomerGender, Profile } from '@quickcut/shared';
+import {
+  CustomerGender,
+  type CustomerWallet,
+  formatCurrencyINR,
+  getAvailableWalletBalancePaise,
+  Profile,
+  translate,
+  type WalletSettings
+} from '@quickcut/shared';
 import {
   AppText,
-  Avatar,
   ErrorBanner,
   showConfirmDialog,
+  UI_FLOATING_TAB_BAR_HEIGHT,
   usePreferences,
   useTheme
 } from '@quickcut/ui';
+import { CustomerAvatar } from '../../components/CustomerAvatar';
+import { useLocalProfilePhoto } from '../../hooks/useLocalProfilePhoto';
 import {
   type CustomerSettings,
   DEFAULT_CUSTOMER_SETTINGS
@@ -26,11 +40,12 @@ import {
 import { updateUserPrivacySettings, updateUserProfile } from '../../services/profileService';
 import {
   getCustomerAppVersionInfo,
+  getSettingsRouteTitle,
   resolveSettingsBackAction,
-  SETTINGS_ROUTE_TITLES,
   type SettingsRouteKey
 } from '../../utils/settingsUi';
 import { EditProfileModal } from './EditProfileModal';
+import { ProfilePhotoActionSheet } from './ProfilePhotoActionSheet';
 import {
   AboutQuickCutView,
   AccountManagementView,
@@ -45,9 +60,24 @@ import { SettingsRow, SettingsSection } from './SettingsPrimitives';
 interface ProfileScreenProps {
   profile: Profile | null;
   email?: string;
+  googleAvatarUrl?: string | null;
   profileError?: string | null;
+  wallet?: CustomerWallet | null;
+  walletSettings?: WalletSettings;
+  loadingWallet?: boolean;
+  walletError?: string | null;
+  upcomingAppointmentsCount?: number;
+  availableGiftCardsCount?: number;
+  totalFavouritesCount?: number;
   settings?: CustomerSettings;
   onRetryProfile?: () => void;
+  onRetryWallet?: () => void;
+  onOpenWallet?: () => void;
+  onOpenGiftCards?: () => void;
+  onOpenFavourites?: () => void;
+  onNavigateToHome?: () => void;
+  onNavigateToLiveQueue?: () => void;
+  onNavigateToHistory?: () => void;
   onProfileUpdated?: (updatedProfile: Profile) => void;
   onUpdateSettings?: (patch: Partial<CustomerSettings>) => void;
   onResetSettings?: () => void;
@@ -64,9 +94,24 @@ type FeedbackNotice = {
 export function ProfileScreen({
   profile,
   email,
+  googleAvatarUrl,
   profileError,
+  wallet = null,
+  walletSettings,
+  loadingWallet = false,
+  walletError = null,
+  upcomingAppointmentsCount = 0,
+  availableGiftCardsCount = 0,
+  totalFavouritesCount = 0,
   settings = DEFAULT_CUSTOMER_SETTINGS,
   onRetryProfile,
+  onRetryWallet,
+  onOpenWallet,
+  onOpenGiftCards,
+  onOpenFavourites,
+  onNavigateToHome,
+  onNavigateToLiveQueue,
+  onNavigateToHistory,
   onProfileUpdated,
   onUpdateSettings,
   onResetSettings,
@@ -75,14 +120,28 @@ export function ProfileScreen({
   onSignOut
 }: ProfileScreenProps) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const { display, change } = usePreferences();
   const appVersion = useMemo(() => getCustomerAppVersionInfo(), []);
 
   const [route, setRoute] = useState<SettingsRouteKey>('main');
   const [notice, setNotice] = useState<FeedbackNotice | null>(null);
+  const [copiedId, setCopiedId] = useState(false);
 
   const [editModalVisible, setEditModalVisible] = useState(false);
+  const [photoSheetVisible, setPhotoSheetVisible] = useState(false);
   const [feedbackModalMode, setFeedbackModalMode] = useState<'feedback' | 'contact' | null>(null);
+  const {
+    photoUri,
+    photoSource,
+    hasCustomPhoto,
+    hasGooglePhoto,
+    updatingPhoto,
+    pickAndSavePhoto,
+    removePhoto,
+    restoreGooglePhoto,
+    clearOnMissingOrCorrupt
+  } = useLocalProfilePhoto(profile?.id, googleAvatarUrl);
   const [guideTopic, setGuideTopic] = useState<GuideTopicKey | null>(null);
 
   const [fullNameInput, setFullNameInput] = useState(profile?.full_name || '');
@@ -179,6 +238,8 @@ export function ProfileScreen({
     if (!code) return;
     try {
       await Clipboard.setStringAsync(code);
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 2000);
       showNotice('success', `Customer ID ${code} copied.`);
     } catch {
       Alert.alert('Customer ID', code);
@@ -248,7 +309,7 @@ export function ProfileScreen({
   const handleSignOutPress = () => {
     showConfirmDialog({
       title: 'Sign Out',
-      message: 'Are you sure you want to sign out of QuickCut?',
+      message: 'Are you sure you want to sign out of Trimly?',
       confirmLabel: 'Sign Out',
       cancelLabel: 'Cancel',
       destructive: true,
@@ -259,7 +320,24 @@ export function ProfileScreen({
   const displayName = profile?.full_name || 'Customer';
   const accountEmail = email || 'customer@quickcut.com';
   const customerCode = profile?.customer_code || '';
-  const isDark = display.mode === 'dark';
+  const availableWalletPaise = getAvailableWalletBalancePaise(wallet);
+  const cashPaise = wallet?.cash_paise ?? 0;
+  const creditsPaise = wallet?.credits_paise ?? 0;
+  const isWalletRestricted = wallet?.status === 'frozen' || wallet?.status === 'suspended';
+  const giftCardsPurchaseEnabled =
+    Boolean(walletSettings?.gift_cards_enabled) && walletSettings?.operating_mode !== 'free';
+  const referralRewardsEnabled = Boolean(walletSettings?.referral_rewards_enabled);
+  const language = display.language;
+
+  const handleReferAndEarn = async () => {
+    try {
+      await Share.share({
+        message: `Join me on Trimly — Your Style. Your Time. Discover nearby salons and book live queues easily!`
+      });
+    } catch {
+      // User dismissed share
+    }
+  };
 
   const switchTrackColors = {
     false: theme.colors.borderStrong,
@@ -278,23 +356,28 @@ export function ProfileScreen({
           }
         ]}
       >
-        <TouchableOpacity
-          onPress={handleHeaderBack}
-          activeOpacity={0.75}
-          accessibilityRole="button"
-          accessibilityLabel={route === 'main' ? 'Back to Home' : 'Back to Settings'}
-          style={styles.backButton}
-        >
-          <Ionicons name="arrow-back" size={22} color={theme.colors.text} />
-        </TouchableOpacity>
-        <AppText variant="subheading" weight="700" color="primary" numberOfLines={1}>
-          {SETTINGS_ROUTE_TITLES[route]}
+        {route !== 'main' ? (
+          <TouchableOpacity
+            onPress={handleHeaderBack}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel={language === 'ta' ? 'சுயவிவரத்திற்குத் திரும்பு' : 'Back to Profile'}
+            style={styles.backButton}
+          >
+            <Ionicons name="arrow-back" size={22} color={theme.colors.text} />
+          </TouchableOpacity>
+        ) : null}
+        <AppText variant="subheading" weight="800" color="primary" numberOfLines={1}>
+          {getSettingsRouteTitle(route, language)}
         </AppText>
       </View>
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: UI_FLOATING_TAB_BAR_HEIGHT + Math.max(insets.bottom, 16) + 28 }
+        ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
@@ -358,91 +441,267 @@ export function ProfileScreen({
 
         {route === 'main' ? (
           <>
-            {/* 1. Compact Profile Card */}
-            <View
-              style={[
-                styles.profileCard,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.border
-                }
-              ]}
-            >
-              <TouchableOpacity
-                onPress={handleOpenEdit}
-                activeOpacity={0.75}
-                accessibilityRole="button"
-                accessibilityLabel="Edit profile"
-                style={styles.profileMainTap}
-              >
-                <Avatar name={displayName} size="md" variant="ink" />
-
-                <View style={styles.profileMeta}>
-                  <AppText variant="body" weight="700" color="primary" numberOfLines={1}>
-                    {displayName}
+            {/* 1. Fresha-Inspired Minimal Profile Header */}
+            <View style={styles.freshaHeader}>
+              <View style={styles.profileMeta}>
+                <AppText variant="title" weight="800" color="primary" numberOfLines={1}>
+                  {displayName}
+                </AppText>
+                <View style={styles.idRow}>
+                  <AppText variant="caption" color="secondary" numberOfLines={1}>
+                    {customerCode ? `Personal profile • ${customerCode}` : accountEmail}
                   </AppText>
-
-                  <View style={styles.idRow}>
-                    <AppText variant="caption" color="secondary" numberOfLines={1}>
-                      {customerCode ? `ID: ${customerCode}` : accountEmail}
-                    </AppText>
-
-                    {customerCode ? (
-                      <TouchableOpacity
-                        onPress={() => {
-                          void handleCopyCustomerId();
-                        }}
-                        activeOpacity={0.75}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Copy Customer ID ${customerCode}`}
-                        style={styles.copyIconBtn}
-                      >
-                        <Ionicons
-                          name="copy-outline"
-                          size={15}
-                          color={theme.colors.textSecondary}
-                        />
-                      </TouchableOpacity>
-                    ) : null}
-                  </View>
+                  {customerCode ? (
+                    <TouchableOpacity
+                      onPress={() => {
+                        void handleCopyCustomerId();
+                      }}
+                      activeOpacity={0.75}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Copy Customer ID ${customerCode}`}
+                      style={styles.copyIconBtn}
+                    >
+                      <Ionicons
+                        name={copiedId ? 'checkmark-outline' : 'copy-outline'}
+                        size={14}
+                        color={copiedId ? theme.colors.status.success.text : theme.colors.textSecondary}
+                      />
+                    </TouchableOpacity>
+                  ) : null}
+                  {copiedId ? (
+                    <View
+                      style={[
+                        styles.copiedPill,
+                        { backgroundColor: theme.colors.status.success.bg }
+                      ]}
+                    >
+                      <AppText variant="micro" weight="700" color="success">
+                        {language === 'ta' ? 'நகலெடுக்கப்பட்டது' : 'Copied'}
+                      </AppText>
+                    </View>
+                  ) : null}
                 </View>
+              </View>
 
-                <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+              <TouchableOpacity
+                onPress={() => setPhotoSheetVisible(true)}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Change profile photo"
+                style={styles.avatarTapWrap}
+              >
+                <CustomerAvatar
+                  name={displayName}
+                  photoUri={photoUri}
+                  size="lg"
+                  showCameraBadge
+                  onImageError={clearOnMissingOrCorrupt}
+                />
               </TouchableOpacity>
             </View>
 
-            {/* 2–8. Main Settings Navigation Group */}
-            <SettingsSection>
+            {/* 2. Premium Trimly Wallet Card */}
+            <TouchableOpacity
+              style={styles.walletCard}
+              onPress={onOpenWallet}
+              activeOpacity={0.9}
+              accessibilityRole="button"
+              accessibilityLabel="Open Trimly Wallet"
+            >
+              <View pointerEvents="none" style={styles.walletGradientGlowTop} />
+              <View pointerEvents="none" style={styles.walletGradientGlowBottom} />
+              <Image
+                source={require('../../../assets/trimly-logo-transparent.png')}
+                style={styles.walletWatermark}
+                resizeMode="contain"
+              />
+              <View style={styles.walletTopRow}>
+                <View style={styles.walletTitleRow}>
+                  <Image
+                    source={require('../../../assets/trimly-logo-transparent.png')}
+                    style={styles.walletMiniLogo}
+                    resizeMode="contain"
+                  />
+                  <AppText variant="subheading" weight="800" style={{ color: '#FFFFFF' }}>
+                    {translate('wallet.title', language)}
+                  </AppText>
+                  {isWalletRestricted ? (
+                    <View style={styles.walletRestrictedBadge}>
+                      <AppText variant="micro" weight="800" style={{ color: '#FEE2E2' }}>
+                        Restricted
+                      </AppText>
+                    </View>
+                  ) : walletSettings?.operating_mode === 'sandbox' ? (
+                    <View style={styles.walletTestBadge}>
+                      <AppText variant="micro" weight="800" style={{ color: '#3B2115' }}>
+                        Test Mode
+                      </AppText>
+                    </View>
+                  ) : null}
+                </View>
+                <View style={styles.viewWalletPill}>
+                  <AppText variant="micro" weight="800" style={{ color: '#3B2115' }}>
+                    {language === 'ta' ? 'பணப்பை →' : 'View Wallet →'}
+                  </AppText>
+                </View>
+              </View>
+
+              {loadingWallet && !wallet ? (
+                <View style={styles.walletLoadingRow}>
+                  <ActivityIndicator size="small" color="#C9A968" />
+                  <AppText variant="caption" style={{ color: '#DCCCB8' }}>
+                    Loading wallet balance...
+                  </AppText>
+                </View>
+              ) : walletError && !wallet ? (
+                <View style={styles.walletErrorRow}>
+                  <AppText variant="caption" style={{ color: '#FDE68A', flex: 1 }}>
+                    Unable to load wallet balance
+                  </AppText>
+                  <TouchableOpacity
+                    onPress={onRetryWallet}
+                    style={styles.walletRetryBtn}
+                    activeOpacity={0.8}
+                  >
+                    <AppText variant="micro" weight="800" style={{ color: '#3B2115' }}>
+                      Retry
+                    </AppText>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View style={styles.walletBalanceBlock}>
+                  <AppText variant="display" weight="800" style={{ color: '#FFFFFF' }}>
+                    {formatCurrencyINR(availableWalletPaise, 2)}
+                  </AppText>
+                  <AppText variant="caption" style={{ color: '#C9A968' }}>
+                    {translate('wallet.available_balance', language)}
+                  </AppText>
+                  <AppText variant="caption" weight="600" style={styles.walletSplitLine}>
+                    Cash {formatCurrencyINR(cashPaise, 2)}  |  Credits {formatCurrencyINR(creditsPaise, 2)}
+                    {wallet?.frozen_paise ? `  |  Reserved ${formatCurrencyINR(wallet.frozen_paise, 2)}` : ''}
+                  </AppText>
+                  {isWalletRestricted ? (
+                    <View style={styles.walletRestrictionBanner}>
+                      <Ionicons name="lock-closed-outline" size={13} color="#FDE68A" />
+                      <AppText variant="micro" weight="600" style={{ color: '#FDE68A', flex: 1 }}>
+                        Your wallet is temporarily restricted. Please contact Trimly Support.
+                      </AppText>
+                    </View>
+                  ) : null}
+                </View>
+              )}
+            </TouchableOpacity>
+
+            {/* GROUP 1 — MY ACTIVITY */}
+            <SettingsSection title={language === 'ta' ? 'எனது செயல்பாடுகள்' : 'My Activity'}>
               <SettingsRow
-                icon="lock-closed-outline"
-                title="Privacy"
-                onPress={() => {
-                  setNotice(null);
-                  setRoute('privacy');
-                }}
+                icon="person-outline"
+                title={language === 'ta' ? 'எனது சுயவிவரம்' : 'My Profile'}
+                onPress={handleOpenEdit}
               />
               <SettingsRow
-                icon="notifications-outline"
-                title="Notifications"
-                onPress={() => {
-                  setNotice(null);
-                  setRoute('notifications');
-                }}
+                icon="heart-outline"
+                title={language === 'ta' ? 'பிடித்தவை' : 'Favourites'}
+                badge={totalFavouritesCount > 0 ? String(totalFavouritesCount) : undefined}
+                onPress={() => (onOpenFavourites ? onOpenFavourites() : onNavigateToHome?.())}
               />
+              <SettingsRow
+                icon="calendar-outline"
+                title={language === 'ta' ? 'எனது முன்பதிவுகள்' : 'My Appointments'}
+                badge={
+                  upcomingAppointmentsCount > 0
+                    ? `${upcomingAppointmentsCount} Upcoming`
+                    : undefined
+                }
+                onPress={() => onNavigateToLiveQueue?.()}
+              />
+              <SettingsRow
+                icon="receipt-outline"
+                title={translate('wallet.payment_history', language)}
+                onPress={() => onNavigateToHistory?.()}
+                isLast
+              />
+            </SettingsSection>
+
+            {/* GROUP 2 — REWARDS & BENEFITS */}
+            <SettingsSection title={language === 'ta' ? 'பரிசுகள் & சலுகைகள்' : 'Rewards & Benefits'}>
+              <SettingsRow
+                icon="gift-outline"
+                title={language === 'ta' ? 'பரிசு அட்டைகள்' : 'Gift Cards'}
+                subtitle={
+                  !giftCardsPurchaseEnabled
+                    ? language === 'ta'
+                      ? 'பார்க்க & பயன்படுத்த'
+                      : 'View & redeem'
+                    : undefined
+                }
+                badge={
+                  availableGiftCardsCount > 0
+                    ? `${availableGiftCardsCount} Available`
+                    : undefined
+                }
+                onPress={() => onOpenGiftCards?.()}
+              />
+              <SettingsRow
+                icon="share-social-outline"
+                title={translate('wallet.refer_earn', language)}
+                subtitle={
+                  referralRewardsEnabled
+                    ? undefined
+                    : language === 'ta'
+                      ? 'டிரிம்லியைப் பகிரவும்'
+                      : 'Share Trimly with friends'
+                }
+                onPress={() => void handleReferAndEarn()}
+                isLast
+              />
+            </SettingsSection>
+
+            {/* GROUP 3 — PREFERENCES */}
+            <SettingsSection title={language === 'ta' ? 'விருப்பங்கள்' : 'Preferences'}>
               <SettingsRow
                 icon="options-outline"
-                title="App Preferences"
+                title={language === 'ta' ? 'அமைப்புகள்' : 'Settings'}
                 onPress={() => {
                   setNotice(null);
                   setRoute('preferences');
                 }}
               />
               <SettingsRow
+                icon="language-outline"
+                title={language === 'ta' ? 'மொழி' : 'Language'}
+                subtitle={language === 'ta' ? 'தமிழ்' : 'English'}
+                onPress={() => {
+                  const nextLang = language === 'en' ? 'ta' : 'en';
+                  change({ language: nextLang });
+                  showNotice(
+                    'success',
+                    nextLang === 'ta' ? 'தமிழ் மொழி தேர்ந்தெடுக்கப்பட்டது.' : 'Language set to English.'
+                  );
+                }}
+              />
+              <SettingsRow
+                icon="notifications-outline"
+                title={language === 'ta' ? 'அறிவிப்புகள்' : 'Notifications'}
+                onPress={() => {
+                  setNotice(null);
+                  setRoute('notifications');
+                }}
+              />
+              <SettingsRow
+                icon="lock-closed-outline"
+                title={language === 'ta' ? 'தனியுரிமை & பாதுகாப்பு' : 'Privacy & Security'}
+                onPress={() => {
+                  setNotice(null);
+                  setRoute('privacy');
+                }}
+              />
+              <SettingsRow
                 icon="moon-outline"
-                title="Dark Mode"
+                title={language === 'ta' ? 'இருண்ட பயன்முறை' : 'Dark Mode'}
                 trailing={
                   <Switch
-                    value={isDark}
+                    value={display.mode === 'dark'}
                     onValueChange={val => {
                       change({ mode: val ? 'dark' : 'light' });
                       showNotice('success', val ? 'Dark Mode enabled.' : 'Light Mode enabled.');
@@ -452,26 +711,55 @@ export function ProfileScreen({
                     thumbColor={theme.colors.surface}
                   />
                 }
+                isLast
               />
+            </SettingsSection>
+
+            {/* GROUP 4 — HELP & SUPPORT */}
+            <SettingsSection title={language === 'ta' ? 'உதவி & ஆதரவு' : 'Help & Support'}>
               <SettingsRow
                 icon="help-circle-outline"
-                title="Help & Support"
+                title={language === 'ta' ? 'உதவி & ஆதரவு' : 'Help & Support'}
                 onPress={() => {
                   setNotice(null);
                   setRoute('support');
                 }}
               />
               <SettingsRow
+                icon="shield-checkmark-outline"
+                title={language === 'ta' ? 'விதிமுறைகள் & நிபந்தனைகள்' : 'Terms & Conditions'}
+                onPress={() => setGuideTopic('legal')}
+              />
+              <SettingsRow
+                icon="document-text-outline"
+                title={language === 'ta' ? 'தனியுரிமைக் கொள்கை' : 'Privacy Policy'}
+                onPress={() => setGuideTopic('legal')}
+              />
+              <SettingsRow
                 icon="information-circle-outline"
-                title="About QuickCut"
+                title={language === 'ta' ? 'டிரிம்லி பற்றி' : 'About Trimly'}
                 onPress={() => {
                   setNotice(null);
                   setRoute('about');
                 }}
+                isLast
+              />
+            </SettingsSection>
+
+            {/* GROUP 5 — ACCOUNT */}
+            <SettingsSection
+              title={language === 'ta' ? 'கணக்கு' : 'Account'}
+              style={styles.signOutSection}
+            >
+              <SettingsRow
+                icon="log-out-outline"
+                title={language === 'ta' ? 'வெளியேறு' : 'Logout'}
+                onPress={handleSignOutPress}
               />
               <SettingsRow
-                icon="shield-outline"
-                title="Account Management"
+                icon="trash-outline"
+                title={language === 'ta' ? 'கணக்கை நீக்கு' : 'Delete Account'}
+                destructive
                 onPress={() => {
                   setNotice(null);
                   setRoute('account');
@@ -480,20 +768,9 @@ export function ProfileScreen({
               />
             </SettingsSection>
 
-            {/* 9. Sign Out */}
-            <SettingsSection style={styles.signOutSection}>
-              <SettingsRow
-                icon="log-out-outline"
-                title="Sign Out"
-                destructive
-                onPress={handleSignOutPress}
-                isLast
-              />
-            </SettingsSection>
-
             {/* App Version Footer */}
             <AppText variant="caption" color="muted" align="center" style={styles.versionFooter}>
-              QuickCut v{appVersion.version}
+              Trimly v{appVersion.version}
             </AppText>
           </>
         ) : null}
@@ -537,6 +814,7 @@ export function ProfileScreen({
 
         {route === 'account' ? (
           <AccountManagementView
+            userId={profile?.id}
             onResetSettings={handleResetConfirmed}
             onSignOut={onSignOut}
             onError={msg => showNotice('error', msg)}
@@ -547,6 +825,8 @@ export function ProfileScreen({
       <EditProfileModal
         visible={editModalVisible}
         fullName={fullNameInput}
+        photoUri={photoUri}
+        onPressPhoto={() => setPhotoSheetVisible(true)}
         onChangeFullName={setFullNameInput}
         phone={phoneInput}
         onChangePhone={setPhoneInput}
@@ -570,6 +850,78 @@ export function ProfileScreen({
       />
 
       <SettingsGuideModal topic={guideTopic} onClose={() => setGuideTopic(null)} />
+
+      <ProfilePhotoActionSheet
+        visible={photoSheetVisible}
+        photoUri={photoUri}
+        photoSource={photoSource}
+        hasCustomPhoto={hasCustomPhoto}
+        hasGooglePhoto={hasGooglePhoto}
+        busy={updatingPhoto}
+        onClose={() => setPhotoSheetVisible(false)}
+        onTakePhoto={() => {
+          void pickAndSavePhoto('camera')
+            .then(res => {
+              if (res.status === 'saved') {
+                showNotice('success', translate('profile_photo.updated', language));
+              } else if (res.status === 'permission_denied') {
+                showNotice(
+                  'error',
+                  'Camera permission is required to take a profile photo.'
+                );
+              }
+            })
+            .catch(err => {
+              showNotice(
+                'error',
+                err instanceof Error ? err.message : 'Unable to save profile photo.'
+              );
+            });
+        }}
+        onChooseGallery={() => {
+          void pickAndSavePhoto('gallery')
+            .then(res => {
+              if (res.status === 'saved') {
+                showNotice('success', translate('profile_photo.updated', language));
+              } else if (res.status === 'permission_denied') {
+                showNotice(
+                  'error',
+                  'Photo library permission is required to choose a profile photo.'
+                );
+              }
+            })
+            .catch(err => {
+              showNotice(
+                'error',
+                err instanceof Error ? err.message : 'Unable to save profile photo.'
+              );
+            });
+        }}
+        onUseGooglePhoto={() => {
+          void restoreGooglePhoto()
+            .then(() => {
+              showNotice('success', translate('profile_photo.updated', language));
+            })
+            .catch(err => {
+              showNotice(
+                'error',
+                err instanceof Error ? err.message : 'Unable to restore Google profile photo.'
+              );
+            });
+        }}
+        onRemovePhoto={() => {
+          void removePhoto()
+            .then(() => {
+              showNotice('success', 'Custom profile photo removed.');
+            })
+            .catch(err => {
+              showNotice(
+                'error',
+                err instanceof Error ? err.message : 'Unable to remove profile photo.'
+              );
+            });
+        }}
+      />
     </View>
   );
 }
@@ -648,6 +1000,154 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center'
+  },
+  copiedPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999
+  },
+  freshaHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: 14
+  },
+  avatarTapWrap: {
+    position: 'relative'
+  },
+  avatarPhoto: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    borderWidth: 2,
+    borderColor: '#C9A968'
+  },
+  cameraBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#C9A968',
+    borderWidth: 2,
+    borderColor: '#FAF8F3',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  walletCard: {
+    backgroundColor: '#3B2115',
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: 'rgba(201, 169, 104, 0.55)',
+    padding: 18,
+    marginBottom: 14,
+    gap: 12,
+    overflow: 'hidden',
+    shadowColor: '#211C18',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.16,
+    shadowRadius: 12,
+    elevation: 4
+  },
+  walletGradientGlowTop: {
+    position: 'absolute',
+    top: -40,
+    left: -30,
+    width: 180,
+    height: 140,
+    borderRadius: 90,
+    backgroundColor: 'rgba(201, 169, 104, 0.14)'
+  },
+  walletGradientGlowBottom: {
+    position: 'absolute',
+    bottom: -45,
+    right: -25,
+    width: 200,
+    height: 140,
+    borderRadius: 90,
+    backgroundColor: 'rgba(104, 65, 39, 0.45)'
+  },
+  walletWatermark: {
+    position: 'absolute',
+    right: -14,
+    bottom: -14,
+    width: 116,
+    height: 116,
+    opacity: 0.14
+  },
+  walletTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8
+  },
+  walletTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+    flexWrap: 'wrap'
+  },
+  walletRestrictedBadge: {
+    backgroundColor: 'rgba(220, 38, 38, 0.25)',
+    borderWidth: 1,
+    borderColor: 'rgba(252, 165, 165, 0.5)',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2
+  },
+  walletTestBadge: {
+    backgroundColor: '#FDE68A',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2
+  },
+  walletMiniLogo: {
+    width: 22,
+    height: 22
+  },
+  viewWalletPill: {
+    backgroundColor: '#C9A968',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6
+  },
+  walletBalanceBlock: {
+    gap: 3
+  },
+  walletSplitLine: {
+    color: '#E7DAC6',
+    marginTop: 4
+  },
+  walletRestrictionBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 6,
+    backgroundColor: 'rgba(0, 0, 0, 0.22)',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6
+  },
+  walletLoadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 8
+  },
+  walletErrorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 6
+  },
+  walletRetryBtn: {
+    backgroundColor: '#C9A968',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6
   },
   signOutSection: {
     marginBottom: 10

@@ -182,7 +182,7 @@ export function StaffQRScannerModal({ visible, onClose, onVerifyCode }: StaffQRS
               <EmptyState
                 icon="camera-outline"
                 title="Camera Access Needed"
-                subtitle="QuickCut requires camera access to scan customer arrival passes."
+                subtitle="Trimly Staff requires camera access to scan customer arrival passes."
                 actionLabel="Enable Camera"
                 onAction={requestPermission}
               />

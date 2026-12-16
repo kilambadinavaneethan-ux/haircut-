@@ -21,7 +21,7 @@ function ErrorFallback({ message, onReset }: { message: string | null; onReset: 
           Something went wrong
         </AppText>
         <AppText variant="caption" color="secondary" align="center">
-          {message || 'QuickCut hit an unexpected error.'}
+          {message || 'Trimly hit an unexpected error.'}
         </AppText>
         <Button label="Try Again" variant="primary" onPress={onReset} />
       </Card>
@@ -41,7 +41,7 @@ class CustomerErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: unknown) {
-    console.error('[QuickCut Customer] Uncaught UI error:', error);
+    console.error('[Trimly Customer] Uncaught UI error:', error);
   }
 
   private handleReset = () => {

@@ -19,6 +19,7 @@ import {
   useTheme
 } from '@quickcut/ui';
 import { formatTime12h, type ShopWithQueueInfo } from '../../utils/geo';
+import { FavouriteHeartButton } from '../Favourites/FavouriteHeartButton';
 
 interface ShopBarbersQueueSectionProps {
   queueLength: number | null;
@@ -29,12 +30,16 @@ interface ShopBarbersQueueSectionProps {
 export function ShopStylistsSection({
   barbers,
   qualifiedStylists,
-  selectedServiceIds
+  selectedServiceIds,
+  favouriteStylistIds = [],
+  onToggleFavouriteStylist
 }: {
   barbers: Barber[];
   qualifiedStylists: Barber[];
   staffServices?: StaffService[];
   selectedServiceIds: string[];
+  favouriteStylistIds?: readonly string[];
+  onToggleFavouriteStylist?: (stylist: Barber) => void;
 }) {
   if (barbers.length === 0) {
     return (
@@ -86,6 +91,13 @@ export function ShopStylistsSection({
                 label={isQualified ? 'Qualified' : 'Other Services'}
                 tone={isQualified ? 'success' : 'neutral'}
               />
+              {onToggleFavouriteStylist ? (
+                <FavouriteHeartButton
+                  isFavourite={favouriteStylistIds.includes(stylist.id)}
+                  onPress={() => onToggleFavouriteStylist(stylist)}
+                  size={17}
+                />
+              ) : null}
             </View>
           </Card>
         );
@@ -238,11 +250,11 @@ export function ShopInfoSection({
 
       <Card muted>
         <AppText variant="body" weight="700" style={styles.policyTitle}>
-          QuickCut Booking & Queue Policy
+          Trimly Booking & Queue Policy
         </AppText>
         <AppText variant="caption" color="secondary" style={styles.policyBody}>
           • Arrive at least 5 minutes before your estimated turn or appointment slot.{'\n'}• Present
-          your QR code pass upon arrival to check in.{'\n'}• One QuickCut convenience fee applies
+          your QR code pass upon arrival to check in.{'\n'}• One Trimly convenience fee applies
           per booking even with multiple services.
         </AppText>
       </Card>

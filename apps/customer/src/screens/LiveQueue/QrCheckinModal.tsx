@@ -49,7 +49,7 @@ export function QrCheckinModal({
         }
     : evaluateQrPassState(entry!);
 
-  const shopName = appointment?.shop?.name || entry?.shop?.name || 'QuickCut Salon';
+  const shopName = appointment?.shop?.name || entry?.shop?.name || 'Trimly Salon';
   const subtitleText = appointment
     ? formatHistoryDateTime(
         appointment.appointment_start,

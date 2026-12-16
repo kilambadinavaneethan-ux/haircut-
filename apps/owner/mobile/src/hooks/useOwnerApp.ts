@@ -374,7 +374,7 @@ export function useOwnerApp() {
       `${data.activeShop.name.replace(/[^a-zA-Z0-9]/g, '').toUpperCase()}2026`;
     try {
       await Share.share({
-        message: `Join ${data.activeShop.name} on QuickCut! Use shop referral code ${code} during sign-up.`
+        message: `Join ${data.activeShop.name} on Trimly! Use shop referral code ${code} during sign-up.`
       });
     } catch {
       Alert.alert('Share Failed', 'Could not open share dialog.');

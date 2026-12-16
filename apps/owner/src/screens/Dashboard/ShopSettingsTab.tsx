@@ -228,7 +228,7 @@ export function ShopSettingsTab({
               Shop Information & Profile
             </h3>
             <p style={{ margin: '4px 0 0 0', fontSize: 13, color: THEME.colors.textSecondary }}>
-              Public details and operating hours visible to customers on the QuickCut app.
+              Public details and operating hours visible to customers on the Trimly app.
             </p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>

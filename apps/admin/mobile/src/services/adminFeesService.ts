@@ -112,3 +112,45 @@ export async function recordShopSettlementRpc(params: {
   }
   return { ok: true };
 }
+
+export interface AdminWalletTransactionRow {
+  id: string;
+  customer_id: string;
+  customer_code?: string | null;
+  full_name?: string | null;
+  entry_type: string;
+  direction: 'credit' | 'debit';
+  status: string;
+  amount_paise: number;
+  cash_component_paise: number;
+  credits_component_paise: number;
+  payment_method?: string | null;
+  related_booking_id?: string | null;
+  payment_reference?: string | null;
+  description: string;
+  created_at: string;
+}
+
+export async function fetchAdminWalletSummary() {
+  const client = getSupabaseClient() as unknown as {
+    rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message?: string } | null }>;
+  };
+  const { data, error } = await client.rpc('get_admin_wallet_summary', {});
+  if (error) throw new Error(error.message || 'Could not load wallet summary');
+  return data;
+}
+
+export async function searchAdminWalletTransactions(
+  query: string,
+  limit = 30
+): Promise<AdminWalletTransactionRow[]> {
+  const client = getSupabaseClient() as unknown as {
+    rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message?: string } | null }>;
+  };
+  const { data, error } = await client.rpc('search_admin_wallet_transactions', {
+    p_query: query,
+    p_limit: limit
+  });
+  if (error) throw new Error(error.message || 'Could not search wallet transactions');
+  return Array.isArray(data) ? (data as AdminWalletTransactionRow[]) : [];
+}

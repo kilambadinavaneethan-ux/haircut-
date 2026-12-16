@@ -268,3 +268,99 @@ export function getAdminTabsForRole(rawScope: string | null | undefined): readon
       return [{ key: 'profile', label: 'Profile', icon: 'person-outline', activeIcon: 'person' }];
   }
 }
+
+export interface AdminWalletCapabilities {
+  role: AdminSubrole | null;
+  canViewOverview: boolean;
+  canViewAggregatedStatsOnly: boolean;
+  canViewDirectory: boolean;
+  canViewWalletStatusOnly: boolean;
+  canViewTransactions: boolean;
+  canFreezeUnfreeze: boolean;
+  canIssuePromoCredits: boolean;
+  canRequestAdjustment: boolean;
+  canApproveAdjustment: boolean;
+  canReviewRefunds: boolean;
+  canRaiseDispute: boolean;
+  canManageGiftCards: boolean;
+  canManageSettings: boolean;
+  canRunReconciliation: boolean;
+  canViewAudit: boolean;
+}
+
+export function getAdminWalletCapabilities(
+  rawScope: string | null | undefined
+): AdminWalletCapabilities {
+  const role = normalizeAdminSubrole(rawScope);
+  const base: AdminWalletCapabilities = {
+    role,
+    canViewOverview: false,
+    canViewAggregatedStatsOnly: false,
+    canViewDirectory: false,
+    canViewWalletStatusOnly: false,
+    canViewTransactions: false,
+    canFreezeUnfreeze: false,
+    canIssuePromoCredits: false,
+    canRequestAdjustment: false,
+    canApproveAdjustment: false,
+    canReviewRefunds: false,
+    canRaiseDispute: false,
+    canManageGiftCards: false,
+    canManageSettings: false,
+    canRunReconciliation: false,
+    canViewAudit: false
+  };
+
+  switch (role) {
+    case 'super_admin':
+      return {
+        ...base,
+        canViewOverview: true,
+        canViewDirectory: true,
+        canViewTransactions: true,
+        canFreezeUnfreeze: true,
+        canIssuePromoCredits: true,
+        canRequestAdjustment: true,
+        canApproveAdjustment: true,
+        canReviewRefunds: true,
+        canRaiseDispute: true,
+        canManageGiftCards: true,
+        canManageSettings: true,
+        canRunReconciliation: true,
+        canViewAudit: true
+      };
+    case 'finance_admin':
+      return {
+        ...base,
+        canViewOverview: true,
+        canViewDirectory: true,
+        canViewTransactions: true,
+        canFreezeUnfreeze: true,
+        canRequestAdjustment: true,
+        canReviewRefunds: true,
+        canRaiseDispute: true,
+        canRunReconciliation: true,
+        canViewAudit: true
+      };
+    case 'support_admin':
+      return {
+        ...base,
+        canViewTransactions: true,
+        canRaiseDispute: true
+      };
+    case 'account_admin':
+      return {
+        ...base,
+        canViewWalletStatusOnly: true
+      };
+    case 'analytics_admin':
+      return {
+        ...base,
+        canViewOverview: true,
+        canViewAggregatedStatsOnly: true
+      };
+    case 'operations_admin':
+    default:
+      return base;
+  }
+}

@@ -26,9 +26,9 @@ export function ProvisionReceiptModal({
 
   const receiptMessage = receipt
     ? [
-        `QuickCut Account Credentials`,
+        `Trimly Account Credentials`,
         `Name: ${receipt.name}`,
-        receipt.accountCode ? `QuickCut ID: ${receipt.accountCode}` : '',
+        receipt.accountCode ? `Trimly ID: ${receipt.accountCode}` : '',
         `Role: ${receipt.role.toUpperCase()}`,
         `Gender: ${genderLabel}`,
         `Email: ${receipt.email}`,
@@ -71,7 +71,7 @@ export function ProvisionReceiptModal({
       {receipt ? (
         <>
           <DetailRow label="Full Name" value={receipt.name} />
-          {receipt.accountCode ? <DetailRow label="QuickCut ID" value={receipt.accountCode} /> : null}
+          {receipt.accountCode ? <DetailRow label="Trimly ID" value={receipt.accountCode} /> : null}
           <DetailRow label="Account Type" value={receipt.role.toUpperCase()} />
           <DetailRow label="Gender" value={genderLabel} />
           <DetailRow label="Email" value={receipt.email} selectable />

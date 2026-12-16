@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { BackHandler, StyleSheet, View } from 'react-native';
+import { BackHandler, Image, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, FloatingTabBar, LoadingState, useTheme } from '@quickcut/ui';
@@ -60,14 +60,17 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         <View
           style={[
             styles.skeletonBrandCircle,
-            { backgroundColor: theme.colors.ink, borderColor: theme.colors.accent }
+            { backgroundColor: '#381B15', borderColor: theme.colors.accent }
           ]}
         >
-          <AppText variant="heading" color="accent" weight="800">
-            QC
-          </AppText>
+          <Image
+            source={require('../../assets/trimly-logo-transparent.png')}
+            style={{ width: 40, height: 40 }}
+            resizeMode="contain"
+            accessibilityLabel="Trimly Staff"
+          />
         </View>
-        <LoadingState message="Loading Staff Station..." />
+        <LoadingState message="Loading Trimly Staff..." />
       </View>
     );
   }

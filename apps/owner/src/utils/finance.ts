@@ -335,7 +335,7 @@ export function useFinance(shopId: string, openUrl: (url: string) => Promise<unk
 
   const receiptText = data
     ? [
-        `QuickCut Walk-in Settlement Statement`,
+        `Trimly Walk-in Settlement Statement`,
         `Status: ${settlementStatus?.toUpperCase() ?? 'OPEN'}`,
         `Period Frequency: ${data.frequency ?? 'weekly'}`,
         `Next Due Date: ${data.next_due}`,

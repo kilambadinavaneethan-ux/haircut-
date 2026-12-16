@@ -1,3 +1,5 @@
+import { BRAND } from '../constants/brand';
+
 export type Language = 'en' | 'ta';
 
 export const TRANSLATIONS: Record<string, { en: string; ta: string }> = {
@@ -183,6 +185,116 @@ export const TRANSLATIONS: Record<string, { en: string; ta: string }> = {
   'validation.registration_failed': {
     en: 'Registration failed. Please try again.',
     ta: 'பதிவு தோல்வியடைந்தது. மீண்டும் முயற்சிக்கவும்.'
+  },
+  'brand.name': { en: BRAND.name, ta: BRAND.tamilName },
+  'brand.tagline': { en: BRAND.tagline, ta: BRAND.tamilTagline },
+  'brand.customer_app': { en: BRAND.customerApp, ta: BRAND.customerAppTamil },
+  'brand.owner_app': { en: BRAND.ownerApp, ta: BRAND.ownerAppTamil },
+  'brand.staff_app': { en: BRAND.staffApp, ta: BRAND.staffAppTamil },
+  'brand.admin_app': { en: BRAND.adminApp, ta: BRAND.adminAppTamil },
+  'wallet.title': { en: 'Trimly Wallet', ta: 'டிரிம்லி பணப்பை' },
+  'wallet.available_balance': { en: 'Available Balance', ta: 'இருப்புத் தொகை' },
+  'wallet.add_money': { en: 'Add Money', ta: 'பணம் சேர்க்கவும்' },
+  'wallet.cash': { en: 'Trimly Cash', ta: 'டிரிம்லி பணம்' },
+  'wallet.credits': { en: 'Trimly Credits', ta: 'டிரிம்லி சலுகைத் தொகை' },
+  'wallet.activity': { en: 'Wallet Activity', ta: 'பணப்பை பரிவர்த்தனைகள்' },
+  'wallet.payment_history': { en: 'Payment History', ta: 'பணப் பரிவர்த்தனை வரலாறு' },
+  'wallet.refund': { en: 'Refund', ta: 'பணத்திருப்பம்' },
+  'wallet.gift_card': { en: 'Gift Card', ta: 'பரிசு அட்டை' },
+  'wallet.refer_earn': { en: 'Refer and Earn', ta: 'பரிந்துரைத்து வெகுமதி பெறுங்கள்' },
+  'wallet.faq': { en: 'Frequently Asked Questions', ta: 'அடிக்கடி கேட்கப்படும் கேள்விகள்' },
+  'wallet.insufficient_balance': {
+    en: 'Insufficient wallet balance.',
+    ta: 'போதுமான இருப்புத் தொகை இல்லை.'
+  },
+  'favourites.title': { en: 'Favourites', ta: 'பிடித்தவை' },
+  'favourites.salons_tab': { en: 'Favourite Salons', ta: 'பிடித்த சலூன்கள்' },
+  'favourites.stylists_tab': {
+    en: 'Favourite Stylists',
+    ta: 'பிடித்த சிகை அலங்கார நிபுணர்கள்'
+  },
+  'favourites.added': { en: 'Added to favourites', ta: 'பிடித்தவையில் சேர்க்கப்பட்டது' },
+  'favourites.removed': {
+    en: 'Removed from favourites',
+    ta: 'பிடித்தவையிலிருந்து நீக்கப்பட்டது'
+  },
+  'favourites.search_placeholder': {
+    en: 'Search favourites...',
+    ta: 'பிடித்தவற்றைத் தேடுங்கள்...'
+  },
+  'favourites.explore_salons': {
+    en: 'Explore Salons',
+    ta: 'சலூன்களைக் கண்டறியுங்கள்'
+  },
+  'favourites.explore_stylists': {
+    en: 'Explore Stylists',
+    ta: 'சிகை அலங்கார நிபுணர்களைப் பார்க்கவும்'
+  },
+  'favourites.book_again': { en: 'Book Again', ta: 'மீண்டும் முன்பதிவு செய்' },
+  'favourites.no_waiting': { en: 'No waiting', ta: 'காத்திருப்பு இல்லை' },
+  'favourites.view_salon': { en: 'View Salon', ta: 'சலூனைப் பார்க்கவும்' },
+  'favourites.view_stylist': { en: 'View Stylist', ta: 'நிபுணரைப் பார்க்கவும்' },
+  'favourites.queue_paused': {
+    en: 'Queue temporarily paused',
+    ta: 'வரிசை தற்காலிகமாக நிறுத்தப்பட்டுள்ளது'
+  },
+  'favourites.empty_salons_title': {
+    en: 'No favourite salons yet',
+    ta: 'பிடித்த சலூன்கள் இன்னும் இல்லை'
+  },
+  'favourites.empty_salons_desc': {
+    en: 'Save your favourite salons for faster booking and easy access.',
+    ta: 'விரைவான முன்பதிவுக்கும் எளிய அணுகலுக்கும் பிடித்த சலூன்களைச் சேமிக்கவும்.'
+  },
+  'favourites.empty_stylists_title': {
+    en: 'No favourite stylists yet',
+    ta: 'பிடித்த சிகை அலங்கார நிபுணர்கள் இன்னும் இல்லை'
+  },
+  'favourites.empty_stylists_desc': {
+    en: 'Save a stylist you love and find them easily when booking your next service.',
+    ta: 'அடுத்த சேவையை முன்பதிவு செய்யும்போது எளிதாகக் கண்டறிய பிடித்த நிபுணரைச் சேமிக்கவும்.'
+  },
+  'favourites.empty_filtered': {
+    en: 'No favourites match your filters.',
+    ta: 'உங்கள் வடிகட்டிகளுக்குப் பொருந்தும் பிடித்தவை இல்லை.'
+  },
+  'favourites.clear_filters': { en: 'Clear Filters', ta: 'வடிகட்டிகளை அழி' },
+  'favourites.undo': { en: 'Undo', ta: 'செயல்தவிர்' },
+  'profile_photo.view': {
+    en: 'View Profile Photo',
+    ta: 'சுயவிவரப் புகைப்படத்தைப் பார்க்கவும்'
+  },
+  'profile_photo.take': {
+    en: 'Take Photo',
+    ta: 'புகைப்படம் எடுக்கவும்'
+  },
+  'profile_photo.choose_gallery': {
+    en: 'Choose from Gallery',
+    ta: 'கேலரியிலிருந்து தேர்ந்தெடுக்கவும்'
+  },
+  'profile_photo.remove': {
+    en: 'Remove Custom Photo',
+    ta: 'தனிப்பயன் புகைப்படத்தை அகற்றவும்'
+  },
+  'profile_photo.use_google': {
+    en: 'Use Google Profile Photo',
+    ta: 'Google சுயவிவரப் புகைப்படத்தைப் பயன்படுத்து'
+  },
+  'profile_photo.device_only_note': {
+    en: 'Custom photos are saved on this device only.',
+    ta: 'தனிப்பயன் புகைப்படங்கள் இந்த சாதனத்தில் மட்டுமே சேமிக்கப்படும்.'
+  },
+  'profile_photo.updated': {
+    en: 'Profile photo updated successfully.',
+    ta: 'சுயவிவரப் புகைப்படம் புதுப்பிக்கப்பட்டது'
+  },
+  'profile_photo.remove_title': {
+    en: 'Remove profile photo?',
+    ta: 'சுயவிவரப் புகைப்படத்தை அகற்றவா?'
+  },
+  'profile_photo.remove_desc': {
+    en: 'Your saved profile photo will be removed from this device.',
+    ta: 'உங்கள் சேமிக்கப்பட்ட சுயவிவரப் புகைப்படம் இந்த சாதனத்திலிருந்து அகற்றப்படும்.'
   }
 };
 

@@ -31,7 +31,6 @@ import {
   Coordinates,
   hasValidCoordinates,
   haversineDistanceKm,
-  isMapViewSupported,
   ShopWithQueueInfo
 } from '../utils/geo';
 
@@ -55,9 +54,7 @@ export function useShopsDiscovery(
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const [shopViewMode, setShopViewMode] = useState<ShopViewMode>(() =>
-    isMapViewSupported() ? 'map' : 'list'
-  );
+  const [shopViewMode, setShopViewMode] = useState<ShopViewMode>('list');
   const [searchQuery, setSearchQuery] = useState('');
   const [queryText, setQueryText] = useState('');
   useEffect(() => {
@@ -585,6 +582,7 @@ export function useShopsDiscovery(
     selectedShopId,
     setSelectedShopId,
     userLocation: effectiveLocation,
+    setUserLocation,
     manualLocation,
     setManualLocation,
     locationStatus,

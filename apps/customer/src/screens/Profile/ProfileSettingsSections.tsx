@@ -15,6 +15,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { getSupabaseClient } from '@quickcut/shared';
 import { AppText, SegmentedControl, showConfirmDialog, useTheme } from '@quickcut/ui';
 import type { ShopViewMode } from '../../constants/customer';
+import { LocalProfilePhotoService } from '../../services/localProfilePhotoService';
 import type {
   CustomerSettings,
   DistanceUnit,
@@ -167,7 +168,7 @@ export function NotificationsSettingsView({
       Linking.openSettings().catch(() => {
         Alert.alert(
           'Notifications Disabled',
-          'Open device Settings and allow notifications for QuickCut.'
+          'Open device Settings and allow notifications for Trimly.'
         );
       });
     }
@@ -395,7 +396,7 @@ export function HelpSupportView({
         title="Send feedback"
         onPress={onOpenFeedback}
       />
-      <SettingsRow icon="mail-outline" title="Contact QuickCut team" onPress={onContactTeam} />
+      <SettingsRow icon="mail-outline" title="Contact Trimly team" onPress={onContactTeam} />
       <SettingsRow
         icon="qr-code-outline"
         title="How check-in works"
@@ -445,12 +446,14 @@ export function AboutQuickCutView({ appVersion, onOpenGuide }: AboutQuickCutView
 }
 
 interface AccountManagementViewProps {
+  userId?: string;
   onResetSettings: () => void;
   onSignOut: () => void | Promise<void>;
   onError: (msg: string) => void;
 }
 
 export function AccountManagementView({
+  userId,
   onResetSettings,
   onSignOut,
   onError
@@ -489,6 +492,9 @@ export function AccountManagementView({
             onError(msg);
             Alert.alert('Deletion Failed', msg);
             return;
+          }
+          if (userId) {
+            await LocalProfilePhotoService.purgeAccountPhotos(userId);
           }
           Alert.alert(
             'Request recorded',

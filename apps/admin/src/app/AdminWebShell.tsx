@@ -68,7 +68,7 @@ export function AdminWebShell() {
           }}
         />
         <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: '0.02em' }}>
-          Initializing QuickCut Admin Station...
+          Initializing Trimly Admin Station...
         </div>
       </div>
     );

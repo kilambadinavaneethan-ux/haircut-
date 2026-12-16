@@ -24,7 +24,7 @@ export function StaffCredentialsReceiptModal({
   if (!credentials) return null;
 
   const receiptText = [
-    `QuickCut Staff Login (${credentials.shopName})`,
+    `Trimly Staff Login (${credentials.shopName})`,
     `Name: ${credentials.name}`,
     `Role: ${credentials.role}`,
     `Email: ${credentials.email}`,
@@ -51,7 +51,7 @@ export function StaffCredentialsReceiptModal({
       visible={!!credentials}
       onClose={onClose}
       title="Staff Account Created"
-      subtitle="Share these credentials with your barber for the QuickCut Staff App."
+      subtitle="Share these credentials with your barber for the Trimly Staff App."
       footer={<Button label="Done" variant="primary" fullWidth onPress={onClose} />}
     >
       <View style={styles.container}>

@@ -1,6 +1,8 @@
-# QuickCut - Barber Shop Queue Management Platform
+# Trimly - Salon Queue & Booking Platform
 
-QuickCut is an npm-workspaces monorepo for real-time barbershop queue management, built with Expo SDK 58 / React Native 0.88, React + Vite web dashboards, TypeScript, and Supabase (PostgreSQL + Auth + RLS + Realtime).
+Trimly (*Your Style. Your Time.*) is an npm-workspaces monorepo for real-time salon queue management and appointment booking, built with Expo SDK 58 / React Native 0.88, React + Vite web dashboards, TypeScript, and Supabase (PostgreSQL + Auth + RLS + Realtime).
+
+Applications: **Trimly** (Customer), **Trimly Partner** (Owner), **Trimly Staff** (Staff), **Trimly Admin** (Admin).
 
 ---
 

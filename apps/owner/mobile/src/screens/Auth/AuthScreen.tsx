@@ -1,5 +1,6 @@
 import React, { ComponentRef, useRef, useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   LayoutChangeEvent,
   Platform,
@@ -311,16 +312,21 @@ export function AuthScreen({
             style={[
               styles.logoCircle,
               {
-                backgroundColor: theme.colors.ink,
+                backgroundColor: '#381B15',
                 borderColor: theme.colors.accent
               },
               theme.shadows.md
             ]}
           >
-            <Ionicons name="storefront-outline" size={28} color={theme.colors.accent} />
+            <Image
+              source={require('../../../assets/trimly-logo-transparent.png')}
+              style={{ width: 42, height: 42 }}
+              resizeMode="contain"
+              accessibilityLabel="Trimly Partner"
+            />
           </View>
           <AppText variant="title" weight="800">
-            QuickCut Shop Owner
+            Trimly Partner
           </AppText>
           <AppText variant="caption" color="secondary" align="center">
             Salon Management, Live Queue & Revenue
@@ -582,7 +588,7 @@ export function AuthScreen({
                         }
                       />
                       <AppText variant="caption" weight="600" style={styles.termsText}>
-                        I accept the QuickCut Partner Terms and Conditions & Privacy Policy.
+                        I accept the Trimly Partner Terms and Conditions & Privacy Policy.
                       </AppText>
                     </TouchableOpacity>
                     <FieldError message={fieldErrors.terms} />

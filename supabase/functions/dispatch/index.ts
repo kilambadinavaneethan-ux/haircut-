@@ -28,8 +28,8 @@ Deno.serve(async req => {
               ? { ids: [task.ticket] }
               : {
                   to: task.token,
-                  title: 'QuickCut',
-                  body: 'Open QuickCut to check your latest queue or payment update.',
+                  title: 'Trimly',
+                  body: 'Open Trimly to check your latest queue or payment update.',
                   channelId: 'quickcut-queue',
                   data: { screen: 'queue' }
                 }

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import type { Barber } from '@quickcut/shared';
 import { AppText, Button, FilterChips, Input, StatusPill } from '@quickcut/ui';
 import { BookingTypeSheet } from '../../components/BookingTypeSheet';
 import { StylistSelectorSheet } from '../../components/StylistSelectorSheet';
@@ -15,6 +16,8 @@ import { ShopServicesSection } from './ShopServicesSection';
 interface ShopDetailModalProps {
   favourite: boolean;
   onFavourite: (id: string) => void;
+  favouriteStylistIds?: readonly string[];
+  onToggleFavouriteStylist?: (stylist: Barber) => void;
   visible: boolean;
   shop: ShopWithQueueInfo | null;
   queueLength: number | null;
@@ -35,6 +38,8 @@ interface ShopDetailModalProps {
 export function ShopDetailModal({
   favourite,
   onFavourite,
+  favouriteStylistIds = [],
+  onToggleFavouriteStylist,
   visible,
   shop,
   queueLength,
@@ -250,6 +255,8 @@ export function ShopDetailModal({
             qualifiedStylists={qualifiedStylists}
             staffServices={staffServices}
             selectedServiceIds={selectedServiceIds}
+            favouriteStylistIds={favouriteStylistIds}
+            onToggleFavouriteStylist={onToggleFavouriteStylist}
           />
 
           <Button

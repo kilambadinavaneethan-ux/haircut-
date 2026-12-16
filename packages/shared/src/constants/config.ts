@@ -1,9 +1,10 @@
 /**
- * QuickCut Business Constants & Configurations
+ * Trimly Business Constants & Configurations
  */
+import { BRAND } from './brand';
 
 export const PLATFORM_CONFIG = {
-  APP_NAME: 'QuickCut',
+  APP_NAME: BRAND.name,
   CURRENCY: {
     CODE: 'INR',
     SYMBOL: '₹',

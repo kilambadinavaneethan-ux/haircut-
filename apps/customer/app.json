@@ -1,29 +1,33 @@
 {
   "expo": {
-    "name": "QuickCut Customer",
+    "name": "Trimly",
     "slug": "quickcut-customer",
     "version": "1.0.0",
     "scheme": "quickcut-customer",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/trimly-icon.png",
     "userInterfaceStyle": "automatic",
     "splash": {
-      "image": "./assets/splash.png",
+      "image": "./assets/trimly-splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#FAF7F2"
+      "backgroundColor": "#381B15"
+    },
+    "notification": {
+      "icon": "./assets/trimly-notification-icon.png",
+      "color": "#C9A968"
     },
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "QuickCut uses your current location to show nearby barbershops and center the map on you."
+        "NSLocationWhenInUseUsageDescription": "Trimly uses your current location to show nearby salons and center the map on you."
       }
     },
     "android": {
       "versionCode": 1,
       "package": "com.quickcut.customer",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#FAF7F2"
+        "foregroundImage": "./assets/trimly-adaptive-icon.png",
+        "backgroundColor": "#381B15"
       },
       "permissions": [
         "INTERNET",
@@ -35,7 +39,10 @@
       ]
     },
     "web": {
-      "favicon": "./assets/favicon.png"
-    }
+      "favicon": "./assets/trimly-favicon.png"
+    },
+    "plugins": [
+      "expo-web-browser"
+    ]
   }
 }

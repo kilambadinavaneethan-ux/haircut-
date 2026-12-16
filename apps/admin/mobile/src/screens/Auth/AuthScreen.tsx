@@ -1,5 +1,6 @@
 import React, { ComponentRef, useRef, useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   LayoutChangeEvent,
   Platform,
@@ -245,16 +246,21 @@ export function AuthScreen({
               style={[
                 styles.logoCircle,
                 {
-                  backgroundColor: theme.colors.ink,
+                  backgroundColor: '#381B15',
                   borderColor: theme.colors.accent
                 },
                 theme.shadows.md
               ]}
             >
-              <Ionicons name="shield-checkmark-outline" size={30} color={theme.colors.accent} />
+              <Image
+                source={require('../../../assets/trimly-logo-transparent.png')}
+                style={{ width: 42, height: 42 }}
+                resizeMode="contain"
+                accessibilityLabel="Trimly Admin"
+              />
             </View>
             <AppText variant="title" weight="800" color="primary">
-              QuickCut Admin
+              Trimly Admin
             </AppText>
             <AppText variant="caption" color="secondary" style={styles.subtitle}>
               Platform Operations & Payments Console

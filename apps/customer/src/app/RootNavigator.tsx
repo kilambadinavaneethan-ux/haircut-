@@ -1,21 +1,50 @@
 import { watchPush } from '../services/notifications';
-import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Animated, BackHandler, Easing, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Animated, BackHandler, Easing, Image, StyleSheet, View } from 'react-native';
 import * as Location from 'expo-location';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getSupabaseClient } from '@quickcut/shared';
-import { AppText, FloatingTabBar, LoadingState, useTheme } from '@quickcut/ui';
+import { getSupabaseClient, resolveDeviceCoordinates } from '@quickcut/shared';
+import {
+  AppText,
+  FloatingTabBar,
+  LoadingState,
+  openDeviceLocationSettings,
+  usePreferences,
+  useTheme
+} from '@quickcut/ui';
+import { LocationPickerSheet } from '../components/LocationPickerSheet';
+import {
+  LocationDetectionScreen,
+  type LocationDetectionPhase
+} from '../components/startup/LocationDetectionScreen';
+import { TrimlySplashScreen } from '../components/startup/TrimlySplashScreen';
 import { CUSTOMER_TABS, CustomerTabKey } from '../constants/customer';
 import { useActiveTicket } from '../hooks/useActiveTicket';
 import { useAuthSession } from '../hooks/useAuthSession';
+import { useCustomerFavourites } from '../hooks/useCustomerFavourites';
+import { useCustomerWallet } from '../hooks/useCustomerWallet';
+import { useLocalProfilePhoto } from '../hooks/useLocalProfilePhoto';
 import { useShopsDiscovery } from '../hooks/useShopsDiscovery';
 import { AuthScreen } from '../screens/Auth/AuthScreen';
 import { DiscoverScreen } from '../screens/Discover/DiscoverScreen';
+import { FavouritesScreen } from '../screens/Favourites/FavouritesScreen';
 import { HistoryScreen } from '../screens/History/HistoryScreen';
 import { LiveQueueScreen } from '../screens/LiveQueue/LiveQueueScreen';
 import { ProfileScreen } from '../screens/Profile/ProfileScreen';
 import { ShopDetailModal } from '../screens/ShopDetail/ShopDetailModal';
+import { GiftCardsModal } from '../screens/Wallet/GiftCardsModal';
+import { WalletScreen } from '../screens/Wallet/WalletScreen';
+import { fetchBookAgainContext } from '../services/favouritesService';
+import {
+  addRecentLocation,
+  clearRecentLocations,
+  loadRecentLocations,
+  loadSavedDiscoveryLocation,
+  reverseGeocodeCoords,
+  saveDiscoveryLocation,
+  type SavedDiscoveryLocation
+} from '../services/customerDiscoveryLocationService';
 import { syncExactLocationIfEnabled } from '../services/customerLocationPreferenceService';
 import { isMapViewSupported, type ShopWithQueueInfo } from '../utils/geo';
 import {
@@ -32,7 +61,17 @@ interface RootNavigatorProps {
 
 export function RootNavigator({ onBack }: RootNavigatorProps) {
   const theme = useTheme();
+  const { display } = usePreferences();
+  const language = display.language;
   const insets = useSafeAreaInsets();
+  const [splashDone, setSplashDone] = useState(false);
+  const [locationStartupDone, setLocationStartupDone] = useState(false);
+  const [locationPhase, setLocationPhase] = useState<LocationDetectionPhase>('detecting');
+  const [displayLocation, setDisplayLocation] = useState<SavedDiscoveryLocation | null>(null);
+  const [recentLocations, setRecentLocations] = useState<SavedDiscoveryLocation[]>([]);
+  const [startupManualSheetVisible, setStartupManualSheetVisible] = useState(false);
+  const hasStartedLocationFlowRef = useRef(false);
+  const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [currentTab, setCurrentTab] = useState<CustomerTabKey>('home');
   const [detailShop, setDetailShop] = useState<ShopWithQueueInfo | null>(null);
   const [detailBookingMode, setDetailBookingMode] = useState<'live_queue' | 'appointment'>(
@@ -42,6 +81,9 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     undefined
   );
   const [detailModalVisible, setDetailModalVisible] = useState(false);
+  const [walletScreenVisible, setWalletScreenVisible] = useState(false);
+  const [giftCardsVisible, setGiftCardsVisible] = useState(false);
+  const [favouritesScreenVisible, setFavouritesScreenVisible] = useState(false);
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
   const [preferencesLoaded, setLoaded] = useState(false);
   const [settings, setSettings] = useState<CustomerSettings>(DEFAULT_CUSTOMER_SETTINGS);
@@ -89,16 +131,24 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
 
   useEffect(() => {
     if (sessionUser && preferencesLoaded)
-      return watchPush(settings.queueTurnAlerts && !settings.silentHoursEnabled, screen =>
-        setCurrentTab(screen === 'history' ? 'history' : 'live_queue')
-      );
+      return watchPush(settings.queueTurnAlerts && !settings.silentHoursEnabled, screen => {
+        setLocationStartupDone(true);
+        setCurrentTab(screen === 'history' ? 'history' : 'live_queue');
+      });
   }, [sessionUser, preferencesLoaded, settings.queueTurnAlerts, settings.silentHoursEnabled]);
+
+  const customerWallet = useCustomerWallet(sessionUser?.id);
+  const localProfilePhoto = useLocalProfilePhoto(
+    sessionUser?.id,
+    sessionUser?.googleAvatarUrl
+  );
 
   const discovery = useShopsDiscovery(sessionUser?.id, currentTab === 'home', {
     nearbyRadiusKm: settings.nearbyRadiusKm,
     autoRefreshQueue: settings.autoRefreshLiveQueue,
     isDetailModalVisible: detailModalVisible
   });
+  const customerFavourites = useCustomerFavourites(sessionUser?.id, discovery.shops);
   const setDiscoveryViewMode = discovery.setShopViewMode;
 
   useEffect(() => {
@@ -116,18 +166,216 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     };
   }, [setDiscoveryViewMode]);
 
+  const discoverySetUserLocation = discovery.setUserLocation;
+  const discoverySetManualLocation = discovery.setManualLocation;
+  const discoveryLoadShops = discovery.loadShops;
+
+  const finishWithConfirmedLocation = useCallback(
+    (loc: SavedDiscoveryLocation, isManual: boolean) => {
+      setDisplayLocation(loc);
+      if (isManual) {
+        discoverySetManualLocation({
+          id: 'manual',
+          label: loc.area,
+          latitude: loc.latitude,
+          longitude: loc.longitude
+        });
+      } else {
+        discoverySetManualLocation(null);
+        discoverySetUserLocation({ latitude: loc.latitude, longitude: loc.longitude });
+      }
+      setLocationPhase('confirmed');
+      if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
+      confirmTimerRef.current = setTimeout(() => {
+        setLocationStartupDone(true);
+      }, 720);
+    },
+    [discoverySetManualLocation, discoverySetUserLocation]
+  );
+
+  const runDetectionFlow = useCallback(
+    async (requestPermissionIfNeeded: boolean) => {
+      setLocationPhase('detecting');
+      try {
+        const [saved, recent, servicesEnabled, perm] = await Promise.all([
+          loadSavedDiscoveryLocation(),
+          loadRecentLocations(),
+          Location.hasServicesEnabledAsync().catch(() => true),
+          Location.getForegroundPermissionsAsync().catch(() => ({
+            status: 'undetermined' as Location.PermissionStatus
+          }))
+        ]);
+        setRecentLocations(recent);
+
+        // Preserve manually chosen location across launches
+        if (!requestPermissionIfNeeded && saved && saved.source === 'manual') {
+          finishWithConfirmedLocation(saved, true);
+          return;
+        }
+
+        if (!servicesEnabled) {
+          if (saved && !requestPermissionIfNeeded) {
+            finishWithConfirmedLocation(saved, saved.source === 'manual');
+            return;
+          }
+          setLocationPhase('gps_off');
+          return;
+        }
+
+        let status = perm.status;
+        if (status !== 'granted') {
+          if (requestPermissionIfNeeded) {
+            const asked = await Location.requestForegroundPermissionsAsync();
+            status = asked.status;
+          } else if (status === 'undetermined') {
+            setLocationPhase('prompt');
+            return;
+          } else {
+            if (saved) {
+              finishWithConfirmedLocation(saved, saved.source === 'manual');
+              return;
+            }
+            setLocationPhase('denied');
+            return;
+          }
+        }
+
+        if (status !== 'granted') {
+          setLocationPhase('denied');
+          return;
+        }
+
+        const coordsPromise = resolveDeviceCoordinates(Location, {
+          highAccuracyTimeoutMs: 4500,
+          balancedTimeoutMs: 6500
+        });
+        const timeoutPromise = new Promise<null>(resolve =>
+          setTimeout(() => resolve(null), 7000)
+        );
+        const outcome = await Promise.race([coordsPromise, timeoutPromise]);
+        const coords = outcome && outcome.ok ? outcome.coords : null;
+
+        if (!coords) {
+          if (saved) {
+            finishWithConfirmedLocation(saved, saved.source === 'manual');
+            return;
+          }
+          setLocationPhase('timeout');
+          return;
+        }
+
+        const place = await reverseGeocodeCoords(Location, coords);
+        const detected: SavedDiscoveryLocation = {
+          area: place.area,
+          cityDistrict: place.cityDistrict,
+          fullAddress: place.fullAddress,
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+          source: 'gps',
+          updatedAt: Date.now()
+        };
+        await saveDiscoveryLocation(detected);
+        const updatedRecent = await addRecentLocation(detected);
+        setRecentLocations(updatedRecent);
+        finishWithConfirmedLocation(detected, false);
+      } catch {
+        setLocationPhase('timeout');
+      }
+    },
+    [finishWithConfirmedLocation]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
+    };
+  }, []);
+
   useEffect(() => {
     setCurrentTab('home');
     setDetailShop(null);
     setDetailModalVisible(false);
     if (sessionUser?.id) {
       void syncExactLocationIfEnabled(sessionUser.id, Location);
+      if (!hasStartedLocationFlowRef.current) {
+        hasStartedLocationFlowRef.current = true;
+        void runDetectionFlow(false);
+      }
+    } else {
+      hasStartedLocationFlowRef.current = false;
+      setLocationStartupDone(false);
     }
-  }, [sessionUser?.id]);
+  }, [sessionUser?.id, runDetectionFlow]);
 
-  // Android back: close modal first -> return to Home -> exit
+  const handleSelectManualLocation = useCallback(
+    async (loc: SavedDiscoveryLocation) => {
+      const nextLoc: SavedDiscoveryLocation = {
+        ...loc,
+        source: 'manual',
+        updatedAt: Date.now()
+      };
+      setDisplayLocation(nextLoc);
+      discoverySetManualLocation({
+        id: 'manual',
+        label: nextLoc.area,
+        latitude: nextLoc.latitude,
+        longitude: nextLoc.longitude
+      });
+      await saveDiscoveryLocation(nextLoc);
+      const updatedRecent = await addRecentLocation(nextLoc);
+      setRecentLocations(updatedRecent);
+      setStartupManualSheetVisible(false);
+      setLocationStartupDone(true);
+      void discoveryLoadShops();
+    },
+    [discoveryLoadShops, discoverySetManualLocation]
+  );
+
+  const handleUseCurrentLocationFromHome = useCallback(() => {
+    discoverySetManualLocation(null);
+    discovery.handleLocateMe();
+    void (async () => {
+      try {
+        const perm = await Location.requestForegroundPermissionsAsync();
+        if (perm.status !== 'granted') return;
+        const outcome = await resolveDeviceCoordinates(Location, {
+          highAccuracyTimeoutMs: 4500,
+          balancedTimeoutMs: 6500
+        });
+        const coords = outcome.ok ? outcome.coords : null;
+        if (!coords) return;
+        const place = await reverseGeocodeCoords(Location, coords);
+        const detected: SavedDiscoveryLocation = {
+          area: place.area,
+          cityDistrict: place.cityDistrict,
+          fullAddress: place.fullAddress,
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+          source: 'gps',
+          updatedAt: Date.now()
+        };
+        setDisplayLocation(detected);
+        await saveDiscoveryLocation(detected);
+        const updatedRecent = await addRecentLocation(detected);
+        setRecentLocations(updatedRecent);
+      } catch {
+        // Non-fatal
+      }
+    })();
+  }, [discovery, discoverySetManualLocation]);
+
+  const handleClearRecentLocations = useCallback(() => {
+    setRecentLocations([]);
+    void clearRecentLocations();
+  }, []);
+
+  // Android back: close modal/wallet first -> return to Home -> exit
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (walletScreenVisible) {
+        setWalletScreenVisible(false);
+        return true;
+      }
       if (detailModalVisible) {
         setDetailModalVisible(false);
         return true;
@@ -144,29 +392,85 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     });
 
     return () => subscription.remove();
-  }, [detailModalVisible, currentTab, onBack]);
+  }, [walletScreenVisible, detailModalVisible, currentTab, onBack]);
+
+  if (!splashDone) {
+    return <TrimlySplashScreen onComplete={() => setSplashDone(true)} />;
+  }
 
   if (authLoading) {
     return (
-      <View style={[styles.loadingScreen, { backgroundColor: theme.colors.background }]}>
-        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
-        <View
-          style={[
-            styles.loadingLogoCircle,
-            { backgroundColor: theme.colors.ink, borderColor: theme.colors.accent }
-          ]}
-        >
-          <AppText variant="heading" color="accent" weight="800">
-            QC
-          </AppText>
-        </View>
-        <LoadingState message="Opening QuickCut..." />
+      <View style={[styles.loadingScreen, { backgroundColor: '#381B15' }]}>
+        <StatusBar style="light" />
+        <Image
+          source={require('../../assets/trimly-logo-transparent.png')}
+          style={{ width: 88, height: 88, marginBottom: 8 }}
+          resizeMode="contain"
+          accessibilityLabel="Trimly"
+        />
+        <LoadingState message="Opening Trimly..." />
       </View>
     );
   }
 
   if (!sessionUser) {
     return <AuthScreen onBack={onBack} onAuthSuccess={completeAuthSession} />;
+  }
+
+  if (!locationStartupDone) {
+    if (walletScreenVisible) {
+    return (
+      <WalletScreen
+        customerId={sessionUser.id}
+        wallet={customerWallet.wallet}
+        settings={customerWallet.settings}
+        activeGrants={customerWallet.activeGrants}
+        transactions={customerWallet.transactions}
+        loadingWallet={customerWallet.loadingWallet}
+        loadingTransactions={customerWallet.loadingTransactions}
+        walletError={customerWallet.walletError}
+        hasMore={customerWallet.hasMore}
+        onBack={() => setWalletScreenVisible(false)}
+        onRefresh={customerWallet.refreshWallet}
+        onLoadMore={customerWallet.loadMoreTransactions}
+        onOpenSupportForTxn={() => {
+          setWalletScreenVisible(false);
+          setCurrentTab('profile');
+        }}
+      />
+    );
+  }
+
+  return (
+      <View style={[styles.container, { backgroundColor: '#3B2115' }]}>
+        <LocationDetectionScreen
+          phase={locationPhase}
+          language={language}
+          detectedArea={displayLocation?.area}
+          detectedCityDistrict={displayLocation?.cityDistrict}
+          onUseCurrentLocation={() => void runDetectionFlow(true)}
+          onChooseManually={() => setStartupManualSheetVisible(true)}
+          onEnableLocation={() => {
+            void openDeviceLocationSettings();
+          }}
+          onRetry={() => void runDetectionFlow(true)}
+        />
+        <LocationPickerSheet
+          visible={startupManualSheetVisible}
+          language={language}
+          currentLocation={displayLocation}
+          recentLocations={recentLocations}
+          shops={discovery.shops}
+          onClose={() => setStartupManualSheetVisible(false)}
+          onUseCurrentLocation={() => {
+            setStartupManualSheetVisible(false);
+            void runDetectionFlow(true);
+          }}
+          onSelectLocation={loc => void handleSelectManualLocation(loc)}
+          onClearRecent={handleClearRecentLocations}
+        />
+      </View>
+    );
   }
 
   const tabsWithStatus = CUSTOMER_TABS.map(tab =>
@@ -249,6 +553,29 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     ? (discovery.shops.find(s => s.id === detailShop.id) ?? detailShop)
     : null;
 
+  if (walletScreenVisible) {
+    return (
+      <WalletScreen
+        customerId={sessionUser.id}
+        wallet={customerWallet.wallet}
+        settings={customerWallet.settings}
+        activeGrants={customerWallet.activeGrants}
+        transactions={customerWallet.transactions}
+        loadingWallet={customerWallet.loadingWallet}
+        loadingTransactions={customerWallet.loadingTransactions}
+        walletError={customerWallet.walletError}
+        hasMore={customerWallet.hasMore}
+        onBack={() => setWalletScreenVisible(false)}
+        onRefresh={customerWallet.refreshWallet}
+        onLoadMore={customerWallet.loadMoreTransactions}
+        onOpenSupportForTxn={() => {
+          setWalletScreenVisible(false);
+          setCurrentTab('profile');
+        }}
+      />
+    );
+  }
+
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
@@ -257,6 +584,8 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         <DiscoverScreen
           onBack={onBack}
           customerName={profile?.full_name || sessionUser.email}
+          profilePhotoUri={localProfilePhoto.photoUri}
+          onProfilePhotoError={localProfilePhoto.clearOnMissingOrCorrupt}
           shops={discovery.shops}
           filteredShops={discovery.filteredShops}
           loadingShops={discovery.loadingShops}
@@ -273,19 +602,27 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onResetFilters={discovery.resetFilters}
           activeFilterCount={discovery.activeFilterCount}
           priceCapOptions={discovery.priceCapOptions}
-          favourites={discovery.favourites}
+          favourites={customerFavourites.favouriteSalonIds}
+          onToggleFavourite={shopId => {
+            void customerFavourites.toggleFavouriteSalon(shopId);
+          }}
           selectedShopId={discovery.selectedShopId}
           onSelectShop={discovery.setSelectedShopId}
           userLocation={discovery.userLocation}
+          displayLocation={displayLocation}
+          recentLocations={recentLocations}
+          onSelectManualLocation={loc => void handleSelectManualLocation(loc)}
+          onClearRecentLocations={handleClearRecentLocations}
           locatingLocation={discovery.locatingLocation}
           isCenteredOnUser={discovery.isCenteredOnUser}
           distancesMap={discovery.distancesMap}
           distanceUnit={settings.distanceUnit}
           activeQueueEntry={activeQueueEntry}
+          upcomingAppointment={upcomingAppointment}
           mapRef={discovery.mapRef}
           onMapReady={discovery.handleMapReady}
           onMapUserPan={discovery.handleMapUserPan}
-          onLocateMe={discovery.handleLocateMe}
+          onLocateMe={handleUseCurrentLocationFromHome}
           onRefresh={handleRefreshShopsAndTicket}
           onOpenShopDetail={handleOpenShopDetail}
           onNavigateToLiveQueue={() => setCurrentTab('live_queue')}
@@ -310,7 +647,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
             >
               <View style={styles.brandLogoRow}>
                 <AppText variant="heading" weight="800">
-                  QuickCut
+                  Trimly
                 </AppText>
                 <View style={[styles.brandDot, { backgroundColor: theme.colors.accent }]} />
               </View>
@@ -370,6 +707,10 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
               <HistoryScreen
                 customerId={sessionUser.id}
                 refreshKey={historyRefreshKey}
+                favouriteSalonIds={customerFavourites.favouriteSalonIds}
+                onToggleFavouriteSalon={shopId => {
+                  void customerFavourites.toggleFavouriteSalon(shopId);
+                }}
                 onNavigateToLiveQueue={() => setCurrentTab('live_queue')}
                 onRebookShop={handleRebookShop}
               />
@@ -379,9 +720,28 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
               <ProfileScreen
                 profile={profile}
                 email={sessionUser.email}
+                googleAvatarUrl={sessionUser.googleAvatarUrl}
                 profileError={profileError}
+                wallet={customerWallet.wallet}
+                walletSettings={customerWallet.settings}
+                loadingWallet={customerWallet.loadingWallet}
+                walletError={customerWallet.walletError}
+                upcomingAppointmentsCount={upcomingAppointment ? 1 : 0}
+                availableGiftCardsCount={
+                  customerWallet.giftCards.filter(
+                    g => g.status === 'active' && g.amount_paise > 0
+                  ).length
+                }
+                totalFavouritesCount={customerFavourites.totalFavouritesCount}
                 settings={settings}
                 onRetryProfile={refreshProfile}
+                onRetryWallet={() => void customerWallet.refreshWallet()}
+                onOpenWallet={() => setWalletScreenVisible(true)}
+                onOpenGiftCards={() => setGiftCardsVisible(true)}
+                onOpenFavourites={() => setFavouritesScreenVisible(true)}
+                onNavigateToHome={() => setCurrentTab('home')}
+                onNavigateToLiveQueue={() => setCurrentTab('live_queue')}
+                onNavigateToHistory={() => setCurrentTab('history')}
                 onProfileUpdated={setProfile}
                 onUpdateSettings={handleUpdateSettings}
                 onResetSettings={handleResetSettings}
@@ -394,24 +754,89 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         </SafeAreaView>
       )}
 
-      {currentTab !== 'profile' ? (
-        <View
-          pointerEvents="box-none"
-          style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 8) }]}
-        >
-          <FloatingTabBar
-            tabs={tabsWithStatus}
-            activeTab={currentTab}
-            onSelectTab={setCurrentTab}
-            embedded
-            compact
-          />
-        </View>
-      ) : null}
+      <View
+        pointerEvents="box-none"
+        style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 8) }]}
+      >
+        <FloatingTabBar
+          tabs={tabsWithStatus}
+          activeTab={currentTab}
+          onSelectTab={setCurrentTab}
+          embedded
+          compact
+        />
+      </View>
+
+      <GiftCardsModal
+        visible={giftCardsVisible}
+        customerId={sessionUser.id}
+        settings={customerWallet.settings}
+        onClose={() => setGiftCardsVisible(false)}
+        onRedeemed={() => void customerWallet.refreshWallet()}
+      />
+
+      <FavouritesScreen
+        visible={favouritesScreenVisible}
+        shops={discovery.shops}
+        favouriteSalonIds={customerFavourites.favouriteSalonIds}
+        favouriteStylists={customerFavourites.favouriteStylists}
+        alertsMap={customerFavourites.alertsMap}
+        distancesMap={discovery.distancesMap}
+        startingPriceMap={customerFavourites.startingPriceMap}
+        serviceNamesMap={customerFavourites.serviceNamesMap}
+        completedShopIds={customerFavourites.completedShopIds}
+        distanceUnit={settings.distanceUnit}
+        userLocation={discovery.userLocation}
+        loading={customerFavourites.loading}
+        error={customerFavourites.error}
+        feedback={customerFavourites.feedback}
+        onClose={() => setFavouritesScreenVisible(false)}
+        onRefresh={async () => {
+          await Promise.all([discovery.loadShops(), customerFavourites.refreshFavourites()]);
+        }}
+        onToggleFavouriteSalon={shopId => {
+          void customerFavourites.toggleFavouriteSalon(shopId);
+        }}
+        onToggleFavouriteStylist={item => {
+          void customerFavourites.toggleFavouriteStylist(item.barber, item.shop?.id);
+        }}
+        onToggleAlert={pref => {
+          void customerFavourites.toggleAlertPreference(pref);
+        }}
+        onUndo={() => {
+          void customerFavourites.handleUndo();
+        }}
+        onOpenShopDetail={(shop, mode) => {
+          setFavouritesScreenVisible(false);
+          handleOpenShopDetail(shop, mode);
+        }}
+        onBookAgain={async shop => {
+          const ctx = await fetchBookAgainContext(sessionUser.id, shop.id);
+          setFavouritesScreenVisible(false);
+          if (ctx) {
+            await handleRebookShop(ctx.shopId, ctx.serviceNames, ctx.mode);
+          } else {
+            handleOpenShopDetail(shop, 'live_queue');
+          }
+        }}
+        onExploreSalons={() => {
+          setFavouritesScreenVisible(false);
+          setCurrentTab('home');
+        }}
+      />
 
       <ShopDetailModal
-        favourite={!!activeDetailShop && discovery.favourites.includes(activeDetailShop.id)}
-        onFavourite={discovery.toggleFavourite}
+        favourite={
+          !!activeDetailShop &&
+          customerFavourites.favouriteSalonIds.includes(activeDetailShop.id)
+        }
+        onFavourite={shopId => {
+          void customerFavourites.toggleFavouriteSalon(shopId);
+        }}
+        favouriteStylistIds={customerFavourites.favouriteStylistIds}
+        onToggleFavouriteStylist={barber => {
+          void customerFavourites.toggleFavouriteStylist(barber, activeDetailShop?.id);
+        }}
         visible={detailModalVisible}
         shop={activeDetailShop}
         queueLength={activeDetailShop?.queueLength ?? null}

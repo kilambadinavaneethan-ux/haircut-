@@ -83,7 +83,7 @@ export function Overview({
             Platform Overview & Executive Summary
           </h2>
           <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', marginTop: 2 }}>
-            Real-time status of the QuickCut barbershop network, customer queues, and administrative
+            Real-time status of the Trimly salon network, customer queues, and administrative
             operations.
           </p>
         </div>

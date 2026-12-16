@@ -185,7 +185,7 @@ export function LiveQueueScreen({
               UPCOMING APPOINTMENT
             </AppText>
             <AppText variant="subheading" weight="800" numberOfLines={1}>
-              {upcomingAppointment.shop?.name || 'QuickCut Salon'}
+              {upcomingAppointment.shop?.name || 'Trimly Salon'}
             </AppText>
           </View>
           <StatusPill label={apptStatusLabel} tone={apptStatusTone} icon="calendar-outline" />
@@ -367,7 +367,7 @@ export function LiveQueueScreen({
                 : 'Your payment is being verified.'}
             </AppText>
             <AppText variant="body" color="secondary">
-              {pendingOrder.shop?.name || 'QuickCut Shop'} ·{' '}
+              {pendingOrder.shop?.name || 'Trimly Shop'} ·{' '}
               {formatCurrencyINR(pendingOrder.amount_paise)}
             </AppText>
             <AppText variant="caption" color="secondary">
@@ -716,7 +716,7 @@ export function LiveQueueScreen({
 
               {serviceSummary.hasConvenienceFee ? (
                 <DetailRow
-                  label="QuickCut convenience fee"
+                  label="Trimly convenience fee"
                   value={formatCurrencyINR(serviceSummary.feePaise)}
                 />
               ) : null}

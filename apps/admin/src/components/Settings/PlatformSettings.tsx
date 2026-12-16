@@ -24,7 +24,7 @@ export function PlatformSettings({ adminId }: PlatformSettingsProps) {
 
   // Browser-local UI preferences
   const [brandName, setBrandName] = useState(
-    () => localStorage.getItem('qc_setting_brand_name') || 'QuickCut'
+    () => localStorage.getItem('qc_setting_brand_name') || 'Trimly'
   );
   const [supportEmail, setSupportEmail] = useState(
     () => localStorage.getItem('qc_setting_support_email') || 'support@quickcut.com'

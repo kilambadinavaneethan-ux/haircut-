@@ -104,10 +104,14 @@ export function OwnerWebShell() {
             marginBottom: 16
           }}
         >
-          QC
+          <img
+            src="/trimly-logo-transparent.png"
+            alt="Trimly Partner"
+            style={{ width: 32, height: 32, objectFit: 'contain' }}
+          />
         </div>
         <p style={{ color: THEME.colors.textSecondary, fontSize: 14, fontWeight: 500 }}>
-          Initializing QuickCut Owner Portal...
+          Initializing Trimly Partner Portal...
         </p>
       </div>
     );

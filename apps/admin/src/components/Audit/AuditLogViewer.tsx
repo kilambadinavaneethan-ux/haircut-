@@ -58,7 +58,7 @@ export function AuditLogViewer({ logs }: AuditLogViewerProps) {
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 800 }}>Security &amp; Audit Logs</h1>
           <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', marginTop: 2 }}>
-            Immutable compliance ledger for administrative actions across QuickCut
+            Immutable compliance ledger for administrative actions across Trimly
           </p>
         </div>
       </div>

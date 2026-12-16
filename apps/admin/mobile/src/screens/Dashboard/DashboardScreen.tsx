@@ -841,7 +841,7 @@ export function DashboardScreen({
         visible={analyticsOpen}
         onClose={() => setAnalyticsOpen(false)}
         title="Platform Analytics"
-        subtitle="Real-time QuickCut overview"
+        subtitle="Real-time Trimly overview"
       >
         <View style={styles.analyticsList}>
           <View style={styles.analyticsRow}>

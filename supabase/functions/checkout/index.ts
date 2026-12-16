@@ -478,10 +478,10 @@ Deno.serve(async req => {
       reference_id: order.id,
       accept_partial: false,
       description: order.appointment_id
-        ? 'QuickCut appointment convenience fee'
+        ? 'Trimly appointment convenience fee'
         : order.service_id
-          ? 'QuickCut convenience fee'
-          : 'QuickCut walk-in settlement',
+          ? 'Trimly convenience fee'
+          : 'Trimly walk-in settlement',
       expire_by: Math.floor(Date.parse(order.expires_at) / 1000)
     });
     if (!link.id || !link.short_url?.startsWith('https://')) {

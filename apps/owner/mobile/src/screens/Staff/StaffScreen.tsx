@@ -261,7 +261,7 @@ export function StaffScreen({
               No staff members yet
             </AppText>
             <AppText variant="caption" color="secondary" style={styles.emptySubtitle}>
-              Create a staff account or invite an existing QuickCut stylist.
+              Create a staff account or invite an existing Trimly stylist.
             </AppText>
             <Button
               label="Add Staff"

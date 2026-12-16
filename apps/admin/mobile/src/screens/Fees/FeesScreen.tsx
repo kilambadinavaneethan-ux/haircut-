@@ -13,6 +13,7 @@ import { fetchFeesActivityBundle } from '../../services/adminFeesService';
 import { FeesOverviewTab } from './FeesOverviewTab';
 import { FeesSettingsTab } from './FeesSettingsTab';
 import { FeesSettlementsTab } from './FeesSettlementsTab';
+import { FeesWalletsTab } from './FeesWalletsTab';
 import {
   type FeesDateRangeKey,
   type FeesTabKey,
@@ -27,12 +28,14 @@ export function FeesScreen({
   shops,
   bottomInset,
   initialTab = 'overview',
-  onBack
+  onBack,
+  adminScope,
 }: {
   shops: Shop[];
   bottomInset: number;
   initialTab?: FeesTabKey;
   onBack?: () => void;
+  adminScope?: string | null;
 }) {
   const { display } = usePreferences();
   const lang = display.language;
@@ -88,6 +91,7 @@ export function FeesScreen({
   const tabOptions: Array<{ key: FeesTabKey; label: string }> = [
     { key: 'overview', label: tFees('overview', lang) },
     { key: 'settlements', label: tFees('settlements', lang) },
+    { key: 'wallets', label: tFees('wallets', lang) },
     { key: 'settings', label: tFees('settings', lang) }
   ];
 
@@ -158,6 +162,8 @@ export function FeesScreen({
           onRefresh={handleRefreshAll}
         />
       ) : null}
+
+      {activeTab === 'wallets' ? <FeesWalletsTab lang={lang} adminScope={adminScope} /> : null}
 
       {activeTab === 'settings' ? (
         <FeesSettingsTab

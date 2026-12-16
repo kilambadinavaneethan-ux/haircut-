@@ -468,7 +468,7 @@ export function normalizeAndClassifyBookings(params: {
       tab,
       displayStatus: status,
       shopId: entry.shop_id,
-      shopName: entry.shop?.name || linkedAppt?.shop?.name || 'QuickCut Salon',
+      shopName: entry.shop?.name || linkedAppt?.shop?.name || 'Trimly Salon',
       shopAddress: entry.shop?.address || linkedAppt?.shop?.address || null,
       shopTimezone: shopTz,
       serviceName,
@@ -609,7 +609,7 @@ export function normalizeAndClassifyBookings(params: {
       tab,
       displayStatus,
       shopId: appt.shop_id,
-      shopName: appt.shop?.name || 'QuickCut Salon',
+      shopName: appt.shop?.name || 'Trimly Salon',
       shopAddress: appt.shop?.address || null,
       shopTimezone: shopTz,
       serviceName,
@@ -687,7 +687,7 @@ export function normalizeAndClassifyBookings(params: {
       tab = 'upcoming';
     }
 
-    const serviceName = order.service?.name || 'QuickCut Booking Fee';
+    const serviceName = order.service?.name || 'Trimly Booking Fee';
     const record: UnifiedBookingRecord = {
       uniqueKey: `order:${order.id}`,
       recordId: order.id,
@@ -695,7 +695,7 @@ export function normalizeAndClassifyBookings(params: {
       tab,
       displayStatus,
       shopId: order.shop_id,
-      shopName: order.shop?.name || 'QuickCut Salon',
+      shopName: order.shop?.name || 'Trimly Salon',
       shopAddress: order.shop?.address || null,
       shopTimezone: shopTz,
       serviceName,

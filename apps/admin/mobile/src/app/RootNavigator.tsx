@@ -54,6 +54,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   } = useAdminAuth();
 
   const [activeTab, setActiveTab] = useState<AdminTabKey>('home');
+  const [feesInitialTab, setFeesInitialTab] = useState<'overview' | 'settlements' | 'wallets' | 'settings'>('overview');
   const [moreSubScreen, setMoreSubScreen] = useState<MoreSubScreenKey>('menu');
   const [shopFilter, setShopFilter] = useState<ShopFilterKey>('all');
   const [shopSalonTypeFilter, setShopSalonTypeFilter] = useState<
@@ -133,7 +134,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
         <ActivityIndicator size="large" color={theme.colors.ink} />
         <AppText variant="body" color="secondary">
-          Loading QuickCut Admin...
+          Loading Trimly Admin...
         </AppText>
       </View>
     );
@@ -218,7 +219,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
 
         <View style={styles.topBrandCol}>
           <AppText variant="subheading" weight="800" color="ink">
-            QuickCut Admin
+            Trimly Admin
           </AppText>
           <AdminRoleBadge scope={adminUser.adminScope} compact />
         </View>
@@ -367,6 +368,10 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
             onProvisionAccount={data.provisionAccount}
             onChangeRole={data.changeUserRole}
             accountMap={data.accountMap}
+            onViewWalletDetails={() => {
+              setFeesInitialTab('wallets');
+              setActiveTab('fees');
+            }}
           />
         ) : (
           <PermissionDeniedView />
@@ -378,7 +383,8 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           <FeesScreen
             shops={data.shops}
             bottomInset={insets.bottom}
-            initialTab={activeTab === 'settlements' ? 'settlements' : 'overview'}
+            initialTab={activeTab === 'settlements' ? 'settlements' : feesInitialTab}
+            adminScope={adminUser.adminScope}
           />
         ) : (
           <PermissionDeniedView />
@@ -473,6 +479,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         <FeesScreen
           shops={data.shops}
           bottomInset={insets.bottom}
+          adminScope={adminUser.adminScope}
           onBack={() => setMoreSubScreen('menu')}
         />
       ) : null}

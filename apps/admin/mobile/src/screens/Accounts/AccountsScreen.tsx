@@ -97,6 +97,7 @@ export interface AccountsScreenProps {
     token: number;
   } | null;
   bottomInset: number;
+  onViewWalletDetails?: () => void;
   onLoadPage: (opts: {
     roleFilter: AccountRoleFilter;
     genderFilter?: AccountGenderFilter;
@@ -176,7 +177,8 @@ export function AccountsScreen({
   onLoadPage,
   onProvisionAccount,
   onChangeRole,
-  accountMap
+  accountMap,
+  onViewWalletDetails
 }: AccountsScreenProps) {
   const theme = useTheme();
   const { display } = usePreferences();
@@ -1115,12 +1117,14 @@ export function AccountsScreen({
         account={detailTarget?.account ?? null}
         profile={detailTarget?.profile ?? null}
         currentAdminId={currentAdminId}
+        currentAdminScope={currentAdminScope}
         shops={shops}
         barbers={barbers}
         shopStaff={shopStaff}
         referralCounts={referralCounts}
         onClose={() => setDetailTarget(null)}
         onViewOnMap={() => setViewMode('map')}
+        onViewWalletDetails={onViewWalletDetails}
         onEditRole={p => {
           setEditingProfile(p);
           setTargetRole(p.role);

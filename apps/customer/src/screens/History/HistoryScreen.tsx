@@ -30,6 +30,8 @@ import { VisitDetailsSheet } from './VisitDetailsSheet';
 interface HistoryScreenProps {
   customerId: string;
   refreshKey?: number;
+  favouriteSalonIds?: readonly string[];
+  onToggleFavouriteSalon?: (shopId: string) => void;
   onNavigateToLiveQueue?: () => void;
   onRebookShop?: (
     shopId: string,
@@ -47,6 +49,8 @@ const EMPTY_MESSAGES: Record<HistoryTabKey, string> = {
 export function HistoryScreen({
   customerId,
   refreshKey = 0,
+  favouriteSalonIds = [],
+  onToggleFavouriteSalon,
   onNavigateToLiveQueue,
   onRebookShop
 }: HistoryScreenProps) {
@@ -241,6 +245,8 @@ export function HistoryScreen({
         onPaymentUpdated={reloadHistory}
         onOrderCancelledLocally={markOrderExpiredLocally}
         onNavigateToLiveQueue={onNavigateToLiveQueue}
+        favouriteSalonIds={favouriteSalonIds}
+        onToggleFavouriteSalon={onToggleFavouriteSalon}
         onRebookShop={onRebookShop}
       />
 

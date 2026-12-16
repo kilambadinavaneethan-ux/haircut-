@@ -1,6 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
-import { classifyCustomerGender, type Profile, type Shop } from '@quickcut/shared';
+import {
+  type AdminSubrole,
+  classifyCustomerGender,
+  type CustomerWallet,
+  getAdminWalletCapabilities,
+  type Profile,
+  type Shop
+} from '@quickcut/shared';
 import {
   AppText,
   Avatar,
@@ -16,6 +23,7 @@ import {
   type CustomerAccountDetailStats,
   fetchCustomerAccountDetails
 } from '../../services/adminAccountsService';
+import { fetchCustomerWalletForAccountModal } from '../../services/adminWalletService';
 import {
   type AdminMapAccountItem,
   formatAccountRegistrationDate,
@@ -27,6 +35,7 @@ interface AccountOverviewDetailModalProps {
   account: AdminMapAccountItem | null;
   profile?: Profile | null;
   currentAdminId?: string;
+  currentAdminScope?: AdminSubrole | string | null;
   shops?: Shop[];
   barbers?: AdminBarberItem[];
   shopStaff?: AdminShopStaffItem[];
@@ -35,6 +44,7 @@ interface AccountOverviewDetailModalProps {
   onViewOnMap?: (account: AdminMapAccountItem) => void;
   onEditRole?: (profile: Profile) => void;
   onManageAccess?: (profile: Profile) => void;
+  onViewWalletDetails?: () => void;
 }
 
 function getLocationAvailabilityLabel(account: AdminMapAccountItem): string {
@@ -56,6 +66,7 @@ export function AccountOverviewDetailModal({
   account,
   profile,
   currentAdminId,
+  currentAdminScope,
   shops = [],
   barbers = [],
   shopStaff = [],
@@ -63,17 +74,25 @@ export function AccountOverviewDetailModal({
   onClose,
   onViewOnMap,
   onEditRole,
-  onManageAccess
+  onManageAccess,
+  onViewWalletDetails
 }: AccountOverviewDetailModalProps) {
   const theme = useTheme();
   const [imgFailed, setImgFailed] = useState(false);
   const [customerStats, setCustomerStats] = useState<CustomerAccountDetailStats | null>(null);
   const [loadingCustomerStats, setLoadingCustomerStats] = useState(false);
+  const [customerWallet, setCustomerWallet] = useState<CustomerWallet | null>(null);
+  const [loadingWallet, setLoadingWallet] = useState(false);
+
+  const walletCaps = getAdminWalletCapabilities(currentAdminScope);
+  const canSeeWalletStatus = walletCaps.canViewDirectory || walletCaps.canViewWalletStatusOnly;
+  const canSeeWalletBalances = walletCaps.canViewDirectory;
 
   useEffect(() => {
     setImgFailed(false);
     if (!account || account.role !== 'customer') {
       setCustomerStats(null);
+      setCustomerWallet(null);
       return;
     }
     let alive = true;
@@ -88,10 +107,27 @@ export function AccountOverviewDetailModal({
       .finally(() => {
         if (alive) setLoadingCustomerStats(false);
       });
+
+    if (canSeeWalletStatus) {
+      setLoadingWallet(true);
+      void fetchCustomerWalletForAccountModal(account.id)
+        .then(w => {
+          if (alive) setCustomerWallet(w);
+        })
+        .catch(() => {
+          if (alive) setCustomerWallet(null);
+        })
+        .finally(() => {
+          if (alive) setLoadingWallet(false);
+        });
+    } else {
+      setCustomerWallet(null);
+    }
+
     return () => {
       alive = false;
     };
-  }, [account]);
+  }, [account, canSeeWalletStatus]);
 
   if (!account) {
     return (
@@ -216,7 +252,7 @@ export function AccountOverviewDetailModal({
       </AppText>
       <View style={[styles.detailsBox, { borderColor: theme.colors.borderSubtle }]}>
         <DetailRow label="Full Name" value={account.fullName} />
-        <DetailRow label="QuickCut ID" value={account.accountCode} />
+        <DetailRow label="Trimly ID" value={account.accountCode} />
         <DetailRow label="Account Type" value={roleVisual.label} />
         {account.role === 'customer' || profile?.gender ? (
           <DetailRow label="Gender" value={genderLabel} />
@@ -293,6 +329,58 @@ export function AccountOverviewDetailModal({
                 isLast
               />
             </View>
+          ) : null}
+
+          {canSeeWalletStatus ? (
+            <>
+              <AppText variant="caption" weight="700" color="secondary" style={styles.sectionHeader}>
+                TRIMLY WALLET
+              </AppText>
+              {loadingWallet ? (
+                <ActivityIndicator size="small" color={theme.colors.accent} style={styles.loader} />
+              ) : (
+                <View style={[styles.detailsBox, { borderColor: theme.colors.borderSubtle }]}>
+                  {canSeeWalletBalances ? (
+                    <>
+                      <DetailRow
+                        label="Available Cash"
+                        value={formatInr(customerWallet?.cash_paise ?? 0)}
+                      />
+                      <DetailRow
+                        label="Available Credits"
+                        value={formatInr(customerWallet?.credits_paise ?? 0)}
+                      />
+                      <DetailRow
+                        label="Total Balance"
+                        value={formatInr(
+                          (customerWallet?.cash_paise ?? 0) +
+                            (customerWallet?.credits_paise ?? 0)
+                        )}
+                      />
+                    </>
+                  ) : null}
+                  <DetailRow
+                    label="Wallet Status"
+                    value={(customerWallet?.status ?? 'not_created').toUpperCase()}
+                    isLast={!canSeeWalletBalances || !onViewWalletDetails}
+                  />
+                  {canSeeWalletBalances && onViewWalletDetails ? (
+                    <View style={{ padding: 10 }}>
+                      <Button
+                        label="View Wallet Details"
+                        variant="outline"
+                        size="sm"
+                        icon="wallet-outline"
+                        onPress={() => {
+                          onClose();
+                          onViewWalletDetails();
+                        }}
+                      />
+                    </View>
+                  ) : null}
+                </View>
+              )}
+            </>
           ) : null}
         </>
       ) : null}

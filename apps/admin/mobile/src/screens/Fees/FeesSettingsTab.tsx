@@ -332,7 +332,7 @@ export function FeesSettingsTab({
               Online convenience fee
             </AppText>
             <AppText variant="micro" color="secondary">
-              Customers pay QuickCut directly when booking online.
+              Customers pay Trimly directly when booking online.
             </AppText>
           </View>
           <Switch
@@ -365,7 +365,7 @@ export function FeesSettingsTab({
             </AppText>
             <AppText variant="micro" color="secondary">
               The salon collects the customer convenience fee and transfers collected fees to
-              QuickCut.
+              Trimly.
             </AppText>
           </View>
           <Switch

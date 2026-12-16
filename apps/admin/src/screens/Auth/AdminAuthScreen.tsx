@@ -217,7 +217,11 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
               marginBottom: 16
             }}
           >
-            QC
+            <img
+              src="/trimly-logo-transparent.png"
+              alt="Trimly Admin"
+              style={{ width: 38, height: 38, objectFit: 'contain' }}
+            />
           </div>
           <h1
             style={{
@@ -227,7 +231,11 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
               letterSpacing: '-0.02em'
             }}
           >
-            QuickCut Admin
+            <img
+              src="/trimly-logo-transparent.png"
+              alt="Trimly Admin"
+              style={{ width: 38, height: 38, objectFit: 'contain' }}
+            />rimly Admin
           </h1>
           <p style={{ fontSize: 13, color: 'var(--text-sidebar-muted)', marginTop: 4 }}>
             Platform Governance & Master Security Console

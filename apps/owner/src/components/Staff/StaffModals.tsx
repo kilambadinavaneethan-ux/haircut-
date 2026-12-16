@@ -85,7 +85,7 @@ export function StaffModals({
               }}
             >
               Remove <strong>&quot;{confirmDeleteId.name}&quot;</strong> from your shop? Their
-              QuickCut staff account will not be deleted — they will leave this shop and can join
+              Trimly staff account will not be deleted — they will leave this shop and can join
               another shop anytime.
             </p>
 
@@ -153,7 +153,7 @@ export function StaffModals({
                   Generate Staff Login Account
                 </h3>
                 <p style={{ fontSize: 13, color: THEME.colors.textSecondary, margin: '4px 0 0 0' }}>
-                  Create secure login credentials so your staff can log directly into the QuickCut
+                  Create secure login credentials so your staff can log directly into the Trimly
                   Staff App.
                 </p>
               </div>
@@ -392,7 +392,7 @@ export function StaffModals({
                 Staff Account Created Successfully
               </h3>
               <p style={{ fontSize: 13, color: THEME.colors.textSecondary, margin: '4px 0 0 0' }}>
-                Hand these login credentials to your staff member to access the QuickCut Staff App:
+                Hand these login credentials to your staff member to access the Trimly Staff App:
               </p>
             </div>
 

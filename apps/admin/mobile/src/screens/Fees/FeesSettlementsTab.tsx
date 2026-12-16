@@ -234,7 +234,7 @@ export function FeesSettlementsTab({
     if (!detailRow) return;
     const b = balance;
     const msg = [
-      `QuickCut Settlement Statement`,
+      `Trimly Settlement Statement`,
       `Salon: ${detailRow.shop_name} (${detailRow.shop_id})`,
       `Owner: ${detailRow.owner_name || 'N/A'}`,
       `Collected Walk-in Fees: ${formatInr(b?.collected_paise ?? detailRow.collected_paise)}`,

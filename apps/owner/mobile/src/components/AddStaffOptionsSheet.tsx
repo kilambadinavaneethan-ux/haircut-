@@ -59,7 +59,7 @@ export function AddStaffOptionsSheet({
               Generate Joining Code
             </AppText>
             <AppText variant="caption" color="secondary">
-              Invite an existing QuickCut staff member to join this salon.
+              Invite an existing Trimly staff member to join this salon.
             </AppText>
           </View>
           <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />

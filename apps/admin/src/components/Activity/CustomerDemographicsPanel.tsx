@@ -67,7 +67,7 @@ export function CustomerDemographicsPanel({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `quickcut-customer-demographics-${period}.csv`;
+    a.download = `trimly-customer-demographics-${period}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };

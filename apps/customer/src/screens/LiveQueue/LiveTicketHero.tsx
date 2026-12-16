@@ -68,7 +68,7 @@ export function LiveTicketHero({ entry, peopleAhead, estimatedMinutes }: LiveTic
           numberOfLines={1}
           style={styles.shopName}
         >
-          {entry.shop?.name || 'QuickCut Salon'}
+          {entry.shop?.name || 'Trimly Salon'}
         </AppText>
         <StatusPill label={statusBanner.label} tone={statusBanner.tone} icon={statusBanner.icon} />
       </View>

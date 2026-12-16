@@ -23,7 +23,7 @@ export const DEFAULT_CUSTOMER_SETTINGS: CustomerSettings = {
   hapticsEnabled: true,
   silentHoursEnabled: false,
   autoRefreshLiveQueue: true,
-  defaultDiscoverView: 'map',
+  defaultDiscoverView: 'list',
   nearbyRadiusKm: 10,
   distanceUnit: 'km'
 };

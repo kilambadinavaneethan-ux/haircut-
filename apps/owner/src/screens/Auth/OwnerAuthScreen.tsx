@@ -198,22 +198,21 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
         <div style={{ textAlign: 'center', marginBottom: 28 }}>
           <div
             style={{
-              width: 54,
-              height: 54,
+              width: 58,
+              height: 58,
               borderRadius: THEME.radii.lg,
-              background: `linear-gradient(135deg, ${THEME.colors.brandGold} 0%, ${THEME.colors.brandGoldHover} 100%)`,
-              color: THEME.colors.brandEspresso,
-              fontSize: 22,
-              fontWeight: 900,
-              letterSpacing: '-0.03em',
+              background: '#381B15',
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              marginBottom: 14,
-              boxShadow: THEME.shadows.goldGlow
+              marginBottom: 14
             }}
           >
-            QC
+            <img
+              src="/trimly-logo-transparent.png"
+              alt="Trimly Partner"
+              style={{ width: 42, height: 42, objectFit: 'contain' }}
+            />
           </div>
           <h1
             style={{
@@ -224,7 +223,7 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
               margin: 0
             }}
           >
-            QuickCut Owner
+            Trimly Partner
           </h1>
           <p
             style={{

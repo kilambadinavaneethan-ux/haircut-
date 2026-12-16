@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   StyleSheet,
+  Image,
   View,
   Text,
   TouchableOpacity,
@@ -17,7 +18,7 @@ import AdminMobileApp from './apps/admin/mobile/App';
 const ThemeGallery = __DEV__ ? require('./packages/ui/src/dev/ThemeGallery').default : null;
 
 /**
- * QuickCut Monorepo Unified Root Entry Point
+ * Trimly Monorepo Unified Root Entry Point
  *
  * Each application is a complete, standalone mobile app:
  * - 📱 Customer App (apps/customer)
@@ -120,8 +121,14 @@ export default function RootMonorepoApp() {
         <StatusBar style="light" />
         <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.header}>
-          <Text style={styles.brandTitle}>QuickCut Apps</Text>
-          <Text style={styles.brandSubtitle}>Select which separate application to open:</Text>
+          <Image
+            source={require('./assets/trimly-logo-transparent.png')}
+            style={{ width: 72, height: 72, marginBottom: 10 }}
+            resizeMode="contain"
+            accessibilityLabel="Trimly"
+          />
+          <Text style={styles.brandTitle}>Trimly</Text>
+          <Text style={styles.brandSubtitle}>Your Style. Your Time. • Select an application:</Text>
         </View>
 
         {/* Option 1: Customer App */}
@@ -134,7 +141,7 @@ export default function RootMonorepoApp() {
             <Text style={styles.cardEmoji}>📱</Text>
           </View>
           <View style={styles.cardDetails}>
-            <Text style={styles.cardTitle}>Customer Mobile App</Text>
+            <Text style={styles.cardTitle}>Trimly (Customer App)</Text>
             <Text style={styles.cardDesc}>
               Barbershop discovery, live queue wait-times, and personal QR arrival pass.
             </Text>
@@ -154,7 +161,7 @@ export default function RootMonorepoApp() {
             <Text style={styles.cardEmoji}>💈</Text>
           </View>
           <View style={styles.cardDetails}>
-            <Text style={styles.cardTitle}>Staff Barber Station</Text>
+            <Text style={styles.cardTitle}>Trimly Staff</Text>
             <Text style={styles.cardDesc}>
               Manage shop queue, call next customer, QR arrival pass scanner, and walk-ins.
             </Text>
@@ -174,7 +181,7 @@ export default function RootMonorepoApp() {
             <Text style={styles.cardEmoji}>🏪</Text>
           </View>
           <View style={styles.cardDetails}>
-            <Text style={styles.cardTitle}>Shop Owner Mobile App</Text>
+            <Text style={styles.cardTitle}>Trimly Partner</Text>
             <Text style={styles.cardDesc}>
               Monitor live shop queue, add services & pricing, and track 100% of revenue.
             </Text>
@@ -194,7 +201,7 @@ export default function RootMonorepoApp() {
             <Text style={styles.cardEmoji}>👑</Text>
           </View>
           <View style={styles.cardDetails}>
-            <Text style={styles.cardTitle}>Platform Admin Console</Text>
+            <Text style={styles.cardTitle}>Trimly Admin</Text>
             <Text style={styles.cardDesc}>
               Approve barbershops, provision accounts, audit platform actions, and review tickets.
             </Text>

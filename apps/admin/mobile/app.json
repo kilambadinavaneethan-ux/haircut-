@@ -1,29 +1,29 @@
 {
   "expo": {
-    "name": "QuickCut Admin",
+    "name": "Trimly Admin",
     "slug": "quickcut-admin-mobile",
     "version": "1.0.0",
     "scheme": "quickcut-admin",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/trimly-icon.png",
     "userInterfaceStyle": "automatic",
     "splash": {
-      "image": "./assets/splash.png",
+      "image": "./assets/trimly-splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#FAF7F2"
+      "backgroundColor": "#381B15"
     },
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "QuickCut Admin uses your current location to center the barbershop map on your position."
+        "NSLocationWhenInUseUsageDescription": "Trimly Admin uses your current location to center the salon map on your position."
       }
     },
     "android": {
       "versionCode": 1,
       "package": "com.quickcut.admin",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#FAF7F2"
+        "foregroundImage": "./assets/trimly-adaptive-icon.png",
+        "backgroundColor": "#381B15"
       },
       "permissions": [
         "INTERNET",
@@ -34,7 +34,7 @@
       ]
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/trimly-favicon.png"
     }
   }
 }

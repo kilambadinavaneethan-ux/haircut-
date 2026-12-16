@@ -56,7 +56,7 @@ export function Payments({ customerId, refreshing }: { customerId: string; refre
 
   return (
     <>
-      <AppText weight="700">Recent QuickCut payments & refunds</AppText>
+      <AppText weight="700">Recent Trimly payments & refunds</AppText>
       {orders.map(order => {
         const pending = order.status === 'pending';
         const refundPending = order.status === 'refund_pending' || order.status === 'refunding';

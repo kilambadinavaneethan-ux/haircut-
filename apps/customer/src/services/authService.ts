@@ -1,5 +1,8 @@
+import * as AuthSession from 'expo-auth-session';
+import * as WebBrowser from 'expo-web-browser';
 import {
   CustomerGender,
+  extractGoogleAvatarFromAuthUser,
   getSupabaseClient,
   normalizeIndianMobile,
   ReferralValidationResult,
@@ -7,6 +10,8 @@ import {
   withAuthTimeout
 } from '@quickcut/shared';
 import { ensureCustomerSupabaseStorage } from './supabaseStorage';
+
+WebBrowser.maybeCompleteAuthSession();
 
 function getCustomerClient() {
   ensureCustomerSupabaseStorage();
@@ -16,6 +21,24 @@ function getCustomerClient() {
 export interface SessionUser {
   id: string;
   email: string;
+  googleAvatarUrl?: string | null;
+  isGoogleAccount?: boolean;
+}
+
+function toSessionUser(user: {
+  id: string;
+  email?: string | null;
+  app_metadata?: Record<string, unknown> | null;
+  user_metadata?: Record<string, unknown> | null;
+  identities?: Array<{ provider?: string | null }> | null;
+}): SessionUser {
+  const { isGoogleAccount, googleAvatarUrl } = extractGoogleAvatarFromAuthUser(user);
+  return {
+    id: user.id,
+    email: user.email || '',
+    googleAvatarUrl,
+    isGoogleAccount
+  };
 }
 
 export interface SignUpCustomerParams {
@@ -40,7 +63,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     data: { session }
   } = await supabase.auth.getSession();
   if (!session?.user) return null;
-  return { id: session.user.id, email: session.user.email || '' };
+  return toSessionUser(session.user);
 }
 
 export function subscribeToAuthChanges(
@@ -49,7 +72,7 @@ export function subscribeToAuthChanges(
   const supabase = getCustomerClient();
   const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
     if (session?.user) {
-      onUserChange({ id: session.user.id, email: session.user.email || '' });
+      onUserChange(toSessionUser(session.user));
     } else {
       onUserChange(null);
     }
@@ -72,7 +95,77 @@ export async function signInWithEmail(email: string, password: string): Promise<
   if (!data.user) {
     throw new Error('Authentication failed');
   }
-  return { id: data.user.id, email: data.user.email || '' };
+  return toSessionUser(data.user);
+}
+
+function parseOAuthCallbackParams(url: string): Record<string, string> {
+  const params: Record<string, string> = {};
+  const queryPart = url.split('?')[1]?.split('#')[0] || '';
+  const hashPart = url.split('#')[1] || '';
+  for (const segment of [queryPart, hashPart]) {
+    if (!segment) continue;
+    for (const pair of segment.split('&')) {
+      const [k, v] = pair.split('=');
+      if (k && v) params[decodeURIComponent(k)] = decodeURIComponent(v);
+    }
+  }
+  return params;
+}
+
+export async function signInWithGoogle(): Promise<SessionUser | null> {
+  const supabase = getCustomerClient();
+  const redirectTo = AuthSession.makeRedirectUri({
+    scheme: 'quickcut-customer',
+    path: 'auth/callback'
+  });
+
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo,
+      skipBrowserRedirect: true,
+      queryParams: {
+        prompt: 'select_account'
+      }
+    }
+  });
+
+  if (error) throw error;
+  if (!data?.url) {
+    throw new Error('Unable to start Google Sign-In.');
+  }
+
+  const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+  if (res.type !== 'success' || !res.url) {
+    return null;
+  }
+
+  const parsed = parseOAuthCallbackParams(res.url);
+  if (parsed.error_description || parsed.error) {
+    throw new Error(parsed.error_description || parsed.error || 'Google Sign-In failed.');
+  }
+
+  if (parsed.code) {
+    const { data: exchanged, error: exchErr } = await supabase.auth.exchangeCodeForSession(
+      parsed.code
+    );
+    if (exchErr) throw exchErr;
+    return exchanged.user ? toSessionUser(exchanged.user) : null;
+  }
+
+  if (parsed.access_token && parsed.refresh_token) {
+    const { data: sessionData, error: sessionErr } = await supabase.auth.setSession({
+      access_token: parsed.access_token,
+      refresh_token: parsed.refresh_token
+    });
+    if (sessionErr) throw sessionErr;
+    return sessionData.user ? toSessionUser(sessionData.user) : null;
+  }
+
+  const {
+    data: { session }
+  } = await supabase.auth.getSession();
+  return session?.user ? toSessionUser(session.user) : null;
 }
 
 export async function signUpCustomerAccount(
@@ -105,7 +198,7 @@ export async function signUpCustomerAccount(
 
   if (data.session?.user) {
     return {
-      user: { id: data.session.user.id, email: data.session.user.email || '' },
+      user: toSessionUser(data.session.user),
       needsEmailConfirmation: false,
       needsManualSignIn: false,
       alreadyExists: false
@@ -130,10 +223,7 @@ export async function signUpCustomerAccount(
 
   if (signInData?.session?.user) {
     return {
-      user: {
-        id: signInData.session.user.id,
-        email: signInData.session.user.email || ''
-      },
+      user: toSessionUser(signInData.session.user),
       needsEmailConfirmation: false,
       needsManualSignIn: false,
       alreadyExists: false

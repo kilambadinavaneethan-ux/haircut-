@@ -37,12 +37,12 @@ test('resolveSettingsBackAction returns to main Settings from subpages and exits
 
 test('SETTINGS_ROUTE_TITLES and getCustomerAppVersionInfo match app manifest', () => {
   assert.deepEqual(SETTINGS_ROUTE_TITLES, {
-    main: 'Settings',
+    main: 'Profile',
     privacy: 'Privacy',
     notifications: 'Notifications',
     preferences: 'App Preferences',
     support: 'Help & Support',
-    about: 'About QuickCut',
+    about: 'About Trimly',
     account: 'Account Management'
   });
 
@@ -75,25 +75,26 @@ test('Customer Settings redesign UI contracts remove clutter, hide bottom nav, a
 
   // Dev launcher Back to All Apps button hidden in production bundles
   assert.ok(appJs.includes('{__DEV__ ? ('));
-  assert.equal(appJs.split('Back to All Apps').length - 1, 8);
+  assert.equal(appJs.split('Back to All Apps').length - 1, 6);
 
-  // RootNavigator hides brand header & bottom tab bar on Settings screen
-  assert.ok(rootNav.includes("currentTab !== 'profile'"));
+  // RootNavigator keeps 4-tab floating bottom bar visible across Home, My Queue, History, Profile
+  assert.ok(rootNav.includes("currentTab === 'profile'"));
   assert.equal(rootNav.includes("onNavigateToHistory={() => setCurrentTab('history')}"), true);
-  // Specifically omitted from ProfileScreen inside RootNavigator
-  const profileCallStart = rootNav.indexOf('<ProfileScreen');
-  const profileCallEnd = rootNav.indexOf('/>', profileCallStart);
-  const profileCallBlock = rootNav.slice(profileCallStart, profileCallEnd);
-  assert.equal(profileCallBlock.includes('onNavigateToHistory'), false);
+  assert.ok(rootNav.includes('FloatingTabBar'));
+  assert.ok(rootNav.includes('WalletScreen'));
 
-  // ProfileScreen: clean layout, single header back arrow, Dark Mode switch, version footer, no banner/DisplaySettings
+  // ProfileScreen: Fresha-inspired header, Trimly Wallet card, 5 grouped menu cards, no duplicate My Queue, safe-area padding
   assert.equal(profileScreen.includes('Got an idea?'), false);
   assert.equal(profileScreen.includes('DisplaySettings'), false);
-  assert.equal(profileScreen.includes('Your visits'), false);
+  assert.equal(profileScreen.includes('title="My Queue"'), false);
+  assert.ok(profileScreen.includes('useSafeAreaInsets'));
+  assert.ok(profileScreen.includes('View Wallet →'));
+  assert.ok(profileScreen.includes('Cash {formatCurrencyINR(cashPaise, 2)}'));
   assert.ok(profileScreen.includes('BackHandler.addEventListener'));
-  assert.ok(profileScreen.includes('QuickCut v{appVersion.version}'));
-  assert.ok(profileScreen.includes('Dark Mode'));
-  assert.ok(profileScreen.includes('Sign Out'));
+  assert.ok(profileScreen.includes('Trimly v{appVersion.version}'));
+  assert.ok(profileScreen.includes("language === 'ta' ? 'இருண்ட பயன்முறை' : 'Dark Mode'"));
+  assert.ok(profileScreen.includes("language === 'ta' ? 'வெளியேறு' : 'Logout'"));
+  assert.ok(profileScreen.includes("language === 'ta' ? 'கணக்கை நீக்கு' : 'Delete Account'"));
   assert.ok(profileScreen.includes('showConfirmDialog'));
 
   // All 6 subpages & preserved recovery RPC
@@ -120,7 +121,7 @@ test('Customer Settings redesign UI contracts remove clutter, hide bottom nav, a
   assert.ok(sections.includes('Live queue auto-refresh'));
   assert.ok(sections.includes('Sync shops and wait times'));
   assert.ok(sections.includes('Send feedback'));
-  assert.ok(sections.includes('Contact QuickCut team'));
+  assert.ok(sections.includes('Contact Trimly team'));
   assert.ok(sections.includes('FAQs'));
 
   // Modals support FAQs and Legal topics without emoji hacks

@@ -1,12 +1,15 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { CustomerGender } from '@quickcut/shared';
-import { Button, Input, ModalSheet } from '@quickcut/ui';
+import { AppText, Button, Input, ModalSheet } from '@quickcut/ui';
+import { CustomerAvatar } from '../../components/CustomerAvatar';
 import { GenderSelector } from '../../components/GenderSelector';
 
 interface EditProfileModalProps {
   visible: boolean;
   fullName: string;
+  photoUri?: string | null;
+  onPressPhoto?: () => void;
   onChangeFullName: (val: string) => void;
   phone: string;
   onChangePhone: (val: string) => void;
@@ -21,6 +24,8 @@ interface EditProfileModalProps {
 export function EditProfileModal({
   visible,
   fullName,
+  photoUri,
+  onPressPhoto,
   onChangeFullName,
   phone,
   onChangePhone,
@@ -51,6 +56,21 @@ export function EditProfileModal({
       }
     >
       <View style={styles.fields}>
+        {onPressPhoto ? (
+          <View style={styles.avatarRow}>
+            <TouchableOpacity
+              onPress={onPressPhoto}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="Change profile photo"
+            >
+              <CustomerAvatar name={fullName} photoUri={photoUri} size="xl" showCameraBadge />
+            </TouchableOpacity>
+            <AppText variant="caption" color="secondary">
+              Tap photo to update or remove
+            </AppText>
+          </View>
+        ) : null}
         <Input
           label="Full Name"
           placeholder="Your full name"
@@ -74,6 +94,11 @@ export function EditProfileModal({
 }
 
 const styles = StyleSheet.create({
+  avatarRow: {
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 6
+  },
   fields: {
     gap: 14
   },

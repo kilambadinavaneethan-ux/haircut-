@@ -56,7 +56,7 @@ function getLocalIp() {
 const localIp = getLocalIp();
 
 console.log('\x1b[1m\x1b[34m================================================================');
-console.log('  QuickCut Multi-App Orchestrator - Starting All 4 Services');
+console.log('  Trimly Multi-App Orchestrator - Starting All 4 Services');
 console.log('================================================================\x1b[0m\n');
 console.log(`  - Customer App (Expo):   exp://${localIp}:8081 (or http://localhost:8081)`);
 console.log(`  - Staff App (Expo):      exp://${localIp}:8082 (or http://localhost:8082)`);
@@ -88,7 +88,7 @@ for (const app of apps) {
 
 // Graceful cleanup on exit
 function shutdown() {
-  console.log('\n\x1b[31mShutting down all QuickCut services...\x1b[0m');
+  console.log('\n\x1b[31mShutting down all Trimly services...\x1b[0m');
   for (const child of children) {
     try {
       if (process.platform === 'win32') {

@@ -115,9 +115,9 @@ export function GenerateJoiningCodeSheet({
     try {
       await Share.share({
         message: [
-          `You have been invited to join ${shopName} on QuickCut.`,
+          `You have been invited to join ${shopName} on Trimly.`,
           '',
-          'Open the QuickCut Staff App and enter your joining code to join the salon.',
+          'Open the Trimly Staff App and enter your joining code to join the salon.',
           '',
           `Code: ${formatted}`,
           `Role: ${generated.roleLabel}`,
