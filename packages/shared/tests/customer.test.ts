@@ -219,9 +219,9 @@ test('Diagnostic sanitizer strips secrets, keys, and JWT tokens', () => {
   assert.doesNotMatch(sanitized, /topsecret/);
 });
 
-// Admin provisioning helper exposes all 5 scopes and enforces pre-flight validation
+// Admin provisioning helper exposes all 6 scopes and enforces pre-flight validation
 test('provisionAdminAccountWithAuthorizer exposes scopes and rejects incomplete authorizer/user inputs', async () => {
-  assert.equal(ADMIN_PROVISION_SCOPES.length, 5);
+  assert.equal(ADMIN_PROVISION_SCOPES.length, 6);
   assert.equal(ADMIN_PROVISION_SCOPES[0]?.key, 'super_admin');
 
   await assert.rejects(

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Button, Chip, ModalSheet } from '@quickcut/ui';
 import {
@@ -6,8 +6,7 @@ import {
   type DiscoveryDistanceKm,
   type DiscoveryFiltersState,
   type DiscoveryMaxWaitMinutes,
-  type DiscoverySortKey,
-  filterAndSortDiscoveryShops
+  type DiscoverySortKey
 } from '../utils/discoveryFilters';
 import type { ShopWithQueueInfo } from '../utils/geo';
 import type { SalonFilterCategory } from '@quickcut/shared';
@@ -53,11 +52,6 @@ const WAIT_OPTIONS: readonly { value: DiscoveryMaxWaitMinutes; label: string }[]
 export function FilterSortSheet({
   visible,
   initialFilters,
-  shops,
-  salonCategory,
-  searchQuery,
-  favourites,
-  distancesMap,
   hasLocation,
   priceCapOptions,
   onClose,
@@ -70,20 +64,6 @@ export function FilterSortSheet({
       setDraft(initialFilters);
     }
   }, [visible, initialFilters]);
-
-  const previewCount = useMemo(
-    () =>
-      filterAndSortDiscoveryShops({
-        shops,
-        salonCategory,
-        searchQuery,
-        filters: draft,
-        favourites,
-        distancesMap,
-        hasLocation
-      }).length,
-    [shops, salonCategory, searchQuery, draft, favourites, distancesMap, hasLocation]
-  );
 
   const handleReset = () => {
     setDraft(DEFAULT_DISCOVERY_FILTERS);
@@ -104,7 +84,7 @@ export function FilterSortSheet({
         <View style={styles.footerRow}>
           <Button label="Reset" variant="outline" onPress={handleReset} style={styles.resetBtn} />
           <Button
-            label={`Apply Filters (${previewCount})`}
+            label="Apply Filters"
             variant="primary"
             onPress={handleApply}
             style={styles.applyBtn}

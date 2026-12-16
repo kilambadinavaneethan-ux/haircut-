@@ -196,13 +196,25 @@ export function validateTermsAccepted(
   return null;
 }
 
+export function validateCustomerGender(
+  gender: string | null | undefined,
+  lang: Language = 'en'
+): string | null {
+  if (gender === 'male' || gender === 'female') {
+    return null;
+  }
+  return translate('gender.required', lang);
+}
+
 export function validateCustomerSignUp(input: {
   fullName: string;
+  gender?: string | null;
   email: string;
   phone: string;
   password: string;
   confirmPassword: string;
   termsAccepted: boolean;
+  requireGender?: boolean;
   requireTerms?: boolean;
   requirePhone?: boolean;
   lang?: Language;
@@ -212,6 +224,11 @@ export function validateCustomerSignUp(input: {
 
   const fullNameErr = validateFullName(input.fullName, lang);
   if (fullNameErr) errors.fullName = fullNameErr;
+
+  if (input.requireGender) {
+    const genderErr = validateCustomerGender(input.gender, lang);
+    if (genderErr) errors.gender = genderErr;
+  }
 
   const emailErr = validateEmail(input.email, lang);
   if (emailErr) errors.email = emailErr;
@@ -233,7 +250,7 @@ export function validateCustomerSignUp(input: {
 
   return finalizeValidation(
     errors,
-    ['fullName', 'email', 'password', 'confirmPassword', 'phone', 'terms'] as const,
+    ['fullName', 'gender', 'email', 'phone', 'password', 'confirmPassword', 'terms'] as const,
     lang
   );
 }
@@ -482,28 +499,45 @@ export function validateAdminAuthSignUp(input: {
 }
 
 export function validateAdminProvisionAccount(input: {
-  role: Profile['role'] | string;
+  role: Profile['role'] | string | null | undefined;
   fullName: string;
+  gender?: 'male' | 'female' | string | null;
   email: string;
   phone: string;
   password: string;
   confirmPassword: string;
+  shopId?: string | null;
+  designation?: string | null;
+  requireGender?: boolean;
   lang?: Language;
 }) {
   const lang = input.lang ?? 'en';
   const errors: Record<string, string> = {};
 
-  if (!['customer', 'staff', 'owner', 'admin'].includes(input.role)) {
-    errors.role = 'Please select a valid account role.';
+  if (!input.role || !['customer', 'staff', 'owner', 'admin'].includes(input.role)) {
+    errors.role = 'Please select an account type.';
   }
   const fullNameErr = validateFullName(input.fullName, lang);
   if (fullNameErr) errors.fullName = fullNameErr;
+
+  if (input.requireGender && input.gender !== 'male' && input.gender !== 'female') {
+    errors.gender = lang === 'ta' ? 'பாலினத்தைத் தேர்ந்தெடுக்கவும்.' : 'Please select a gender.';
+  }
 
   const emailErr = validateEmail(input.email, lang);
   if (emailErr) errors.email = emailErr;
 
   const phoneErr = validateMobileNumber(input.phone, { required: false, lang });
   if (phoneErr) errors.phone = phoneErr;
+
+  if (input.role === 'staff') {
+    if (input.shopId !== undefined && !input.shopId?.trim()) {
+      errors.shopId = 'Please select a salon for this staff member.';
+    }
+    if (input.designation !== undefined && !input.designation?.trim()) {
+      errors.designation = 'Please select a staff designation.';
+    }
+  }
 
   const pwErr = validatePassword(input.password, lang);
   if (pwErr) errors.password = pwErr;
@@ -513,7 +547,7 @@ export function validateAdminProvisionAccount(input: {
 
   return finalizeValidation(
     errors,
-    ['role', 'fullName', 'email', 'phone', 'password', 'confirmPassword'] as const,
+    ['role', 'fullName', 'gender', 'email', 'phone', 'shopId', 'designation', 'password', 'confirmPassword'] as const,
     lang
   );
 }

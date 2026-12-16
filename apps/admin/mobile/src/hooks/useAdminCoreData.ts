@@ -5,7 +5,8 @@ import {
   AdminShopStaffItem,
   AdminUser,
   DashboardMetrics,
-  EMPTY_METRICS
+  EMPTY_METRICS,
+  OwnerSummary
 } from '../constants/admin';
 import { fetchCoreDashboardData } from '../services/adminMetricsService';
 
@@ -14,6 +15,7 @@ export function useAdminCoreData(adminUser: AdminUser | null) {
   const [shops, setShops] = useState<Shop[]>([]);
   const [barbers, setBarbers] = useState<AdminBarberItem[]>([]);
   const [shopStaff, setShopStaff] = useState<AdminShopStaffItem[]>([]);
+  const [ownerMap, setOwnerMap] = useState<Record<string, OwnerSummary>>({});
   const [referralCounts, setReferralCounts] = useState<Record<string, number>>({});
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [loadingCore, setLoadingCore] = useState(false);
@@ -28,6 +30,7 @@ export function useAdminCoreData(adminUser: AdminUser | null) {
     setShops([]);
     setBarbers([]);
     setShopStaff([]);
+    setOwnerMap({});
     setReferralCounts({});
     setTickets([]);
     setDataError(null);
@@ -49,6 +52,7 @@ export function useAdminCoreData(adminUser: AdminUser | null) {
       setTickets(bundle.tickets);
       setBarbers(bundle.barbers);
       setShopStaff(bundle.shopStaff);
+      setOwnerMap(bundle.ownerMap);
       setReferralCounts(bundle.referralCounts);
       setMetrics(bundle.metrics);
       if (bundle.firstError) {
@@ -73,6 +77,7 @@ export function useAdminCoreData(adminUser: AdminUser | null) {
     setShops,
     barbers,
     shopStaff,
+    ownerMap,
     referralCounts,
     tickets,
     setTickets,

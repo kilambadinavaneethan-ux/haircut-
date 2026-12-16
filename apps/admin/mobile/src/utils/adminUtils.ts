@@ -1,25 +1,40 @@
+function secureRandomInt(maxExclusive: number): number {
+  const cryptoObj = (globalThis as { crypto?: { getRandomValues?: (arr: Uint32Array) => void } })
+    .crypto;
+  if (cryptoObj && typeof cryptoObj.getRandomValues === 'function') {
+    const arr = new Uint32Array(1);
+    cryptoObj.getRandomValues(arr);
+    return arr[0] % maxExclusive;
+  }
+  return Math.floor(Math.random() * maxExclusive);
+}
+
 /**
- * Generates a 10-character temporary password without ambiguous look-alike
- * characters (excludes 0, O, o, 1, I, l).
+ * Generates a cryptographically strong 16-character temporary password
+ * containing uppercase, lowercase, numbers, and special characters
+ * (excludes ambiguous look-alike characters 0, O, o, 1, I, l).
  */
-export function generateTemporaryPassword(length = 10): string {
+export function generateTemporaryPassword(length = 16): string {
+  const safeLength = Math.max(16, Math.min(72, length));
   const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   const lower = 'abcdefghijkmnpqrstuvwxyz';
   const digits = '23456789';
-  const all = upper + lower + digits;
+  const specials = '!@#$%&*_-+=';
+  const all = upper + lower + digits + specials;
 
   const chars: string[] = [
-    upper[Math.floor(Math.random() * upper.length)],
-    lower[Math.floor(Math.random() * lower.length)],
-    digits[Math.floor(Math.random() * digits.length)]
+    upper[secureRandomInt(upper.length)],
+    lower[secureRandomInt(lower.length)],
+    digits[secureRandomInt(digits.length)],
+    specials[secureRandomInt(specials.length)]
   ];
 
-  while (chars.length < length) {
-    chars.push(all[Math.floor(Math.random() * all.length)]);
+  while (chars.length < safeLength) {
+    chars.push(all[secureRandomInt(all.length)]);
   }
 
   for (let i = chars.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = secureRandomInt(i + 1);
     const tmp = chars[i];
     chars[i] = chars[j];
     chars[j] = tmp;

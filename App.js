@@ -4,10 +4,10 @@ import {
   View,
   Text,
   TouchableOpacity,
-  SafeAreaView,
   ScrollView,
   Platform
 } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import CustomerApp from './apps/customer/App';
 import StaffApp from './apps/staff/App';
@@ -99,22 +99,11 @@ export default function RootMonorepoApp() {
     );
   }
 
-  // 4. Standalone Admin Mobile App
+  // 4. Standalone Admin Mobile App (RootNavigator renders its own top-left back button via onBack)
   if (selectedApp === 'admin') {
     return (
       <View style={styles.fullScreenWrapper}>
         <AdminMobileApp onBack={handleBackToApps} />
-        {__DEV__ ? (
-          <TouchableOpacity
-            style={styles.floatingBackButton}
-            onPress={handleBackToApps}
-            activeOpacity={0.8}
-            accessibilityLabel="Back to All Apps"
-          >
-            <Text style={styles.floatingBackButtonArrow}>←</Text>
-            <Text style={styles.floatingBackButtonText}>Back to All Apps</Text>
-          </TouchableOpacity>
-        ) : null}
       </View>
     );
   }
@@ -126,9 +115,10 @@ export default function RootMonorepoApp() {
 
   // 5. Clean App Selector (Shown when root `expo start` is run without target)
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar style="light" />
-      <ScrollView contentContainerStyle={styles.scroll}>
+    <SafeAreaProvider>
+      <SafeAreaView style={styles.container} edges={['top', 'bottom', 'left', 'right']}>
+        <StatusBar style="light" />
+        <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.header}>
           <Text style={styles.brandTitle}>QuickCut Apps</Text>
           <Text style={styles.brandSubtitle}>Select which separate application to open:</Text>
@@ -249,7 +239,8 @@ export default function RootMonorepoApp() {
           <Text style={styles.terminalCode}>npm run admin:mobile # Admin Console (Port 8083)</Text>
         </View>
       </ScrollView>
-    </SafeAreaView>
+      </SafeAreaView>
+    </SafeAreaProvider>
   );
 }
 

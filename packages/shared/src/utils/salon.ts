@@ -601,10 +601,10 @@ export function filterSalonsByCategory<T extends Pick<Shop, 'salon_type'>>(
 ): T[] {
   if (category === 'all') return [...salons];
   if (category === 'men') {
-    return salons.filter(s => s.salon_type === 'men' || s.salon_type === 'unisex');
+    return salons.filter(s => s.salon_type === 'men');
   }
   if (category === 'women') {
-    return salons.filter(s => s.salon_type === 'women' || s.salon_type === 'unisex');
+    return salons.filter(s => s.salon_type === 'women');
   }
   return salons.filter(s => s.salon_type === 'unisex');
 }

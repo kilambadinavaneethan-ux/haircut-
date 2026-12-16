@@ -132,7 +132,7 @@ test('Test 2: Category filters for Men, Women, and Unisex apply salon visibility
     hasLocation: false,
     now: OPEN_TIME
   }).map(s => s.id);
-  assert.deepEqual(menIds.sort(), ['men-1', 'unisex-1']);
+  assert.deepEqual(menIds.sort(), ['men-1']);
 
   const womenIds = filterAndSortDiscoveryShops({
     shops,
@@ -144,7 +144,7 @@ test('Test 2: Category filters for Men, Women, and Unisex apply salon visibility
     hasLocation: false,
     now: OPEN_TIME
   }).map(s => s.id);
-  assert.deepEqual(womenIds.sort(), ['unisex-1', 'women-1']);
+  assert.deepEqual(womenIds.sort(), ['women-1']);
 
   const unisexIds = filterAndSortDiscoveryShops({
     shops,

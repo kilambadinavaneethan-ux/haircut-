@@ -1,6 +1,8 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import { CustomerGender } from '@quickcut/shared';
 import { Button, Input, ModalSheet } from '@quickcut/ui';
+import { GenderSelector } from '../../components/GenderSelector';
 
 interface EditProfileModalProps {
   visible: boolean;
@@ -8,6 +10,9 @@ interface EditProfileModalProps {
   onChangeFullName: (val: string) => void;
   phone: string;
   onChangePhone: (val: string) => void;
+  gender: CustomerGender | null;
+  onChangeGender: (val: 'male' | 'female') => void;
+  genderError?: string;
   saving: boolean;
   onClose: () => void;
   onSave: () => void;
@@ -19,6 +24,9 @@ export function EditProfileModal({
   onChangeFullName,
   phone,
   onChangePhone,
+  gender,
+  onChangeGender,
+  genderError,
   saving,
   onClose,
   onSave
@@ -59,6 +67,7 @@ export function EditProfileModal({
           keyboardType="phone-pad"
           leftIcon="call-outline"
         />
+        <GenderSelector value={gender} onChange={onChangeGender} errorText={genderError} />
       </View>
     </ModalSheet>
   );

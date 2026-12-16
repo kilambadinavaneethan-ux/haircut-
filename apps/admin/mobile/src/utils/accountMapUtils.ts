@@ -1,4 +1,5 @@
 import {
+  classifyCustomerGender,
   type CustomerLocationPreference,
   type FreeMapPinIcon,
   MAP_ROLE_PIN_COLORS,
@@ -23,6 +24,8 @@ export interface AdminMapAccountItem {
   roleLabel: string;
   accountCode: string;
   accountState: AdminMapAccountState;
+  gender?: Profile['gender'];
+  phone?: string | null;
   avatarUrl: string | null;
   createdAt: string;
   shopId: string | null;
@@ -70,6 +73,12 @@ export interface AdminMapDiagnostics {
   ownersLinkedToShops: number;
   ownerBranchMarkers: number;
   customersWithSharedLocations: number;
+  customersWithoutSharedLocation: number;
+  ownersWithoutShop: number;
+  ownersMissingShopCoords: number;
+  staffWithoutAssignedShop: number;
+  staffWithUnmappedShop: number;
+  adminsWithoutShopLocation: number;
   missingCoordinateCount: number;
   invalidCoordinateCount: number;
   renderedMarkerCount: number;
@@ -111,6 +120,60 @@ const ROLE_PIN_VISUALS: Record<UserRole, RolePinVisual> = {
 
 export function getRolePinVisual(role: UserRole): RolePinVisual {
   return ROLE_PIN_VISUALS[role] ?? ROLE_PIN_VISUALS.customer;
+}
+
+export interface AccountMarkerVisual {
+  icon: FreeMapPinIcon;
+  color: string;
+  genderBadge?: 'male' | 'female';
+}
+
+export function getAccountMarkerVisual(
+  role: UserRole,
+  gender?: Profile['gender'] | null
+): AccountMarkerVisual {
+  const bucket = classifyCustomerGender(gender);
+  if (role === 'customer') {
+    if (bucket === 'male') return { icon: 'male', color: '#2563EB' };
+    if (bucket === 'female') return { icon: 'female', color: '#DB2777' };
+    return { icon: 'person', color: '#6B7280' };
+  }
+  const base = getRolePinVisual(role);
+  if ((role === 'owner' || role === 'staff') && (bucket === 'male' || bucket === 'female')) {
+    return { icon: base.icon, color: base.color, genderBadge: bucket };
+  }
+  return { icon: base.icon, color: base.color };
+}
+
+export interface AccountGenderCounts {
+  all: number;
+  male: number;
+  female: number;
+  unspecified: number;
+}
+
+export function computeAdminAccountGenderCounts(
+  items: readonly AdminMapAccountItem[],
+  roleFilter: 'all' | UserRole = 'all'
+): AccountGenderCounts {
+  const sets = {
+    all: new Set<string>(),
+    male: new Set<string>(),
+    female: new Set<string>(),
+    unspecified: new Set<string>()
+  };
+  for (const item of items) {
+    if (roleFilter !== 'all' && item.role !== roleFilter) continue;
+    sets.all.add(item.id);
+    const bucket = classifyCustomerGender(item.gender);
+    sets[bucket].add(item.id);
+  }
+  return {
+    all: sets.all.size,
+    male: sets.male.size,
+    female: sets.female.size,
+    unspecified: sets.unspecified.size
+  };
 }
 
 export function isValidCoordinatePair(rawLat: unknown, rawLng: unknown): boolean {
@@ -251,6 +314,8 @@ export function buildAdminMapAccounts({
             roleLabel: getRolePinVisual('owner').label,
             accountCode: baseCode,
             accountState,
+            gender: profile.gender ?? null,
+            phone: profile.phone ?? null,
             avatarUrl: profile.avatar_url ?? null,
             createdAt: profile.created_at,
             shopId: shop.id,
@@ -282,6 +347,8 @@ export function buildAdminMapAccounts({
         roleLabel: getRolePinVisual('owner').label,
         accountCode: baseCode,
         accountState,
+        gender: profile.gender ?? null,
+        phone: profile.phone ?? null,
         avatarUrl: profile.avatar_url ?? null,
         createdAt: profile.created_at,
         shopId: fallbackShop?.id ?? null,
@@ -320,6 +387,8 @@ export function buildAdminMapAccounts({
         roleLabel: getRolePinVisual('customer').label,
         accountCode: baseCode,
         accountState,
+        gender: profile.gender ?? null,
+        phone: profile.phone ?? null,
         avatarUrl: profile.avatar_url ?? null,
         createdAt: profile.created_at,
         shopId: null,
@@ -366,6 +435,8 @@ export function buildAdminMapAccounts({
       roleLabel: getRolePinVisual(profile.role).label,
       accountCode: baseCode,
       accountState,
+      gender: profile.gender ?? null,
+      phone: profile.phone ?? null,
       avatarUrl: profile.avatar_url ?? null,
       createdAt: profile.created_at,
       shopId: assignedShop?.id ?? null,
@@ -483,6 +554,7 @@ export function filterAdminMapAccounts(
       item.id.toLowerCase().includes(q) ||
       item.roleLabel.toLowerCase().includes(q) ||
       item.role.toLowerCase().includes(q) ||
+      (item.phone || '').toLowerCase().includes(q) ||
       (item.shopName || '').toLowerCase().includes(q) ||
       (item.shopAddress || '').toLowerCase().includes(q) ||
       (item.city || '').toLowerCase().includes(q) ||
@@ -490,6 +562,91 @@ export function filterAdminMapAccounts(
       item.locationLabel.toLowerCase().includes(q)
     );
   });
+}
+
+export interface AdminMapAdvancedFilterOptions {
+  roleFilter: 'all' | UserRole;
+  genderFilter?: 'all' | 'male' | 'female' | 'unspecified';
+  statusFilter?: 'all' | 'active' | 'suspended' | 'deactivated';
+  locationFilter?: 'all' | 'available' | 'unavailable';
+  dateFilter?: 'all' | 'today' | '7d' | '30d' | 'custom';
+  customDateFrom?: string;
+  customDateTo?: string;
+  sortOrder?: 'newest' | 'oldest' | 'name_az' | 'name_za';
+  searchQuery: string;
+}
+
+export function filterAndSortAdminMapAccounts(
+  accounts: readonly AdminMapAccountItem[],
+  opts: AdminMapAdvancedFilterOptions
+): AdminMapAccountItem[] {
+  const locationOnlyMissing = opts.locationFilter === 'unavailable';
+  const base = filterAdminMapAccounts(accounts, opts.roleFilter, opts.searchQuery, locationOnlyMissing);
+
+  const now = Date.now();
+  const filtered = base.filter(item => {
+    if (opts.locationFilter === 'available' && !item.hasLocation) return false;
+
+    if (opts.genderFilter && opts.genderFilter !== 'all') {
+      const bucket = classifyCustomerGender(item.gender);
+      if (bucket !== opts.genderFilter) return false;
+    }
+
+    if (opts.statusFilter && opts.statusFilter !== 'all') {
+      if (item.accountState !== opts.statusFilter) return false;
+    }
+
+    if (opts.dateFilter && opts.dateFilter !== 'all') {
+      const createdMs = new Date(item.createdAt).getTime();
+      if (Number.isNaN(createdMs)) return false;
+      if (opts.dateFilter === 'custom') {
+        if (opts.customDateFrom?.trim()) {
+          const fromMs = new Date(`${opts.customDateFrom.trim()}T00:00:00`).getTime();
+          if (!Number.isNaN(fromMs) && createdMs < fromMs) return false;
+        }
+        if (opts.customDateTo?.trim()) {
+          const toMs = new Date(`${opts.customDateTo.trim()}T23:59:59`).getTime();
+          if (!Number.isNaN(toMs) && createdMs > toMs) return false;
+        }
+      } else {
+        const days = opts.dateFilter === 'today' ? 1 : opts.dateFilter === '7d' ? 7 : 30;
+        if (now - createdMs > days * 86_400_000) return false;
+      }
+    }
+
+    return true;
+  });
+
+  const sorted = [...filtered];
+  const sortOrder = opts.sortOrder ?? 'newest';
+  sorted.sort((a, b) => {
+    if (sortOrder === 'oldest') {
+      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    }
+    if (sortOrder === 'name_az') {
+      return a.fullName.localeCompare(b.fullName);
+    }
+    if (sortOrder === 'name_za') {
+      return b.fullName.localeCompare(a.fullName);
+    }
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
+
+  return sorted;
+}
+
+export function formatRelativeTimeShort(iso?: string | null): string | null {
+  if (!iso) return null;
+  const ms = new Date(iso).getTime();
+  if (Number.isNaN(ms)) return null;
+  const diffMin = Math.max(0, Math.floor((Date.now() - ms) / 60_000));
+  if (diffMin < 1) return 'Updated just now';
+  if (diffMin < 60) return `Updated ${diffMin} min ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `Updated ${diffHr} hr ago`;
+  const diffDays = Math.floor(diffHr / 24);
+  if (diffDays < 30) return `Updated ${diffDays}d ago`;
+  return `Updated ${new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`;
 }
 
 export function computeAdminMapDiagnostics(params: {
@@ -523,6 +680,17 @@ export function computeAdminMapDiagnostics(params: {
 
   const stats = computeAdminMapRoleStats(params.allItems);
 
+  let ownersWithoutShop = 0;
+  let staffWithUnmappedShop = 0;
+  for (const item of params.allItems) {
+    if (item.hasLocation) continue;
+    if (item.role === 'owner' && item.branchCount === 0) {
+      ownersWithoutShop += 1;
+    } else if (item.role === 'staff' && item.shopId) {
+      staffWithUnmappedShop += 1;
+    }
+  }
+
   return {
     totalAccountsFetched: params.profiles.length,
     totalCustomerAccounts: stats.customer.total,
@@ -531,6 +699,12 @@ export function computeAdminMapDiagnostics(params: {
     ownersLinkedToShops: stats.owner.mapped,
     ownerBranchMarkers: stats.totalOwnerBranchMarkers,
     customersWithSharedLocations,
+    customersWithoutSharedLocation: stats.customersWithoutSharedLocation,
+    ownersWithoutShop,
+    ownersMissingShopCoords: Math.max(0, stats.ownersMissingShopCoords - ownersWithoutShop),
+    staffWithoutAssignedShop: stats.staffWithoutAssignedShops,
+    staffWithUnmappedShop,
+    adminsWithoutShopLocation: stats.admin.unmapped,
     missingCoordinateCount: stats.accountsWithoutLocation,
     invalidCoordinateCount,
     renderedMarkerCount: params.renderedMarkerCount

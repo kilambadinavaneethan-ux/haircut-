@@ -18,18 +18,58 @@ export function useAdminActions(params: {
   const { adminUser, setShops, setTickets, loadCoreDashboardData } = params;
 
   const executeApproveShop = useCallback(
-    async (shop: Shop) => {
+    async (shop: Shop): Promise<boolean> => {
       try {
         await updateShopStatusWithAudit({
           shop,
           status: 'approved',
-          adminId: adminUser?.id
+          adminId: adminUser?.id,
+          action: 'SHOP_APPROVED'
         });
         setShops(prev => prev.map(s => (s.id === shop.id ? { ...s, status: 'approved' } : s)));
         void loadCoreDashboardData();
         Alert.alert('Shop Approved', `"${shop.name}" is now live and accepting customer queues.`);
+        return true;
       } catch (err: unknown) {
         Alert.alert('Error', err instanceof Error ? err.message : 'Failed to approve shop.');
+        return false;
+      }
+    },
+    [adminUser?.id, loadCoreDashboardData, setShops]
+  );
+
+  const executeSuspendShop = useCallback(
+    async (
+      shop: Shop,
+      options?: { reason?: string; isReject?: boolean }
+    ): Promise<boolean> => {
+      try {
+        await updateShopStatusWithAudit({
+          shop,
+          status: 'suspended',
+          adminId: adminUser?.id,
+          reason: options?.reason?.trim() || undefined,
+          action: options?.isReject ? 'SHOP_REJECTED' : 'SHOP_SUSPENDED'
+        });
+        setShops(prev => prev.map(s => (s.id === shop.id ? { ...s, status: 'suspended' } : s)));
+        void loadCoreDashboardData();
+        Alert.alert(
+          options?.isReject ? 'Salon Rejected' : 'Shop Suspended',
+          options?.isReject
+            ? `"${shop.name}" registration has been rejected.`
+            : `"${shop.name}" has been suspended.`
+        );
+        return true;
+      } catch (err: unknown) {
+        Alert.alert(
+          'Error',
+          err instanceof Error
+            ? err.message
+            : options?.isReject
+              ? 'Failed to reject salon.'
+              : 'Failed to suspend shop.'
+        );
+        return false;
       }
     },
     [adminUser?.id, loadCoreDashboardData, setShops]
@@ -89,7 +129,7 @@ export function useAdminActions(params: {
   );
 
   const handleToggleEmergencyPause = useCallback(
-    async (shop: Shop) => {
+    async (shop: Shop): Promise<boolean> => {
       const nextState = !shop.is_queue_paused;
       try {
         await setShopQueuePaused(shop.id, nextState);
@@ -100,8 +140,10 @@ export function useAdminActions(params: {
           nextState ? 'Queue Paused' : 'Queue Resumed',
           `Queue for "${shop.name}" is now ${nextState ? 'paused' : 'active'}.`
         );
+        return true;
       } catch (err: unknown) {
         Alert.alert('Error', err instanceof Error ? err.message : 'Failed to toggle queue.');
+        return false;
       }
     },
     [setShops]
@@ -142,7 +184,8 @@ export function useAdminActions(params: {
   );
 
   const loadShopDetail = useCallback(
-    (shop: Shop): Promise<ShopDetailStats> => fetchShopDetailStats(shop),
+    (shop: Shop, ownedSalonsCount = 1): Promise<ShopDetailStats> =>
+      fetchShopDetailStats(shop, ownedSalonsCount),
     []
   );
 
@@ -150,6 +193,8 @@ export function useAdminActions(params: {
     loadShopDetail,
     handleApproveShop,
     handleSuspendShop,
+    executeApproveShop,
+    executeSuspendShop,
     handleToggleEmergencyPause,
     handleToggleBarberActive,
     handleResolveTicket

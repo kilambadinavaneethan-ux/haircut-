@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Profile } from '@quickcut/shared';
+import { CustomerGender, Profile } from '@quickcut/shared';
 import {
   AppText,
   Avatar,
@@ -87,6 +87,8 @@ export function ProfileScreen({
 
   const [fullNameInput, setFullNameInput] = useState(profile?.full_name || '');
   const [phoneInput, setPhoneInput] = useState(profile?.phone || '');
+  const [genderInput, setGenderInput] = useState<CustomerGender | null>(profile?.gender ?? null);
+  const [genderError, setGenderError] = useState<string | undefined>(undefined);
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPrivacy, setSavingPrivacy] = useState(false);
   const [syncingData, setSyncingData] = useState(false);
@@ -130,6 +132,8 @@ export function ProfileScreen({
   const handleOpenEdit = () => {
     setFullNameInput(profile?.full_name || '');
     setPhoneInput(profile?.phone || '');
+    setGenderInput(profile?.gender ?? null);
+    setGenderError(undefined);
     setEditModalVisible(true);
   };
 
@@ -139,17 +143,30 @@ export function ProfileScreen({
       Alert.alert('Invalid Name', 'Please enter your full name.');
       return;
     }
+    if (genderInput !== 'male' && genderInput !== 'female') {
+      setGenderError('Please select your gender.');
+      return;
+    }
     setSavingProfile(true);
     try {
       const updated = await updateUserProfile(profile.id, {
         fullName: fullNameInput,
-        phone: phoneInput
+        phone: phoneInput,
+        gender: genderInput
       });
       onProfileUpdated?.(updated);
       setEditModalVisible(false);
       showNotice('success', 'Profile details saved.');
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Could not save profile.';
+      const msg =
+        err instanceof Error
+          ? err.message
+          : err &&
+              typeof err === 'object' &&
+              'message' in err &&
+              typeof (err as { message?: unknown }).message === 'string'
+            ? (err as { message: string }).message
+            : 'Could not save profile.';
       Alert.alert('Update Failed', msg);
       showNotice('error', msg);
     } finally {
@@ -311,6 +328,31 @@ export function ProfileScreen({
         {profileError && route === 'main' ? (
           <View style={styles.noticeWrap}>
             <ErrorBanner message={profileError} onRetry={onRetryProfile} />
+          </View>
+        ) : null}
+
+        {route === 'main' &&
+        profile &&
+        profile.gender !== 'male' &&
+        profile.gender !== 'female' ? (
+          <View
+            style={[
+              styles.successBanner,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.accentBorder
+              }
+            ]}
+          >
+            <Ionicons name="person-circle-outline" size={18} color={theme.colors.ink} />
+            <AppText variant="caption" weight="600" color="primary" style={styles.flex1}>
+              Please update your gender in Personal Details.
+            </AppText>
+            <TouchableOpacity onPress={handleOpenEdit} activeOpacity={0.75}>
+              <AppText variant="caption" weight="700" color="accent">
+                Update
+              </AppText>
+            </TouchableOpacity>
           </View>
         ) : null}
 
@@ -508,6 +550,12 @@ export function ProfileScreen({
         onChangeFullName={setFullNameInput}
         phone={phoneInput}
         onChangePhone={setPhoneInput}
+        gender={genderInput}
+        onChangeGender={next => {
+          setGenderInput(next);
+          setGenderError(undefined);
+        }}
+        genderError={genderError}
         saving={savingProfile}
         onClose={() => setEditModalVisible(false)}
         onSave={handleSaveProfile}

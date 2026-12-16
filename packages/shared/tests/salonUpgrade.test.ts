@@ -79,7 +79,7 @@ const makeBarber = (overrides: Partial<Barber>): Barber => ({
 });
 
 test('QuickCut Men, Women & Unisex Salon Upgrade (Tests 1-20)', async t => {
-  await t.test("TEST 1: Customer selects Men category -> shows Men's & Unisex salons", () => {
+  await t.test("TEST 1: Customer selects Men category -> shows Men's salons only", () => {
     const salons = [
       { ...BASE_SHOP, id: 's-men', salon_type: 'men' as const },
       { ...BASE_SHOP, id: 's-women', salon_type: 'women' as const },
@@ -87,18 +87,18 @@ test('QuickCut Men, Women & Unisex Salon Upgrade (Tests 1-20)', async t => {
       { ...BASE_SHOP, id: 's-unset', salon_type: null }
     ];
     const ids = filterSalonsByCategory(salons, 'men').map(s => s.id);
-    assert.deepEqual(ids, ['s-men', 's-unisex']);
+    assert.deepEqual(ids, ['s-men']);
     assert.equal(filterSalonsByCategory(salons, 'all').length, 4);
   });
 
-  await t.test("TEST 2: Customer selects Women category -> shows Women's & Unisex salons", () => {
+  await t.test("TEST 2: Customer selects Women category -> shows Women's salons only", () => {
     const salons = [
       { ...BASE_SHOP, id: 's-men', salon_type: 'men' as const },
       { ...BASE_SHOP, id: 's-women', salon_type: 'women' as const },
       { ...BASE_SHOP, id: 's-unisex', salon_type: 'unisex' as const }
     ];
     const ids = filterSalonsByCategory(salons, 'women').map(s => s.id);
-    assert.deepEqual(ids, ['s-women', 's-unisex']);
+    assert.deepEqual(ids, ['s-women']);
   });
 
   await t.test('TEST 3: Customer selects Unisex category -> shows Unisex salons only', () => {

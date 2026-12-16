@@ -22,7 +22,7 @@ export interface AuditScreenProps {
   loadingMore: boolean;
   dataError: string | null;
   bottomInset: number;
-  onBack: () => void;
+  onBack?: () => void;
   onLoadPage: (opts: {
     actionFilter: string;
     dateRange: AuditDateRange;
@@ -56,14 +56,16 @@ export function AuditScreen({
       bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + bottomInset}
       edges={['left', 'right']}
     >
-      <Button
-        label="Back to More"
-        icon="arrow-back"
-        variant="outline"
-        size="sm"
-        onPress={onBack}
-        style={styles.backBtn}
-      />
+      {onBack ? (
+        <Button
+          label="Back to More"
+          icon="arrow-back"
+          variant="outline"
+          size="sm"
+          onPress={onBack}
+          style={styles.backBtn}
+        />
+      ) : null}
 
       {dataError ? (
         <ErrorBanner

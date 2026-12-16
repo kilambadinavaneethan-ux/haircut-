@@ -13,6 +13,7 @@ import {
   NativeSyntheticEvent,
   Platform,
   StyleSheet,
+  TouchableOpacity,
   useWindowDimensions,
   View
 } from 'react-native';
@@ -24,10 +25,25 @@ import {
   type DeviceLatLng,
   type FreeMapDiscoveryState,
   type FreeMapRegion,
+  getSalonTypeBadge,
+  type Language,
   Shop
 } from '@quickcut/shared';
-import { AppText, Card, EmptyState, UI_FLOATING_TAB_BAR_HEIGHT, useTheme } from '@quickcut/ui';
+import {
+  AppText,
+  Button,
+  Card,
+  EmptyState,
+  ModalSheet,
+  SalonTypeBadge,
+  StatusPill,
+  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTheme
+} from '@quickcut/ui';
 import { ShopCard } from './ShopCard';
+import { getShopMarkerVisual, hasValidShopCoordinates, tShops } from './shopFilters';
+
+export { hasValidShopCoordinates };
 
 export interface AdminShopsMapHandle {
   fitToShops: () => void;
@@ -43,12 +59,14 @@ interface AdminShopsMapProps {
   userLocation?: DeviceLatLng | null;
   topPadding: number;
   bottomInset: number;
+  hasActiveFilters: boolean;
+  totalShopsCount: number;
+  lang?: Language;
   onUserPan?: () => void;
   onSelectShop: (shopId: string) => void;
   onInspectShop: (shop: Shop) => void;
-  onApproveShop: (shop: Shop) => Promise<void>;
-  onSuspendShop: (shop: Shop) => void;
-  onToggleEmergencyPause: (shop: Shop) => Promise<void>;
+  onManageShop: (shop: Shop) => void;
+  onClearFilters?: () => void;
   onSwitchToList?: () => void;
 }
 
@@ -62,18 +80,6 @@ const DEFAULT_FALLBACK_REGION: FreeMapRegion = {
 const CARD_GAP = 12;
 const CAROUSEL_SIDE_PADDING = 16;
 
-export function hasValidShopCoordinates(
-  shop: Shop
-): shop is Shop & { latitude: number; longitude: number } {
-  return (
-    typeof shop.latitude === 'number' &&
-    Number.isFinite(shop.latitude) &&
-    typeof shop.longitude === 'number' &&
-    Number.isFinite(shop.longitude) &&
-    !(shop.latitude === 0 && shop.longitude === 0)
-  );
-}
-
 export function AdminShopsMap({
   mapRef,
   shops,
@@ -81,12 +87,14 @@ export function AdminShopsMap({
   userLocation = null,
   topPadding,
   bottomInset,
+  hasActiveFilters,
+  totalShopsCount,
+  lang = 'en',
   onUserPan,
   onSelectShop,
   onInspectShop,
-  onApproveShop,
-  onSuspendShop,
-  onToggleEmergencyPause,
+  onManageShop,
+  onClearFilters,
   onSwitchToList
 }: AdminShopsMapProps) {
   const theme = useTheme();
@@ -98,35 +106,43 @@ export function AdminShopsMap({
   const webViewRef = useRef<WebView<unknown> | null>(null);
   const webReadyRef = useRef(false);
   const pendingCameraScriptsRef = useRef<string[]>([]);
-  const lastFittedKeyRef = useRef<string>('');
+  const hasInitialFitRef = useRef(false);
   const [mapError, setMapError] = useState<string | null>(null);
+  const [clusterPickerIds, setClusterPickerIds] = useState<string[] | null>(null);
 
   const cardWidth = Math.round(screenWidth * 0.86);
   const snapInterval = cardWidth + CARD_GAP;
 
   const mappableShops = useMemo(() => shops.filter(hasValidShopCoordinates), [shops]);
-  const missingCoordsCount = shops.length - mappableShops.length;
 
   const bottomBarOffset = Math.max(bottomInset, 10) + UI_FLOATING_TAB_BAR_HEIGHT + 12;
-  const mapBottomPadding = shops.length > 0 ? bottomBarOffset + 205 : bottomBarOffset + 20;
+  const mapBottomPadding = mappableShops.length > 0 ? bottomBarOffset + 156 : bottomBarOffset + 24;
 
   const discoveryState = useMemo<FreeMapDiscoveryState>(
     () => ({
-      shops: mappableShops.map(shop => ({
-        id: shop.id,
-        latitude: shop.latitude,
-        longitude: shop.longitude,
-        isSelected: shop.id === selectedShopId,
-        isDimmed: shop.status === 'suspended'
-      })),
+      shops: mappableShops.map(shop => {
+        const visual = getShopMarkerVisual(shop);
+        return {
+          id: shop.id,
+          latitude: shop.latitude,
+          longitude: shop.longitude,
+          isSelected: shop.id === selectedShopId,
+          isDimmed: shop.status === 'suspended',
+          icon: visual.icon,
+          color: visual.color,
+          statusColor: visual.statusColor
+        };
+      }),
       userLocation: userLocation ?? null,
+      enableClustering: true,
       padding: {
         top: topPadding,
         right: 16,
         bottom: mapBottomPadding,
         left: 16
       },
-      attributionBottomOffset: shops.length > 0 ? bottomBarOffset + 206 : bottomBarOffset + 96
+      attributionBottomOffset:
+        mappableShops.length > 0 ? bottomBarOffset + 154 : bottomBarOffset + 96
     }),
     [
       mappableShops,
@@ -134,8 +150,7 @@ export function AdminShopsMap({
       userLocation,
       topPadding,
       mapBottomPadding,
-      bottomBarOffset,
-      shops.length
+      bottomBarOffset
     ]
   );
 
@@ -267,21 +282,20 @@ export function AdminShopsMap({
     webViewRef.current.injectJavaScript(buildFreeMapCommandScript('syncDiscovery', discoveryState));
   }, [discoveryState]);
 
-  const mappableIdsKey = useMemo(() => mappableShops.map(s => s.id).join(','), [mappableShops]);
+  useEffect(() => {
+    if (!hasInitialFitRef.current && mappableShops.length > 0) {
+      hasInitialFitRef.current = true;
+      fitToShops();
+    }
+  }, [mappableShops.length, fitToShops]);
 
   useEffect(() => {
-    if (!mappableIdsKey || lastFittedKeyRef.current === mappableIdsKey) return;
-    lastFittedKeyRef.current = mappableIdsKey;
-    fitToShops();
-  }, [mappableIdsKey, fitToShops]);
-
-  useEffect(() => {
-    if (!selectedShopId || shops.length === 0) return;
+    if (!selectedShopId || mappableShops.length === 0) return;
     if (lastSwipedIdRef.current === selectedShopId) {
       lastSwipedIdRef.current = null;
       return;
     }
-    const idx = shops.findIndex(s => s.id === selectedShopId);
+    const idx = mappableShops.findIndex(s => s.id === selectedShopId);
     if (idx >= 0) {
       flatListRef.current?.scrollToIndex({
         index: idx,
@@ -289,25 +303,30 @@ export function AdminShopsMap({
         viewPosition: 0
       });
     }
-  }, [selectedShopId, shops]);
+  }, [selectedShopId, mappableShops]);
 
-  const handleMarkerPress = (shop: Shop, index: number) => {
-    lastSwipedIdRef.current = shop.id;
-    onSelectShop(shop.id);
-    flatListRef.current?.scrollToIndex({
-      index,
-      animated: true,
-      viewPosition: 0
-    });
-    animateToShop(shop);
-  };
+  const handleMarkerPress = useCallback(
+    (shop: Shop, index: number) => {
+      lastSwipedIdRef.current = shop.id;
+      onSelectShop(shop.id);
+      if (index >= 0) {
+        flatListRef.current?.scrollToIndex({
+          index,
+          animated: true,
+          viewPosition: 0
+        });
+      }
+      animateToShop(shop);
+    },
+    [animateToShop, onSelectShop]
+  );
 
   const handleMomentumScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (shops.length === 0) return;
+    if (mappableShops.length === 0) return;
     const offsetX = e.nativeEvent.contentOffset.x;
     const rawIndex = Math.round(offsetX / snapInterval);
-    const clampedIndex = Math.max(0, Math.min(shops.length - 1, rawIndex));
-    const targetShop = shops[clampedIndex];
+    const clampedIndex = Math.max(0, Math.min(mappableShops.length - 1, rawIndex));
+    const targetShop = mappableShops[clampedIndex];
     if (targetShop) {
       lastSwipedIdRef.current = targetShop.id;
       onSelectShop(targetShop.id);
@@ -320,6 +339,7 @@ export function AdminShopsMap({
       const msg = JSON.parse(event.nativeEvent.data) as {
         type?: string;
         shopId?: string;
+        clusterMemberIds?: string[];
         url?: string;
         message?: string;
       };
@@ -337,10 +357,16 @@ export function AdminShopsMap({
         }
         return;
       }
-      if (msg.type === 'markerPress' && msg.shopId) {
-        const idx = shops.findIndex(s => s.id === msg.shopId);
-        if (idx >= 0) {
-          handleMarkerPress(shops[idx], idx);
+      if (msg.type === 'markerPress') {
+        if (Array.isArray(msg.clusterMemberIds) && msg.clusterMemberIds.length > 1) {
+          setClusterPickerIds(msg.clusterMemberIds);
+          return;
+        }
+        if (msg.shopId) {
+          const idx = mappableShops.findIndex(s => s.id === msg.shopId);
+          if (idx >= 0) {
+            handleMarkerPress(mappableShops[idx], idx);
+          }
         }
         return;
       }
@@ -363,10 +389,16 @@ export function AdminShopsMap({
   const handleRetryMap = () => {
     webReadyRef.current = false;
     pendingCameraScriptsRef.current = [];
-    lastFittedKeyRef.current = '';
+    hasInitialFitRef.current = false;
     setMapError(null);
     setWebHtml(buildInitialHtml());
   };
+
+  const clusterPickerShops = useMemo(() => {
+    if (!clusterPickerIds) return [];
+    const set = new Set(clusterPickerIds);
+    return mappableShops.filter(s => set.has(s.id));
+  }, [clusterPickerIds, mappableShops]);
 
   if (!mapSupported) {
     return (
@@ -382,9 +414,9 @@ export function AdminShopsMap({
       >
         <EmptyState
           icon="map-outline"
-          title="Map View Unavailable"
+          title={tShops('map_unavailable', lang)}
           subtitle="Interactive mobile map uses native WebView. Switch to List view or open Admin Web."
-          actionLabel={onSwitchToList ? 'Switch to List View' : undefined}
+          actionLabel={onSwitchToList ? tShops('view_salon_list', lang) : undefined}
           onAction={onSwitchToList}
         />
       </View>
@@ -404,13 +436,23 @@ export function AdminShopsMap({
             }
           ]}
         >
-          <EmptyState
-            icon="cloud-offline-outline"
-            title="Map Couldn't Load"
-            subtitle={mapError}
-            actionLabel={onSwitchToList ? 'Switch to List View' : 'Retry Map'}
-            onAction={onSwitchToList || handleRetryMap}
-          />
+          <EmptyState icon="cloud-offline-outline" title={tShops('map_unavailable', lang)} subtitle={mapError} />
+          <View style={styles.errorActions}>
+            <Button
+              label={tShops('retry_map', lang)}
+              variant="primary"
+              onPress={handleRetryMap}
+              style={styles.errorActionBtn}
+            />
+            {onSwitchToList ? (
+              <Button
+                label={tShops('view_list', lang)}
+                variant="outline"
+                onPress={onSwitchToList}
+                style={styles.errorActionBtn}
+              />
+            ) : null}
+          </View>
         </View>
       ) : (
         <WebView<unknown>
@@ -433,26 +475,7 @@ export function AdminShopsMap({
         />
       )}
 
-      {missingCoordsCount > 0 ? (
-        <View
-          pointerEvents="none"
-          style={[
-            styles.missingBanner,
-            {
-              top: topPadding + 8,
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.colors.border
-            }
-          ]}
-        >
-          <Ionicons name="location-outline" size={14} color={theme.colors.status.warning.solid} />
-          <AppText variant="micro" weight="700" color="secondary">
-            {missingCoordsCount} {missingCoordsCount === 1 ? 'shop' : 'shops'} missing GPS pin
-          </AppText>
-        </View>
-      ) : null}
-
-      {shops.length > 0 ? (
+      {mappableShops.length > 0 ? (
         <View
           pointerEvents="box-none"
           style={[styles.carouselContainer, { bottom: bottomBarOffset }]}
@@ -460,7 +483,7 @@ export function AdminShopsMap({
           <FlatList
             ref={flatListRef}
             horizontal
-            data={shops}
+            data={mappableShops}
             keyExtractor={item => item.id}
             showsHorizontalScrollIndicator={false}
             snapToInterval={snapInterval}
@@ -478,6 +501,7 @@ export function AdminShopsMap({
             renderItem={({ item }) => (
               <ShopCard
                 shop={item}
+                lang={lang}
                 isSelected={item.id === selectedShopId}
                 cardWidth={cardWidth}
                 onPress={() => {
@@ -487,26 +511,105 @@ export function AdminShopsMap({
                   }
                   onInspectShop(item);
                 }}
-                onApproveShop={onApproveShop}
-                onSuspendShop={onSuspendShop}
-                onToggleEmergencyPause={onToggleEmergencyPause}
+                onManage={onManageShop}
               />
             )}
           />
         </View>
       ) : (
         <View pointerEvents="box-none" style={[styles.emptyOverlay, { bottom: bottomBarOffset }]}>
-          <Card style={styles.emptyCard}>
-            <Ionicons name="storefront-outline" size={22} color={theme.colors.accent} />
-            <AppText variant="body" weight="700">
-              No matching shops on map
+          <Card style={styles.emptyCard} padding={14}>
+            <Ionicons
+              name={shops.length > 0 ? 'location-outline' : 'storefront-outline'}
+              size={22}
+              color={theme.colors.accent}
+            />
+            <AppText variant="body" weight="700" align="center">
+              {shops.length > 0
+                ? tShops('no_valid_gps', lang)
+                : totalShopsCount === 0
+                  ? tShops('no_salons', lang)
+                  : tShops('no_filter_results', lang)}
             </AppText>
-            <AppText variant="caption" color="secondary" align="center">
-              Clear your search or filters, or switch to List view.
-            </AppText>
+            <View style={styles.emptyActionsRow}>
+              {shops.length > 0 && onSwitchToList ? (
+                <Button
+                  label={tShops('view_salon_list', lang)}
+                  variant="primary"
+                  size="sm"
+                  onPress={onSwitchToList}
+                />
+              ) : null}
+              {shops.length === 0 && hasActiveFilters && onClearFilters ? (
+                <Button
+                  label={tShops('clear_filters', lang)}
+                  variant="outline"
+                  size="sm"
+                  onPress={onClearFilters}
+                />
+              ) : null}
+            </View>
           </Card>
         </View>
       )}
+
+      {/* Identical / Overlapping Coordinates Cluster Picker */}
+      <ModalSheet
+        visible={clusterPickerShops.length > 0}
+        onClose={() => setClusterPickerIds(null)}
+        title={tShops('select_salon', lang)}
+        subtitle={`${clusterPickerShops.length} salons at this location`}
+      >
+        <View style={styles.clusterList}>
+          {clusterPickerShops.map((item, idx) => {
+            const typeMeta = getSalonTypeBadge(item.salon_type, lang);
+            return (
+              <TouchableOpacity
+                key={item.id}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+                accessibilityLabel={`Select ${item.name}`}
+                onPress={() => {
+                  setClusterPickerIds(null);
+                  const mapIdx = mappableShops.findIndex(s => s.id === item.id);
+                  handleMarkerPress(item, mapIdx);
+                }}
+                style={[
+                  styles.clusterRow,
+                  {
+                    borderBottomColor: theme.colors.borderSubtle,
+                    borderBottomWidth:
+                      idx === clusterPickerShops.length - 1 ? 0 : StyleSheet.hairlineWidth
+                  }
+                ]}
+              >
+                <View style={styles.clusterRowMain}>
+                  <AppText variant="body" weight="700" color="primary" numberOfLines={1}>
+                    {item.name}
+                  </AppText>
+                  <View style={styles.clusterMeta}>
+                    <SalonTypeBadge salonType={item.salon_type} compact />
+                    <StatusPill
+                      label={item.status.toUpperCase()}
+                      tone={
+                        item.status === 'approved'
+                          ? 'success'
+                          : item.status === 'suspended'
+                            ? 'danger'
+                            : 'warning'
+                      }
+                    />
+                    <AppText variant="micro" color="muted" numberOfLines={1}>
+                      {typeMeta.localizedLabel}
+                    </AppText>
+                  </View>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </ModalSheet>
     </View>
   );
 }
@@ -526,17 +629,6 @@ const styles = StyleSheet.create({
   cardGap: {
     width: CARD_GAP
   },
-  missingBanner: {
-    position: 'absolute',
-    left: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1
-  },
   emptyOverlay: {
     position: 'absolute',
     left: 16,
@@ -544,11 +636,45 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     alignItems: 'center',
-    gap: 4
+    gap: 8,
+    borderRadius: 16
+  },
+  emptyActionsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 2
   },
   unsupportedWrap: {
     flex: 1,
     justifyContent: 'center',
     paddingHorizontal: 20
+  },
+  errorActions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 14
+  },
+  errorActionBtn: {
+    flex: 1
+  },
+  clusterList: {
+    paddingVertical: 4
+  },
+  clusterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 12,
+    minHeight: 54
+  },
+  clusterRowMain: {
+    flex: 1,
+    gap: 4
+  },
+  clusterMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap'
   }
 });

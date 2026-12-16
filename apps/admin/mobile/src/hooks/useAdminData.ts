@@ -5,7 +5,7 @@ import { useAdminAccountMap } from './useAdminAccountMap';
 import { useAdminAudit } from './useAdminAudit';
 import { useAdminCoreData } from './useAdminCoreData';
 
-export function useAdminData(adminUser: AdminUser | null) {
+export function useAdminData(adminUser: AdminUser | null, accountMapEnabled = false) {
   const core = useAdminCoreData(adminUser);
   const { loadCoreDashboardData, setDataError, setRefreshing, resetCore } = core;
 
@@ -17,6 +17,8 @@ export function useAdminData(adminUser: AdminUser | null) {
   const auditDomain = useAdminAudit(adminUser, setDataError);
   const accountMapDomain = useAdminAccountMap({
     adminUser,
+    enabled: accountMapEnabled,
+    loadingCore: core.loadingCore,
     shops: core.shops,
     shopStaff: core.shopStaff,
     barbers: core.barbers,
@@ -42,8 +44,11 @@ export function useAdminData(adminUser: AdminUser | null) {
 
   const handleRefreshAll = useCallback(() => {
     setRefreshing(true);
-    void Promise.all([loadCoreDashboardData(), reloadDirectoryProfiles()]);
-  }, [loadCoreDashboardData, reloadDirectoryProfiles, setRefreshing]);
+    void Promise.all([
+      loadCoreDashboardData(),
+      accountMapEnabled ? reloadDirectoryProfiles() : Promise.resolve()
+    ]);
+  }, [accountMapEnabled, loadCoreDashboardData, reloadDirectoryProfiles, setRefreshing]);
 
   return {
     ...core,

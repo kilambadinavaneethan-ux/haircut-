@@ -1,4 +1,4 @@
-import { Database, getSupabaseClient, Profile } from '@quickcut/shared';
+import { CustomerGender, Database, getSupabaseClient, Profile } from '@quickcut/shared';
 
 export async function fetchUserProfile(userId: string): Promise<Profile | null> {
   const supabase = getSupabaseClient();
@@ -13,6 +13,7 @@ export async function fetchUserProfile(userId: string): Promise<Profile | null> 
 export interface UpdateProfileParams {
   fullName: string;
   phone?: string | null;
+  gender?: CustomerGender | null;
 }
 
 export interface UpdatePrivacyParams {
@@ -47,7 +48,11 @@ async function updateProfileRow(userId: string, payload: ProfileUpdate): Promise
     .single();
 
   if (error || !data) {
-    throw error ?? new Error('Could not save profile');
+    const msg =
+      error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
+        ? error.message
+        : 'Could not save profile.';
+    throw new Error(msg);
   }
   return data;
 }
@@ -56,9 +61,13 @@ export async function updateUserProfile(
   userId: string,
   params: UpdateProfileParams
 ): Promise<Profile> {
+  if (params.gender !== undefined && params.gender !== 'male' && params.gender !== 'female') {
+    throw new Error('Please select Male or Female for your gender.');
+  }
   return updateProfileRow(userId, {
     full_name: params.fullName.trim(),
-    phone: params.phone?.trim() || null
+    phone: params.phone?.trim() || null,
+    ...(params.gender !== undefined ? { gender: params.gender } : {})
   });
 }
 

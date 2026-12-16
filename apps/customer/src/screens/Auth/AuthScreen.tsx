@@ -17,8 +17,10 @@ import {
   validateEmail,
   validateFullName,
   validateMobileNumber,
+  validateCustomerGender,
   validatePassword,
-  validateTermsAccepted
+  validateTermsAccepted,
+  CustomerGender
 } from '@quickcut/shared';
 import { AppText, Button, FocusableInputHandle, Screen, useTheme } from '@quickcut/ui';
 import {
@@ -41,6 +43,7 @@ export function AuthScreen({ onAuthSuccess, onBack }: AuthScreenProps) {
 
   const [mode, setMode] = useState<AuthMode>('signin');
   const [fullName, setFullName] = useState('');
+  const [gender, setGender] = useState<CustomerGender | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -168,11 +171,13 @@ export function AuthScreen({ onAuthSuccess, onBack }: AuthScreenProps) {
 
     const validation = validateCustomerSignUp({
       fullName,
+      gender,
       email,
       phone,
       password,
       confirmPassword,
       termsAccepted,
+      requireGender: true,
       requireTerms: true,
       requirePhone: false,
       lang
@@ -192,6 +197,7 @@ export function AuthScreen({ onAuthSuccess, onBack }: AuthScreenProps) {
         password,
         fullName,
         phone,
+        gender,
         referralCode: referralValidation?.valid ? referralValidation.referral_code : null
       });
 
@@ -282,7 +288,7 @@ export function AuthScreen({ onAuthSuccess, onBack }: AuthScreenProps) {
       scroll
       scrollRef={scrollRef}
       paddingHorizontal={theme.spacing.xl}
-      paddingTop={theme.spacing.lg}
+      paddingTop={theme.spacing.md}
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -339,6 +345,13 @@ export function AuthScreen({ onAuthSuccess, onBack }: AuthScreenProps) {
               setFullName(val);
               if (hasAttemptedSubmit || fieldErrors.fullName) {
                 updateFieldError('fullName', validateFullName(val, lang));
+              }
+            }}
+            gender={gender}
+            onChangeGender={val => {
+              setGender(val);
+              if (hasAttemptedSubmit || fieldErrors.gender) {
+                updateFieldError('gender', validateCustomerGender(val, lang));
               }
             }}
             email={email}
@@ -416,26 +429,26 @@ const styles = StyleSheet.create({
   },
   backRow: {
     alignSelf: 'flex-start',
-    marginBottom: 8
+    marginBottom: 4
   },
   brandContainer: {
     alignItems: 'center',
-    marginBottom: 20,
-    gap: 4
+    marginBottom: 12,
+    gap: 2
   },
   logoCircle: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8
-  },
-  logoInnerBorder: {
     width: 56,
     height: 56,
     borderRadius: 28,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4
+  },
+  logoInnerBorder: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center'

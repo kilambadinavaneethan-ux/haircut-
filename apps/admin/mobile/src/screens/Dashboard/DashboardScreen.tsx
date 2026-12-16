@@ -7,7 +7,7 @@ import {
   View
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { type SalonType, Shop, UserRole } from '@quickcut/shared';
+import { type AdminSubrole, type SalonType, UserRole } from '@quickcut/shared';
 import {
   AppText,
   Card,
@@ -19,18 +19,15 @@ import {
   UI_FLOATING_TAB_BAR_HEIGHT,
   useTheme
 } from '@quickcut/ui';
+import { AdminRoleBadge } from '../../components/AdminRoleBadge';
 import { DashboardMetrics } from '../../constants/admin';
-import { type AdminMapAccountItem, getRolePinVisual } from '../../utils/accountMapUtils';
+import { getRolePinVisual } from '../../utils/accountMapUtils';
 import { getFirstName, getGreeting } from '../../utils/adminUtils';
-import { HomePlatformMapCard } from './HomePlatformMapCard';
 
 export interface DashboardScreenProps {
   adminName: string;
+  adminScope?: AdminSubrole | null;
   metrics: DashboardMetrics;
-  shops: Shop[];
-  mappableAccounts: AdminMapAccountItem[];
-  missingLocationCount: number;
-  mapLoading: boolean;
   isLive: boolean;
   loading: boolean;
   refreshing: boolean;
@@ -41,8 +38,10 @@ export interface DashboardScreenProps {
   onOpenPendingShops: () => void;
   onOpenShopsByType: (salonType: SalonType | 'unclassified' | 'all') => void;
   onOpenAccountsByRole: (role: 'all' | UserRole) => void;
+  onOpenAccountsByGender?: (gender: 'male' | 'female' | 'unspecified') => void;
   onOpenSupportDesk: () => void;
   onOpenFees: () => void;
+  onOpenCustomerAnalytics: () => void;
 }
 
 function formatRupeesFromPaise(paise: number): string {
@@ -52,11 +51,8 @@ function formatRupeesFromPaise(paise: number): string {
 
 export function DashboardScreen({
   adminName,
+  adminScope = 'super_admin',
   metrics,
-  shops,
-  mappableAccounts,
-  missingLocationCount,
-  mapLoading,
   isLive,
   loading,
   refreshing,
@@ -67,8 +63,10 @@ export function DashboardScreen({
   onOpenPendingShops,
   onOpenShopsByType,
   onOpenAccountsByRole,
+  onOpenAccountsByGender,
   onOpenSupportDesk,
-  onOpenFees
+  onOpenFees,
+  onOpenCustomerAnalytics
 }: DashboardScreenProps) {
   const theme = useTheme();
   const { width: screenWidth } = useWindowDimensions();
@@ -118,16 +116,15 @@ export function DashboardScreen({
         <ErrorBanner message={dataError} onRetry={onRetry} style={styles.sectionGap} />
       ) : null}
 
-      {/* 1. Compact Greeting & Sync Status */}
+      {/* 1. Compact Greeting, Role Badge & Sync Status */}
       <View style={styles.greetingRow}>
         <View style={styles.flexOne}>
           <AppText variant="title" weight="800" color="primary" numberOfLines={1}>
             {getGreeting()}, {greetingName}
           </AppText>
-          <AppText variant="caption" color="secondary">
-            {metrics.shopsApproved} Approved · {metrics.shopsPending} Pending ·{' '}
-            {metrics.shopsSuspended} Suspended
-          </AppText>
+          <View style={{ marginTop: 4 }}>
+            <AdminRoleBadge scope={adminScope} compact />
+          </View>
         </View>
         <View style={styles.syncCol}>
           <StatusPill
@@ -141,6 +138,109 @@ export function DashboardScreen({
           ) : null}
         </View>
       </View>
+
+      {adminScope && adminScope !== 'super_admin' ? (
+        <View style={styles.sectionGap}>
+          <SectionCard
+            title={
+              adminScope === 'operations_admin'
+                ? 'Operations Overview'
+                : adminScope === 'finance_admin'
+                  ? 'Financial Overview'
+                  : adminScope === 'support_admin'
+                    ? 'Support Overview'
+                    : adminScope === 'account_admin'
+                      ? 'Account Directory Overview'
+                      : 'Analytics Overview'
+            }
+          >
+            {adminScope === 'operations_admin' ? (
+              <View style={styles.fourColGrid}>
+                <Pressable onPress={() => onOpenShopsByType('all')} style={styles.metricTile}>
+                  <AppText variant="heading" weight="800">{metrics.shopsApproved}</AppText>
+                  <AppText variant="micro" color="secondary">Active Salons</AppText>
+                </Pressable>
+                <Pressable onPress={onOpenPendingShops} style={styles.metricTile}>
+                  <AppText variant="heading" weight="800" color="warning">{metrics.shopsPending}</AppText>
+                  <AppText variant="micro" color="secondary">Pending</AppText>
+                </Pressable>
+                <View style={styles.metricTile}>
+                  <AppText variant="heading" weight="800">{metrics.waitingNow}</AppText>
+                  <AppText variant="micro" color="secondary">Waiting</AppText>
+                </View>
+                <View style={styles.metricTile}>
+                  <AppText variant="heading" weight="800" color="success">{metrics.completedToday}</AppText>
+                  <AppText variant="micro" color="secondary">Done Today</AppText>
+                </View>
+              </View>
+            ) : adminScope === 'finance_admin' ? (
+              <View style={styles.fourColGrid}>
+                <Pressable onPress={onOpenFees} style={styles.metricTile}>
+                  <AppText variant="subheading" weight="800">{formatRupeesFromPaise(metrics.onlineFeesPaise)}</AppText>
+                  <AppText variant="micro" color="secondary">Online Fees</AppText>
+                </Pressable>
+                <Pressable onPress={onOpenFees} style={styles.metricTile}>
+                  <AppText variant="subheading" weight="800" color="warning">{formatRupeesFromPaise(metrics.pendingSettlementPaise)}</AppText>
+                  <AppText variant="micro" color="secondary">Pending</AppText>
+                </Pressable>
+                <Pressable onPress={onOpenFees} style={styles.metricTile}>
+                  <AppText variant="subheading" weight="800" color="success">{formatRupeesFromPaise(metrics.settledPaise)}</AppText>
+                  <AppText variant="micro" color="secondary">Settled</AppText>
+                </Pressable>
+                <Pressable onPress={onOpenFees} style={styles.metricTile}>
+                  <AppText variant="subheading" weight="800" color="danger">{metrics.openDisputesCount}</AppText>
+                  <AppText variant="micro" color="secondary">Disputes</AppText>
+                </Pressable>
+              </View>
+            ) : adminScope === 'support_admin' ? (
+              <View style={styles.fourColGrid}>
+                <Pressable onPress={onOpenSupportDesk} style={styles.metricTile}>
+                  <AppText variant="heading" weight="800" color="danger">{metrics.openTicketsCount}</AppText>
+                  <AppText variant="micro" color="secondary">Open Tickets</AppText>
+                </Pressable>
+                <Pressable onPress={onOpenSupportDesk} style={styles.metricTile}>
+                  <AppText variant="heading" weight="800">{metrics.openDisputesCount}</AppText>
+                  <AppText variant="micro" color="secondary">Disputes</AppText>
+                </Pressable>
+              </View>
+            ) : adminScope === 'account_admin' ? (
+              <View style={styles.fourColGrid}>
+                <Pressable onPress={() => onOpenAccountsByRole('customer')} style={styles.metricTile}>
+                  <AppText variant="heading" weight="800">{metrics.customersCount}</AppText>
+                  <AppText variant="micro" color="secondary">Customers</AppText>
+                </Pressable>
+                <Pressable onPress={() => onOpenAccountsByRole('owner')} style={styles.metricTile}>
+                  <AppText variant="heading" weight="800">{metrics.ownersCount}</AppText>
+                  <AppText variant="micro" color="secondary">Owners</AppText>
+                </Pressable>
+                <Pressable onPress={() => onOpenAccountsByRole('staff')} style={styles.metricTile}>
+                  <AppText variant="heading" weight="800">{metrics.staffCount}</AppText>
+                  <AppText variant="micro" color="secondary">Staff</AppText>
+                </Pressable>
+                <View style={styles.metricTile}>
+                  <AppText variant="heading" weight="800" color="success">{metrics.newSignupsToday}</AppText>
+                  <AppText variant="micro" color="secondary">New Today</AppText>
+                </View>
+              </View>
+            ) : (
+              <View style={styles.fourColGrid}>
+                <Pressable onPress={onOpenCustomerAnalytics} style={styles.metricTile}>
+                  <AppText variant="heading" weight="800">{metrics.customersCount}</AppText>
+                  <AppText variant="micro" color="secondary">Customers</AppText>
+                </Pressable>
+                <Pressable onPress={onOpenCustomerAnalytics} style={styles.metricTile}>
+                  <AppText variant="heading" weight="800">{metrics.shopsTotal}</AppText>
+                  <AppText variant="micro" color="secondary">Salons</AppText>
+                </Pressable>
+                <Pressable onPress={onOpenCustomerAnalytics} style={styles.metricTile}>
+                  <AppText variant="heading" weight="800">{metrics.completed30d}</AppText>
+                  <AppText variant="micro" color="secondary">30d Services</AppText>
+                </Pressable>
+              </View>
+            )}
+          </SectionCard>
+        </View>
+      ) : null}
 
       {loading && !refreshing ? (
         <ActivityIndicator size="small" color={theme.colors.ink} style={styles.loader} />
@@ -427,6 +527,94 @@ export function DashboardScreen({
         </SectionCard>
       </View>
 
+      {/* 4b. Customer Demographics */}
+      <View style={styles.sectionGap}>
+        <SectionCard
+          title="Customer Demographics"
+          rightAction={
+            <Pressable
+              onPress={onOpenCustomerAnalytics}
+              hitSlop={8}
+              style={styles.analyticsLink}
+            >
+              <AppText variant="caption" weight="700" color="accent">
+                View Analytics
+              </AppText>
+              <Ionicons name="chevron-forward" size={14} color={theme.colors.accent} />
+            </Pressable>
+          }
+        >
+          {metrics.customerDemographics.total === 0 ? (
+            <AppText variant="caption" color="secondary" align="center" style={{ paddingVertical: 8 }}>
+              No customer registrations yet.
+            </AppText>
+          ) : (
+            <>
+              <View style={styles.donutRow}>
+                <DemographicsDonut
+                  total={metrics.customerDemographics.total}
+                  male={metrics.customerDemographics.male}
+                  female={metrics.customerDemographics.female}
+                  unspecified={metrics.customerDemographics.unspecified}
+                  centerBg={theme.colors.surface}
+                />
+
+                <View style={styles.donutStatsCol}>
+                  <Pressable
+                    onPress={() => onOpenAccountsByGender?.('male')}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Filter Male customers: ${metrics.customerDemographics.male}`}
+                    style={[styles.genderStatRow, { borderBottomColor: theme.colors.borderSubtle }]}
+                  >
+                    <View style={[styles.catDot, { backgroundColor: '#2563EB' }]} />
+                    <AppText variant="caption" weight="700" color="primary" style={styles.flexOne}>
+                      Male
+                    </AppText>
+                    <AppText variant="caption" weight="800" color="primary">
+                      {metrics.customerDemographics.male} ({metrics.customerDemographics.malePct}%)
+                    </AppText>
+                    <Ionicons name="chevron-forward" size={14} color={theme.colors.textMuted} />
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => onOpenAccountsByGender?.('female')}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Filter Female customers: ${metrics.customerDemographics.female}`}
+                    style={[styles.genderStatRow, { borderBottomColor: theme.colors.borderSubtle }]}
+                  >
+                    <View style={[styles.catDot, { backgroundColor: '#DB2777' }]} />
+                    <AppText variant="caption" weight="700" color="primary" style={styles.flexOne}>
+                      Female
+                    </AppText>
+                    <AppText variant="caption" weight="800" color="primary">
+                      {metrics.customerDemographics.female} ({metrics.customerDemographics.femalePct}%)
+                    </AppText>
+                    <Ionicons name="chevron-forward" size={14} color={theme.colors.textMuted} />
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => onOpenAccountsByGender?.('unspecified')}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Filter Unspecified customers: ${metrics.customerDemographics.unspecified}`}
+                    style={styles.genderStatRow}
+                  >
+                    <View style={[styles.catDot, { backgroundColor: '#6B7280' }]} />
+                    <AppText variant="caption" weight="700" color="primary" style={styles.flexOne}>
+                      Unspecified
+                    </AppText>
+                    <AppText variant="caption" weight="800" color="primary">
+                      {metrics.customerDemographics.unspecified} (
+                      {metrics.customerDemographics.unspecifiedPct}%)
+                    </AppText>
+                    <Ionicons name="chevron-forward" size={14} color={theme.colors.textMuted} />
+                  </Pressable>
+                </View>
+              </View>
+            </>
+          )}
+        </SectionCard>
+      </View>
+
       {/* 5. Live Activity */}
       <View style={styles.sectionGap}>
         <SectionCard
@@ -564,16 +752,6 @@ export function DashboardScreen({
             <Ionicons name="arrow-forward" size={14} color={theme.colors.accent} />
           </Pressable>
         </Card>
-      </View>
-
-      {/* 7. Platform Map (Read-only Preview + Full Screen) */}
-      <View style={styles.sectionGap}>
-        <HomePlatformMapCard
-          mappableAccounts={mappableAccounts}
-          missingLocationCount={missingLocationCount}
-          shops={shops}
-          loading={mapLoading}
-        />
       </View>
 
       {/* 8. Performance Overview */}
@@ -907,5 +1085,146 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
     paddingVertical: 4
+  },
+  donutRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14
+  },
+  donutStatsCol: {
+    flex: 1,
+    gap: 4
+  },
+  genderStatRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth
   }
 });
+
+function DonutArc({
+  size,
+  color,
+  startDeg,
+  sweepDeg
+}: {
+  size: number;
+  color: string;
+  startDeg: number;
+  sweepDeg: number;
+}) {
+  if (sweepDeg <= 0) return null;
+  const half = size / 2;
+  const firstHalf = Math.min(180, sweepDeg);
+  const secondHalf = Math.max(0, sweepDeg - 180);
+
+  return (
+    <>
+      <View
+        style={{
+          position: 'absolute',
+          width: size,
+          height: size,
+          transform: [{ rotate: `${startDeg}deg` }]
+        }}
+      >
+        <View style={{ width: half, height: size, overflow: 'hidden', position: 'absolute', left: half }}>
+          <View
+            style={{
+              width: size,
+              height: size,
+              borderRadius: half,
+              backgroundColor: color,
+              position: 'absolute',
+              left: -half,
+              transform: [{ rotate: `${firstHalf - 180}deg` }]
+            }}
+          />
+        </View>
+      </View>
+      {secondHalf > 0 ? (
+        <View
+          style={{
+            position: 'absolute',
+            width: size,
+            height: size,
+            transform: [{ rotate: `${startDeg + 180}deg` }]
+          }}
+        >
+          <View style={{ width: half, height: size, overflow: 'hidden', position: 'absolute', left: half }}>
+            <View
+              style={{
+                width: size,
+                height: size,
+                borderRadius: half,
+                backgroundColor: color,
+                position: 'absolute',
+                left: -half,
+                transform: [{ rotate: `${secondHalf - 180}deg` }]
+              }}
+            />
+          </View>
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+function DemographicsDonut({
+  total,
+  male,
+  female,
+  unspecified,
+  centerBg
+}: {
+  total: number;
+  male: number;
+  female: number;
+  unspecified: number;
+  centerBg: string;
+}) {
+  const size = 96;
+  const innerSize = 62;
+  const safeTotal = Math.max(1, total);
+  const maleDeg = (male / safeTotal) * 360;
+  const femaleDeg = (female / safeTotal) * 360;
+  const unspecDeg = Math.max(0, 360 - maleDeg - femaleDeg);
+
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: '#E5E7EB',
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden'
+      }}
+      accessibilityLabel={`Customer demographics donut: ${total} total, ${male} male, ${female} female, ${unspecified} unspecified`}
+    >
+      <DonutArc size={size} color="#2563EB" startDeg={0} sweepDeg={maleDeg} />
+      <DonutArc size={size} color="#DB2777" startDeg={maleDeg} sweepDeg={femaleDeg} />
+      <DonutArc size={size} color="#6B7280" startDeg={maleDeg + femaleDeg} sweepDeg={unspecDeg} />
+      <View
+        style={{
+          width: innerSize,
+          height: innerSize,
+          borderRadius: innerSize / 2,
+          backgroundColor: centerBg,
+          alignItems: 'center',
+          justifyContent: 'center'
+        }}
+      >
+        <AppText variant="subheading" weight="800" color="primary">
+          {total}
+        </AppText>
+        <AppText variant="micro" color="muted">
+          Total
+        </AppText>
+      </View>
+    </View>
+  );
+}

@@ -7,7 +7,12 @@ import {
   View
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { ReferralValidationResult, translate, UI_ERROR_COLORS } from '@quickcut/shared';
+import {
+  CustomerGender,
+  ReferralValidationResult,
+  translate,
+  UI_ERROR_COLORS
+} from '@quickcut/shared';
 import {
   AppText,
   Button,
@@ -23,18 +28,21 @@ import {
   useTheme,
   ValidationSummary
 } from '@quickcut/ui';
+import { GenderSelector } from '../../components/GenderSelector';
 
 declare const __DEV__: boolean | undefined;
 
 export type AuthMode = 'signin' | 'signup';
 export type CustomerAuthField =
-  'fullName' | 'email' | 'password' | 'confirmPassword' | 'phone' | 'terms';
+  'fullName' | 'gender' | 'email' | 'password' | 'confirmPassword' | 'phone' | 'terms';
 
 interface AuthFormCardProps {
   mode: AuthMode;
   onChangeMode: (mode: AuthMode) => void;
   fullName: string;
   onChangeFullName: (val: string) => void;
+  gender: CustomerGender | null;
+  onChangeGender: (val: CustomerGender | null) => void;
   email: string;
   onChangeEmail: (val: string) => void;
   password: string;
@@ -70,6 +78,8 @@ export function AuthFormCard({
   onChangeMode,
   fullName,
   onChangeFullName,
+  gender,
+  onChangeGender,
   email,
   onChangeEmail,
   password,
@@ -164,24 +174,32 @@ export function AuthFormCard({
 
       <View style={styles.formGap}>
         {isSignUp ? (
-          <FormInput
-            ref={fieldRefs.fullName}
-            onWrapperLayout={e => onFieldLayout('fullName', e)}
-            label="Full Name"
-            placeholder="Your full name"
-            value={fullName}
-            onChangeText={onChangeFullName}
-            errorText={fieldErrors.fullName}
-            autoCapitalize="words"
-            leftIcon="person-outline"
-            returnKeyType="next"
-          />
+          <>
+            <FormInput
+              ref={fieldRefs.fullName}
+              onWrapperLayout={e => onFieldLayout('fullName', e)}
+              label="Full Name *"
+              placeholder="Your full name"
+              value={fullName}
+              onChangeText={onChangeFullName}
+              errorText={fieldErrors.fullName}
+              autoCapitalize="words"
+              leftIcon="person-outline"
+              returnKeyType="next"
+            />
+            <GenderSelector
+              value={gender}
+              onChange={onChangeGender}
+              errorText={fieldErrors.gender}
+              onWrapperLayout={e => onFieldLayout('gender', e)}
+            />
+          </>
         ) : null}
 
         <FormInput
           ref={fieldRefs.email}
           onWrapperLayout={e => onFieldLayout('email', e)}
-          label="Email Address"
+          label={isSignUp ? 'Email Address *' : 'Email Address'}
           placeholder="you@example.com"
           value={email}
           onChangeText={onChangeEmail}
@@ -193,10 +211,25 @@ export function AuthFormCard({
           returnKeyType="next"
         />
 
+        {isSignUp ? (
+          <FormInput
+            ref={fieldRefs.phone}
+            onWrapperLayout={e => onFieldLayout('phone', e)}
+            label="Phone Number (Optional)"
+            placeholder="+91 98765 43210"
+            value={phone}
+            onChangeText={onChangePhone}
+            errorText={fieldErrors.phone}
+            keyboardType="phone-pad"
+            leftIcon="call-outline"
+            returnKeyType="next"
+          />
+        ) : null}
+
         <PasswordInput
           ref={fieldRefs.password}
           onWrapperLayout={e => onFieldLayout('password', e)}
-          label="Password"
+          label={isSignUp ? 'Password *' : 'Password'}
           placeholder="Enter password"
           value={password}
           onChangeText={onChangePassword}
@@ -210,24 +243,12 @@ export function AuthFormCard({
             <PasswordInput
               ref={fieldRefs.confirmPassword}
               onWrapperLayout={e => onFieldLayout('confirmPassword', e)}
-              label="Confirm Password"
+              label="Confirm Password *"
               placeholder="Re-enter password"
               value={confirmPassword}
               onChangeText={onChangeConfirmPassword}
               errorText={fieldErrors.confirmPassword}
               returnKeyType="next"
-            />
-
-            <FormInput
-              ref={fieldRefs.phone}
-              onWrapperLayout={e => onFieldLayout('phone', e)}
-              label="Phone Number (Optional)"
-              placeholder="+91 98765 43210"
-              value={phone}
-              onChangeText={onChangePhone}
-              errorText={fieldErrors.phone}
-              keyboardType="phone-pad"
-              leftIcon="call-outline"
             />
 
             <View>
@@ -282,7 +303,7 @@ export function AuthFormCard({
                   }
                 />
                 <AppText variant="caption" weight="600" style={styles.termsText}>
-                  I accept the QuickCut Terms and Conditions & Privacy Policy.
+                  I accept the QuickCut Terms and Conditions & Privacy Policy. *
                 </AppText>
               </TouchableOpacity>
               <FieldError message={fieldErrors.terms} />
@@ -331,26 +352,26 @@ export function AuthFormCard({
 const styles = StyleSheet.create({
   card: {
     width: '100%',
-    padding: 18
+    padding: 16
   },
   switcher: {
-    marginBottom: 16
+    marginBottom: 12
   },
   bannerWrap: {
-    marginBottom: 12
+    marginBottom: 10
   },
   successBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginBottom: 12,
+    marginBottom: 10,
     padding: 12
   },
   successText: {
     flex: 1
   },
   formGap: {
-    gap: 6
+    gap: 4
   },
   forgotBtn: {
     alignSelf: 'flex-end',

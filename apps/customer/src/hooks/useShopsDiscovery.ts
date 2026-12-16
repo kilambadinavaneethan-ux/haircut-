@@ -165,6 +165,8 @@ export function useShopsDiscovery(
   const [failures, setFailures] = useState(0);
   const userLocationRef = useRef<Coordinates | null>(null);
   userLocationRef.current = userLocation;
+  const shopsRef = useRef<ShopWithQueueInfo[]>([]);
+  shopsRef.current = shops;
   const hasRequestedLocationRef = useRef(false);
   const hasAppliedInitialCameraRef = useRef(false);
   const hasFittedLoadedShopsRef = useRef(false);
@@ -294,12 +296,51 @@ export function useShopsDiscovery(
     });
   }, []);
 
+  const focusLiveLocationAndNearestShop = useCallback(
+    (coords: Coordinates) => {
+      let nearestShop: ShopWithQueueInfo | null = null;
+      let minDist = Infinity;
+      for (const shop of shopsRef.current) {
+        if (!hasValidCoordinates(shop)) continue;
+        const dist = haversineDistanceKm(coords, {
+          latitude: shop.latitude,
+          longitude: shop.longitude
+        });
+        if (dist < minDist) {
+          minDist = dist;
+          nearestShop = shop;
+        }
+      }
+
+      if (nearestShop && hasValidCoordinates(nearestShop)) {
+        setSelectedShopId(nearestShop.id);
+        mapRef.current?.fitToCoordinates(
+          [coords, { latitude: nearestShop.latitude, longitude: nearestShop.longitude }],
+          {
+            edgePadding: { top: 140, right: 60, bottom: 290, left: 60 },
+            animated: true
+          }
+        );
+      } else {
+        centerMapOnUser(coords, true);
+      }
+      setIsCenteredOnUser(true);
+      mapRef.current?.pulseUserLocation();
+    },
+    [centerMapOnUser]
+  );
+
   const requestAndFetchLocation = useCallback(
     async (animateOnSuccess: boolean, openSettingsIfOff = animateOnSuccess) => {
       if (animateOnSuccess) {
         if (locatingRef.current) return;
         locatingRef.current = true;
         setLocatingLocation(true);
+        hasAppliedInitialCameraRef.current = true;
+        hasFittedLoadedShopsRef.current = true;
+        if (userLocationRef.current) {
+          focusLiveLocationAndNearestShop(userLocationRef.current);
+        }
       }
 
       try {
@@ -346,9 +387,7 @@ export function useShopsDiscovery(
           if (animateOnSuccess && userLocationRef.current) {
             const fallback = userLocationRef.current;
             setLocationStatus('granted');
-            centerMapOnUser(fallback, true);
-            setIsCenteredOnUser(true);
-            mapRef.current?.pulseUserLocation();
+            focusLiveLocationAndNearestShop(fallback);
             return;
           }
 
@@ -366,9 +405,7 @@ export function useShopsDiscovery(
         setUserLocation(coords);
         setLocationStatus('granted');
         if (animateOnSuccess) {
-          centerMapOnUser(coords, true);
-          setIsCenteredOnUser(true);
-          mapRef.current?.pulseUserLocation();
+          focusLiveLocationAndNearestShop(coords);
         }
       } catch {
         setLocationStatus('unavailable');
@@ -385,7 +422,7 @@ export function useShopsDiscovery(
         }
       }
     },
-    [centerMapOnUser]
+    [focusLiveLocationAndNearestShop]
   );
 
   useEffect(() => {
@@ -513,6 +550,7 @@ export function useShopsDiscovery(
   }, [applyCameraPolicy, locationStatus]);
 
   const handleLocateMe = useCallback(() => {
+    setManualLocation(null);
     requestAndFetchLocation(true);
   }, [requestAndFetchLocation]);
 

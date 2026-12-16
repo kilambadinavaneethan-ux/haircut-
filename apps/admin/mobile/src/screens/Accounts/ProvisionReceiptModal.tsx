@@ -7,48 +7,87 @@ import { ProvisionedAccountReceipt } from '../../constants/admin';
 interface ProvisionReceiptModalProps {
   receipt: ProvisionedAccountReceipt | null;
   onClose: () => void;
+  onViewAccount?: (receipt: ProvisionedAccountReceipt) => void;
 }
 
-export function ProvisionReceiptModal({ receipt, onClose }: ProvisionReceiptModalProps) {
+export function ProvisionReceiptModal({
+  receipt,
+  onClose,
+  onViewAccount
+}: ProvisionReceiptModalProps) {
   const [copiedReceipt, setCopiedReceipt] = useState(false);
+
+  const genderLabel =
+    receipt?.gender === 'male'
+      ? 'Male'
+      : receipt?.gender === 'female'
+        ? 'Female'
+        : 'Unspecified';
 
   const receiptMessage = receipt
     ? [
         `QuickCut Account Credentials`,
         `Name: ${receipt.name}`,
+        receipt.accountCode ? `QuickCut ID: ${receipt.accountCode}` : '',
         `Role: ${receipt.role.toUpperCase()}`,
+        `Gender: ${genderLabel}`,
         `Email: ${receipt.email}`,
+        receipt.shopName ? `Assigned Salon: ${receipt.shopName}` : '',
         `Temporary Password: ${receipt.password}`,
         `Ask them to change the password after first login.`
-      ].join('\n')
+      ]
+        .filter(Boolean)
+        .join('\n')
     : '';
 
   return (
     <ModalSheet
       visible={!!receipt}
       onClose={onClose}
-      title="Account Provisioned"
-      subtitle="Share these credentials securely with the user."
-      footer={<Button label="Done" variant="outline" fullWidth onPress={onClose} />}
+      title="Account Created Successfully"
+      subtitle="Share these temporary credentials securely."
+      footer={
+        <View style={styles.actions}>
+          <Button
+            label="Done"
+            variant="outline"
+            onPress={onClose}
+            style={styles.flexBtn}
+          />
+          {receipt && onViewAccount ? (
+            <Button
+              label="View Account"
+              variant="primary"
+              onPress={() => {
+                onClose();
+                onViewAccount(receipt);
+              }}
+              style={styles.flexBtn}
+            />
+          ) : null}
+        </View>
+      }
     >
       {receipt ? (
         <>
-          <DetailRow
-            label="Account Holder"
-            value={`${receipt.name} (${receipt.role.toUpperCase()})`}
-          />
-          <DetailRow label="Login Email" value={receipt.email} selectable />
+          <DetailRow label="Full Name" value={receipt.name} />
+          {receipt.accountCode ? <DetailRow label="QuickCut ID" value={receipt.accountCode} /> : null}
+          <DetailRow label="Account Type" value={receipt.role.toUpperCase()} />
+          <DetailRow label="Gender" value={genderLabel} />
+          <DetailRow label="Email" value={receipt.email} selectable />
+          {receipt.shopName ? <DetailRow label="Assigned Salon" value={receipt.shopName} /> : null}
           <DetailRow label="Temporary Password" value={receipt.password} selectable isLast />
 
           <AppText variant="caption" color="muted" style={styles.note}>
-            Ask them to change the password after first login.
+            User will be prompted to change this temporary password on first login.
           </AppText>
 
           <View style={styles.actions}>
             <Button
               label={copiedReceipt ? 'Copied' : 'Copy'}
               icon={copiedReceipt ? 'checkmark' : 'copy-outline'}
-              variant="primary"
+              variant="outline"
+              size="sm"
               onPress={async () => {
                 await Clipboard.setStringAsync(receiptMessage);
                 setCopiedReceipt(true);
@@ -60,6 +99,7 @@ export function ProvisionReceiptModal({ receipt, onClose }: ProvisionReceiptModa
               label="Share"
               icon="share-outline"
               variant="accent"
+              size="sm"
               onPress={async () => {
                 try {
                   await Share.share({ message: receiptMessage });

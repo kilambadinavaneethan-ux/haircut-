@@ -1,8 +1,9 @@
 import { accessLabel } from '../../../../governance';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Profile, Shop, UserRole } from '@quickcut/shared';
-import { AppText, Avatar, Button, Card, StatusPill } from '@quickcut/ui';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { classifyCustomerGender, Profile, Shop } from '@quickcut/shared';
+import { AppText, Card, StatusPill, useTheme } from '@quickcut/ui';
 import { AdminBarberItem, AdminShopStaffItem } from '../../constants/admin';
 
 interface AccountCardProps {
@@ -11,21 +12,19 @@ interface AccountCardProps {
   barbers: AdminBarberItem[];
   shopStaff: AdminShopStaffItem[];
   shops: Shop[];
-  referralCounts: Record<string, number>;
-  onEditRole: (profile: Profile) => void;
-  onManageAccess: (profile: Profile) => void;
+  onPress: (profile: Profile) => void;
 }
 
-function getRoleTone(role: UserRole): 'accent' | 'info' | 'warning' | 'success' {
+function getRoleDisplayLabel(role: Profile['role']): string {
   switch (role) {
-    case 'admin':
-      return 'accent';
     case 'owner':
-      return 'info';
+      return 'Salon Owner';
     case 'staff':
-      return 'warning';
+      return 'Staff';
+    case 'admin':
+      return 'Administrator';
     default:
-      return 'success';
+      return 'Customer';
   }
 }
 
@@ -35,76 +34,95 @@ export function AccountCard({
   barbers,
   shopStaff,
   shops,
-  referralCounts,
-  onEditRole,
-  onManageAccess
+  onPress
 }: AccountCardProps) {
+  const theme = useTheme();
   const linkedBarber = barbers.find(b => b.user_id === profile.id);
   const linkedStaff = shopStaff.find(s => s.user_id === profile.id);
-  const shop =
-    linkedBarber?.shop || linkedStaff?.shop || shops.find(s => s.id === linkedStaff?.shop_id);
-  const staffCode =
-    linkedBarber?.referral_code ||
-    profile.referral_code ||
-    `STF-${(profile.full_name || 'STAFF').split(' ')[0].toUpperCase()}`;
-  const refCount = referralCounts[profile.id] || referralCounts[staffCode] || 0;
+  const ownerSalonsCount =
+    profile.role === 'owner' ? shops.filter(s => s.owner_id === profile.id).length : 0;
+
+  let subtitleRight = '';
+  if (profile.role === 'customer') {
+    subtitleRight = profile.customer_code?.trim() || `QC-${profile.id.slice(0, 6).toUpperCase()}`;
+  } else if (profile.role === 'owner') {
+    subtitleRight = `${ownerSalonsCount} ${ownerSalonsCount === 1 ? 'salon' : 'salons'}`;
+  } else if (profile.role === 'staff') {
+    const shop =
+      linkedBarber?.shop || linkedStaff?.shop || shops.find(s => s.id === linkedStaff?.shop_id);
+    subtitleRight =
+      shop?.name ||
+      linkedBarber?.referral_code ||
+      profile.referral_code ||
+      `STF-${profile.id.slice(0, 6).toUpperCase()}`;
+  } else {
+    subtitleRight = `ADM-${profile.id.slice(0, 6).toUpperCase()}`;
+  }
+
+  const genderBucket = classifyCustomerGender(profile.gender);
+  const avatarBg =
+    genderBucket === 'male' ? '#DBEAFE' : genderBucket === 'female' ? '#FCE7F3' : '#F3F4F6';
+  const avatarColor =
+    genderBucket === 'male' ? '#1D4ED8' : genderBucket === 'female' ? '#BE185D' : '#4B5563';
+
+  const initials = (profile.full_name || 'U')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map(w => w[0]?.toUpperCase() || '')
+    .join('');
+
+  const statusTone =
+    profile.account_state === 'suspended'
+      ? 'danger'
+      : profile.account_state === 'deactivated' || profile.account_state === 'deletion_requested'
+        ? 'warning'
+        : 'success';
 
   return (
-    <Card padding={13} style={styles.accountCard}>
-      <View style={styles.cardTop}>
-        <Avatar
-          name={profile.full_name || 'User'}
-          size="md"
-          variant={profile.role === 'admin' ? 'ink' : 'accent'}
-        />
+    <Card
+      onPress={() => onPress(profile)}
+      padding={12}
+      accessibilityLabel={`Inspect ${profile.full_name || 'Account'}`}
+      style={[styles.accountCard, { borderRadius: 16 }]}
+    >
+      <View style={styles.row}>
+        <View style={[styles.avatarCircle, { backgroundColor: avatarBg }]}>
+          <AppText variant="caption" weight="800" style={{ color: avatarColor }}>
+            {initials || 'U'}
+          </AppText>
+        </View>
 
-        <View style={styles.cardInfo}>
-          <AppText variant="body" weight="800" color="primary" numberOfLines={1}>
-            {profile.full_name || 'Unnamed User'}{' '}
-            {isCurrentAdmin ? (
-              <AppText variant="caption" weight="800" color="ink">
-                (You)
-              </AppText>
+        <View style={styles.mainCol}>
+          <View style={styles.nameRow}>
+            <AppText
+              variant="body"
+              weight="700"
+              color="primary"
+              numberOfLines={1}
+              style={styles.nameText}
+            >
+              {profile.full_name || 'Unnamed User'}
+              {isCurrentAdmin ? ' (You)' : ''}
+            </AppText>
+            {genderBucket === 'male' || genderBucket === 'female' ? (
+              <Ionicons
+                name={genderBucket === 'male' ? 'male' : 'female'}
+                size={14}
+                color={genderBucket === 'male' ? '#2563EB' : '#DB2777'}
+                accessibilityLabel={genderBucket === 'male' ? 'Male' : 'Female'}
+              />
             ) : null}
+          </View>
+          <AppText variant="caption" color="secondary" numberOfLines={1}>
+            {getRoleDisplayLabel(profile.role)} · {subtitleRight}
           </AppText>
-          <AppText variant="micro" color="muted" style={styles.meta}>
-            {profile.phone || 'No phone'} • ID: {profile.id.slice(0, 8)} · {accessLabel(profile)}
-          </AppText>
-          {profile.role === 'staff' ? (
-            <AppText variant="micro" weight="700" color="ink" style={styles.extra}>
-              {shop ? `${shop.name} • ` : ''}Code: {staffCode} ({refCount} referred)
-            </AppText>
-          ) : null}
-          {profile.role === 'customer' && profile.referred_by_code ? (
-            <AppText variant="micro" weight="600" color="info" style={styles.extra}>
-              Referred by: {profile.referred_by_code}
-            </AppText>
-          ) : null}
         </View>
 
         <View style={styles.rightCol}>
-          <StatusPill label={profile.role.toUpperCase()} tone={getRoleTone(profile.role)} />
+          <StatusPill label={accessLabel(profile)} tone={statusTone} />
+          <Ionicons name="chevron-forward" size={16} color={theme.colors.textMuted} />
         </View>
-      </View>
-
-      <View style={styles.actionsRow}>
-        <Button
-          label="Edit Role"
-          variant="outline"
-          size="sm"
-          onPress={() => onEditRole(profile)}
-          style={styles.actionBtn}
-        />
-        {!isCurrentAdmin ? (
-          <Button
-            label="Access"
-            variant="outline"
-            size="sm"
-            icon="lock-closed-outline"
-            onPress={() => onManageAccess(profile)}
-            style={styles.actionBtn}
-          />
-        ) : null}
       </View>
     </Card>
   );
@@ -112,34 +130,36 @@ export function AccountCard({
 
 const styles = StyleSheet.create({
   accountCard: {
-    marginBottom: 10,
-    gap: 10
+    marginBottom: 8
   },
-  cardTop: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10
   },
-  cardInfo: {
+  avatarCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  mainCol: {
     flex: 1,
-    minWidth: 0
+    minWidth: 0,
+    gap: 2
   },
-  meta: {
-    marginTop: 2
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5
   },
-  extra: {
-    marginTop: 3
+  nameText: {
+    flexShrink: 1
   },
   rightCol: {
-    alignItems: 'flex-end',
-    gap: 6
-  },
-  actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8
-  },
-  actionBtn: {
-    flex: 1
+    gap: 6
   }
 });

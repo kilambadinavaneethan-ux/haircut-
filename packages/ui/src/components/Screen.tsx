@@ -38,12 +38,14 @@ export function Screen({
   const horiz = paddingHorizontal ?? theme.spacing.lg;
   const topPad = paddingTop ?? theme.spacing.md;
 
+  const handlesBottomInSafeArea = edges.includes('bottom');
+
   return (
     <SafeAreaView
       edges={edges}
       style={[styles.safeArea, { backgroundColor: theme.colors.background }, style]}
     >
-      <StatusBar style="dark" />
+      <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
       {scroll ? (
         <ScrollView
           ref={scrollRef}
@@ -53,7 +55,8 @@ export function Screen({
             {
               paddingHorizontal: horiz,
               paddingTop: topPad,
-              paddingBottom: insets.bottom + bottomPadding + theme.spacing.xl
+              paddingBottom:
+                (handlesBottomInSafeArea ? 0 : insets.bottom) + bottomPadding + theme.spacing.xl
             },
             contentContainerStyle
           ]}

@@ -20,6 +20,9 @@ import {
   type FreeMapDiscoveryState,
   type FreeMapRegion,
   type FreeMapShopPin,
+  type Language,
+  type Profile,
+  type Shop,
   UserRole
 } from '@quickcut/shared';
 import {
@@ -28,30 +31,54 @@ import {
   Card,
   EmptyState,
   ErrorBanner,
-  FilterChips,
   IconButton,
   LoadingSkeleton,
+  ModalSheet,
   SearchBar,
   UI_FLOATING_TAB_BAR_HEIGHT,
   useTheme
 } from '@quickcut/ui';
-import { type AdminMapAccountItem, getRolePinVisual } from '../../utils/accountMapUtils';
+import { type AdminBarberItem, type AdminShopStaffItem } from '../../constants/admin';
+import {
+  type AccountGenderCounts,
+  type AdminMapAccountItem,
+  type AdminMapRoleFilterStats,
+  getAccountMarkerVisual,
+  getRolePinVisual
+} from '../../utils/accountMapUtils';
+import { type AccountGenderFilter } from '../../services/adminAccountsService';
 import { AccountMapPreviewCard } from './AccountMapPreviewCard';
 import { AccountOverviewDetailModal } from './AccountOverviewDetailModal';
+import { tAccounts } from './accountFilters';
 
 interface AccountsDirectoryMapProps {
   mappableAccounts: AdminMapAccountItem[];
   missingLocationCount: number;
+  roleStats: AdminMapRoleFilterStats;
+  genderCounts: AccountGenderCounts;
+  activeExtraFiltersCount: number;
   loading: boolean;
   dataError: string | null;
   roleFilter: 'all' | UserRole;
+  genderFilter: AccountGenderFilter;
   searchQuery: string;
   bottomInset: number;
+  lang?: Language;
+  profiles?: Profile[];
+  currentAdminId?: string;
+  shops?: Shop[];
+  barbers?: AdminBarberItem[];
+  shopStaff?: AdminShopStaffItem[];
+  referralCounts?: Record<string, number>;
   onChangeRoleFilter: (next: 'all' | UserRole) => void;
+  onChangeGenderFilter: (next: AccountGenderFilter) => void;
   onChangeSearchQuery: (next: string) => void;
-  onSwitchToList: (opts?: { onlyMissingLocation?: boolean; focusSearchName?: string }) => void;
+  onOpenFilters: () => void;
+  onSwitchToList: (opts?: { onlyMissingLocation?: boolean }) => void;
   onOpenProvision: () => void;
   onRefresh: () => void;
+  onEditRole?: (profile: Profile) => void;
+  onManageAccess?: (profile: Profile) => void;
 }
 
 const DEFAULT_FALLBACK_REGION: FreeMapRegion = {
@@ -63,27 +90,38 @@ const DEFAULT_FALLBACK_REGION: FreeMapRegion = {
 
 const CARD_GAP = 12;
 
-const ROLE_FILTER_OPTIONS: Array<{ key: 'all' | UserRole; label: string }> = [
-  { key: 'all', label: 'All Accounts' },
-  { key: 'customer', label: 'Customers' },
-  { key: 'owner', label: 'Owners' },
-  { key: 'staff', label: 'Staff' },
-  { key: 'admin', label: 'Admins' }
-];
+function CardGapSeparator() {
+  return <View style={styles.cardGap} />;
+}
 
 export function AccountsDirectoryMap({
   mappableAccounts,
   missingLocationCount,
+  roleStats,
+  genderCounts,
+  activeExtraFiltersCount,
   loading,
   dataError,
   roleFilter,
+  genderFilter,
   searchQuery,
   bottomInset,
+  lang = 'en',
+  profiles = [],
+  currentAdminId,
+  shops = [],
+  barbers = [],
+  shopStaff = [],
+  referralCounts = {},
   onChangeRoleFilter,
+  onChangeGenderFilter,
   onChangeSearchQuery,
+  onOpenFilters,
   onSwitchToList,
   onOpenProvision,
-  onRefresh
+  onRefresh,
+  onEditRole,
+  onManageAccess
 }: AccountsDirectoryMapProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -92,9 +130,12 @@ export function AccountsDirectoryMap({
 
   const [fullScreen, setFullScreen] = useState(false);
   const [selectedMarkerKey, setSelectedMarkerKey] = useState<string | null>(null);
-  const [activeClusterKeys, setActiveClusterKeys] = useState<string[] | null>(null);
+  const [clusterPickerKeys, setClusterPickerKeys] = useState<string[] | null>(null);
   const [showPreviewStrip, setShowPreviewStrip] = useState(true);
   const [detailAccount, setDetailAccount] = useState<AdminMapAccountItem | null>(null);
+  const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
+  const [genderDropdownOpen, setGenderDropdownOpen] = useState(false);
+  const [legendOpen, setLegendOpen] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
 
   const webViewRef = useRef<WebView<unknown> | null>(null);
@@ -106,39 +147,13 @@ export function AccountsDirectoryMap({
   const hadZeroMarkersForFilterRef = useRef(true);
   const lastSignatureRef = useRef('');
 
-  const cardWidth = Math.round(screenWidth * 0.86);
+  const cardWidth = Math.round(screenWidth - 32);
   const snapInterval = cardWidth + CARD_GAP;
-
-  useEffect(() => {
-    setActiveClusterKeys(null);
-  }, [roleFilter, searchQuery]);
-
-  const carouselAccounts = useMemo(() => {
-    if (!activeClusterKeys || activeClusterKeys.length === 0) return mappableAccounts;
-    const set = new Set(activeClusterKeys);
-    const grouped = mappableAccounts.filter(item => set.has(item.markerKey));
-    return grouped.length > 0 ? grouped : mappableAccounts;
-  }, [activeClusterKeys, mappableAccounts]);
-
-  useEffect(() => {
-    if (carouselAccounts.length === 0) {
-      setSelectedMarkerKey(null);
-      return;
-    }
-    if (
-      !selectedMarkerKey ||
-      !carouselAccounts.some(item => item.markerKey === selectedMarkerKey)
-    ) {
-      setSelectedMarkerKey(carouselAccounts[0].markerKey);
-    }
-  }, [carouselAccounts, selectedMarkerKey]);
-
-  const roleFilterOptions = ROLE_FILTER_OPTIONS;
 
   const mapPins = useMemo<FreeMapShopPin[]>(
     () =>
       mappableAccounts.map(acc => {
-        const visual = getRolePinVisual(acc.role);
+        const visual = getAccountMarkerVisual(acc.role, acc.gender);
         return {
           id: acc.markerKey,
           latitude: acc.latitude!,
@@ -146,22 +161,36 @@ export function AccountsDirectoryMap({
           isSelected: acc.markerKey === selectedMarkerKey,
           isDimmed: acc.accountState !== 'active',
           icon: visual.icon,
-          color: visual.color
+          color: visual.color,
+          genderBadge: visual.genderBadge
         };
       }),
     [mappableAccounts, selectedMarkerKey]
   );
 
+  useEffect(() => {
+    if (mappableAccounts.length === 0) {
+      setSelectedMarkerKey(null);
+      return;
+    }
+    if (
+      !selectedMarkerKey ||
+      !mappableAccounts.some(item => item.markerKey === selectedMarkerKey)
+    ) {
+      setSelectedMarkerKey(mappableAccounts[0].markerKey);
+    }
+  }, [mappableAccounts, selectedMarkerKey]);
+
   const tabClearance = Math.max(bottomInset, 10) + UI_FLOATING_TAB_BAR_HEIGHT + 12;
   const activeBottomBase = fullScreen ? Math.max(insets.bottom, 12) + 8 : tabClearance;
-  const topOverlayHeight = (fullScreen ? Math.max(insets.top, 8) : 0) + (dataError ? 216 : 168);
+  const topOverlayHeight = (fullScreen ? Math.max(insets.top, 8) : 0) + (dataError ? 198 : 154);
   const mapBottomPadding =
-    showPreviewStrip && carouselAccounts.length > 0
-      ? activeBottomBase + 215
+    showPreviewStrip && mappableAccounts.length > 0
+      ? activeBottomBase + 160
       : activeBottomBase + 24;
   const rightControlsBottom =
-    showPreviewStrip && carouselAccounts.length > 0
-      ? activeBottomBase + 218
+    showPreviewStrip && mappableAccounts.length > 0
+      ? activeBottomBase + 162
       : activeBottomBase + 16;
 
   const discoveryState = useMemo<FreeMapDiscoveryState>(
@@ -176,13 +205,13 @@ export function AccountsDirectoryMap({
         left: 16
       },
       attributionBottomOffset:
-        showPreviewStrip && carouselAccounts.length > 0
-          ? activeBottomBase + 214
-          : activeBottomBase + 86
+        showPreviewStrip && mappableAccounts.length > 0
+          ? activeBottomBase + 158
+          : activeBottomBase + 80
     }),
     [
       activeBottomBase,
-      carouselAccounts.length,
+      mappableAccounts.length,
       mapBottomPadding,
       mapPins,
       showPreviewStrip,
@@ -258,9 +287,9 @@ export function AccountsDirectoryMap({
     }
     runOrQueueScript(
       buildFreeMapCommandScript('fitToCoordinates', {
-        coordinates: mappableAccounts.map(item => ({
-          latitude: item.latitude!,
-          longitude: item.longitude!
+        coordinates: mappableAccounts.map(acc => ({
+          latitude: acc.latitude!,
+          longitude: acc.longitude!
         })),
         options: {
           edgePadding: {
@@ -273,74 +302,72 @@ export function AccountsDirectoryMap({
         }
       })
     );
-  }, [animateToAccount, mapBottomPadding, mappableAccounts, runOrQueueScript, topOverlayHeight]);
+  }, [mappableAccounts, animateToAccount, runOrQueueScript, topOverlayHeight, mapBottomPadding]);
 
-  useEffect(() => {
-    if (!webReadyRef.current || !webViewRef.current) return;
-    webViewRef.current.injectJavaScript(buildFreeMapCommandScript('syncDiscovery', discoveryState));
-  }, [discoveryState]);
-
-  const filterKey = `${roleFilter}|${searchQuery.trim().toLowerCase()}`;
   const mappableSignature = useMemo(
-    () => mappableAccounts.map(m => `${m.markerKey}@${m.latitude},${m.longitude}`).join(';'),
+    () =>
+      mappableAccounts
+        .map(a => `${a.markerKey}:${a.gender || ''}:${a.latitude?.toFixed(4)}:${a.longitude?.toFixed(4)}`)
+        .join('|'),
     [mappableAccounts]
   );
 
+  const discoverySignature = `${mappableSignature}|sel:${selectedMarkerKey}|prev:${showPreviewStrip}|fs:${fullScreen}`;
+  const latestSignatureRef = useRef(discoverySignature);
+  latestSignatureRef.current = discoverySignature;
+
   useEffect(() => {
+    if (!webReadyRef.current || !webViewRef.current) return;
+    if (lastSignatureRef.current === discoverySignature) return;
+    lastSignatureRef.current = discoverySignature;
+    webViewRef.current.injectJavaScript(buildFreeMapCommandScript('syncDiscovery', discoveryState));
+  }, [discoverySignature, discoveryState]);
+
+  const fitAllMappableAccountsRef = useRef(fitAllMappableAccounts);
+  fitAllMappableAccountsRef.current = fitAllMappableAccounts;
+
+  const filterKey = `${roleFilter}::${genderFilter}::${searchQuery.trim().toLowerCase()}`;
+  useEffect(() => {
+    if (loading) return;
     if (mappableAccounts.length === 0) {
       hadZeroMarkersForFilterRef.current = true;
       return;
     }
-
-    const filterChanged = lastFittedFilterRef.current !== filterKey;
-    const markersAppeared = hadZeroMarkersForFilterRef.current;
-    const shopLinkExpanded =
-      lastSignatureRef.current !== mappableSignature &&
-      mappableSignature.length > lastSignatureRef.current.length;
-
-    if (filterChanged || markersAppeared || shopLinkExpanded) {
+    if (lastFittedFilterRef.current !== filterKey || hadZeroMarkersForFilterRef.current) {
       lastFittedFilterRef.current = filterKey;
       hadZeroMarkersForFilterRef.current = false;
-      lastSignatureRef.current = mappableSignature;
-      fitAllMappableAccounts();
+      fitAllMappableAccountsRef.current();
     }
-  }, [filterKey, fitAllMappableAccounts, mappableAccounts.length, mappableSignature]);
+  }, [filterKey, loading, mappableAccounts.length]);
 
   const handleSelectMarkerFromMap = useCallback(
     (markerKey: string, clusterMemberIds?: string[]) => {
-      if (clusterMemberIds && clusterMemberIds.length > 1) {
-        setActiveClusterKeys(clusterMemberIds);
-      } else {
-        setActiveClusterKeys(null);
+      if (Array.isArray(clusterMemberIds) && clusterMemberIds.length > 1) {
+        setClusterPickerKeys(clusterMemberIds);
+        return;
       }
-      lastSwipedKeyRef.current = markerKey;
-      setSelectedMarkerKey(markerKey);
-      setShowPreviewStrip(true);
-
-      const pool =
-        clusterMemberIds && clusterMemberIds.length > 1
-          ? mappableAccounts.filter(item => clusterMemberIds.includes(item.markerKey))
-          : mappableAccounts;
-      const idx = pool.findIndex(item => item.markerKey === markerKey);
-      if (idx >= 0) {
-        setTimeout(() => {
-          flatListRef.current?.scrollToIndex({
-            index: idx,
-            animated: true,
-            viewPosition: 0
-          });
-        }, 40);
-        animateToAccount(pool[idx]);
+      const targetIdx = mappableAccounts.findIndex(item => item.markerKey === markerKey);
+      if (targetIdx >= 0) {
+        const target = mappableAccounts[targetIdx];
+        lastSwipedKeyRef.current = target.markerKey;
+        setSelectedMarkerKey(target.markerKey);
+        setShowPreviewStrip(true);
+        animateToAccount(target);
+        flatListRef.current?.scrollToIndex({
+          index: targetIdx,
+          animated: true,
+          viewPosition: 0
+        });
       }
     },
     [animateToAccount, mappableAccounts]
   );
 
   const handleMomentumScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (carouselAccounts.length === 0) return;
-    const rawIndex = Math.round(e.nativeEvent.contentOffset.x / snapInterval);
-    const clampedIndex = Math.max(0, Math.min(carouselAccounts.length - 1, rawIndex));
-    const target = carouselAccounts[clampedIndex];
+    if (mappableAccounts.length === 0) return;
+    const rawIdx = Math.round(e.nativeEvent.contentOffset.x / snapInterval);
+    const clampedIdx = Math.max(0, Math.min(mappableAccounts.length - 1, rawIdx));
+    const target = mappableAccounts[clampedIdx];
     if (target) {
       lastSwipedKeyRef.current = target.markerKey;
       setSelectedMarkerKey(target.markerKey);
@@ -359,6 +386,7 @@ export function AccountsDirectoryMap({
       if (msg.type === 'ready') {
         webReadyRef.current = true;
         setMapError(null);
+        lastSignatureRef.current = latestSignatureRef.current;
         webViewRef.current?.injectJavaScript(
           buildFreeMapCommandScript('syncDiscovery', latestDiscoveryStateRef.current)
         );
@@ -372,6 +400,10 @@ export function AccountsDirectoryMap({
       }
       if (msg.type === 'markerPress' && msg.shopId) {
         handleSelectMarkerFromMap(msg.shopId, msg.clusterMemberIds);
+        return;
+      }
+      if (msg.type === 'mapPress') {
+        setShowPreviewStrip(false);
         return;
       }
       if (msg.type === 'error' && msg.message) {
@@ -390,6 +422,37 @@ export function AccountsDirectoryMap({
     setWebHtml(buildInitialHtml());
   };
 
+  const roleOptions: Array<{ key: 'all' | UserRole; label: string; count: number }> = [
+    { key: 'all', label: tAccounts('all_accounts', lang), count: roleStats.all.total },
+    { key: 'customer', label: tAccounts('customers', lang), count: roleStats.customer.total },
+    { key: 'owner', label: tAccounts('salon_owners', lang), count: roleStats.owner.total },
+    { key: 'staff', label: tAccounts('staff', lang), count: roleStats.staff.total },
+    { key: 'admin', label: tAccounts('administrators', lang), count: roleStats.admin.total }
+  ];
+
+  const activeRoleLabel =
+    roleOptions.find(r => r.key === roleFilter)?.label ?? tAccounts('all_accounts', lang);
+
+  const genderOptions: Array<{ key: AccountGenderFilter; label: string; count: number }> = [
+    { key: 'all', label: tAccounts('all_genders', lang), count: genderCounts.all },
+    { key: 'male', label: tAccounts('male', lang), count: genderCounts.male },
+    { key: 'female', label: tAccounts('female', lang), count: genderCounts.female },
+    { key: 'unspecified', label: tAccounts('unspecified', lang), count: genderCounts.unspecified }
+  ];
+
+  const activeGenderLabel =
+    genderOptions.find(g => g.key === genderFilter)?.label ?? tAccounts('all_genders', lang);
+
+  const clusterAccounts = useMemo(() => {
+    if (!clusterPickerKeys) return [];
+    const set = new Set(clusterPickerKeys);
+    return mappableAccounts.filter(a => set.has(a.markerKey));
+  }, [clusterPickerKeys, mappableAccounts]);
+
+  const detailProfile = detailAccount
+    ? profiles.find(p => p.id === detailAccount.id) ?? null
+    : null;
+
   const renderMapLayer = (isExpanded: boolean) => (
     <View style={styles.flex}>
       {!mapSupported ? (
@@ -407,7 +470,7 @@ export function AccountsDirectoryMap({
             icon="map-outline"
             title="Map View Unavailable"
             subtitle="Interactive mobile map uses native WebView. Switch to List view or use Android/iOS."
-            actionLabel="Switch to List View"
+            actionLabel={tAccounts('list_view', lang)}
             onAction={() => {
               setFullScreen(false);
               onSwitchToList();
@@ -467,199 +530,239 @@ export function AccountsDirectoryMap({
         />
       )}
 
-      {/* Floating Top Search, Role Filters, Location Summary & List View Switcher */}
+      {/* Floating Compact Header, Single Search Bar, 3 Compact Controls & Missing Location Pill */}
       <View
         pointerEvents="box-none"
-        style={[styles.topOverlay, { top: isExpanded ? Math.max(insets.top, 8) + 8 : 12 }]}
+        style={[styles.topOverlay, { top: isExpanded ? Math.max(insets.top, 8) + 8 : 10 }]}
       >
         {dataError ? (
           <ErrorBanner message={dataError} onRetry={onRefresh} style={styles.errorBanner} />
         ) : null}
 
-        <View style={styles.searchRow}>
-          <View style={styles.flex}>
-            <SearchBar
-              value={searchQuery}
-              onChangeText={onChangeSearchQuery}
-              placeholder="Search accounts by name, ID, shop or location..."
-              accessibilityLabel="Search accounts on map"
-              style={[styles.noMargin, theme.shadows.md]}
-            />
+        <View style={styles.compactHeaderRow}>
+          <View style={styles.headerTitlePill}>
+            <AppText variant="subheading" weight="800" color="primary" numberOfLines={1}>
+              {tAccounts('accounts', lang)} ({roleStats.all.total})
+            </AppText>
+            {loading ? <ActivityIndicator size="small" color={theme.colors.accent} /> : null}
           </View>
 
-          <TouchableOpacity
-            onPress={onRefresh}
-            disabled={loading}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel="Refresh accounts map"
-            style={[
-              styles.circleBtn,
-              theme.shadows.md,
-              {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.borderStrong
-              }
-            ]}
-          >
-            {loading ? (
-              <ActivityIndicator size="small" color={theme.colors.accent} />
-            ) : (
-              <Ionicons name="refresh" size={18} color={theme.colors.text} />
-            )}
-          </TouchableOpacity>
-
-          {!isExpanded ? (
+          <View style={styles.headerIconsRow}>
+            <IconButton
+              icon="list-outline"
+              variant="surface"
+              accessibilityLabel={tAccounts('list_view', lang)}
+              onPress={() => {
+                setFullScreen(false);
+                onSwitchToList();
+              }}
+              style={[styles.smallRoundBtn, theme.shadows.sm]}
+            />
+            <IconButton
+              icon="information-circle-outline"
+              variant="surface"
+              accessibilityLabel={tAccounts('map_legend', lang)}
+              onPress={() => setLegendOpen(true)}
+              style={[styles.smallRoundBtn, theme.shadows.sm]}
+            />
             <IconButton
               icon="person-add-outline"
               variant="surface"
-              accessibilityLabel="Provision new account"
+              accessibilityLabel="Add Account"
               onPress={onOpenProvision}
-              style={theme.shadows.md}
+              style={[styles.smallRoundBtn, theme.shadows.sm]}
             />
-          ) : (
-            <IconButton
-              icon="contract-outline"
-              variant="surface"
-              accessibilityLabel="Exit full-screen map"
-              onPress={() => {
-                webReadyRef.current = false;
-                lastFittedFilterRef.current = '';
-                setFullScreen(false);
-              }}
-              style={theme.shadows.md}
-            />
-          )}
+          </View>
         </View>
 
-        <FilterChips
-          options={roleFilterOptions}
-          value={roleFilter}
-          onChange={onChangeRoleFilter}
-          scrollable
-          style={styles.noMargin}
+        <SearchBar
+          value={searchQuery}
+          onChangeText={onChangeSearchQuery}
+          placeholder={tAccounts('search_placeholder', lang)}
+          accessibilityLabel={tAccounts('search_placeholder', lang)}
+          style={[styles.noMargin, theme.shadows.md]}
         />
 
-        <View pointerEvents="box-none" style={styles.upperSubRow}>
-          <View pointerEvents="box-none" style={styles.leftPills}>
-            {missingLocationCount > 0 ? (
-              <TouchableOpacity
-                onPress={() => {
-                  setFullScreen(false);
-                  onSwitchToList({ onlyMissingLocation: true });
-                }}
-                activeOpacity={0.85}
-                accessibilityRole="button"
-                accessibilityLabel="View Missing Locations"
-                style={[
-                  styles.missingPill,
-                  theme.shadows.md,
-                  {
-                    backgroundColor: theme.colors.surface,
-                    borderColor: theme.colors.borderStrong
-                  }
-                ]}
-              >
-                <Ionicons
-                  name="location-outline"
-                  size={14}
-                  color={theme.colors.status.warning.solid}
-                />
-                <AppText variant="micro" weight="700" color="primary">
-                  {missingLocationCount} missing GPS
-                </AppText>
-              </TouchableOpacity>
-            ) : null}
-
-            <View
-              style={[
-                styles.legendPill,
-                theme.shadows.sm,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.border
-                }
-              ]}
-            >
-              {(['customer', 'owner', 'staff', 'admin'] as const).map(rk => (
-                <View
-                  key={rk}
-                  style={[styles.legendDot, { backgroundColor: getRolePinVisual(rk).color }]}
-                />
-              ))}
-            </View>
-          </View>
-
+        {/* 3 Compact Controls: [All Accounts ▼] [All Genders ▼] [Filters] */}
+        <View style={styles.controlsRow}>
           <TouchableOpacity
-            onPress={() => {
-              setFullScreen(false);
-              onSwitchToList();
-            }}
+            onPress={() => setRoleDropdownOpen(true)}
             activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel="Switch to List View"
+            accessibilityLabel="Select role filter"
             style={[
-              styles.viewSwitchPill,
-              theme.shadows.md,
+              styles.controlChip,
+              theme.shadows.sm,
               {
                 backgroundColor: theme.colors.surface,
                 borderColor: theme.colors.borderStrong
               }
             ]}
           >
-            <Ionicons name="list-outline" size={16} color={theme.colors.text} />
-            <AppText variant="caption" weight="700" color="primary">
-              List View
+            <AppText variant="caption" weight="700" color="primary" numberOfLines={1} style={styles.flexShrink}>
+              {activeRoleLabel}
+            </AppText>
+            <Ionicons name="chevron-down" size={14} color={theme.colors.textSecondary} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => setGenderDropdownOpen(true)}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Select gender filter"
+            style={[
+              styles.controlChip,
+              theme.shadows.sm,
+              {
+                backgroundColor: genderFilter !== 'all' ? theme.colors.ink : theme.colors.surface,
+                borderColor: genderFilter !== 'all' ? theme.colors.ink : theme.colors.borderStrong
+              }
+            ]}
+          >
+            <AppText
+              variant="caption"
+              weight="700"
+              color={genderFilter !== 'all' ? 'onInk' : 'primary'}
+              numberOfLines={1}
+              style={styles.flexShrink}
+            >
+              {activeGenderLabel}
+            </AppText>
+            <Ionicons
+              name="chevron-down"
+              size={14}
+              color={genderFilter !== 'all' ? theme.colors.onInk : theme.colors.textSecondary}
+            />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={onOpenFilters}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={tAccounts('filters', lang)}
+            style={[
+              styles.controlChip,
+              styles.filtersChip,
+              theme.shadows.sm,
+              {
+                backgroundColor:
+                  activeExtraFiltersCount > 0 ? theme.colors.ink : theme.colors.surface,
+                borderColor:
+                  activeExtraFiltersCount > 0 ? theme.colors.ink : theme.colors.borderStrong
+              }
+            ]}
+          >
+            <Ionicons
+              name="options-outline"
+              size={14}
+              color={activeExtraFiltersCount > 0 ? theme.colors.onInk : theme.colors.text}
+            />
+            <AppText
+              variant="caption"
+              weight="700"
+              color={activeExtraFiltersCount > 0 ? 'onInk' : 'primary'}
+              numberOfLines={1}
+            >
+              {activeExtraFiltersCount > 0
+                ? `${tAccounts('filters', lang)} (${activeExtraFiltersCount})`
+                : tAccounts('filters', lang)}
             </AppText>
           </TouchableOpacity>
         </View>
+
+        {!loading && !dataError && missingLocationCount > 0 ? (
+          <TouchableOpacity
+            onPress={() => {
+              setFullScreen(false);
+              onSwitchToList({ onlyMissingLocation: true });
+            }}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={`${missingLocationCount} ${tAccounts('without_location', lang)}`}
+            style={[
+              styles.missingPill,
+              theme.shadows.sm,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.borderStrong
+              }
+            ]}
+          >
+            <Ionicons
+              name="location-outline"
+              size={13}
+              color={theme.colors.status.warning.solid}
+            />
+            <AppText variant="micro" weight="700" color="primary">
+              {missingLocationCount} {tAccounts('without_location', lang)}
+            </AppText>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
-      {/* Right-edge Floating Recenter & Full-Screen Controls */}
+      {/* Right-edge Floating Map Controls */}
       {mapSupported && !mapError ? (
         <View
           pointerEvents="box-none"
           style={[styles.rightControls, { bottom: rightControlsBottom }]}
         >
           <IconButton
+            icon="refresh-outline"
+            variant="surface"
+            accessibilityLabel="Refresh map accounts"
+            onPress={onRefresh}
+            style={theme.shadows.md}
+          />
+          <IconButton
             icon="scan-outline"
             variant="surface"
-            accessibilityLabel="Fit all filtered account markers"
+            accessibilityLabel="Fit all visible account markers"
             onPress={fitAllMappableAccounts}
             style={theme.shadows.md}
           />
-          {!isExpanded ? (
-            <IconButton
-              icon="expand-outline"
-              variant="surface"
-              accessibilityLabel="Open full-screen accounts map"
-              onPress={() => {
-                webReadyRef.current = false;
-                lastFittedFilterRef.current = '';
-                setFullScreen(true);
-              }}
-              style={theme.shadows.md}
-            />
-          ) : null}
+          <IconButton
+            icon={isExpanded ? 'contract-outline' : 'expand-outline'}
+            variant="surface"
+            accessibilityLabel={isExpanded ? 'Exit full-screen map' : 'Open full-screen map'}
+            onPress={() => {
+              webReadyRef.current = false;
+              lastFittedFilterRef.current = '';
+              setFullScreen(!isExpanded);
+            }}
+            style={theme.shadows.md}
+          />
         </View>
       ) : null}
 
-      {/* Bottom Carousel of Mapped Account Cards */}
-      {carouselAccounts.length === 0 ? (
+      {/* Bottom Compact Preview Card Carousel */}
+      {loading && mappableAccounts.length === 0 ? null : dataError && mappableAccounts.length === 0 ? (
+        <View pointerEvents="box-none" style={[styles.emptyOverlay, { bottom: activeBottomBase }]}>
+          <Card padding={14} style={styles.emptyCard}>
+            <Ionicons name="cloud-offline-outline" size={20} color={theme.colors.status.danger.solid} />
+            <AppText variant="body" weight="700" align="center">
+              Unable to load account locations
+            </AppText>
+            <AppText variant="caption" color="secondary" align="center">
+              {dataError}
+            </AppText>
+            <Button label="Retry" variant="outline" size="sm" onPress={onRefresh} />
+          </Card>
+        </View>
+      ) : !loading && mappableAccounts.length === 0 ? (
         <View pointerEvents="box-none" style={[styles.emptyOverlay, { bottom: activeBottomBase }]}>
           <Card padding={14} style={styles.emptyCard}>
             <Ionicons name="people-outline" size={20} color={theme.colors.accent} />
             <AppText variant="body" weight="700" align="center">
-              No mapped accounts match
+              {tAccounts('no_accounts_found', lang)}
             </AppText>
             <AppText variant="caption" color="secondary" align="center">
               {missingLocationCount > 0
-                ? `${missingLocationCount} matching accounts are without GPS and visible in List View.`
-                : 'Clear your search or switch the role filter.'}
+                ? `${missingLocationCount} ${tAccounts('without_location', lang)} · open List View to inspect.`
+                : 'Try adjusting your search or active filters.'}
             </AppText>
             {missingLocationCount > 0 ? (
               <Button
-                label={`View ${missingLocationCount} Missing Locations`}
+                label={`${missingLocationCount} ${tAccounts('without_location', lang)}`}
                 variant="outline"
                 size="sm"
                 onPress={() => {
@@ -670,63 +773,19 @@ export function AccountsDirectoryMap({
             ) : null}
           </Card>
         </View>
-      ) : showPreviewStrip ? (
+      ) : showPreviewStrip && mappableAccounts.length > 0 ? (
         <View pointerEvents="box-none" style={[styles.carouselWrap, { bottom: activeBottomBase }]}>
-          <View pointerEvents="box-none" style={styles.carouselHeaderRow}>
-            {activeClusterKeys ? (
-              <TouchableOpacity
-                onPress={() => setActiveClusterKeys(null)}
-                activeOpacity={0.85}
-                style={[
-                  styles.groupBannerPill,
-                  theme.shadows.sm,
-                  {
-                    backgroundColor: theme.colors.ink,
-                    borderColor: theme.colors.accent
-                  }
-                ]}
-              >
-                <AppText variant="micro" weight="700" color="onInk">
-                  {carouselAccounts.length} at this pin · Show all
-                </AppText>
-                <Ionicons name="close" size={12} color={theme.colors.onInk} />
-              </TouchableOpacity>
-            ) : (
-              <View />
-            )}
-
-            <TouchableOpacity
-              onPress={() => setShowPreviewStrip(false)}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityLabel="Hide account preview cards"
-              style={[
-                styles.dismissPreviewPill,
-                theme.shadows.sm,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.borderStrong
-                }
-              ]}
-            >
-              <Ionicons name="close-outline" size={14} color={theme.colors.text} />
-              <AppText variant="micro" weight="700" color="secondary">
-                Hide Preview
-              </AppText>
-            </TouchableOpacity>
-          </View>
-
           <FlatList
             ref={flatListRef}
             horizontal
-            data={carouselAccounts}
+            data={mappableAccounts}
             keyExtractor={item => item.markerKey}
             showsHorizontalScrollIndicator={false}
             snapToInterval={snapInterval}
             snapToAlignment="start"
             decelerationRate="fast"
             contentContainerStyle={styles.carouselContent}
-            ItemSeparatorComponent={() => <View style={styles.cardGap} />}
+            ItemSeparatorComponent={CardGapSeparator}
             getItemLayout={(_data, index) => ({
               length: snapInterval,
               offset: snapInterval * index,
@@ -739,35 +798,24 @@ export function AccountsDirectoryMap({
                 account={item}
                 isSelected={item.markerKey === selectedMarkerKey}
                 cardWidth={cardWidth}
+                lang={lang}
                 onPress={() => {
-                  lastSwipedKeyRef.current = item.markerKey;
                   setSelectedMarkerKey(item.markerKey);
                   animateToAccount(item);
+                  setDetailAccount(item);
                 }}
                 onViewDetails={() => setDetailAccount(item)}
+                onClose={() => setShowPreviewStrip(false)}
               />
             )}
           />
         </View>
-      ) : (
-        <View
-          pointerEvents="box-none"
-          style={[styles.showPreviewWrap, { bottom: activeBottomBase }]}
-        >
-          <Button
-            label={`Show Account Cards (${carouselAccounts.length})`}
-            variant="primary"
-            size="sm"
-            icon="albums-outline"
-            onPress={() => setShowPreviewStrip(true)}
-          />
-        </View>
-      )}
+      ) : null}
     </View>
   );
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.flex}>
       {!fullScreen ? renderMapLayer(false) : null}
 
       <Modal
@@ -787,10 +835,200 @@ export function AccountsDirectoryMap({
         </SafeAreaView>
       </Modal>
 
+      {/* Role Dropdown Modal */}
+      <ModalSheet
+        visible={roleDropdownOpen}
+        onClose={() => setRoleDropdownOpen(false)}
+        title="Select Account Role"
+      >
+        <View style={styles.sheetList}>
+          {roleOptions.map((opt, idx) => {
+            const active = opt.key === roleFilter;
+            return (
+              <TouchableOpacity
+                key={opt.key}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                onPress={() => {
+                  onChangeRoleFilter(opt.key);
+                  setRoleDropdownOpen(false);
+                }}
+                style={[
+                  styles.sheetRow,
+                  {
+                    borderBottomColor: theme.colors.borderSubtle,
+                    borderBottomWidth:
+                      idx === roleOptions.length - 1 ? 0 : StyleSheet.hairlineWidth
+                  }
+                ]}
+              >
+                <AppText
+                  variant="body"
+                  weight={active ? '800' : '600'}
+                  color={active ? 'accent' : 'primary'}
+                  style={styles.flex}
+                >
+                  {opt.label} ({opt.count})
+                </AppText>
+                {active ? (
+                  <Ionicons name="checkmark-circle" size={20} color={theme.colors.accent} />
+                ) : null}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </ModalSheet>
+
+      {/* Gender Dropdown Modal */}
+      <ModalSheet
+        visible={genderDropdownOpen}
+        onClose={() => setGenderDropdownOpen(false)}
+        title={tAccounts('gender', lang)}
+      >
+        <View style={styles.sheetList}>
+          {genderOptions.map((opt, idx) => {
+            const active = opt.key === genderFilter;
+            return (
+              <TouchableOpacity
+                key={opt.key}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                onPress={() => {
+                  onChangeGenderFilter(opt.key);
+                  setGenderDropdownOpen(false);
+                }}
+                style={[
+                  styles.sheetRow,
+                  {
+                    borderBottomColor: theme.colors.borderSubtle,
+                    borderBottomWidth:
+                      idx === genderOptions.length - 1 ? 0 : StyleSheet.hairlineWidth
+                  }
+                ]}
+              >
+                <AppText
+                  variant="body"
+                  weight={active ? '800' : '600'}
+                  color={active ? 'accent' : 'primary'}
+                  style={styles.flex}
+                >
+                  {opt.label} ({opt.count})
+                </AppText>
+                {active ? (
+                  <Ionicons name="checkmark-circle" size={20} color={theme.colors.accent} />
+                ) : null}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </ModalSheet>
+
+      {/* Map Legend Sheet */}
+      <ModalSheet
+        visible={legendOpen}
+        onClose={() => setLegendOpen(false)}
+        title={tAccounts('map_legend', lang)}
+      >
+        <View style={styles.sheetList}>
+          {(
+            [
+              { key: 'male_customer', label: 'Male Customer', color: '#2563EB', icon: 'male' as const },
+              { key: 'female_customer', label: 'Female Customer', color: '#DB2777', icon: 'female' as const },
+              { key: 'unspec_customer', label: 'Unspecified Customer', color: '#6B7280', icon: 'person' as const },
+              { key: 'owner', label: 'Salon Owner', color: '#D97706', icon: 'storefront' as const },
+              { key: 'staff', label: 'Staff', color: '#7C3AED', icon: 'cut' as const },
+              { key: 'admin', label: 'Administrator', color: '#DC2626', icon: 'shield' as const }
+            ] as const
+          ).map((entry, idx, arr) => (
+            <View
+              key={entry.key}
+              style={[
+                styles.legendRow,
+                {
+                  borderBottomColor: theme.colors.borderSubtle,
+                  borderBottomWidth: idx === arr.length - 1 ? 0 : StyleSheet.hairlineWidth
+                }
+              ]}
+            >
+              <View style={[styles.legendIconCircle, { backgroundColor: entry.color }]}>
+                <Ionicons name={entry.icon} size={16} color="#FFFFFF" />
+              </View>
+              <AppText variant="body" weight="600" color="primary" style={styles.flex}>
+                {entry.label}
+              </AppText>
+            </View>
+          ))}
+        </View>
+      </ModalSheet>
+
+      {/* Identical Coordinate Cluster Picker */}
+      <ModalSheet
+        visible={clusterAccounts.length > 0}
+        onClose={() => setClusterPickerKeys(null)}
+        title={tAccounts('select_account', lang)}
+        subtitle={`${clusterAccounts.length} accounts at this location`}
+      >
+        <View style={styles.sheetList}>
+          {clusterAccounts.map((acc, idx) => {
+            const visual = getRolePinVisual(acc.role);
+            return (
+              <TouchableOpacity
+                key={acc.markerKey}
+                activeOpacity={0.75}
+                onPress={() => {
+                  setClusterPickerKeys(null);
+                  const mapIdx = mappableAccounts.findIndex(a => a.markerKey === acc.markerKey);
+                  if (mapIdx >= 0) {
+                    handleSelectMarkerFromMap(acc.markerKey);
+                  }
+                }}
+                style={[
+                  styles.sheetRow,
+                  {
+                    borderBottomColor: theme.colors.borderSubtle,
+                    borderBottomWidth:
+                      idx === clusterAccounts.length - 1 ? 0 : StyleSheet.hairlineWidth
+                  }
+                ]}
+              >
+                <View style={[styles.legendIconCircle, { backgroundColor: visual.color }]}>
+                  <AppText variant="micro" weight="800" style={{ color: '#FFFFFF' }}>
+                    {acc.fullName.charAt(0).toUpperCase()}
+                  </AppText>
+                </View>
+                <View style={styles.flex}>
+                  <AppText variant="body" weight="700" color="primary" numberOfLines={1}>
+                    {acc.fullName}
+                  </AppText>
+                  <AppText variant="micro" color="secondary" numberOfLines={1}>
+                    {visual.label} · {acc.accountCode}
+                  </AppText>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={theme.colors.textMuted} />
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </ModalSheet>
+
       <AccountOverviewDetailModal
         account={detailAccount}
+        profile={detailProfile}
+        currentAdminId={currentAdminId}
+        shops={shops}
+        barbers={barbers}
+        shopStaff={shopStaff}
+        referralCounts={referralCounts}
         onClose={() => setDetailAccount(null)}
-        onOpenDirectoryForAccount={acc => onSwitchToList({ focusSearchName: acc.fullName })}
+        onViewOnMap={acc => {
+          setSelectedMarkerKey(acc.markerKey);
+          setShowPreviewStrip(true);
+          animateToAccount(acc);
+        }}
+        onEditRole={onEditRole}
+        onManageAccess={onManageAccess}
       />
     </View>
   );
@@ -800,81 +1038,75 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1
   },
-  unsupportedWrap: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 20
+  flexShrink: {
+    flexShrink: 1
+  },
+  noMargin: {
+    marginBottom: 0
   },
   topOverlay: {
     position: 'absolute',
     left: 16,
     right: 16,
-    gap: 10
+    gap: 8
   },
   errorBanner: {
     marginBottom: 2
   },
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8
-  },
-  noMargin: {
-    marginBottom: 0
-  },
-  circleBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  upperSubRow: {
+  compactHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8
   },
-  leftPills: {
+  headerTitlePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    flexWrap: 'wrap',
-    flex: 1
+    gap: 8,
+    backgroundColor: 'rgba(255,255,255,0.92)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999
   },
-  missingPill: {
+  headerIconsRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8
+  },
+  smallRoundBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20
+  },
+  controlsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6
+  },
+  controlChip: {
+    flex: 1,
+    minHeight: 38,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 5,
     borderWidth: 1,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 6
   },
-  legendPill: {
+  filtersChip: {
+    flex: 0.85
+  },
+  missingPill: {
+    alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     borderWidth: 1,
     borderRadius: 999,
-    paddingHorizontal: 9,
-    paddingVertical: 6
-  },
-  legendDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4
-  },
-  viewSwitchPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    minHeight: 34
+    paddingHorizontal: 10,
+    paddingVertical: 5
   },
   rightControls: {
     position: 'absolute',
@@ -887,43 +1119,11 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0
   },
-  carouselHeaderRow: {
-    paddingHorizontal: 16,
-    marginBottom: 6,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8
-  },
-  groupBannerPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: 1
-  },
-  dismissPreviewPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1
-  },
   carouselContent: {
     paddingHorizontal: 16
   },
   cardGap: {
     width: CARD_GAP
-  },
-  showPreviewWrap: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    alignItems: 'center'
   },
   emptyOverlay: {
     position: 'absolute',
@@ -932,6 +1132,35 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     alignItems: 'center',
-    gap: 6
+    gap: 8,
+    borderRadius: 16
+  },
+  unsupportedWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 20
+  },
+  sheetList: {
+    paddingVertical: 4
+  },
+  sheetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 13,
+    minHeight: 48
+  },
+  legendRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 10
+  },
+  legendIconCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center'
   }
 });

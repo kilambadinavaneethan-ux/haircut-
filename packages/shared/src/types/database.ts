@@ -20,6 +20,7 @@ export interface Database {
           full_name: string;
           phone: string | null;
           avatar_url: string | null;
+          gender?: 'male' | 'female' | 'prefer_not_to_say' | null;
           customer_code?: string | null;
           hide_name_from_shop?: boolean;
           hide_phone_from_shop?: boolean;
@@ -35,6 +36,7 @@ export interface Database {
           full_name: string;
           phone?: string | null;
           avatar_url?: string | null;
+          gender?: 'male' | 'female' | 'prefer_not_to_say' | null;
           customer_code?: string | null;
           hide_name_from_shop?: boolean;
           hide_phone_from_shop?: boolean;
@@ -50,6 +52,7 @@ export interface Database {
           full_name?: string;
           phone?: string | null;
           avatar_url?: string | null;
+          gender?: 'male' | 'female' | 'prefer_not_to_say' | null;
           customer_code?: string | null;
           hide_name_from_shop?: boolean;
           hide_phone_from_shop?: boolean;

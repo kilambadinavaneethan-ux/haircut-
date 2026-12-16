@@ -1,4 +1,5 @@
 import {
+  CustomerGender,
   getSupabaseClient,
   normalizeIndianMobile,
   ReferralValidationResult,
@@ -22,6 +23,7 @@ export interface SignUpCustomerParams {
   password: string;
   fullName: string;
   phone?: string;
+  gender?: CustomerGender | null;
   referralCode?: string | null;
 }
 
@@ -79,6 +81,9 @@ export async function signUpCustomerAccount(
   const supabase = getCustomerClient();
   const trimmedEmail = params.email.trim();
   const normalizedPhone = params.phone?.trim() ? normalizeIndianMobile(params.phone) : null;
+  if (params.gender !== 'male' && params.gender !== 'female') {
+    throw new Error('Please select your gender.');
+  }
 
   const { data, error } = await withAuthTimeout(
     supabase.auth.signUp({
@@ -88,6 +93,7 @@ export async function signUpCustomerAccount(
         data: {
           full_name: params.fullName.trim(),
           phone: normalizedPhone,
+          gender: params.gender ?? null,
           role: 'customer',
           referral_code: params.referralCode || null
         }

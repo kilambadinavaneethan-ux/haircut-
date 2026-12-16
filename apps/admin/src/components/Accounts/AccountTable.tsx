@@ -1,6 +1,6 @@
 import { accessLabel } from '../../../governance';
 import React from 'react';
-import type { Profile } from '@quickcut/shared';
+import { classifyCustomerGender, type Profile } from '@quickcut/shared';
 import { getWebAccountEmail } from '../../utils/anomalyDetector';
 
 interface AccountTableProps {
@@ -100,7 +100,15 @@ export function AccountTable({
                             )}
                           </div>
                           <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                            ID: {profile.id}
+                            {profile.role === 'customer'
+                              ? `Gender: ${
+                                  classifyCustomerGender(profile.gender) === 'male'
+                                    ? 'Male'
+                                    : classifyCustomerGender(profile.gender) === 'female'
+                                      ? 'Female'
+                                      : 'Unspecified'
+                                } · ${profile.customer_code || profile.id.slice(0, 8)}`
+                              : `ID: ${profile.id}`}
                           </div>
                         </div>
                       </div>

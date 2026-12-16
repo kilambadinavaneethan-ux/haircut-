@@ -15,6 +15,7 @@ export type Referral = Database['public']['Tables']['referrals']['Row'];
 export type SalonType = 'men' | 'women' | 'unisex';
 export type SalonFilterCategory = 'all' | SalonType;
 export type ServiceAudience = 'men' | 'women' | 'all';
+export type CustomerGender = 'male' | 'female' | 'prefer_not_to_say';
 export type StylistGender = 'male' | 'female' | 'non_binary' | 'prefer_not_to_say';
 export type StylistPreferenceGender = 'any' | 'male' | 'female';
 export type BookingServiceStatus = 'pending' | 'ready' | 'in_progress' | 'completed' | 'cancelled';

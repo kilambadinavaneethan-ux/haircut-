@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { type AdminSubrole, hasAdminPermission } from '@quickcut/shared';
 import {
   AppText,
   Button,
@@ -16,6 +17,7 @@ import { MoreSubScreenKey } from '../../constants/admin';
 export interface MoreScreenProps {
   adminName: string;
   adminEmail: string;
+  adminScope: AdminSubrole | null;
   barbersCount: number;
   openTicketsCount: number;
   bottomInset: number;
@@ -26,6 +28,7 @@ export interface MoreScreenProps {
 export function MoreScreen({
   adminName,
   adminEmail,
+  adminScope,
   barbersCount,
   openTicketsCount,
   bottomInset,
@@ -34,43 +37,65 @@ export function MoreScreen({
 }: MoreScreenProps) {
   const theme = useTheme();
 
-  const items: {
+  const allItems: {
     key: Exclude<MoreSubScreenKey, 'menu'>;
     title: string;
     subtitle: string;
     icon: IoniconName;
+    visible: boolean;
     badge?: string;
     badgeDanger?: boolean;
   }[] = [
     {
+      key: 'admin_management',
+      title: 'Admin Management',
+      subtitle: 'Create administrators, assign roles & manage access',
+      icon: 'shield-checkmark-outline',
+      visible: hasAdminPermission(adminScope, 'admins.manage')
+    },
+    {
+      key: 'customer_analytics',
+      title: 'Customer Demographics & Analytics',
+      subtitle: 'Gender distribution, bookings, retention & revenue',
+      icon: 'analytics-outline',
+      visible: hasAdminPermission(adminScope, 'analytics.view')
+    },
+    {
       key: 'fees',
       title: 'Payment & Convenience Fee Settings',
       subtitle: 'Online & walk-in fee toggles, ₹0 test mode, history',
-      icon: 'cash-outline'
+      icon: 'cash-outline',
+      visible:
+        hasAdminPermission(adminScope, 'fees.configure') ||
+        hasAdminPermission(adminScope, 'payments.view')
     },
     {
       key: 'categories',
       title: 'Service Categories',
       subtitle: "Manage Men's, Women's & Unisex catalog groups",
-      icon: 'grid-outline'
+      icon: 'grid-outline',
+      visible: hasAdminPermission(adminScope, 'shops.view')
     },
     {
       key: 'staff',
       title: 'Staff Barbers',
       subtitle: `${barbersCount} barbers & chairs across shops`,
-      icon: 'cut-outline'
+      icon: 'cut-outline',
+      visible: hasAdminPermission(adminScope, 'shops.view') || hasAdminPermission(adminScope, 'accounts.view')
     },
     {
       key: 'audit',
       title: 'Audit Trail',
       subtitle: 'Filter platform events & account changes',
-      icon: 'document-text-outline'
+      icon: 'document-text-outline',
+      visible: hasAdminPermission(adminScope, 'audit.view')
     },
     {
       key: 'tickets',
       title: 'Support Desk',
       subtitle: 'Disputes, shop inquiries & ticket resolution',
       icon: 'help-buoy-outline',
+      visible: hasAdminPermission(adminScope, 'support.manage'),
       badge: openTicketsCount > 0 ? `${openTicketsCount} open` : undefined,
       badgeDanger: openTicketsCount > 0
     },
@@ -78,9 +103,12 @@ export function MoreScreen({
       key: 'profile',
       title: 'My Profile',
       subtitle: `${adminName} • ${adminEmail}`,
-      icon: 'person-outline'
+      icon: 'person-outline',
+      visible: true
     }
   ];
+
+  const items = allItems.filter(i => i.visible);
 
   return (
     <Screen

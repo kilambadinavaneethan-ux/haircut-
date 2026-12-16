@@ -102,6 +102,15 @@ export function useAdminAuth() {
     setAdminUser(null);
   }, []);
 
+  const refreshSession = useCallback(async () => {
+    try {
+      const sessionAdmin = await getVerifiedAdminSession();
+      setAdminUser(sessionAdmin);
+    } catch {
+      setAdminUser(null);
+    }
+  }, []);
+
   const clearAuthError = useCallback(() => {
     setAuthError(null);
     setAuthSuccess(null);
@@ -114,6 +123,7 @@ export function useAdminAuth() {
     authError,
     authSuccess,
     clearAuthError,
+    refreshSession,
     signIn,
     signUp,
     signOut

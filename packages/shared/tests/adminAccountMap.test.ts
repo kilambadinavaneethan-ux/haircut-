@@ -273,6 +273,12 @@ test('Multi-branch owners render every registered shop while unconfigured owners
   assert.equal(diag.ownersLinkedToShops, 1);
   assert.equal(diag.ownerBranchMarkers, 2);
   assert.equal(diag.customersWithSharedLocations, 1);
+  assert.equal(diag.customersWithoutSharedLocation, 1);
+  assert.equal(diag.ownersWithoutShop, 0);
+  assert.equal(diag.ownersMissingShopCoords, 1);
+  assert.equal(diag.staffWithoutAssignedShop, 1);
+  assert.equal(diag.staffWithUnmappedShop, 0);
+  assert.equal(diag.adminsWithoutShopLocation, 1);
   assert.equal(diag.renderedMarkerCount, 4);
 });
 

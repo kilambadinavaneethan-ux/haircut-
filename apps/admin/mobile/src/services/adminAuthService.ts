@@ -1,5 +1,7 @@
 import {
   type AdminProvisionScope,
+  type AdminSubrole,
+  normalizeAdminSubrole,
   Profile,
   UserRole,
   getSupabaseClient,
@@ -15,9 +17,14 @@ interface RpcIsAdminClient {
 /**
  * Server-only admin authorization check against both profiles.role and is_admin() RPC.
  */
-export async function checkServerIsAdmin(
-  userId: string
-): Promise<{ authorized: boolean; confirmedNonAdmin: boolean; name: string; role: UserRole }> {
+export async function checkServerIsAdmin(userId: string): Promise<{
+  authorized: boolean;
+  confirmedNonAdmin: boolean;
+  name: string;
+  role: UserRole;
+  adminScope: AdminSubrole | null;
+  accountState: string;
+}> {
   const supabase = getSupabaseClient();
   const rpcClient = supabase as unknown as RpcIsAdminClient;
 
@@ -28,11 +35,16 @@ export async function checkServerIsAdmin(
 
   const profile = profileRes.data as unknown as Profile | null;
   const role = (profile?.role || 'customer') as UserRole;
-  const authorized = role === 'admin' || rpcRes.data === true;
+  const accountState = profile?.account_state ?? 'active';
+  const adminScope = normalizeAdminSubrole(profile?.admin_scope ?? 'super_admin');
+  const authorized =
+    (role === 'admin' || rpcRes.data === true) &&
+    accountState === 'active' &&
+    adminScope !== null;
   const confirmedNonAdmin = !authorized && !profileRes.error && !rpcRes.error;
-  const name = profile?.full_name?.trim() || 'Super Admin';
+  const name = profile?.full_name?.trim() || 'Administrator';
 
-  return { authorized, confirmedNonAdmin, name, role };
+  return { authorized, confirmedNonAdmin, name, role, adminScope, accountState };
 }
 
 export async function getVerifiedAdminSession(): Promise<AdminUser | null> {
@@ -61,7 +73,9 @@ export async function getVerifiedAdminSession(): Promise<AdminUser | null> {
     id: user.id,
     email: user.email || '',
     name: check.name,
-    role: check.role
+    role: check.role,
+    adminScope: check.adminScope,
+    accountState: check.accountState
   };
 }
 
@@ -89,7 +103,9 @@ export async function signInVerifiedAdmin(email: string, password: string): Prom
     id: data.user.id,
     email: data.user.email || '',
     name: check.name,
-    role: check.role
+    role: check.role,
+    adminScope: check.adminScope,
+    accountState: check.accountState
   };
 }
 
@@ -125,7 +141,9 @@ export async function signUpVerifiedAdmin(params: {
       id: result.user.id,
       email: result.user.email || params.email.trim(),
       name: result.profile?.full_name || params.fullName.trim(),
-      role: 'admin'
+      role: 'admin',
+      adminScope: normalizeAdminSubrole(result.profile?.admin_scope ?? params.scope ?? 'super_admin'),
+      accountState: result.profile?.account_state ?? 'active'
     },
     pendingEmailConfirmation: false
   };

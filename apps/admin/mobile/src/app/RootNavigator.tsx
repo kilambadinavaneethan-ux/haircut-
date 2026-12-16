@@ -2,9 +2,21 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppText, FloatingTabBar, IconButton, useTheme } from '@quickcut/ui';
-import { type SalonType } from '@quickcut/shared';
-import { ADMIN_TABS, AdminTabKey, MoreSubScreenKey, ShopFilterKey } from '../constants/admin';
+import {
+  AppText,
+  EmptyState,
+  FloatingTabBar,
+  type FloatingTabItem,
+  IconButton,
+  useTheme
+} from '@quickcut/ui';
+import {
+  getAdminTabsForRole,
+  hasAdminPermission,
+  type SalonType
+} from '@quickcut/shared';
+import { AdminRoleBadge } from '../components/AdminRoleBadge';
+import { AdminTabKey, MoreSubScreenKey, ShopFilterKey } from '../constants/admin';
 import { useAdminActions } from '../hooks/useAdminActions';
 import { useAdminAuth } from '../hooks/useAdminAuth';
 import { useAdminData } from '../hooks/useAdminData';
@@ -13,6 +25,8 @@ import { AuditScreen } from '../screens/Audit/AuditScreen';
 import { AuthScreen } from '../screens/Auth/AuthScreen';
 import { DashboardScreen } from '../screens/Dashboard/DashboardScreen';
 import { FeesScreen } from '../screens/Fees/FeesScreen';
+import { AdminManagementScreen } from '../screens/More/AdminManagementScreen';
+import { CustomerAnalyticsScreen } from '../screens/More/CustomerAnalyticsScreen';
 import { MoreScreen } from '../screens/More/MoreScreen';
 import { ServiceCategoriesScreen } from '../screens/More/ServiceCategoriesScreen';
 import { ProfileScreen } from '../screens/Profile/ProfileScreen';
@@ -45,8 +59,12 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   const [shopSalonTypeFilter, setShopSalonTypeFilter] = useState<
     'all' | SalonType | 'unclassified'
   >('all');
+  const [accountGenderPreset, setAccountGenderPreset] = useState<{
+    gender: 'male' | 'female' | 'unspecified';
+    token: number;
+  } | null>(null);
 
-  const data = useAdminData(adminUser);
+  const data = useAdminData(adminUser, activeTab === 'accounts');
   const actions = useAdminActions({
     adminUser,
     setShops: data.setShops,
@@ -135,15 +153,43 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     );
   }
 
-  const tabsWithBadges = ADMIN_TABS.map(tab => {
+  const roleTabs = getAdminTabsForRole(adminUser.adminScope);
+  const tabsWithBadges: FloatingTabItem<AdminTabKey>[] = roleTabs.map(tab => {
     if (tab.key === 'shops') {
-      return { ...tab, badge: data.metrics.shopsPending };
+      return {
+        key: tab.key,
+        label: tab.label,
+        icon: tab.icon as FloatingTabItem<AdminTabKey>['icon'],
+        activeIcon: tab.activeIcon as FloatingTabItem<AdminTabKey>['activeIcon'],
+        badge: data.metrics.shopsPending
+      };
     }
-    if (tab.key === 'more') {
-      return { ...tab, badge: data.metrics.openTicketsCount };
+    if (tab.key === 'more' || tab.key === 'tickets') {
+      return {
+        key: tab.key,
+        label: tab.label,
+        icon: tab.icon as FloatingTabItem<AdminTabKey>['icon'],
+        activeIcon: tab.activeIcon as FloatingTabItem<AdminTabKey>['activeIcon'],
+        badge: data.metrics.openTicketsCount
+      };
     }
-    return tab;
+    return {
+      key: tab.key,
+      label: tab.label,
+      icon: tab.icon as FloatingTabItem<AdminTabKey>['icon'],
+      activeIcon: tab.activeIcon as FloatingTabItem<AdminTabKey>['activeIcon']
+    };
   });
+
+  const canShops = hasAdminPermission(adminUser.adminScope, 'shops.view');
+  const canAccounts = hasAdminPermission(adminUser.adminScope, 'accounts.view');
+  const canPayments =
+    hasAdminPermission(adminUser.adminScope, 'payments.view') ||
+    hasAdminPermission(adminUser.adminScope, 'fees.configure');
+  const canSupport = hasAdminPermission(adminUser.adminScope, 'support.manage');
+  const canAudit = hasAdminPermission(adminUser.adminScope, 'audit.view');
+  const canAnalytics = hasAdminPermission(adminUser.adminScope, 'analytics.view');
+  const canAdmins = hasAdminPermission(adminUser.adminScope, 'admins.manage');
 
   return (
     <SafeAreaView
@@ -174,24 +220,35 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           <AppText variant="subheading" weight="800" color="ink">
             QuickCut Admin
           </AppText>
+          <AdminRoleBadge scope={adminUser.adminScope} compact />
         </View>
 
-        <IconButton
-          icon="notifications-outline"
-          variant="surface"
-          onPress={() => {
-            setActiveTab('more');
-            setMoreSubScreen('tickets');
-          }}
-          accessibilityLabel="Open notifications and support tickets"
-        />
+        {canSupport ? (
+          <IconButton
+            icon="notifications-outline"
+            variant="surface"
+            onPress={() => {
+              if (adminUser.adminScope === 'super_admin') {
+                setActiveTab('more');
+                setMoreSubScreen('tickets');
+              } else {
+                setActiveTab('tickets');
+              }
+            }}
+            accessibilityLabel="Open notifications and support tickets"
+          />
+        ) : null}
 
         <IconButton
           icon="person-outline"
           variant="surface"
           onPress={() => {
-            setActiveTab('more');
-            setMoreSubScreen('profile');
+            if (adminUser.adminScope === 'super_admin') {
+              setActiveTab('more');
+              setMoreSubScreen('profile');
+            } else {
+              setActiveTab('profile');
+            }
           }}
           accessibilityLabel="Open my profile"
         />
@@ -200,11 +257,8 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       {activeTab === 'home' ? (
         <DashboardScreen
           adminName={adminUser.name}
+          adminScope={adminUser.adminScope}
           metrics={data.metrics}
-          shops={data.shops}
-          mappableAccounts={data.accountMap.mappableAccounts}
-          missingLocationCount={data.accountMap.missingLocationCount}
-          mapLoading={data.accountMap.loadingMapProfiles}
           isLive={!data.dataError && data.metrics.lastSyncedAt > 0}
           loading={data.loadingCore}
           refreshing={data.refreshing}
@@ -226,71 +280,192 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
             data.accountMap.setRoleFilter(role);
             setActiveTab('accounts');
           }}
+          onOpenAccountsByGender={gender => {
+            setAccountGenderPreset({ gender, token: Date.now() });
+            setActiveTab('accounts');
+          }}
           onOpenSupportDesk={() => {
             setActiveTab('more');
             setMoreSubScreen('tickets');
           }}
           onOpenFees={() => setActiveTab('fees')}
+          onOpenCustomerAnalytics={() => {
+            setActiveTab('more');
+            setMoreSubScreen('customer_analytics');
+          }}
         />
       ) : null}
 
       {activeTab === 'shops' ? (
-        <ShopsScreen
-          shops={data.shops}
-          filter={shopFilter}
-          initialSalonTypeFilter={shopSalonTypeFilter}
-          onChangeFilter={setShopFilter}
-          loading={data.loadingCore}
-          refreshing={data.refreshing}
-          dataError={data.dataError}
-          bottomInset={insets.bottom}
-          onRetry={() => void data.loadCoreDashboardData()}
-          onRefresh={data.handleRefreshAll}
-          onLoadShopDetail={actions.loadShopDetail}
-          onApproveShop={actions.handleApproveShop}
-          onSuspendShop={actions.handleSuspendShop}
-          onToggleEmergencyPause={actions.handleToggleEmergencyPause}
-        />
+        canShops ? (
+          <ShopsScreen
+            shops={data.shops}
+            ownerMap={data.ownerMap}
+            filter={shopFilter}
+            initialSalonTypeFilter={shopSalonTypeFilter}
+            onChangeFilter={setShopFilter}
+            loading={data.loadingCore}
+            refreshing={data.refreshing}
+            dataError={data.dataError}
+            bottomInset={insets.bottom}
+            onRetry={() => void data.loadCoreDashboardData()}
+            onRefresh={data.handleRefreshAll}
+            onLoadShopDetail={actions.loadShopDetail}
+            onApproveShop={actions.executeApproveShop}
+            onSuspendShop={actions.executeSuspendShop}
+            onToggleEmergencyPause={actions.handleToggleEmergencyPause}
+          />
+        ) : (
+          <PermissionDeniedView />
+        )
+      ) : null}
+
+      {activeTab === 'queues' ? (
+        hasAdminPermission(adminUser.adminScope, 'queues.manage') ? (
+          <StaffScreen
+            barbers={data.barbers}
+            shopStaff={data.shopStaff}
+            shops={data.shops}
+            referralCounts={data.referralCounts}
+            loading={data.loadingCore}
+            refreshing={data.refreshing}
+            dataError={data.dataError}
+            bottomInset={insets.bottom}
+            onRetry={() => void data.loadCoreDashboardData()}
+            onRefresh={data.handleRefreshAll}
+            onToggleBarberActive={actions.handleToggleBarberActive}
+          />
+        ) : (
+          <PermissionDeniedView />
+        )
       ) : null}
 
       {activeTab === 'accounts' ? (
-        <AccountsScreen
-          currentAdminId={adminUser.id}
-          accounts={data.accounts}
-          hasMore={data.accountsHasMore}
-          loading={data.loadingAccounts}
-          loadingMore={data.loadingMoreAccounts}
-          refreshing={data.refreshing}
-          dataError={data.dataError}
-          barbers={data.barbers}
-          shopStaff={data.shopStaff}
-          shops={data.shops}
-          referralCounts={data.referralCounts}
-          roleCounts={{
-            customers: data.metrics.customersCount,
-            owners: data.metrics.ownersCount,
-            staff: data.metrics.staffCount,
-            admins: data.metrics.adminsCount
-          }}
-          bottomInset={insets.bottom}
-          onLoadPage={data.loadAccountsPage}
-          onProvisionAccount={data.provisionAccount}
-          onChangeRole={data.changeUserRole}
-          accountMap={data.accountMap}
-        />
+        canAccounts ? (
+          <AccountsScreen
+            currentAdminId={adminUser.id}
+            currentAdminScope={adminUser.adminScope}
+            accounts={data.accounts}
+            hasMore={data.accountsHasMore}
+            loading={data.loadingAccounts}
+            loadingMore={data.loadingMoreAccounts}
+            refreshing={data.refreshing}
+            dataError={data.dataError}
+            barbers={data.barbers}
+            shopStaff={data.shopStaff}
+            shops={data.shops}
+            referralCounts={data.referralCounts}
+            roleCounts={{
+              customers: data.metrics.customersCount,
+              owners: data.metrics.ownersCount,
+              staff: data.metrics.staffCount,
+              admins: data.metrics.adminsCount
+            }}
+            initialGenderPreset={accountGenderPreset}
+            bottomInset={insets.bottom}
+            onLoadPage={data.loadAccountsPage}
+            onProvisionAccount={data.provisionAccount}
+            onChangeRole={data.changeUserRole}
+            accountMap={data.accountMap}
+          />
+        ) : (
+          <PermissionDeniedView />
+        )
       ) : null}
 
-      {activeTab === 'fees' ? <FeesScreen shops={data.shops} bottomInset={insets.bottom} /> : null}
+      {activeTab === 'fees' || activeTab === 'payments' || activeTab === 'settlements' ? (
+        canPayments ? (
+          <FeesScreen
+            shops={data.shops}
+            bottomInset={insets.bottom}
+            initialTab={activeTab === 'settlements' ? 'settlements' : 'overview'}
+          />
+        ) : (
+          <PermissionDeniedView />
+        )
+      ) : null}
+
+      {activeTab === 'tickets' ? (
+        canSupport ? (
+          <TicketsScreen
+            tickets={data.tickets}
+            loading={data.loadingCore}
+            refreshing={data.refreshing}
+            dataError={data.dataError}
+            bottomInset={insets.bottom}
+            onRetry={() => void data.loadCoreDashboardData()}
+            onRefresh={data.handleRefreshAll}
+            onResolveTicket={actions.handleResolveTicket}
+          />
+        ) : (
+          <PermissionDeniedView />
+        )
+      ) : null}
+
+      {activeTab === 'history' || activeTab === 'activity' ? (
+        canAudit ? (
+          <AuditScreen
+            auditLogs={data.auditLogs}
+            hasMore={data.auditHasMore}
+            loading={data.loadingAudit}
+            loadingMore={data.loadingMoreAudit}
+            dataError={data.dataError}
+            bottomInset={insets.bottom}
+            onLoadPage={data.loadAuditLogsPage}
+          />
+        ) : (
+          <PermissionDeniedView />
+        )
+      ) : null}
+
+      {activeTab === 'analytics' || activeTab === 'reports' ? (
+        canAnalytics || canPayments ? (
+          <CustomerAnalyticsScreen bottomInset={insets.bottom} onBack={() => setActiveTab('home')} />
+        ) : (
+          <PermissionDeniedView />
+        )
+      ) : null}
+
+      {activeTab === 'profile' ? (
+        <ProfileScreen
+          adminUser={adminUser}
+          bottomInset={insets.bottom}
+          onSignOut={() => void handleSignOut()}
+        />
+      ) : null}
 
       {activeTab === 'more' && moreSubScreen === 'menu' ? (
         <MoreScreen
           adminName={adminUser.name}
           adminEmail={adminUser.email}
+          adminScope={adminUser.adminScope}
           barbersCount={data.barbers.length}
           openTicketsCount={data.metrics.openTicketsCount}
           bottomInset={insets.bottom}
           onNavigateSubScreen={setMoreSubScreen}
           onSignOut={() => void handleSignOut()}
+        />
+      ) : null}
+
+      {activeTab === 'more' && moreSubScreen === 'admin_management' ? (
+        canAdmins ? (
+          <AdminManagementScreen
+            currentAdminId={adminUser.id}
+            currentAdminScope={adminUser.adminScope}
+            bottomInset={insets.bottom}
+            onBack={() => setMoreSubScreen('menu')}
+            onCreateAdmin={() => setActiveTab('accounts')}
+            onViewAuditForAdmin={() => setMoreSubScreen('audit')}
+          />
+        ) : (
+          <PermissionDeniedView />
+        )
+      ) : null}
+
+      {activeTab === 'more' && moreSubScreen === 'customer_analytics' ? (
+        <CustomerAnalyticsScreen
+          bottomInset={insets.bottom}
+          onBack={() => setMoreSubScreen('menu')}
         />
       ) : null}
 
@@ -397,6 +572,19 @@ const styles = StyleSheet.create({
   },
   topBrandCol: {
     flex: 1,
-    minWidth: 0
+    minWidth: 0,
+    gap: 2
   }
 });
+
+function PermissionDeniedView() {
+  return (
+    <View style={styles.centerContainer}>
+      <EmptyState
+        icon="lock-closed-outline"
+        title="Permission Denied"
+        subtitle="Your administrator role does not have access to this section."
+      />
+    </View>
+  );
+}

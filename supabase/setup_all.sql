@@ -632,7 +632,7 @@ FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 -- - customer QR check-in exists (checked_in_at IS NOT NULL)
 -- - AND staff completion exists (completed_at IS NOT NULL)
 -- - AND status = 'completed'
--- QuickCut operates at Ã¢â€šÂ¹0 platform fee. No queue entry is billable.
+-- QuickCut operates at ₹0 platform fee. No queue entry is billable.
 CREATE OR REPLACE FUNCTION public.fn_compute_queue_entry_billable()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -760,11 +760,11 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public;
 
--- 6. Monthly Fee Aggregator Function (Deactivated - Ã¢â€šÂ¹0 Platform Fee Model)
+-- 6. Monthly Fee Aggregator Function (Deactivated - ₹0 Platform Fee Model)
 CREATE OR REPLACE FUNCTION public.generate_monthly_fee_record(p_shop_id UUID, p_month TEXT)
 RETURNS UUID AS $$
 BEGIN
-    -- QuickCut operates at Ã¢â€šÂ¹0 platform fee. No fee invoices are generated.
+    -- QuickCut operates at ₹0 platform fee. No fee invoices are generated.
     RETURN NULL;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
@@ -841,7 +841,7 @@ SET
 -- ============================================================================
 -- SECTION 3: MOCK DATA & DEVELOPMENT TEST FIXTURES
 -- ============================================================================
--- Ã¢Å¡Â Ã¯Â¸Â  CRITICAL PRODUCTION PROTECTION GUARD:
+-- ⚠️  CRITICAL PRODUCTION PROTECTION GUARD:
 -- The records below are mock evaluation fixtures with fixed credentials ('Password123!').
 -- On remote or production databases, this section is blocked by default.
 -- To override intentionally for a disposable staging database, execute:
@@ -1925,7 +1925,7 @@ BEGIN
     END IF;
 
     -- 4e. Core Platform Zero-Fee Invariant:
-    -- QuickCut operates at Ã¢â€šÂ¹0 platform fee. No queue entry is billable.
+    -- QuickCut operates at ₹0 platform fee. No queue entry is billable.
     NEW.is_billable := false;
 
     NEW.updated_at := timezone('utc'::text, now());
@@ -2126,7 +2126,7 @@ GRANT EXECUTE ON FUNCTION public.join_queue(UUID, UUID, UUID) TO authenticated, 
 
 -- ==========================================================================
 -- SECTION 6.5: COMPLETE REMOVAL OF PLATFORM FEE (Migration 20261024000001)
--- QuickCut operates with ZERO platform fees (Ã¢â€šÂ¹0 per service, Ã¢â€šÂ¹0 monthly subscription, Ã¢â€šÂ¹0 commission).
+-- QuickCut operates with ZERO platform fees (₹0 per service, ₹0 monthly subscription, ₹0 commission).
 -- Barber shop owners and customers are never charged any platform fee.
 -- ============================================================================
 
@@ -2219,7 +2219,7 @@ RETURNS JSONB AS $$
 BEGIN
     RETURN jsonb_build_object(
         'success', true,
-        'message', 'Platform fee is Ã¢â€šÂ¹0. No fee payment is required.',
+        'message', 'Platform fee is ₹0. No fee payment is required.',
         'status', 'zero_fee'
     );
 END;
@@ -8475,10 +8475,10 @@ BEGIN
   END IF;
 
   IF p_online_paise IS NULL OR p_online_paise < 0 OR p_online_paise > 100000 THEN
-    RAISE EXCEPTION 'Online fee must be between â‚¹0 and â‚¹1000';
+    RAISE EXCEPTION 'Online fee must be between ₹0 and ₹1000';
   END IF;
   IF p_walkin_paise IS NULL OR p_walkin_paise < 0 OR p_walkin_paise > 100000 THEN
-    RAISE EXCEPTION 'Walk-in fee must be between â‚¹0 and â‚¹1000';
+    RAISE EXCEPTION 'Walk-in fee must be between ₹0 and ₹1000';
   END IF;
   IF p_frequency NOT IN ('daily', 'weekly', 'monthly') THEN
     RAISE EXCEPTION 'Invalid settlement frequency';
@@ -9103,19 +9103,24 @@ CREATE POLICY manage_service_categories ON public.service_categories
 
 INSERT INTO public.service_categories (name, name_tamil, description, audience, icon, display_order)
 VALUES
-  ('Men Haircut & Styling', 'à®†à®£à¯à®•à®³à¯ à®®à¯à®Ÿà®¿ à®µà¯†à®Ÿà¯à®Ÿà¯ & à®¸à¯à®Ÿà¯ˆà®²à®¿à®™à¯', 'Classic, fade, layer, kids cuts & styling', 'men', 'cut-outline', 10),
-  ('Beard & Shave', 'à®¤à®¾à®Ÿà®¿ & à®·à¯‡à®µà®¿à®™à¯', 'Trimming, shaping, clean & premium shaves', 'men', 'man-outline', 20),
-  ('Men Hair Care', 'à®†à®£à¯à®•à®³à¯ à®®à¯à®Ÿà®¿ à®ªà®°à®¾à®®à®°à®¿à®ªà¯à®ªà¯', 'Wash, hair spa, colouring & head massage', 'men', 'water-outline', 30),
-  ('Men Skin Care', 'à®†à®£à¯à®•à®³à¯ à®šà®°à¯à®® à®ªà®°à®¾à®®à®°à®¿à®ªà¯à®ªà¯', 'Facial, cleanup, face massage & de-tan', 'men', 'sunny-outline', 40),
-  ('Groom & Men Packages', 'à®®à®£à®®à®•à®©à¯ & à®†à®£à¯à®•à®³à¯ à®¤à¯Šà®•à¯à®ªà¯à®ªà¯', 'Combo grooming & groom packages', 'men', 'gift-outline', 50),
-  ('Women Haircut & Styling', 'à®ªà¯†à®£à¯à®•à®³à¯ à®®à¯à®Ÿà®¿ à®µà¯†à®Ÿà¯à®Ÿà¯ & à®¸à¯à®Ÿà¯ˆà®²à®¿à®™à¯', 'Trimming, layer, step, bob, blow dry & styling', 'women', 'woman-outline', 60),
-  ('Women Hair Care', 'à®ªà¯†à®£à¯à®•à®³à¯ à®®à¯à®Ÿà®¿ à®ªà®°à®¾à®®à®°à®¿à®ªà¯à®ªà¯', 'Wash, spa, highlight, smoothing, keratin', 'women', 'sparkles-outline', 70),
-  ('Beauty & Threading', 'à®…à®´à®•à¯ & à®¤à¯à®°à¯†à®Ÿà®¿à®™à¯', 'Eyebrow/face threading, facial, de-tan & makeup', 'women', 'flower-outline', 80),
-  ('Waxing', 'à®µà®¾à®•à¯à®šà®¿à®™à¯', 'Hand, leg & salon-configured waxing', 'women', 'body-outline', 90),
-  ('Nail Care', 'à®¨à®•à®®à¯ à®ªà®°à®¾à®®à®°à®¿à®ªà¯à®ªà¯', 'Manicure, pedicure, nail art & extensions', 'women', 'color-palette-outline', 100),
-  ('Bridal & Occasion', 'à®®à®£à®ªà¯à®ªà¯†à®£à¯ à®…à®²à®™à¯à®•à®¾à®°à®®à¯', 'Bridal, engagement, reception makeup & saree draping', 'women', 'ribbon-outline', 110),
-  ('Common & Unisex Services', 'à®…à®©à¯ˆà®µà®°à¯à®•à¯à®•à¯à®®à®¾à®© à®šà¯‡à®µà¯ˆà®•à®³à¯', 'Common hair care, spa & family packages', 'all', 'people-outline', 120)
-ON CONFLICT (audience, name) DO NOTHING;
+  ('Men Haircut & Styling', 'ஆண்கள் முடி வெட்டு & ஸ்டைலிங்', 'Classic, fade, layer, kids cuts & styling', 'men', 'cut-outline', 10),
+  ('Beard & Shave', 'தாடி & ஷேவிங்', 'Trimming, shaping, clean & premium shaves', 'men', 'man-outline', 20),
+  ('Men Hair Care', 'ஆண்கள் முடி பராமரிப்பு', 'Wash, hair spa, colouring & head massage', 'men', 'water-outline', 30),
+  ('Men Skin Care', 'ஆண்கள் சரும பராமரிப்பு', 'Facial, cleanup, face massage & de-tan', 'men', 'sunny-outline', 40),
+  ('Groom & Men Packages', 'மணமகன் & ஆண்கள் தொகுப்பு', 'Combo grooming & groom packages', 'men', 'gift-outline', 50),
+  ('Women Haircut & Styling', 'பெண்கள் முடி வெட்டு & ஸ்டைலிங்', 'Trimming, layer, step, bob, blow dry & styling', 'women', 'woman-outline', 60),
+  ('Women Hair Care', 'பெண்கள் முடி பராமரிப்பு', 'Wash, spa, highlight, smoothing, keratin', 'women', 'sparkles-outline', 70),
+  ('Beauty & Threading', 'அழகு & த்ரெடிங்', 'Eyebrow/face threading, facial, de-tan & makeup', 'women', 'flower-outline', 80),
+  ('Waxing', 'வாக்சிங்', 'Hand, leg & salon-configured waxing', 'women', 'body-outline', 90),
+  ('Nail Care', 'நகம் பராமரிப்பு', 'Manicure, pedicure, nail art & extensions', 'women', 'color-palette-outline', 100),
+  ('Bridal & Occasion', 'மணப்பெண் அலங்காரம்', 'Bridal, engagement, reception makeup & saree draping', 'women', 'ribbon-outline', 110),
+  ('Common & Unisex Services', 'அனைவருக்குமான சேவைகள்', 'Common hair care, spa & family packages', 'all', 'people-outline', 120)
+ON CONFLICT (audience, name) DO UPDATE
+SET name_tamil = EXCLUDED.name_tamil,
+    updated_at = timezone('utc'::text, now())
+WHERE public.service_categories.name_tamil IS NULL
+   OR public.service_categories.name_tamil LIKE '%à®%'
+   OR public.service_categories.name_tamil LIKE '%Ã%';
 
 ALTER TABLE public.services
   ADD COLUMN IF NOT EXISTS category_id UUID REFERENCES public.service_categories(id) ON DELETE SET NULL,
@@ -11994,6 +11999,652 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- ============================================================================
+-- 20261215000002: Customer Profile Optional Private Gender Selection
+-- ============================================================================
+
+-- Add optional private gender field to profiles for personalized customer salon recommendations
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS gender TEXT
+    CHECK (gender IS NULL OR gender IN ('male', 'female', 'prefer_not_to_say'));
+
+-- Allow authenticated users to update their own gender column (profiles uses column-level UPDATE grants)
+GRANT UPDATE (gender) ON public.profiles TO authenticated;
+
+-- Update handle_new_user() to safely store optional signup gender metadata without exposing or forcing it
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_name TEXT;
+    v_referral_code TEXT;
+    v_raw_gender TEXT;
+    v_gender TEXT := NULL;
+BEGIN
+    v_name := COALESCE(
+        NEW.raw_user_meta_data->>'full_name',
+        NEW.raw_user_meta_data->>'name',
+        split_part(NEW.email, '@', 1)
+    );
+
+    v_raw_gender := NULLIF(LOWER(TRIM(COALESCE(NEW.raw_user_meta_data->>'gender', ''))), '');
+    IF v_raw_gender IN ('male', 'female') THEN
+        v_gender := v_raw_gender;
+    END IF;
+
+    INSERT INTO public.profiles (id, role, full_name, phone, avatar_url, gender)
+    VALUES (
+        NEW.id,
+        'customer'::user_role,
+        v_name,
+        NEW.raw_user_meta_data->>'phone',
+        NEW.raw_user_meta_data->>'avatar_url',
+        v_gender
+    )
+    ON CONFLICT (id) DO UPDATE SET
+        full_name = COALESCE(EXCLUDED.full_name, public.profiles.full_name),
+        phone = COALESCE(EXCLUDED.phone, public.profiles.phone),
+        avatar_url = COALESCE(EXCLUDED.avatar_url, public.profiles.avatar_url),
+        gender = COALESCE(EXCLUDED.gender, public.profiles.gender),
+        updated_at = timezone('utc'::text, now());
+
+    v_referral_code := NULLIF(TRIM(COALESCE(NEW.raw_user_meta_data->>'referral_code', '')), '');
+    IF v_referral_code IS NOT NULL THEN
+        BEGIN
+            PERFORM public._apply_referral_for(NEW.id, v_referral_code);
+        EXCEPTION WHEN OTHERS THEN
+            NULL;
+        END;
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
+
+REVOKE ALL ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
+
+-- ============================================================================
+-- 20261215000003: Super Admin Customer Gender Demographics & Analytics RPCs
+-- ============================================================================
+
+CREATE INDEX IF NOT EXISTS idx_profiles_role_gender_created
+  ON public.profiles (role, gender, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_queue_entries_status_created_customer
+  ON public.queue_entries (status, created_at DESC, customer_id, shop_id);
+
+CREATE OR REPLACE FUNCTION public.get_admin_customer_demographics()
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_caller_role user_role;
+  v_total BIGINT := 0;
+  v_male BIGINT := 0;
+  v_female BIGINT := 0;
+  v_unspecified BIGINT := 0;
+BEGIN
+  SELECT role INTO v_caller_role FROM public.profiles WHERE id = auth.uid();
+  IF v_caller_role IS DISTINCT FROM 'admin'::user_role THEN
+    RAISE EXCEPTION 'Unauthorized: admin role required.';
+  END IF;
+
+  SELECT
+    COUNT(*),
+    COUNT(*) FILTER (WHERE LOWER(TRIM(COALESCE(gender, ''))) = 'male'),
+    COUNT(*) FILTER (WHERE LOWER(TRIM(COALESCE(gender, ''))) = 'female'),
+    COUNT(*) FILTER (WHERE LOWER(TRIM(COALESCE(gender, ''))) NOT IN ('male', 'female'))
+  INTO v_total, v_male, v_female, v_unspecified
+  FROM public.profiles
+  WHERE role = 'customer'::user_role;
+
+  RETURN jsonb_build_object(
+    'total_customers', v_total,
+    'male_count', v_male,
+    'female_count', v_female,
+    'unspecified_count', v_unspecified
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.get_admin_customer_analytics(
+  p_start_date DATE DEFAULT NULL,
+  p_end_date DATE DEFAULT NULL,
+  p_tz TEXT DEFAULT 'Asia/Kolkata'
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_caller_role user_role;
+  v_tz TEXT := COALESCE(NULLIF(TRIM(p_tz), ''), 'Asia/Kolkata');
+  v_start_ts TIMESTAMPTZ;
+  v_end_ts TIMESTAMPTZ;
+  v_demo JSONB;
+  v_daily JSONB;
+  v_bookings JSONB;
+  v_retention JSONB;
+  v_prefs JSONB;
+  v_revenue JSONB;
+BEGIN
+  SELECT role INTO v_caller_role FROM public.profiles WHERE id = auth.uid();
+  IF v_caller_role IS DISTINCT FROM 'admin'::user_role THEN
+    RAISE EXCEPTION 'Unauthorized: admin role required.';
+  END IF;
+
+  v_start_ts := CASE WHEN p_start_date IS NOT NULL THEN (p_start_date::timestamp AT TIME ZONE v_tz) ELSE NULL END;
+  v_end_ts := CASE WHEN p_end_date IS NOT NULL THEN ((p_end_date + 1)::timestamp AT TIME ZONE v_tz) ELSE NULL END;
+
+  SELECT jsonb_build_object(
+    'total_customers', COUNT(*),
+    'male_count', COUNT(*) FILTER (WHERE LOWER(TRIM(COALESCE(gender, ''))) = 'male'),
+    'female_count', COUNT(*) FILTER (WHERE LOWER(TRIM(COALESCE(gender, ''))) = 'female'),
+    'unspecified_count', COUNT(*) FILTER (WHERE LOWER(TRIM(COALESCE(gender, ''))) NOT IN ('male', 'female')),
+    'new_registrations', COUNT(*) FILTER (WHERE (v_start_ts IS NULL OR created_at >= v_start_ts) AND (v_end_ts IS NULL OR created_at < v_end_ts)),
+    'male_registrations', COUNT(*) FILTER (WHERE LOWER(TRIM(COALESCE(gender, ''))) = 'male' AND (v_start_ts IS NULL OR created_at >= v_start_ts) AND (v_end_ts IS NULL OR created_at < v_end_ts)),
+    'female_registrations', COUNT(*) FILTER (WHERE LOWER(TRIM(COALESCE(gender, ''))) = 'female' AND (v_start_ts IS NULL OR created_at >= v_start_ts) AND (v_end_ts IS NULL OR created_at < v_end_ts)),
+    'unspecified_registrations', COUNT(*) FILTER (WHERE LOWER(TRIM(COALESCE(gender, ''))) NOT IN ('male', 'female') AND (v_start_ts IS NULL OR created_at >= v_start_ts) AND (v_end_ts IS NULL OR created_at < v_end_ts))
+  ) INTO v_demo FROM public.profiles WHERE role = 'customer'::user_role;
+
+  SELECT COALESCE(jsonb_agg(row_to_json(t) ORDER BY t.day), '[]'::jsonb) INTO v_daily FROM (
+    SELECT to_char((created_at AT TIME ZONE v_tz)::date, 'YYYY-MM-DD') AS day,
+      COUNT(*) FILTER (WHERE LOWER(TRIM(COALESCE(gender, ''))) = 'male') AS male,
+      COUNT(*) FILTER (WHERE LOWER(TRIM(COALESCE(gender, ''))) = 'female') AS female,
+      COUNT(*) FILTER (WHERE LOWER(TRIM(COALESCE(gender, ''))) NOT IN ('male', 'female')) AS unspecified,
+      COUNT(*) AS total
+    FROM public.profiles
+    WHERE role = 'customer'::user_role AND (v_start_ts IS NULL OR created_at >= v_start_ts) AND (v_end_ts IS NULL OR created_at < v_end_ts)
+    GROUP BY (created_at AT TIME ZONE v_tz)::date ORDER BY (created_at AT TIME ZONE v_tz)::date DESC LIMIT 90
+  ) t;
+
+  WITH scoped_entries AS (
+    SELECT qe.id, qe.customer_id, qe.shop_id, qe.status, qe.is_walkin, qe.appointment_id,
+      qe.called_at, qe.service_started_at, qe.total_duration_minutes,
+      COALESCE(qe.final_price_paise, qe.total_price_paise, qe.original_price_paise, qe.collected_paise, 0)::BIGINT AS service_paise,
+      COALESCE(qe.fee_paise, ROUND(COALESCE(qe.platform_fee_inr, 0) * 100)::BIGINT, 0) AS fee_paise, qe.created_at,
+      CASE WHEN qe.customer_id IS NULL THEN 'guest' WHEN LOWER(TRIM(COALESCE(p.gender, ''))) = 'male' THEN 'male'
+           WHEN LOWER(TRIM(COALESCE(p.gender, ''))) = 'female' THEN 'female' ELSE 'unspecified' END AS gender_bucket
+    FROM public.queue_entries qe LEFT JOIN public.profiles p ON p.id = qe.customer_id
+    WHERE (v_start_ts IS NULL OR qe.created_at >= v_start_ts) AND (v_end_ts IS NULL OR qe.created_at < v_end_ts)
+  ), customer_booking_counts AS (
+    SELECT customer_id, COUNT(*) AS cnt FROM scoped_entries WHERE customer_id IS NOT NULL GROUP BY customer_id
+  )
+  SELECT jsonb_build_object(
+    'total_bookings', COUNT(*),
+    'male_bookings', COUNT(*) FILTER (WHERE gender_bucket = 'male'),
+    'female_bookings', COUNT(*) FILTER (WHERE gender_bucket = 'female'),
+    'unspecified_bookings', COUNT(*) FILTER (WHERE gender_bucket = 'unspecified'),
+    'guest_bookings', COUNT(*) FILTER (WHERE gender_bucket = 'guest'),
+    'online_bookings', COUNT(*) FILTER (WHERE COALESCE(is_walkin, false) = false AND appointment_id IS NULL),
+    'walkin_bookings', COUNT(*) FILTER (WHERE COALESCE(is_walkin, false) = true),
+    'appointment_bookings', COUNT(*) FILTER (WHERE appointment_id IS NOT NULL),
+    'completed_bookings', COUNT(*) FILTER (WHERE status = 'completed'),
+    'cancelled_bookings', COUNT(*) FILTER (WHERE status = 'cancelled'),
+    'no_show_bookings', COUNT(*) FILTER (WHERE status = 'no_show'),
+    'unique_booking_customers', (SELECT COUNT(*) FROM customer_booking_counts),
+    'repeat_customers', (SELECT COUNT(*) FROM customer_booking_counts WHERE cnt > 1),
+    'avg_wait_minutes', COALESCE(ROUND(AVG(CASE WHEN COALESCE(service_started_at, called_at) IS NOT NULL THEN GREATEST(0, EXTRACT(EPOCH FROM (COALESCE(service_started_at, called_at) - created_at)) / 60.0) END)::numeric, 1), 0),
+    'avg_service_duration_minutes', COALESCE(ROUND(AVG(NULLIF(total_duration_minutes, 0))::numeric, 1), 0),
+    'avg_booking_value_paise', COALESCE(ROUND(AVG(service_paise)::numeric), 0)
+  ) INTO v_bookings FROM scoped_entries;
+
+  WITH scoped_customers AS (
+    SELECT qe.customer_id,
+      CASE WHEN LOWER(TRIM(COALESCE(p.gender, ''))) = 'male' THEN 'male'
+           WHEN LOWER(TRIM(COALESCE(p.gender, ''))) = 'female' THEN 'female' ELSE 'unspecified' END AS gender_bucket,
+      COUNT(*) AS period_count,
+      (SELECT COUNT(*) FROM public.queue_entries qe2 WHERE qe2.customer_id = qe.customer_id) AS lifetime_count
+    FROM public.queue_entries qe JOIN public.profiles p ON p.id = qe.customer_id
+    WHERE qe.customer_id IS NOT NULL AND (v_start_ts IS NULL OR qe.created_at >= v_start_ts) AND (v_end_ts IS NULL OR qe.created_at < v_end_ts)
+    GROUP BY qe.customer_id, p.gender
+  )
+  SELECT jsonb_build_object(
+    'active_customers', COUNT(*),
+    'first_time_customers', COUNT(*) FILTER (WHERE lifetime_count = 1),
+    'returning_customers', COUNT(*) FILTER (WHERE lifetime_count > 1),
+    'repeat_booking_customers', COUNT(*) FILTER (WHERE period_count > 1),
+    'male_active', COUNT(*) FILTER (WHERE gender_bucket = 'male'),
+    'male_returning', COUNT(*) FILTER (WHERE gender_bucket = 'male' AND lifetime_count > 1),
+    'female_active', COUNT(*) FILTER (WHERE gender_bucket = 'female'),
+    'female_returning', COUNT(*) FILTER (WHERE gender_bucket = 'female' AND lifetime_count > 1),
+    'unspecified_active', COUNT(*) FILTER (WHERE gender_bucket = 'unspecified'),
+    'unspecified_returning', COUNT(*) FILTER (WHERE gender_bucket = 'unspecified' AND lifetime_count > 1)
+  ) INTO v_retention FROM scoped_customers;
+
+  WITH completed_prefs AS (
+    SELECT
+      CASE WHEN qe.customer_id IS NULL THEN 'guest' WHEN LOWER(TRIM(COALESCE(p.gender, ''))) = 'male' THEN 'male'
+           WHEN LOWER(TRIM(COALESCE(p.gender, ''))) = 'female' THEN 'female' ELSE 'unspecified' END AS gender_bucket,
+      COALESCE(s.salon_type::text, 'unclassified') AS salon_category
+    FROM public.queue_entries qe LEFT JOIN public.profiles p ON p.id = qe.customer_id LEFT JOIN public.shops s ON s.id = qe.shop_id
+    WHERE qe.status = 'completed' AND (v_start_ts IS NULL OR qe.created_at >= v_start_ts) AND (v_end_ts IS NULL OR qe.created_at < v_end_ts)
+  )
+  SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb) INTO v_prefs FROM (
+    SELECT g.bucket AS customer_group,
+      COUNT(cp.*) FILTER (WHERE cp.salon_category = 'men') AS men_count,
+      COUNT(cp.*) FILTER (WHERE cp.salon_category = 'women') AS women_count,
+      COUNT(cp.*) FILTER (WHERE cp.salon_category = 'unisex') AS unisex_count,
+      COUNT(cp.*) FILTER (WHERE cp.salon_category = 'unclassified') AS unclassified_count,
+      COUNT(cp.*) AS total_count
+    FROM (VALUES ('male'), ('female'), ('unspecified'), ('guest')) AS g(bucket)
+    LEFT JOIN completed_prefs cp ON cp.gender_bucket = g.bucket GROUP BY g.bucket
+  ) t;
+
+  WITH completed_fin AS (
+    SELECT
+      CASE WHEN qe.customer_id IS NULL THEN 'guest' WHEN LOWER(TRIM(COALESCE(p.gender, ''))) = 'male' THEN 'male'
+           WHEN LOWER(TRIM(COALESCE(p.gender, ''))) = 'female' THEN 'female' ELSE 'unspecified' END AS gender_bucket,
+      COALESCE(qe.is_walkin, false) AS is_walkin,
+      COALESCE(qe.final_price_paise, qe.total_price_paise, qe.original_price_paise, qe.collected_paise, 0)::BIGINT AS service_paise,
+      COALESCE(qe.fee_paise, ROUND(COALESCE(qe.platform_fee_inr, 0) * 100)::BIGINT, 0) AS fee_paise
+    FROM public.queue_entries qe LEFT JOIN public.profiles p ON p.id = qe.customer_id
+    WHERE qe.status = 'completed' AND (v_start_ts IS NULL OR qe.created_at >= v_start_ts) AND (v_end_ts IS NULL OR qe.created_at < v_end_ts)
+  ), refunds_sum AS (
+    SELECT COALESCE(SUM(amount_paise), 0)::BIGINT AS refund_paise FROM public.payment_orders
+    WHERE status = 'refunded' AND (v_start_ts IS NULL OR created_at >= v_start_ts) AND (v_end_ts IS NULL OR created_at < v_end_ts)
+  )
+  SELECT jsonb_build_object(
+    'male_service_paise', COALESCE(SUM(service_paise) FILTER (WHERE gender_bucket = 'male'), 0),
+    'female_service_paise', COALESCE(SUM(service_paise) FILTER (WHERE gender_bucket = 'female'), 0),
+    'unspecified_service_paise', COALESCE(SUM(service_paise) FILTER (WHERE gender_bucket = 'unspecified'), 0),
+    'guest_service_paise', COALESCE(SUM(service_paise) FILTER (WHERE gender_bucket = 'guest'), 0),
+    'online_fees_paise', COALESCE(SUM(fee_paise) FILTER (WHERE NOT is_walkin), 0),
+    'walkin_fees_paise', COALESCE(SUM(fee_paise) FILTER (WHERE is_walkin), 0),
+    'refund_paise', (SELECT refund_paise FROM refunds_sum),
+    'net_fees_paise', GREATEST(0, COALESCE(SUM(fee_paise), 0) - (SELECT refund_paise FROM refunds_sum))
+  ) INTO v_revenue FROM completed_fin;
+
+  RETURN jsonb_build_object(
+    'demographics', v_demo || jsonb_build_object('daily_registrations', v_daily),
+    'bookings', v_bookings, 'retention', v_retention, 'salon_preferences', v_prefs, 'revenue', v_revenue
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_admin_customer_demographics() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.get_admin_customer_analytics(DATE, DATE, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_admin_customer_demographics() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_admin_customer_analytics(DATE, DATE, TEXT) TO authenticated;
+
+-- ============================================================================
+-- Migration: 20261216000001_admin_record_settlement.sql
+-- ============================================================================
+ALTER TABLE public.financial_ledger
+  ADD COLUMN IF NOT EXISTS payment_method TEXT CHECK (payment_method IN ('upi', 'bank_transfer', 'cash', 'gateway')),
+  ADD COLUMN IF NOT EXISTS reference_number TEXT,
+  ADD COLUMN IF NOT EXISTS payment_date DATE,
+  ADD COLUMN IF NOT EXISTS notes TEXT CHECK (length(notes) <= 500),
+  ADD COLUMN IF NOT EXISTS verified_by UUID REFERENCES public.profiles(id),
+  ADD COLUMN IF NOT EXISTS verified_at TIMESTAMPTZ;
+
+CREATE UNIQUE INDEX IF NOT EXISTS financial_ledger_unique_settlement_ref
+  ON public.financial_ledger (shop_id, reference_number)
+  WHERE kind = 'settlement' AND reference_number IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION public.admin_record_settlement(
+  p_shop_id UUID,
+  p_amount_paise INTEGER,
+  p_method TEXT,
+  p_reference TEXT,
+  p_payment_date DATE DEFAULT CURRENT_DATE,
+  p_notes TEXT DEFAULT NULL,
+  p_allow_adjustment BOOLEAN DEFAULT FALSE
+) RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_admin_id UUID := auth.uid();
+  v_balance INTEGER;
+  v_clean_ref TEXT := NULLIF(TRIM(p_reference), '');
+  v_entry_id UUID;
+BEGIN
+  IF public.is_admin() IS NOT TRUE THEN
+    RAISE EXCEPTION 'Administrator required';
+  END IF;
+
+  IF p_amount_paise IS NULL OR p_amount_paise <= 0 THEN
+    RAISE EXCEPTION 'Settlement amount must be greater than zero';
+  END IF;
+
+  IF p_method NOT IN ('upi', 'bank_transfer', 'cash', 'gateway') THEN
+    RAISE EXCEPTION 'Unsupported payment method';
+  END IF;
+
+  IF v_clean_ref IS NULL THEN
+    RAISE EXCEPTION 'Transaction reference is required';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.financial_ledger
+    WHERE shop_id = p_shop_id AND kind = 'settlement' AND reference_number = v_clean_ref
+  ) THEN
+    RAISE EXCEPTION 'Duplicate settlement reference for this salon';
+  END IF;
+
+  v_balance := COALESCE((
+    SELECT SUM(amount_paise)
+    FROM public.financial_ledger
+    WHERE shop_id = p_shop_id AND kind IN ('walkin', 'settlement', 'reversal')
+  ), 0);
+
+  IF NOT p_allow_adjustment AND p_amount_paise > v_balance THEN
+    RAISE EXCEPTION 'Settlement amount (%) exceeds verified outstanding balance (%)', p_amount_paise, v_balance;
+  END IF;
+
+  INSERT INTO public.financial_ledger (
+    shop_id,
+    kind,
+    amount_paise,
+    payment_method,
+    reference_number,
+    payment_date,
+    notes,
+    verified_by,
+    verified_at
+  ) VALUES (
+    p_shop_id,
+    'settlement',
+    -p_amount_paise,
+    p_method,
+    v_clean_ref,
+    COALESCE(p_payment_date, CURRENT_DATE),
+    NULLIF(TRIM(p_notes), ''),
+    v_admin_id,
+    NOW()
+  )
+  RETURNING id INTO v_entry_id;
+
+  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, payload)
+  VALUES (
+    v_admin_id,
+    'ADMIN_SETTLEMENT_RECORDED',
+    'financial_ledger',
+    v_entry_id::TEXT,
+    jsonb_build_object(
+      'shop_id', p_shop_id,
+      'amount_paise', p_amount_paise,
+      'method', p_method,
+      'reference', v_clean_ref,
+      'payment_date', COALESCE(p_payment_date, CURRENT_DATE)
+    )
+  );
+
+  RETURN jsonb_build_object(
+    'success', TRUE,
+    'entry_id', v_entry_id,
+    'previous_balance_paise', v_balance,
+    'new_balance_paise', v_balance - p_amount_paise
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_record_settlement(UUID, INTEGER, TEXT, TEXT, DATE, TEXT, BOOLEAN) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_record_settlement(UUID, INTEGER, TEXT, TEXT, DATE, TEXT, BOOLEAN) TO authenticated;
+
+-- ============================================================================
+-- Migration: 20261216000002_admin_provision_gender_and_staff.sql
+-- ============================================================================
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE OR REPLACE FUNCTION public.mark_password_changed()
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  UPDATE public.profiles
+  SET must_change_password = FALSE, updated_at = NOW()
+  WHERE id = auth.uid();
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.mark_password_changed() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.mark_password_changed() TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.admin_assign_staff_to_shop(
+  p_user_id UUID,
+  p_shop_id UUID,
+  p_designation TEXT DEFAULT 'barber'
+) RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_clean_role TEXT := COALESCE(NULLIF(TRIM(LOWER(p_designation)), ''), 'barber');
+BEGIN
+  IF public.is_admin() IS NOT TRUE THEN
+    RAISE EXCEPTION 'Administrator required';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM public.shops WHERE id = p_shop_id) THEN
+    RAISE EXCEPTION 'Selected salon does not exist';
+  END IF;
+
+  INSERT INTO public.shop_staff (shop_id, user_id, role)
+  VALUES (p_shop_id, p_user_id, v_clean_role)
+  ON CONFLICT (shop_id, user_id) DO UPDATE
+    SET role = EXCLUDED.role;
+
+  RETURN jsonb_build_object('success', TRUE, 'shop_id', p_shop_id, 'role', v_clean_role);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_assign_staff_to_shop(UUID, UUID, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_assign_staff_to_shop(UUID, UUID, TEXT) TO authenticated;
+
+-- ============================================================================
+-- Migration: 20261216000003_admin_rbac_six_roles.sql
+-- ============================================================================
+ALTER TABLE public.profiles
+  DROP CONSTRAINT IF EXISTS profiles_admin_scope_check;
+
+ALTER TABLE public.profiles
+  ADD CONSTRAINT profiles_admin_scope_check
+  CHECK (
+    admin_scope IN (
+      'super_admin',
+      'operations_admin',
+      'finance_admin',
+      'support_admin',
+      'account_admin',
+      'analytics_admin',
+      'verification_admin',
+      'regional_manager'
+    )
+  );
+
+CREATE TABLE IF NOT EXISTS public.admin_role_permissions (
+  admin_scope TEXT NOT NULL,
+  permission TEXT NOT NULL,
+  PRIMARY KEY (admin_scope, permission)
+);
+
+INSERT INTO public.admin_role_permissions (admin_scope, permission)
+VALUES
+  ('super_admin', 'shops.view'), ('super_admin', 'shops.approve'), ('super_admin', 'shops.suspend'),
+  ('super_admin', 'queues.manage'), ('super_admin', 'accounts.view'), ('super_admin', 'accounts.create'),
+  ('super_admin', 'accounts.suspend'), ('super_admin', 'admins.manage'), ('super_admin', 'payments.view'),
+  ('super_admin', 'settlements.verify'), ('super_admin', 'refunds.process'), ('super_admin', 'fees.configure'),
+  ('super_admin', 'support.manage'), ('super_admin', 'analytics.view'), ('super_admin', 'locations.view'),
+  ('super_admin', 'audit.view'), ('super_admin', 'platform.manage'),
+  ('operations_admin', 'shops.view'), ('operations_admin', 'shops.approve'),
+  ('operations_admin', 'shops.suspend'), ('operations_admin', 'queues.manage'),
+  ('finance_admin', 'payments.view'), ('finance_admin', 'settlements.verify'), ('finance_admin', 'refunds.process'),
+  ('support_admin', 'support.manage'), ('support_admin', 'accounts.view'),
+  ('support_admin', 'payments.view'), ('support_admin', 'audit.view'),
+  ('account_admin', 'accounts.view'), ('account_admin', 'accounts.create'),
+  ('account_admin', 'accounts.suspend'), ('account_admin', 'audit.view'),
+  ('analytics_admin', 'analytics.view')
+ON CONFLICT (admin_scope, permission) DO NOTHING;
+
+ALTER TABLE public.admin_role_permissions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.admin_role_permissions FROM PUBLIC, anon;
+GRANT SELECT ON TABLE public.admin_role_permissions TO authenticated;
+DROP POLICY IF EXISTS admin_role_permissions_read ON public.admin_role_permissions;
+CREATE POLICY admin_role_permissions_read ON public.admin_role_permissions
+  FOR SELECT TO authenticated USING (public.is_admin());
+
+CREATE OR REPLACE FUNCTION public.has_admin_permission(p_permission TEXT)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_scope TEXT;
+  v_role TEXT;
+  v_state TEXT;
+BEGIN
+  SELECT role, admin_scope, account_state
+  INTO v_role, v_scope, v_state
+  FROM public.profiles
+  WHERE id = auth.uid();
+
+  IF v_role IS DISTINCT FROM 'admin' OR v_state IS DISTINCT FROM 'active' THEN
+    RETURN FALSE;
+  END IF;
+
+  IF v_scope IN ('verification_admin', 'regional_manager') THEN
+    v_scope := 'operations_admin';
+  END IF;
+
+  RETURN EXISTS (
+    SELECT 1 FROM public.admin_role_permissions
+    WHERE admin_scope = v_scope AND permission = p_permission
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.has_admin_permission(TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.has_admin_permission(TEXT) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.admin_set_admin_scope(p_user_id UUID, p_scope TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_caller_scope TEXT;
+  v_target public.profiles%ROWTYPE;
+BEGIN
+  IF public.is_admin() IS NOT TRUE THEN
+    RAISE EXCEPTION 'Administrator required';
+  END IF;
+
+  SELECT admin_scope INTO v_caller_scope FROM public.profiles WHERE id = auth.uid();
+  IF v_caller_scope IS DISTINCT FROM 'super_admin' THEN
+    RAISE EXCEPTION 'Super Admin scope required to change administrative roles';
+  END IF;
+
+  IF p_scope NOT IN (
+    'super_admin',
+    'operations_admin',
+    'finance_admin',
+    'support_admin',
+    'account_admin',
+    'analytics_admin'
+  ) THEN
+    RAISE EXCEPTION 'Invalid admin role: %', p_scope;
+  END IF;
+
+  SELECT * INTO v_target FROM public.profiles WHERE id = p_user_id FOR UPDATE;
+  IF NOT FOUND OR v_target.role <> 'admin' THEN
+    RAISE EXCEPTION 'Target account is not an administrator';
+  END IF;
+
+  IF v_target.id = auth.uid() AND p_scope <> 'super_admin' THEN
+    RAISE EXCEPTION 'Cannot demote your own Super Admin role';
+  END IF;
+
+  IF v_target.admin_scope = 'super_admin' AND p_scope <> 'super_admin' THEN
+    PERFORM pg_advisory_xact_lock(19870221);
+    IF NOT EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE role = 'admin' AND account_state = 'active' AND admin_scope = 'super_admin' AND id <> v_target.id
+    ) THEN
+      RAISE EXCEPTION 'Cannot demote the last active Super Admin';
+    END IF;
+  END IF;
+
+  UPDATE public.profiles
+  SET admin_scope = p_scope, updated_at = NOW()
+  WHERE id = p_user_id;
+
+  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, payload)
+  VALUES (
+    auth.uid(),
+    'ADMIN_SCOPE_UPDATED',
+    'profiles',
+    p_user_id::TEXT,
+    jsonb_build_object(
+      'previous_scope', v_target.admin_scope,
+      'new_scope', p_scope
+    )
+  );
+
+  RETURN jsonb_build_object('success', TRUE, 'user_id', p_user_id, 'admin_scope', p_scope);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_set_admin_scope(UUID, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_set_admin_scope(UUID, TEXT) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.bootstrap_super_admin(p_admin_uuid UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  UPDATE public.profiles
+  SET role = 'admin', admin_scope = 'super_admin', account_state = 'active', updated_at = NOW()
+  WHERE id = p_admin_uuid;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Profile % not found', p_admin_uuid;
+  END IF;
+
+  RETURN jsonb_build_object('success', TRUE, 'super_admin_id', p_admin_uuid);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.bootstrap_super_admin(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.bootstrap_super_admin(UUID) TO service_role;
+
+-- ============================================================================
+-- Migration: 20261216000004_fix_service_categories_tamil_utf8.sql
+-- ============================================================================
+INSERT INTO public.service_categories (name, name_tamil, description, audience, icon, display_order)
+VALUES
+  ('Men Haircut & Styling', 'ஆண்கள் முடி வெட்டு & ஸ்டைலிங்', 'Classic, fade, layer, kids cuts & styling', 'men', 'cut-outline', 10),
+  ('Beard & Shave', 'தாடி & ஷேவிங்', 'Trimming, shaping, clean & premium shaves', 'men', 'man-outline', 20),
+  ('Men Hair Care', 'ஆண்கள் முடி பராமரிப்பு', 'Wash, hair spa, colouring & head massage', 'men', 'water-outline', 30),
+  ('Men Skin Care', 'ஆண்கள் சரும பராமரிப்பு', 'Facial, cleanup, face massage & de-tan', 'men', 'sunny-outline', 40),
+  ('Groom & Men Packages', 'மணமகன் & ஆண்கள் தொகுப்பு', 'Combo grooming & groom packages', 'men', 'gift-outline', 50),
+  ('Women Haircut & Styling', 'பெண்கள் முடி வெட்டு & ஸ்டைலிங்', 'Trimming, layer, step, bob, blow dry & styling', 'women', 'woman-outline', 60),
+  ('Women Hair Care', 'பெண்கள் முடி பராமரிப்பு', 'Wash, spa, highlight, smoothing, keratin', 'women', 'sparkles-outline', 70),
+  ('Beauty & Threading', 'அழகு & த்ரெடிங்', 'Eyebrow/face threading, facial, de-tan & makeup', 'women', 'flower-outline', 80),
+  ('Waxing', 'வாக்சிங்', 'Hand, leg & salon-configured waxing', 'women', 'body-outline', 90),
+  ('Nail Care', 'நகம் பராமரிப்பு', 'Manicure, pedicure, nail art & extensions', 'women', 'color-palette-outline', 100),
+  ('Bridal & Occasion', 'மணப்பெண் அலங்காரம்', 'Bridal, engagement, reception makeup & saree draping', 'women', 'ribbon-outline', 110),
+  ('Common & Unisex Services', 'அனைவருக்குமான சேவைகள்', 'Common hair care, spa & family packages', 'all', 'people-outline', 120)
+ON CONFLICT (audience, name) DO UPDATE
+SET name_tamil = EXCLUDED.name_tamil,
+    updated_at = timezone('utc'::text, now())
+WHERE public.service_categories.name_tamil IS NULL
+   OR public.service_categories.name_tamil LIKE '%à®%'
+   OR public.service_categories.name_tamil LIKE '%Ã%';
 
 -- Notify PostgREST to reload the schema cache immediately
 NOTIFY pgrst, 'reload config';

@@ -12,23 +12,37 @@ import {
   type AdminMapAccountItem,
   type AdminMapRoleFilterStats,
   buildAdminMapAccounts,
+  computeAdminAccountGenderCounts,
   computeAdminMapDiagnostics,
   computeAdminMapRoleStats,
-  filterAdminMapAccounts
+  filterAndSortAdminMapAccounts
 } from '../utils/accountMapUtils';
+import type {
+  AccountDateFilter,
+  AccountGenderFilter,
+  AccountLocationFilter,
+  AccountSortOrder,
+  AccountStatusFilter
+} from '../services/adminAccountsService';
 
 declare const __DEV__: boolean | undefined;
 
 export interface UseAdminAccountMapParams {
   adminUser: AdminUser | null;
+  enabled?: boolean;
+  loadingCore?: boolean;
   shops: Shop[];
   shopStaff: AdminShopStaffItem[];
   barbers: AdminBarberItem[];
   onRealtimeShopsOrStaffChanged?: () => void;
 }
 
+const DIRECTORY_STALE_MS = 5000;
+
 export function useAdminAccountMap({
   adminUser,
+  enabled = true,
+  loadingCore = false,
   shops,
   shopStaff,
   barbers,
@@ -37,13 +51,23 @@ export function useAdminAccountMap({
   const [rawProfiles, setRawProfiles] = useState<Profile[]>([]);
   const [customerLocations, setCustomerLocations] = useState<CustomerLocationPreference[]>([]);
   const [loadingMapProfiles, setLoadingMapProfiles] = useState(false);
+  const [hasLoadedDirectory, setHasLoadedDirectory] = useState(false);
   const [mapDataError, setMapDataError] = useState<string | null>(null);
   const [roleFilter, setRoleFilter] = useState<'all' | UserRole>('all');
+  const [genderFilter, setGenderFilter] = useState<AccountGenderFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<AccountStatusFilter>('all');
+  const [locationFilter, setLocationFilter] = useState<AccountLocationFilter>('all');
+  const [dateFilter, setDateFilter] = useState<AccountDateFilter>('all');
+  const [customDateFrom, setCustomDateFrom] = useState('');
+  const [customDateTo, setCustomDateTo] = useState('');
+  const [sortOrder, setSortOrder] = useState<AccountSortOrder>('newest');
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [onlyMissingLocation, setOnlyMissingLocation] = useState(false);
 
   const reqSeqRef = useRef(0);
+  const hasLoadedDirectoryRef = useRef(false);
+  const lastFetchedAtRef = useRef(0);
   const lastLoggedDiagKeyRef = useRef('');
   const realtimeCoreCbRef = useRef(onRealtimeShopsOrStaffChanged);
   realtimeCoreCbRef.current = onRealtimeShopsOrStaffChanged;
@@ -57,10 +81,16 @@ export function useAdminAccountMap({
 
   const loadDirectoryData = useCallback(
     async (silent = false) => {
-      if (!adminUser) {
-        setRawProfiles([]);
-        setCustomerLocations([]);
-        setMapDataError(null);
+      if (!adminUser || !enabled) {
+        if (!adminUser) {
+          hasLoadedDirectoryRef.current = false;
+          lastFetchedAtRef.current = 0;
+          lastLoggedDiagKeyRef.current = '';
+          setHasLoadedDirectory(false);
+          setRawProfiles([]);
+          setCustomerLocations([]);
+          setMapDataError(null);
+        }
         return;
       }
 
@@ -73,6 +103,9 @@ export function useAdminAccountMap({
       try {
         const payload = await fetchAdminMapDirectoryData();
         if (seq === reqSeqRef.current) {
+          hasLoadedDirectoryRef.current = true;
+          lastFetchedAtRef.current = Date.now();
+          setHasLoadedDirectory(true);
           setRawProfiles(payload.profiles);
           setCustomerLocations(payload.customerLocations);
         }
@@ -88,17 +121,24 @@ export function useAdminAccountMap({
         }
       }
     },
-    [adminUser]
+    [adminUser, enabled]
   );
 
   useEffect(() => {
-    void loadDirectoryData(false);
-  }, [loadDirectoryData]);
+    if (!enabled || !adminUser) return;
+    if (!hasLoadedDirectoryRef.current) {
+      void loadDirectoryData(false);
+      return;
+    }
+    if (Date.now() - lastFetchedAtRef.current > DIRECTORY_STALE_MS) {
+      void loadDirectoryData(true);
+    }
+  }, [adminUser, enabled, loadDirectoryData]);
 
   // Realtime sync for shop coordinate updates, staff shop transfers, profile changes,
   // and customer opt-in approximate location toggles (without reloading WebView HTML).
   useEffect(() => {
-    if (!adminUser) return;
+    if (!adminUser || !enabled) return;
     const supabase = getSupabaseClient();
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
     let pendingCoreReload = false;
@@ -138,7 +178,7 @@ export function useAdminAccountMap({
       if (debounceTimer) clearTimeout(debounceTimer);
       void supabase.removeChannel(channel);
     };
-  }, [adminUser, loadDirectoryData]);
+  }, [adminUser, enabled, loadDirectoryData]);
 
   const allAccounts = useMemo<AdminMapAccountItem[]>(
     () =>
@@ -157,9 +197,40 @@ export function useAdminAccountMap({
     [allAccounts]
   );
 
+  const genderCounts = useMemo(
+    () => computeAdminAccountGenderCounts(allAccounts, roleFilter),
+    [allAccounts, roleFilter]
+  );
+
+  const effectiveLocationFilter: AccountLocationFilter = onlyMissingLocation
+    ? 'unavailable'
+    : locationFilter;
+
   const filteredAccounts = useMemo<AdminMapAccountItem[]>(
-    () => filterAdminMapAccounts(allAccounts, roleFilter, debouncedSearch, onlyMissingLocation),
-    [allAccounts, roleFilter, debouncedSearch, onlyMissingLocation]
+    () =>
+      filterAndSortAdminMapAccounts(allAccounts, {
+        roleFilter,
+        genderFilter,
+        statusFilter,
+        locationFilter: effectiveLocationFilter,
+        dateFilter,
+        customDateFrom,
+        customDateTo,
+        sortOrder,
+        searchQuery: debouncedSearch
+      }),
+    [
+      allAccounts,
+      customDateFrom,
+      customDateTo,
+      dateFilter,
+      debouncedSearch,
+      effectiveLocationFilter,
+      genderFilter,
+      roleFilter,
+      sortOrder,
+      statusFilter
+    ]
   );
 
   const mappableAccounts = useMemo<AdminMapAccountItem[]>(
@@ -168,8 +239,29 @@ export function useAdminAccountMap({
   );
 
   const roleAndSearchMatched = useMemo(
-    () => filterAdminMapAccounts(allAccounts, roleFilter, debouncedSearch, false),
-    [allAccounts, roleFilter, debouncedSearch]
+    () =>
+      filterAndSortAdminMapAccounts(allAccounts, {
+        roleFilter,
+        genderFilter,
+        statusFilter,
+        locationFilter: 'all',
+        dateFilter,
+        customDateFrom,
+        customDateTo,
+        sortOrder,
+        searchQuery: debouncedSearch
+      }),
+    [
+      allAccounts,
+      customDateFrom,
+      customDateTo,
+      dateFilter,
+      debouncedSearch,
+      genderFilter,
+      roleFilter,
+      sortOrder,
+      statusFilter
+    ]
   );
 
   const missingLocationCount = useMemo(
@@ -177,38 +269,116 @@ export function useAdminAccountMap({
     [roleAndSearchMatched]
   );
 
-  // Safe development-only diagnostics (aggregate counts only, never PII or coordinates)
+  const totalMappableCount = useMemo(
+    () => allAccounts.filter(item => item.hasLocation).length,
+    [allAccounts]
+  );
+
+  const isMapDataLoading =
+    loadingMapProfiles ||
+    (enabled && !hasLoadedDirectory && !mapDataError) ||
+    Boolean(loadingCore && shops.length === 0);
+
+  // Safe development-only diagnostics emitted once per loaded dataset after both
+  // directory profiles and core salon/staff records have finished loading.
   useEffect(() => {
-    if (!__DEV__ || !adminUser) return;
+    if (
+      !__DEV__ ||
+      !adminUser ||
+      !enabled ||
+      !hasLoadedDirectory ||
+      loadingMapProfiles ||
+      loadingCore ||
+      mapDataError
+    ) {
+      return;
+    }
     const diag = computeAdminMapDiagnostics({
       profiles: rawProfiles,
       shops,
       customerLocations,
       allItems: allAccounts,
-      renderedMarkerCount: mappableAccounts.length
+      renderedMarkerCount: totalMappableCount
     });
     const diagKey = JSON.stringify(diag);
     if (lastLoggedDiagKeyRef.current !== diagKey) {
       lastLoggedDiagKeyRef.current = diagKey;
       console.info('[AdminAccountMapDiagnostics]', diag);
     }
-  }, [adminUser, allAccounts, customerLocations, mappableAccounts.length, rawProfiles, shops]);
-
-  return {
+  }, [
+    adminUser,
     allAccounts,
-    filteredAccounts,
-    mappableAccounts,
-    roleStats,
-    missingLocationCount,
+    customerLocations,
+    enabled,
+    hasLoadedDirectory,
+    loadingCore,
     loadingMapProfiles,
     mapDataError,
-    roleFilter,
-    setRoleFilter,
-    searchInput,
-    setSearchInput,
-    debouncedSearch,
-    onlyMissingLocation,
-    setOnlyMissingLocation,
-    reloadDirectoryProfiles: () => loadDirectoryData(false)
-  };
+    rawProfiles,
+    shops,
+    totalMappableCount
+  ]);
+
+  const reloadDirectoryProfiles = useCallback(() => loadDirectoryData(false), [loadDirectoryData]);
+
+  return useMemo(
+    () => ({
+      rawProfiles,
+      allAccounts,
+      filteredAccounts,
+      mappableAccounts,
+      roleStats,
+      genderCounts,
+      missingLocationCount,
+      hasLoadedDirectory,
+      loadingMapProfiles: isMapDataLoading,
+      mapDataError,
+      roleFilter,
+      setRoleFilter,
+      genderFilter,
+      setGenderFilter,
+      statusFilter,
+      setStatusFilter,
+      locationFilter,
+      setLocationFilter,
+      dateFilter,
+      setDateFilter,
+      customDateFrom,
+      setCustomDateFrom,
+      customDateTo,
+      setCustomDateTo,
+      sortOrder,
+      setSortOrder,
+      searchInput,
+      setSearchInput,
+      debouncedSearch,
+      onlyMissingLocation,
+      setOnlyMissingLocation,
+      reloadDirectoryProfiles
+    }),
+    [
+      rawProfiles,
+      allAccounts,
+      filteredAccounts,
+      mappableAccounts,
+      roleStats,
+      genderCounts,
+      missingLocationCount,
+      hasLoadedDirectory,
+      isMapDataLoading,
+      mapDataError,
+      roleFilter,
+      genderFilter,
+      statusFilter,
+      locationFilter,
+      dateFilter,
+      customDateFrom,
+      customDateTo,
+      sortOrder,
+      searchInput,
+      debouncedSearch,
+      onlyMissingLocation,
+      reloadDirectoryProfiles
+    ]
+  );
 }

@@ -20,6 +20,46 @@ import {
   useTheme
 } from '@quickcut/ui';
 
+type CategoryFilterKey = 'all' | 'men' | 'women' | 'common';
+
+const DEFAULT_TAMIL_BY_NAME: Record<string, string> = {
+  'Men Haircut & Styling': 'ஆண்கள் முடி வெட்டு & ஸ்டைலிங்',
+  'Beard & Shave': 'தாடி & ஷேவிங்',
+  'Men Hair Care': 'ஆண்கள் முடி பராமரிப்பு',
+  'Men Skin Care': 'ஆண்கள் சரும பராமரிப்பு',
+  'Groom & Men Packages': 'மணமகன் & ஆண்கள் தொகுப்பு',
+  'Women Haircut & Styling': 'பெண்கள் முடி வெட்டு & ஸ்டைலிங்',
+  'Women Hair Care': 'பெண்கள் முடி பராமரிப்பு',
+  'Beauty & Threading': 'அழகு & த்ரெடிங்',
+  Waxing: 'வாக்சிங்',
+  'Nail Care': 'நகம் பராமரிப்பு',
+  'Bridal & Occasion': 'மணப்பெண் அலங்காரம்',
+  'Common & Unisex Services': 'அனைவருக்குமான சேவைகள்'
+};
+
+function repairCategoryTamilLabel(raw: string | null | undefined, englishName: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  if (!/[\u00c2-\u00f4]/.test(trimmed)) {
+    return trimmed;
+  }
+  const canonical = DEFAULT_TAMIL_BY_NAME[englishName.trim()];
+  if (canonical) return canonical;
+  try {
+    const bytes = new Uint8Array(trimmed.length);
+    for (let i = 0; i < trimmed.length; i += 1) {
+      bytes[i] = trimmed.charCodeAt(i) & 0xff;
+    }
+    const decoded = new TextDecoder('utf-8', { fatal: true }).decode(bytes).trim();
+    if (/[\u0b80-\u0bff]/.test(decoded)) {
+      return decoded;
+    }
+  } catch {
+    // Keep original text if not decodable as UTF-8 from Latin-1 bytes
+  }
+  return trimmed;
+}
+
 export interface ServiceCategoriesScreenProps {
   bottomInset: number;
   onBack: () => void;
@@ -29,7 +69,7 @@ export function ServiceCategoriesScreen({ bottomInset, onBack }: ServiceCategori
   const theme = useTheme();
   const [categories, setCategories] = useState<ServiceCategory[]>([]);
   const [loading, setLoading] = useState(true);
-  const [audienceFilter, setAudienceFilter] = useState<'all' | ServiceAudience>('all');
+  const [audienceFilter, setAudienceFilter] = useState<CategoryFilterKey>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [name, setName] = useState('');
   const [nameTamil, setNameTamil] = useState('');
@@ -55,9 +95,11 @@ export function ServiceCategoriesScreen({ bottomInset, onBack }: ServiceCategori
     void loadCategories();
   }, [loadCategories]);
 
-  const filtered = categories.filter(c =>
-    audienceFilter === 'all' ? true : c.audience === audienceFilter || c.audience === 'all'
-  );
+  const filtered = categories.filter(c => {
+    if (audienceFilter === 'all') return true;
+    if (audienceFilter === 'common') return c.audience === 'all';
+    return c.audience === audienceFilter;
+  });
 
   const handleSaveCategory = async () => {
     const trimmed = name.trim();
@@ -148,7 +190,7 @@ export function ServiceCategoriesScreen({ bottomInset, onBack }: ServiceCategori
 
       <FilterChips
         value={audienceFilter}
-        onChange={v => setAudienceFilter(v as 'all' | ServiceAudience)}
+        onChange={v => setAudienceFilter(v as CategoryFilterKey)}
         options={[
           { key: 'all', label: `All (${categories.length})` },
           {
@@ -158,6 +200,10 @@ export function ServiceCategoriesScreen({ bottomInset, onBack }: ServiceCategori
           {
             key: 'women',
             label: `Women (${categories.filter(c => c.audience === 'women').length})`
+          },
+          {
+            key: 'common',
+            label: `Common (${categories.filter(c => c.audience === 'all').length})`
           }
         ]}
         style={styles.chips}
@@ -172,18 +218,20 @@ export function ServiceCategoriesScreen({ bottomInset, onBack }: ServiceCategori
           subtitle="Add service categories for Men's, Women's, and Unisex salons."
         />
       ) : (
-        filtered.map(category => (
-          <Card key={category.id} padding={14} style={styles.card}>
-            <View style={styles.cardRow}>
-              <View style={styles.cardInfo}>
-                <AppText variant="body" weight="700" color="primary">
-                  {category.name}
-                </AppText>
-                {category.name_tamil ? (
-                  <AppText variant="caption" color="secondary">
-                    {category.name_tamil}
+        filtered.map(category => {
+          const displayTamil = repairCategoryTamilLabel(category.name_tamil, category.name);
+          return (
+            <Card key={category.id} padding={14} style={styles.card}>
+              <View style={styles.cardRow}>
+                <View style={styles.cardInfo}>
+                  <AppText variant="body" weight="700" color="primary">
+                    {category.name}
                   </AppText>
-                ) : null}
+                  {displayTamil ? (
+                    <AppText variant="caption" color="secondary">
+                      {displayTamil}
+                    </AppText>
+                  ) : null}
                 <View style={styles.badges}>
                   <StatusPill
                     label={category.audience.toUpperCase()}
@@ -201,15 +249,16 @@ export function ServiceCategoriesScreen({ bottomInset, onBack }: ServiceCategori
                   />
                 </View>
               </View>
-              <Button
-                label={category.is_active ? 'Disable' : 'Enable'}
-                variant="outline"
-                size="sm"
-                onPress={() => void handleToggleActive(category)}
-              />
-            </View>
-          </Card>
-        ))
+                <Button
+                  label={category.is_active ? 'Disable' : 'Enable'}
+                  variant="outline"
+                  size="sm"
+                  onPress={() => void handleToggleActive(category)}
+                />
+              </View>
+            </Card>
+          );
+        })
       )}
 
       <ModalSheet

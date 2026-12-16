@@ -12,12 +12,13 @@ import {
   StatusPill,
   UI_FLOATING_TAB_BAR_HEIGHT
 } from '@quickcut/ui';
+import { AdminRoleBadge } from '../../components/AdminRoleBadge';
 import { AdminUser } from '../../constants/admin';
 
 export interface ProfileScreenProps {
   adminUser: AdminUser;
   bottomInset: number;
-  onBack: () => void;
+  onBack?: () => void;
   onSignOut: () => void;
 }
 
@@ -28,26 +29,23 @@ export function ProfileScreen({ adminUser, bottomInset, onBack, onSignOut }: Pro
       bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + bottomInset}
       edges={['left', 'right']}
     >
-      <Button
-        label="Back to More"
-        icon="arrow-back"
-        variant="outline"
-        size="sm"
-        onPress={onBack}
-        style={styles.backBtn}
-      />
+      {onBack ? (
+        <Button
+          label="Back to More"
+          icon="arrow-back"
+          variant="outline"
+          size="sm"
+          onPress={onBack}
+          style={styles.backBtn}
+        />
+      ) : null}
 
       <Card padding={22} style={styles.identityCard}>
         <Avatar name={adminUser.name} size="lg" variant="ink" />
         <AppText variant="heading" weight="800" color="primary" style={styles.name}>
           {adminUser.name}
         </AppText>
-        <StatusPill
-          label={`Platform Administrator (${adminUser.role.toUpperCase()})`}
-          tone="accent"
-          icon="shield-checkmark-outline"
-          style={styles.rolePill}
-        />
+        <AdminRoleBadge scope={adminUser.adminScope} />
       </Card>
 
       <SectionCard title="Administrator details" style={styles.sectionCard}>

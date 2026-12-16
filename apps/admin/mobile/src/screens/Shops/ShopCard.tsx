@@ -1,14 +1,20 @@
 import React from 'react';
-import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
-import { Shop, ShopStatus } from '@quickcut/shared';
+import { Image, StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { formatShopTime12h, getSalonTypeBadge, type Language, Shop, ShopStatus } from '@quickcut/shared';
 import { AppText, Button, Card, SalonTypeBadge, StatusPill, useTheme } from '@quickcut/ui';
+import {
+  formatShortShopAddress,
+  getShopQueueStatusCategory,
+  hasValidShopCoordinates,
+  tShops
+} from './shopFilters';
 
 interface ShopCardProps {
   shop: Shop;
+  lang?: Language;
   onPress: () => void;
-  onApproveShop: (shop: Shop) => Promise<void>;
-  onSuspendShop: (shop: Shop) => void;
-  onToggleEmergencyPause: (shop: Shop) => Promise<void>;
+  onManage: (shop: Shop) => void;
   isSelected?: boolean;
   cardWidth?: number;
   style?: StyleProp<ViewStyle>;
@@ -20,115 +26,99 @@ function getShopTone(status: ShopStatus): 'success' | 'danger' | 'warning' {
   return 'warning';
 }
 
+function getQueueDisplay(shop: Shop, lang: Language): {
+  label: string;
+  color: 'success' | 'warning' | 'muted';
+} {
+  const cat = getShopQueueStatusCategory(shop);
+  if (cat === 'paused') return { label: tShops('queue_paused', lang), color: 'warning' };
+  if (cat === 'closed') return { label: tShops('closed', lang), color: 'muted' };
+  return { label: tShops('accepting_customers', lang), color: 'success' };
+}
+
 export function ShopCard({
   shop,
+  lang = 'en',
   onPress,
-  onApproveShop,
-  onSuspendShop,
-  onToggleEmergencyPause,
+  onManage,
   isSelected = false,
   cardWidth,
   style
 }: ShopCardProps) {
   const theme = useTheme();
-  const hasCoords = shop.latitude != null && shop.longitude != null;
+  const queueInfo = getQueueDisplay(shop, lang);
 
   return (
     <Card
       onPress={onPress}
-      padding={14}
-      accessibilityLabel={`Inspect shop ${shop.name}`}
+      padding={12}
+      accessibilityLabel={`Inspect salon ${shop.name}`}
       style={[
-        styles.shopCard,
+        styles.previewCard,
+        { borderRadius: 16 },
         cardWidth ? { width: cardWidth, marginBottom: 0 } : null,
         isSelected ? { borderColor: theme.colors.accent, borderWidth: 2 } : null,
         style
       ]}
     >
-      <View style={styles.cardTop}>
-        <View style={styles.cardInfo}>
-          <View style={styles.titleBadgeRow}>
-            <AppText
-              variant="body"
-              weight="800"
-              color="primary"
-              numberOfLines={1}
-              style={{ flexShrink: 1 }}
-            >
-              {shop.name}
-            </AppText>
-            <SalonTypeBadge salonType={shop.salon_type} compact />
-          </View>
-          <AppText variant="caption" color="secondary" numberOfLines={2} style={styles.shopAddress}>
-            {shop.address}
-          </AppText>
-          {shop.pending_salon_type ? (
-            <AppText variant="micro" color="accent" weight="700">
-              Pending type change → {shop.pending_salon_type}
-            </AppText>
-          ) : null}
-          <AppText variant="micro" color="muted" style={styles.shopMetaLine}>
-            {shop.phone || 'No phone'} • {hasCoords ? 'Coordinates set' : 'Location missing'}
-          </AppText>
-        </View>
+      {/* ROW 1: Salon name */}
+      <AppText
+        variant="subheading"
+        weight="800"
+        color="primary"
+        numberOfLines={2}
+        style={styles.salonName}
+      >
+        {shop.name}
+      </AppText>
 
+      {/* ROW 2: Salon type · Approval status */}
+      <View style={styles.typeStatusRow}>
+        <SalonTypeBadge salonType={shop.salon_type} compact />
+        <AppText variant="micro" color="muted">
+          ·
+        </AppText>
         <StatusPill label={shop.status.toUpperCase()} tone={getShopTone(shop.status)} />
       </View>
 
-      <View style={[styles.metaRow, { borderTopColor: theme.colors.borderSubtle }]}>
-        <AppText variant="micro" weight="600" color="secondary">
-          Hours: {shop.opening_time.slice(0, 5)} – {shop.closing_time.slice(0, 5)}
+      {/* ROW 3: Short address */}
+      <AppText variant="caption" color="secondary" numberOfLines={1} style={styles.shortAddress}>
+        {formatShortShopAddress(shop)}
+      </AppText>
+
+      {/* ROW 4: Opening hours · Queue status */}
+      <View style={styles.hoursQueueRow}>
+        <AppText variant="micro" weight="600" color="secondary" numberOfLines={1}>
+          {formatShopTime12h(shop.opening_time)} – {formatShopTime12h(shop.closing_time)}
         </AppText>
-        <AppText variant="micro" weight="700" color={shop.is_queue_paused ? 'warning' : 'success'}>
-          Queue: {shop.is_queue_paused ? 'Paused' : 'Open'}
+        <AppText variant="micro" color="muted">
+          ·
+        </AppText>
+        <AppText
+          variant="micro"
+          weight="700"
+          color={queueInfo.color}
+          numberOfLines={1}
+          style={styles.queueText}
+        >
+          {queueInfo.label}
         </AppText>
       </View>
 
-      <View style={styles.actionRow}>
-        {shop.status === 'pending' ? (
-          <>
-            <Button
-              label="Approve Shop"
-              variant="accent"
-              size="sm"
-              onPress={() => void onApproveShop(shop)}
-              style={styles.actionBtn}
-            />
-            <Button
-              label="Reject"
-              variant="danger"
-              size="sm"
-              onPress={() => onSuspendShop(shop)}
-              style={styles.actionBtn}
-            />
-          </>
-        ) : null}
-
-        {shop.status === 'approved' ? (
-          <Button
-            label="Suspend"
-            variant="danger"
-            size="sm"
-            onPress={() => onSuspendShop(shop)}
-            style={styles.actionBtn}
-          />
-        ) : null}
-
-        {shop.status === 'suspended' ? (
-          <Button
-            label="Reinstate"
-            variant="accent"
-            size="sm"
-            onPress={() => void onApproveShop(shop)}
-            style={styles.actionBtn}
-          />
-        ) : null}
-
+      {/* BOTTOM ACTION: View Details · Manage */}
+      <View style={styles.bottomActions}>
         <Button
-          label={shop.is_queue_paused ? 'Resume Queue' : 'Pause Queue'}
+          label={tShops('view_details', lang)}
           variant="outline"
           size="sm"
-          onPress={() => void onToggleEmergencyPause(shop)}
+          onPress={onPress}
+          style={styles.actionBtn}
+        />
+        <Button
+          label={tShops('manage', lang)}
+          variant="primary"
+          size="sm"
+          onPress={() => onManage(shop)}
           style={styles.actionBtn}
         />
       </View>
@@ -136,45 +126,216 @@ export function ShopCard({
   );
 }
 
+interface ShopListRowProps {
+  shop: Shop;
+  ownerName?: string | null;
+  lang?: Language;
+  onPress: () => void;
+  onManage: (shop: Shop) => void;
+}
+
+export function ShopListRow({
+  shop,
+  ownerName,
+  lang = 'en',
+  onPress,
+  onManage
+}: ShopListRowProps) {
+  const theme = useTheme();
+  const hasCoords = hasValidShopCoordinates(shop);
+  const queueInfo = getQueueDisplay(shop, lang);
+  const typeMeta = getSalonTypeBadge(shop.salon_type, lang);
+  const initials = shop.name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map(w => w[0]?.toUpperCase() || '')
+    .join('');
+
+  return (
+    <Card
+      onPress={onPress}
+      padding={12}
+      accessibilityLabel={`Inspect salon ${shop.name}`}
+      style={[styles.listCard, { borderRadius: 16 }]}
+    >
+      <View style={styles.listRowTop}>
+        {shop.logo_url ? (
+          <Image source={{ uri: shop.logo_url }} style={styles.avatarImg} />
+        ) : (
+          <View
+            style={[
+              styles.avatarFallback,
+              { backgroundColor: typeMeta.bgColor, borderColor: typeMeta.borderColor }
+            ]}
+          >
+            <AppText variant="caption" weight="800" style={{ color: typeMeta.color }}>
+              {initials || 'S'}
+            </AppText>
+          </View>
+        )}
+
+        <View style={styles.listMain}>
+          <View style={styles.listTitleRow}>
+            <AppText
+              variant="body"
+              weight="700"
+              color="primary"
+              numberOfLines={2}
+              style={styles.listName}
+            >
+              {shop.name}
+            </AppText>
+            <TouchableOpacity
+              onPress={() => onManage(shop)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`Manage ${shop.name}`}
+              style={styles.menuBtn}
+            >
+              <Ionicons name="ellipsis-vertical" size={18} color={theme.colors.textSecondary} />
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.listMetaRow}>
+            <SalonTypeBadge salonType={shop.salon_type} compact />
+            <StatusPill label={shop.status.toUpperCase()} tone={getShopTone(shop.status)} />
+          </View>
+
+          <AppText variant="caption" color="secondary" numberOfLines={1} style={styles.listAddress}>
+            {formatShortShopAddress(shop)}
+          </AppText>
+
+          <View style={styles.listFooterRow}>
+            <AppText variant="micro" weight="700" color={queueInfo.color} numberOfLines={1}>
+              {queueInfo.label}
+            </AppText>
+            {ownerName ? (
+              <AppText variant="micro" color="muted" numberOfLines={1} style={styles.ownerText}>
+                · {ownerName}
+              </AppText>
+            ) : null}
+            {!hasCoords ? (
+              <View style={styles.missingGpsTag}>
+                <Ionicons
+                  name="location-outline"
+                  size={12}
+                  color={theme.colors.status.warning.solid}
+                />
+                <AppText variant="micro" weight="700" color="warning">
+                  {tShops('missing_gps_short', lang)}
+                </AppText>
+              </View>
+            ) : null}
+          </View>
+        </View>
+      </View>
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
-  shopCard: {
-    marginBottom: 12
+  previewCard: {
+    marginBottom: 0
   },
-  cardTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 10
+  salonName: {
+    lineHeight: 21
   },
-  cardInfo: {
-    flex: 1,
-    minWidth: 0
-  },
-  titleBadgeRow: {
+  typeStatusRow: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 6
-  },
-  shopAddress: {
-    marginTop: 2
-  },
-  shopMetaLine: {
+    gap: 6,
     marginTop: 4
   },
-  metaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1
+  shortAddress: {
+    marginTop: 4
   },
-  actionRow: {
+  hoursQueueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 4
+  },
+  queueText: {
+    flexShrink: 1
+  },
+  bottomActions: {
     flexDirection: 'row',
     gap: 8,
     marginTop: 10
   },
   actionBtn: {
-    flex: 1
+    flex: 1,
+    minHeight: 40
+  },
+  listCard: {
+    marginBottom: 10
+  },
+  listRowTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10
+  },
+  avatarImg: {
+    width: 42,
+    height: 42,
+    borderRadius: 12
+  },
+  avatarFallback: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  listMain: {
+    flex: 1,
+    minWidth: 0
+  },
+  listTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 6
+  },
+  listName: {
+    flex: 1,
+    lineHeight: 20
+  },
+  menuBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: -6,
+    marginRight: -6
+  },
+  listMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 4
+  },
+  listAddress: {
+    marginTop: 4
+  },
+  listFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 4
+  },
+  ownerText: {
+    flexShrink: 1
+  },
+  missingGpsTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3
   }
 });

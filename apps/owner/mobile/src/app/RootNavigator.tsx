@@ -124,39 +124,27 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
 
   if (!app.ownerUser) {
     return (
-      <SafeAreaView
-        style={[styles.container, { backgroundColor: theme.colors.background }]}
-        edges={['top', 'left', 'right']}
-      >
-        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
-        <AuthScreen
-          loggingIn={app.loggingIn}
-          authError={app.authError}
-          onClearError={() => app.setAuthError(null)}
-          onBack={onBack}
-          onSignIn={app.handleSignIn}
-          onSignUp={app.handleSignUp}
-        />
-      </SafeAreaView>
+      <AuthScreen
+        loggingIn={app.loggingIn}
+        authError={app.authError}
+        onClearError={() => app.setAuthError(null)}
+        onBack={onBack}
+        onSignIn={app.handleSignIn}
+        onSignUp={app.handleSignUp}
+      />
     );
   }
 
   if (app.shops.length === 0 || !app.activeShop) {
     return (
-      <SafeAreaView
-        style={[styles.container, { backgroundColor: theme.colors.background }]}
-        edges={['top', 'left', 'right']}
-      >
-        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
-        <FirstShopScreen
-          ownerName={app.ownerUser.name}
-          initialDraft={app.pendingShopRecovery?.draft}
-          initialError={app.pendingShopRecovery?.error}
-          onBack={onBack}
-          onSignOut={() => void app.handleSignOut()}
-          onCreateShop={app.createAdditionalShop}
-        />
-      </SafeAreaView>
+      <FirstShopScreen
+        ownerName={app.ownerUser.name}
+        initialDraft={app.pendingShopRecovery?.draft}
+        initialError={app.pendingShopRecovery?.error}
+        onBack={onBack}
+        onSignOut={() => void app.handleSignOut()}
+        onCreateShop={app.createAdditionalShop}
+      />
     );
   }
 

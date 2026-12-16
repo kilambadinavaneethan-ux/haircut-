@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  classifyCustomerGender,
   mapSupabaseAuthError,
   normalizeIndianMobile,
   type Profile,
@@ -27,6 +28,11 @@ const ROLE_FILTERS: Array<'all' | Profile['role']> = ['all', 'customer', 'owner'
 
 export function AccountManagement({ adminId, profiles, onProfileUpdated }: AccountManagementProps) {
   const [roleFilter, setRoleFilter] = useState<'all' | Profile['role']>('all');
+  const [genderFilter, setGenderFilter] = useState<'all' | 'male' | 'female' | 'unspecified'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'suspended' | 'deactivated'>(
+    'all'
+  );
+  const [dateFilter, setDateFilter] = useState<'all' | 'today' | '7d' | '30d'>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -76,16 +82,37 @@ export function AccountManagement({ adminId, profiles, onProfileUpdated }: Accou
 
   const filteredProfiles = useMemo(() => {
     const query = searchTerm.toLowerCase();
+    const nowMs = Date.now();
+    const cutoffMs =
+      dateFilter === 'today'
+        ? new Date(new Date().setHours(0, 0, 0, 0)).getTime()
+        : dateFilter === '7d'
+          ? nowMs - 7 * 24 * 60 * 60 * 1000
+          : dateFilter === '30d'
+            ? nowMs - 30 * 24 * 60 * 60 * 1000
+            : 0;
+
     return combinedProfiles.filter(p => {
       const matchesRole = roleFilter === 'all' || p.role === roleFilter;
+      const matchesGender =
+        roleFilter !== 'customer' ||
+        genderFilter === 'all' ||
+        classifyCustomerGender(p.gender) === genderFilter;
+      const st = p.account_state ?? 'active';
+      const matchesStatus = statusFilter === 'all' || st === statusFilter;
+      const matchesDate =
+        dateFilter === 'all' || (p.created_at ? Date.parse(p.created_at) >= cutoffMs : false);
+
       const email = getWebAccountEmail(p);
       const matchesSearch =
+        !query ||
         (p.full_name && p.full_name.toLowerCase().includes(query)) ||
         email.toLowerCase().includes(query) ||
-        (p.phone && p.phone.toLowerCase().includes(query));
-      return matchesRole && matchesSearch;
+        (p.phone && p.phone.toLowerCase().includes(query)) ||
+        (p.customer_code && p.customer_code.toLowerCase().includes(query));
+      return matchesRole && matchesGender && matchesStatus && matchesDate && matchesSearch;
     });
-  }, [combinedProfiles, roleFilter, searchTerm]);
+  }, [combinedProfiles, roleFilter, genderFilter, statusFilter, dateFilter, searchTerm]);
 
   const totalPages = Math.max(1, Math.ceil(filteredProfiles.length / ITEMS_PER_PAGE));
   const paginatedProfiles = filteredProfiles.slice(
@@ -273,6 +300,7 @@ export function AccountManagement({ adminId, profiles, onProfileUpdated }: Accou
                 type="button"
                 onClick={() => {
                   setRoleFilter(rf);
+                  if (rf !== 'customer') setGenderFilter('all');
                   setCurrentPage(1);
                 }}
                 style={{
@@ -290,6 +318,77 @@ export function AccountManagement({ adminId, profiles, onProfileUpdated }: Accou
               </button>
             );
           })}
+        </div>
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          {roleFilter === 'customer' ? (
+            <select
+              aria-label="Filter by customer gender"
+              value={genderFilter}
+              onChange={e => {
+                setGenderFilter(e.target.value as 'all' | 'male' | 'female' | 'unspecified');
+                setCurrentPage(1);
+              }}
+              style={{ padding: '6px 10px', borderRadius: 6, fontSize: 12.5 }}
+            >
+              <option value="all">Gender: All</option>
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+              <option value="unspecified">Unspecified</option>
+            </select>
+          ) : null}
+
+          <select
+            aria-label="Filter by account status"
+            value={statusFilter}
+            onChange={e => {
+              setStatusFilter(e.target.value as 'all' | 'active' | 'suspended' | 'deactivated');
+              setCurrentPage(1);
+            }}
+            style={{ padding: '6px 10px', borderRadius: 6, fontSize: 12.5 }}
+          >
+            <option value="all">Status: All</option>
+            <option value="active">Active</option>
+            <option value="suspended">Suspended</option>
+            <option value="deactivated">Deactivated</option>
+          </select>
+
+          <select
+            aria-label="Filter by registration date"
+            value={dateFilter}
+            onChange={e => {
+              setDateFilter(e.target.value as 'all' | 'today' | '7d' | '30d');
+              setCurrentPage(1);
+            }}
+            style={{ padding: '6px 10px', borderRadius: 6, fontSize: 12.5 }}
+          >
+            <option value="all">Date: All Time</option>
+            <option value="today">Today</option>
+            <option value="7d">Last 7 Days</option>
+            <option value="30d">Last 30 Days</option>
+          </select>
+
+          {roleFilter !== 'all' ||
+          genderFilter !== 'all' ||
+          statusFilter !== 'all' ||
+          dateFilter !== 'all' ||
+          searchTerm ? (
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ fontSize: 12, padding: '6px 10px' }}
+              onClick={() => {
+                setRoleFilter('all');
+                setGenderFilter('all');
+                setStatusFilter('all');
+                setDateFilter('all');
+                setSearchTerm('');
+                setCurrentPage(1);
+              }}
+            >
+              Reset
+            </button>
+          ) : null}
         </div>
 
         <div style={{ flex: '1 1 240px', maxWidth: 320 }}>

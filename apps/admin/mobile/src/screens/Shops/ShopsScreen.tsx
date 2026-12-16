@@ -3,9 +3,12 @@ import {
   ActivityIndicator,
   Alert,
   AppState,
+  FlatList,
   Linking,
   Platform,
+  RefreshControl,
   StyleSheet,
+  TextInput,
   TouchableOpacity,
   View
 } from 'react-native';
@@ -14,30 +17,46 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import * as Location from 'expo-location';
 import {
   type DeviceLatLng,
-  filterAdminShopsByTypeAndStatus,
   resolveDeviceCoordinates,
   type SalonType,
   Shop
 } from '@quickcut/shared';
 import {
   AppText,
+  Button,
   EmptyState,
   ErrorBanner,
-  FilterChips,
   IconButton,
+  LoadingSkeleton,
   openDeviceLocationSettings,
-  Screen,
-  SearchBar,
   UI_FLOATING_TAB_BAR_HEIGHT,
+  usePreferences,
   useTheme
 } from '@quickcut/ui';
-import { ShopDetailStats, ShopFilterKey } from '../../constants/admin';
+import { OwnerSummary, ShopDetailStats, ShopFilterKey } from '../../constants/admin';
 import { AdminShopsMap, type AdminShopsMapHandle } from './AdminShopsMap';
-import { ShopCard } from './ShopCard';
+import { ShopActionConfirmModal } from './ShopActionConfirmModal';
+import { ShopListRow } from './ShopCard';
 import { ShopDetailModal } from './ShopDetailModal';
+import { ShopFilterSheet } from './ShopFilterSheet';
+import {
+  type ShopConfirmActionType,
+  type ShopDetailSectionKey,
+  ShopManageSheet
+} from './ShopManageSheet';
+import {
+  computeShopSummaryCounts,
+  countActiveShopFilters,
+  DEFAULT_SHOP_FILTERS,
+  filterAndSortAdminShops,
+  hasValidShopCoordinates,
+  type ShopFilterState,
+  tShops
+} from './shopFilters';
 
 export interface ShopsScreenProps {
   shops: Shop[];
+  ownerMap?: Record<string, OwnerSummary>;
   filter: ShopFilterKey;
   initialSalonTypeFilter?: 'all' | SalonType | 'unclassified';
   onChangeFilter: (next: ShopFilterKey) => void;
@@ -47,14 +66,15 @@ export interface ShopsScreenProps {
   bottomInset: number;
   onRetry: () => void;
   onRefresh: () => void;
-  onLoadShopDetail: (shop: Shop) => Promise<ShopDetailStats>;
-  onApproveShop: (shop: Shop) => Promise<void>;
-  onSuspendShop: (shop: Shop) => void;
-  onToggleEmergencyPause: (shop: Shop) => Promise<void>;
+  onLoadShopDetail: (shop: Shop, ownedSalonsCount?: number) => Promise<ShopDetailStats>;
+  onApproveShop: (shop: Shop) => Promise<boolean>;
+  onSuspendShop: (shop: Shop, options?: { reason?: string; isReject?: boolean }) => Promise<boolean>;
+  onToggleEmergencyPause: (shop: Shop) => Promise<boolean>;
 }
 
 export function ShopsScreen({
   shops,
+  ownerMap,
   filter,
   initialSalonTypeFilter = 'all',
   onChangeFilter,
@@ -70,71 +90,112 @@ export function ShopsScreen({
   onToggleEmergencyPause
 }: ShopsScreenProps) {
   const theme = useTheme();
+  const { display } = usePreferences();
+  const lang = display.language;
+
   const mapRef = useRef<AdminShopsMapHandle | null>(null);
   const [viewMode, setViewMode] = useState<'map' | 'list'>(Platform.OS !== 'web' ? 'map' : 'list');
-  const [search, setSearch] = useState('');
-  const [cityFilter, setCityFilter] = useState<string>('all');
-  const [salonTypeFilter, setSalonTypeFilter] = useState<'all' | SalonType | 'unclassified'>(
-    initialSalonTypeFilter
-  );
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [filters, setFilters] = useState<ShopFilterState>({
+    ...DEFAULT_SHOP_FILTERS,
+    approval: filter,
+    salonType: initialSalonTypeFilter
+  });
+  const [filterSheetVisible, setFilterSheetVisible] = useState(false);
 
-  useEffect(() => {
-    setSalonTypeFilter(initialSalonTypeFilter);
-  }, [initialSalonTypeFilter]);
   const [focusedShopId, setFocusedShopId] = useState<string | null>(null);
-  const [selectedShop, setSelectedShop] = useState<Shop | null>(null);
+  const [detailShop, setDetailShop] = useState<Shop | null>(null);
+  const [detailSection, setDetailSection] = useState<ShopDetailSectionKey>('salon');
   const [detailStats, setDetailStats] = useState<ShopDetailStats | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+
+  const [manageShop, setManageShop] = useState<Shop | null>(null);
+  const [confirmTarget, setConfirmTarget] = useState<{
+    shop: Shop;
+    action: ShopConfirmActionType;
+  } | null>(null);
+  const [submittingAction, setSubmittingAction] = useState(false);
+
   const [userLocation, setUserLocation] = useState<DeviceLatLng | null>(null);
   const [locatingLocation, setLocatingLocation] = useState(false);
   const [isCenteredOnUser, setIsCenteredOnUser] = useState(false);
   const locatingRef = useRef(false);
   const pendingLocationResumeRef = useRef(false);
   const userLocationRef = useRef<DeviceLatLng | null>(null);
-  const initialLocateAttemptedRef = useRef(false);
-
   userLocationRef.current = userLocation;
 
-  const counts = useMemo(
-    () => ({
-      all: shops.length,
-      pending: shops.filter(s => s.status === 'pending').length,
-      approved: shops.filter(s => s.status === 'approved').length,
-      suspended: shops.filter(s => s.status === 'suspended').length
-    }),
-    [shops]
-  );
-
-  const cities = useMemo(
-    () => Array.from(new Set(shops.map(s => (s.city || '').trim()).filter(Boolean))).sort(),
-    [shops]
-  );
-
-  const filteredShops = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const typedAndStatus = filterAdminShopsByTypeAndStatus(shops, salonTypeFilter, filter);
-    return typedAndStatus.filter(s => {
-      if (cityFilter !== 'all' && (s.city || '').trim() !== cityFilter) return false;
-      if (!q) return true;
-      return (
-        s.name.toLowerCase().includes(q) ||
-        s.address.toLowerCase().includes(q) ||
-        (s.city || '').toLowerCase().includes(q) ||
-        (s.district || '').toLowerCase().includes(q) ||
-        (s.phone || '').toLowerCase().includes(q)
-      );
+  // Sync external dashboard quick-filters
+  useEffect(() => {
+    setFilters(prev => {
+      if (prev.approval === filter && prev.salonType === initialSalonTypeFilter) return prev;
+      return {
+        ...prev,
+        approval: filter,
+        salonType: initialSalonTypeFilter
+      };
     });
-  }, [cityFilter, filter, salonTypeFilter, search, shops]);
+  }, [filter, initialSalonTypeFilter]);
+
+  // Debounced search (250ms)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  const activeFilterCount = useMemo(() => countActiveShopFilters(filters), [filters]);
+  const hasSearchOrFilter = activeFilterCount > 0 || debouncedSearch.trim().length > 0;
+
+  const filteredShops = useMemo(
+    () =>
+      filterAndSortAdminShops({
+        shops,
+        search: debouncedSearch,
+        filters,
+        ownerMap,
+        userLocation
+      }),
+    [debouncedSearch, filters, ownerMap, shops, userLocation]
+  );
+
+  const summary = useMemo(() => computeShopSummaryCounts(filteredShops), [filteredShops]);
+  const mappableFilteredCount = summary.mapped;
 
   useEffect(() => {
-    if (filteredShops.length === 0) {
+    const mappable = filteredShops.filter(hasValidShopCoordinates);
+    if (mappable.length === 0) {
       setFocusedShopId(null);
       return;
     }
-    if (!focusedShopId || !filteredShops.some(s => s.id === focusedShopId)) {
-      setFocusedShopId(filteredShops[0].id);
+    if (!focusedShopId || !mappable.some(s => s.id === focusedShopId)) {
+      setFocusedShopId(mappable[0].id);
     }
   }, [filteredShops, focusedShopId]);
+
+  const handleApplyFilters = useCallback(
+    (next: ShopFilterState) => {
+      setFilters(next);
+      if (
+        next.approval === 'all' ||
+        next.approval === 'pending' ||
+        next.approval === 'approved' ||
+        next.approval === 'suspended'
+      ) {
+        onChangeFilter(next.approval);
+      } else {
+        onChangeFilter('all');
+      }
+    },
+    [onChangeFilter]
+  );
+
+  const handleClearAllFilters = useCallback(() => {
+    setSearchInput('');
+    setDebouncedSearch('');
+    handleApplyFilters(DEFAULT_SHOP_FILTERS);
+  }, [handleApplyFilters]);
 
   const requestUserLocation = useCallback(
     async (animateOnSuccess: boolean, openSettingsIfOff = animateOnSuccess) => {
@@ -244,40 +305,68 @@ export function ShopsScreen({
     return () => sub.remove();
   }, [requestUserLocation]);
 
-  useEffect(() => {
-    if (viewMode === 'map' && !initialLocateAttemptedRef.current) {
-      initialLocateAttemptedRef.current = true;
-      void requestUserLocation(false);
-    }
-  }, [viewMode, requestUserLocation]);
+  const handleOpenDetail = useCallback(
+    async (shop: Shop, section: ShopDetailSectionKey = 'salon') => {
+      if (hasValidShopCoordinates(shop)) {
+        setFocusedShopId(shop.id);
+      }
+      setDetailSection(section);
+      setDetailShop(shop);
+      setDetailStats(null);
+      setLoadingDetail(true);
+      const ownedCount = shops.filter(s => s.owner_id === shop.owner_id).length || 1;
+      try {
+        const stats = await onLoadShopDetail(shop, ownedCount);
+        setDetailStats(stats);
+      } finally {
+        setLoadingDetail(false);
+      }
+    },
+    [onLoadShopDetail, shops]
+  );
 
-  const handleOpenDetail = async (shop: Shop) => {
+  const handleViewLocationOnMap = useCallback((shop: Shop) => {
+    if (!hasValidShopCoordinates(shop)) return;
     setFocusedShopId(shop.id);
-    setSelectedShop(shop);
-    setDetailStats(null);
-    setLoadingDetail(true);
-    try {
-      const stats = await onLoadShopDetail(shop);
-      setDetailStats(stats);
-    } finally {
-      setLoadingDetail(false);
-    }
-  };
+    setViewMode('map');
+    setTimeout(() => {
+      mapRef.current?.animateToShop(shop);
+    }, 150);
+  }, []);
 
-  const activeSelectedShop = selectedShop
-    ? shops.find(s => s.id === selectedShop.id) || selectedShop
+  const handleConfirmAction = useCallback(
+    async (shop: Shop, action: ShopConfirmActionType, reason?: string) => {
+      if (submittingAction) return;
+      setSubmittingAction(true);
+      try {
+        let ok = false;
+        if (action === 'approve' || action === 'reinstate') {
+          ok = await onApproveShop(shop);
+        } else if (action === 'suspend') {
+          ok = await onSuspendShop(shop, { reason, isReject: false });
+        } else if (action === 'reject') {
+          ok = await onSuspendShop(shop, { reason, isReject: true });
+        } else if (action === 'pause_queue' || action === 'resume_queue') {
+          ok = await onToggleEmergencyPause(shop);
+        }
+        if (ok) {
+          setConfirmTarget(null);
+        }
+      } finally {
+        setSubmittingAction(false);
+      }
+    },
+    [onApproveShop, onSuspendShop, onToggleEmergencyPause, submittingAction]
+  );
+
+  const activeDetailShop = detailShop
+    ? shops.find(s => s.id === detailShop.id) || detailShop
     : null;
 
-  const filterOptions = [
-    { key: 'all' as const, label: 'All', count: counts.all },
-    { key: 'pending' as const, label: 'Pending', count: counts.pending },
-    { key: 'approved' as const, label: 'Approved', count: counts.approved },
-    { key: 'suspended' as const, label: 'Suspended', count: counts.suspended }
-  ];
-
-  const topOverlayHeight = dataError ? 196 : 154;
+  const topOverlayHeight = dataError ? 156 : 108;
   const bottomBarOffset = Math.max(bottomInset, 10) + UI_FLOATING_TAB_BAR_HEIGHT + 12;
-  const carouselTopClearance = filteredShops.length > 0 ? bottomBarOffset + 206 : bottomBarOffset;
+  const mapControlsBottom =
+    mappableFilteredCount > 0 ? bottomBarOffset + 158 : bottomBarOffset + 16;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
@@ -289,79 +378,160 @@ export function ShopsScreen({
           userLocation={userLocation}
           topPadding={topOverlayHeight}
           bottomInset={bottomInset}
+          hasActiveFilters={hasSearchOrFilter}
+          totalShopsCount={shops.length}
+          lang={lang}
           onUserPan={() => setIsCenteredOnUser(false)}
           onSelectShop={setFocusedShopId}
           onInspectShop={shop => void handleOpenDetail(shop)}
-          onApproveShop={onApproveShop}
-          onSuspendShop={onSuspendShop}
-          onToggleEmergencyPause={onToggleEmergencyPause}
+          onManageShop={setManageShop}
+          onClearFilters={handleClearAllFilters}
           onSwitchToList={() => setViewMode('list')}
         />
       ) : (
-        <Screen
-          scroll
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + bottomInset}
-          edges={['left', 'right']}
-        >
-          <View style={{ height: topOverlayHeight - 6 }} />
-
-          <AppText variant="heading" weight="800" color="primary">
-            Barbershops ({counts.all})
-          </AppText>
-          <AppText variant="caption" color="secondary" style={styles.pageSub}>
-            Approve pending registrations, pause live queues, or suspend shops.
-          </AppText>
-
-          {loading ? (
-            <ActivityIndicator size="small" color={theme.colors.accent} style={styles.loader} />
-          ) : null}
-
-          {filteredShops.length === 0 ? (
-            <EmptyState
-              icon="storefront-outline"
-              title="No matching shops"
-              subtitle="Try switching the status filter or clearing your search query."
+        <FlatList
+          data={filteredShops}
+          keyExtractor={item => item.id}
+          initialNumToRender={12}
+          maxToRenderPerBatch={10}
+          windowSize={7}
+          contentContainerStyle={[
+            styles.listContent,
+            {
+              paddingTop: topOverlayHeight + 6,
+              paddingBottom: bottomBarOffset + 64
+            }
+          ]}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={theme.colors.accent}
             />
-          ) : (
-            filteredShops.map(shop => (
-              <ShopCard
-                key={shop.id}
-                shop={shop}
-                onPress={() => void handleOpenDetail(shop)}
-                onApproveShop={onApproveShop}
-                onSuspendShop={onSuspendShop}
-                onToggleEmergencyPause={onToggleEmergencyPause}
+          }
+          ListHeaderComponent={
+            loading && shops.length === 0 ? (
+              <View style={styles.skeletonWrap}>
+                <LoadingSkeleton lines={3} height={76} />
+              </View>
+            ) : undefined
+          }
+          ListEmptyComponent={
+            loading && shops.length === 0 ? undefined : dataError && shops.length === 0 ? (
+              <EmptyState
+                icon="cloud-offline-outline"
+                title={tShops('network_error', lang)}
+                subtitle={dataError}
+                actionLabel={tShops('retry', lang)}
+                onAction={onRetry}
               />
-            ))
+            ) : shops.length === 0 ? (
+              <EmptyState
+                icon="storefront-outline"
+                title={tShops('no_salons', lang)}
+                subtitle="Salons will appear here once owners register."
+              />
+            ) : (
+              <View style={styles.emptyFilterWrap}>
+                <EmptyState
+                  icon="search-outline"
+                  title={tShops('no_filter_results', lang)}
+                  subtitle="Adjust your search or clear active filters."
+                />
+                {hasSearchOrFilter ? (
+                  <Button
+                    label={tShops('clear_filters', lang)}
+                    variant="outline"
+                    size="sm"
+                    onPress={handleClearAllFilters}
+                    style={styles.clearFilterBtn}
+                  />
+                ) : null}
+              </View>
+            )
+          }
+          renderItem={({ item }) => (
+            <ShopListRow
+              shop={item}
+              ownerName={ownerMap?.[item.owner_id]?.full_name}
+              lang={lang}
+              onPress={() => void handleOpenDetail(item)}
+              onManage={setManageShop}
+            />
           )}
-        </Screen>
+        />
       )}
 
-      {/* Floating Search & Filter Bar (matches Customer Home discovery layout) */}
+      {/* Floating Search Bar & Compact Summary Row */}
       <View pointerEvents="box-none" style={styles.topOverlay}>
         {dataError ? (
           <ErrorBanner message={dataError} onRetry={onRetry} style={styles.errorBanner} />
         ) : null}
 
         <View style={styles.searchRow}>
-          <View style={styles.searchInputFlex}>
-            <SearchBar
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Search shops by name, address, or phone..."
-              style={[styles.searchShadow, theme.shadows.md]}
+          <View
+            style={[
+              styles.searchBox,
+              theme.shadows.md,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.borderStrong
+              }
+            ]}
+          >
+            <Ionicons name="search-outline" size={18} color={theme.colors.textMuted} />
+            <TextInput
+              style={[styles.searchInput, { color: theme.colors.text }]}
+              value={searchInput}
+              onChangeText={setSearchInput}
+              placeholder={tShops('search_placeholder', lang)}
+              placeholderTextColor={theme.colors.textMuted}
+              accessibilityLabel={tShops('search_placeholder', lang)}
+              autoCorrect={false}
+              returnKeyType="search"
             />
+            {searchInput.length > 0 ? (
+              <TouchableOpacity
+                onPress={() => {
+                  setSearchInput('');
+                  setDebouncedSearch('');
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Clear search"
+                style={styles.inlineIconBtn}
+              >
+                <Ionicons name="close-circle" size={18} color={theme.colors.textMuted} />
+              </TouchableOpacity>
+            ) : null}
+            <TouchableOpacity
+              onPress={() => setFilterSheetVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel={tShops('filter_salons', lang)}
+              style={styles.inlineIconBtn}
+            >
+              <Ionicons
+                name="options-outline"
+                size={20}
+                color={activeFilterCount > 0 ? theme.colors.accent : theme.colors.text}
+              />
+              {activeFilterCount > 0 ? (
+                <View style={[styles.filterBadge, { backgroundColor: theme.colors.accent }]}>
+                  <AppText variant="micro" weight="800" color="onAccent" style={styles.badgeText}>
+                    {activeFilterCount}
+                  </AppText>
+                </View>
+              ) : null}
+            </TouchableOpacity>
           </View>
+
           <TouchableOpacity
             onPress={onRefresh}
             disabled={refreshing || loading}
             activeOpacity={0.8}
             accessibilityRole="button"
-            accessibilityLabel="Refresh shops"
+            accessibilityLabel="Refresh salons"
             style={[
-              styles.refreshCircle,
+              styles.circleControl,
               theme.shadows.md,
               {
                 backgroundColor: theme.colors.surface,
@@ -372,123 +542,163 @@ export function ShopsScreen({
             {refreshing || loading ? (
               <ActivityIndicator size="small" color={theme.colors.accent} />
             ) : (
-              <Ionicons name="refresh" size={18} color={theme.colors.text} />
+              <Ionicons name="refresh" size={20} color={theme.colors.text} />
             )}
           </TouchableOpacity>
         </View>
 
-        <FilterChips
-          options={filterOptions}
-          value={filter}
-          onChange={onChangeFilter}
-          scrollable
-          style={styles.filterRow}
-        />
-        <FilterChips
-          options={[
-            { key: 'all' as const, label: 'All Salons' },
-            { key: 'men' as const, label: 'Men' },
-            { key: 'women' as const, label: 'Women' },
-            { key: 'unisex' as const, label: 'Unisex' },
-            { key: 'unclassified' as const, label: 'Unclassified' }
-          ]}
-          value={salonTypeFilter}
-          onChange={setSalonTypeFilter}
-          scrollable
-          style={styles.filterRow}
-        />
-        {cities.length > 0 ? (
-          <FilterChips
-            options={[
-              { key: 'all', label: 'All Cities' },
-              ...cities.map(c => ({ key: c, label: c }))
-            ]}
-            value={cityFilter}
-            onChange={setCityFilter}
-            scrollable
-            style={styles.filterRow}
-          />
-        ) : null}
-
-        <View pointerEvents="box-none" style={styles.upperSwitchRow}>
-          <TouchableOpacity
-            onPress={() => setViewMode(prev => (prev === 'map' ? 'list' : 'map'))}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityLabel={viewMode === 'map' ? 'Switch to list view' : 'Switch to map view'}
+        {/* Compact Summary Row (never show fake zeros when network failed with no cached shops) */}
+        {!(dataError && shops.length === 0) ? (
+          <View
             style={[
-              styles.viewSwitchPill,
-              theme.shadows.md,
+              styles.summaryPill,
+              theme.shadows.sm,
               {
                 backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.borderStrong
+                borderColor: theme.colors.border
               }
             ]}
           >
-            <Ionicons
-              name={viewMode === 'map' ? 'list-outline' : 'map-outline'}
-              size={16}
-              color={theme.colors.text}
-            />
-            <AppText variant="caption" weight="700" color="primary">
-              {viewMode === 'map' ? 'List View' : 'Map View'}
+            <AppText variant="micro" weight="700" color="primary" numberOfLines={1}>
+              {summary.total} {hasSearchOrFilter ? tShops('results', lang) : tShops('salons', lang)}
             </AppText>
-          </TouchableOpacity>
-        </View>
+            <AppText variant="micro" color="muted">
+              ·
+            </AppText>
+            <AppText variant="micro" weight="600" color="secondary" numberOfLines={1}>
+              {summary.mapped} {tShops('mapped', lang)}
+            </AppText>
+            <AppText variant="micro" color="muted">
+              ·
+            </AppText>
+            <TouchableOpacity
+              disabled={summary.missingGps === 0}
+              onPress={() => {
+                setFilters(prev => ({ ...prev, locationStatus: 'missing' }));
+                setViewMode('list');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`${summary.missingGps} Missing GPS`}
+              hitSlop={6}
+            >
+              <AppText
+                variant="micro"
+                weight="700"
+                color={summary.missingGps > 0 ? 'warning' : 'muted'}
+                numberOfLines={1}
+              >
+                {summary.missingGps} {tShops('missing_gps_short', lang)}
+              </AppText>
+            </TouchableOpacity>
+          </View>
+        ) : null}
       </View>
 
-      {/* Right-edge Floating Location & Fit-All Controls (Map View only) */}
-      {viewMode === 'map' ? (
-        <View
-          pointerEvents="box-none"
+      {/* Right-Edge Minimal Floating Map / List Controls (48dp touch targets) */}
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.rightControls,
+          {
+            bottom: viewMode === 'map' ? mapControlsBottom : bottomBarOffset + 16
+          }
+        ]}
+      >
+        <TouchableOpacity
+          onPress={() => setViewMode(prev => (prev === 'map' ? 'list' : 'map'))}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel={viewMode === 'map' ? 'Switch to list view' : 'Switch to map view'}
           style={[
-            styles.rightControls,
+            styles.circleControl,
+            theme.shadows.md,
             {
-              bottom: carouselTopClearance
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.borderStrong
             }
           ]}
         >
-          <TouchableOpacity
-            onPress={() => void requestUserLocation(true)}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel="My Location"
-            accessibilityState={{ busy: locatingLocation, selected: isCenteredOnUser }}
-            style={[
-              styles.locateButton,
-              theme.shadows.md,
-              {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.borderStrong
-              }
-            ]}
-          >
-            <MaterialIcons
-              name={locatingLocation ? 'location-searching' : 'my-location'}
-              size={22}
-              color={locatingLocation || isCenteredOnUser ? theme.colors.accent : theme.colors.text}
-            />
-          </TouchableOpacity>
-          {filteredShops.length > 0 ? (
-            <IconButton
-              icon="scan-outline"
-              variant="surface"
-              accessibilityLabel="Fit all filtered shops on map"
-              onPress={() => mapRef.current?.fitToShops()}
-              style={theme.shadows.md}
-            />
-          ) : null}
-        </View>
-      ) : null}
+          <Ionicons
+            name={viewMode === 'map' ? 'list-outline' : 'map-outline'}
+            size={22}
+            color={theme.colors.text}
+          />
+        </TouchableOpacity>
+
+        {viewMode === 'map' ? (
+          <>
+            <TouchableOpacity
+              onPress={() => void requestUserLocation(true)}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="My Location"
+              accessibilityState={{ busy: locatingLocation, selected: isCenteredOnUser }}
+              style={[
+                styles.circleControl,
+                theme.shadows.md,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.borderStrong
+                }
+              ]}
+            >
+              <MaterialIcons
+                name={locatingLocation ? 'location-searching' : 'my-location'}
+                size={22}
+                color={
+                  locatingLocation || isCenteredOnUser ? theme.colors.accent : theme.colors.text
+                }
+              />
+            </TouchableOpacity>
+
+            {mappableFilteredCount > 0 ? (
+              <IconButton
+                icon="scan-outline"
+                variant="surface"
+                accessibilityLabel="Fit all filtered salons on map"
+                onPress={() => mapRef.current?.fitToShops()}
+                style={[styles.circleControl, theme.shadows.md]}
+              />
+            ) : null}
+          </>
+        ) : null}
+      </View>
+
+      <ShopFilterSheet
+        visible={filterSheetVisible}
+        filters={filters}
+        shops={shops}
+        hasUserLocation={!!userLocation}
+        lang={lang}
+        onClose={() => setFilterSheetVisible(false)}
+        onApply={handleApplyFilters}
+      />
 
       <ShopDetailModal
-        shop={activeSelectedShop}
+        shop={activeDetailShop}
         detailStats={detailStats}
         loadingDetail={loadingDetail}
-        onClose={() => setSelectedShop(null)}
-        onApproveShop={onApproveShop}
-        onSuspendShop={onSuspendShop}
-        onToggleEmergencyPause={onToggleEmergencyPause}
+        initialSection={detailSection}
+        lang={lang}
+        onClose={() => setDetailShop(null)}
+        onManage={setManageShop}
+      />
+
+      <ShopManageSheet
+        shop={manageShop ? shops.find(s => s.id === manageShop.id) || manageShop : null}
+        lang={lang}
+        onClose={() => setManageShop(null)}
+        onViewDetails={(shop, section) => void handleOpenDetail(shop, section)}
+        onViewLocation={handleViewLocationOnMap}
+        onTriggerAction={(shop, action) => setConfirmTarget({ shop, action })}
+      />
+
+      <ShopActionConfirmModal
+        shop={confirmTarget?.shop ?? null}
+        action={confirmTarget?.action ?? null}
+        submitting={submittingAction}
+        onClose={() => setConfirmTarget(null)}
+        onConfirm={handleConfirmAction}
       />
     </View>
   );
@@ -503,7 +713,7 @@ const styles = StyleSheet.create({
     top: 12,
     left: 16,
     right: 16,
-    gap: 10
+    gap: 8
   },
   errorBanner: {
     marginBottom: 2
@@ -513,45 +723,46 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8
   },
-  searchInputFlex: {
-    flex: 1
-  },
-  searchShadow: {
-    marginBottom: 0
-  },
-  refreshCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  searchBox: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 14,
     borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: 12,
+    paddingRight: 4,
+    gap: 8
+  },
+  searchInput: {
+    flex: 1,
+    minHeight: 46,
+    fontSize: 14,
+    paddingVertical: 8
+  },
+  inlineIconBtn: {
+    minWidth: 40,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative'
+  },
+  filterBadge: {
+    position: 'absolute',
+    top: 5,
+    right: 3,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 4,
     alignItems: 'center',
     justifyContent: 'center'
   },
-  filterRow: {
-    marginBottom: 0
+  badgeText: {
+    fontSize: 10,
+    lineHeight: 12
   },
-  upperSwitchRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center'
-  },
-  viewSwitchPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    minHeight: 34
-  },
-  rightControls: {
-    position: 'absolute',
-    right: 16,
-    gap: 10,
-    alignItems: 'center'
-  },
-  locateButton: {
+  circleControl: {
     width: 48,
     height: 48,
     borderRadius: 24,
@@ -559,11 +770,33 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  pageSub: {
-    marginTop: 2,
+  summaryPill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1
+  },
+  rightControls: {
+    position: 'absolute',
+    right: 16,
+    gap: 10,
+    alignItems: 'center'
+  },
+  listContent: {
+    paddingHorizontal: 16
+  },
+  skeletonWrap: {
     marginBottom: 12
   },
-  loader: {
-    marginBottom: 12
+  emptyFilterWrap: {
+    alignItems: 'center',
+    gap: 10
+  },
+  clearFilterBtn: {
+    minWidth: 140
   }
 });

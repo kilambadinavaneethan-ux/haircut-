@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
+import { classifyCustomerGender, type Profile, type Shop } from '@quickcut/shared';
 import {
   AppText,
   Avatar,
@@ -10,41 +11,94 @@ import {
   StatusPill,
   useTheme
 } from '@quickcut/ui';
+import { type AdminBarberItem, type AdminShopStaffItem } from '../../constants/admin';
+import {
+  type CustomerAccountDetailStats,
+  fetchCustomerAccountDetails
+} from '../../services/adminAccountsService';
 import {
   type AdminMapAccountItem,
   formatAccountRegistrationDate,
+  formatRelativeTimeShort,
   getRolePinVisual
 } from '../../utils/accountMapUtils';
 
 interface AccountOverviewDetailModalProps {
   account: AdminMapAccountItem | null;
+  profile?: Profile | null;
+  currentAdminId?: string;
+  shops?: Shop[];
+  barbers?: AdminBarberItem[];
+  shopStaff?: AdminShopStaffItem[];
+  referralCounts?: Record<string, number>;
   onClose: () => void;
-  onOpenDirectoryForAccount?: (account: AdminMapAccountItem) => void;
+  onViewOnMap?: (account: AdminMapAccountItem) => void;
+  onEditRole?: (profile: Profile) => void;
+  onManageAccess?: (profile: Profile) => void;
 }
 
-function getLocationSourceSummary(source: AdminMapAccountItem['locationSource']): string {
-  switch (source) {
-    case 'shop_registered':
-      return 'Registered Business Shop Location';
-    case 'shop_assigned':
-      return 'Assigned Workplace Shop Location';
-    case 'customer_shared':
-      return 'Opt-in Exact GPS Location';
-    default:
-      return 'Not Shared / Not Configured';
+function getLocationAvailabilityLabel(account: AdminMapAccountItem): string {
+  if (account.role === 'customer') {
+    return account.locationSharingEnabled
+      ? 'Approximate location shared'
+      : 'Location sharing disabled';
   }
+  if (account.locationSource === 'shop_registered') return 'Salon location';
+  if (account.locationSource === 'shop_assigned') return 'Assigned salon location';
+  return 'Location unavailable';
+}
+
+function formatInr(paise: number): string {
+  return `₹${Math.round(paise / 100).toLocaleString('en-IN')}`;
 }
 
 export function AccountOverviewDetailModal({
   account,
+  profile,
+  currentAdminId,
+  shops = [],
+  barbers = [],
+  shopStaff = [],
+  referralCounts = {},
   onClose,
-  onOpenDirectoryForAccount
+  onViewOnMap,
+  onEditRole,
+  onManageAccess
 }: AccountOverviewDetailModalProps) {
   const theme = useTheme();
   const [imgFailed, setImgFailed] = useState(false);
+  const [customerStats, setCustomerStats] = useState<CustomerAccountDetailStats | null>(null);
+  const [loadingCustomerStats, setLoadingCustomerStats] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+    if (!account || account.role !== 'customer') {
+      setCustomerStats(null);
+      return;
+    }
+    let alive = true;
+    setLoadingCustomerStats(true);
+    void fetchCustomerAccountDetails(account.id)
+      .then(res => {
+        if (alive) setCustomerStats(res);
+      })
+      .catch(() => {
+        if (alive) setCustomerStats(null);
+      })
+      .finally(() => {
+        if (alive) setLoadingCustomerStats(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [account]);
 
   if (!account) {
-    return null;
+    return (
+      <ModalSheet visible={false} onClose={onClose} title="Account Details">
+        <View />
+      </ModalSheet>
+    );
   }
 
   const roleVisual = getRolePinVisual(account.role);
@@ -58,33 +112,69 @@ export function AccountOverviewDetailModal({
         ? 'danger'
         : 'warning';
 
+  const genderBucket = classifyCustomerGender(profile?.gender ?? account.gender);
+  const genderLabel =
+    genderBucket === 'male' ? 'Male' : genderBucket === 'female' ? 'Female' : 'Unspecified';
+  const phoneDisplay = profile?.phone || account.phone || 'Not provided';
+  const isCurrentAdmin = currentAdminId === account.id;
+
+  // Owner real stats
+  const ownerShops =
+    account.role === 'owner' ? shops.filter(s => s.owner_id === account.id) : [];
+  const ownerShopIds = new Set(ownerShops.map(s => s.id));
+  const ownerStaffCount =
+    account.role === 'owner'
+      ? barbers.filter(b => ownerShopIds.has(b.shop_id)).length
+      : 0;
+
+  // Staff real stats
+  const linkedBarber =
+    account.role === 'staff' ? barbers.find(b => b.user_id === account.id) : undefined;
+  const linkedStaff =
+    account.role === 'staff' ? shopStaff.find(s => s.user_id === account.id) : undefined;
+  const staffShop =
+    linkedBarber?.shop ||
+    linkedStaff?.shop ||
+    (linkedStaff?.shop_id ? shops.find(s => s.id === linkedStaff.shop_id) : undefined);
+  const staffCode =
+    linkedBarber?.referral_code || profile?.referral_code || account.accountCode;
+  const staffReferrals = referralCounts[account.id] || referralCounts[staffCode] || 0;
+
+  const updatedRel = formatRelativeTimeShort(account.locationUpdatedAt);
+
   return (
     <ModalSheet
       visible={!!account}
       onClose={onClose}
       title="Account Details"
-      subtitle="Account directory overview and authorized location metadata."
+      subtitle={`${roleVisual.label} · ${account.accountCode}`}
       footer={
         <View style={styles.footerBtns}>
-          {onOpenDirectoryForAccount ? (
+          {profile && onEditRole ? (
             <Button
-              label="Manage in List"
-              variant="primary"
-              icon="create-outline"
+              label="Edit Role"
+              variant="outline"
               onPress={() => {
                 onClose();
-                onOpenDirectoryForAccount(account);
+                onEditRole(profile);
               }}
               style={styles.flexBtn}
             />
           ) : null}
-          <Button
-            label="Close"
-            variant="outline"
-            onPress={onClose}
-            style={onOpenDirectoryForAccount ? styles.flexBtn : undefined}
-            fullWidth={!onOpenDirectoryForAccount}
-          />
+          {profile && onManageAccess && !isCurrentAdmin ? (
+            <Button
+              label="Manage Access"
+              variant="primary"
+              icon="lock-closed-outline"
+              onPress={() => {
+                onClose();
+                onManageAccess(profile);
+              }}
+              style={styles.flexBtn}
+            />
+          ) : (
+            <Button label="Close" variant="outline" onPress={onClose} style={styles.flexBtn} />
+          )}
         </View>
       }
     >
@@ -107,6 +197,7 @@ export function AccountOverviewDetailModal({
           <View style={styles.heroTextCol}>
             <AppText variant="subheading" weight="800" color="primary">
               {account.fullName}
+              {isCurrentAdmin ? ' (You)' : ''}
             </AppText>
             <View style={styles.pillsRow}>
               <StatusPill label={roleVisual.label.toUpperCase()} tone={roleVisual.tone} />
@@ -119,55 +210,161 @@ export function AccountOverviewDetailModal({
         </View>
       </Card>
 
+      {/* PERSONAL INFORMATION */}
+      <AppText variant="caption" weight="700" color="secondary" style={styles.sectionHeader}>
+        PERSONAL INFORMATION
+      </AppText>
       <View style={[styles.detailsBox, { borderColor: theme.colors.borderSubtle }]}>
-        <DetailRow label="Role" value={roleVisual.label} />
-        <DetailRow label="Account ID" value={account.accountCode} />
-        {account.shopName ? (
-          <DetailRow
-            label="Shop Name"
-            value={
-              account.branchIndex
-                ? `${account.shopName} (Branch ${account.branchIndex} of ${account.branchCount})`
-                : account.shopName
-            }
-          />
+        <DetailRow label="Full Name" value={account.fullName} />
+        <DetailRow label="QuickCut ID" value={account.accountCode} />
+        <DetailRow label="Account Type" value={roleVisual.label} />
+        {account.role === 'customer' || profile?.gender ? (
+          <DetailRow label="Gender" value={genderLabel} />
         ) : null}
-        {account.shopStatus ? (
-          <DetailRow label="Shop Status" value={account.shopStatus.toUpperCase()} />
-        ) : null}
-        {account.shopAddress ? (
-          <DetailRow label="Shop Address" value={account.shopAddress} />
-        ) : null}
-        <DetailRow label="Area / City" value={account.locationLabel} />
+        <DetailRow label="Phone" value={phoneDisplay} />
         <DetailRow
-          label="Location Sharing"
-          value={
-            account.role === 'customer'
-              ? account.locationSharingEnabled
-                ? 'Enabled (Exact)'
-                : 'Disabled (Private)'
-              : getLocationSourceSummary(account.locationSource)
-          }
+          label="Account Status"
+          value={account.accountState.replace(/_/g, ' ').toUpperCase()}
         />
-        {account.locationUpdatedAt ? (
-          <DetailRow
-            label="Location Updated"
-            value={new Date(account.locationUpdatedAt).toLocaleString()}
-          />
-        ) : null}
         <DetailRow
-          label="Map Pin Status"
-          value={account.hasLocation ? 'Displayed on Accounts Map' : 'Not Plotted on Map'}
+          label="Registered"
+          value={formatAccountRegistrationDate(account.createdAt)}
+          isLast
         />
-        <DetailRow label="Registered" value={formatAccountRegistrationDate(account.createdAt)} />
       </View>
+
+      {/* LOCATION INFORMATION */}
+      <AppText variant="caption" weight="700" color="secondary" style={styles.sectionHeader}>
+        LOCATION INFORMATION
+      </AppText>
+      <View style={[styles.detailsBox, { borderColor: theme.colors.borderSubtle }]}>
+        <DetailRow label="Area / Address" value={account.shopAddress || account.locationLabel} />
+        <DetailRow label="Location Status" value={getLocationAvailabilityLabel(account)} />
+        {account.role === 'customer' && account.hasLocation ? (
+          <DetailRow label="Accuracy" value="Approximate neighborhood (~1.1 km)" />
+        ) : null}
+        {updatedRel ? <DetailRow label="Last Updated" value={updatedRel} /> : null}
+        <DetailRow
+          label="Map Status"
+          value={account.hasLocation ? 'Displayed on Accounts Map' : 'Location unavailable'}
+          isLast
+        />
+      </View>
+
+      {account.hasLocation && onViewOnMap ? (
+        <Button
+          label="View on Map"
+          variant="outline"
+          size="sm"
+          icon="map-outline"
+          onPress={() => {
+            onClose();
+            onViewOnMap(account);
+          }}
+          style={styles.mapBtn}
+        />
+      ) : null}
+
+      {/* ROLE-SPECIFIC INFORMATION */}
+      {account.role === 'customer' ? (
+        <>
+          <AppText variant="caption" weight="700" color="secondary" style={styles.sectionHeader}>
+            CUSTOMER INFORMATION
+          </AppText>
+          {loadingCustomerStats ? (
+            <ActivityIndicator size="small" color={theme.colors.accent} style={styles.loader} />
+          ) : customerStats ? (
+            <View style={[styles.detailsBox, { borderColor: theme.colors.borderSubtle }]}>
+              <DetailRow label="Total Bookings" value={String(customerStats.totalBookings)} />
+              <DetailRow label="Completed Services" value={String(customerStats.completedBookings)} />
+              <DetailRow label="Cancelled Bookings" value={String(customerStats.cancelledBookings)} />
+              <DetailRow label="No-Shows" value={String(customerStats.noShowBookings)} />
+              <DetailRow
+                label="Current Queue Status"
+                value={
+                  customerStats.activeBookings > 0
+                    ? `${customerStats.activeBookings} active`
+                    : 'Not in queue'
+                }
+              />
+              <DetailRow
+                label="Convenience Fees Paid"
+                value={formatInr(customerStats.totalFeesPaise)}
+                isLast
+              />
+            </View>
+          ) : null}
+        </>
+      ) : null}
+
+      {account.role === 'owner' ? (
+        <>
+          <AppText variant="caption" weight="700" color="secondary" style={styles.sectionHeader}>
+            OWNER INFORMATION
+          </AppText>
+          <View style={[styles.detailsBox, { borderColor: theme.colors.borderSubtle }]}>
+            <DetailRow label="Registered Salons" value={String(ownerShops.length)} />
+            <DetailRow
+              label="Approved Salons"
+              value={String(ownerShops.filter(s => s.status === 'approved').length)}
+            />
+            <DetailRow
+              label="Pending Salons"
+              value={String(ownerShops.filter(s => s.status === 'pending').length)}
+            />
+            <DetailRow
+              label="Suspended Salons"
+              value={String(ownerShops.filter(s => s.status === 'suspended').length)}
+            />
+            <DetailRow label="Staff Count" value={String(ownerStaffCount)} isLast />
+          </View>
+        </>
+      ) : null}
+
+      {account.role === 'staff' ? (
+        <>
+          <AppText variant="caption" weight="700" color="secondary" style={styles.sectionHeader}>
+            STAFF INFORMATION
+          </AppText>
+          <View style={[styles.detailsBox, { borderColor: theme.colors.borderSubtle }]}>
+            <DetailRow label="Assigned Salon" value={staffShop?.name || account.shopName || 'Unassigned'} />
+            <DetailRow label="Staff Code" value={staffCode} />
+            <DetailRow
+              label="Availability"
+              value={
+                linkedBarber ? (linkedBarber.is_active ? 'Available / Serving' : 'On Break') : '—'
+              }
+            />
+            <DetailRow label="Referred Customers" value={String(staffReferrals)} isLast />
+          </View>
+        </>
+      ) : null}
+
+      {account.role === 'admin' ? (
+        <>
+          <AppText variant="caption" weight="700" color="secondary" style={styles.sectionHeader}>
+            ADMIN INFORMATION
+          </AppText>
+          <View style={[styles.detailsBox, { borderColor: theme.colors.borderSubtle }]}>
+            <DetailRow
+              label="Admin Scope"
+              value={(profile?.admin_scope || 'super_admin').replace(/_/g, ' ').toUpperCase()}
+            />
+            <DetailRow
+              label="Account Status"
+              value={account.accountState.replace(/_/g, ' ').toUpperCase()}
+              isLast
+            />
+          </View>
+        </>
+      ) : null}
     </ModalSheet>
   );
 }
 
 const styles = StyleSheet.create({
   heroCard: {
-    marginBottom: 14
+    marginBottom: 10
   },
   heroRow: {
     flexDirection: 'row',
@@ -175,9 +372,9 @@ const styles = StyleSheet.create({
     gap: 12
   },
   avatarImg: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     borderWidth: 2
   },
   heroTextCol: {
@@ -190,17 +387,26 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 6
   },
+  sectionHeader: {
+    marginTop: 12,
+    marginBottom: 4
+  },
   detailsBox: {
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 6
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginBottom: 4
+  },
+  mapBtn: {
+    marginTop: 8
+  },
+  loader: {
+    marginVertical: 12
   },
   footerBtns: {
     flexDirection: 'row',
     gap: 10
   },
   flexBtn: {
-    flex: 1
+    flex: 1,
+    minHeight: 48
   }
 });

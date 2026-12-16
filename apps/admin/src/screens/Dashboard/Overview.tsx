@@ -1,5 +1,12 @@
 import React from 'react';
-import type { AuditLog, Profile, QueueEntry, Shop, SupportTicket } from '@quickcut/shared';
+import {
+  computeCustomerDemographics,
+  type AuditLog,
+  type Profile,
+  type QueueEntry,
+  type Shop,
+  type SupportTicket
+} from '@quickcut/shared';
 import { AdminNavigationTab } from '../../utils/anomalyDetector';
 import { OverviewBottomPanels } from './OverviewBottomPanels';
 
@@ -30,6 +37,7 @@ export function Overview({
   const unisexSalons = shops.filter(s => s.salon_type === 'unisex').length;
   const unclassifiedSalons = shops.filter(s => !s.salon_type).length;
   const customerCount = profiles.filter(p => p.role === 'customer').length;
+  const demographics = computeCustomerDemographics(profiles);
   const staffCount = profiles.filter(p => p.role === 'staff' || p.role === 'owner').length;
   const activeQueues = queueEntries.filter(
     e => e.status === 'waiting' || e.status === 'called' || e.status === 'in_service'
@@ -141,7 +149,7 @@ export function Overview({
             )}
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 6 }}>
-            Men {menSalons} • Women {womenSalons} • Unisex {unisexSalons} • Unset{' '}
+            Men {menSalons} • Women {womenSalons} • Unisex {unisexSalons} • Unclassified{' '}
             {unclassifiedSalons}
           </div>
         </div>
@@ -317,6 +325,99 @@ export function Overview({
             Partner &amp; customer support requests
           </p>
         </div>
+      </div>
+
+      {/* Customer Demographics */}
+      <div className="admin-card" style={{ marginTop: 16 }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: 12
+          }}
+        >
+          <div>
+            <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>
+              Customer Demographics
+            </h3>
+            <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+              Total Customers: {demographics.total}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-outline"
+            style={{ fontSize: 12, padding: '6px 12px' }}
+            onClick={() => onNavigate('activity')}
+          >
+            View Analytics →
+          </button>
+        </div>
+
+        {demographics.total === 0 ? (
+          <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+            No customer registrations yet.
+          </p>
+        ) : (
+          <>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                gap: 12,
+                marginBottom: 12
+              }}
+            >
+              <div>
+                <span style={{ fontSize: 12, color: '#2563EB', fontWeight: 700 }}>● Male</span>
+                <p style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
+                  {demographics.male}
+                </p>
+                <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                  {demographics.malePct}%
+                </span>
+              </div>
+              <div>
+                <span style={{ fontSize: 12, color: '#7C3AED', fontWeight: 700 }}>● Female</span>
+                <p style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
+                  {demographics.female}
+                </p>
+                <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                  {demographics.femalePct}%
+                </span>
+              </div>
+              <div>
+                <span style={{ fontSize: 12, color: '#6B7280', fontWeight: 700 }}>● Unspecified</span>
+                <p style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
+                  {demographics.unspecified}
+                </p>
+                <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                  {demographics.unspecifiedPct}%
+                </span>
+              </div>
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                height: 8,
+                borderRadius: 4,
+                overflow: 'hidden',
+                background: 'var(--border-color)'
+              }}
+            >
+              {demographics.male > 0 ? (
+                <div style={{ flex: demographics.male, background: '#2563EB' }} />
+              ) : null}
+              {demographics.female > 0 ? (
+                <div style={{ flex: demographics.female, background: '#7C3AED' }} />
+              ) : null}
+              {demographics.unspecified > 0 ? (
+                <div style={{ flex: demographics.unspecified, background: '#6B7280' }} />
+              ) : null}
+            </div>
+          </>
+        )}
       </div>
 
       <OverviewBottomPanels

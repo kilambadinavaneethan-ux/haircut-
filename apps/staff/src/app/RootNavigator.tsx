@@ -73,34 +73,20 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   }
 
   if (!station.sessionUser) {
-    return (
-      <SafeAreaView
-        style={[styles.container, { backgroundColor: theme.colors.background }]}
-        edges={['top', 'left', 'right']}
-      >
-        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
-        <StaffAuthScreen onBack={onBack} onLoginSuccess={station.handleLoginSuccess} />
-      </SafeAreaView>
-    );
+    return <StaffAuthScreen onBack={onBack} onLoginSuccess={station.handleLoginSuccess} />;
   }
 
   if (!station.assignedShop) {
     return (
-      <SafeAreaView
-        style={[styles.container, { backgroundColor: theme.colors.background }]}
-        edges={['top', 'left', 'right']}
-      >
-        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
-        <JoinShopEmptyScreen
-          userId={station.sessionUser.id}
-          email={station.sessionUser.email}
-          stationError={station.stationError}
-          onRetry={station.retryLoadShop}
-          onBack={onBack}
-          onShopSwitchSuccess={station.handleShopSwitchSuccess}
-          onSignOut={station.handleSignOut}
-        />
-      </SafeAreaView>
+      <JoinShopEmptyScreen
+        userId={station.sessionUser.id}
+        email={station.sessionUser.email}
+        stationError={station.stationError}
+        onRetry={station.retryLoadShop}
+        onBack={onBack}
+        onShopSwitchSuccess={station.handleShopSwitchSuccess}
+        onSignOut={station.handleSignOut}
+      />
     );
   }
 

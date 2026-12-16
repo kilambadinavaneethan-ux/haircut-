@@ -24,7 +24,7 @@ export interface StaffScreenProps {
   refreshing: boolean;
   dataError: string | null;
   bottomInset: number;
-  onBack: () => void;
+  onBack?: () => void;
   onRetry: () => void;
   onRefresh: () => void;
   onToggleBarberActive: (barber: Barber) => Promise<void>;
@@ -80,14 +80,16 @@ export function StaffScreen({
       bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + bottomInset}
       edges={['left', 'right']}
     >
-      <Button
-        label="Back to More"
-        icon="arrow-back"
-        variant="outline"
-        size="sm"
-        onPress={onBack}
-        style={styles.backBtn}
-      />
+      {onBack ? (
+        <Button
+          label="Back to More"
+          icon="arrow-back"
+          variant="outline"
+          size="sm"
+          onPress={onBack}
+          style={styles.backBtn}
+        />
+      ) : null}
 
       {dataError ? (
         <ErrorBanner message={dataError} onRetry={onRetry} style={styles.errorBanner} />

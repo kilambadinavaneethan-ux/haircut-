@@ -14,7 +14,17 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@quickcut/ui';
 
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+const isNewArchitecture = Boolean(
+  (globalThis as { nativeFabricUIManager?: unknown; RN$Bridgeless?: unknown })
+    .nativeFabricUIManager ||
+    (globalThis as { RN$Bridgeless?: unknown }).RN$Bridgeless
+);
+
+if (
+  !isNewArchitecture &&
+  Platform.OS === 'android' &&
+  UIManager.setLayoutAnimationEnabledExperimental
+) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 

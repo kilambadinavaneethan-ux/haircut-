@@ -16,7 +16,6 @@ interface NotificationsModule {
   ) => { remove: () => void };
   setNotificationHandler: (handler: {
     handleNotification: () => Promise<{
-      shouldShowAlert: boolean;
       shouldPlaySound: boolean;
       shouldSetBadge: boolean;
       shouldShowBanner: boolean;
@@ -46,30 +45,90 @@ interface NotificationsModule {
   AndroidImportance: { MAX: number };
 }
 
+interface ExpoConstantsModule {
+  executionEnvironment?: string;
+  appOwnership?: string | null;
+  expoConfig?: { extra?: { eas?: { projectId?: string } } } | null;
+  easConfig?: { projectId?: string } | null;
+}
+
+export function isRunningInExpoGoRuntime(): boolean {
+  try {
+    const expoPkg = require('expo') as { isRunningInExpoGo?: () => boolean };
+    if (typeof expoPkg?.isRunningInExpoGo === 'function') {
+      return expoPkg.isRunningInExpoGo();
+    }
+  } catch {
+    // Fallback to expo-constants inspection below.
+  }
+  try {
+    const constantsMod = require('expo-constants') as
+      | { default?: ExpoConstantsModule }
+      | ExpoConstantsModule;
+    const constants =
+      (constantsMod as { default?: ExpoConstantsModule })?.default ??
+      (constantsMod as ExpoConstantsModule);
+    return (
+      constants?.executionEnvironment === 'storeClient' || constants?.appOwnership === 'expo'
+    );
+  } catch {
+    return false;
+  }
+}
+
+function resolveEasProjectId(): string | undefined {
+  const envProjectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID?.trim();
+  if (envProjectId) return envProjectId;
+  try {
+    const constantsMod = require('expo-constants') as
+      | { default?: ExpoConstantsModule }
+      | ExpoConstantsModule;
+    const constants =
+      (constantsMod as { default?: ExpoConstantsModule })?.default ??
+      (constantsMod as ExpoConstantsModule);
+    return (
+      constants?.easConfig?.projectId?.trim() ||
+      constants?.expoConfig?.extra?.eas?.projectId?.trim() ||
+      undefined
+    );
+  } catch {
+    return undefined;
+  }
+}
+
 let Notifications: NotificationsModule | null = null;
 let isNotificationsSupported = false;
 
-try {
-  // Dynamic require prevents crash in Expo Go on Android where ExpoTopicSubscriptionModule is absent
-  Notifications = require('expo-notifications') as NotificationsModule;
-  if (Notifications && typeof Notifications.setNotificationHandler === 'function') {
-    Notifications.setNotificationHandler({
-      handleNotification: async () => ({
-        shouldShowAlert: true,
-        shouldPlaySound: true,
-        shouldSetBadge: false,
-        shouldShowBanner: true,
-        shouldShowList: true
-      })
-    });
-    isNotificationsSupported = true;
+if (Platform.OS !== 'web') {
+  try {
+    // Dynamic require avoids web warnings and prevents startup crashes if native notification
+    // modules are absent; local notifications still function in Expo Go and dev/prod builds.
+    Notifications = require('expo-notifications') as NotificationsModule;
+    if (Notifications && typeof Notifications.setNotificationHandler === 'function') {
+      Notifications.setNotificationHandler({
+        handleNotification: async () => ({
+          shouldPlaySound: true,
+          shouldSetBadge: false,
+          shouldShowBanner: true,
+          shouldShowList: true
+        })
+      });
+      isNotificationsSupported = true;
+    }
+  } catch {
+    // Gracefully fallback to in-app alerts when native notifications are unavailable.
   }
-} catch {
-  // Expo Go (SDK 53+) does not bundle native push/topic subscription modules.
-  // Gracefully fallback to in-app alerts.
-  console.log(
-    '[QuickCut] Native push notifications not bundled in Expo Go. In-app alerts will be used.'
-  );
+}
+
+export function isRemotePushSupported(): boolean {
+  if (Platform.OS === 'web' || !isNotificationsSupported || !Notifications) {
+    return false;
+  }
+  // Expo SDK 53+ removed Android remote push notifications from Expo Go; keep local alerts only.
+  if (Platform.OS === 'android' && isRunningInExpoGoRuntime()) {
+    return false;
+  }
+  return true;
 }
 
 export type NotificationPermissionState = 'granted' | 'denied' | 'unsupported';
@@ -191,55 +250,80 @@ export async function notifyTwoAhead(
 }
 
 let deviceToken: string | undefined;
+let lastSyncedRegistration: { token: string; enabled: boolean } | null = null;
 export async function unlinkDevice() {
   if (!deviceToken) return;
   try {
     await registerToken(deviceToken, false);
     deviceToken = undefined;
+    lastSyncedRegistration = null;
   } catch {
     /* Logout must still finish offline. */
   }
 }
 async function registerToken(device: string, enabled: boolean) {
+  if (
+    lastSyncedRegistration &&
+    lastSyncedRegistration.token === device &&
+    lastSyncedRegistration.enabled === enabled
+  ) {
+    return;
+  }
   const { error } = await (
     getSupabaseClient() as unknown as {
       rpc: (name: string, body: Record<string, unknown>) => Promise<{ error: unknown }>;
     }
   ).rpc('register_push', { device, enabled });
   if (error) throw Error('Push registration unavailable');
+  lastSyncedRegistration = { token: device, enabled };
 }
 export function watchPush(enabled: boolean, open: (screen?: string) => void) {
-  const api = Notifications,
-    projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID;
-  if (!api || !projectId || Platform.OS === 'web' || !isNotificationsSupported) return;
+  const api = Notifications;
+  if (!api || Platform.OS === 'web' || !isNotificationsSupported) return;
+
+  const response = api.addNotificationResponseReceivedListener(res => {
+    const rawScreen = res?.notification?.request?.content?.data?.screen;
+    open(typeof rawScreen === 'string' ? rawScreen : undefined);
+  });
+
+  const projectId = resolveEasProjectId();
+  if (!projectId || !isRemotePushSupported()) {
+    return () => {
+      response.remove();
+    };
+  }
+
   let live = true;
+  let syncing = false;
   async function sync() {
+    if (syncing || !live) return;
+    syncing = true;
     try {
-      if (!api || !projectId) return;
+      if (!api || !projectId || !isRemotePushSupported()) return;
       if (!enabled) {
         if (!deviceToken && (await getNotificationPermissionStatus()) === 'granted') {
           const { data } = await api.getExpoPushTokenAsync({ projectId });
-          if (live) await registerToken(data, false);
-        } else await unlinkDevice();
+          if (live && data) await registerToken(data, false);
+        } else {
+          await unlinkDevice();
+        }
         return;
       }
       if ((await getNotificationPermissionStatus()) !== 'granted') return;
       const { data } = await api.getExpoPushTokenAsync({ projectId });
-      if (!live) return;
+      if (!live || !data) return;
       if (deviceToken && deviceToken !== data) await unlinkDevice();
       if (!live) return;
       deviceToken = data;
       await registerToken(data, true);
     } catch {
       /* Local alerts remain available. */
+    } finally {
+      syncing = false;
     }
   }
   void sync();
   const refresh = api.addPushTokenListener(() => void sync());
-  const response = api.addNotificationResponseReceivedListener(res => {
-    const rawScreen = res?.notification?.request?.content?.data?.screen;
-    open(typeof rawScreen === 'string' ? rawScreen : undefined);
-  });
   return () => {
     live = false;
     refresh.remove();

@@ -4,14 +4,20 @@ import type { Database } from '../types/database';
 import type { Profile } from '../types/models';
 
 export type AdminProvisionScope =
-  'super_admin' | 'support_admin' | 'finance_admin' | 'verification_admin' | 'regional_manager';
+  | 'super_admin'
+  | 'operations_admin'
+  | 'finance_admin'
+  | 'support_admin'
+  | 'account_admin'
+  | 'analytics_admin';
 
 export const ADMIN_PROVISION_SCOPES: readonly { key: AdminProvisionScope; label: string }[] = [
   { key: 'super_admin', label: 'Super Admin' },
-  { key: 'support_admin', label: 'Support Admin' },
+  { key: 'operations_admin', label: 'Operations Admin' },
   { key: 'finance_admin', label: 'Finance Admin' },
-  { key: 'verification_admin', label: 'Verification Admin' },
-  { key: 'regional_manager', label: 'Regional Manager' }
+  { key: 'support_admin', label: 'Support Admin' },
+  { key: 'account_admin', label: 'Account Admin' },
+  { key: 'analytics_admin', label: 'Analytics Admin' }
 ];
 
 export interface ProvisionAdminWithAuthorizerParams {

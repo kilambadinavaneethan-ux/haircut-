@@ -166,15 +166,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   }
 
   if (!sessionUser) {
-    return (
-      <SafeAreaView
-        style={[styles.container, { backgroundColor: theme.colors.background }]}
-        edges={['top', 'left', 'right']}
-      >
-        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
-        <AuthScreen onBack={onBack} onAuthSuccess={completeAuthSession} />
-      </SafeAreaView>
-    );
+    return <AuthScreen onBack={onBack} onAuthSuccess={completeAuthSession} />;
   }
 
   const tabsWithStatus = CUSTOMER_TABS.map(tab =>

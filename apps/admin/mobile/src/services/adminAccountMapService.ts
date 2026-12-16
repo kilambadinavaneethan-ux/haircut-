@@ -28,7 +28,7 @@ export async function fetchAdminMapDirectoryData(): Promise<AdminAccountMapDirec
     supabase
       .from('profiles')
       .select(
-        'id, role, full_name, avatar_url, customer_code, referral_code, account_state, created_at, updated_at'
+        'id, role, full_name, phone, gender, avatar_url, customer_code, referral_code, account_state, created_at, updated_at'
       )
       .order('created_at', { ascending: false })
       .range(0, MAX_DIRECTORY_PROFILES - 1),

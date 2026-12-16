@@ -1,18 +1,29 @@
 import {
+  type AdminSubrole,
   Barber,
   CommissionSummaryResult,
+  type CustomerDemographicsSummary,
   FeeRecord,
   PlatformSettings,
   Profile,
+  type RoleTabKey,
   ShopStaff,
   UserRole
 } from '@quickcut/shared';
 import type { FloatingTabItem } from '@quickcut/ui';
 import { getCurrentMonthYYYYMM } from '../utils/adminUtils';
 
-export type AdminTabKey = 'home' | 'shops' | 'accounts' | 'fees' | 'more';
+export type AdminTabKey = RoleTabKey;
 export type MoreSubScreenKey =
-  'menu' | 'fees' | 'categories' | 'staff' | 'audit' | 'tickets' | 'profile';
+  | 'menu'
+  | 'admin_management'
+  | 'fees'
+  | 'categories'
+  | 'staff'
+  | 'audit'
+  | 'tickets'
+  | 'customer_analytics'
+  | 'profile';
 export type ShopFilterKey = 'all' | 'pending' | 'approved' | 'suspended';
 export type AccountRoleFilter = 'all' | UserRole;
 export type AuditDateRange = 'all' | 'today' | '7d' | '30d';
@@ -22,6 +33,8 @@ export interface AdminUser {
   email: string;
   name: string;
   role: UserRole;
+  adminScope: AdminSubrole | null;
+  accountState: string;
 }
 
 export type AdminBarberItem = Barber & {
@@ -37,20 +50,47 @@ export type FeeRecordWithShop = FeeRecord & {
   shop?: { name: string } | null;
 };
 
+export interface OwnerSummary {
+  full_name: string | null;
+  phone: string | null;
+}
+
 export interface ShopDetailStats {
   ownerName: string;
   ownerPhone: string | null;
+  ownedSalonsCount: number;
   servicesTotal: number;
   servicesActive: number;
   staffCount: number;
+  availableStaffCount: number;
+  onBreakStaffCount: number;
+  servingStaffCount: number;
+  waitingCount: number;
+  inServiceCount: number;
+  completedTodayCount: number;
   completed30d: number;
+  onlineBookingsCount: number;
+  walkInCount: number;
+  appointmentsCount: number;
+  avgWaitMinutes: number | null;
+  facilities: string[];
+  onlineFeesPaise: number;
+  walkinFeesPaise: number;
+  pendingSettlementPaise: number;
+  settledPaise: number;
+  disputeStatus: string | null;
 }
 
 export interface ProvisionedAccountReceipt {
+  userId?: string;
+  accountCode?: string;
   name: string;
   email: string;
   password: string;
   role: UserRole;
+  gender?: 'male' | 'female' | null;
+  shopName?: string | null;
+  designation?: string | null;
 }
 
 export interface DashboardMetrics {
@@ -63,6 +103,7 @@ export interface DashboardMetrics {
   shopsUnisex: number;
   shopsUnclassified: number;
   customersCount: number;
+  customerDemographics: CustomerDemographicsSummary;
   ownersCount: number;
   staffCount: number;
   adminsCount: number;
@@ -106,6 +147,15 @@ export const EMPTY_METRICS: DashboardMetrics = {
   shopsUnisex: 0,
   shopsUnclassified: 0,
   customersCount: 0,
+  customerDemographics: {
+    total: 0,
+    male: 0,
+    female: 0,
+    unspecified: 0,
+    malePct: 0,
+    femalePct: 0,
+    unspecifiedPct: 0
+  },
   ownersCount: 0,
   staffCount: 0,
   adminsCount: 0,

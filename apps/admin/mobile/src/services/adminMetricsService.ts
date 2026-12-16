@@ -1,5 +1,17 @@
-import { Shop, SupportTicket, getSupabaseClient } from '@quickcut/shared';
-import { AdminBarberItem, AdminShopStaffItem, DashboardMetrics } from '../constants/admin';
+import {
+  computeCustomerDemographics,
+  type CustomerDemographicsSummary,
+  type Profile,
+  Shop,
+  SupportTicket,
+  getSupabaseClient
+} from '@quickcut/shared';
+import {
+  AdminBarberItem,
+  AdminShopStaffItem,
+  DashboardMetrics,
+  OwnerSummary
+} from '../constants/admin';
 import { getCurrentMonthYYYYMM, getLocalMidnightIso } from '../utils/adminUtils';
 
 export interface CoreDashboardBundle {
@@ -7,6 +19,7 @@ export interface CoreDashboardBundle {
   tickets: SupportTicket[];
   barbers: AdminBarberItem[];
   shopStaff: AdminShopStaffItem[];
+  ownerMap: Record<string, OwnerSummary>;
   referralCounts: Record<string, number>;
   metrics: DashboardMetrics;
   firstError: string | null;
@@ -36,7 +49,10 @@ export async function fetchCoreDashboardData(): Promise<CoreDashboardBundle> {
     completed30dRes,
     signupsTodayRes,
     feePolicyRes,
-    settlementOverviewRes
+    settlementOverviewRes,
+    demographicsRpcRes,
+    customerGenderRowsRes,
+    ownerProfilesRes
   ] = await Promise.all([
     supabase.from('shops').select('*').order('created_at', { ascending: false }),
     supabase.from('support_tickets').select('*').order('created_at', { ascending: false }),
@@ -82,38 +98,72 @@ export async function fetchCoreDashboardData(): Promise<CoreDashboardBundle> {
       .from('profiles')
       .select('id', { count: 'exact', head: true })
       .gte('created_at', todayIso),
-    (
-      supabase as unknown as {
-        rpc: (name: string) => Promise<{
-          data: { fees_enabled?: boolean } | null;
-          error: unknown;
-        }>;
-      }
-    )
-      .rpc('get_fee_policy')
-      .catch(() => ({ data: null, error: true })),
-    (
-      supabase as unknown as {
-        rpc: (name: string) => Promise<{
-          data: {
-            total_pending_paise?: number;
-            total_collected_paise?: number;
-            total_settled_paise?: number;
-            total_online_paise?: number;
-            open_disputes_count?: number;
-          } | null;
-          error: unknown;
-        }>;
-      }
-    )
-      .rpc('admin_settlement_overview')
-      .catch(() => ({ data: null, error: true }))
+    Promise.resolve(
+      (
+        supabase as unknown as {
+          rpc: (name: string) => Promise<{
+            data: { fees_enabled?: boolean } | null;
+            error: unknown;
+          }>;
+        }
+      ).rpc('get_fee_policy')
+    ).catch(() => ({ data: null, error: true })),
+    Promise.resolve(
+      (
+        supabase as unknown as {
+          rpc: (name: string) => Promise<{
+            data: {
+              total_pending_paise?: number;
+              total_collected_paise?: number;
+              total_settled_paise?: number;
+              total_online_paise?: number;
+              open_disputes_count?: number;
+            } | null;
+            error: unknown;
+          }>;
+        }
+      ).rpc('admin_settlement_overview')
+    ).catch(() => ({ data: null, error: true })),
+    Promise.resolve(
+      (
+        supabase as unknown as {
+          rpc: (name: string) => Promise<{
+            data: {
+              total_customers?: number;
+              male_count?: number;
+              female_count?: number;
+              unspecified_count?: number;
+            } | null;
+            error: unknown;
+          }>;
+        }
+      ).rpc('get_admin_customer_demographics')
+    ).catch(() => ({ data: null, error: true })),
+    supabase.from('profiles').select('id, role, gender').eq('role', 'customer'),
+    supabase.from('profiles').select('id, full_name, phone').eq('role', 'owner')
   ]);
 
   const shops = (shopsRes.data as unknown as Shop[]) || [];
   const tickets = (ticketsRes.data as unknown as SupportTicket[]) || [];
   const barbers = (barbersRes.data as unknown as AdminBarberItem[]) || [];
   const shopStaff = (staffRes.data as unknown as AdminShopStaffItem[]) || [];
+  const ownerMap: Record<string, OwnerSummary> = {};
+  if (ownerProfilesRes.data) {
+    (
+      ownerProfilesRes.data as unknown as {
+        id: string;
+        full_name?: string | null;
+        phone?: string | null;
+      }[]
+    ).forEach(row => {
+      if (row.id) {
+        ownerMap[row.id] = {
+          full_name: row.full_name ?? null,
+          phone: row.phone ?? null
+        };
+      }
+    });
+  }
 
   const referralCounts: Record<string, number> = {};
   if (referralsRes.data) {
@@ -179,6 +229,31 @@ export async function fetchCoreDashboardData(): Promise<CoreDashboardBundle> {
   const feesAvailable = Boolean(ov && !settlementOverviewRes.error);
   const feesEnabled = Boolean(feePolicyRes.data?.fees_enabled);
 
+  let customerDemographics: CustomerDemographicsSummary;
+  if (demographicsRpcRes.data && !demographicsRpcRes.error) {
+    const d = demographicsRpcRes.data;
+    const total = Number(d.total_customers ?? 0);
+    const male = Number(d.male_count ?? 0);
+    const female = Number(d.female_count ?? 0);
+    const unspecified = Number(d.unspecified_count ?? 0);
+    customerDemographics =
+      total > 0
+        ? {
+            total,
+            male,
+            female,
+            unspecified,
+            malePct: Math.round((male / total) * 100),
+            femalePct: Math.round((female / total) * 100),
+            unspecifiedPct: Math.round((unspecified / total) * 100)
+          }
+        : { total: 0, male: 0, female: 0, unspecified: 0, malePct: 0, femalePct: 0, unspecifiedPct: 0 };
+  } else {
+    customerDemographics = computeCustomerDemographics(
+      ((customerGenderRowsRes.data as unknown as Pick<Profile, 'id' | 'role' | 'gender'>[]) || [])
+    );
+  }
+
   const firstErr =
     shopsRes.error ||
     ticketsRes.error ||
@@ -193,6 +268,7 @@ export async function fetchCoreDashboardData(): Promise<CoreDashboardBundle> {
     tickets,
     barbers,
     shopStaff,
+    ownerMap,
     referralCounts,
     metrics: {
       shopsTotal: shops.length,
@@ -203,7 +279,8 @@ export async function fetchCoreDashboardData(): Promise<CoreDashboardBundle> {
       shopsWomen,
       shopsUnisex,
       shopsUnclassified,
-      customersCount: custCountRes.count ?? 0,
+      customersCount: custCountRes.count ?? customerDemographics.total,
+      customerDemographics,
       ownersCount: ownerCountRes.count ?? 0,
       staffCount: staffCountRes.count ?? 0,
       adminsCount: adminCountRes.count ?? 0,

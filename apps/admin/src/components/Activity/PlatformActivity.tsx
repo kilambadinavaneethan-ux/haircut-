@@ -3,6 +3,7 @@ import type { Profile, QueueEntry, Service, Shop } from '@quickcut/shared';
 import type { TimelineEvent } from '../../utils/anomalyDetector';
 import { ActivityTimelineList } from './ActivityTimelineList';
 import { CompletedServicesTable, LiveQueueTable } from './ActivityTables';
+import { CustomerDemographicsPanel } from './CustomerDemographicsPanel';
 
 interface PlatformActivityProps {
   shops: Shop[];
@@ -12,12 +13,13 @@ interface PlatformActivityProps {
   realtimeConnected: boolean;
 }
 
-type ActivityViewMode = 'timeline' | 'live_queues' | 'completed';
+type ActivityViewMode = 'timeline' | 'live_queues' | 'completed' | 'demographics';
 
 const VIEW_TABS: Array<{ id: ActivityViewMode; label: string }> = [
   { id: 'timeline', label: 'Timeline Feed' },
   { id: 'live_queues', label: 'Live Queues' },
-  { id: 'completed', label: 'Completed Services' }
+  { id: 'completed', label: 'Completed Services' },
+  { id: 'demographics', label: 'Customer Demographics' }
 ];
 
 export function PlatformActivity({
@@ -263,6 +265,14 @@ export function PlatformActivity({
           getShopName={getShopName}
           getServiceName={getServiceName}
           getCustomerName={getCustomerName}
+        />
+      )}
+
+      {activeViewMode === 'demographics' && (
+        <CustomerDemographicsPanel
+          profiles={profiles}
+          queueEntries={queueEntries}
+          shops={shops}
         />
       )}
     </div>

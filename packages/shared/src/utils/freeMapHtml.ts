@@ -16,7 +16,7 @@ export interface FreeMapPadding {
 }
 
 export type FreeMapPinIcon =
-  'scissors' | 'person' | 'store' | 'shield' | 'cluster' | 'sparkles' | 'clock';
+  'scissors' | 'person' | 'store' | 'shield' | 'cluster' | 'sparkles' | 'clock' | 'male' | 'female';
 
 export interface FreeMapShopPin extends FreeMapLatLng {
   id: string;
@@ -24,6 +24,8 @@ export interface FreeMapShopPin extends FreeMapLatLng {
   isDimmed: boolean;
   icon?: FreeMapPinIcon;
   color?: string;
+  statusColor?: string;
+  genderBadge?: 'male' | 'female';
   clusterCount?: number;
   clusterMemberIds?: string[];
 }
@@ -160,6 +162,7 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
     }
 
     .qc-shop-circle {
+      position: relative;
       width: 34px;
       height: 34px;
       border-radius: 17px;
@@ -172,11 +175,43 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
       box-shadow: 0 3px 8px var(--qc-overlay);
     }
 
+    .qc-status-dot {
+      position: absolute;
+      top: -2px;
+      right: -2px;
+      width: 11px;
+      height: 11px;
+      border-radius: 6px;
+      border: 1.5px solid #FFFFFF;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+    }
+
+    .qc-gender-badge {
+      position: absolute;
+      bottom: -3px;
+      right: -3px;
+      width: 15px;
+      height: 15px;
+      border-radius: 8px;
+      border: 1.5px solid #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #FFFFFF;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+    }
+
+    .qc-gender-badge svg {
+      width: 9px !important;
+      height: 9px !important;
+    }
+
     .qc-shop-marker.is-selected .qc-shop-circle {
       width: 42px;
       height: 42px;
       border-radius: 21px;
       border: 3px solid var(--qc-accent);
+      box-shadow: 0 0 0 2px var(--qc-ink), 0 4px 10px var(--qc-overlay);
     }
 
     .qc-shop-circle svg {
@@ -447,13 +482,27 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
         '<circle cx="12" cy="12" r="9"></circle>' +
         '<polyline points="12 7 12 12 15.5 14"></polyline>' +
         '</svg>';
+      var MALE_SVG =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' +
+        '<circle cx="10" cy="14" r="5"></circle>' +
+        '<path d="M19 5l-5.4 5.4"></path>' +
+        '<path d="M15 5h4v4"></path>' +
+        '</svg>';
+      var FEMALE_SVG =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' +
+        '<circle cx="12" cy="9" r="5"></circle>' +
+        '<path d="M12 14v7"></path>' +
+        '<path d="M9 18h6"></path>' +
+        '</svg>';
       var PIN_ICONS = {
         scissors: SCISSORS_SVG,
         person: PERSON_SVG,
         store: STORE_SVG,
         shield: SHIELD_SVG,
         sparkles: SPARKLES_SVG,
-        clock: CLOCK_SVG
+        clock: CLOCK_SVG,
+        male: MALE_SVG,
+        female: FEMALE_SVG
       };
 
       function safePinColor(color) {
@@ -608,6 +657,20 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
             circle.style.borderColor = shop.isSelected ? 'var(--qc-accent)' : '#FFFFFF';
           }
           circle.innerHTML = PIN_ICONS[shop.icon] || SCISSORS_SVG;
+          var statusDotColor = safePinColor(shop.statusColor);
+          if (statusDotColor) {
+            var dot = document.createElement('span');
+            dot.className = 'qc-status-dot';
+            dot.style.background = statusDotColor;
+            circle.appendChild(dot);
+          }
+          if (shop.genderBadge === 'male' || shop.genderBadge === 'female') {
+            var gBadge = document.createElement('span');
+            gBadge.className = 'qc-gender-badge';
+            gBadge.style.background = shop.genderBadge === 'male' ? '#2563EB' : '#DB2777';
+            gBadge.innerHTML = shop.genderBadge === 'male' ? MALE_SVG : FEMALE_SVG;
+            circle.appendChild(gBadge);
+          }
           el.appendChild(circle);
         }
 
@@ -800,6 +863,8 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
             existing.isDimmed === shop.isDimmed &&
             existing.icon === (shop.icon || 'scissors') &&
             existing.color === (shop.color || '') &&
+            existing.statusColor === (shop.statusColor || '') &&
+            existing.genderBadge === (shop.genderBadge || '') &&
             existing.clusterCount === (shop.clusterCount || 1)
           ) {
             if (
@@ -833,6 +898,8 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
             isDimmed: shop.isDimmed,
             icon: shop.icon || 'scissors',
             color: shop.color || '',
+            statusColor: shop.statusColor || '',
+            genderBadge: shop.genderBadge || '',
             clusterCount: shop.clusterCount || 1,
             latitude: shop.latitude,
             longitude: shop.longitude
@@ -960,6 +1027,10 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
               latitude: nextPin.latitude,
               longitude: nextPin.longitude
             });
+          });
+        } else {
+          map.on('click', function () {
+            postMessageToRN({ type: 'mapPress' });
           });
         }
 
@@ -1118,6 +1189,8 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
             existing.isDimmed === shop.isDimmed &&
             existing.icon === (shop.icon || 'scissors') &&
             existing.color === (shop.color || '') &&
+            existing.statusColor === (shop.statusColor || '') &&
+            existing.genderBadge === (shop.genderBadge || '') &&
             existing.clusterCount === (shop.clusterCount || 1)
           ) {
             if (
@@ -1156,6 +1229,8 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
             isDimmed: shop.isDimmed,
             icon: shop.icon || 'scissors',
             color: shop.color || '',
+            statusColor: shop.statusColor || '',
+            genderBadge: shop.genderBadge || '',
             clusterCount: shop.clusterCount || 1,
             latitude: shop.latitude,
             longitude: shop.longitude
@@ -1286,6 +1361,10 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
               latitude: nextPin.latitude,
               longitude: nextPin.longitude
             });
+          });
+        } else {
+          map.on('click', function () {
+            postMessageToRN({ type: 'mapPress' });
           });
         }
 
