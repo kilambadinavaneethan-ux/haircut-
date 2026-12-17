@@ -23,6 +23,7 @@ import {
   filterAndSortFavouriteStylists,
   filterValidMapSalons,
   formatCurrencyINR,
+  getApprovedSalonLogoUrl,
   getFavouriteSalonQueueDisplay,
   getSalonTypeBadge,
   getStylistAvailabilityInfo,
@@ -35,6 +36,7 @@ import {
   EmptyState,
   ErrorBanner,
   LoadingSkeleton,
+  SalonLogo,
   SearchBar,
   usePreferences,
   useTheme
@@ -183,12 +185,10 @@ export function FavouritesScreen({
     const canBookAgain = completedShopIds.has(shop.id) && !qd.isSuspended;
     const salonAlert = alertsMap[`salon:${shop.id}`];
     const shopExtras = shop as ShopWithQueueInfo & {
-      photo_url?: string | null;
-      image_url?: string | null;
       rating_avg?: number | null;
       rating_count?: number | null;
     };
-    const coverPhoto = shopExtras.photo_url || shopExtras.image_url;
+    const coverPhoto = getApprovedSalonLogoUrl(shop);
 
     return (
       <View
@@ -198,17 +198,9 @@ export function FavouritesScreen({
         ]}
       >
         <View style={styles.coverWrap}>
-          {coverPhoto ? (
-            <Image source={{ uri: coverPhoto }} style={styles.coverImage} resizeMode="cover" />
-          ) : (
-            <View style={styles.coverPlaceholder}>
-              <Image
-                source={require('../../../assets/trimly-logo-transparent.png')}
-                style={styles.placeholderLogo}
-                resizeMode="contain"
-              />
-            </View>
-          )}
+          <View style={styles.coverPlaceholder}>
+            <SalonLogo name={shop.name} uri={coverPhoto} size={64} />
+          </View>
           <View style={styles.coverTopRight}>
             <TouchableOpacity
               onPress={() =>

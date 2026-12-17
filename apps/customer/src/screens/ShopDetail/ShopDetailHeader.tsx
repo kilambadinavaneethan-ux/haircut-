@@ -1,8 +1,13 @@
 import React, { useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { type Barber, getSalonTypeBadge, type ShopOpenEvaluation } from '@quickcut/shared';
-import { AppText, ErrorBanner, useTheme } from '@quickcut/ui';
+import {
+  type Barber,
+  getApprovedSalonLogoUrl,
+  getSalonTypeBadge,
+  type ShopOpenEvaluation
+} from '@quickcut/shared';
+import { AppText, ErrorBanner, SalonLogo, useTheme } from '@quickcut/ui';
 import { formatCompactDistance, formatShortTime12h } from '../../utils/discoveryFilters';
 import type { ShopWithQueueInfo } from '../../utils/geo';
 import { ShopBarbersQueueSection } from './ShopBarbersQueueSection';
@@ -92,8 +97,9 @@ export function ShopDetailHeader({
 
   return (
     <View style={styles.wrap}>
-      {/* Row 1: Salon Name + Favourite Heart + Close */}
+      {/* Row 1: Salon Logo + Name + Favourite Heart + Close */}
       <View style={styles.row1}>
+        <SalonLogo name={shop.name} uri={getApprovedSalonLogoUrl(shop)} size={56} />
         <AppText variant="heading" weight="800" numberOfLines={1} style={styles.salonName}>
           {shop.name}
         </AppText>

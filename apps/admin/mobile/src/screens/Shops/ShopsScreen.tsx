@@ -35,6 +35,7 @@ import {
 } from '@quickcut/ui';
 import { OwnerSummary, ShopDetailStats, ShopFilterKey } from '../../constants/admin';
 import { AdminShopsMap, type AdminShopsMapHandle } from './AdminShopsMap';
+import { LogoApprovalsModal } from './LogoApprovalsModal';
 import { ShopActionConfirmModal } from './ShopActionConfirmModal';
 import { ShopListRow } from './ShopCard';
 import { ShopDetailModal } from './ShopDetailModal';
@@ -116,6 +117,12 @@ export function ShopsScreen({
     action: ShopConfirmActionType;
   } | null>(null);
   const [submittingAction, setSubmittingAction] = useState(false);
+  const [logoApprovalsVisible, setLogoApprovalsVisible] = useState(false);
+
+  const pendingLogoCount = useMemo(
+    () => shops.filter(s => s.logo_status === 'pending' || Boolean(s.pending_logo_path)).length,
+    [shops]
+  );
 
   const [userLocation, setUserLocation] = useState<DeviceLatLng | null>(null);
   const [locatingLocation, setLocatingLocation] = useState(false);
@@ -525,6 +532,34 @@ export function ShopsScreen({
           </View>
 
           <TouchableOpacity
+            onPress={() => setLogoApprovalsVisible(true)}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={`Logo Approvals (${pendingLogoCount} pending)`}
+            style={[
+              styles.circleControl,
+              theme.shadows.md,
+              {
+                backgroundColor: pendingLogoCount > 0 ? '#381B15' : theme.colors.surface,
+                borderColor: pendingLogoCount > 0 ? '#C9A968' : theme.colors.borderStrong
+              }
+            ]}
+          >
+            <Ionicons
+              name="images-outline"
+              size={19}
+              color={pendingLogoCount > 0 ? '#C9A968' : theme.colors.text}
+            />
+            {pendingLogoCount > 0 ? (
+              <View style={[styles.filterBadge, { backgroundColor: '#C9A968' }]}>
+                <AppText variant="micro" weight="800" style={{ color: '#381B15', fontSize: 10 }}>
+                  {pendingLogoCount}
+                </AppText>
+              </View>
+            ) : null}
+          </TouchableOpacity>
+
+          <TouchableOpacity
             onPress={onRefresh}
             disabled={refreshing || loading}
             activeOpacity={0.8}
@@ -672,6 +707,14 @@ export function ShopsScreen({
         lang={lang}
         onClose={() => setFilterSheetVisible(false)}
         onApply={handleApplyFilters}
+      />
+
+      <LogoApprovalsModal
+        visible={logoApprovalsVisible}
+        shops={shops}
+        ownerMap={ownerMap}
+        onClose={() => setLogoApprovalsVisible(false)}
+        onRefresh={onRefresh}
       />
 
       <ShopDetailModal

@@ -42,6 +42,7 @@ export interface DashboardScreenProps {
   onOpenSupportDesk: () => void;
   onOpenFees: () => void;
   onOpenCustomerAnalytics: () => void;
+  pendingLogoApprovalsCount?: number;
 }
 
 function formatRupeesFromPaise(paise: number): string {
@@ -66,7 +67,8 @@ export function DashboardScreen({
   onOpenAccountsByGender,
   onOpenSupportDesk,
   onOpenFees,
-  onOpenCustomerAnalytics
+  onOpenCustomerAnalytics,
+  pendingLogoApprovalsCount = 0
 }: DashboardScreenProps) {
   const theme = useTheme();
   const { width: screenWidth } = useWindowDimensions();
@@ -83,7 +85,10 @@ export function DashboardScreen({
 
   const greetingName = getFirstName(adminName);
   const needsAttentionCount =
-    metrics.shopsPending + metrics.openTicketsCount + metrics.openDisputesCount;
+    metrics.shopsPending +
+    metrics.openTicketsCount +
+    metrics.openDisputesCount +
+    pendingLogoApprovalsCount;
 
   const totalCategoryCount = Math.max(
     1,
@@ -339,6 +344,30 @@ export function DashboardScreen({
                 <Ionicons name="chevron-forward" size={14} color={theme.colors.textMuted} />
               </Pressable>
             </View>
+
+            {pendingLogoApprovalsCount > 0 ? (
+              <Pressable
+                onPress={onOpenPendingShops}
+                style={[
+                  styles.disputeBanner,
+                  {
+                    backgroundColor: theme.colors.status.warning.bg,
+                    borderColor: theme.colors.status.warning.border,
+                    borderRadius: theme.radius.md
+                  }
+                ]}
+              >
+                <Ionicons
+                  name="images-outline"
+                  size={16}
+                  color={theme.colors.status.warning.solid}
+                />
+                <AppText variant="caption" color="warning" weight="700" style={styles.flexOne}>
+                  Pending Logo Approvals: {pendingLogoApprovalsCount}
+                </AppText>
+                <Ionicons name="chevron-forward" size={14} color={theme.colors.textMuted} />
+              </Pressable>
+            ) : null}
 
             {metrics.openDisputesCount > 0 ? (
               <Pressable

@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { QueueEntryWithDetails } from '@quickcut/shared';
-import { AppText, Card, StatusPill, useTheme } from '@quickcut/ui';
+import { getApprovedSalonLogoUrl, QueueEntryWithDetails } from '@quickcut/shared';
+import { AppText, Card, SalonLogo, StatusPill, useTheme } from '@quickcut/ui';
 import {
   formatCompactWaitMetric,
   formatEstimatedStartTime,
@@ -59,8 +59,13 @@ export function LiveTicketHero({ entry, peopleAhead, estimatedMinutes }: LiveTic
         }
       ]}
     >
-      {/* Top Row: Salon Name + Live Status Pill */}
+      {/* Top Row: Salon Logo + Name + Live Status Pill */}
       <View style={styles.headerRow}>
+        <SalonLogo
+          name={entry.shop?.name || 'Trimly Salon'}
+          uri={getApprovedSalonLogoUrl(entry.shop)}
+          size={52}
+        />
         <AppText
           variant="subheading"
           color="onInk"

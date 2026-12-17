@@ -295,7 +295,23 @@ export const TRANSLATIONS: Record<string, { en: string; ta: string }> = {
   'profile_photo.remove_desc': {
     en: 'Your saved profile photo will be removed from this device.',
     ta: 'உங்கள் சேமிக்கப்பட்ட சுயவிவரப் புகைப்படம் இந்த சாதனத்திலிருந்து அகற்றப்படும்.'
-  }
+  },
+  'salon_logo.title': { en: 'Salon Logo', ta: 'சலூன் லோகோ' },
+  'salon_logo.helper': {
+    en: 'Your logo will be automatically optimized to 10 KB.',
+    ta: 'உங்கள் லோகோ தானாகவே 10 KB ஆக சுருக்கப்படும்.'
+  },
+  'salon_logo.upload': { en: 'Upload Logo', ta: 'லோகோ பதிவேற்று' },
+  'salon_logo.replace': { en: 'Replace Logo', ta: 'லோகோவை மாற்று' },
+  'salon_logo.remove': { en: 'Remove Logo', ta: 'லோகோவை அகற்று' },
+  'salon_logo.submitted': {
+    en: 'Logo submitted successfully. Waiting for admin approval.',
+    ta: 'லோகோ சமர்ப்பிக்கப்பட்டது. நிர்வாகி ஒப்புதலுக்காகக் காத்திருக்கிறது.'
+  },
+  'salon_logo.status_none': { en: 'No logo', ta: 'லோகோ இல்லை' },
+  'salon_logo.status_pending': { en: 'Pending approval', ta: 'ஒப்புதல் நிலுவையில்' },
+  'salon_logo.status_approved': { en: 'Approved', ta: 'அங்கீகரிக்கப்பட்டது' },
+  'salon_logo.status_rejected': { en: 'Rejected', ta: 'நிராகரிக்கப்பட்டது' }
 };
 
 export function translate(key: string, lang: Language = 'en'): string {

@@ -265,6 +265,10 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           refreshing={data.refreshing}
           dataError={data.dataError}
           bottomInset={insets.bottom}
+          pendingLogoApprovalsCount={
+            data.shops.filter(s => s.logo_status === 'pending' || Boolean(s.pending_logo_path))
+              .length
+          }
           onRetry={() => void data.loadCoreDashboardData()}
           onRefresh={data.handleRefreshAll}
           onOpenPendingShops={() => {

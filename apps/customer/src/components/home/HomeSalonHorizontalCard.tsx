@@ -5,9 +5,10 @@ import {
   BRAND,
   evaluateShopBookingAvailability,
   formatCurrencyINR,
+  getApprovedSalonLogoUrl,
   type Language
 } from '@quickcut/shared';
-import { AppText, SalonTypeBadge } from '@quickcut/ui';
+import { AppText, SalonLogo, SalonTypeBadge } from '@quickcut/ui';
 import { TRIMLY_COLORS } from '../../constants/homeRedesign';
 import { formatCompactDistance } from '../../utils/discoveryFilters';
 import type { ShopWithQueueInfo } from '../../utils/geo';
@@ -39,10 +40,7 @@ export function HomeSalonHorizontalCard({
     queueLength: shop.queueLength
   });
   const distText = formatCompactDistance(distanceKm, distanceUnit);
-  const photoUrl =
-    typeof (shop as unknown as { photo_url?: string | null }).photo_url === 'string'
-      ? (shop as unknown as { photo_url?: string | null }).photo_url
-      : null;
+  const photoUrl = getApprovedSalonLogoUrl(shop);
   const rating =
     typeof (shop as unknown as { rating?: number | null }).rating === 'number'
       ? (shop as unknown as { rating?: number | null }).rating
@@ -62,15 +60,12 @@ export function HomeSalonHorizontalCard({
     <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.86}>
       <View style={styles.mediaWrap}>
         {photoUrl ? (
-          <Image source={{ uri: photoUrl }} style={styles.photo} resizeMode="cover" />
+          <View style={styles.photoPlaceholder}>
+            <SalonLogo name={shop.name} uri={photoUrl} size={56} />
+          </View>
         ) : (
           <View style={styles.photoPlaceholder}>
-            <Image
-              source={require('../../../assets/trimly-logo-transparent.png')}
-              style={{ width: 44, height: 44 }}
-              resizeMode="contain"
-              accessibilityLabel={BRAND.name}
-            />
+            <SalonLogo name={shop.name} uri={null} size={56} />
           </View>
         )}
 

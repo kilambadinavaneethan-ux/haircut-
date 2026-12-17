@@ -1,8 +1,8 @@
 import React, { useMemo, useRef } from 'react';
 import { PanResponder, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { evaluateShopBookingAvailability } from '@quickcut/shared';
-import { AppText, Button, Card, useTheme } from '@quickcut/ui';
+import { evaluateShopBookingAvailability, getApprovedSalonLogoUrl } from '@quickcut/shared';
+import { AppText, Button, Card, SalonLogo, useTheme } from '@quickcut/ui';
 import {
   buildCompactPreviewSummary,
   formatCompactDistance,
@@ -96,8 +96,9 @@ export function ShopCard({
           <View style={[styles.dragHandle, { backgroundColor: theme.colors.borderStrong }]} />
         </View>
 
-        {/* Row 1: Salon Name + Distance */}
+        {/* Row 1: Salon Logo + Name + Distance */}
         <View style={styles.row1}>
+          <SalonLogo name={shop.name} uri={getApprovedSalonLogoUrl(shop)} size={48} />
           <AppText variant="subheading" weight="700" numberOfLines={1} style={styles.shopName}>
             {shop.name}
           </AppText>

@@ -4,6 +4,7 @@ import { SALON_FACILITY_DEFS, type SalonType, Shop } from '@quickcut/shared';
 import { AppText, Button, Chip, ErrorBanner, Input, ModalSheet } from '@quickcut/ui';
 import { fetchOwnerShopFacilities } from '../services/ownerShopService';
 import { validateAndFormatTimeHHMMSS } from '../utils/stats';
+import { SalonLogoManager } from './SalonLogoManager';
 import { SalonTypeSelector } from './SalonTypeSelector';
 import { ShopHoursPicker } from './ShopHoursPicker';
 
@@ -13,6 +14,7 @@ export interface EditShopModalProps {
   visible: boolean;
   shop: Shop | null;
   onClose: () => void;
+  onLogoUpdated?: () => void;
   onSave: (values: {
     name: string;
     address: string;
@@ -34,7 +36,13 @@ export interface EditShopModalProps {
   }) => Promise<{ ok: boolean; error?: string }>;
 }
 
-export function EditShopModal({ visible, shop, onClose, onSave }: EditShopModalProps) {
+export function EditShopModal({
+  visible,
+  shop,
+  onClose,
+  onLogoUpdated,
+  onSave
+}: EditShopModalProps) {
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [phone, setPhone] = useState('');
@@ -170,6 +178,19 @@ export function EditShopModal({ visible, shop, onClose, onSave }: EditShopModalP
     >
       <View style={styles.formGap}>
         {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
+
+        {shop ? (
+          <SalonLogoManager
+            shopId={shop.id}
+            salonName={name || shop.name}
+            logoUrl={shop.logo_url}
+            logoPath={shop.logo_path}
+            pendingLogoPath={shop.pending_logo_path}
+            logoStatus={shop.logo_status}
+            rejectionReason={shop.logo_rejection_reason}
+            onLogoUpdated={onLogoUpdated}
+          />
+        ) : null}
 
         <Input
           label="Shop Name *"

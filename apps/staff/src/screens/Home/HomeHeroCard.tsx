@@ -1,8 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { type Language, QueueEntryWithDetails, Shop } from '@quickcut/shared';
-import { AppText, Card, ModalSheet, useTheme } from '@quickcut/ui';
+import {
+  getApprovedSalonLogoUrl,
+  type Language,
+  QueueEntryWithDetails,
+  Shop
+} from '@quickcut/shared';
+import { AppText, Card, ModalSheet, SalonLogo, useTheme } from '@quickcut/ui';
 import {
   formatCountdownMmSs,
   getFirstName,
@@ -128,8 +133,13 @@ export function HomeHeroCard({
           }
         ]}
       >
-        {/* Top Greeting, Salon Name (2 lines max), Status + Three-Dot Menu */}
+        {/* Top Greeting, Salon Logo + Name (2 lines max), Status + Three-Dot Menu */}
         <View style={styles.topRow}>
+          <SalonLogo
+            name={assignedShop.name}
+            uri={getApprovedSalonLogoUrl(assignedShop)}
+            size={44}
+          />
           <View style={styles.identityCol}>
             <AppText variant="caption" color="onInk" style={styles.greeting} numberOfLines={1}>
               {greeting}, {firstName}

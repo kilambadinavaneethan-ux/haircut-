@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { AppText, StatusPill, useTheme } from '@quickcut/ui';
+import { AppText, SalonLogo, StatusPill, useTheme } from '@quickcut/ui';
 import {
   formatHistoryDateTime,
   formatRecordCurrency,
@@ -44,8 +44,13 @@ export const HistoryVisitCard = React.memo(function HistoryVisitCard({
         }
       ]}
     >
-      {/* Row 1: Salon name + Status pill + Chevron */}
+      {/* Row 1: Salon Logo + name + Status pill + Chevron */}
       <View style={styles.topRow}>
+        <SalonLogo
+          name={record.shopName}
+          uri={(record as { shopLogoUrl?: string | null }).shopLogoUrl ?? null}
+          size={44}
+        />
         <AppText variant="body" weight="700" numberOfLines={1} style={styles.shopName}>
           {record.shopName}
         </AppText>

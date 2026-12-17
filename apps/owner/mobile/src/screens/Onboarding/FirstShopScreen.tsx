@@ -22,7 +22,9 @@ import {
   ValidationSummary
 } from '@quickcut/ui';
 import { LatLngPoint, LocationPicker } from '../../components/LocationPicker';
+import { SalonLogoManager } from '../../components/SalonLogoManager';
 import { SalonTypeSelector } from '../../components/SalonTypeSelector';
+import { type OptimizedSalonLogoPayload } from '../../services/salonLogoService';
 import { ShopHoursPicker } from '../../components/ShopHoursPicker';
 import type { AuthSignUpPayload } from '../../services/ownerAuthService';
 import { validateAndFormatTimeHHMMSS } from '../../utils/stats';
@@ -67,6 +69,7 @@ export function FirstShopScreen({
   const [openingTime, setOpeningTime] = useState(initialDraft?.openingTime ?? '09:00:00');
   const [closingTime, setClosingTime] = useState(initialDraft?.closingTime ?? '21:00:00');
   const [location, setLocation] = useState<LatLngPoint | null>(initialDraft?.location ?? null);
+  const [draftLogo, setDraftLogo] = useState<OptimizedSalonLogoPayload | null>(null);
   const [showLocationPicker, setShowLocationPicker] = useState(true);
   const [creating, setCreating] = useState(false);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
@@ -294,6 +297,12 @@ export function FirstShopScreen({
             ) : null}
 
             <ValidationSummary errorCount={errorCount} />
+
+            <SalonLogoManager
+              salonName={name || 'New Salon'}
+              draftLogo={draftLogo}
+              onDraftLogoChange={setDraftLogo}
+            />
 
             <SubmitButton
               label="Register My Salon"

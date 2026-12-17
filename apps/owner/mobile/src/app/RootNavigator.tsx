@@ -413,6 +413,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         visible={!!app.editingShop}
         shop={app.editingShop}
         onClose={() => app.setEditingShop(null)}
+        onLogoUpdated={() => void app.handleRefresh()}
         onSave={app.handleSaveShopDetails}
       />
 
