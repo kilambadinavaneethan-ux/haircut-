@@ -61,6 +61,13 @@ export function MoreScreen({
       visible: hasAdminPermission(adminScope, 'analytics.view')
     },
     {
+      key: 'trust_rewards',
+      title: 'Trust, Rewards & Analysis',
+      subtitle: 'Trimly Score weights, reward rules, review moderation & fraud',
+      icon: 'ribbon-outline',
+      visible: hasAdminPermission(adminScope, 'trust.view')
+    },
+    {
       key: 'fees',
       title: 'Payment & Convenience Fee Settings',
       subtitle: 'Online & walk-in fee toggles, ₹0 test mode, history',

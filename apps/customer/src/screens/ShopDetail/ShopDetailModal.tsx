@@ -10,6 +10,7 @@ import { JoinQueueFooter } from './JoinQueueFooter';
 import { SalonDetailBottomSheet } from './SalonDetailBottomSheet';
 import { ShopInfoSection, ShopStylistsSection } from './ShopBarbersQueueSection';
 import { ShopDetailHeader, ShopDetailTabKey } from './ShopDetailHeader';
+import { ShopAnalysisSection } from './ShopAnalysisSection';
 import { ShopReviews } from './ShopReviews';
 import { ShopServicesSection } from './ShopServicesSection';
 
@@ -245,6 +246,8 @@ export function ShopDetailModal({
       ) : null}
 
       {activeTab === 'reviews' ? <ShopReviews key={shop.id} shopId={shop.id} /> : null}
+
+      {activeTab === 'analysis' ? <ShopAnalysisSection key={shop.id} shopId={shop.id} /> : null}
 
       {activeTab === 'info' ? (
         <View style={styles.stack}>

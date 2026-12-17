@@ -1,6 +1,6 @@
 import type { FloatingTabItem } from '@quickcut/ui';
 
-export type StaffTabKey = 'home' | 'profile';
+export type StaffTabKey = 'home' | 'performance' | 'profile';
 
 export const STAFF_TABS: readonly FloatingTabItem<StaffTabKey>[] = [
   {
@@ -8,6 +8,12 @@ export const STAFF_TABS: readonly FloatingTabItem<StaffTabKey>[] = [
     label: 'Home',
     icon: 'cut-outline',
     activeIcon: 'cut'
+  },
+  {
+    key: 'performance',
+    label: 'My Performance',
+    icon: 'analytics-outline',
+    activeIcon: 'analytics'
   },
   {
     key: 'profile',

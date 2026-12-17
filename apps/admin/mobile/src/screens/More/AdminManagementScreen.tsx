@@ -100,7 +100,9 @@ export function AdminManagementScreen({
       finance_admin: 0,
       support_admin: 0,
       account_admin: 0,
-      analytics_admin: 0
+      analytics_admin: 0,
+      review_admin: 0,
+      read_only_analyst: 0
     };
     for (const a of admins) {
       const s = normalizeAdminSubrole(a.admin_scope);

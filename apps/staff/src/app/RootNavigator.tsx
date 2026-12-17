@@ -10,6 +10,7 @@ import { STAFF_TABS } from '../constants/staff';
 import { useStaffStation } from '../hooks/useStaffStation';
 import { StaffAuthScreen } from '../screens/Auth/StaffAuthScreen';
 import { HomeScreen } from '../screens/Home/HomeScreen';
+import { MyPerformanceScreen } from '../screens/Performance/MyPerformanceScreen';
 import { ProfileScreen } from '../screens/Profile/ProfileScreen';
 import { JoinShopEmptyScreen } from '../screens/Unassigned/JoinShopEmptyScreen';
 import { staffT } from '../utils/staffI18n';
@@ -157,6 +158,13 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onMarkCancelled={station.handleMarkCancelled}
           onMarkNoShow={station.handleMarkNoShow}
           onUpdateAppointmentStatus={station.handleUpdateAppointmentStatus}
+        />
+      ) : station.activeTab === 'performance' ? (
+        <MyPerformanceScreen
+          userId={station.sessionUser.id}
+          staffName={staffName}
+          currentShopName={station.assignedShop.name}
+          currentRole={station.staffRole || 'Barber'}
         />
       ) : (
         <ProfileScreen

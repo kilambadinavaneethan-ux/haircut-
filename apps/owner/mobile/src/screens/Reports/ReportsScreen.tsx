@@ -22,6 +22,7 @@ import {
 } from '@quickcut/ui';
 import { useFinance } from '../../../../src/utils/finance';
 import { calculateReport, type StatsPeriod } from '../../../../src/utils/report';
+import { SalonPerformanceModal } from './SalonPerformanceModal';
 
 interface ReportsScreenProps {
   activeShop: Shop;
@@ -42,6 +43,7 @@ export function ReportsScreen({
 }: ReportsScreenProps) {
   const theme = useTheme();
   const [period, setPeriod] = useState<StatsPeriod>('today');
+  const [perfModalOpen, setPerfModalOpen] = useState(false);
   const finance = useFinance(activeShop.id, url => Linking.openURL(url));
   const shopTz = activeShop.timezone || 'Asia/Kolkata';
 
@@ -222,6 +224,15 @@ export function ReportsScreen({
       </View>
 
       <View style={styles.sectionGap}>
+        <Button
+          label="Salon Performance & Reviews"
+          variant="primary"
+          icon="analytics-outline"
+          onPress={() => setPerfModalOpen(true)}
+        />
+      </View>
+
+      <View style={styles.sectionGap}>
         <FilterChips
           options={[
             { key: 'today', label: 'Today' },
@@ -354,6 +365,12 @@ export function ReportsScreen({
           style={styles.flexBtn}
         />
       </Card>
+      <SalonPerformanceModal
+        visible={perfModalOpen}
+        shopId={activeShop.id}
+        shopName={activeShop.name}
+        onClose={() => setPerfModalOpen(false)}
+      />
     </Screen>
   );
 }

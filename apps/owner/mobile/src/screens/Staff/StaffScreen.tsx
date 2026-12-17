@@ -26,6 +26,7 @@ import {
 } from '@quickcut/ui';
 import { AddStaffOptionsSheet } from '../../components/AddStaffOptionsSheet';
 import { StaffSkillModal } from '../../components/StaffSkillModal';
+import { HireProfessionalModal } from './HireProfessionalModal';
 import type { StaffMemberWithProfile } from '../../hooks/useOwnerData';
 
 type AvailabilityFilter = 'all' | 'available' | 'on_break';
@@ -97,6 +98,7 @@ export function StaffScreen({
   const [statusFilter, setStatusFilter] = useState<AvailabilityFilter>('all');
   const [filterOpen, setFilterOpen] = useState(false);
   const [addSheetOpen, setAddSheetOpen] = useState(false);
+  const [hireProfOpen, setHireProfOpen] = useState(false);
   const [skillModalBarber, setSkillModalBarber] = useState<Barber | null>(null);
   const [selectedBarber, setSelectedBarber] = useState<Barber | null>(null);
 
@@ -327,6 +329,25 @@ export function StaffScreen({
 
       {/* Invitation History Shortcut */}
       <Pressable
+        onPress={() => setHireProfOpen(true)}
+        style={[
+          styles.historyShortcut,
+          {
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.border,
+            borderRadius: theme.radius.lg,
+            marginBottom: 8
+          }
+        ]}
+      >
+        <Ionicons name="id-card-outline" size={18} color={theme.colors.accent} />
+        <AppText variant="body" weight="700" style={styles.flexText}>
+          Add Existing Professional (TR-ST ID)
+        </AppText>
+        <Ionicons name="arrow-forward" size={18} color={theme.colors.accent} />
+      </Pressable>
+
+      <Pressable
         onPress={onOpenInvitationHistory}
         accessibilityRole="button"
         style={[
@@ -525,6 +546,13 @@ export function StaffScreen({
         existingSkills={staffServices}
         onClose={() => setSkillModalBarber(null)}
         onSave={onSaveBarberSkills}
+      />
+
+      <HireProfessionalModal
+        visible={hireProfOpen}
+        shopId={activeShop.id}
+        shopName={activeShop.name}
+        onClose={() => setHireProfOpen(false)}
       />
     </Screen>
   );

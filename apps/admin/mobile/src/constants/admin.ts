@@ -23,6 +23,7 @@ export type MoreSubScreenKey =
   | 'audit'
   | 'tickets'
   | 'customer_analytics'
+  | 'trust_rewards'
   | 'profile';
 export type ShopFilterKey = 'all' | 'pending' | 'approved' | 'suspended';
 export type AccountRoleFilter = 'all' | UserRole;

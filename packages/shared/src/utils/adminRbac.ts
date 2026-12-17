@@ -6,7 +6,9 @@ export type AdminSubrole =
   | 'finance_admin'
   | 'support_admin'
   | 'account_admin'
-  | 'analytics_admin';
+  | 'analytics_admin'
+  | 'review_admin'
+  | 'read_only_analyst';
 
 export const ADMIN_SUBROLES: readonly AdminSubrole[] = [
   'super_admin',
@@ -14,7 +16,9 @@ export const ADMIN_SUBROLES: readonly AdminSubrole[] = [
   'finance_admin',
   'support_admin',
   'account_admin',
-  'analytics_admin'
+  'analytics_admin',
+  'review_admin',
+  'read_only_analyst'
 ];
 
 export type AdminPermission =
@@ -34,7 +38,13 @@ export type AdminPermission =
   | 'analytics.view'
   | 'locations.view'
   | 'audit.view'
-  | 'platform.manage';
+  | 'platform.manage'
+  | 'trust.view'
+  | 'reviews.moderate'
+  | 'rewards.configure'
+  | 'rewards.adjust'
+  | 'scoring.configure'
+  | 'fraud.manage';
 
 export const ADMIN_ROLE_PERMISSIONS: Record<AdminSubrole, readonly AdminPermission[]> = {
   super_admin: [
@@ -54,13 +64,28 @@ export const ADMIN_ROLE_PERMISSIONS: Record<AdminSubrole, readonly AdminPermissi
     'analytics.view',
     'locations.view',
     'audit.view',
-    'platform.manage'
+    'platform.manage',
+    'trust.view',
+    'reviews.moderate',
+    'rewards.configure',
+    'rewards.adjust',
+    'scoring.configure',
+    'fraud.manage'
   ],
   operations_admin: ['shops.view', 'shops.approve', 'shops.suspend', 'queues.manage'],
-  finance_admin: ['payments.view', 'settlements.verify', 'refunds.process'],
-  support_admin: ['support.manage', 'accounts.view', 'payments.view', 'audit.view'],
+  finance_admin: [
+    'payments.view',
+    'settlements.verify',
+    'refunds.process',
+    'trust.view',
+    'rewards.configure',
+    'rewards.adjust'
+  ],
+  support_admin: ['support.manage', 'accounts.view', 'payments.view', 'audit.view', 'trust.view'],
   account_admin: ['accounts.view', 'accounts.create', 'accounts.suspend', 'audit.view'],
-  analytics_admin: ['analytics.view']
+  analytics_admin: ['analytics.view', 'trust.view'],
+  review_admin: ['trust.view', 'reviews.moderate', 'fraud.manage', 'audit.view'],
+  read_only_analyst: ['trust.view', 'analytics.view']
 };
 
 export interface AdminRoleMeta {
@@ -151,6 +176,28 @@ export const ADMIN_ROLE_META: Record<AdminSubrole, AdminRoleMeta> = {
     borderColor: '#99F6E4',
     canAccess: ['Aggregated demographics & growth', 'Queue & service trends', 'Aggregate exports'],
     cannotAccess: ['Editing records', 'Creating or suspending accounts', 'Payments', 'Personal GPS']
+  },
+  review_admin: {
+    key: 'review_admin',
+    label: 'Review Admin',
+    labelTa: 'மதிப்பாய்வு நிர்வாகி',
+    icon: 'shield-checkmark-outline' as unknown as AdminRoleMeta['icon'],
+    color: '#9333EA',
+    bgColor: '#FAF5FF',
+    borderColor: '#E9D5FF',
+    canAccess: ['Review moderation & appeals', 'Fraud detection flags', 'Trust audit logs'],
+    cannotAccess: ['Reward policy changes', 'Settlements & refunds', 'Admin creation']
+  },
+  read_only_analyst: {
+    key: 'read_only_analyst',
+    label: 'Read-Only Analyst',
+    labelTa: 'பார்வை பகுப்பாய்வாளர்',
+    icon: 'bar-chart-outline',
+    color: '#475569',
+    bgColor: '#F8FAFC',
+    borderColor: '#CBD5E1',
+    canAccess: ['Aggregate Trust & Quality reports', 'Anonymized retention analytics'],
+    cannotAccess: ['Financial adjustments', 'Review moderation', 'Scoring configuration']
   }
 };
 

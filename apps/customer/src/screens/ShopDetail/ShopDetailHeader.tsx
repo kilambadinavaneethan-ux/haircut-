@@ -12,7 +12,7 @@ import { formatCompactDistance, formatShortTime12h } from '../../utils/discovery
 import type { ShopWithQueueInfo } from '../../utils/geo';
 import { ShopBarbersQueueSection } from './ShopBarbersQueueSection';
 
-export type ShopDetailTabKey = 'services' | 'reviews' | 'info';
+export type ShopDetailTabKey = 'services' | 'reviews' | 'analysis' | 'info';
 
 interface ShopDetailHeaderProps {
   shop: ShopWithQueueInfo;
@@ -34,6 +34,7 @@ interface ShopDetailHeaderProps {
 const TABS: readonly { key: ShopDetailTabKey; label: string }[] = [
   { key: 'services', label: 'Services' },
   { key: 'reviews', label: 'Reviews' },
+  { key: 'analysis', label: 'Analysis' },
   { key: 'info', label: 'Info' }
 ];
 

@@ -295,8 +295,8 @@ test('Salon details redesign source contracts preserve simplicity and single sou
   assert.ok(hookSrc.includes('initialSelectedServiceIds ?? []'));
   assert.ok(!hookSrc.includes('setSelectedServiceIds([result.services[0].id])'));
 
-  // 3 tabs only on header, heart icon present, last synced hidden
-  assert.ok(headerSrc.includes("'services' | 'reviews' | 'info'"));
+  // 4 tabs on header (Services, Reviews, Analysis, Info), heart icon present, last synced hidden
+  assert.ok(headerSrc.includes("'services' | 'reviews' | 'analysis' | 'info'"));
   assert.ok(headerSrc.includes('heart-outline'));
   assert.ok(!headerSrc.includes('Last synced'));
 

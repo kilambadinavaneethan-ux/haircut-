@@ -27,6 +27,7 @@ import { DashboardScreen } from '../screens/Dashboard/DashboardScreen';
 import { FeesScreen } from '../screens/Fees/FeesScreen';
 import { AdminManagementScreen } from '../screens/More/AdminManagementScreen';
 import { CustomerAnalyticsScreen } from '../screens/More/CustomerAnalyticsScreen';
+import { TrustAndRewardsScreen } from '../screens/More/TrustAndRewardsScreen';
 import { MoreScreen } from '../screens/More/MoreScreen';
 import { ServiceCategoriesScreen } from '../screens/More/ServiceCategoriesScreen';
 import { ProfileScreen } from '../screens/Profile/ProfileScreen';
@@ -474,6 +475,14 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
 
       {activeTab === 'more' && moreSubScreen === 'customer_analytics' ? (
         <CustomerAnalyticsScreen
+          bottomInset={insets.bottom}
+          onBack={() => setMoreSubScreen('menu')}
+        />
+      ) : null}
+
+      {activeTab === 'more' && moreSubScreen === 'trust_rewards' ? (
+        <TrustAndRewardsScreen
+          adminScope={adminUser.adminScope}
           bottomInset={insets.bottom}
           onBack={() => setMoreSubScreen('menu')}
         />
