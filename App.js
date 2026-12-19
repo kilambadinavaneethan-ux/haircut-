@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   StyleSheet,
   Image,
@@ -10,12 +10,29 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import CustomerApp from './apps/customer/App';
-import StaffApp from './apps/staff/App';
-import OwnerMobileApp from './apps/owner/mobile/App';
-import AdminMobileApp from './apps/admin/mobile/App';
+import { teardownActiveSupabaseClient } from '@quickcut/shared';
 
 const ThemeGallery = __DEV__ ? require('./packages/ui/src/dev/ThemeGallery').default : null;
+
+/**
+ * Lazy-load each app only when selected so module-level side effects
+ * (e.g. notification handlers, WebBrowser auth session completion) never
+ * leak across unrelated apps at launcher startup.
+ */
+function loadSelectedApp(appKey) {
+  switch (appKey) {
+    case 'customer':
+      return require('./apps/customer/App').default;
+    case 'staff':
+      return require('./apps/staff/App').default;
+    case 'owner':
+      return require('./apps/owner/mobile/App').default;
+    case 'admin':
+      return require('./apps/admin/mobile/App').default;
+    default:
+      return null;
+  }
+}
 
 /**
  * Trimly Monorepo Unified Root Entry Point
@@ -36,14 +53,21 @@ export default function RootMonorepoApp() {
   const target = process.env.EXPO_PUBLIC_APP_TARGET;
   const [selectedApp, setSelectedApp] = useState(target || null);
 
-  const handleBackToApps = () => {
+  const handleSelectApp = useCallback(appKey => {
+    teardownActiveSupabaseClient();
+    setSelectedApp(appKey);
+  }, []);
+
+  const handleBackToApps = useCallback(() => {
+    teardownActiveSupabaseClient();
     setSelectedApp(null);
-  };
+  }, []);
 
   // 1. Standalone Customer App
   if (selectedApp === 'customer') {
+    const CustomerApp = loadSelectedApp('customer');
     return (
-      <View style={styles.fullScreenWrapper}>
+      <View key="customer" style={styles.fullScreenWrapper}>
         <CustomerApp onBack={handleBackToApps} />
         {__DEV__ ? (
           <TouchableOpacity
@@ -62,8 +86,9 @@ export default function RootMonorepoApp() {
 
   // 2. Standalone Staff App
   if (selectedApp === 'staff') {
+    const StaffApp = loadSelectedApp('staff');
     return (
-      <View style={styles.fullScreenWrapper}>
+      <View key="staff" style={styles.fullScreenWrapper}>
         <StaffApp onBack={handleBackToApps} />
         {__DEV__ ? (
           <TouchableOpacity
@@ -82,8 +107,9 @@ export default function RootMonorepoApp() {
 
   // 3. Standalone Owner Mobile App
   if (selectedApp === 'owner') {
+    const OwnerMobileApp = loadSelectedApp('owner');
     return (
-      <View style={styles.fullScreenWrapper}>
+      <View key="owner" style={styles.fullScreenWrapper}>
         <OwnerMobileApp onBack={handleBackToApps} />
         {__DEV__ ? (
           <TouchableOpacity
@@ -102,8 +128,9 @@ export default function RootMonorepoApp() {
 
   // 4. Standalone Admin Mobile App (RootNavigator renders its own top-left back button via onBack)
   if (selectedApp === 'admin') {
+    const AdminMobileApp = loadSelectedApp('admin');
     return (
-      <View style={styles.fullScreenWrapper}>
+      <View key="admin" style={styles.fullScreenWrapper}>
         <AdminMobileApp onBack={handleBackToApps} />
       </View>
     );
@@ -134,7 +161,7 @@ export default function RootMonorepoApp() {
         {/* Option 1: Customer App */}
         <TouchableOpacity
           style={styles.appCard}
-          onPress={() => setSelectedApp('customer')}
+          onPress={() => handleSelectApp('customer')}
           activeOpacity={0.85}
         >
           <View style={styles.iconCircle}>
@@ -154,7 +181,7 @@ export default function RootMonorepoApp() {
         {/* Option 2: Staff App */}
         <TouchableOpacity
           style={styles.appCard}
-          onPress={() => setSelectedApp('staff')}
+          onPress={() => handleSelectApp('staff')}
           activeOpacity={0.85}
         >
           <View style={[styles.iconCircle, { borderColor: '#3B82F6' }]}>
@@ -174,7 +201,7 @@ export default function RootMonorepoApp() {
         {/* Option 3: Owner Mobile App */}
         <TouchableOpacity
           style={styles.appCard}
-          onPress={() => setSelectedApp('owner')}
+          onPress={() => handleSelectApp('owner')}
           activeOpacity={0.85}
         >
           <View style={[styles.iconCircle, { borderColor: '#60A5FA' }]}>
@@ -194,7 +221,7 @@ export default function RootMonorepoApp() {
         {/* Option 4: Admin Mobile App */}
         <TouchableOpacity
           style={styles.appCard}
-          onPress={() => setSelectedApp('admin')}
+          onPress={() => handleSelectApp('admin')}
           activeOpacity={0.85}
         >
           <View style={[styles.iconCircle, { borderColor: '#EAB308' }]}>
@@ -215,7 +242,7 @@ export default function RootMonorepoApp() {
         {__DEV__ ? (
           <TouchableOpacity
             style={styles.appCard}
-            onPress={() => setSelectedApp('ui-gallery')}
+            onPress={() => handleSelectApp('ui-gallery')}
             activeOpacity={0.85}
           >
             <View style={[styles.iconCircle, { borderColor: '#C8A96E' }]}>

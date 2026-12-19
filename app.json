@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "Trimly",
+    "slug": "trimly-dev-launcher",
+    "version": "1.0.0",
+    "scheme": "quickcut-launcher",
+    "orientation": "portrait",
+    "icon": "./assets/trimly-icon.png",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/trimly-splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#381B15"
+    },
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/trimly-adaptive-icon.png",
+        "backgroundColor": "#381B15"
+      }
+    },
+    "web": {
+      "favicon": "./assets/trimly-favicon.png"
+    },
+    "plugins": ["expo-web-browser"]
+  }
+}

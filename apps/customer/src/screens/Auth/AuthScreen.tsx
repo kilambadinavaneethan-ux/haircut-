@@ -307,16 +307,22 @@ export function AuthScreen({ onAuthSuccess, onBack }: AuthScreenProps) {
   };
 
   return (
-    <Screen
-      scroll
-      scrollRef={scrollRef}
-      paddingHorizontal={theme.spacing.xl}
-      paddingTop={theme.spacing.md}
-    >
+    <Screen paddingHorizontal={0} paddingTop={0} edges={['top', 'bottom', 'left', 'right']}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.keyboardWrap}
       >
+        <ScrollView
+          ref={scrollRef}
+          style={styles.keyboardWrap}
+          contentContainerStyle={{
+            paddingHorizontal: theme.spacing.xl,
+            paddingTop: theme.spacing.md,
+            paddingBottom: theme.spacing.xl + 16
+          }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
         {onBack ? (
           <View style={styles.backRow}>
             <Button
@@ -447,6 +453,7 @@ export function AuthScreen({ onAuthSuccess, onBack }: AuthScreenProps) {
             onFillDevCredentials={handleQuickTestLogin}
           />
         </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </Screen>
   );

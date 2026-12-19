@@ -182,6 +182,28 @@ export function configureAppSupabaseClient(
  * different storage adapter or key, it is reset so the next getSupabaseClient() call
  * uses the updated configuration.
  */
+export function hasActiveSupabaseClient(): boolean {
+  return globalClientInstance !== null;
+}
+
+/**
+ * Stops auto-refresh on the active singleton client and detaches it without
+ * signing out or deleting persisted storage. Used by the root dev launcher when
+ * switching between Customer, Staff, Owner, and Admin apps.
+ */
+export function teardownActiveSupabaseClient(): void {
+  if (!globalClientInstance) {
+    return;
+  }
+  const previous = globalClientInstance;
+  globalClientInstance = null;
+  try {
+    previous.auth.stopAutoRefresh();
+  } catch {
+    // Ignore teardown errors when switching apps
+  }
+}
+
 export function configureSupabaseStorage(
   storage: SupportedStorage | undefined,
   storageKey?: string
@@ -192,9 +214,7 @@ export function configureSupabaseStorage(
   }
   defaultStorage = storage;
   defaultStorageKey = normalizedKey;
-  if (globalClientInstance) {
-    globalClientInstance = null;
-  }
+  teardownActiveSupabaseClient();
 }
 
 /**

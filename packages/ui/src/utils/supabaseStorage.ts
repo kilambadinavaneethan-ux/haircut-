@@ -4,6 +4,7 @@ import {
   configureAppSupabaseClient,
   createWebTabStorage,
   getSupabaseClient,
+  hasActiveSupabaseClient,
   type SupportedStorage
 } from '@quickcut/shared';
 
@@ -34,6 +35,9 @@ function ensureAppStateAuthRefresh(): void {
 
   const syncRefresh = (state: string) => {
     try {
+      if (!hasActiveSupabaseClient()) {
+        return;
+      }
       const auth = getSupabaseClient().auth;
       if (state === 'active') {
         auth.startAutoRefresh();

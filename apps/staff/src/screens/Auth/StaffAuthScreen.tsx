@@ -92,16 +92,22 @@ export function StaffAuthScreen({ onLoginSuccess, onBack }: StaffAuthScreenProps
   const errorCount = Object.values(fieldErrors).filter(Boolean).length;
 
   return (
-    <Screen
-      scroll
-      scrollRef={scrollRef}
-      paddingHorizontal={theme.spacing.xl}
-      paddingTop={theme.spacing.lg}
-    >
+    <Screen paddingHorizontal={0} paddingTop={0} edges={['top', 'bottom', 'left', 'right']}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.keyboardWrap}
       >
+        <ScrollView
+          ref={scrollRef}
+          style={styles.keyboardWrap}
+          contentContainerStyle={{
+            paddingHorizontal: theme.spacing.xl,
+            paddingTop: theme.spacing.lg,
+            paddingBottom: theme.spacing.xl + 16
+          }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
         {onBack ? (
           <View style={styles.backRow}>
             <Button
@@ -241,6 +247,7 @@ export function StaffAuthScreen({ onLoginSuccess, onBack }: StaffAuthScreenProps
             Secure Staff Access Only
           </AppText>
         </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </Screen>
   );

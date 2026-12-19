@@ -285,16 +285,22 @@ export function AuthScreen({
     : theme.colors.surface;
 
   return (
-    <Screen
-      scroll
-      scrollRef={scrollRef}
-      paddingHorizontal={theme.spacing.lg}
-      paddingTop={theme.spacing.lg}
-    >
+    <Screen paddingHorizontal={0} paddingTop={0} edges={['top', 'bottom', 'left', 'right']}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.keyboardWrap}
       >
+        <ScrollView
+          ref={scrollRef}
+          style={styles.keyboardWrap}
+          contentContainerStyle={{
+            paddingHorizontal: theme.spacing.lg,
+            paddingTop: theme.spacing.lg,
+            paddingBottom: theme.spacing.xl + 16
+          }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
         {onBack ? (
           <View style={styles.backRow}>
             <Button
@@ -621,6 +627,7 @@ export function AuthScreen({
             </View>
           </Card>
         </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </Screen>
   );

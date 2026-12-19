@@ -1,6 +1,16 @@
 import { watchPush } from '../services/notifications';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Animated, BackHandler, Easing, Image, StyleSheet, View } from 'react-native';
+import {
+  Alert,
+  Animated,
+  AppState,
+  type AppStateStatus,
+  BackHandler,
+  Easing,
+  Image,
+  StyleSheet,
+  View
+} from 'react-native';
 import * as Location from 'expo-location';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -71,6 +81,9 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   const [recentLocations, setRecentLocations] = useState<SavedDiscoveryLocation[]>([]);
   const [startupManualSheetVisible, setStartupManualSheetVisible] = useState(false);
   const hasStartedLocationFlowRef = useRef(false);
+  const awaitingLocationSettingsRef = useRef(false);
+  const isResumingLocationCheckRef = useRef(false);
+  const appStateRef = useRef<string>(AppState.currentState || 'active');
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [currentTab, setCurrentTab] = useState<CustomerTabKey>('home');
   const [detailShop, setDetailShop] = useState<ShopWithQueueInfo | null>(null);
@@ -303,9 +316,60 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       }
     } else {
       hasStartedLocationFlowRef.current = false;
+      awaitingLocationSettingsRef.current = false;
       setLocationStartupDone(false);
     }
   }, [sessionUser?.id, runDetectionFlow]);
+
+  // Automatically re-detect location when returning from device Location Settings
+  // (or after pulling down Quick Settings to turn GPS on).
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
+      const prevState = appStateRef.current;
+      appStateRef.current = nextState;
+
+      const returnedToActive = prevState !== 'active' && nextState === 'active';
+      if (!returnedToActive || !sessionUser?.id || locationStartupDone) return;
+
+      const shouldRecheck =
+        awaitingLocationSettingsRef.current ||
+        locationPhase === 'gps_off' ||
+        locationPhase === 'denied';
+      if (!shouldRecheck || isResumingLocationCheckRef.current) return;
+
+      const cameFromEnableButton = awaitingLocationSettingsRef.current;
+      awaitingLocationSettingsRef.current = false;
+      isResumingLocationCheckRef.current = true;
+
+      void (async () => {
+        try {
+          const [servicesEnabled, perm] = await Promise.all([
+            Location.hasServicesEnabledAsync().catch(() => false),
+            Location.getForegroundPermissionsAsync().catch(() => ({
+              status: 'undetermined' as Location.PermissionStatus
+            }))
+          ]);
+
+          if (servicesEnabled && (cameFromEnableButton || locationPhase === 'gps_off')) {
+            void syncExactLocationIfEnabled(sessionUser.id, Location);
+            await runDetectionFlow(true);
+            return;
+          }
+
+          if (servicesEnabled && locationPhase === 'denied' && perm.status === 'granted') {
+            void syncExactLocationIfEnabled(sessionUser.id, Location);
+            await runDetectionFlow(false);
+          }
+        } finally {
+          isResumingLocationCheckRef.current = false;
+        }
+      })();
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, [sessionUser?.id, locationStartupDone, locationPhase, runDetectionFlow]);
 
   const handleSelectManualLocation = useCallback(
     async (loc: SavedDiscoveryLocation) => {
@@ -451,6 +515,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onUseCurrentLocation={() => void runDetectionFlow(true)}
           onChooseManually={() => setStartupManualSheetVisible(true)}
           onEnableLocation={() => {
+            awaitingLocationSettingsRef.current = true;
             void openDeviceLocationSettings();
           }}
           onRetry={() => void runDetectionFlow(true)}
