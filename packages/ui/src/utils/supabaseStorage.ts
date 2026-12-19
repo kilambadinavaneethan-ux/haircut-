@@ -24,7 +24,7 @@ function getAuthDirectory(): Directory | null {
     }
     return dir;
   } catch (err) {
-    console.warn('[QuickCut AuthStorage] Could not access document directory:', err);
+    console.warn('[Trimly AuthStorage] Could not access document directory:', err);
     return null;
   }
 }
@@ -112,7 +112,7 @@ export function createExpoSupabaseStorage(namespace: string): SupportedStorage {
           }
           return await file.text();
         } catch (err) {
-          console.warn('[QuickCut AuthStorage] Failed reading auth session:', err);
+          console.warn('[Trimly AuthStorage] Failed reading auth session:', err);
           return memoryFallback.get(key) ?? null;
         }
       });
@@ -134,7 +134,7 @@ export function createExpoSupabaseStorage(namespace: string): SupportedStorage {
           const file = new File(dir, toSafeFileName(key));
           await file.write(value);
         } catch (err) {
-          console.warn('[QuickCut AuthStorage] Failed persisting auth session:', err);
+          console.warn('[Trimly AuthStorage] Failed persisting auth session:', err);
           memoryFallback.set(key, value);
         }
       });
@@ -157,7 +157,7 @@ export function createExpoSupabaseStorage(namespace: string): SupportedStorage {
             file.delete();
           }
         } catch (err) {
-          console.warn('[QuickCut AuthStorage] Failed removing auth session:', err);
+          console.warn('[Trimly AuthStorage] Failed removing auth session:', err);
         }
       });
     }

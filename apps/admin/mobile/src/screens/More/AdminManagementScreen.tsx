@@ -153,9 +153,25 @@ export function AdminManagementScreen({
         Alert.alert('Role Update Rejected', error.message || 'Could not update admin role.');
         return;
       }
+      const { data: verifiedRow, error: verifyErr } = await getSupabaseClient()
+        .from('profiles')
+        .select('admin_scope')
+        .eq('id', roleTarget.id)
+        .maybeSingle();
+      const persistedScope = (verifiedRow as { admin_scope?: string | null } | null)?.admin_scope;
+      if (verifyErr || persistedScope !== selectedScope) {
+        Alert.alert(
+          'Role Verification Failed',
+          `Expected "${selectedScope}", but database contains "${persistedScope ?? 'none'}".`
+        );
+        return;
+      }
       setRoleTarget(null);
       await loadAdmins();
-      Alert.alert('Role Updated', 'Administrator role updated successfully.');
+      Alert.alert(
+        'Role Updated',
+        `Administrator role updated to ${ADMIN_ROLE_META[selectedScope].label}.`
+      );
     } finally {
       setSubmitting(false);
     }

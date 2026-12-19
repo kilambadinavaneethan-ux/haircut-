@@ -11,7 +11,9 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   ADMIN_PROVISION_SCOPES,
+  ADMIN_ROLE_META,
   type AdminProvisionScope,
+  isValidAdminProvisionScope,
   translate,
   validateAdminAuthSignUp,
   validateConfirmPassword,
@@ -39,6 +41,7 @@ import {
 declare const __DEV__: boolean | undefined;
 
 type AdminAuthField =
+  | 'scope'
   | 'fullName'
   | 'phone'
   | 'email'
@@ -88,7 +91,7 @@ export function AuthScreen({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [adminScope, setAdminScope] = useState<AdminProvisionScope>('super_admin');
+  const [adminScope, setAdminScope] = useState<AdminProvisionScope | null>(null);
   const [authorizerEmail, setAuthorizerEmail] = useState('');
   const [authorizerPassword, setAuthorizerPassword] = useState('');
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
@@ -106,7 +109,7 @@ export function AuthScreen({
   const authorizerEmailRef = useRef<FocusableInputHandle>(null);
   const authorizerPasswordRef = useRef<FocusableInputHandle>(null);
 
-  const fieldRefs: Record<AdminAuthField, React.RefObject<FocusableInputHandle | null>> = {
+  const fieldRefs: Partial<Record<AdminAuthField, React.RefObject<FocusableInputHandle | null>>> = {
     fullName: fullNameRef,
     phone: phoneRef,
     email: emailRef,
@@ -180,7 +183,7 @@ export function AuthScreen({
     });
 
     setFieldErrors(validation.errors as Partial<Record<AdminAuthField, string>>);
-    if (!validation.valid) {
+    if (!validation.valid || !isValidAdminProvisionScope(adminScope)) {
       scrollToError((validation.firstErrorField as AdminAuthField) ?? null);
       return;
     }
@@ -346,14 +349,48 @@ export function AuthScreen({
                     editable={!loggingIn}
                   />
                   <AppText variant="caption" weight="700" color="secondary">
-                    Administrative Role Scope
+                    Admin Role Scope *
                   </AppText>
                   <FilterChips
                     scrollable
                     options={ADMIN_PROVISION_SCOPES.map(s => ({ key: s.key, label: s.label }))}
-                    value={adminScope}
-                    onChange={val => setAdminScope(val as AdminProvisionScope)}
+                    value={adminScope ?? ''}
+                    onChange={val => {
+                      setAdminScope(val as AdminProvisionScope);
+                      updateFieldError('scope', null);
+                    }}
                   />
+                  {fieldErrors.scope ? (
+                    <AppText variant="caption" color="danger">
+                      {fieldErrors.scope}
+                    </AppText>
+                  ) : null}
+                  {adminScope ? (
+                    <View
+                      style={{
+                        borderWidth: 1,
+                        borderColor: theme.colors.border,
+                        backgroundColor: theme.colors.surfaceMuted,
+                        borderRadius: 10,
+                        padding: 10,
+                        gap: 4
+                      }}
+                    >
+                      <AppText variant="caption" weight="700">
+                        Selected Role: {ADMIN_ROLE_META[adminScope].label}
+                      </AppText>
+                      <AppText variant="micro" color="secondary">
+                        Access: {ADMIN_ROLE_META[adminScope].canAccess.join(' • ')}
+                      </AppText>
+                      <AppText variant="micro" color="muted">
+                        Restricted: {ADMIN_ROLE_META[adminScope].cannotAccess.join(' • ')}
+                      </AppText>
+                    </View>
+                  ) : (
+                    <AppText variant="micro" color="muted">
+                      Select a role to preview accessible pages and restrictions.
+                    </AppText>
+                  )}
                 </>
               ) : null}
 

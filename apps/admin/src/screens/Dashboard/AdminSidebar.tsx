@@ -84,11 +84,7 @@ export function AdminSidebar({
                 letterSpacing: '-0.01em'
               }}
             >
-              <img
-              src="/trimly-logo-transparent.png"
-              alt="Trimly Admin"
-              style={{ width: 26, height: 26, objectFit: 'contain' }}
-            />rimly Admin
+              Trimly Admin
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-sidebar-muted)', fontWeight: 500 }}>
               Platform Governance
@@ -192,7 +188,7 @@ export function AdminSidebar({
               textTransform: 'capitalize'
             }}
           >
-            {(currentProfile.admin_scope || 'super_admin').replace(/_/g, ' ')}
+            {(currentProfile.admin_scope || 'unassigned_role').replace(/_/g, ' ')}
           </div>
         </div>
       </div>

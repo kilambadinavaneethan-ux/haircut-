@@ -1,6 +1,8 @@
 import React, { useRef, useState } from 'react';
 import {
   type AdminProvisionScope,
+  getAdminProvisionScopeLabel,
+  isValidAdminProvisionScope,
   mapSupabaseAuthError,
   normalizeIndianMobile,
   type Profile,
@@ -27,7 +29,7 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [phone, setPhone] = useState('');
-  const [adminScope, setAdminScope] = useState<AdminProvisionScope>('super_admin');
+  const [adminScope, setAdminScope] = useState<AdminProvisionScope | null>(null);
   const [authorizerEmail, setAuthorizerEmail] = useState('');
   const [authorizerPassword, setAuthorizerPassword] = useState('');
   const [twoFactorCode, setTwoFactorCode] = useState('');
@@ -46,7 +48,7 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
   const authorizerEmailRef = useRef<HTMLInputElement>(null);
   const authorizerPasswordRef = useRef<HTMLInputElement>(null);
 
-  const fieldRefs = {
+  const fieldRefs: Partial<Record<AdminWebAuthField, React.RefObject<HTMLInputElement | null>>> = {
     fullName: fullNameRef,
     phone: phoneRef,
     email: emailRef,
@@ -104,7 +106,7 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
         authorizerPassword
       });
       setFieldErrors(validation.errors as Partial<Record<AdminWebAuthField, string>>);
-      if (!validation.valid) {
+      if (!validation.valid || !isValidAdminProvisionScope(adminScope)) {
         focusField((validation.firstErrorField as AdminWebAuthField) ?? null);
         return;
       }
@@ -125,6 +127,8 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
           authorizerPassword
         });
 
+        const scopeLabel = getAdminProvisionScopeLabel(result.assignedScope);
+
         if (result.user && result.profile) {
           onLoginSuccess(result.user, result.profile);
           return;
@@ -135,8 +139,8 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
         setHasAttemptedSubmit(false);
         setSuccessMessage(
           result.pendingEmailConfirmation
-            ? 'Admin account created! Confirm your email link, then sign in below.'
-            : 'Administrator account created. Please sign in below.'
+            ? `${scopeLabel} account created successfully! Confirm your email link, then sign in below.`
+            : `${scopeLabel} account created successfully. Please sign in below.`
         );
       } else {
         const result = await signInWebAdmin(email, password);
@@ -388,7 +392,10 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
             }
           }}
           adminScope={adminScope}
-          onChangeAdminScope={setAdminScope}
+          onChangeAdminScope={scope => {
+            setAdminScope(scope);
+            updateError('scope', scope ? null : 'Please select an administrator role.');
+          }}
           authorizerEmail={authorizerEmail}
           onChangeAuthorizerEmail={val => {
             setAuthorizerEmail(val);

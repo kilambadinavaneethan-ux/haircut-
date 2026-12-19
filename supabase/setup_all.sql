@@ -1,6 +1,6 @@
--- CONSOLIDATED PLATFORM SETUP SNAPSHOT (20261022000001 through 20261214000002).
+-- CONSOLIDATED PLATFORM SETUP SNAPSHOT (20261022000001 through 20261219000002).
 -- Note: Includes optional development seed data cleanly before lifecycle/transaction upgrades. Use numbered supabase/migrations/ for incremental CLI deployments.
--- QuickCut Platform - Initial Schema
+-- Trimly Platform - Initial Schema
 -- Migration: 20261022000001_initial_schema.sql
 
 -- Enable required extensions
@@ -7769,7 +7769,7 @@ BEGIN
     END;
     IF msg IS NOT NULL THEN
       INSERT INTO public.notifications(user_id, title, message, type, metadata)
-        VALUES(new.customer_id, 'QuickCut', msg, 'queue_update',
+        VALUES(new.customer_id, 'Trimly', msg, 'queue_update',
           jsonb_build_object('event_key', new.id::text || ':' || new.status::text,
             'screen', CASE WHEN tg_table_name = 'payment_orders' THEN 'history' ELSE 'queue' END))
         ON CONFLICT DO NOTHING;
@@ -7780,7 +7780,7 @@ BEGIN
       SELECT owner_id INTO v_owner_id FROM public.shops WHERE id = new.shop_id;
       IF v_owner_id IS NOT NULL THEN
         INSERT INTO public.notifications(user_id, title, message, type, metadata)
-          VALUES(v_owner_id, 'QuickCut', 'New customer joined your queue', 'queue_update',
+          VALUES(v_owner_id, 'Trimly', 'New customer joined your queue', 'queue_update',
             jsonb_build_object('event_key', 'owner:' || new.id::text, 'screen', 'queue'))
           ON CONFLICT DO NOTHING;
       END IF;
@@ -14540,8 +14540,6 @@ GRANT EXECUTE ON FUNCTION public.admin_moderate_salon_logo(UUID, TEXT, TEXT, TEX
 NOTIFY pgrst, 'reload config';
 NOTIFY pgrst, 'reload schema';
 
-SELECT 'SUCCESS: QuickCut consolidated database setup completed successfully! PostgREST schema cache reloaded.' AS result;
-
 -- ============================================================================
 -- Migration: 20261217000002_trimly_trust_rewards_and_performance.sql
 -- ============================================================================
@@ -16261,3 +16259,293 @@ REVOKE ALL ON FUNCTION public.staff_respond_profile_access(UUID, TEXT) FROM PUBL
 GRANT EXECUTE ON FUNCTION public.staff_respond_profile_access(UUID, TEXT) TO authenticated;
 REVOKE ALL ON FUNCTION public.admin_publish_scoring_config(JSONB, JSONB, INTEGER, INTEGER) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_publish_scoring_config(JSONB, JSONB, INTEGER, INTEGER) TO authenticated;
+
+-- ============================================================================
+-- Migration: 20261219000001_fix_admin_role_assignment_and_rbac.sql
+-- ============================================================================
+
+-- Fix Admin Registration Role Bug & Harden 6-Role RBAC
+-- Migration: 20261219000001_fix_admin_role_assignment_and_rbac.sql
+-- Backward-compatible additive migration; does NOT modify existing production accounts.
+
+-- 1. Remove dangerous DEFAULT 'super_admin' from profiles.admin_scope
+ALTER TABLE public.profiles
+  ALTER COLUMN admin_scope DROP NOT NULL;
+
+ALTER TABLE public.profiles
+  ALTER COLUMN admin_scope DROP DEFAULT;
+
+-- 2. Ensure all 6 canonical admin roles + legacy compatibility scopes are valid
+ALTER TABLE public.profiles
+  DROP CONSTRAINT IF EXISTS profiles_admin_scope_check;
+
+ALTER TABLE public.profiles
+  ADD CONSTRAINT profiles_admin_scope_check
+  CHECK (
+    admin_scope IS NULL OR admin_scope IN (
+      'super_admin',
+      'operations_admin',
+      'finance_admin',
+      'support_admin',
+      'account_admin',
+      'analytics_admin',
+      'review_admin',
+      'read_only_analyst',
+      'verification_admin',
+      'regional_manager'
+    )
+  );
+
+-- 3. Atomic RPC to promote a user to admin WITH an explicit validated admin_scope
+-- Eliminates any possibility of defaulting to super_admin during registration.
+CREATE OR REPLACE FUNCTION public.admin_provision_admin_role(
+  p_user_id UUID,
+  p_scope TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_caller_role TEXT;
+  v_caller_scope TEXT;
+  v_caller_state TEXT;
+  v_target public.profiles%ROWTYPE;
+BEGIN
+  SELECT role, admin_scope, account_state
+  INTO v_caller_role, v_caller_scope, v_caller_state
+  FROM public.profiles
+  WHERE id = auth.uid();
+
+  IF v_caller_role IS DISTINCT FROM 'admin'
+     OR v_caller_state IS DISTINCT FROM 'active'
+     OR v_caller_scope IS DISTINCT FROM 'super_admin' THEN
+    INSERT INTO public.audit_logs(user_id, action, entity_type, entity_id, payload)
+    VALUES (
+      auth.uid(),
+      'ADMIN_PROVISION_DENIED',
+      'profiles',
+      p_user_id::text,
+      jsonb_build_object('requested_scope', p_scope, 'caller_scope', v_caller_scope)
+    );
+    RAISE EXCEPTION 'Active Super Admin privileges required to create or assign administrator roles';
+  END IF;
+
+  IF p_scope IS NULL OR p_scope NOT IN (
+    'super_admin',
+    'operations_admin',
+    'finance_admin',
+    'support_admin',
+    'account_admin',
+    'analytics_admin'
+  ) THEN
+    RAISE EXCEPTION 'Invalid or missing administrator role: %', COALESCE(p_scope, 'NULL');
+  END IF;
+
+  SELECT * INTO v_target FROM public.profiles WHERE id = p_user_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Target user profile not found';
+  END IF;
+
+  UPDATE public.profiles
+  SET role = 'admin',
+      admin_scope = p_scope,
+      updated_at = now()
+  WHERE id = p_user_id;
+
+  INSERT INTO public.audit_logs(user_id, action, entity_type, entity_id, payload)
+  VALUES (
+    auth.uid(),
+    'ADMIN_ROLE_PROVISIONED',
+    'profiles',
+    p_user_id::text,
+    jsonb_build_object(
+      'previous_role', v_target.role,
+      'new_role', 'admin',
+      'previous_scope', v_target.admin_scope,
+      'new_scope', p_scope,
+      'result', 'success'
+    )
+  );
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'user_id', p_user_id,
+    'role', 'admin',
+    'previous_scope', v_target.admin_scope,
+    'admin_scope', p_scope
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_provision_admin_role(UUID, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_provision_admin_role(UUID, TEXT) TO authenticated;
+
+-- 4. Hardened admin_set_admin_scope RPC with last-Super-Admin protection & full audit trail
+CREATE OR REPLACE FUNCTION public.admin_set_admin_scope(p_user_id UUID, p_scope TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_caller_role TEXT;
+  v_caller_scope TEXT;
+  v_caller_state TEXT;
+  v_target public.profiles%ROWTYPE;
+  v_other_super_admins INTEGER;
+BEGIN
+  SELECT role, admin_scope, account_state
+  INTO v_caller_role, v_caller_scope, v_caller_state
+  FROM public.profiles
+  WHERE id = auth.uid();
+
+  IF v_caller_role IS DISTINCT FROM 'admin'
+     OR v_caller_state IS DISTINCT FROM 'active'
+     OR v_caller_scope IS DISTINCT FROM 'super_admin' THEN
+    RAISE EXCEPTION 'Active Super Admin scope required to change administrative roles';
+  END IF;
+
+  IF p_scope IS NULL OR p_scope NOT IN (
+    'super_admin',
+    'operations_admin',
+    'finance_admin',
+    'support_admin',
+    'account_admin',
+    'analytics_admin',
+    'review_admin',
+    'read_only_analyst'
+  ) THEN
+    RAISE EXCEPTION 'Invalid admin role: %', COALESCE(p_scope, 'NULL');
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(19870221);
+
+  SELECT * INTO v_target FROM public.profiles WHERE id = p_user_id FOR UPDATE;
+  IF NOT FOUND OR v_target.role <> 'admin' THEN
+    RAISE EXCEPTION 'Target administrator not found';
+  END IF;
+
+  IF p_user_id = auth.uid() AND p_scope <> 'super_admin' THEN
+    RAISE EXCEPTION 'You cannot downgrade your own Super Admin role';
+  END IF;
+
+  IF v_target.admin_scope = 'super_admin' AND v_target.account_state = 'active' AND p_scope <> 'super_admin' THEN
+    SELECT COUNT(*)::integer INTO v_other_super_admins
+    FROM public.profiles
+    WHERE role = 'admin'
+      AND account_state = 'active'
+      AND admin_scope = 'super_admin'
+      AND id <> p_user_id;
+
+    IF v_other_super_admins < 1 THEN
+      RAISE EXCEPTION 'Cannot downgrade the last active Super Admin';
+    END IF;
+  END IF;
+
+  UPDATE public.profiles
+  SET admin_scope = p_scope,
+      updated_at = now()
+  WHERE id = p_user_id;
+
+  INSERT INTO public.audit_logs(user_id, action, entity_type, entity_id, payload)
+  VALUES (
+    auth.uid(),
+    'ADMIN_SCOPE_CHANGED',
+    'profiles',
+    p_user_id::text,
+    jsonb_build_object(
+      'previous_scope', v_target.admin_scope,
+      'new_scope', p_scope,
+      'result', 'success'
+    )
+  );
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'user_id', p_user_id,
+    'previous_scope', v_target.admin_scope,
+    'admin_scope', p_scope
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_set_admin_scope(UUID, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_set_admin_scope(UUID, TEXT) TO authenticated;
+
+-- 5. Safe read-only diagnostic query (do NOT auto-modify existing production accounts):
+-- Run manually in SQL Editor to review any admins provisioned as super_admin when a different scope was requested:
+--
+-- SELECT
+--   p.id,
+--   p.full_name,
+--   p.admin_scope AS current_scope,
+--   p.account_state,
+--   al.payload->>'admin_scope' AS requested_scope_in_audit,
+--   al.created_at AS provisioned_at
+-- FROM public.profiles p
+-- LEFT JOIN public.audit_logs al
+--   ON al.entity_id = p.id::text
+--  AND al.action IN ('ACCOUNT_PROVISIONED_BY_ADMIN', 'ADMIN_ROLE_PROVISIONED')
+-- WHERE p.role = 'admin'
+-- ORDER BY p.created_at DESC;
+
+-- ============================================================================
+-- Migration: 20261219000002_rebrand_notification_titles_to_trimly.sql
+-- ============================================================================
+
+-- Rebrand active notification trigger titles from 'QuickCut' to 'Trimly'
+-- Additive migration superseding public.notify_transaction() from 20261213000002_complete_platform_upgrade.sql.
+-- Preserves all technical identifiers (event_key format, metadata schema, table/column names, and channel IDs).
+
+CREATE OR REPLACE FUNCTION public.notify_transaction() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  msg TEXT;
+  v_owner_id UUID;
+BEGIN
+  IF tg_op = 'UPDATE' AND old.status::text = new.status::text THEN RETURN new; END IF;
+
+  IF new.customer_id IS NOT NULL THEN
+    msg := CASE new.status::text
+      WHEN 'waiting' THEN 'Queue ticket confirmed'
+      WHEN 'called' THEN 'Your turn! Please proceed to the barber chair'
+      WHEN 'in_service' THEN 'Service started'
+      WHEN 'skipped' THEN 'Ticket skipped - please check with staff'
+      WHEN 'cancelled' THEN 'Ticket cancelled'
+      WHEN 'no_show' THEN 'Ticket closed'
+      WHEN 'completed' THEN 'Service completed'
+      WHEN 'paid' THEN 'Payment received'
+      WHEN 'refund_pending' THEN 'Refund requested'
+      WHEN 'refunded' THEN 'Refund processed'
+    END;
+    IF msg IS NOT NULL THEN
+      INSERT INTO public.notifications(user_id, title, message, type, metadata)
+        VALUES(new.customer_id, 'Trimly', msg, 'queue_update',
+          jsonb_build_object('event_key', new.id::text || ':' || new.status::text,
+            'screen', CASE WHEN tg_table_name = 'payment_orders' THEN 'history' ELSE 'queue' END))
+        ON CONFLICT DO NOTHING;
+    END IF;
+  END IF;
+
+  IF tg_table_name = 'queue_entries' THEN
+    IF tg_op = 'INSERT' AND NOT new.is_walkin THEN
+      SELECT owner_id INTO v_owner_id FROM public.shops WHERE id = new.shop_id;
+      IF v_owner_id IS NOT NULL THEN
+        INSERT INTO public.notifications(user_id, title, message, type, metadata)
+          VALUES(v_owner_id, 'Trimly', 'New customer joined your queue', 'queue_update',
+            jsonb_build_object('event_key', 'owner:' || new.id::text, 'screen', 'queue'))
+          ON CONFLICT DO NOTHING;
+      END IF;
+    END IF;
+  END IF;
+
+  RETURN new;
+END;
+$$;
+
+NOTIFY pgrst, 'reload config';
+NOTIFY pgrst, 'reload schema';
+
+SELECT 'SUCCESS: Trimly consolidated database setup completed successfully! PostgREST schema cache reloaded.' AS result;

@@ -277,27 +277,99 @@ export async function provisionAccountByAdmin(params: {
   }
 
   if (params.role !== 'customer') {
-    const roleRes = await adminSetUserRole(createdUserId, params.role);
-    if (!roleRes.success) {
-      return {
-        ok: false,
-        error: roleRes.message || 'Auth account created, but assigning privileged role failed.'
-      };
-    }
-    if (params.role === 'admin' && params.adminScope) {
-      try {
-        const rpcClient = supabase as unknown as {
-          rpc: (
-            fn: string,
-            args: Record<string, unknown>
-          ) => Promise<{ error: { message?: string } | null }>;
+    if (params.role === 'admin') {
+      if (!params.adminScope) {
+        return {
+          ok: false,
+          error: 'Please select an administrator role before creating an admin account.'
         };
-        await rpcClient.rpc('admin_set_admin_scope', {
+      }
+
+      const rpcClient = supabase as unknown as {
+        rpc: (
+          fn: string,
+          args: Record<string, unknown>
+        ) => Promise<{ data?: unknown; error: { message?: string; code?: string } | null }>;
+      };
+
+      let provisionedAtomically = false;
+      const atomicRes = await rpcClient.rpc('admin_provision_admin_role', {
+        p_user_id: createdUserId,
+        p_scope: params.adminScope
+      });
+
+      if (!atomicRes.error) {
+        const payload = atomicRes.data as { success?: boolean; message?: string } | null;
+        if (payload?.success === false) {
+          return {
+            ok: false,
+            error: payload.message || 'Assigning requested administrator role failed.'
+          };
+        }
+        provisionedAtomically = true;
+      } else {
+        const missingRpc =
+          atomicRes.error.code === 'PGRST202' ||
+          /admin_provision_admin_role/i.test(atomicRes.error.message || '');
+        if (!missingRpc) {
+          return {
+            ok: false,
+            error: atomicRes.error.message || 'Assigning requested administrator role failed.'
+          };
+        }
+      }
+
+      if (!provisionedAtomically) {
+        const roleRes = await adminSetUserRole(createdUserId, 'admin');
+        if (!roleRes.success) {
+          return {
+            ok: false,
+            error: roleRes.message || 'Auth account created, but assigning administrator role failed.'
+          };
+        }
+
+        const { data: scopeData, error: scopeErr } = await rpcClient.rpc('admin_set_admin_scope', {
           p_user_id: createdUserId,
           p_scope: params.adminScope
         });
-      } catch {
-        // Scope assignment requires Super Admin RPC
+        const scopePayload = scopeData as { success?: boolean; message?: string } | null;
+        if (scopeErr || scopePayload?.success === false) {
+          return {
+            ok: false,
+            error:
+              scopeErr?.message ||
+              scopePayload?.message ||
+              `Failed to assign "${params.adminScope}" role. Run the latest RBAC migration in Supabase.`
+          };
+        }
+      }
+
+      // Strictly verify the persisted role and admin_scope before reporting success
+      const { data: verifiedRow, error: verifyErr } = await supabase
+        .from('profiles')
+        .select('role, admin_scope')
+        .eq('id', createdUserId)
+        .maybeSingle();
+
+      const verified = verifiedRow as { role?: string; admin_scope?: string | null } | null;
+      if (
+        verifyErr ||
+        !verified ||
+        verified.role !== 'admin' ||
+        verified.admin_scope !== params.adminScope
+      ) {
+        return {
+          ok: false,
+          error: `Role verification failed: expected "${params.adminScope}", database contains "${verified?.admin_scope ?? 'none'}".`
+        };
+      }
+    } else {
+      const roleRes = await adminSetUserRole(createdUserId, params.role);
+      if (!roleRes.success) {
+        return {
+          ok: false,
+          error: roleRes.message || 'Auth account created, but assigning privileged role failed.'
+        };
       }
     }
   }

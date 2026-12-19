@@ -270,7 +270,7 @@ export function createIsolatedAuthClient(
 }
 
 /**
- * Shared typed RPC invoker across all QuickCut apps so newly added SQL functions
+ * Shared typed RPC invoker across all Trimly apps so newly added SQL functions
  * execute cleanly without duplicating client type assertions.
  */
 export async function callSupabaseRpc<TData = unknown>(

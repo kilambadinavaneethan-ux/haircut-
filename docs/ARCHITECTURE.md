@@ -1,4 +1,4 @@
-# QuickCut Monorepo Architecture
+# Trimly Monorepo Architecture
 
 ---
 

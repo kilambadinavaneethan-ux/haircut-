@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   type AdminProvisionScope,
+  getAdminProvisionScopeLabel,
   mapSupabaseAuthError,
   normalizeIndianMobile
 } from '@quickcut/shared';
@@ -81,10 +82,11 @@ export function useAdminAuth() {
           setAdminUser(res.adminUser);
           return { signedIn: true };
         }
+        const roleLabel = getAdminProvisionScopeLabel(params.scope);
         setAuthSuccess(
           res.pendingEmailConfirmation
-            ? 'Admin account created! Confirm the email link, then sign in.'
-            : 'Admin account created! You can now sign in below.'
+            ? `${roleLabel} account created successfully! Confirm the email link, then sign in.`
+            : `${roleLabel} account created successfully! You can now sign in below.`
         );
         return { signedIn: false, shouldSwitchToSignIn: true };
       } catch (err: unknown) {

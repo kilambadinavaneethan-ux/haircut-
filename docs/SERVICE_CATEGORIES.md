@@ -1,4 +1,4 @@
-# QuickCut – Service Categories & Templates Reference
+# Trimly – Service Categories & Templates Reference
 
 **Implementation Source:** [salon.ts](file:///d:/my-first-website/hair%20cut%20app/packages/shared/src/utils/salon.ts), [PlatformSettings.tsx](file:///d:/my-first-website/hair%20cut%20app/apps/admin/src/components/Settings/PlatformSettings.tsx), [ServiceCategoriesScreen.tsx](file:///d:/my-first-website/hair%20cut%20app/apps/admin/mobile/src/screens/More/ServiceCategoriesScreen.tsx)
 

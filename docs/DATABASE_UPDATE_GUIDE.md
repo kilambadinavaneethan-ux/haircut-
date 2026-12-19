@@ -1,6 +1,6 @@
-# QuickCut Ordered Supabase Update Guide
+# Trimly Ordered Supabase Update Guide
 
-This single ordered guide brings an existing QuickCut Supabase project (`wdmnmkhtavqgfgcnxpdd`) into full sync with the Customer, Staff, Owner, and Admin applications **without dropping data or deleting existing records**.
+This single ordered guide brings an existing Trimly Supabase project (`wdmnmkhtavqgfgcnxpdd`) into full sync with the Customer, Staff, Owner, and Admin applications **without dropping data or deleting existing records**.
 
 > **Warning:** Run these commands only when authorized to update your target Supabase project. Do **not** run `supabase db reset` on a live/staging database that already holds shop or transaction data.
 

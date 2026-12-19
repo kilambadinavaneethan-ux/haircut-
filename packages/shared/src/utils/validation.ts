@@ -1,5 +1,8 @@
 import type { Profile, SalonType } from '../types/models';
-import type { AdminProvisionScope } from './adminAuthProvisioning';
+import {
+  type AdminProvisionScope,
+  isValidAdminProvisionScope
+} from './adminAuthProvisioning';
 import { type Language, translate } from './language';
 import { parseAndFormatShopTime } from './shopHours';
 
@@ -453,13 +456,17 @@ export function validateAdminAuthSignUp(input: {
   email: string;
   password: string;
   confirmPassword: string;
-  scope: AdminProvisionScope;
+  scope: AdminProvisionScope | null | undefined;
   authorizerEmail: string;
   authorizerPassword: string;
   lang?: Language;
 }) {
   const lang = input.lang ?? 'en';
   const errors: Record<string, string> = {};
+
+  if (!isValidAdminProvisionScope(input.scope)) {
+    errors.scope = 'Please select an administrator role.';
+  }
 
   const fullNameErr = validateFullName(input.fullName, lang);
   if (fullNameErr) errors.fullName = fullNameErr;
@@ -486,6 +493,7 @@ export function validateAdminAuthSignUp(input: {
   return finalizeValidation(
     errors,
     [
+      'scope',
       'fullName',
       'phone',
       'email',
@@ -711,7 +719,7 @@ export function mapSupabaseAuthError(
       : 'Authentication service is temporarily unavailable. Please try again shortly.';
   }
 
-  // Known safe business errors written by QuickCut services
+  // Known safe business errors written by Trimly services
   if (
     rawMessage &&
     !lower.includes('postgres') &&

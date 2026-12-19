@@ -20,12 +20,22 @@ export const ADMIN_PROVISION_SCOPES: readonly { key: AdminProvisionScope; label:
   { key: 'analytics_admin', label: 'Analytics Admin' }
 ];
 
+const VALID_PROVISION_SCOPE_SET = new Set<string>(ADMIN_PROVISION_SCOPES.map(s => s.key));
+
+export function isValidAdminProvisionScope(raw: unknown): raw is AdminProvisionScope {
+  return typeof raw === 'string' && VALID_PROVISION_SCOPE_SET.has(raw.trim().toLowerCase());
+}
+
+export function getAdminProvisionScopeLabel(scope: AdminProvisionScope): string {
+  return ADMIN_PROVISION_SCOPES.find(s => s.key === scope)?.label ?? scope;
+}
+
 export interface ProvisionAdminWithAuthorizerParams {
   newFullName: string;
   newEmail: string;
   newPassword: string;
   newPhone?: string | null;
-  newScope?: AdminProvisionScope;
+  newScope: AdminProvisionScope | null | undefined;
   authorizerEmail: string;
   authorizerPassword: string;
   targetClient?: SupabaseClient<Database>;
@@ -35,12 +45,14 @@ export interface ProvisionAdminWithAuthorizerResult {
   userId: string;
   user: User | null;
   profile: Profile | null;
+  assignedScope: AdminProvisionScope;
   pendingEmailConfirmation: boolean;
 }
 
 /**
- * Creates a new administrator account securely via an authorizing Super Admin's
- * credentials, preserving database triggers that restrict public signups to customers.
+ * Creates a new administrator account securely via an authorizing active Super Admin's
+ * credentials. Never defaults to super_admin, never swallows RPC errors, and verifies
+ * the exact persisted admin_scope in PostgreSQL before returning success.
  */
 export async function provisionAdminAccountWithAuthorizer(
   params: ProvisionAdminWithAuthorizerParams
@@ -49,7 +61,6 @@ export async function provisionAdminAccountWithAuthorizer(
   const cleanNewEmail = params.newEmail.trim();
   const cleanPhone = params.newPhone?.trim() || null;
   const cleanAuthorizerEmail = params.authorizerEmail.trim();
-  const requestedScope = params.newScope ?? 'super_admin';
 
   if (!cleanName) {
     throw new Error('Please enter the new administrator full name.');
@@ -65,6 +76,10 @@ export async function provisionAdminAccountWithAuthorizer(
       'Authorizing Super Admin email and password are required to create a new administrator.'
     );
   }
+  if (!isValidAdminProvisionScope(params.newScope)) {
+    throw new Error('Please select a valid administrator role before creating the account.');
+  }
+  const requestedScope: AdminProvisionScope = params.newScope.trim().toLowerCase() as AdminProvisionScope;
 
   const authorizerClient = createIsolatedAuthClient();
   const signupClient = createIsolatedAuthClient();
@@ -80,16 +95,28 @@ export async function provisionAdminAccountWithAuthorizer(
       );
     }
 
-    const rpcAuthClient = authorizerClient as unknown as {
-      rpc: (
-        fn: string,
-        args?: Record<string, unknown>
-      ) => Promise<{ data: unknown; error: { message?: string } | null }>;
-    };
+    const { data: authorizerProfile, error: authProfErr } = await authorizerClient
+      .from('profiles')
+      .select('role, admin_scope, account_state')
+      .eq('id', authRes.user.id)
+      .maybeSingle();
 
-    const { data: isAdminData, error: isAdminErr } = await rpcAuthClient.rpc('is_admin');
-    if (isAdminErr || isAdminData !== true) {
-      throw new Error('The authorizing account does not have active administrator privileges.');
+    const authProf = authorizerProfile as {
+      role?: string;
+      admin_scope?: string | null;
+      account_state?: string;
+    } | null;
+
+    if (
+      authProfErr ||
+      !authProf ||
+      authProf.role !== 'admin' ||
+      (authProf.account_state ?? 'active') !== 'active' ||
+      authProf.admin_scope !== 'super_admin'
+    ) {
+      throw new Error(
+        'Only an active Super Admin can authorize creation of a new administrator account.'
+      );
     }
 
     const { data: signUpData, error: signUpError } = await signupClient.auth.signUp({
@@ -117,26 +144,80 @@ export async function provisionAdminAccountWithAuthorizer(
       throw new Error('Registration did not return a user ID. Please try again.');
     }
 
-    const { data: roleRes, error: roleErr } = await rpcAuthClient.rpc('admin_set_user_role', {
+    const rpcAuthClient = authorizerClient as unknown as {
+      rpc: (
+        fn: string,
+        args?: Record<string, unknown>
+      ) => Promise<{ data: unknown; error: { message?: string; code?: string } | null }>;
+    };
+
+    // 1. Prefer atomic RPC (sets role='admin' AND admin_scope=requestedScope together)
+    let provisionedAtomically = false;
+    const atomicRes = await rpcAuthClient.rpc('admin_provision_admin_role', {
       p_user_id: createdUserId,
-      p_new_role: 'admin'
+      p_scope: requestedScope
     });
-    const rolePayload = roleRes as { success?: boolean; message?: string } | null;
-    if (roleErr || rolePayload?.success === false) {
-      throw new Error(
-        roleErr?.message ||
-          rolePayload?.message ||
-          'Account created, but assigning administrator role failed.'
-      );
+
+    if (!atomicRes.error) {
+      const payload = atomicRes.data as { success?: boolean; message?: string } | null;
+      if (payload?.success === false) {
+        throw new Error(payload.message || 'Failed to assign administrator role.');
+      }
+      provisionedAtomically = true;
+    } else {
+      const missingRpc =
+        atomicRes.error.code === 'PGRST202' ||
+        /admin_provision_admin_role/i.test(atomicRes.error.message || '');
+      if (!missingRpc) {
+        throw new Error(
+          atomicRes.error.message || 'Failed to provision the requested administrator role.'
+        );
+      }
     }
 
-    if (requestedScope !== 'super_admin') {
-      await rpcAuthClient
-        .rpc('admin_set_admin_scope', {
-          p_user_id: createdUserId,
-          p_scope: requestedScope
-        })
-        .catch(() => undefined);
+    // 2. Fallback for databases where 20261219000001 has not been applied yet:
+    //    strictly check BOTH RPC errors and NEVER silently swallow failures.
+    if (!provisionedAtomically) {
+      const { data: roleRes, error: roleErr } = await rpcAuthClient.rpc('admin_set_user_role', {
+        p_user_id: createdUserId,
+        p_new_role: 'admin'
+      });
+      const rolePayload = roleRes as { success?: boolean; message?: string } | null;
+      if (roleErr || rolePayload?.success === false) {
+        throw new Error(
+          roleErr?.message ||
+            rolePayload?.message ||
+            'Account created, but assigning administrator role failed.'
+        );
+      }
+
+      const { data: scopeRes, error: scopeErr } = await rpcAuthClient.rpc('admin_set_admin_scope', {
+        p_user_id: createdUserId,
+        p_scope: requestedScope
+      });
+      const scopePayload = scopeRes as { success?: boolean; message?: string } | null;
+      if (scopeErr || scopePayload?.success === false) {
+        throw new Error(
+          scopeErr?.message ||
+            scopePayload?.message ||
+            `Failed to assign ${getAdminProvisionScopeLabel(requestedScope)} role. Run the latest RBAC migration in Supabase and retry.`
+        );
+      }
+    }
+
+    // 3. Strictly verify persisted role & admin_scope from the database BEFORE reporting success
+    const { data: verifiedRow, error: verifyErr } = await authorizerClient
+      .from('profiles')
+      .select('*')
+      .eq('id', createdUserId)
+      .maybeSingle();
+
+    const verifiedProfile = verifiedRow as unknown as Profile | null;
+    const savedScope = verifiedProfile?.admin_scope?.trim().toLowerCase() ?? null;
+    if (verifyErr || !verifiedProfile || verifiedProfile.role !== 'admin' || savedScope !== requestedScope) {
+      throw new Error(
+        `Role verification failed: expected "${requestedScope}", database returned "${savedScope ?? 'none'}". Account was not activated with the requested role.`
+      );
     }
 
     try {
@@ -155,11 +236,12 @@ export async function provisionAdminAccountWithAuthorizer(
           email: cleanNewEmail,
           role: 'admin',
           admin_scope: requestedScope,
+          verified_scope: savedScope,
           via: 'admin_login'
         }
       });
     } catch {
-      // Non-blocking audit record
+      // Non-blocking secondary audit log (RPC already wrote authoritative audit entry)
     }
 
     const appClient = params.targetClient ?? getSupabaseClient();
@@ -173,36 +255,25 @@ export async function provisionAdminAccountWithAuthorizer(
         return {
           userId: createdUserId,
           user: null,
-          profile: null,
+          profile: verifiedProfile,
+          assignedScope: requestedScope,
           pendingEmailConfirmation: true
         };
       }
       return {
         userId: createdUserId,
         user: null,
-        profile: null,
+        profile: verifiedProfile,
+        assignedScope: requestedScope,
         pendingEmailConfirmation: false
       };
     }
 
-    const { data: profData } = await appClient
-      .from('profiles')
-      .select('*')
-      .eq('id', signInData.user.id)
-      .maybeSingle();
-
     return {
       userId: createdUserId,
       user: signInData.user,
-      profile: (profData as unknown as Profile | null) ?? {
-        id: createdUserId,
-        role: 'admin',
-        full_name: cleanName,
-        phone: cleanPhone,
-        avatar_url: null,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      },
+      profile: verifiedProfile,
+      assignedScope: requestedScope,
       pendingEmailConfirmation: false
     };
   } finally {

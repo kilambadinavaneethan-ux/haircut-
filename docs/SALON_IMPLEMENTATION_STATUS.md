@@ -1,4 +1,4 @@
-# QuickCut – Smart Salon Upgrade Implementation Status
+# Trimly – Smart Salon Upgrade Implementation Status
 
 **Last Updated:** 2026-12-14  
 **Project Directory:** `D:\my-first-website\hair cut app`

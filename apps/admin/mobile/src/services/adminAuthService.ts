@@ -36,7 +36,7 @@ export async function checkServerIsAdmin(userId: string): Promise<{
   const profile = profileRes.data as unknown as Profile | null;
   const role = (profile?.role || 'customer') as UserRole;
   const accountState = profile?.account_state ?? 'active';
-  const adminScope = normalizeAdminSubrole(profile?.admin_scope ?? 'super_admin');
+  const adminScope = normalizeAdminSubrole(profile?.admin_scope);
   const authorized =
     (role === 'admin' || rpcRes.data === true) &&
     accountState === 'active' &&
@@ -114,7 +114,7 @@ export async function signUpVerifiedAdmin(params: {
   email: string;
   password: string;
   phone?: string | null;
-  scope?: AdminProvisionScope;
+  scope: AdminProvisionScope;
   authorizerEmail: string;
   authorizerPassword: string;
 }): Promise<{ adminUser: AdminUser | null; pendingEmailConfirmation: boolean }> {
@@ -123,7 +123,7 @@ export async function signUpVerifiedAdmin(params: {
     newEmail: params.email,
     newPassword: params.password,
     newPhone: params.phone,
-    newScope: params.scope ?? 'super_admin',
+    newScope: params.scope,
     authorizerEmail: params.authorizerEmail,
     authorizerPassword: params.authorizerPassword,
     targetClient: getSupabaseClient()
@@ -136,13 +136,21 @@ export async function signUpVerifiedAdmin(params: {
     };
   }
 
+  const verifiedScope = normalizeAdminSubrole(result.profile?.admin_scope);
+  if (!verifiedScope || verifiedScope !== result.assignedScope) {
+    await getSupabaseClient().auth.signOut();
+    throw new Error(
+      `Role verification failed: expected "${result.assignedScope}", received "${verifiedScope ?? 'none'}".`
+    );
+  }
+
   return {
     adminUser: {
       id: result.user.id,
       email: result.user.email || params.email.trim(),
       name: result.profile?.full_name || params.fullName.trim(),
       role: 'admin',
-      adminScope: normalizeAdminSubrole(result.profile?.admin_scope ?? params.scope ?? 'super_admin'),
+      adminScope: verifiedScope,
       accountState: result.profile?.account_state ?? 'active'
     },
     pendingEmailConfirmation: false

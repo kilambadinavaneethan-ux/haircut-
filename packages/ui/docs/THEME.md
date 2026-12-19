@@ -1,4 +1,4 @@
-# QuickCut UI Design System (`@quickcut/ui`)
+# Trimly UI Design System (`@quickcut/ui`)
 
 White-Mixed Barbershop Theme built exclusively from `COLORS.light`, `TYPOGRAPHY`, `SPACING`, `RADIUS`, `ANIMATION`, and `LIGHT_SHADOWS` in [`packages/shared/src/theme/index.ts`](../../shared/src/theme/index.ts).
 

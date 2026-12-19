@@ -218,7 +218,21 @@ export function getAdminRoleMeta(
   rawScope: string | null | undefined,
   lang: Language = 'en'
 ): AdminRoleMeta & { localizedLabel: string } {
-  const normalized = normalizeAdminSubrole(rawScope) ?? 'support_admin';
+  const normalized = normalizeAdminSubrole(rawScope);
+  if (!normalized) {
+    return {
+      key: 'analytics_admin',
+      label: 'Unassigned Role',
+      labelTa: 'ஒதுக்கப்படாத பங்கு',
+      icon: 'people-outline',
+      color: '#64748B',
+      bgColor: '#F8FAFC',
+      borderColor: '#CBD5E1',
+      canAccess: ['None — contact Super Admin'],
+      cannotAccess: ['All administrative modules'],
+      localizedLabel: lang === 'ta' ? 'ஒதுக்கப்படாத பங்கு' : 'Unassigned Role'
+    };
+  }
   const meta = ADMIN_ROLE_META[normalized];
   return {
     ...meta,
@@ -238,6 +252,73 @@ export function hasAdminPermission(
   if (!scope) return false;
   const allowed = ADMIN_ROLE_PERMISSIONS[scope];
   return Array.isArray(allowed) && allowed.includes(permission);
+}
+
+export const canPerformAction = hasAdminPermission;
+
+export type AdminWebPageKey =
+  | 'overview'
+  | 'shops'
+  | 'accounts'
+  | 'activity'
+  | 'fraud'
+  | 'tickets'
+  | 'settings'
+  | 'logs'
+  | 'profile';
+
+export const ADMIN_WEB_PAGE_PERMISSIONS: Record<AdminWebPageKey, readonly AdminPermission[]> = {
+  overview: [
+    'shops.view',
+    'accounts.view',
+    'payments.view',
+    'support.manage',
+    'analytics.view',
+    'platform.manage'
+  ],
+  shops: ['shops.view'],
+  accounts: ['accounts.view'],
+  activity: ['queues.manage', 'analytics.view'],
+  fraud: ['fraud.manage', 'shops.suspend', 'platform.manage'],
+  tickets: ['support.manage'],
+  settings: ['payments.view', 'fees.configure', 'platform.manage'],
+  logs: ['audit.view'],
+  profile: []
+};
+
+export function canAccessPage(
+  rawScope: string | null | undefined,
+  pageKey: AdminWebPageKey
+): boolean {
+  const scope = normalizeAdminSubrole(rawScope);
+  if (!scope) return false;
+  if (pageKey === 'profile') return true;
+  if (scope === 'super_admin') return true;
+  const requiredAny = ADMIN_WEB_PAGE_PERMISSIONS[pageKey];
+  if (!requiredAny || requiredAny.length === 0) return false;
+  return requiredAny.some(perm => hasAdminPermission(scope, perm));
+}
+
+export function getDefaultDashboard(rawScope: string | null | undefined): AdminWebPageKey {
+  const scope = normalizeAdminSubrole(rawScope);
+  switch (scope) {
+    case 'super_admin':
+    case 'operations_admin':
+    case 'finance_admin':
+    case 'support_admin':
+    case 'account_admin':
+    case 'analytics_admin':
+      return 'overview';
+    default:
+      return 'profile';
+  }
+}
+
+export function getAllowedMenuItems<T extends { id: AdminWebPageKey }>(
+  rawScope: string | null | undefined,
+  items: readonly T[]
+): T[] {
+  return items.filter(item => canAccessPage(rawScope, item.id));
 }
 
 export type RoleTabKey =

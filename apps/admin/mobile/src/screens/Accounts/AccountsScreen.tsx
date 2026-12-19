@@ -160,7 +160,7 @@ const MISSING_PAGE_SIZE = 20;
 
 export function AccountsScreen({
   currentAdminId,
-  currentAdminScope = 'super_admin',
+  currentAdminScope = null,
   accounts,
   hasMore,
   loading,

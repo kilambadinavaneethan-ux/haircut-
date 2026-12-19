@@ -1,6 +1,6 @@
-# QuickCut Database Reference
+# Trimly Database Reference
 
-QuickCut uses Supabase PostgreSQL 17 with Row Level Security (RLS), `SECURITY DEFINER` RPCs with explicit `search_path = public, pg_temp`, and atomic row locking.
+Trimly uses Supabase PostgreSQL 17 with Row Level Security (RLS), `SECURITY DEFINER` RPCs with explicit `search_path = public, pg_temp`, and atomic row locking.
 
 ---
 

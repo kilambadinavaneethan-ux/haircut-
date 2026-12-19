@@ -1,4 +1,4 @@
-# QuickCut – Appointment Scheduling & Slot Locking System
+# Trimly – Appointment Scheduling & Slot Locking System
 
 **Slot Generator & Conflict Detector:** [appointments.ts](file:///d:/my-first-website/hair cut app/packages/shared/src/utils/appointments.ts)  
 **Wait Time Integration:** [waitTime.ts](file:///d:/my-first-website/hair cut app/packages/shared/src/utils/waitTime.ts) (`calculateSalonServiceWait`)  

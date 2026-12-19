@@ -1,9 +1,9 @@
-# QuickCut Payment & Expo Build Setup
+# Trimly Payment & Expo Build Setup
 
 ## 1. Razorpay Architecture & Expo Go Compatibility
 
-- **Integration method:** QuickCut uses **Razorpay Standard Payment Links** (`https://api.razorpay.com/v1/payment_links`) created server-side by the Supabase Edge Function [checkout/index.ts](file:///d:/my-first-website/hair%20cut%20app/supabase/functions/checkout/index.ts) and opened via `Linking.openURL(...)` (`https://rzp.io/...`).
-- **Online fee rule:** QuickCut collects **only the ₹5 (`500 paise`) online convenience fee** via Razorpay. The haircut amount (e.g. ₹200 / `20000 paise`) is paid directly to the shop owner at the shop (`owner_settlement_due = ₹0`).
+- **Integration method:** Trimly uses **Razorpay Standard Payment Links** (`https://api.razorpay.com/v1/payment_links`) created server-side by the Supabase Edge Function [checkout/index.ts](file:///d:/my-first-website/hair%20cut%20app/supabase/functions/checkout/index.ts) and opened via `Linking.openURL(...)` (`https://rzp.io/...`).
+- **Online fee rule:** Trimly collects **only the ₹5 (`500 paise`) online convenience fee** via Razorpay. The haircut amount (e.g. ₹200 / `20000 paise`) is paid directly to the shop owner at the shop (`owner_settlement_due = ₹0`).
 - **Expo Go compatibility:** Because `apps/customer` does **not** link the `react-native-razorpay` native SDK, this Razorpay Payment Link flow **works inside Expo Go** once `checkout` is deployed and `rzp_test_*` secrets are configured in Supabase Edge Function secrets.
 
 ## 2. Server-Side Configuration (Edge Function Secrets)

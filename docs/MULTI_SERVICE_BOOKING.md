@@ -1,4 +1,4 @@
-# QuickCut – Multiple-Service Booking Architecture
+# Trimly – Multiple-Service Booking Architecture
 
 **Shared Calculator:** [salon.ts](file:///d:/my-first-website/hair cut app/packages/shared/src/utils/salon.ts) (`calculateMultiServiceSummary`)  
 **Customer UI:** [ShopServicesSection.tsx](file:///d:/my-first-website/hair cut app/apps/customer/src/components/ShopDetail/ShopServicesSection.tsx), [JoinQueueFooter.tsx](file:///d:/my-first-website/hair cut app/apps/customer/src/components/ShopDetail/JoinQueueFooter.tsx), [ShopDetailModal.tsx](file:///d:/my-first-website/hair cut app/apps/customer/src/components/ShopDetailModal.tsx)  

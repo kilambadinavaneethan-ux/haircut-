@@ -1,15 +1,41 @@
 import type { User } from '@supabase/supabase-js';
 import {
   type AdminProvisionScope,
-  Profile,
+  getAdminProvisionScopeLabel,
   getSupabaseClient,
+  isValidAdminProvisionScope,
+  normalizeAdminSubrole,
+  type Profile,
   provisionAdminAccountWithAuthorizer
 } from '@quickcut/shared';
 import { logAdminAction } from '../utils/adminAudit';
 
-type ProfileTableOps = {
-  upsert: (row: Record<string, unknown>) => Promise<{ error: { message?: string } | null }>;
-};
+function verifyAdminProfileAccess(profile: Profile | null): {
+  allowed: boolean;
+  reason?: string;
+} {
+  if (!profile || profile.role !== 'admin') {
+    return {
+      allowed: false,
+      reason: 'Only authorized Trimly administrators can access this console.'
+    };
+  }
+  const state = profile.account_state ?? 'active';
+  if (state !== 'active') {
+    return {
+      allowed: false,
+      reason: `This administrator account is ${state}. Contact a Super Admin to restore access.`
+    };
+  }
+  const scope = normalizeAdminSubrole(profile.admin_scope);
+  if (!scope) {
+    return {
+      allowed: false,
+      reason: 'No valid administrator role is assigned to this account. Contact a Super Admin.'
+    };
+  }
+  return { allowed: true };
+}
 
 export async function getInitialWebAdminSession(): Promise<{
   user: User;
@@ -25,13 +51,17 @@ export async function getInitialWebAdminSession(): Promise<{
     .eq('id', data.session.user.id)
     .single();
 
-  if (!profErr && profileData && (profileData as unknown as Profile).role === 'admin') {
-    return {
-      user: data.session.user,
-      profile: profileData as unknown as Profile
-    };
+  if (profErr || !profileData) return null;
+  const profile = profileData as unknown as Profile;
+  if (!verifyAdminProfileAccess(profile).allowed) {
+    await supabase.auth.signOut();
+    return null;
   }
-  return null;
+
+  return {
+    user: data.session.user,
+    profile
+  };
 }
 
 export async function signUpWebAdmin(params: {
@@ -39,24 +69,41 @@ export async function signUpWebAdmin(params: {
   email: string;
   password: string;
   phone: string | null;
-  scope?: AdminProvisionScope;
+  scope: AdminProvisionScope | null | undefined;
   authorizerEmail: string;
   authorizerPassword: string;
-}): Promise<{ user: User | null; profile: Profile | null; pendingEmailConfirmation: boolean }> {
+}): Promise<{
+  user: User | null;
+  profile: Profile | null;
+  assignedScope: AdminProvisionScope;
+  pendingEmailConfirmation: boolean;
+}> {
+  if (!isValidAdminProvisionScope(params.scope)) {
+    throw new Error('Please select a valid administrator role before creating the account.');
+  }
+
   const result = await provisionAdminAccountWithAuthorizer({
     newFullName: params.fullName,
     newEmail: params.email,
     newPassword: params.password,
     newPhone: params.phone,
-    newScope: params.scope ?? 'super_admin',
+    newScope: params.scope,
     authorizerEmail: params.authorizerEmail,
     authorizerPassword: params.authorizerPassword,
     targetClient: getSupabaseClient()
   });
 
+  if (result.profile && !verifyAdminProfileAccess(result.profile).allowed) {
+    await getSupabaseClient().auth.signOut();
+    throw new Error(
+      `Account created as "${result.assignedScope}", but role verification failed.`
+    );
+  }
+
   return {
     user: result.user,
     profile: result.profile,
+    assignedScope: result.assignedScope,
     pendingEmailConfirmation: result.pendingEmailConfirmation
   };
 }
@@ -87,36 +134,21 @@ export async function signInWebAdmin(
     .single();
 
   if (profileError || !profileData) {
-    if (authData.user.email?.includes('admin')) {
-      const healedProfile: Profile = {
-        id: authData.user.id,
-        role: 'admin',
-        full_name: authData.user.email.split('@')[0],
-        phone: null,
-        avatar_url: null,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      };
-      const profilesTable = supabase.from('profiles') as unknown as ProfileTableOps;
-      await profilesTable.upsert(healedProfile as unknown as Record<string, unknown>);
-      return { user: authData.user, profile: healedProfile };
-    }
     await supabase.auth.signOut();
     throw new Error('Administrative role profile not found for this account.');
   }
 
   const profile = profileData as unknown as Profile;
-
-  if (profile.role !== 'admin') {
+  const check = verifyAdminProfileAccess(profile);
+  if (!check.allowed) {
     await supabase.auth.signOut();
-    throw new Error(
-      `Access Denied: Account "${authData.user.email}" has role "${profile.role}". Only platform Super Admins can access this console.`
-    );
+    throw new Error(check.reason || 'Access Denied.');
   }
 
   try {
     await logAdminAction(authData.user.id, 'ADMIN_LOGIN_SUCCESS', 'auth', authData.user.id, {
       email: authData.user.email,
+      admin_scope: profile.admin_scope,
       timestamp: new Date().toISOString()
     });
   } catch {
@@ -126,12 +158,16 @@ export async function signInWebAdmin(
   return { user: authData.user, profile };
 }
 
-export async function signOutWebAdmin(adminId?: string): Promise<void> {
+export async function signOutWebAdmin(userId?: string): Promise<void> {
   const supabase = getSupabaseClient();
-  if (adminId) {
-    await logAdminAction(adminId, 'ADMIN_LOGOUT', 'auth', adminId, {
-      timestamp: new Date().toISOString()
-    });
+  if (userId) {
+    try {
+      await logAdminAction(userId, 'ADMIN_LOGOUT', 'auth', userId, {});
+    } catch {
+      // Non-blocking audit log
+    }
   }
   await supabase.auth.signOut();
 }
+
+export { getAdminProvisionScopeLabel };

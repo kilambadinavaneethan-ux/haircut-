@@ -1,5 +1,5 @@
 /**
- * QuickCut Barber Shop Design System
+ * Trimly Salon Design System
  *
  * Aesthetic: Premium Barbershop — warm, masculine, sophisticated.
  * Materials & Palette: Matte obsidian black, warm aged gold, rich dark espresso, clean vintage cream.

@@ -19,7 +19,7 @@ export interface RevenueCardProps {
 }
 
 /**
- * Displays shop haircut revenue separately from QuickCut convenience fees
+ * Displays shop haircut revenue separately from Trimly convenience fees
  * so 100% owner service earnings remain clearly distinguished.
  */
 export function RevenueCard({

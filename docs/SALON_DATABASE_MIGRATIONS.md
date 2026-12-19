@@ -1,4 +1,4 @@
-# QuickCut – Smart Salon Database Migrations Guide
+# Trimly – Smart Salon Database Migrations Guide
 
 **Primary Migration Files:** [20261214000001_salon_upgrade.sql](file:///d:/my-first-website/hair%20cut%20app/supabase/migrations/20261214000001_salon_upgrade.sql), [20261214000002_salon_checkout_and_notifications.sql](file:///d:/my-first-website/hair%20cut%20app/supabase/migrations/20261214000002_salon_checkout_and_notifications.sql)  
 **Consolidated Schema Script:** [setup_all.sql](file:///d:/my-first-website/hair%20cut%20app/supabase/setup_all.sql) (Stages Z & AA)  

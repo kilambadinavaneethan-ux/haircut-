@@ -1,5 +1,10 @@
 import React, { RefObject } from 'react';
-import { ADMIN_PROVISION_SCOPES, type AdminProvisionScope, translate } from '@quickcut/shared';
+import {
+  ADMIN_PROVISION_SCOPES,
+  ADMIN_ROLE_META,
+  type AdminProvisionScope,
+  translate
+} from '@quickcut/shared';
 import {
   getWebInputErrorStyle,
   WebFieldError,
@@ -7,6 +12,7 @@ import {
 } from '../../components/WebValidationUI';
 
 export type AdminWebAuthField =
+  | 'scope'
   | 'fullName'
   | 'phone'
   | 'email'
@@ -27,8 +33,8 @@ interface AdminAuthFormProps {
   onChangePassword: (value: string) => void;
   confirmPassword: string;
   onChangeConfirmPassword: (value: string) => void;
-  adminScope: AdminProvisionScope;
-  onChangeAdminScope: (scope: AdminProvisionScope) => void;
+  adminScope: AdminProvisionScope | null;
+  onChangeAdminScope: (scope: AdminProvisionScope | null) => void;
   authorizerEmail: string;
   onChangeAuthorizerEmail: (value: string) => void;
   authorizerPassword: string;
@@ -130,19 +136,50 @@ export function AdminAuthForm({
           </div>
 
           <div>
-            <label style={labelStyle}>Administrative Scope</label>
+            <label style={labelStyle}>Administrator Role *</label>
             <select
-              value={adminScope}
-              onChange={e => onChangeAdminScope(e.target.value as AdminProvisionScope)}
+              value={adminScope ?? ''}
+              onChange={e =>
+                onChangeAdminScope((e.target.value || null) as AdminProvisionScope | null)
+              }
               disabled={loading}
-              style={darkFieldStyle}
+              style={{
+                ...darkFieldStyle,
+                ...getWebInputErrorStyle(Boolean(fieldErrors.scope), true)
+              }}
             >
+              <option value="">Select Role</option>
               {ADMIN_PROVISION_SCOPES.map(s => (
                 <option key={s.key} value={s.key}>
                   {s.label}
                 </option>
               ))}
             </select>
+            <WebFieldError message={fieldErrors.scope} />
+            {adminScope ? (
+              <div
+                style={{
+                  marginTop: 8,
+                  padding: '8px 10px',
+                  borderRadius: 6,
+                  background: 'var(--bg-sidebar)',
+                  border: '1px solid var(--border-dark)',
+                  fontSize: 11,
+                  lineHeight: 1.45,
+                  color: 'var(--text-sidebar)'
+                }}
+              >
+                <div style={{ fontWeight: 700, color: 'var(--accent-gold)', marginBottom: 2 }}>
+                  Selected Role: {ADMIN_ROLE_META[adminScope].label}
+                </div>
+                <div>
+                  <strong>Allowed:</strong> {ADMIN_ROLE_META[adminScope].canAccess.join(', ')}
+                </div>
+                <div style={{ color: 'var(--text-sidebar-muted)' }}>
+                  <strong>Restricted:</strong> {ADMIN_ROLE_META[adminScope].cannotAccess.join(', ')}
+                </div>
+              </div>
+            ) : null}
           </div>
         </>
       )}

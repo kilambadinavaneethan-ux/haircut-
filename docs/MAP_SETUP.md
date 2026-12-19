@@ -2,7 +2,7 @@
 
 ## Provider Strategy
 
-QuickCut uses **free OpenFreeMap vector/raster tiles** via WebView HTML/JS builders in `@quickcut/shared` (`buildFreeMapHtml`, `buildFreeMapCommandScript`) with zero paid Google Maps SDK keys or per-tile billing dependencies.
+Trimly uses **free OpenFreeMap vector/raster tiles** via WebView HTML/JS builders in `@quickcut/shared` (`buildFreeMapHtml`, `buildFreeMapCommandScript`) with zero paid Google Maps SDK keys or per-tile billing dependencies.
 
 ## Implemented Modes Across Apps
 

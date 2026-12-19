@@ -96,7 +96,7 @@ export function logSafeDiagnostic(ctx: SafeDiagnosticContext): void {
       : typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production';
   if (!isDev) return;
   console.warn(
-    '[QuickCut Diagnostic]',
+    '[Trimly Diagnostic]',
     JSON.stringify({
       operation: ctx.operation,
       code: ctx.code,

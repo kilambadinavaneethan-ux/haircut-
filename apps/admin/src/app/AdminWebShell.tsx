@@ -1,3 +1,9 @@
+import {
+  canAccessPage,
+  getAllowedMenuItems,
+  getDefaultDashboard,
+  hasAdminPermission
+} from '@quickcut/shared';
 import { Finance } from '../components/Settings/Finance';
 import React from 'react';
 import { AccountManagement } from '../components/Accounts/AccountManagement';
@@ -82,7 +88,10 @@ export function AdminWebShell() {
   const openTickets = tickets.filter(t => t.status === 'open' || t.status === 'in_progress').length;
   const completedCount = queueEntries.filter(e => e.status === 'completed').length;
 
-  const navItems: AdminNavItem[] = [
+  const adminScope = currentProfile.admin_scope ?? null;
+  const defaultPage = getDefaultDashboard(adminScope);
+
+  const allNavItems: AdminNavItem[] = [
     { id: 'overview', label: 'Overview' },
     {
       id: 'shops',
@@ -100,6 +109,13 @@ export function AdminWebShell() {
     { id: 'settings', label: 'Settings' },
     { id: 'logs', label: 'Audit Logs' }
   ];
+
+  const navItems = getAllowedMenuItems(adminScope, allNavItems);
+  const canViewActiveTab = canAccessPage(adminScope, activeTab);
+  const canConfigurePlatform = hasAdminPermission(adminScope, 'platform.manage');
+  const canViewFinance =
+    hasAdminPermission(adminScope, 'payments.view') ||
+    hasAdminPermission(adminScope, 'fees.configure');
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg-page)' }}>
@@ -187,71 +203,115 @@ export function AdminWebShell() {
             </div>
           )}
 
-          {activeTab === 'overview' && (
-            <Overview
-              shops={shops}
-              profiles={profiles}
-              queueEntries={queueEntries}
-              tickets={tickets}
-              logs={logs}
-              realtimeConnected={realtimeConnected}
-              onNavigate={setActiveTab}
-            />
-          )}
-
-          {activeTab === 'shops' && (
-            <ShopManagement
-              adminId={currentUser.id}
-              shops={shops}
-              profiles={profiles}
-              onShopUpdated={handleShopUpdated}
-            />
-          )}
-
-          {activeTab === 'accounts' && (
-            <AccountManagement
-              adminId={currentUser.id}
-              profiles={profiles}
-              onProfileUpdated={handleProfileUpdated}
-            />
-          )}
-
-          {activeTab === 'activity' && (
-            <PlatformActivity
-              shops={shops}
-              queueEntries={queueEntries}
-              services={services}
-              profiles={profiles}
-              realtimeConnected={realtimeConnected}
-            />
-          )}
-
-          {activeTab === 'fraud' && (
-            <AnomalyFraudWatch
-              adminId={currentUser.id}
-              shops={shops}
-              queueEntries={queueEntries}
-              onSuspendShopRequest={handleSuspendShopFromAnomaly}
-            />
-          )}
-
-          {activeTab === 'tickets' && (
-            <TicketsAndDisputes
-              adminId={currentUser.id}
-              shops={shops}
-              tickets={tickets}
-              onTicketUpdated={handleTicketUpdated}
-            />
-          )}
-
-          {activeTab === 'settings' && (
+          {!canViewActiveTab ? (
+            <div
+              style={{
+                padding: '48px 24px',
+                borderRadius: 12,
+                background: 'var(--bg-card)',
+                border: '1px solid var(--border-subtle)',
+                textAlign: 'center'
+              }}
+            >
+              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent-rose)' }}>
+                403 ACCESS DENIED
+              </div>
+              <h2 style={{ fontSize: 22, marginTop: 8, marginBottom: 8 }}>
+                You do not have permission to view this page
+              </h2>
+              <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', marginBottom: 18 }}>
+                Your assigned administrator role does not include access to this module.
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  setActiveTab(defaultPage === 'profile' ? 'overview' : defaultPage)
+                }
+                style={{
+                  padding: '9px 16px',
+                  borderRadius: 8,
+                  background: 'var(--accent-gold)',
+                  color: 'var(--bg-sidebar)',
+                  fontSize: 13,
+                  fontWeight: 700
+                }}
+              >
+                Return to Dashboard
+              </button>
+            </div>
+          ) : (
             <>
-              <Finance shops={shops} />
-              <PlatformSettings adminId={currentUser.id} />
+              {activeTab === 'overview' && (
+                <Overview
+                  shops={shops}
+                  profiles={profiles}
+                  queueEntries={queueEntries}
+                  tickets={tickets}
+                  logs={logs}
+                  realtimeConnected={realtimeConnected}
+                  onNavigate={tab => {
+                    if (canAccessPage(adminScope, tab)) {
+                      setActiveTab(tab);
+                    }
+                  }}
+                />
+              )}
+
+              {activeTab === 'shops' && (
+                <ShopManagement
+                  adminId={currentUser.id}
+                  shops={shops}
+                  profiles={profiles}
+                  onShopUpdated={handleShopUpdated}
+                />
+              )}
+
+              {activeTab === 'accounts' && (
+                <AccountManagement
+                  adminId={currentUser.id}
+                  profiles={profiles}
+                  onProfileUpdated={handleProfileUpdated}
+                />
+              )}
+
+              {activeTab === 'activity' && (
+                <PlatformActivity
+                  shops={shops}
+                  queueEntries={queueEntries}
+                  services={services}
+                  profiles={profiles}
+                  realtimeConnected={realtimeConnected}
+                />
+              )}
+
+              {activeTab === 'fraud' && (
+                <AnomalyFraudWatch
+                  adminId={currentUser.id}
+                  shops={shops}
+                  queueEntries={queueEntries}
+                  onSuspendShopRequest={handleSuspendShopFromAnomaly}
+                />
+              )}
+
+              {activeTab === 'tickets' && (
+                <TicketsAndDisputes
+                  adminId={currentUser.id}
+                  shops={shops}
+                  tickets={tickets}
+                  onTicketUpdated={handleTicketUpdated}
+                />
+              )}
+
+              {activeTab === 'settings' && (
+                <>
+                  {canViewFinance ? <Finance shops={shops} /> : null}
+                  {canConfigurePlatform ? <PlatformSettings adminId={currentUser.id} /> : null}
+                </>
+              )}
+
+              {activeTab === 'logs' && <AuditLogViewer logs={logs} />}
             </>
           )}
-
-          {activeTab === 'logs' && <AuditLogViewer logs={logs} />}
         </main>
       </div>
 

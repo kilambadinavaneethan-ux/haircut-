@@ -1,8 +1,8 @@
-# QuickCut – Men's, Women's & Unisex Smart Salon Upgrade Plan
+# Trimly – Men's, Women's & Unisex Smart Salon Upgrade Plan
 
 ## 1. Product Identity & Scope
 
-Upgrade **QuickCut** into **QuickCut – Smart Salon Booking & Queue Management** supporting:
+Upgrade **Trimly** into **Trimly – Smart Salon Booking & Queue Management** supporting:
 
 - **Men's Salons** (`men`)
 - **Women's Salons / Beauty Parlours** (`women`)

@@ -1,4 +1,4 @@
-# QuickCut – Stylist Specialization & Qualification Rules
+# Trimly – Stylist Specialization & Qualification Rules
 
 **Shared Matching Helpers:** [salon.ts](file:///d:/my-first-website/hair cut app/packages/shared/src/utils/salon.ts) (`isStylistQualifiedForServices`, `getQualifiedStylistsForServices`)  
 **Database Link Table:** `public.staff_services` + trigger guard (`trg_staff_services_same_shop`) in [20261214000001_salon_upgrade.sql](file:///d:/my-first-website/hair%20cut%20app/supabase/migrations/20261214000001_salon_upgrade.sql)
