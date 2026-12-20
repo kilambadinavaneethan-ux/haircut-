@@ -1,15 +1,14 @@
-import { DisplaySettings } from '@quickcut/ui';
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import {
   AppText,
   Avatar,
   Button,
   Card,
   DetailRow,
+  DisplaySettings,
   Screen,
   SectionCard,
-  StatusPill,
   UI_FLOATING_TAB_BAR_HEIGHT
 } from '@quickcut/ui';
 import { AdminRoleBadge } from '../../components/AdminRoleBadge';
@@ -26,7 +25,7 @@ export function ProfileScreen({ adminUser, bottomInset, onBack, onSignOut }: Pro
   return (
     <Screen
       scroll
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + bottomInset}
+      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + bottomInset + 12}
       edges={['left', 'right']}
     >
       {onBack ? (
@@ -45,7 +44,7 @@ export function ProfileScreen({ adminUser, bottomInset, onBack, onSignOut }: Pro
         <AppText variant="heading" weight="800" color="primary" style={styles.name}>
           {adminUser.name}
         </AppText>
-        <AdminRoleBadge scope={adminUser.adminScope} />
+        <AdminRoleBadge scope={adminUser.adminScope} style={styles.roleBadge} />
       </Card>
 
       <SectionCard title="Administrator details" style={styles.sectionCard}>
@@ -60,15 +59,18 @@ export function ProfileScreen({ adminUser, bottomInset, onBack, onSignOut }: Pro
         <DetailRow label="Account ID" value={adminUser.id} icon="key-outline" selectable isLast />
       </SectionCard>
 
-      <Button
-        label="Sign Out"
-        icon="log-out-outline"
-        variant="danger"
-        size="lg"
-        fullWidth
-        onPress={onSignOut}
-      />
-      <DisplaySettings />
+      <View style={styles.actionsWrap}>
+        <DisplaySettings />
+
+        <Button
+          label="Sign Out"
+          icon="log-out-outline"
+          variant="danger"
+          size="lg"
+          fullWidth
+          onPress={onSignOut}
+        />
+      </View>
     </Screen>
   );
 }
@@ -80,15 +82,21 @@ const styles = StyleSheet.create({
   },
   identityCard: {
     alignItems: 'center',
+    marginTop: 12,
     marginBottom: 14
   },
   name: {
-    marginTop: 10
+    marginTop: 10,
+    textAlign: 'center'
   },
-  rolePill: {
+  roleBadge: {
+    alignSelf: 'center',
     marginTop: 8
   },
   sectionCard: {
-    marginBottom: 16
+    marginBottom: 14
+  },
+  actionsWrap: {
+    gap: 4
   }
 });

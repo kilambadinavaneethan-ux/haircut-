@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { getAdminRoleMeta, type Language } from '@quickcut/shared';
 import { AppText } from '@quickcut/ui';
@@ -8,9 +8,15 @@ interface AdminRoleBadgeProps {
   scope: string | null | undefined;
   lang?: Language;
   compact?: boolean;
+  style?: StyleProp<ViewStyle>;
 }
 
-export function AdminRoleBadge({ scope, lang = 'en', compact = false }: AdminRoleBadgeProps) {
+export function AdminRoleBadge({
+  scope,
+  lang = 'en',
+  compact = false,
+  style
+}: AdminRoleBadgeProps) {
   const meta = getAdminRoleMeta(scope, lang);
 
   return (
@@ -21,7 +27,8 @@ export function AdminRoleBadge({ scope, lang = 'en', compact = false }: AdminRol
         {
           backgroundColor: meta.bgColor,
           borderColor: meta.borderColor
-        }
+        },
+        style
       ]}
       accessibilityLabel={meta.localizedLabel}
     >

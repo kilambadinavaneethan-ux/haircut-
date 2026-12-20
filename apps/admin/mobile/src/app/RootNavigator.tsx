@@ -241,19 +241,21 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           />
         ) : null}
 
-        <IconButton
-          icon="person-outline"
-          variant="surface"
-          onPress={() => {
-            if (adminUser.adminScope === 'super_admin') {
-              setActiveTab('more');
-              setMoreSubScreen('profile');
-            } else {
-              setActiveTab('profile');
-            }
-          }}
-          accessibilityLabel="Open my profile"
-        />
+        {activeTab !== 'profile' && !(activeTab === 'more' && moreSubScreen === 'profile') ? (
+          <IconButton
+            icon="person-outline"
+            variant="surface"
+            onPress={() => {
+              if (adminUser.adminScope === 'super_admin') {
+                setActiveTab('more');
+                setMoreSubScreen('profile');
+              } else {
+                setActiveTab('profile');
+              }
+            }}
+            accessibilityLabel="Open my profile"
+          />
+        ) : null}
       </View>
 
       {activeTab === 'home' ? (
