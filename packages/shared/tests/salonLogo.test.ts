@@ -8,6 +8,7 @@ import {
   extractSalonInitials,
   getApprovedSalonCoverUrl,
   getApprovedSalonLogoUrl,
+  parseSalonImageEdgeError,
   resolveSalonMediaDisplay,
   SALON_COMBINED_MAX_ACTIVE_BYTES,
   SALON_COVER_MAX_HEIGHT,
@@ -325,4 +326,94 @@ test('Cover photo migration, Edge Function, UI components, and Tamil/English key
   assert.equal(translate('salon_cover.title', 'ta'), 'கடை முகப்பு புகைப்படம்');
   assert.equal(translate('salon_images.title', 'en'), 'Salon Images');
   assert.equal(translate('salon_images.title', 'ta'), 'சலூன் படங்கள்');
+});
+
+test('parseSalonImageEdgeError extracts real HTTP status, JSON & non-JSON bodies, and classifies cleanly', async () => {
+  // 404 Function not deployed (matches live wdmnmkhtavqgfgcnxpdd diagnostic!)
+  const notDeployed = await parseSalonImageEdgeError(
+    {
+      name: 'FunctionsHttpError',
+      message: 'Edge Function returned a non-2xx status code',
+      context: {
+        status: 404,
+        text: async () =>
+          JSON.stringify({ code: 'NOT_FOUND', message: 'Requested function was not found' })
+      }
+    },
+    { action: 'upload_pending', imageType: 'logo', sizeBytes: 6420, width: 256, height: 256 }
+  );
+  assert.equal(notDeployed.code, 'FUNCTION_NOT_DEPLOYED');
+  assert.equal(notDeployed.httpStatus, 404);
+  assert.match(notDeployed.message, /salon-logo/i);
+
+  // 401 Session expired
+  const expired = await parseSalonImageEdgeError(
+    {
+      name: 'FunctionsHttpError',
+      message: 'Edge Function returned a non-2xx status code',
+      context: {
+        status: 401,
+        text: async () => JSON.stringify({ code: 'SESSION_EXPIRED', error: 'Invalid JWT' })
+      }
+    },
+    { action: 'upload_pending', imageType: 'cover' }
+  );
+  assert.equal(expired.code, 'SESSION_EXPIRED');
+  assert.equal(expired.suggestSignIn, true);
+  assert.equal(expired.canRetry, false);
+
+  // 503 Missing storage bucket
+  const missingBucket = await parseSalonImageEdgeError(
+    {
+      name: 'FunctionsHttpError',
+      message: 'Edge Function returned a non-2xx status code',
+      context: {
+        status: 503,
+        text: async () =>
+          JSON.stringify({
+            code: 'BUCKET_NOT_FOUND',
+            error: 'Storage bucket "salon-covers" is not configured on the backend.',
+            request_id: 'req12345'
+          })
+      }
+    },
+    { action: 'upload_pending', imageType: 'cover', sizeBytes: 41200, width: 960, height: 540 }
+  );
+  assert.equal(missingBucket.code, 'BUCKET_NOT_FOUND');
+  assert.equal(missingBucket.requestId, 'req12345');
+
+  // FunctionsFetchError (network offline)
+  const netErr = await parseSalonImageEdgeError(
+    { name: 'FunctionsFetchError', message: 'Failed to send a request to the Edge Function' },
+    { action: 'upload_pending', imageType: 'logo' }
+  );
+  assert.equal(netErr.code, 'NETWORK_UNAVAILABLE');
+  assert.equal(netErr.canRetry, true);
+
+  // Non-JSON 413 response
+  const nonJson = await parseSalonImageEdgeError(
+    {
+      name: 'FunctionsHttpError',
+      message: 'Edge Function returned a non-2xx status code',
+      context: {
+        status: 413,
+        text: async () => 'Payload Too Large'
+      }
+    },
+    { action: 'upload_pending', imageType: 'cover' }
+  );
+  assert.equal(nonJson.code, 'PAYLOAD_TOO_LARGE');
+
+  // Verify corrective migration & JWT config contracts
+  const fixMig = readRepoFile(
+    'supabase/migrations/20261220000002_fix_salon_image_submit_found_and_rpcs.sql'
+  );
+  assert.match(fixMig, /v_has_settings BOOLEAN/);
+  assert.match(readRepoFile('supabase/setup_all.sql'), /20261220000002_fix_salon_image_submit_found_and_rpcs\.sql/);
+  assert.match(readRepoFile('supabase/config.toml'), /\[functions\.salon-logo\]\r?\nverify_jwt = true/);
+  const manager = readRepoFile('apps/owner/mobile/src/components/SalonLogoManager.tsx');
+  assert.match(manager, /logoNotice/);
+  assert.match(manager, /coverNotice/);
+  assert.match(manager, /retryLogoPayload/);
+  assert.match(manager, /retryCoverPayload/);
 });

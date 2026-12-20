@@ -45,3 +45,6 @@ verify_jwt = false # Route checks Auth, job secret or webhook HMAC itself.
 
 [functions.dispatch]
 verify_jwt = false # Requires x-quickcut-job.
+
+[functions.salon-logo]
+verify_jwt = true # Authenticated owner/admin requests only.

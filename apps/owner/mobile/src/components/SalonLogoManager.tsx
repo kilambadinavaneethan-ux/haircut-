@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -16,6 +16,7 @@ import {
   getApprovedSalonLogoUrl,
   type SalonImageStatus,
   type SalonImageType,
+  SalonImageServiceError,
   translate
 } from '@quickcut/shared';
 import {
@@ -94,9 +95,33 @@ export function SalonLogoManager({
   const lang = display.language;
 
   const [activeSheet, setActiveSheet] = useState<SalonImageType | null>(null);
-  const [busyType, setBusyType] = useState<SalonImageType | null>(null);
-  const [progressText, setProgressText] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  const [busyLogo, setBusyLogo] = useState(false);
+  const [busyCover, setBusyCover] = useState(false);
+  const [logoProgressText, setLogoProgressText] = useState<string | null>(null);
+  const [coverProgressText, setCoverProgressText] = useState<string | null>(null);
+  const [logoNotice, setLogoNotice] = useState<{
+    kind: 'success' | 'error';
+    text: string;
+    canRetry?: boolean;
+  } | null>(null);
+  const [coverNotice, setCoverNotice] = useState<{
+    kind: 'success' | 'error';
+    text: string;
+    canRetry?: boolean;
+  } | null>(null);
+  const [retryLogoPayload, setRetryLogoPayload] = useState<OptimizedSalonImagePayload | null>(null);
+  const [retryCoverPayload, setRetryCoverPayload] = useState<OptimizedSalonImagePayload | null>(null);
+  const retryLogoRef = useRef<OptimizedSalonImagePayload | null>(null);
+  const retryCoverRef = useRef<OptimizedSalonImagePayload | null>(null);
+  retryLogoRef.current = retryLogoPayload;
+  retryCoverRef.current = retryCoverPayload;
+
+  useEffect(() => {
+    return () => {
+      if (retryLogoRef.current) safeDeleteTempFile(retryLogoRef.current.uri);
+      if (retryCoverRef.current) safeDeleteTempFile(retryCoverRef.current.uri);
+    };
+  }, []);
 
   // Confirm-before-upload optimized preview
   const [pendingUpload, setPendingUpload] = useState<OptimizedSalonImagePayload | null>(null);
@@ -166,52 +191,126 @@ export function SalonLogoManager({
           ? translate('salon_cover.status_rejected', lang)
           : translate('salon_cover.status_none', lang);
 
+  const setImageNotice = (
+    imageType: SalonImageType,
+    next: { kind: 'success' | 'error'; text: string; canRetry?: boolean } | null
+  ) => {
+    if (imageType === 'logo') setLogoNotice(next);
+    else setCoverNotice(next);
+  };
+
+  const setImageBusy = (imageType: SalonImageType, value: boolean) => {
+    if (imageType === 'logo') setBusyLogo(value);
+    else setBusyCover(value);
+  };
+
+  const setImageProgress = (imageType: SalonImageType, value: string | null) => {
+    if (imageType === 'logo') setLogoProgressText(value);
+    else setCoverProgressText(value);
+  };
+
+  const clearRetryPayload = (imageType: SalonImageType) => {
+    if (imageType === 'logo') {
+      if (retryLogoPayload) safeDeleteTempFile(retryLogoPayload.uri);
+      setRetryLogoPayload(null);
+    } else {
+      if (retryCoverPayload) safeDeleteTempFile(retryCoverPayload.uri);
+      setRetryCoverPayload(null);
+    }
+  };
+
   const handleSelectSource = async (imageType: SalonImageType, source: 'camera' | 'gallery') => {
     setActiveSheet(null);
-    setNotice(null);
-    setBusyType(imageType);
+    setImageNotice(imageType, null);
+    setImageBusy(imageType, true);
     try {
-      const picked = await pickAndOptimizeSalonImage(imageType, source, setProgressText);
+      const picked = await pickAndOptimizeSalonImage(imageType, source, msg =>
+        setImageProgress(imageType, msg)
+      );
       if (picked.status === 'cancelled') {
-        setProgressText(null);
+        setImageProgress(imageType, null);
         return;
       }
       if (picked.status === 'permission_denied') {
-        setProgressText(null);
-        setNotice({
+        setImageProgress(imageType, null);
+        setImageNotice(imageType, {
           kind: 'error',
           text:
             picked.permission === 'camera'
               ? 'Camera permission is required to capture a photo.'
-              : 'Gallery permission is required to choose a photo.'
+              : 'Gallery permission is required to choose a photo.',
+          canRetry: false
         });
         return;
       }
 
       if (shopId) {
-        // Show optimized preview for owner confirmation before uploading
+        clearRetryPayload(imageType);
         setPendingUpload(picked.image);
       } else if (imageType === 'logo') {
         onDraftLogoChange?.(picked.image);
-        setNotice({
+        setLogoNotice({
           kind: 'success',
           text: `Logo optimized (${formatImageBytes(picked.image.sizeBytes)}). It will be submitted after salon registration.`
         });
       } else {
         onDraftCoverChange?.(picked.image);
-        setNotice({
+        setCoverNotice({
           kind: 'success',
           text: `Cover photo optimized (${formatImageBytes(picked.image.sizeBytes)}). It will be submitted after salon registration.`
         });
       }
     } catch (err) {
-      setNotice({
+      setImageNotice(imageType, {
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Unable to optimize this image.'
+        text: err instanceof Error ? err.message : 'Unable to optimize this image.',
+        canRetry: false
       });
     } finally {
-      setBusyType(null);
-      setProgressText(null);
+      setImageBusy(imageType, false);
+      setImageProgress(imageType, null);
+    }
+  };
+
+  const runUpload = async (payload: OptimizedSalonImagePayload) => {
+    if (!shopId) return;
+    const imageType = payload.imageType;
+    setImageBusy(imageType, true);
+    setImageNotice(imageType, null);
+    try {
+      await uploadOptimizedSalonImage(
+        shopId,
+        payload,
+        msg => setImageProgress(imageType, msg),
+        { keepTempOnFailure: true }
+      );
+      clearRetryPayload(imageType);
+      setImageNotice(imageType, {
+        kind: 'success',
+        text:
+          imageType === 'logo'
+            ? translate('salon_logo.submitted', lang)
+            : translate('salon_cover.submitted', lang)
+      });
+      onLogoUpdated?.();
+    } catch (err) {
+      const canRetry =
+        err instanceof SalonImageServiceError ? err.canRetry : true;
+      if (canRetry) {
+        if (imageType === 'logo') setRetryLogoPayload(payload);
+        else setRetryCoverPayload(payload);
+      } else {
+        safeDeleteTempFile(payload.uri);
+        clearRetryPayload(imageType);
+      }
+      setImageNotice(imageType, {
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Unable to upload salon image.',
+        canRetry
+      });
+    } finally {
+      setImageBusy(imageType, false);
+      setImageProgress(imageType, null);
     }
   };
 
@@ -219,27 +318,7 @@ export function SalonLogoManager({
     if (!shopId || !pendingUpload) return;
     const payload = pendingUpload;
     setPendingUpload(null);
-    setBusyType(payload.imageType);
-    setNotice(null);
-    try {
-      await uploadOptimizedSalonImage(shopId, payload, setProgressText);
-      setNotice({
-        kind: 'success',
-        text:
-          payload.imageType === 'logo'
-            ? translate('salon_logo.submitted', lang)
-            : translate('salon_cover.submitted', lang)
-      });
-      onLogoUpdated?.();
-    } catch (err) {
-      setNotice({
-        kind: 'error',
-        text: err instanceof Error ? err.message : 'Unable to upload salon image.'
-      });
-    } finally {
-      setBusyType(null);
-      setProgressText(null);
-    }
+    await runUpload(payload);
   };
 
   const handleCancelPendingUpload = () => {
@@ -261,34 +340,36 @@ export function SalonLogoManager({
       cancelLabel: 'Cancel',
       destructive: true,
       onConfirm: async () => {
+        clearRetryPayload(imageType);
         if (!shopId) {
           if (imageType === 'logo') onDraftLogoChange?.(null);
           else onDraftCoverChange?.(null);
-          setNotice(null);
+          setImageNotice(imageType, null);
           return;
         }
-        setBusyType(imageType);
-        setNotice(null);
+        setImageBusy(imageType, true);
+        setImageNotice(imageType, null);
         try {
           await removeSalonImage(shopId, imageType);
-          setNotice({
+          setImageNotice(imageType, {
             kind: 'success',
             text: imageType === 'logo' ? 'Salon logo removed.' : 'Shop cover photo removed.'
           });
           onLogoUpdated?.();
         } catch (err) {
-          setNotice({
+          setImageNotice(imageType, {
             kind: 'error',
-            text: err instanceof Error ? err.message : 'Unable to remove image.'
+            text: err instanceof Error ? err.message : 'Unable to remove image.',
+            canRetry: false
           });
         } finally {
-          setBusyType(null);
+          setImageBusy(imageType, false);
         }
       }
     });
   };
 
-  const busy = busyType !== null;
+  const busy = busyLogo || busyCover;
 
   return (
     <View
@@ -312,33 +393,6 @@ export function SalonLogoManager({
           </AppText>
         </TouchableOpacity>
       </View>
-
-      {notice ? (
-        <View
-          style={[
-            styles.banner,
-            {
-              backgroundColor:
-                notice.kind === 'error'
-                  ? theme.colors.status.danger.bg
-                  : theme.colors.status.success.bg,
-              borderColor:
-                notice.kind === 'error'
-                  ? theme.colors.status.danger.border
-                  : theme.colors.status.success.border
-            }
-          ]}
-        >
-          <AppText
-            variant="caption"
-            weight="600"
-            color={notice.kind === 'error' ? 'danger' : 'success'}
-            style={{ flex: 1 }}
-          >
-            {notice.text}
-          </AppText>
-        </View>
-      ) : null}
 
       {/* 1. Salon Logo */}
       <View style={[styles.subCard, { borderColor: theme.colors.borderSubtle }]}>
@@ -372,11 +426,11 @@ export function SalonLogoManager({
                 Optimized size: {formatImageBytes(logoSizeBytes)} (max 10 KB)
               </AppText>
             ) : null}
-            {busyType === 'logo' && progressText ? (
+            {busyLogo && logoProgressText ? (
               <View style={styles.progressRow}>
                 <ActivityIndicator size="small" color={theme.colors.ink} />
                 <AppText variant="caption" weight="700" color="primary">
-                  {progressText}
+                  {logoProgressText}
                 </AppText>
               </View>
             ) : null}
@@ -387,6 +441,43 @@ export function SalonLogoManager({
           <AppText variant="caption" color="danger">
             Rejected: {rejectionReason}
           </AppText>
+        ) : null}
+
+        {logoNotice ? (
+          <View
+            style={[
+              styles.banner,
+              {
+                backgroundColor:
+                  logoNotice.kind === 'error'
+                    ? theme.colors.status.danger.bg
+                    : theme.colors.status.success.bg,
+                borderColor:
+                  logoNotice.kind === 'error'
+                    ? theme.colors.status.danger.border
+                    : theme.colors.status.success.border
+              }
+            ]}
+          >
+            <AppText
+              variant="caption"
+              weight="600"
+              color={logoNotice.kind === 'error' ? 'danger' : 'success'}
+              style={{ flex: 1 }}
+            >
+              {logoNotice.text}
+            </AppText>
+            {logoNotice.kind === 'error' && logoNotice.canRetry && retryLogoPayload ? (
+              <Button
+                label="Retry"
+                variant="outline"
+                size="sm"
+                disabled={busyLogo}
+                onPress={() => void runUpload(retryLogoPayload)}
+                style={{ marginTop: 8, alignSelf: 'flex-start' }}
+              />
+            ) : null}
+          </View>
         ) : null}
 
         <View style={styles.btnRow}>
@@ -466,11 +557,11 @@ export function SalonLogoManager({
             Optimized size: {formatImageBytes(coverPhotoSizeBytes)} (max 50 KB)
           </AppText>
         ) : null}
-        {busyType === 'cover' && progressText ? (
+        {busyCover && coverProgressText ? (
           <View style={styles.progressRow}>
             <ActivityIndicator size="small" color={theme.colors.ink} />
             <AppText variant="caption" weight="700" color="primary">
-              {progressText}
+              {coverProgressText}
             </AppText>
           </View>
         ) : null}
@@ -478,6 +569,42 @@ export function SalonLogoManager({
           <AppText variant="caption" color="danger">
             Rejected: {coverRejectionReason}
           </AppText>
+        ) : null}
+        {coverNotice ? (
+          <View
+            style={[
+              styles.banner,
+              {
+                backgroundColor:
+                  coverNotice.kind === 'error'
+                    ? theme.colors.status.danger.bg
+                    : theme.colors.status.success.bg,
+                borderColor:
+                  coverNotice.kind === 'error'
+                    ? theme.colors.status.danger.border
+                    : theme.colors.status.success.border
+              }
+            ]}
+          >
+            <AppText
+              variant="caption"
+              weight="600"
+              color={coverNotice.kind === 'error' ? 'danger' : 'success'}
+              style={{ flex: 1 }}
+            >
+              {coverNotice.text}
+            </AppText>
+            {coverNotice.kind === 'error' && coverNotice.canRetry && retryCoverPayload ? (
+              <Button
+                label="Retry"
+                variant="outline"
+                size="sm"
+                disabled={busyCover}
+                onPress={() => void runUpload(retryCoverPayload)}
+                style={{ marginTop: 8, alignSelf: 'flex-start' }}
+              />
+            ) : null}
+          </View>
         ) : null}
 
         <View style={styles.btnRow}>

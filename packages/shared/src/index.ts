@@ -28,4 +28,5 @@ export * from './utils/wallet';
 export * from './utils/favourites';
 export * from './utils/profilePhoto';
 export * from './utils/salonLogo';
+export * from './utils/salonImageErrors';
 export * from './utils/trustAndRewards';

@@ -1,5 +1,6 @@
 import {
   getSupabaseClient,
+  parseSalonImageEdgeError,
   type SalonImageSettings,
   type SalonImageStorageStats,
   type SalonImageType
@@ -18,7 +19,11 @@ export async function fetchAdminImagePreviewUrl(
       path
     }
   });
-  if (error || !data || typeof data !== 'object') return null;
+  if (error) {
+    await parseSalonImageEdgeError(error, { action: 'admin_preview_url', imageType });
+    return null;
+  }
+  if (!data || typeof data !== 'object') return null;
   return (data as { url?: string | null }).url ?? null;
 }
 
@@ -43,12 +48,18 @@ export async function moderateSalonImage(
     }
   });
 
-  if (error || (data && typeof data === 'object' && 'error' in data)) {
-    const msg =
-      data && typeof data === 'object' && 'error' in data
-        ? String((data as { error: unknown }).error)
-        : error?.message || `Unable to moderate salon ${imageType}.`;
-    throw new Error(msg);
+  if (error) {
+    throw await parseSalonImageEdgeError(error, { action: `moderate:${decision}`, imageType });
+  }
+
+  if (data && typeof data === 'object' && 'error' in data) {
+    throw await parseSalonImageEdgeError(
+      {
+        message: String((data as { error?: unknown }).error ?? `Unable to moderate salon ${imageType}.`),
+        context: { status: 400, text: async () => JSON.stringify(data) }
+      },
+      { action: `moderate:${decision}`, imageType }
+    );
   }
 }
 
@@ -65,7 +76,11 @@ export async function fetchAdminSalonImageStorageStats(): Promise<SalonImageStor
   const { data, error } = await supabase.functions.invoke('salon-logo', {
     body: { action: 'get_storage_stats' }
   });
-  if (error || !data || typeof data !== 'object') return null;
+  if (error) {
+    await parseSalonImageEdgeError(error, { action: 'get_storage_stats' });
+    return null;
+  }
+  if (!data || typeof data !== 'object') return null;
   return (data as { stats?: SalonImageStorageStats | null }).stats ?? null;
 }
 
@@ -74,7 +89,11 @@ export async function fetchSalonImageSettings(): Promise<SalonImageSettings | nu
   const { data, error } = await supabase.functions.invoke('salon-logo', {
     body: { action: 'get_settings' }
   });
-  if (error || !data || typeof data !== 'object') return null;
+  if (error) {
+    await parseSalonImageEdgeError(error, { action: 'get_settings' });
+    return null;
+  }
+  if (!data || typeof data !== 'object') return null;
   return (data as { settings?: SalonImageSettings | null }).settings ?? null;
 }
 
@@ -85,12 +104,17 @@ export async function updateSalonImageSettings(
   const { data, error } = await supabase.functions.invoke('salon-logo', {
     body: { action: 'update_settings', settings }
   });
-  if (error || (data && typeof data === 'object' && 'error' in data)) {
-    const msg =
-      data && typeof data === 'object' && 'error' in data
-        ? String((data as { error: unknown }).error)
-        : error?.message || 'Unable to update salon image settings.';
-    throw new Error(msg);
+  if (error) {
+    throw await parseSalonImageEdgeError(error, { action: 'update_settings' });
+  }
+  if (data && typeof data === 'object' && 'error' in data) {
+    throw await parseSalonImageEdgeError(
+      {
+        message: String((data as { error?: unknown }).error ?? 'Unable to update salon image settings.'),
+        context: { status: 400, text: async () => JSON.stringify(data) }
+      },
+      { action: 'update_settings' }
+    );
   }
   return (data as { settings: SalonImageSettings }).settings;
 }

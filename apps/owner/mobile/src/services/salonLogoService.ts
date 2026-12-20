@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 import {
   getSupabaseClient,
+  parseSalonImageEdgeError,
   SALON_COVER_MAX_UPLOAD_BYTES,
   SALON_COVER_QUALITY_SEQUENCE,
   SALON_COVER_RESOLUTION_SEQUENCE,
@@ -11,6 +12,7 @@ import {
   SALON_LOGO_QUALITY_SEQUENCE,
   SALON_LOGO_RESOLUTION_SEQUENCE,
   type SalonImageType,
+  SalonImageServiceError,
   validateCompressedSalonCover,
   validateCompressedSalonLogo,
   validateOriginalSalonImageSelection
@@ -62,6 +64,20 @@ async function readFileBytesAndSize(uri: string): Promise<{ bytes: Uint8Array; s
   const file = new File(uri);
   const bytes = await file.bytes();
   return { bytes, sizeBytes: bytes.length };
+}
+
+async function ensureActiveOwnerSession(
+  action: string,
+  imageType: SalonImageType
+): Promise<void> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data?.session?.access_token) {
+    throw await parseSalonImageEdgeError(
+      new Error('Your session has expired. Please sign in again.'),
+      { action, imageType }
+    );
+  }
 }
 
 /**
@@ -124,7 +140,11 @@ export async function compressImageToSalonLogo(
     }
   }
 
-  throw new Error('Unable to optimize this image. Please choose another clear photograph.');
+  throw new SalonImageServiceError({
+    code: 'INVALID_IMAGE',
+    message: 'Unable to optimize this image. Please choose another clear photograph.',
+    canRetry: false
+  });
 }
 
 /**
@@ -186,7 +206,11 @@ export async function compressImageToSalonCover(
     }
   }
 
-  throw new Error('Unable to optimize this image. Please choose another clear photograph.');
+  throw new SalonImageServiceError({
+    code: 'INVALID_IMAGE',
+    message: 'Unable to optimize this image. Please choose another clear photograph.',
+    canRetry: false
+  });
 }
 
 export async function pickAndOptimizeSalonImage(
@@ -195,7 +219,11 @@ export async function pickAndOptimizeSalonImage(
   onProgress?: SalonLogoProgressCallback
 ): Promise<SalonImagePickResult> {
   if (Platform.OS === 'web') {
-    throw new Error('Camera and gallery image compression is available on the mobile app.');
+    throw new SalonImageServiceError({
+      code: 'INVALID_IMAGE',
+      message: 'Camera and gallery image compression is available on the mobile app.',
+      canRetry: false
+    });
   }
 
   if (source === 'camera') {
@@ -241,7 +269,11 @@ export async function pickAndOptimizeSalonImage(
     mimeType: asset.mimeType
   });
   if (!valid.valid) {
-    throw new Error(valid.reason);
+    throw new SalonImageServiceError({
+      code: 'INVALID_IMAGE',
+      message: valid.reason,
+      canRetry: false
+    });
   }
 
   onProgress?.('Cropping image...');
@@ -260,13 +292,20 @@ export async function pickAndOptimizeSalonLogo(
   return pickAndOptimizeSalonImage('logo', source, onProgress);
 }
 
+/**
+ * Uploads an already-compressed salon logo or cover photo via the `salon-logo` Edge Function.
+ * Deletes the temporary file ONLY on success (or caller-controlled cancel/unmount) so Retry works.
+ */
 export async function uploadOptimizedSalonImage(
   shopId: string,
   payload: OptimizedSalonImagePayload,
-  onProgress?: SalonLogoProgressCallback
+  onProgress?: SalonLogoProgressCallback,
+  options?: { keepTempOnFailure?: boolean }
 ): Promise<{ pending_path: string; size_bytes: number; width: number; height: number }> {
   onProgress?.('Uploading image...');
+  let succeeded = false;
   try {
+    await ensureActiveOwnerSession('upload_pending', payload.imageType);
     const supabase = getSupabaseClient();
     const { data, error } = await supabase.functions.invoke('salon-logo', {
       body: {
@@ -277,18 +316,44 @@ export async function uploadOptimizedSalonImage(
       }
     });
 
-    if (error || (data && typeof data === 'object' && 'error' in data)) {
-      const msg =
-        data && typeof data === 'object' && 'error' in data
-          ? String((data as { error: unknown }).error)
-          : error?.message || 'Unable to upload salon image.';
-      throw new Error(msg);
+    if (error) {
+      throw await parseSalonImageEdgeError(error, {
+        action: 'upload_pending',
+        imageType: payload.imageType,
+        sizeBytes: payload.sizeBytes,
+        width: payload.width,
+        height: payload.height
+      });
     }
 
+    if (data && typeof data === 'object' && 'error' in data) {
+      const rec = data as { error?: unknown; code?: string; request_id?: string };
+      throw await parseSalonImageEdgeError(
+        {
+          message: String(rec.error ?? 'Unable to upload salon image.'),
+          context: {
+            status: 400,
+            text: async () => JSON.stringify(rec)
+          }
+        },
+        {
+          action: 'upload_pending',
+          imageType: payload.imageType,
+          sizeBytes: payload.sizeBytes,
+          width: payload.width,
+          height: payload.height,
+          requestId: rec.request_id
+        }
+      );
+    }
+
+    succeeded = true;
     onProgress?.('Submitted for approval.');
     return data as { pending_path: string; size_bytes: number; width: number; height: number };
   } finally {
-    safeDeleteTempFile(payload.uri);
+    if (succeeded || !options?.keepTempOnFailure) {
+      safeDeleteTempFile(payload.uri);
+    }
   }
 }
 
@@ -307,6 +372,7 @@ export async function uploadOptimizedSalonLogo(
 }
 
 export async function removeSalonImage(shopId: string, imageType: SalonImageType): Promise<void> {
+  await ensureActiveOwnerSession('remove', imageType);
   const supabase = getSupabaseClient();
   const { data, error } = await supabase.functions.invoke('salon-logo', {
     body: {
@@ -315,12 +381,17 @@ export async function removeSalonImage(shopId: string, imageType: SalonImageType
       shop_id: shopId
     }
   });
-  if (error || (data && typeof data === 'object' && 'error' in data)) {
-    const msg =
-      data && typeof data === 'object' && 'error' in data
-        ? String((data as { error: unknown }).error)
-        : error?.message || 'Unable to remove salon image.';
-    throw new Error(msg);
+  if (error) {
+    throw await parseSalonImageEdgeError(error, { action: 'remove', imageType });
+  }
+  if (data && typeof data === 'object' && 'error' in data) {
+    throw await parseSalonImageEdgeError(
+      {
+        message: String((data as { error?: unknown }).error ?? 'Unable to remove salon image.'),
+        context: { status: 400, text: async () => JSON.stringify(data) }
+      },
+      { action: 'remove', imageType }
+    );
   }
 }
 
@@ -343,6 +414,10 @@ export async function fetchOwnerImagePreviewUrl(
       path
     }
   });
-  if (error || !data || typeof data !== 'object') return null;
+  if (error) {
+    await parseSalonImageEdgeError(error, { action: 'owner_preview_url', imageType });
+    return null;
+  }
+  if (!data || typeof data !== 'object') return null;
   return (data as { url?: string | null }).url ?? null;
 }
