@@ -1,20 +1,28 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Modal,
+  ScrollView,
   StyleSheet,
   TouchableOpacity,
   View
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
+  formatImageBytes,
+  getApprovedSalonCoverUrl,
   getApprovedSalonLogoUrl,
-  type SalonLogoStatus,
+  type SalonImageStatus,
+  type SalonImageType,
   translate
 } from '@quickcut/shared';
 import {
   AppText,
   Button,
+  FullscreenImageViewer,
+  SalonCoverPhoto,
   SalonLogo,
   showConfirmDialog,
   StatusPill,
@@ -22,10 +30,13 @@ import {
   useTheme
 } from '@quickcut/ui';
 import {
+  fetchOwnerImagePreviewUrl,
+  type OptimizedSalonImagePayload,
   type OptimizedSalonLogoPayload,
-  pickAndOptimizeSalonLogo,
-  removeSalonLogo,
-  uploadOptimizedSalonLogo
+  pickAndOptimizeSalonImage,
+  removeSalonImage,
+  safeDeleteTempFile,
+  uploadOptimizedSalonImage
 } from '../services/salonLogoService';
 
 interface SalonLogoManagerProps {
@@ -34,11 +45,27 @@ interface SalonLogoManagerProps {
   logoUrl?: string | null;
   logoPath?: string | null;
   pendingLogoPath?: string | null;
-  logoStatus?: SalonLogoStatus | string | null;
+  logoStatus?: SalonImageStatus | string | null;
+  logoSizeBytes?: number | null;
   rejectionReason?: string | null;
+  coverPhotoUrl?: string | null;
+  coverPhotoPath?: string | null;
+  pendingCoverPhotoPath?: string | null;
+  coverPhotoStatus?: SalonImageStatus | string | null;
+  coverPhotoSizeBytes?: number | null;
+  coverRejectionReason?: string | null;
   draftLogo?: OptimizedSalonLogoPayload | null;
   onDraftLogoChange?: (logo: OptimizedSalonLogoPayload | null) => void;
+  draftCover?: OptimizedSalonImagePayload | null;
+  onDraftCoverChange?: (cover: OptimizedSalonImagePayload | null) => void;
   onLogoUpdated?: () => void;
+}
+
+function getStatusTone(status?: string | null): 'success' | 'warning' | 'danger' | 'neutral' {
+  if (status === 'approved') return 'success';
+  if (status === 'pending') return 'warning';
+  if (status === 'rejected') return 'danger';
+  return 'neutral';
 }
 
 export function SalonLogoManager({
@@ -48,38 +75,80 @@ export function SalonLogoManager({
   logoPath,
   pendingLogoPath,
   logoStatus = 'none',
+  logoSizeBytes,
   rejectionReason,
+  coverPhotoUrl,
+  coverPhotoPath,
+  pendingCoverPhotoPath,
+  coverPhotoStatus = 'none',
+  coverPhotoSizeBytes,
+  coverRejectionReason,
   draftLogo = null,
   onDraftLogoChange,
+  draftCover = null,
+  onDraftCoverChange,
   onLogoUpdated
 }: SalonLogoManagerProps) {
   const theme = useTheme();
   const { display } = usePreferences();
   const lang = display.language;
 
-  const [sheetVisible, setSheetVisible] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [activeSheet, setActiveSheet] = useState<SalonImageType | null>(null);
+  const [busyType, setBusyType] = useState<SalonImageType | null>(null);
   const [progressText, setProgressText] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 
-  const activeApprovedUri = getApprovedSalonLogoUrl({
+  // Confirm-before-upload optimized preview
+  const [pendingUpload, setPendingUpload] = useState<OptimizedSalonImagePayload | null>(null);
+
+  // Owner private signed URLs for pending images
+  const [ownerPendingLogoUrl, setOwnerPendingLogoUrl] = useState<string | null>(null);
+  const [ownerPendingCoverUrl, setOwnerPendingCoverUrl] = useState<string | null>(null);
+
+  // Preview modals
+  const [viewerImage, setViewerImage] = useState<{ uri: string; title: string } | null>(null);
+  const [customerPreviewOpen, setCustomerPreviewOpen] = useState(false);
+
+  const activeApprovedLogo = getApprovedSalonLogoUrl({
     logo_url: logoUrl,
     logo_path: logoPath,
     logo_status: logoStatus
   });
-  const previewUri = draftLogo?.uri || activeApprovedUri;
-  const hasAnyLogo = Boolean(previewUri || pendingLogoPath || logoPath);
+  const activeApprovedCover = getApprovedSalonCoverUrl({
+    cover_photo_url: coverPhotoUrl,
+    cover_photo_path: coverPhotoPath,
+    cover_photo_status: coverPhotoStatus
+  });
 
-  const statusTone =
-    logoStatus === 'approved'
-      ? 'success'
-      : logoStatus === 'pending'
-        ? 'warning'
-        : logoStatus === 'rejected'
-          ? 'danger'
-          : 'neutral';
+  useEffect(() => {
+    if (!shopId) return;
+    let alive = true;
+    if (pendingLogoPath) {
+      void fetchOwnerImagePreviewUrl(shopId, 'logo', pendingLogoPath).then(url => {
+        if (alive) setOwnerPendingLogoUrl(url);
+      });
+    } else {
+      setOwnerPendingLogoUrl(null);
+    }
+    if (pendingCoverPhotoPath) {
+      void fetchOwnerImagePreviewUrl(shopId, 'cover', pendingCoverPhotoPath).then(url => {
+        if (alive) setOwnerPendingCoverUrl(url);
+      });
+    } else {
+      setOwnerPendingCoverUrl(null);
+    }
+    return () => {
+      alive = false;
+    };
+  }, [pendingCoverPhotoPath, pendingLogoPath, shopId]);
 
-  const statusLabel =
+  const previewLogoUri = draftLogo?.uri || ownerPendingLogoUrl || activeApprovedLogo;
+  const previewCoverUri = draftCover?.uri || ownerPendingCoverUrl || activeApprovedCover;
+
+  const hasAnyLogo = Boolean(previewLogoUri || pendingLogoPath || logoPath);
+  const hasAnyCover = Boolean(previewCoverUri || pendingCoverPhotoPath || coverPhotoPath);
+
+  const logoStatusLabel =
     logoStatus === 'approved'
       ? translate('salon_logo.status_approved', lang)
       : logoStatus === 'pending'
@@ -88,12 +157,21 @@ export function SalonLogoManager({
           ? translate('salon_logo.status_rejected', lang)
           : translate('salon_logo.status_none', lang);
 
-  const handleSelectSource = async (source: 'camera' | 'gallery') => {
-    setSheetVisible(false);
+  const coverStatusLabel =
+    coverPhotoStatus === 'approved'
+      ? translate('salon_cover.status_approved', lang)
+      : coverPhotoStatus === 'pending'
+        ? translate('salon_cover.status_pending', lang)
+        : coverPhotoStatus === 'rejected'
+          ? translate('salon_cover.status_rejected', lang)
+          : translate('salon_cover.status_none', lang);
+
+  const handleSelectSource = async (imageType: SalonImageType, source: 'camera' | 'gallery') => {
+    setActiveSheet(null);
     setNotice(null);
-    setBusy(true);
+    setBusyType(imageType);
     try {
-      const picked = await pickAndOptimizeSalonLogo(source, setProgressText);
+      const picked = await pickAndOptimizeSalonImage(imageType, source, setProgressText);
       if (picked.status === 'cancelled') {
         setProgressText(null);
         return;
@@ -104,128 +182,136 @@ export function SalonLogoManager({
           kind: 'error',
           text:
             picked.permission === 'camera'
-              ? 'Camera permission is required to capture a salon logo.'
-              : 'Gallery permission is required to choose a salon logo.'
+              ? 'Camera permission is required to capture a photo.'
+              : 'Gallery permission is required to choose a photo.'
         });
         return;
       }
 
       if (shopId) {
-        await uploadOptimizedSalonLogo(shopId, picked.logo, setProgressText);
-        setNotice({ kind: 'success', text: translate('salon_logo.submitted', lang) });
-        onLogoUpdated?.();
-      } else {
-        onDraftLogoChange?.(picked.logo);
+        // Show optimized preview for owner confirmation before uploading
+        setPendingUpload(picked.image);
+      } else if (imageType === 'logo') {
+        onDraftLogoChange?.(picked.image);
         setNotice({
           kind: 'success',
-          text: `Logo optimized (${(picked.logo.sizeBytes / 1024).toFixed(1)} KB). It will be submitted when you register the salon.`
+          text: `Logo optimized (${formatImageBytes(picked.image.sizeBytes)}). It will be submitted after salon registration.`
+        });
+      } else {
+        onDraftCoverChange?.(picked.image);
+        setNotice({
+          kind: 'success',
+          text: `Cover photo optimized (${formatImageBytes(picked.image.sizeBytes)}). It will be submitted after salon registration.`
         });
       }
     } catch (err) {
       setNotice({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Unable to upload salon logo.'
+        text: err instanceof Error ? err.message : 'Unable to optimize this image.'
       });
     } finally {
-      setBusy(false);
+      setBusyType(null);
       setProgressText(null);
     }
   };
 
-  const handleRemoveLogo = () => {
-    setSheetVisible(false);
+  const handleConfirmUpload = async () => {
+    if (!shopId || !pendingUpload) return;
+    const payload = pendingUpload;
+    setPendingUpload(null);
+    setBusyType(payload.imageType);
+    setNotice(null);
+    try {
+      await uploadOptimizedSalonImage(shopId, payload, setProgressText);
+      setNotice({
+        kind: 'success',
+        text:
+          payload.imageType === 'logo'
+            ? translate('salon_logo.submitted', lang)
+            : translate('salon_cover.submitted', lang)
+      });
+      onLogoUpdated?.();
+    } catch (err) {
+      setNotice({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Unable to upload salon image.'
+      });
+    } finally {
+      setBusyType(null);
+      setProgressText(null);
+    }
+  };
+
+  const handleCancelPendingUpload = () => {
+    if (pendingUpload) {
+      safeDeleteTempFile(pendingUpload.uri);
+      setPendingUpload(null);
+    }
+  };
+
+  const handleRemove = (imageType: SalonImageType) => {
+    setActiveSheet(null);
     showConfirmDialog({
-      title: 'Remove salon logo?',
-      message: 'Your salon will display its Trimly initials until a new logo is approved.',
+      title: imageType === 'logo' ? 'Remove salon logo?' : 'Remove shop cover photo?',
+      message:
+        imageType === 'logo'
+          ? 'Your salon will display its Trimly initials until a new logo is approved. Your cover photo will not be affected.'
+          : 'Your salon card will use the Trimly brown background until a new cover photo is approved. Your logo will not be affected.',
       confirmLabel: 'Remove',
       cancelLabel: 'Cancel',
       destructive: true,
       onConfirm: async () => {
         if (!shopId) {
-          onDraftLogoChange?.(null);
+          if (imageType === 'logo') onDraftLogoChange?.(null);
+          else onDraftCoverChange?.(null);
           setNotice(null);
           return;
         }
-        setBusy(true);
+        setBusyType(imageType);
         setNotice(null);
         try {
-          await removeSalonLogo(shopId);
-          setNotice({ kind: 'success', text: 'Salon logo removed.' });
+          await removeSalonImage(shopId, imageType);
+          setNotice({
+            kind: 'success',
+            text: imageType === 'logo' ? 'Salon logo removed.' : 'Shop cover photo removed.'
+          });
           onLogoUpdated?.();
         } catch (err) {
           setNotice({
             kind: 'error',
-            text: err instanceof Error ? err.message : 'Unable to remove salon logo.'
+            text: err instanceof Error ? err.message : 'Unable to remove image.'
           });
         } finally {
-          setBusy(false);
+          setBusyType(null);
         }
       }
     });
   };
 
+  const busy = busyType !== null;
+
   return (
     <View
       style={[
-        styles.container,
-        {
-          backgroundColor: theme.colors.surface,
-          borderColor: theme.colors.border
-        }
+        styles.sectionWrap,
+        { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
       ]}
     >
-      <View style={styles.topRow}>
+      <View style={styles.sectionHeader}>
+        <AppText variant="heading" weight="800" color="primary">
+          {translate('salon_images.title', lang)}
+        </AppText>
         <TouchableOpacity
-          onPress={() => setSheetVisible(true)}
-          disabled={busy}
-          activeOpacity={0.8}
+          onPress={() => setCustomerPreviewOpen(true)}
+          style={styles.previewLink}
           accessibilityRole="button"
-          accessibilityLabel="Manage salon logo"
-          style={styles.logoTouchWrap}
         >
-          <SalonLogo name={salonName} uri={previewUri} size={72} />
-          <View style={styles.cameraBadge}>
-            <Ionicons name="camera-outline" size={14} color="#381B15" />
-          </View>
+          <Ionicons name="eye-outline" size={16} color="#381B15" />
+          <AppText variant="caption" weight="700" style={{ color: '#381B15' }}>
+            {translate('salon_images.preview_customer', lang)}
+          </AppText>
         </TouchableOpacity>
-
-        <View style={styles.metaCol}>
-          <View style={styles.titleRow}>
-            <AppText variant="subheading" weight="800" color="primary">
-              {translate('salon_logo.title', lang)}
-            </AppText>
-            <StatusPill label={statusLabel} tone={statusTone} />
-          </View>
-          <AppText variant="caption" color="secondary">
-            {translate('salon_logo.helper', lang)}
-          </AppText>
-          {busy && progressText ? (
-            <View style={styles.progressRow}>
-              <ActivityIndicator size="small" color={theme.colors.ink} />
-              <AppText variant="caption" weight="700" color="primary">
-                {progressText}
-              </AppText>
-            </View>
-          ) : null}
-        </View>
       </View>
-
-      {logoStatus === 'rejected' && rejectionReason ? (
-        <View
-          style={[
-            styles.banner,
-            {
-              backgroundColor: theme.colors.status.danger.bg,
-              borderColor: theme.colors.status.danger.border
-            }
-          ]}
-        >
-          <Ionicons name="alert-circle-outline" size={16} color={theme.colors.status.danger.text} />
-          <AppText variant="caption" color="danger" style={{ flex: 1 }}>
-            Rejected: {rejectionReason}
-          </AppText>
-        </View>
-      ) : null}
 
       {notice ? (
         <View
@@ -254,42 +340,184 @@ export function SalonLogoManager({
         </View>
       ) : null}
 
-      <View style={styles.btnRow}>
-        <Button
-          label={
-            hasAnyLogo
-              ? translate('salon_logo.replace', lang)
-              : translate('salon_logo.upload', lang)
-          }
-          variant="outline"
-          size="sm"
-          icon="image-outline"
-          disabled={busy}
-          onPress={() => setSheetVisible(true)}
-          style={{ flex: 1 }}
-        />
-        {hasAnyLogo ? (
-          <Button
-            label={translate('salon_logo.remove', lang)}
-            variant="ghost"
-            size="sm"
+      {/* 1. Salon Logo */}
+      <View style={[styles.subCard, { borderColor: theme.colors.borderSubtle }]}>
+        <View style={styles.topRow}>
+          <TouchableOpacity
+            onPress={() => setActiveSheet('logo')}
             disabled={busy}
-            onPress={handleRemoveLogo}
-          />
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Manage salon logo"
+            style={styles.logoTouchWrap}
+          >
+            <SalonLogo name={salonName} uri={previewLogoUri} size={68} />
+            <View style={styles.cameraBadge}>
+              <Ionicons name="camera-outline" size={13} color="#381B15" />
+            </View>
+          </TouchableOpacity>
+
+          <View style={styles.metaCol}>
+            <View style={styles.titleRow}>
+              <AppText variant="subheading" weight="800" color="primary">
+                {translate('salon_logo.title', lang)}
+              </AppText>
+              <StatusPill label={logoStatusLabel} tone={getStatusTone(logoStatus)} />
+            </View>
+            <AppText variant="caption" color="secondary">
+              Upload your business logo. We automatically resize and compress it to 10 KB or less.
+            </AppText>
+            {logoSizeBytes ? (
+              <AppText variant="micro" weight="700" color="muted">
+                Optimized size: {formatImageBytes(logoSizeBytes)} (max 10 KB)
+              </AppText>
+            ) : null}
+            {busyType === 'logo' && progressText ? (
+              <View style={styles.progressRow}>
+                <ActivityIndicator size="small" color={theme.colors.ink} />
+                <AppText variant="caption" weight="700" color="primary">
+                  {progressText}
+                </AppText>
+              </View>
+            ) : null}
+          </View>
+        </View>
+
+        {logoStatus === 'rejected' && rejectionReason ? (
+          <AppText variant="caption" color="danger">
+            Rejected: {rejectionReason}
+          </AppText>
         ) : null}
+
+        <View style={styles.btnRow}>
+          <Button
+            label={
+              hasAnyLogo
+                ? translate('salon_logo.replace', lang)
+                : translate('salon_logo.upload', lang)
+            }
+            variant="outline"
+            size="sm"
+            icon="image-outline"
+            disabled={busy}
+            onPress={() => setActiveSheet('logo')}
+            style={{ flex: 1 }}
+          />
+          {hasAnyLogo ? (
+            <Button
+              label={translate('salon_logo.remove', lang)}
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              onPress={() => handleRemove('logo')}
+            />
+          ) : null}
+        </View>
       </View>
 
+      {/* 2. Shop Cover Photo */}
+      <View style={[styles.subCard, { borderColor: theme.colors.borderSubtle }]}>
+        <View style={styles.titleRow}>
+          <AppText variant="subheading" weight="800" color="primary">
+            {translate('salon_cover.title', lang)}
+          </AppText>
+          <StatusPill label={coverStatusLabel} tone={getStatusTone(coverPhotoStatus)} />
+        </View>
+
+        <TouchableOpacity
+          onPress={() => setActiveSheet('cover')}
+          disabled={busy}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel="Manage shop cover photo"
+          style={styles.coverPreviewTouch}
+        >
+          {previewCoverUri ? (
+            <Image
+              source={{ uri: previewCoverUri }}
+              style={styles.coverPreviewImg}
+              resizeMode="cover"
+            />
+          ) : (
+            <View style={styles.coverEmpty}>
+              <Ionicons name="storefront-outline" size={28} color="#C9A968" />
+              <AppText variant="caption" weight="700" style={{ color: '#FAF8F3' }}>
+                16:9 Shop Cover Photo
+              </AppText>
+            </View>
+          )}
+          {pendingCoverPhotoPath || draftCover ? (
+            <View style={styles.pendingPill}>
+              <AppText variant="micro" weight="800" style={{ color: '#381B15' }}>
+                {draftCover ? 'DRAFT' : 'PENDING APPROVAL'}
+              </AppText>
+            </View>
+          ) : null}
+        </TouchableOpacity>
+
+        <AppText variant="caption" color="secondary">
+          {translate('salon_cover.helper', lang)}
+        </AppText>
+        <AppText variant="micro" color="muted">
+          Use a clear, well-lit entrance or interior photo. Avoid unrelated ads, promotional text, or customer faces without permission.
+        </AppText>
+        {coverPhotoSizeBytes ? (
+          <AppText variant="micro" weight="700" color="muted">
+            Optimized size: {formatImageBytes(coverPhotoSizeBytes)} (max 50 KB)
+          </AppText>
+        ) : null}
+        {busyType === 'cover' && progressText ? (
+          <View style={styles.progressRow}>
+            <ActivityIndicator size="small" color={theme.colors.ink} />
+            <AppText variant="caption" weight="700" color="primary">
+              {progressText}
+            </AppText>
+          </View>
+        ) : null}
+        {coverPhotoStatus === 'rejected' && coverRejectionReason ? (
+          <AppText variant="caption" color="danger">
+            Rejected: {coverRejectionReason}
+          </AppText>
+        ) : null}
+
+        <View style={styles.btnRow}>
+          <Button
+            label={
+              hasAnyCover
+                ? translate('salon_cover.replace', lang)
+                : translate('salon_cover.upload', lang)
+            }
+            variant="outline"
+            size="sm"
+            icon="camera-outline"
+            disabled={busy}
+            onPress={() => setActiveSheet('cover')}
+            style={{ flex: 1 }}
+          />
+          {hasAnyCover ? (
+            <Button
+              label={translate('salon_cover.remove', lang)}
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              onPress={() => handleRemove('cover')}
+            />
+          ) : null}
+        </View>
+      </View>
+
+      {/* Source Action Sheet */}
       <Modal
-        visible={sheetVisible}
+        visible={activeSheet !== null}
         transparent
         animationType="slide"
-        onRequestClose={() => setSheetVisible(false)}
+        onRequestClose={() => setActiveSheet(null)}
       >
         <View style={styles.backdrop}>
           <TouchableOpacity
             style={{ flex: 1 }}
             activeOpacity={1}
-            onPress={() => setSheetVisible(false)}
+            onPress={() => setActiveSheet(null)}
           />
           <View
             style={[
@@ -299,11 +527,13 @@ export function SalonLogoManager({
           >
             <View style={[styles.handle, { backgroundColor: theme.colors.borderStrong }]} />
             <AppText variant="heading" weight="800" color="primary" style={{ marginBottom: 8 }}>
-              {translate('salon_logo.title', lang)}
+              {activeSheet === 'cover'
+                ? translate('salon_cover.title', lang)
+                : translate('salon_logo.title', lang)}
             </AppText>
 
             <TouchableOpacity
-              onPress={() => void handleSelectSource('camera')}
+              onPress={() => activeSheet && void handleSelectSource(activeSheet, 'camera')}
               style={[styles.optionRow, { borderBottomColor: theme.colors.borderSubtle }]}
             >
               <Ionicons name="camera-outline" size={22} color={theme.colors.text} />
@@ -313,11 +543,8 @@ export function SalonLogoManager({
             </TouchableOpacity>
 
             <TouchableOpacity
-              onPress={() => void handleSelectSource('gallery')}
-              style={[
-                styles.optionRow,
-                { borderBottomColor: hasAnyLogo ? theme.colors.borderSubtle : 'transparent' }
-              ]}
+              onPress={() => activeSheet && void handleSelectSource(activeSheet, 'gallery')}
+              style={[styles.optionRow, { borderBottomColor: theme.colors.borderSubtle }]}
             >
               <Ionicons name="images-outline" size={22} color={theme.colors.text} />
               <AppText variant="body" weight="600" color="primary">
@@ -325,14 +552,34 @@ export function SalonLogoManager({
               </AppText>
             </TouchableOpacity>
 
-            {hasAnyLogo ? (
+            {(activeSheet === 'logo' ? previewLogoUri : previewCoverUri) ? (
               <TouchableOpacity
-                onPress={handleRemoveLogo}
+                onPress={() => {
+                  const uri = activeSheet === 'logo' ? previewLogoUri : previewCoverUri;
+                  const title =
+                    activeSheet === 'logo' ? `${salonName} Logo` : `${salonName} Cover Photo`;
+                  setActiveSheet(null);
+                  if (uri) setViewerImage({ uri, title });
+                }}
+                style={[styles.optionRow, { borderBottomColor: theme.colors.borderSubtle }]}
+              >
+                <Ionicons name="expand-outline" size={22} color={theme.colors.text} />
+                <AppText variant="body" weight="600" color="primary">
+                  {activeSheet === 'logo' ? 'Preview Logo' : 'Crop and Preview'}
+                </AppText>
+              </TouchableOpacity>
+            ) : null}
+
+            {(activeSheet === 'logo' ? hasAnyLogo : hasAnyCover) ? (
+              <TouchableOpacity
+                onPress={() => activeSheet && handleRemove(activeSheet)}
                 style={[styles.optionRow, { borderBottomColor: 'transparent' }]}
               >
                 <Ionicons name="trash-outline" size={22} color={theme.colors.status.danger.text} />
                 <AppText variant="body" weight="600" color="danger">
-                  {translate('salon_logo.remove', lang)}
+                  {activeSheet === 'logo'
+                    ? translate('salon_logo.remove', lang)
+                    : translate('salon_cover.remove', lang)}
                 </AppText>
               </TouchableOpacity>
             ) : null}
@@ -340,27 +587,190 @@ export function SalonLogoManager({
             <Button
               label="Cancel"
               variant="outline"
-              onPress={() => setSheetVisible(false)}
+              onPress={() => setActiveSheet(null)}
               style={{ marginTop: 10 }}
             />
           </View>
         </View>
       </Modal>
+
+      {/* Confirm Optimized Image Before Upload */}
+      <Modal
+        visible={pendingUpload !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={handleCancelPendingUpload}
+      >
+        <View style={styles.confirmBackdrop}>
+          <View
+            style={[
+              styles.confirmCard,
+              { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+            ]}
+          >
+            <AppText variant="heading" weight="800" color="primary">
+              Ready to Upload
+            </AppText>
+            {pendingUpload?.imageType === 'logo' ? (
+              <View style={{ alignItems: 'center', paddingVertical: 8 }}>
+                <SalonLogo name={salonName} uri={pendingUpload.uri} size={84} />
+              </View>
+            ) : pendingUpload ? (
+              <Image
+                source={{ uri: pendingUpload.uri }}
+                style={styles.confirmCoverImg}
+                resizeMode="cover"
+              />
+            ) : null}
+
+            {pendingUpload ? (
+              <View style={[styles.statsBox, { backgroundColor: theme.colors.surfaceMuted }]}>
+                {pendingUpload.originalSizeBytes ? (
+                  <AppText variant="caption" color="secondary">
+                    Original image: {formatImageBytes(pendingUpload.originalSizeBytes)}
+                  </AppText>
+                ) : null}
+                <AppText variant="caption" weight="800" color="primary">
+                  Optimized image: {formatImageBytes(pendingUpload.sizeBytes)} ({pendingUpload.width} × {pendingUpload.height} px)
+                </AppText>
+                <AppText variant="micro" color="success">
+                  Status: Ready to upload ({pendingUpload.mimeType === 'image/webp' ? 'WebP' : 'JPEG'})
+                </AppText>
+              </View>
+            ) : null}
+
+            <View style={styles.btnRow}>
+              <Button
+                label="Cancel"
+                variant="outline"
+                size="sm"
+                onPress={handleCancelPendingUpload}
+                style={{ flex: 1 }}
+              />
+              <Button
+                label="Submit for Approval"
+                variant="primary"
+                size="sm"
+                onPress={() => void handleConfirmUpload()}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Customer Preview Modal */}
+      <Modal
+        visible={customerPreviewOpen}
+        animationType="slide"
+        onRequestClose={() => setCustomerPreviewOpen(false)}
+      >
+        <SafeAreaView style={[styles.previewModal, { backgroundColor: '#FAF8F3' }]}>
+          <View style={styles.previewModalHeader}>
+            <AppText variant="heading" weight="800" style={{ color: '#211C18', flex: 1 }}>
+              Customer View Preview
+            </AppText>
+            <TouchableOpacity onPress={() => setCustomerPreviewOpen(false)}>
+              <Ionicons name="close" size={24} color="#211C18" />
+            </TouchableOpacity>
+          </View>
+          <ScrollView contentContainerStyle={{ padding: 16, gap: 18 }}>
+            {(pendingLogoPath || pendingCoverPhotoPath) ? (
+              <AppText variant="caption" weight="700" color="warning">
+                Pending approval images are visible only to you in this preview.
+              </AppText>
+            ) : null}
+
+            <View style={{ gap: 6 }}>
+              <AppText variant="caption" weight="700" color="secondary">
+                CUSTOMER HOME / NEARBY CARD
+              </AppText>
+              <View style={styles.mockCard}>
+                <SalonCoverPhoto
+                  name={salonName}
+                  logoUrl={previewLogoUri}
+                  logoPath={previewLogoUri ? 'preview' : null}
+                  logoStatus="approved"
+                  coverUrl={previewCoverUri}
+                  coverPath={previewCoverUri ? 'preview' : null}
+                  coverStatus="approved"
+                  height={128}
+                  logoSize={48}
+                  borderRadius={16}
+                />
+                <View style={{ padding: 12, paddingTop: previewCoverUri ? 28 : 12 }}>
+                  <AppText variant="subheading" weight="800" style={{ color: '#211C18' }}>
+                    {salonName || 'Your Salon Name'}
+                  </AppText>
+                  <AppText variant="caption" color="secondary">
+                    Open · 1.2 km · 10 min wait
+                  </AppText>
+                </View>
+              </View>
+            </View>
+
+            <View style={{ gap: 6 }}>
+              <AppText variant="caption" weight="700" color="secondary">
+                MAP PREVIEW CARD (LOGO ONLY)
+              </AppText>
+              <View style={[styles.mockCard, { padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
+                <SalonLogo name={salonName} uri={previewLogoUri} size={50} />
+                <View style={{ flex: 1 }}>
+                  <AppText variant="subheading" weight="800" style={{ color: '#211C18' }}>
+                    {salonName || 'Your Salon Name'}
+                  </AppText>
+                  <AppText variant="caption" color="secondary">
+                    Unisex · Open · 1.2 km
+                  </AppText>
+                </View>
+              </View>
+            </View>
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
+
+      <FullscreenImageViewer
+        visible={viewerImage !== null}
+        uri={viewerImage?.uri ?? null}
+        title={viewerImage?.title}
+        onClose={() => setViewerImage(null)}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  sectionWrap: {
     borderWidth: 1,
     borderRadius: 16,
     padding: 14,
     gap: 12
   },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8
+  },
+  previewLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: '#F3EBD8'
+  },
+  subCard: {
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 12,
+    gap: 10
+  },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14
+    gap: 12
   },
   logoTouchWrap: {
     position: 'relative'
@@ -369,9 +779,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: -2,
     bottom: -2,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     backgroundColor: '#C9A968',
     borderWidth: 2,
     borderColor: '#FAF8F3',
@@ -392,13 +802,36 @@ const styles = StyleSheet.create({
   progressRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 2
+    gap: 6
+  },
+  coverPreviewTouch: {
+    width: '100%',
+    height: 152,
+    borderRadius: 14,
+    overflow: 'hidden',
+    backgroundColor: '#381B15',
+    position: 'relative'
+  },
+  coverPreviewImg: {
+    width: '100%',
+    height: '100%'
+  },
+  coverEmpty: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6
+  },
+  pendingPill: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    backgroundColor: '#C9A968',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3
   },
   banner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 10,
@@ -411,29 +844,73 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(20, 12, 8, 0.5)',
+    backgroundColor: 'rgba(0,0,0,0.45)',
     justifyContent: 'flex-end'
   },
   sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    paddingHorizontal: 18,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    borderWidth: 1,
+    paddingHorizontal: 20,
     paddingTop: 10,
     paddingBottom: 24
   },
   handle: {
-    width: 40,
+    alignSelf: 'center',
+    width: 38,
     height: 4,
     borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 12
+    marginBottom: 14
   },
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    minHeight: 52,
+    gap: 12,
+    paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth
+  },
+  confirmBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20
+  },
+  confirmCard: {
+    width: '100%',
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+    gap: 12
+  },
+  confirmCoverImg: {
+    width: '100%',
+    height: 160,
+    borderRadius: 12,
+    backgroundColor: '#381B15'
+  },
+  statsBox: {
+    borderRadius: 10,
+    padding: 10,
+    gap: 3
+  },
+  previewModal: {
+    flex: 1
+  },
+  previewModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E8E0D2',
+    backgroundColor: '#FFFFFF'
+  },
+  mockCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#E8E0D2',
+    overflow: 'hidden'
   }
 });

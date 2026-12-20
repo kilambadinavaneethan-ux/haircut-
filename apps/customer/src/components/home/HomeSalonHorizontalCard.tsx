@@ -2,13 +2,12 @@ import React from 'react';
 import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
-  BRAND,
   evaluateShopBookingAvailability,
   formatCurrencyINR,
-  getApprovedSalonLogoUrl,
+  getApprovedSalonCoverUrl,
   type Language
 } from '@quickcut/shared';
-import { AppText, SalonLogo, SalonTypeBadge } from '@quickcut/ui';
+import { AppText, SalonCoverPhoto, SalonTypeBadge } from '@quickcut/ui';
 import { TRIMLY_COLORS } from '../../constants/homeRedesign';
 import { formatCompactDistance } from '../../utils/discoveryFilters';
 import type { ShopWithQueueInfo } from '../../utils/geo';
@@ -40,7 +39,7 @@ export function HomeSalonHorizontalCard({
     queueLength: shop.queueLength
   });
   const distText = formatCompactDistance(distanceKm, distanceUnit);
-  const photoUrl = getApprovedSalonLogoUrl(shop);
+  const hasCover = Boolean(getApprovedSalonCoverUrl(shop));
   const rating =
     typeof (shop as unknown as { rating?: number | null }).rating === 'number'
       ? (shop as unknown as { rating?: number | null }).rating
@@ -58,17 +57,17 @@ export function HomeSalonHorizontalCard({
 
   return (
     <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.86}>
-      <View style={styles.mediaWrap}>
-        {photoUrl ? (
-          <View style={styles.photoPlaceholder}>
-            <SalonLogo name={shop.name} uri={photoUrl} size={56} />
-          </View>
-        ) : (
-          <View style={styles.photoPlaceholder}>
-            <SalonLogo name={shop.name} uri={null} size={56} />
-          </View>
-        )}
-
+      <SalonCoverPhoto
+        name={shop.name}
+        logoUrl={shop.logo_url}
+        logoPath={shop.logo_path}
+        logoStatus={shop.logo_status}
+        coverUrl={shop.cover_photo_url}
+        coverPath={shop.cover_photo_path}
+        coverStatus={shop.cover_photo_status}
+        height={118}
+        logoSize={46}
+      >
         <View style={styles.topOverlay}>
           <View
             style={[
@@ -106,9 +105,9 @@ export function HomeSalonHorizontalCard({
             </TouchableOpacity>
           ) : null}
         </View>
-      </View>
+      </SalonCoverPhoto>
 
-      <View style={styles.body}>
+      <View style={[styles.body, hasCover && styles.bodyWithOverlap]}>
         <View style={styles.titleRow}>
           <AppText
             variant="body"
@@ -227,6 +226,9 @@ const styles = StyleSheet.create({
   body: {
     padding: 12,
     gap: 6
+  },
+  bodyWithOverlap: {
+    paddingTop: 26
   },
   titleRow: {
     flexDirection: 'row',

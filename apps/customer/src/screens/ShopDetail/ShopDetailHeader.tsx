@@ -3,11 +3,17 @@ import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   type Barber,
-  getApprovedSalonLogoUrl,
+  getApprovedSalonCoverUrl,
   getSalonTypeBadge,
   type ShopOpenEvaluation
 } from '@quickcut/shared';
-import { AppText, ErrorBanner, SalonLogo, useTheme } from '@quickcut/ui';
+import {
+  AppText,
+  ErrorBanner,
+  FullscreenImageViewer,
+  SalonCoverPhoto,
+  useTheme
+} from '@quickcut/ui';
 import { formatCompactDistance, formatShortTime12h } from '../../utils/discoveryFilters';
 import type { ShopWithQueueInfo } from '../../utils/geo';
 import { ShopBarbersQueueSection } from './ShopBarbersQueueSection';
@@ -56,6 +62,8 @@ export function ShopDetailHeader({
 }: ShopDetailHeaderProps) {
   const theme = useTheme();
   const [queueExpanded, setQueueExpanded] = useState(false);
+  const [coverViewerOpen, setCoverViewerOpen] = useState(false);
+  const approvedCoverUrl = getApprovedSalonCoverUrl(shop);
 
   const typeLabel = getSalonTypeBadge(shop.salon_type, 'en').shortLabel;
   const distText = formatCompactDistance(distanceKm, distanceUnit);
@@ -98,38 +106,80 @@ export function ShopDetailHeader({
 
   return (
     <View style={styles.wrap}>
-      {/* Row 1: Salon Logo + Name + Favourite Heart + Close */}
-      <View style={styles.row1}>
-        <SalonLogo name={shop.name} uri={getApprovedSalonLogoUrl(shop)} size={56} />
-        <AppText variant="heading" weight="800" numberOfLines={1} style={styles.salonName}>
+      {/* Landscape Shop Cover Photo + Overlapping Circular Salon Logo */}
+      <TouchableOpacity
+        activeOpacity={approvedCoverUrl ? 0.92 : 1}
+        disabled={!approvedCoverUrl}
+        onPress={() => approvedCoverUrl && setCoverViewerOpen(true)}
+        accessibilityRole={approvedCoverUrl ? 'button' : 'none'}
+        accessibilityLabel={approvedCoverUrl ? 'View full shop cover photo' : undefined}
+      >
+        <SalonCoverPhoto
+          name={shop.name}
+          logoUrl={shop.logo_url}
+          logoPath={shop.logo_path}
+          logoStatus={shop.logo_status}
+          coverUrl={shop.cover_photo_url}
+          coverPath={shop.cover_photo_path}
+          coverStatus={shop.cover_photo_status}
+          height={188}
+          logoSize={68}
+          borderRadius={18}
+        >
+          <View style={styles.coverTopActions}>
+            <TouchableOpacity
+              onPress={onClose}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="Close salon details"
+              style={styles.coverIconBtn}
+            >
+              <Ionicons name="close" size={20} color="#211C18" />
+            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {approvedCoverUrl ? (
+                <TouchableOpacity
+                  onPress={() => setCoverViewerOpen(true)}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Expand shop photo"
+                  style={styles.coverIconBtn}
+                >
+                  <Ionicons name="expand-outline" size={18} color="#211C18" />
+                </TouchableOpacity>
+              ) : null}
+              <TouchableOpacity
+                onPress={() => onToggleFavourite(shop.id)}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel={favourite ? 'Remove from favourites' : 'Save to favourites'}
+                accessibilityState={{ selected: favourite }}
+                style={styles.coverIconBtn}
+              >
+                <Ionicons
+                  name={favourite ? 'heart' : 'heart-outline'}
+                  size={20}
+                  color={favourite ? theme.colors.status.danger.solid : '#211C18'}
+                />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </SalonCoverPhoto>
+      </TouchableOpacity>
+
+      {/* Salon Name (leaves room for overlapping logo when cover photo exists) */}
+      <View style={[styles.row1, approvedCoverUrl && { marginTop: 26 }]}>
+        <AppText variant="heading" weight="800" numberOfLines={2} style={styles.salonName}>
           {shop.name}
         </AppText>
-
-        <TouchableOpacity
-          onPress={() => onToggleFavourite(shop.id)}
-          activeOpacity={0.75}
-          accessibilityRole="button"
-          accessibilityLabel={favourite ? 'Remove from favourites' : 'Save to favourites'}
-          accessibilityState={{ selected: favourite }}
-          style={styles.iconActionBtn}
-        >
-          <Ionicons
-            name={favourite ? 'heart' : 'heart-outline'}
-            size={22}
-            color={favourite ? theme.colors.status.danger.solid : theme.colors.text}
-          />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={onClose}
-          activeOpacity={0.75}
-          accessibilityRole="button"
-          accessibilityLabel="Close salon details"
-          style={[styles.iconActionBtn, { backgroundColor: theme.colors.surfaceMuted }]}
-        >
-          <Ionicons name="close" size={20} color={theme.colors.text} />
-        </TouchableOpacity>
       </View>
+
+      <FullscreenImageViewer
+        visible={coverViewerOpen}
+        uri={approvedCoverUrl}
+        title={shop.name}
+        onClose={() => setCoverViewerOpen(false)}
+      />
 
       {/* Row 2: Salon Address */}
       <AppText variant="caption" color="secondary" numberOfLines={2} style={styles.addressText}>
@@ -263,6 +313,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6
+  },
+  coverTopActions: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    right: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between'
+  },
+  coverIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    alignItems: 'center',
+    justifyContent: 'center'
   },
   salonName: {
     flex: 1

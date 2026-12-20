@@ -311,7 +311,27 @@ export const TRANSLATIONS: Record<string, { en: string; ta: string }> = {
   'salon_logo.status_none': { en: 'No logo', ta: 'லோகோ இல்லை' },
   'salon_logo.status_pending': { en: 'Pending approval', ta: 'ஒப்புதல் நிலுவையில்' },
   'salon_logo.status_approved': { en: 'Approved', ta: 'அங்கீகரிக்கப்பட்டது' },
-  'salon_logo.status_rejected': { en: 'Rejected', ta: 'நிராகரிக்கப்பட்டது' }
+  'salon_logo.status_rejected': { en: 'Rejected', ta: 'நிராகரிக்கப்பட்டது' },
+  'salon_cover.title': { en: 'Shop Cover Photo', ta: 'கடை முகப்பு புகைப்படம்' },
+  'salon_cover.helper': {
+    en: 'Upload a clear photo of your salon entrance or interior. Trimly automatically optimizes it to 50 KB or less.',
+    ta: 'உங்கள் சலூன் நுழைவு அல்லது உட்புறத்தின் தெளிவான புகைப்படத்தை பதிவேற்றவும். டிரிம்லி தானாகவே 50 KB அல்லது அதற்கு குறைவாக சுருக்கும்.'
+  },
+  'salon_cover.upload': { en: 'Upload Shop Photo', ta: 'புகைப்படம் பதிவேற்று' },
+  'salon_cover.replace': { en: 'Replace Photo', ta: 'புகைப்படத்தை மாற்று' },
+  'salon_cover.remove': { en: 'Remove Photo', ta: 'புகைப்படத்தை அகற்று' },
+  'salon_cover.submitted': {
+    en: 'Shop cover photo submitted for approval.',
+    ta: 'கடை முகப்பு புகைப்படம் ஒப்புதலுக்கு அனுப்பப்பட்டது.'
+  },
+  'salon_cover.status_none': { en: 'No cover photo', ta: 'முகப்பு புகைப்படம் இல்லை' },
+  'salon_cover.status_pending': { en: 'Pending approval', ta: 'ஒப்புதல் நிலுவையில்' },
+  'salon_cover.status_approved': { en: 'Approved', ta: 'அங்கீகரிக்கப்பட்டது' },
+  'salon_cover.status_rejected': { en: 'Rejected', ta: 'நிராகரிக்கப்பட்டது' },
+  'salon_images.title': { en: 'Salon Images', ta: 'சலூன் படங்கள்' },
+  'salon_images.preview_customer': { en: 'Preview Customer View', ta: 'வாடிக்கையாளர் பார்வை' },
+  'salon_images.approvals_title': { en: 'Salon Image Approvals', ta: 'சலூன் பட ஒப்புதல்கள்' },
+  'salon_images.settings_title': { en: 'Storage & Image Settings', ta: 'சேமிப்பகம் & பட அமைப்புகள்' }
 };
 
 export function translate(key: string, lang: Language = 'en'): string {

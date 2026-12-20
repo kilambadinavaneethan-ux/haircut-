@@ -120,7 +120,14 @@ export function ShopsScreen({
   const [logoApprovalsVisible, setLogoApprovalsVisible] = useState(false);
 
   const pendingLogoCount = useMemo(
-    () => shops.filter(s => s.logo_status === 'pending' || Boolean(s.pending_logo_path)).length,
+    () =>
+      shops.filter(
+        s =>
+          s.logo_status === 'pending' ||
+          Boolean(s.pending_logo_path) ||
+          s.cover_photo_status === 'pending' ||
+          Boolean(s.pending_cover_photo_path)
+      ).length,
     [shops]
   );
 

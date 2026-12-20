@@ -187,7 +187,14 @@ export function EditShopModal({
             logoPath={shop.logo_path}
             pendingLogoPath={shop.pending_logo_path}
             logoStatus={shop.logo_status}
+            logoSizeBytes={shop.logo_size_bytes}
             rejectionReason={shop.logo_rejection_reason}
+            coverPhotoUrl={shop.cover_photo_url}
+            coverPhotoPath={shop.cover_photo_path}
+            pendingCoverPhotoPath={shop.pending_cover_photo_path}
+            coverPhotoStatus={shop.cover_photo_status}
+            coverPhotoSizeBytes={shop.cover_photo_size_bytes}
+            coverRejectionReason={shop.cover_photo_rejection_reason}
             onLogoUpdated={onLogoUpdated}
           />
         ) : null}

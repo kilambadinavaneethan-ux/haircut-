@@ -98,7 +98,7 @@ export function ShopCard({
 
         {/* Row 1: Salon Logo + Name + Distance */}
         <View style={styles.row1}>
-          <SalonLogo name={shop.name} uri={getApprovedSalonLogoUrl(shop)} size={48} />
+          <SalonLogo name={shop.name} uri={getApprovedSalonLogoUrl(shop)} size={50} />
           <AppText variant="subheading" weight="700" numberOfLines={1} style={styles.shopName}>
             {shop.name}
           </AppText>

@@ -3,17 +3,27 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  buildSalonCoverStoragePath,
   buildSalonLogoStoragePath,
   extractSalonInitials,
+  getApprovedSalonCoverUrl,
   getApprovedSalonLogoUrl,
+  resolveSalonMediaDisplay,
+  SALON_COMBINED_MAX_ACTIVE_BYTES,
+  SALON_COVER_MAX_HEIGHT,
+  SALON_COVER_MAX_ORIGINAL_BYTES,
+  SALON_COVER_MAX_UPLOAD_BYTES,
+  SALON_COVER_MAX_WIDTH,
   SALON_LOGO_COLORS,
   SALON_LOGO_MAX_DIMENSION,
   SALON_LOGO_MAX_ORIGINAL_BYTES,
   SALON_LOGO_MAX_UPLOAD_BYTES,
   SALON_LOGO_RESOLUTION_SEQUENCE,
   translate,
+  validateCompressedSalonCover,
   validateCompressedSalonLogo,
-  validateOriginalLogoSelection
+  validateOriginalLogoSelection,
+  validateOriginalSalonImageSelection
 } from '../src';
 
 const REPO_ROOT = path.resolve(__dirname, '../../..');
@@ -146,12 +156,14 @@ test('Salon logo SQL migration, Edge Function, Owner, Customer, Staff & Admin co
 
   const edge = readRepoFile('supabase/functions/salon-logo/index.ts');
   assert.ok(edge.includes('inspectImageHeader'));
-  assert.ok(edge.includes('MAX_BYTES = 10_000'));
+  assert.ok(edge.includes('maxBytes: 10_000'));
+  assert.ok(edge.includes('maxBytes: 50_000'));
   assert.ok(edge.includes('upload_pending'));
   assert.ok(edge.includes('moderate'));
 
   const ownerSvc = readRepoFile('apps/owner/mobile/src/services/salonLogoService.ts');
   assert.ok(ownerSvc.includes('compressImageToSalonLogo'));
+  assert.ok(ownerSvc.includes('compressImageToSalonCover'));
   assert.ok(ownerSvc.includes('SaveFormat.WEBP'));
 
   const staffHero = readRepoFile('apps/staff/src/screens/Home/HomeHeroCard.tsx');
@@ -160,4 +172,157 @@ test('Salon logo SQL migration, Edge Function, Owner, Customer, Staff & Admin co
 
   const adminShops = readRepoFile('apps/admin/mobile/src/screens/Shops/ShopsScreen.tsx');
   assert.ok(adminShops.includes('LogoApprovalsModal'));
+});
+
+test('Shop cover photo validation enforces 15 MB original, <= 50,000 bytes compressed, <= 960x540, and 60 KB combined cap', () => {
+  assert.equal(SALON_LOGO_MAX_ORIGINAL_BYTES, 10 * 1024 * 1024);
+  assert.equal(SALON_COVER_MAX_ORIGINAL_BYTES, 15 * 1024 * 1024);
+  assert.equal(SALON_COVER_MAX_UPLOAD_BYTES, 50_000);
+  assert.equal(SALON_COVER_MAX_WIDTH, 960);
+  assert.equal(SALON_COVER_MAX_HEIGHT, 540);
+  assert.equal(SALON_COMBINED_MAX_ACTIVE_BYTES, 60_000);
+
+  assert.equal(
+    validateOriginalSalonImageSelection({
+      imageType: 'cover',
+      fileSize: 12 * 1024 * 1024,
+      mimeType: 'image/heic'
+    }).valid,
+    true
+  );
+  assert.equal(
+    validateOriginalSalonImageSelection({
+      imageType: 'cover',
+      fileSize: SALON_COVER_MAX_ORIGINAL_BYTES + 1,
+      mimeType: 'image/jpeg'
+    }).valid,
+    false
+  );
+  assert.equal(
+    validateCompressedSalonCover({
+      sizeBytes: 42_500,
+      width: 960,
+      height: 540,
+      mimeType: 'image/webp'
+    }).valid,
+    true
+  );
+  assert.equal(
+    validateCompressedSalonCover({
+      sizeBytes: 50_001,
+      width: 960,
+      height: 540,
+      mimeType: 'image/webp'
+    }).valid,
+    false
+  );
+  assert.equal(
+    validateCompressedSalonCover({
+      sizeBytes: 20_000,
+      width: 1280,
+      height: 720,
+      mimeType: 'image/webp'
+    }).valid,
+    false
+  );
+  assert.equal(
+    buildSalonCoverStoragePath('shop-2', 'webp', 1700000000001),
+    'shop-2/1700000000001.webp'
+  );
+});
+
+test('resolveSalonMediaDisplay strictly handles all 4 fallback cases and hides unapproved images', () => {
+  const both = resolveSalonMediaDisplay({
+    logo_url: 'https://x/logo.webp',
+    logo_path: 's/l.webp',
+    logo_status: 'approved',
+    cover_photo_url: 'https://x/cover.webp',
+    cover_photo_path: 's/c.webp',
+    cover_photo_status: 'approved'
+  });
+  assert.equal(both.mode, 'both');
+  assert.equal(both.showOverlappingLogo, true);
+
+  const logoOnly = resolveSalonMediaDisplay({
+    logo_url: 'https://x/logo.webp',
+    logo_path: 's/l.webp',
+    logo_status: 'approved',
+    cover_photo_url: 'https://x/pending-cover.webp',
+    cover_photo_path: null,
+    cover_photo_status: 'pending'
+  });
+  assert.equal(logoOnly.mode, 'logo_only');
+  assert.equal(logoOnly.showOverlappingLogo, false);
+  assert.equal(logoOnly.coverUrl, null);
+
+  const coverOnly = resolveSalonMediaDisplay({
+    logo_url: 'https://x/rejected-logo.webp',
+    logo_path: null,
+    logo_status: 'rejected',
+    cover_photo_url: 'https://x/cover.webp',
+    cover_photo_path: 's/c.webp',
+    cover_photo_status: 'approved'
+  });
+  assert.equal(coverOnly.mode, 'cover_only');
+  assert.equal(coverOnly.showOverlappingLogo, true);
+  assert.equal(coverOnly.logoUrl, null);
+
+  const none = resolveSalonMediaDisplay({
+    logo_url: null,
+    logo_path: null,
+    logo_status: 'none',
+    cover_photo_url: null,
+    cover_photo_path: null,
+    cover_photo_status: 'none'
+  });
+  assert.equal(none.mode, 'none');
+  assert.equal(none.showOverlappingLogo, false);
+
+  assert.equal(
+    getApprovedSalonCoverUrl({
+      cover_photo_url: 'https://x/approved-cover.webp',
+      cover_photo_path: 's/c.webp',
+      cover_photo_status: 'pending'
+    }),
+    'https://x/approved-cover.webp'
+  );
+});
+
+test('Cover photo migration, Edge Function, UI components, and Tamil/English keys are wired', () => {
+  const mig = readRepoFile(
+    'supabase/migrations/20261220000001_salon_cover_photos_and_image_settings.sql'
+  );
+  assert.match(mig, /'salon-covers'/);
+  assert.match(mig, /50000/);
+  assert.match(mig, /can_moderate_salon_images/);
+  assert.match(mig, /owner_submit_salon_cover_photo/);
+  assert.match(mig, /admin_moderate_salon_cover_photo/);
+  assert.match(mig, /salon_image_settings/);
+  assert.match(mig, /admin_get_salon_image_storage_stats/);
+
+  const setupAll = readRepoFile('supabase/setup_all.sql');
+  assert.match(setupAll, /20261220000001_salon_cover_photos_and_image_settings\.sql/);
+
+  const fn = readRepoFile('supabase/functions/salon-logo/index.ts');
+  assert.match(fn, /salon-covers/);
+  assert.match(fn, /50_000/);
+  assert.match(fn, /get_storage_stats/);
+  assert.match(fn, /update_settings/);
+
+  assert.match(
+    readRepoFile('apps/customer/src/components/home/HomeSalonHorizontalCard.tsx'),
+    /SalonCoverPhoto/
+  );
+  assert.match(
+    readRepoFile('apps/customer/src/screens/ShopDetail/ShopDetailHeader.tsx'),
+    /FullscreenImageViewer/
+  );
+  assert.match(
+    readRepoFile('apps/customer/src/screens/Favourites/FavouritesScreen.tsx'),
+    /SalonCoverPhoto/
+  );
+  assert.equal(translate('salon_cover.title', 'en'), 'Shop Cover Photo');
+  assert.equal(translate('salon_cover.title', 'ta'), 'கடை முகப்பு புகைப்படம்');
+  assert.equal(translate('salon_images.title', 'en'), 'Salon Images');
+  assert.equal(translate('salon_images.title', 'ta'), 'சலூன் படங்கள்');
 });

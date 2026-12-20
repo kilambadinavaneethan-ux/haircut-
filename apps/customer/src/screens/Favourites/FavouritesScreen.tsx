@@ -23,7 +23,7 @@ import {
   filterAndSortFavouriteStylists,
   filterValidMapSalons,
   formatCurrencyINR,
-  getApprovedSalonLogoUrl,
+  getApprovedSalonCoverUrl,
   getFavouriteSalonQueueDisplay,
   getSalonTypeBadge,
   getStylistAvailabilityInfo,
@@ -36,7 +36,7 @@ import {
   EmptyState,
   ErrorBanner,
   LoadingSkeleton,
-  SalonLogo,
+  SalonCoverPhoto,
   SearchBar,
   usePreferences,
   useTheme
@@ -188,7 +188,7 @@ export function FavouritesScreen({
       rating_avg?: number | null;
       rating_count?: number | null;
     };
-    const coverPhoto = getApprovedSalonLogoUrl(shop);
+    const hasCover = Boolean(getApprovedSalonCoverUrl(shop));
 
     return (
       <View
@@ -197,10 +197,17 @@ export function FavouritesScreen({
           { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
         ]}
       >
-        <View style={styles.coverWrap}>
-          <View style={styles.coverPlaceholder}>
-            <SalonLogo name={shop.name} uri={coverPhoto} size={64} />
-          </View>
+        <SalonCoverPhoto
+          name={shop.name}
+          logoUrl={shop.logo_url}
+          logoPath={shop.logo_path}
+          logoStatus={shop.logo_status}
+          coverUrl={shop.cover_photo_url}
+          coverPath={shop.cover_photo_path}
+          coverStatus={shop.cover_photo_status}
+          height={132}
+          logoSize={48}
+        >
           <View style={styles.coverTopRight}>
             <TouchableOpacity
               onPress={() =>
@@ -237,9 +244,9 @@ export function FavouritesScreen({
               onPress={() => onToggleFavouriteSalon(shop.id)}
             />
           </View>
-        </View>
+        </SalonCoverPhoto>
 
-        <View style={styles.cardBody}>
+        <View style={[styles.cardBody, hasCover && { paddingTop: 28 }]}>
           <View style={styles.cardTitleRow}>
             <AppText variant="subheading" weight="800" color="primary" numberOfLines={1} style={{ flex: 1 }}>
               {shop.name}
