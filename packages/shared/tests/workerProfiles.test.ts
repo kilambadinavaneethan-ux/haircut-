@@ -203,3 +203,38 @@ test('Forward fix migration replaces qes.barber_id with qes.assigned_stylist_id 
   assert.ok(modal.includes('Invitation Pending'));
   assert.ok(modal.includes('Unable to load performance statistics.'));
 });
+
+test('Corrective migration 20261221000003 breaks RLS recursion and wires 6-period performance RPC', () => {
+  const mig = read('supabase/migrations/20261221000003_fix_worker_search_and_profile_rls.sql');
+  const standalone = read('fix_trimly_worker_search_and_profile_rls.sql');
+  assert.equal(mig, standalone, 'Standalone SQL file must match migration verbatim');
+
+  const codeOnly = mig
+    .split('\n')
+    .filter(l => !l.trim().startsWith('--'))
+    .join('\n');
+
+  assert.ok(!codeOnly.includes('qes.barber_id'));
+  assert.ok(codeOnly.includes('qes.assigned_stylist_id'));
+  assert.ok(codeOnly.includes('is_own_professional_profile'));
+  assert.ok(codeOnly.includes('has_approved_professional_access'));
+  assert.ok(codeOnly.includes('is_current_owner_of_worker'));
+  assert.ok(codeOnly.includes('get_my_performance_stats'));
+
+  // Extract policy blocks only and confirm ZERO direct cross-table subqueries remain
+  const polSection = codeOnly.slice(
+    codeOnly.indexOf('CREATE POLICY prof_profiles_read'),
+    codeOnly.indexOf('CREATE OR REPLACE FUNCTION public.get_professional_profile')
+  );
+  assert.ok(!polSection.includes('FROM public.professional_profile_access_requests'));
+  assert.ok(!polSection.includes('FROM public.professional_profiles'));
+  assert.ok(!polSection.includes('FROM public.shop_staff'));
+
+  const perfScreen = read('apps/staff/src/screens/Performance/MyPerformanceScreen.tsx');
+  assert.ok(perfScreen.includes('get_my_performance_stats'));
+  assert.ok(perfScreen.includes('Unable to load your performance. Please try again.'));
+  assert.ok(perfScreen.includes('Copy Worker ID'));
+  for (const label of ['Today', '7 Days', '30 Days', '90 Days', 'Year', 'Lifetime']) {
+    assert.ok(perfScreen.includes(label), `Missing period chip: ${label}`);
+  }
+});

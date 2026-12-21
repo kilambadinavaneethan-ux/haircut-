@@ -1,12 +1,26 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, TouchableOpacity, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  Share,
+  StyleSheet,
+  TouchableOpacity,
+  View
+} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { getSupabaseClient, sanitizeDiagnosticText } from '@quickcut/shared';
+import {
+  formatMonthsExperience,
+  formatWorkerRoleLabel,
+  getSupabaseClient,
+  sanitizeDiagnosticText
+} from '@quickcut/shared';
 import {
   AppText,
   Avatar,
   Button,
   Card,
+  ErrorBanner,
   Screen,
   StatusPill,
   UI_FLOATING_TAB_BAR_HEIGHT,
@@ -22,15 +36,33 @@ interface MyPerformanceScreenProps {
 
 type PeriodKey = 'today' | '7d' | '30d' | '90d' | 'year' | 'lifetime';
 
-interface ProfessionalSummary {
-  id: string;
+const PERIOD_OPTIONS: ReadonlyArray<{ key: PeriodKey; label: string }> = [
+  { key: 'today', label: 'Today' },
+  { key: '7d', label: '7 Days' },
+  { key: '30d', label: '30 Days' },
+  { key: '90d', label: '90 Days' },
+  { key: 'year', label: 'Year' },
+  { key: 'lifetime', label: 'Lifetime' }
+];
+
+interface PerformancePayload {
+  success: boolean;
+  message?: string;
+  period: PeriodKey;
+  timezone?: string;
+  professional_id: string;
   professional_code: string;
-  verified_since: string;
+  verified_since: string | null;
+  designation: string | null;
+  skills: string[];
+  verified_experience_months: number;
+  shops_worked: number;
   score: {
     professional_score: number | null;
     star_average: number | null;
     verified_review_count: number;
     completed_visits: number;
+    completed_services: number;
     unique_customers: number;
     repeat_customers: number;
     repeat_customer_ratio: number | null;
@@ -39,7 +71,7 @@ interface ProfessionalSummary {
     behaviour_pct: number | null;
     hygiene_pct: number | null;
     avg_service_minutes: number | null;
-  } | null;
+  };
   history: {
     id: string;
     shop_id: string;
@@ -49,15 +81,30 @@ interface ProfessionalSummary {
     left_at: string | null;
     status: string;
     verified_completed_services: number;
-    repeat_customer_ratio: number;
+    repeat_customer_ratio: number | null;
   }[];
-  accessRequests: {
+  access_requests: {
     id: string;
     owner_name: string;
     shop_name: string | null;
     status: string;
     requested_at: string;
   }[];
+}
+
+interface RpcCaller {
+  rpc: (
+    fn: string,
+    args?: Record<string, unknown>
+  ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
+}
+
+declare const __DEV__: boolean | undefined;
+
+function logPerfDevDiagnostic(op: string, err: unknown): void {
+  if (typeof __DEV__ !== 'undefined' && __DEV__) {
+    console.warn(`[Trimly Staff Performance] ${op}:`, sanitizeDiagnosticText(err));
+  }
 }
 
 export function MyPerformanceScreen({
@@ -69,129 +116,212 @@ export function MyPerformanceScreen({
   const theme = useTheme();
   const [period, setPeriod] = useState<PeriodKey>('lifetime');
   const [loading, setLoading] = useState(true);
-  const [data, setData] = useState<ProfessionalSummary | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [data, setData] = useState<PerformancePayload | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const loadPerformance = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const supabase = getSupabaseClient();
-      const { data: prof, error: profErr } = await supabase
-        .from('professional_profiles')
-        .select('id, professional_code, verified_since')
-        .eq('user_id', userId)
-        .maybeSingle();
+  const loadPerformance = useCallback(
+    async (targetPeriod: PeriodKey, isRefresh = false) => {
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+      setErrorMsg(null);
 
-      if (profErr) throw profErr;
-      if (!prof) {
-        setData(null);
-        return;
+      try {
+        const supabase = getSupabaseClient();
+        const rpc = supabase as unknown as RpcCaller;
+        const { data: rpcRes, error: rpcErr } = await rpc.rpc('get_my_performance_stats', {
+          p_period: targetPeriod
+        });
+
+        if (!rpcErr && rpcRes && typeof rpcRes === 'object') {
+          const parsed = rpcRes as Partial<PerformancePayload>;
+          if (parsed.success === false) {
+            setErrorMsg('Unable to load your performance. Please try again.');
+            return;
+          }
+          if (parsed.professional_code) {
+            setData({
+              success: true,
+              period: targetPeriod,
+              timezone: parsed.timezone || 'Asia/Kolkata',
+              professional_id: String(parsed.professional_id ?? ''),
+              professional_code: String(parsed.professional_code),
+              verified_since: parsed.verified_since ?? null,
+              designation: parsed.designation ?? null,
+              skills: Array.isArray(parsed.skills) ? parsed.skills : [],
+              verified_experience_months: Number(parsed.verified_experience_months ?? 0),
+              shops_worked: Number(parsed.shops_worked ?? 0),
+              score: {
+                professional_score: parsed.score?.professional_score ?? null,
+                star_average: parsed.score?.star_average ?? null,
+                verified_review_count: Number(parsed.score?.verified_review_count ?? 0),
+                completed_visits: Number(parsed.score?.completed_visits ?? 0),
+                completed_services: Number(parsed.score?.completed_services ?? 0),
+                unique_customers: Number(parsed.score?.unique_customers ?? 0),
+                repeat_customers: Number(parsed.score?.repeat_customers ?? 0),
+                repeat_customer_ratio: parsed.score?.repeat_customer_ratio ?? null,
+                service_quality_pct: parsed.score?.service_quality_pct ?? null,
+                overall_satisfaction_pct: parsed.score?.overall_satisfaction_pct ?? null,
+                behaviour_pct: parsed.score?.behaviour_pct ?? null,
+                hygiene_pct: parsed.score?.hygiene_pct ?? null,
+                avg_service_minutes: parsed.score?.avg_service_minutes ?? null
+              },
+              history: Array.isArray(parsed.history) ? parsed.history : [],
+              access_requests: Array.isArray(parsed.access_requests) ? parsed.access_requests : []
+            });
+            return;
+          }
+        }
+
+        if (rpcErr) {
+          logPerfDevDiagnostic('get_my_performance_stats', rpcErr);
+          const msg = (rpcErr.message || '').toLowerCase();
+          const isMissing =
+            rpcErr.code === 'PGRST202' ||
+            rpcErr.code === '42883' ||
+            msg.includes('could not find the function') ||
+            msg.includes('does not exist');
+
+          if (!isMissing) {
+            setErrorMsg('Unable to load your performance. Please try again.');
+            return;
+          }
+        }
+
+        // Safe fallback using get_my_professional_profile() if the period RPC isn't deployed yet
+        const { data: myProf, error: myProfErr } = await rpc.rpc('get_my_professional_profile');
+        if (myProfErr || !myProf || typeof myProf !== 'object') {
+          logPerfDevDiagnostic('get_my_professional_profile', myProfErr);
+          setErrorMsg('Unable to load your performance. Please try again.');
+          return;
+        }
+        const p = myProf as {
+          success?: boolean;
+          professional_id?: string;
+          professional_code?: string;
+          designation?: string | null;
+          verified_experience_months?: number;
+        };
+        if (p.success === false || !p.professional_code) {
+          setErrorMsg('Unable to load your performance. Please try again.');
+          return;
+        }
+
+        setData({
+          success: true,
+          period: targetPeriod,
+          timezone: 'Asia/Kolkata',
+          professional_id: String(p.professional_id ?? ''),
+          professional_code: String(p.professional_code),
+          verified_since: null,
+          designation: p.designation ?? null,
+          skills: [],
+          verified_experience_months: Number(p.verified_experience_months ?? 0),
+          shops_worked: 0,
+          score: {
+            professional_score: null,
+            star_average: null,
+            verified_review_count: 0,
+            completed_visits: 0,
+            completed_services: 0,
+            unique_customers: 0,
+            repeat_customers: 0,
+            repeat_customer_ratio: null,
+            service_quality_pct: null,
+            overall_satisfaction_pct: null,
+            behaviour_pct: null,
+            hygiene_pct: null,
+            avg_service_minutes: null
+          },
+          history: [],
+          access_requests: []
+        });
+      } catch (err) {
+        logPerfDevDiagnostic('loadPerformance.catch', err);
+        setErrorMsg('Unable to load your performance. Please try again.');
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
       }
-
-      const profId = String((prof as { id: string }).id);
-      await supabase.rpc('recalculate_professional_score', { p_professional_id: profId } as never);
-
-      const [scoreRes, histRes, reqRes] = await Promise.all([
-        supabase
-          .from('professional_performance_scores')
-          .select('*')
-          .eq('professional_id', profId)
-          .maybeSingle(),
-        supabase
-          .from('staff_employment_history')
-          .select('id, shop_id, role, joined_at, left_at, status, verified_completed_services, repeat_customer_ratio, shop:shops(name)')
-          .eq('professional_id', profId)
-          .order('joined_at', { ascending: false }),
-        supabase
-          .from('professional_profile_access_requests')
-          .select('id, status, requested_at, owner:profiles(full_name), shop:shops(name)')
-          .eq('professional_id', profId)
-          .in('status', ['pending', 'approved'])
-          .order('requested_at', { ascending: false })
-      ]);
-
-      const history = Array.isArray(histRes.data)
-        ? histRes.data.map((h: Record<string, unknown>) => ({
-            id: String(h.id),
-            shop_id: String(h.shop_id),
-            shop_name: (h.shop as { name?: string } | null)?.name ?? 'Salon',
-            role: String(h.role ?? 'barber'),
-            joined_at: String(h.joined_at),
-            left_at: h.left_at ? String(h.left_at) : null,
-            status: String(h.status ?? 'active'),
-            verified_completed_services: Number(h.verified_completed_services ?? 0),
-            repeat_customer_ratio: Number(h.repeat_customer_ratio ?? 0)
-          }))
-        : [];
-
-      const accessRequests = Array.isArray(reqRes.data)
-        ? reqRes.data.map((r: Record<string, unknown>) => ({
-            id: String(r.id),
-            owner_name: (r.owner as { full_name?: string } | null)?.full_name ?? 'Salon Owner',
-            shop_name: (r.shop as { name?: string } | null)?.name ?? null,
-            status: String(r.status ?? 'pending'),
-            requested_at: String(r.requested_at)
-          }))
-        : [];
-
-      setData({
-        id: profId,
-        professional_code: String((prof as { professional_code: string }).professional_code),
-        verified_since: String((prof as { verified_since: string }).verified_since),
-        score: (scoreRes.data as ProfessionalSummary['score']) ?? null,
-        history,
-        accessRequests
-      });
-    } catch (err) {
-      setErrorMsg(sanitizeDiagnosticText(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [userId]);
+    },
+    [userId]
+  );
 
   useEffect(() => {
-    void loadPerformance();
-  }, [loadPerformance]);
+    void loadPerformance(period);
+  }, [loadPerformance, period]);
 
-  const handleAccessDecision = async (requestId: string, decision: 'approved' | 'rejected' | 'revoked') => {
+  const handleCopyWorkerId = () => {
+    const code = data?.professional_code;
+    if (!code) return;
+    Alert.alert('Trimly Worker ID', code, [
+      { text: 'Share / Copy', onPress: () => void Share.share({ message: code }) },
+      { text: 'Close', style: 'cancel' }
+    ]);
+  };
+
+  const handleAccessDecision = async (
+    requestId: string,
+    decision: 'approved' | 'rejected' | 'revoked'
+  ) => {
     try {
-      const supabase = getSupabaseClient();
-      const { error } = await supabase.rpc('staff_respond_profile_access', {
+      const rpc = getSupabaseClient() as unknown as RpcCaller;
+      const { error } = await rpc.rpc('respond_professional_profile_access', {
         p_request_id: requestId,
         p_decision: decision
-      } as never);
+      });
       if (error) throw error;
-      await loadPerformance();
+      await loadPerformance(period);
     } catch (err) {
-      Alert.alert('Unable to update access', sanitizeDiagnosticText(err));
+      logPerfDevDiagnostic('respond_professional_profile_access', err);
+      Alert.alert('Unable to update', 'Could not update profile access. Please try again.');
     }
   };
 
   const scorePct =
     data?.score?.professional_score != null ? Math.round(Number(data.score.professional_score)) : null;
+  const zeroVisits = (data?.score?.completed_visits ?? 0) === 0;
+  const noRatings = (data?.score?.verified_review_count ?? 0) === 0;
 
   return (
     <Screen
       scroll
+      refreshing={refreshing}
+      onRefresh={() => void loadPerformance(period, true)}
       contentContainerStyle={{ paddingBottom: UI_FLOATING_TAB_BAR_HEIGHT + 28, gap: 12 }}
     >
-      {/* Identity Header */}
+      {/* Identity Header with full permanent Worker ID + Copy button */}
       <View style={styles.heroCard}>
         <Avatar name={staffName} size="lg" />
-        <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flex: 1, gap: 3 }}>
           <AppText variant="subheading" weight="800" style={{ color: '#FFFFFF' }}>
             {staffName}
           </AppText>
-          <AppText variant="caption" style={{ color: '#C9A968', fontWeight: '700' }}>
-            {data?.professional_code ?? 'TR-ST-...'}
-          </AppText>
+          <View style={styles.workerIdRow}>
+            <AppText
+              variant="caption"
+              selectable
+              style={{ color: '#C9A968', fontWeight: '800' }}
+            >
+              {data?.professional_code || (loading ? 'Loading ID...' : 'Unavailable')}
+            </AppText>
+            {data?.professional_code ? (
+              <Pressable
+                onPress={handleCopyWorkerId}
+                hitSlop={8}
+                accessibilityLabel="Copy Worker ID"
+                style={styles.copyBadge}
+              >
+                <Ionicons name="copy-outline" size={13} color="#C9A968" />
+              </Pressable>
+            ) : null}
+          </View>
           <AppText variant="caption" style={{ color: '#FAF8F3', opacity: 0.9 }}>
-            {currentRole} • {currentShopName}
+            {formatWorkerRoleLabel(data?.designation || currentRole)} • {currentShopName}
           </AppText>
           {data?.verified_since ? (
             <AppText variant="micro" style={{ color: '#E7D7B7' }}>
-              Verified since {new Date(data.verified_since).toLocaleDateString()}
+              Verified since {new Date(data.verified_since).toLocaleDateString('en-IN')}
             </AppText>
           ) : null}
         </View>
@@ -205,14 +335,14 @@ export function MyPerformanceScreen({
         </View>
       </View>
 
-      {/* Period Filter */}
+      {/* Functional 6-Period Date Filter */}
       <View style={styles.periodRow}>
-        {(['today', '7d', '30d', '90d', 'year', 'lifetime'] as PeriodKey[]).map(p => {
-          const active = period === p;
+        {PERIOD_OPTIONS.map(opt => {
+          const active = period === opt.key;
           return (
             <TouchableOpacity
-              key={p}
-              onPress={() => setPeriod(p)}
+              key={opt.key}
+              onPress={() => setPeriod(opt.key)}
               style={[
                 styles.periodChip,
                 {
@@ -221,24 +351,47 @@ export function MyPerformanceScreen({
                 }
               ]}
             >
-              <AppText variant="micro" weight="700" style={{ color: active ? '#FFFFFF' : theme.colors.text }}>
-                {p.toUpperCase()}
+              <AppText
+                variant="micro"
+                weight="700"
+                style={{ color: active ? '#FFFFFF' : theme.colors.text }}
+              >
+                {opt.label}
               </AppText>
             </TouchableOpacity>
           );
         })}
       </View>
 
-      {loading ? (
+      {loading && !refreshing ? (
         <View style={{ paddingVertical: 24, alignItems: 'center' }}>
           <ActivityIndicator size="small" color="#C9A968" />
         </View>
       ) : errorMsg ? (
-        <Card>
-          <AppText variant="caption" color="danger">{errorMsg}</AppText>
-        </Card>
+        <ErrorBanner
+          message={errorMsg}
+          onRetry={() => void loadPerformance(period)}
+        />
       ) : (
         <>
+          {/* Empty/Insufficient data notice */}
+          {zeroVisits && noRatings ? (
+            <Card muted style={{ gap: 4 }}>
+              <AppText variant="caption" weight="700">
+                No performance records available yet.
+              </AppText>
+              <AppText variant="micro" color="secondary">
+                Completed visits and verified reviews for this period will appear automatically.
+              </AppText>
+            </Card>
+          ) : noRatings ? (
+            <Card muted style={{ gap: 2 }}>
+              <AppText variant="micro" color="secondary">
+                No ratings yet for this period — professional score appears once verified feedback is submitted.
+              </AppText>
+            </Card>
+          ) : null}
+
           {/* Performance Grid */}
           <Card>
             <AppText variant="body" weight="700" style={{ marginBottom: 8 }}>
@@ -248,39 +401,64 @@ export function MyPerformanceScreen({
               {[
                 {
                   label: 'Star Rating',
-                  val: data?.score?.star_average != null ? `${Number(data.score.star_average).toFixed(1)} ★` : '—'
+                  val:
+                    data?.score?.star_average != null
+                      ? `${Number(data.score.star_average).toFixed(1)} ★`
+                      : 'No ratings yet'
                 },
                 { label: 'Verified Reviews', val: String(data?.score?.verified_review_count ?? 0) },
                 { label: 'Completed Visits', val: String(data?.score?.completed_visits ?? 0) },
+                { label: 'Completed Services', val: String(data?.score?.completed_services ?? 0) },
                 { label: 'Unique Customers', val: String(data?.score?.unique_customers ?? 0) },
                 {
                   label: 'Repeat Ratio',
                   val:
                     data?.score?.repeat_customer_ratio != null
-                      ? `${Math.round(Number(data.score.repeat_customer_ratio))}%`
+                      ? `${Number(data.score.repeat_customer_ratio).toFixed(1)}%`
                       : '—'
                 },
                 {
+                  label: 'Experience',
+                  val: formatMonthsExperience(data?.verified_experience_months ?? 0)
+                },
+                {
                   label: 'Salons Worked',
-                  val: String(data?.history.length ?? 0)
+                  val: String(data?.shops_worked ?? data?.history.length ?? 0)
                 }
               ].map(m => (
                 <View key={m.label} style={[styles.cell, { backgroundColor: theme.colors.surfaceMuted }]}>
-                  <AppText variant="subheading" weight="800">{m.val}</AppText>
-                  <AppText variant="micro" color="secondary">{m.label}</AppText>
+                  <AppText variant="subheading" weight="800" numberOfLines={1}>
+                    {m.val}
+                  </AppText>
+                  <AppText variant="micro" color="secondary">
+                    {m.label}
+                  </AppText>
                 </View>
               ))}
             </View>
           </Card>
 
-          {/* Owner Profile Access Requests */}
-          {data && data.accessRequests.length > 0 ? (
+          {data && data.skills.length > 0 ? (
+            <Card>
+              <AppText variant="body" weight="700" style={{ marginBottom: 8 }}>
+                Specializations
+              </AppText>
+              <View style={styles.tagsWrap}>
+                {data.skills.map(sk => (
+                  <StatusPill key={sk} label={sk} tone="accent" />
+                ))}
+              </View>
+            </Card>
+          ) : null}
+
+          {/* Employer Profile Access Requests */}
+          {data && data.access_requests.length > 0 ? (
             <Card>
               <AppText variant="body" weight="700" style={{ marginBottom: 8 }}>
                 Employer Profile Access Requests
               </AppText>
               <View style={{ gap: 8 }}>
-                {data.accessRequests.map(req => (
+                {data.access_requests.map(req => (
                   <View key={req.id} style={[styles.reqRow, { borderColor: theme.colors.border }]}>
                     <View style={{ flex: 1 }}>
                       <AppText variant="body" weight="700">{req.owner_name}</AppText>
@@ -328,8 +506,11 @@ export function MyPerformanceScreen({
                     <View style={{ flex: 1 }}>
                       <AppText variant="body" weight="700">{item.shop_name}</AppText>
                       <AppText variant="caption" color="secondary">
-                        {item.role} • Joined {new Date(item.joined_at).toLocaleDateString()}
-                        {item.left_at ? ` – Left ${new Date(item.left_at).toLocaleDateString()}` : ' – Present'}
+                        {formatWorkerRoleLabel(item.role)} • Joined{' '}
+                        {new Date(item.joined_at).toLocaleDateString('en-IN')}
+                        {item.left_at
+                          ? ` – Left ${new Date(item.left_at).toLocaleDateString('en-IN')}`
+                          : ' – Present'}
                       </AppText>
                     </View>
                     <StatusPill
@@ -362,6 +543,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12
   },
+  workerIdRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6
+  },
+  copyBadge: {
+    padding: 4,
+    borderRadius: 6,
+    backgroundColor: 'rgba(201, 169, 104, 0.16)'
+  },
   scoreRing: {
     width: 64,
     height: 64,
@@ -375,6 +566,7 @@ const styles = StyleSheet.create({
   periodChip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, borderWidth: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   cell: { width: '48%', padding: 10, borderRadius: 10, gap: 2 },
+  tagsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   reqRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 8, borderTopWidth: 1 },
   histRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 8, borderTopWidth: 1 }
 });
