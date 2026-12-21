@@ -163,9 +163,6 @@ export function HistoryScreen({
               >
                 {tab.label}
               </AppText>
-              {selected ? (
-                <View style={[styles.goldDot, { backgroundColor: theme.colors.accent }]} />
-              ) : null}
             </TouchableOpacity>
           );
         })}
@@ -286,11 +283,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     minHeight: 44,
     borderBottomWidth: 2.5
-  },
-  goldDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 3
   },
   errorWrap: {
     paddingHorizontal: 16,

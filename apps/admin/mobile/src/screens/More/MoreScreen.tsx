@@ -68,6 +68,15 @@ export function MoreScreen({
       visible: hasAdminPermission(adminScope, 'trust.view')
     },
     {
+      key: 'workforce_control',
+      title: 'Workforce Location & Attendance',
+      subtitle: 'Aggregated geofencing stats, QR rules & global defaults',
+      icon: 'location-outline',
+      visible:
+        hasAdminPermission(adminScope, 'workforce.view') ||
+        hasAdminPermission(adminScope, 'workforce.analytics')
+    },
+    {
       key: 'fees',
       title: 'Payment & Convenience Fee Settings',
       subtitle: 'Online & walk-in fee toggles, ₹0 test mode, history',

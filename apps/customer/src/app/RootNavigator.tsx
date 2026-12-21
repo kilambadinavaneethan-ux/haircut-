@@ -712,7 +712,6 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
                 <AppText variant="heading" weight="800">
                   Trimly
                 </AppText>
-                <View style={[styles.brandDot, { backgroundColor: theme.colors.accent }]} />
               </View>
               <AppText variant="caption" color="secondary" weight="600">
                 {profile?.full_name?.split(' ')[0] || 'Sir'}
@@ -953,11 +952,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6
-  },
-  brandDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4
   },
   tabBarWrap: {
     position: 'absolute',

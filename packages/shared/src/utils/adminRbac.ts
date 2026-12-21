@@ -44,7 +44,10 @@ export type AdminPermission =
   | 'rewards.configure'
   | 'rewards.adjust'
   | 'scoring.configure'
-  | 'fraud.manage';
+  | 'fraud.manage'
+  | 'workforce.view'
+  | 'workforce.configure'
+  | 'workforce.analytics';
 
 export const ADMIN_ROLE_PERMISSIONS: Record<AdminSubrole, readonly AdminPermission[]> = {
   super_admin: [
@@ -70,20 +73,46 @@ export const ADMIN_ROLE_PERMISSIONS: Record<AdminSubrole, readonly AdminPermissi
     'rewards.configure',
     'rewards.adjust',
     'scoring.configure',
-    'fraud.manage'
+    'fraud.manage',
+    'workforce.view',
+    'workforce.configure',
+    'workforce.analytics'
   ],
-  operations_admin: ['shops.view', 'shops.approve', 'shops.suspend', 'queues.manage'],
+  operations_admin: [
+    'shops.view',
+    'shops.approve',
+    'shops.suspend',
+    'queues.manage',
+    'workforce.view',
+    'workforce.configure',
+    'workforce.analytics'
+  ],
   finance_admin: [
     'payments.view',
     'settlements.verify',
     'refunds.process',
     'trust.view',
     'rewards.configure',
-    'rewards.adjust'
+    'rewards.adjust',
+    'workforce.view',
+    'workforce.analytics'
   ],
-  support_admin: ['support.manage', 'accounts.view', 'payments.view', 'audit.view', 'trust.view'],
-  account_admin: ['accounts.view', 'accounts.create', 'accounts.suspend', 'audit.view'],
-  analytics_admin: ['analytics.view', 'trust.view'],
+  support_admin: [
+    'support.manage',
+    'accounts.view',
+    'payments.view',
+    'audit.view',
+    'trust.view',
+    'workforce.view'
+  ],
+  account_admin: [
+    'accounts.view',
+    'accounts.create',
+    'accounts.suspend',
+    'audit.view',
+    'workforce.view'
+  ],
+  analytics_admin: ['analytics.view', 'trust.view', 'workforce.analytics'],
   review_admin: ['trust.view', 'reviews.moderate', 'fraud.manage', 'audit.view'],
   read_only_analyst: ['trust.view', 'analytics.view']
 };

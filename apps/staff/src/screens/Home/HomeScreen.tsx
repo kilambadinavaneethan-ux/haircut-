@@ -28,6 +28,7 @@ import {
   getStaffAvailabilityStatus,
   StaffAvailabilitySheet
 } from '../../components/StaffAvailabilitySheet';
+import { WorkplaceVerificationCard } from '../../components/WorkplaceVerificationCard';
 import type { StaffAppointmentItem } from '../../services/staffQueueService';
 import { staffT } from '../../utils/staffI18n';
 import { HomeHeroCard } from './HomeHeroCard';
@@ -123,6 +124,11 @@ export function HomeScreen({
   const [availabilityBusy, setAvailabilityBusy] = useState(false);
   const [appointmentsModalOpen, setAppointmentsModalOpen] = useState(false);
   const [selectedAppointment, setSelectedAppointment] = useState<StaffAppointmentItem | null>(null);
+  const [workplaceState, setWorkplaceState] = useState<{
+    checkedIn: boolean;
+    operationalAllowed: boolean;
+    status: string;
+  }>({ checkedIn: false, operationalAllowed: true, status: 'unverified' });
 
   const availabilityStatus = getStaffAvailabilityStatus({
     hasChair: !!chair,
@@ -213,12 +219,25 @@ export function HomeScreen({
         />
       </View>
 
+      {/* Workplace Location & Smart Attendance Verification */}
+      <View style={styles.sectionGap}>
+        <WorkplaceVerificationCard
+          assignedShop={assignedShop}
+          language={language}
+          isOnBreak={availabilityStatus === 'on_break'}
+          onStartBreak={() => setAvailabilityOpen(true)}
+          onResumeWork={() => void changeShift('resume')}
+          onVerificationStateChange={setWorkplaceState}
+        />
+      </View>
+
       {/* 4. Two Primary Quick Action Buttons */}
       <View style={[styles.quickActionsRow, styles.sectionGap]}>
         <Button
           label={staffT('scan_qr', language, 'Scan QR')}
           variant="primary"
           icon="qr-code-outline"
+          disabled={!workplaceState.operationalAllowed}
           onPress={() => onOpenQRScanner(null)}
           style={styles.quickActionBtn}
         />
@@ -226,6 +245,7 @@ export function HomeScreen({
           label={staffT('add_walkin', language, 'Add Walk-in')}
           variant="accent"
           icon="person-add-outline"
+          disabled={!workplaceState.operationalAllowed}
           onPress={onOpenWalkinModal}
           style={styles.quickActionBtn}
         />

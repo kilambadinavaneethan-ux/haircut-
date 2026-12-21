@@ -31,3 +31,4 @@ export * from './utils/salonLogo';
 export * from './utils/salonImageErrors';
 export * from './utils/trustAndRewards';
 export * from './utils/workerProfiles';
+export * from './utils/workforceAttendance';

@@ -22,6 +22,7 @@ import {
   usePreferences,
   useTheme
 } from '@quickcut/ui';
+import { MyAttendanceSheet } from '../../components/MyAttendanceSheet';
 import { StaffJoiningRequestsSheet } from '../../components/StaffJoiningRequestsSheet';
 import { StaffPrivacySettingsSheet } from '../../components/StaffPrivacySettingsSheet';
 import { fetchMyProfessionalProfile } from '../../services/staffProfessionalService';
@@ -119,6 +120,7 @@ export function ProfileScreen({
   const [profProfile, setProfProfile] = useState<MyProfessionalProfileState | null>(null);
   const [joiningSheetOpen, setJoiningSheetOpen] = useState(false);
   const [privacySheetOpen, setPrivacySheetOpen] = useState(false);
+  const [attendanceSheetOpen, setAttendanceSheetOpen] = useState(false);
 
   const loadProfessionalProfile = useCallback(async () => {
     const res = await fetchMyProfessionalProfile();
@@ -369,6 +371,23 @@ export function ProfileScreen({
       {/* 4. SETTINGS */}
       <View style={styles.sectionGap}>
         <SectionCard title="Settings">
+          {/* My Attendance */}
+          <Pressable
+            onPress={() => setAttendanceSheetOpen(true)}
+            style={[styles.listRow, { borderBottomColor: theme.colors.borderSubtle }]}
+          >
+            <Ionicons name="time-outline" size={20} color={theme.colors.accent} />
+            <View style={styles.settingTextCol}>
+              <AppText variant="body" weight="600">
+                My Attendance
+              </AppText>
+              <AppText variant="caption" color="secondary">
+                Shift history, holidays, overtime &amp; corrections
+              </AppText>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+          </Pressable>
+
           {/* Joining Requests */}
           <Pressable
             onPress={() => setJoiningSheetOpen(true)}
@@ -559,6 +578,11 @@ export function ProfileScreen({
         profile={profProfile}
         onClose={() => setPrivacySheetOpen(false)}
         onUpdated={next => setProfProfile(next)}
+      />
+
+      <MyAttendanceSheet
+        visible={attendanceSheetOpen}
+        onClose={() => setAttendanceSheetOpen(false)}
       />
     </Screen>
   );

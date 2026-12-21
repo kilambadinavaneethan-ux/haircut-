@@ -374,6 +374,31 @@ export const TRANSLATIONS: Record<string, { en: string; ta: string }> = {
   'worker.discoverable_label': {
     en: 'Allow salon owners to find my professional profile using my Worker ID.',
     ta: 'எனது பணியாளர் ஐடி மூலம் சலூன் உரிமையாளர்கள் என் சுயவிவரத்தைக் கண்டறிய அனுமதிக்கவும்.'
+  },
+  'attendance.location_verified': { en: 'Location Verified', ta: 'இடம் சரிபார்க்கப்பட்டது' },
+  'attendance.outside_salon': {
+    en: 'You Are Outside Your Salon',
+    ta: 'நீங்கள் உங்கள் சலூனுக்கு வெளியே உள்ளீர்கள்'
+  },
+  'attendance.gps_required': {
+    en: 'Location Access Required',
+    ta: 'இருப்பிட அணுகல் தேவை'
+  },
+  'attendance.permission_rationale': {
+    en: 'Trimly uses your location to verify that you are at your assigned salon during working hours. Location verification helps manage attendance and customer assignments.',
+    ta: 'வேலை நேரங்களில் நீங்கள் உங்கள் சலூனில் இருக்கிறீர்களா என்பதைச் சரிபார்க்க Trimly உங்கள் இருப்பிடத்தைப் பயன்படுத்துகிறது.'
+  },
+  'attendance.missing_shop_gps': {
+    en: 'Salon location has not been configured.',
+    ta: 'சலூன் இருப்பிடம் இன்னும் அமைக்கப்படவில்லை.'
+  },
+  'attendance.my_attendance': { en: 'My Attendance', ta: 'எனது வருகை' },
+  'attendance.check_in': { en: 'Check In', ta: 'வருகை பதிவு' },
+  'attendance.check_out': { en: 'Check Out', ta: 'வெளியேறு' },
+  'attendance.scan_qr': { en: 'Scan Salon QR Code', ta: 'சலூன் QR ஸ்கேன்' },
+  'attendance.request_approval': {
+    en: 'Request Owner Approval',
+    ta: 'உரிமையாளர் ஒப்புதல் கோரு'
   }
 };
 

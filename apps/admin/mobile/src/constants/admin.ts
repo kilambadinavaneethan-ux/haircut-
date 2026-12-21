@@ -24,6 +24,7 @@ export type MoreSubScreenKey =
   | 'tickets'
   | 'customer_analytics'
   | 'trust_rewards'
+  | 'workforce_control'
   | 'profile';
 export type ShopFilterKey = 'all' | 'pending' | 'approved' | 'suspended';
 export type AccountRoleFilter = 'all' | UserRole;

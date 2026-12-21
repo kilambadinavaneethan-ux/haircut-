@@ -29,6 +29,7 @@ import { FeesScreen } from '../screens/Fees/FeesScreen';
 import { AdminManagementScreen } from '../screens/More/AdminManagementScreen';
 import { CustomerAnalyticsScreen } from '../screens/More/CustomerAnalyticsScreen';
 import { TrustAndRewardsScreen } from '../screens/More/TrustAndRewardsScreen';
+import { WorkforceControlScreen } from '../screens/More/WorkforceControlScreen';
 import { MoreScreen } from '../screens/More/MoreScreen';
 import { ServiceCategoriesScreen } from '../screens/More/ServiceCategoriesScreen';
 import { ProfileScreen } from '../screens/Profile/ProfileScreen';
@@ -490,6 +491,19 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           bottomInset={insets.bottom}
           onBack={() => setMoreSubScreen('menu')}
         />
+      ) : null}
+
+      {activeTab === 'more' && moreSubScreen === 'workforce_control' ? (
+        hasAdminPermission(adminUser.adminScope, 'workforce.view') ||
+        hasAdminPermission(adminUser.adminScope, 'workforce.analytics') ? (
+          <WorkforceControlScreen
+            adminScope={adminUser.adminScope}
+            bottomInset={insets.bottom}
+            onBack={() => setMoreSubScreen('menu')}
+          />
+        ) : (
+          <PermissionDeniedView />
+        )
       ) : null}
 
       {activeTab === 'more' && moreSubScreen === 'fees' ? (

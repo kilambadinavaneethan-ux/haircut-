@@ -32,6 +32,7 @@ import {
   useTheme
 } from '@quickcut/ui';
 import { AddStaffOptionsSheet } from '../../components/AddStaffOptionsSheet';
+import { LocationAttendanceModal } from '../../components/LocationAttendanceModal';
 import { RemoveStaffModal } from '../../components/RemoveStaffModal';
 import { StaffSkillModal } from '../../components/StaffSkillModal';
 import { HireProfessionalModal } from './HireProfessionalModal';
@@ -111,6 +112,7 @@ export function StaffScreen({
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StaffManagementFilter>('active');
   const [addSheetOpen, setAddSheetOpen] = useState(false);
+  const [locationAttendanceOpen, setLocationAttendanceOpen] = useState(false);
   const [hireProfOpen, setHireProfOpen] = useState(false);
   const [skillModalBarber, setSkillModalBarber] = useState<Barber | null>(null);
   const [selectedBarber, setSelectedBarber] = useState<Barber | null>(null);
@@ -418,6 +420,27 @@ export function StaffScreen({
         </View>
       ) : null}
 
+      {/* Location & Attendance Control Shortcut */}
+      <Pressable
+        onPress={() => setLocationAttendanceOpen(true)}
+        accessibilityRole="button"
+        style={[
+          styles.historyShortcut,
+          {
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.accentBorder,
+            borderRadius: theme.radius.lg,
+            marginBottom: 8
+          }
+        ]}
+      >
+        <Ionicons name="location-outline" size={18} color={theme.colors.accent} />
+        <AppText variant="body" weight="700" style={styles.flexText}>
+          Location &amp; Attendance
+        </AppText>
+        <Ionicons name="arrow-forward" size={18} color={theme.colors.accent} />
+      </Pressable>
+
       {/* Invitation History Shortcut */}
       <Pressable
         onPress={() => setHireProfOpen(true)}
@@ -645,6 +668,12 @@ export function StaffScreen({
         }}
         onConfirmRemove={reason => void handleConfirmRemoveStaff(reason)}
         onGoToQueue={onGoToQueue}
+      />
+
+      <LocationAttendanceModal
+        visible={locationAttendanceOpen}
+        activeShop={activeShop}
+        onClose={() => setLocationAttendanceOpen(false)}
       />
     </Screen>
   );

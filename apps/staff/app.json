@@ -17,7 +17,10 @@
       "color": "#C9A968"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Trimly uses your location to verify that you are at your assigned salon during working hours. Location verification helps manage attendance and customer assignments."
+      }
     },
     "android": {
       "versionCode": 1,
@@ -26,7 +29,14 @@
         "foregroundImage": "./assets/trimly-adaptive-icon.png",
         "backgroundColor": "#381B15"
       },
-      "permissions": ["CAMERA", "INTERNET", "ACCESS_NETWORK_STATE", "POST_NOTIFICATIONS"]
+      "permissions": [
+        "CAMERA",
+        "INTERNET",
+        "ACCESS_NETWORK_STATE",
+        "POST_NOTIFICATIONS",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
+      ]
     },
     "web": {
       "favicon": "./assets/trimly-favicon.png"
