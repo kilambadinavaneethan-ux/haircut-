@@ -1,8 +1,8 @@
 import React, { useEffect } from 'react';
-import { BackHandler, Image, StyleSheet, View } from 'react-native';
+import { BackHandler, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppText, FloatingTabBar, LoadingState, useTheme } from '@quickcut/ui';
+import { AppText, FloatingTabBar, LoadingState, TrimlyLogo, useTheme } from '@quickcut/ui';
 import { JoinShopCodeModal } from '../components/JoinShopCodeModal';
 import { StaffQRScannerModal } from '../components/StaffQRScannerModal';
 import { StaffWalkinModal } from '../components/StaffWalkinModal';
@@ -64,12 +64,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
             { backgroundColor: '#381B15', borderColor: theme.colors.accent }
           ]}
         >
-          <Image
-            source={require('../../assets/trimly-logo-transparent.png')}
-            style={{ width: 40, height: 40 }}
-            resizeMode="contain"
-            accessibilityLabel="Trimly Staff"
-          />
+          <TrimlyLogo variant="transparent" size={40} accessibilityLabel="Trimly Staff" />
         </View>
         <LoadingState message="Loading Trimly Staff..." />
       </View>

@@ -192,8 +192,12 @@ export async function releaseStaffFromShop(params: {
   barberId?: string | null;
   staffId?: string | null;
   staffUserId?: string | null;
-}): Promise<void> {
-  await ownerReleaseStaffFromShop(params);
+  reason?: string | null;
+}): Promise<{ message: string }> {
+  const res = await ownerReleaseStaffFromShop(params);
+  return {
+    message: res.message || 'Staff member removed from your salon successfully.'
+  };
 }
 
 export async function saveShopService(

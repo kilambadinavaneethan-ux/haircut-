@@ -1,9 +1,15 @@
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Alert, Share, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { RedeemShopJoinCodeResult } from '@quickcut/shared';
+import {
+  type MyProfessionalProfileState,
+  type RedeemShopJoinCodeResult
+} from '@quickcut/shared';
 import { AppText, Button, Card, ErrorBanner, Screen, useTheme } from '@quickcut/ui';
 import { JoinShopCodeForm } from '../../components/JoinShopCodeModal';
+import { StaffJoiningRequestsSheet } from '../../components/StaffJoiningRequestsSheet';
+import { StaffPrivacySettingsSheet } from '../../components/StaffPrivacySettingsSheet';
+import { fetchMyProfessionalProfile } from '../../services/staffProfessionalService';
 
 interface JoinShopEmptyScreenProps {
   userId: string;
@@ -25,6 +31,32 @@ export function JoinShopEmptyScreen({
   onSignOut
 }: JoinShopEmptyScreenProps) {
   const theme = useTheme();
+  const [profProfile, setProfProfile] = useState<MyProfessionalProfileState | null>(null);
+  const [joiningOpen, setJoiningOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+
+  const loadProf = useCallback(async () => {
+    const res = await fetchMyProfessionalProfile();
+    if (res.success && res.profile) {
+      setProfProfile(res.profile);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadProf();
+  }, [loadProf]);
+
+  const workerId = profProfile?.professional_code || null;
+  const pendingCount =
+    (profProfile?.pending_joining_requests ?? 0) +
+    (profProfile?.pending_access_requests ?? 0);
+
+  const handleShareWorkerId = () => {
+    if (!workerId) return;
+    void Share.share({ message: `My Trimly Worker ID: ${workerId}` }).catch(() => {
+      Alert.alert('Trimly Worker ID', workerId);
+    });
+  };
 
   return (
     <Screen scroll paddingHorizontal={theme.spacing['2xl']} paddingTop={theme.spacing['2xl']}>
@@ -55,11 +87,10 @@ export function JoinShopEmptyScreen({
         </View>
 
         <AppText variant="title" weight="800" align="center">
-          Join your shop
+          Join a Salon
         </AppText>
         <AppText variant="body" color="secondary" align="center" style={styles.subtitle}>
-          Your account ({email}) isn&apos;t linked to a barbershop yet. Enter the one-time code from
-          your shop owner.
+          Your Trimly account ({email}) is active. Your permanent Worker ID, ratings and professional history are preserved.
         </AppText>
 
         {stationError ? (
@@ -68,21 +99,58 @@ export function JoinShopEmptyScreen({
           </View>
         ) : null}
 
+        {/* Permanent Worker ID Card */}
+        <Card style={styles.workerCard}>
+          <AppText variant="micro" color="accent" weight="800" style={styles.userIdLabel}>
+            YOUR PERMANENT TRIMLY WORKER ID
+          </AppText>
+          <AppText variant="heading" weight="800" selectable align="center">
+            {workerId || 'Loading...'}
+          </AppText>
+          <AppText variant="micro" color="muted" align="center">
+            Share this ID with any salon owner so they can view your permitted profile and invite you.
+          </AppText>
+          <View style={styles.workerBtns}>
+            <Button
+              label="Share ID"
+              variant="outline"
+              size="sm"
+              icon="share-outline"
+              disabled={!workerId}
+              onPress={handleShareWorkerId}
+              style={{ flex: 1 }}
+            />
+            <Button
+              label="Privacy"
+              variant="outline"
+              size="sm"
+              icon="shield-checkmark-outline"
+              onPress={() => setPrivacyOpen(true)}
+              style={{ flex: 1 }}
+            />
+          </View>
+          <Button
+            label={
+              pendingCount > 0
+                ? `Joining Requests (${pendingCount})`
+                : 'Joining Requests'
+            }
+            variant="primary"
+            icon="mail-outline"
+            onPress={() => setJoiningOpen(true)}
+          />
+        </Card>
+
         <Card style={styles.joinCard}>
           <JoinShopCodeForm hasCurrentShop={false} onSuccess={onShopSwitchSuccess} />
         </Card>
 
-        <Card muted style={styles.userIdCard}>
-          <AppText variant="micro" color="accent" weight="700" style={styles.userIdLabel}>
-            YOUR STAFF USER ID (FALLBACK)
+        {/* Keep subtle fallback reference only when permanent Worker ID hasn't loaded yet */}
+        {!workerId ? (
+          <AppText variant="micro" color="muted" align="center" selectable>
+            Account ref: {userId.slice(0, 8).toUpperCase()}
           </AppText>
-          <AppText variant="caption" weight="600" selectable align="center">
-            {userId}
-          </AppText>
-          <AppText variant="micro" color="muted" align="center">
-            Or share this User ID with your shop owner to link your chair manually
-          </AppText>
-        </Card>
+        ) : null}
 
         <Button
           label="Log Out"
@@ -92,6 +160,26 @@ export function JoinShopEmptyScreen({
           style={styles.logoutBtn}
         />
       </View>
+
+      <StaffJoiningRequestsSheet
+        visible={joiningOpen}
+        currentShopName="Unassigned"
+        hasActiveInChair={false}
+        onClose={() => setJoiningOpen(false)}
+        onChanged={joinedNewShop => {
+          void loadProf();
+          if (joinedNewShop) {
+            onRetry();
+          }
+        }}
+      />
+
+      <StaffPrivacySettingsSheet
+        visible={privacyOpen}
+        profile={profProfile}
+        onClose={() => setPrivacyOpen(false)}
+        onUpdated={next => setProfProfile(next)}
+      />
     </Screen>
   );
 }
@@ -122,15 +210,21 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 420
   },
+  workerCard: {
+    width: '100%',
+    maxWidth: 420,
+    gap: 8,
+    alignItems: 'center'
+  },
+  workerBtns: {
+    flexDirection: 'row',
+    gap: 8,
+    width: '100%',
+    marginTop: 4
+  },
   joinCard: {
     width: '100%',
     maxWidth: 420
-  },
-  userIdCard: {
-    width: '100%',
-    maxWidth: 420,
-    alignItems: 'center',
-    gap: 6
   },
   userIdLabel: {
     letterSpacing: 0.8

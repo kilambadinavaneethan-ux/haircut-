@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Barber, Service, ShopOpenEvaluation } from '../src';
+import { generateAppointmentSlots, getEligibleAppointmentDates } from '../src';
 import {
   buildPaymentBreakdown,
   getAvailableServiceAudiences,
@@ -247,7 +248,7 @@ test('resolveFooterActionState computes all CTA labels and disabled states dynam
   );
 });
 
-test('buildPaymentBreakdown formats free and paid fee summaries consistently', () => {
+test('buildPaymentBreakdown formats free, waived, and paid fee summaries consistently (EN & TA)', () => {
   assert.deepEqual(
     buildPaymentBreakdown({
       serviceCount: 1,
@@ -257,11 +258,16 @@ test('buildPaymentBreakdown formats free and paid fee summaries consistently', (
     {
       serviceCountLabel: '1 service',
       subtotalText: '₹200',
+      feeState: 'free',
       feeText: 'FREE',
+      feeSummaryLine: 'Convenience fee: FREE',
+      showFeeNote: false,
+      feeNoteText: null,
       payAtSalonText: '₹200',
       payNowText: null,
       totalCustomerCostText: '₹200',
-      isFreeFee: true
+      isFreeFee: true,
+      isWaivedFee: false
     }
   );
 
@@ -274,12 +280,74 @@ test('buildPaymentBreakdown formats free and paid fee summaries consistently', (
     {
       serviceCountLabel: '2 services',
       subtotalText: '₹550',
+      feeState: 'paid',
       feeText: '₹5',
+      feeSummaryLine: 'Convenience fee: ₹5',
+      showFeeNote: true,
+      feeNoteText:
+        'Sorry for the extra charge! This small fee helps us maintain and improve Trimly. Thank you for supporting us. ❤️',
       payAtSalonText: '₹550',
       payNowText: '₹5',
       totalCustomerCostText: '₹555',
-      isFreeFee: false
+      isFreeFee: false,
+      isWaivedFee: false
     }
+  );
+
+  // Dynamic admin fee (₹10) in Tamil
+  const taPaid = buildPaymentBreakdown({
+    serviceCount: 1,
+    serviceSubtotalPaise: 20000,
+    feePaise: 1000,
+    lang: 'ta'
+  });
+  assert.equal(taPaid.feeState, 'paid');
+  assert.equal(taPaid.feeSummaryLine, 'வசதிக் கட்டணம்: ₹10');
+  assert.equal(taPaid.totalCustomerCostText, '₹210');
+  assert.equal(taPaid.showFeeNote, true);
+  assert.equal(
+    taPaid.feeNoteText,
+    'கூடுதல் கட்டணத்திற்கு மன்னிக்கவும்! இந்தச் சிறிய கட்டணம் Trimly செயலியைப் பராமரிக்கவும் மேம்படுத்தவும் உதவுகிறது. உங்கள் ஆதரவுக்கு நன்றி. ❤️'
+  );
+
+  // Credits fully waive convenience fee
+  const waived = buildPaymentBreakdown({
+    serviceCount: 1,
+    serviceSubtotalPaise: 20000,
+    feePaise: 500,
+    creditsWaived: true
+  });
+  assert.equal(waived.feeState, 'waived');
+  assert.equal(waived.feeSummaryLine, 'Convenience fee: Waived');
+  assert.equal(waived.showFeeNote, false);
+  assert.equal(waived.feeNoteText, null);
+  assert.equal(waived.payNowText, null);
+  assert.equal(waived.totalCustomerCostText, '₹200');
+  assert.equal(
+    resolveFooterActionState({
+      fee: 500,
+      creditsWaived: true,
+      bookingMode: 'live_queue',
+      selectedSlotIso: null,
+      openEvaluation: openShopEval(),
+      hasActiveTicket: false,
+      serviceCount: 1,
+      isJoining: false
+    }).label,
+    'Join Queue →'
+  );
+  // Loading state never displays FREE
+  assert.equal(
+    resolveFooterActionState({
+      fee: null,
+      bookingMode: 'live_queue',
+      selectedSlotIso: null,
+      openEvaluation: openShopEval(),
+      hasActiveTicket: false,
+      serviceCount: 1,
+      isJoining: false
+    }).actionKind,
+    'loading_price'
   );
 });
 
@@ -321,4 +389,146 @@ test('Salon details redesign source contracts preserve simplicity and single sou
   // Footer uses expandable state and avoids hardcoded ₹5
   assert.ok(footerSrc.includes('expanded'));
   assert.ok(!footerSrc.includes('Pay ₹5'));
+
+  // Collapsible salon header + sticky tabs + bidirectional 3-state Animated.ScrollView
+  const sheetSrc = readRepoFile('apps/customer/src/screens/ShopDetail/SalonDetailBottomSheet.tsx');
+  assert.ok(sheetSrc.includes('Animated.ScrollView'));
+  assert.ok(sheetSrc.includes('useNativeDriver: true'));
+  assert.ok(sheetSrc.includes('compactHeader'));
+  assert.ok(sheetSrc.includes('compactOverlay'));
+  assert.ok(sheetSrc.includes('stickyTabsOverlay'));
+  assert.ok(sheetSrc.includes('bodyPullResponder'));
+  assert.ok(!sheetSrc.includes('LayoutAnimation'));
+  assert.ok(!sheetSrc.includes('heroTranslateY'));
+  assert.ok(headerSrc.includes('export function ShopDetailCompactHeader'));
+  assert.ok(headerSrc.includes('export function ShopDetailTabs'));
+  assert.ok(modalSrc.includes("footer={activeTab === 'services' ? footerElement : undefined}"));
+});
+
+test('getEligibleAppointmentDates & generateAppointmentSlots exclude holidays, respect durations, multi-stylists, and IST rollovers', () => {
+  const baseShop = {
+    opening_time: '09:00:00',
+    closing_time: '18:00:00',
+    timezone: 'Asia/Kolkata',
+    weekly_holidays: [] as number[],
+    slot_interval_minutes: 30,
+    min_prep_minutes: 15,
+    advance_booking_days: 5,
+    emergency_closed: false,
+    supports_appointments: true
+  };
+
+  // Fixed now: 2026-12-20 08:00 IST (02:30 UTC)
+  const morningIstMs = Date.parse('2026-12-20T02:30:00.000Z');
+
+  // 1. Today & tomorrow are holidays -> both hidden, first eligible is 2026-12-22, window NOT extended past 5 days
+  const skipTwo = getEligibleAppointmentDates({
+    shop: baseShop,
+    holidayDates: ['2026-12-20', '2026-12-21'],
+    durationMinutes: 30,
+    nowMs: morningIstMs
+  });
+  assert.deepEqual(
+    skipTwo.map(d => d.date),
+    ['2026-12-22', '2026-12-23', '2026-12-24']
+  );
+
+  // 2. Weekly holiday (Tuesday = 2, 2026-12-22) excluded; Sunday (0) NOT blocked unless configured
+  const weeklyFiltered = getEligibleAppointmentDates({
+    shop: { ...baseShop, weekly_holidays: [2] },
+    holidayDates: [],
+    durationMinutes: 30,
+    nowMs: morningIstMs
+  });
+  assert.ok(weeklyFiltered.some(d => d.date === '2026-12-20')); // Sunday open!
+  assert.equal(weeklyFiltered.some(d => d.date === '2026-12-22'), false); // Tuesday closed!
+
+  // 3. All dates are holidays -> returns empty array
+  const allClosed = getEligibleAppointmentDates({
+    shop: baseShop,
+    holidayDates: ['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24'],
+    durationMinutes: 30,
+    nowMs: morningIstMs
+  });
+  assert.deepEqual(allClosed, []);
+
+  // 4. Today has no remaining slots (2026-12-20 17:45 IST -> 12:15 UTC) -> skips Today, selects Tomorrow
+  const lateIstMs = Date.parse('2026-12-20T12:15:00.000Z');
+  const afterClose = getEligibleAppointmentDates({
+    shop: baseShop,
+    durationMinutes: 30,
+    nowMs: lateIstMs
+  });
+  assert.equal(afterClose[0].date, '2026-12-21');
+  assert.equal(afterClose[0].label, 'Tomorrow');
+
+  // 5. Emergency closed today -> excludes today only, future appointment dates remain bookable!
+  const emergencyToday = getEligibleAppointmentDates({
+    shop: { ...baseShop, emergency_closed: true },
+    durationMinutes: 30,
+    nowMs: morningIstMs
+  });
+  assert.equal(emergencyToday.some(d => d.date === '2026-12-20'), false);
+  assert.equal(emergencyToday[0].date, '2026-12-21');
+
+  // 6. Combined duration 45 min with closing 18:00 -> 5:30 PM (17:30) MUST NOT appear!
+  const slots45 = generateAppointmentSlots({
+    shop: baseShop,
+    localDate: '2026-12-20',
+    durationMinutes: 45,
+    nowMs: morningIstMs
+  });
+  assert.equal(slots45.some(s => s.label === '5:30 PM'), false);
+  assert.equal(slots45.some(s => s.label === '5:00 PM'), true);
+
+  // 7. "Any qualified stylist" stays available if stylist b1 is booked but b2 is free
+  const apptB1 = {
+    id: 'a1',
+    selected_stylist_id: 'b1',
+    appointment_start: '2026-12-20T04:30:00.000Z', // 10:00 IST
+    appointment_end: '2026-12-20T05:00:00.000Z',   // 10:30 IST
+    appointment_status: 'confirmed' as const
+  };
+  const anyStylistSlots = generateAppointmentSlots({
+    shop: baseShop,
+    localDate: '2026-12-20',
+    durationMinutes: 30,
+    existingAppointments: [apptB1],
+    stylistId: null,
+    qualifiedStylistIds: ['b1', 'b2'],
+    nowMs: morningIstMs
+  });
+  assert.equal(anyStylistSlots.find(s => s.label === '10:00 AM')?.available, true);
+
+  // Specific stylist b1 is blocked at 10:00 AM
+  const b1Slots = generateAppointmentSlots({
+    shop: baseShop,
+    localDate: '2026-12-20',
+    durationMinutes: 30,
+    existingAppointments: [apptB1],
+    stylistId: 'b1',
+    nowMs: morningIstMs
+  });
+  assert.equal(b1Slots.find(s => s.label === '10:00 AM')?.available, false);
+
+  // 8. Year-end midnight IST rollover (2026-12-31 23:30 IST = 2026-12-31T18:00:00Z -> next day 2027-01-01)
+  const yearEndIstMs = Date.parse('2026-12-31T18:00:00.000Z');
+  const yearEndDates = getEligibleAppointmentDates({
+    shop: { ...baseShop, advance_booking_days: 3 },
+    holidayDates: ['2027-01-01'],
+    durationMinutes: 30,
+    nowMs: yearEndIstMs
+  });
+  assert.deepEqual(
+    yearEndDates.map(d => d.date),
+    ['2027-01-02']
+  );
+
+  // 9. Hook fails closed on holiday error & subscribes to realtime shop_holidays changes
+  const hookSrc = readRepoFile('apps/customer/src/hooks/useShopDetail.ts');
+  const shopsSvcSrc = readRepoFile('apps/customer/src/services/shopsService.ts');
+  assert.ok(hookSrc.includes('getEligibleAppointmentDates'));
+  assert.ok(hookSrc.includes("table: 'shop_holidays'"));
+  assert.ok(hookSrc.includes('The salon has updated its availability.'));
+  assert.ok(shopsSvcSrc.includes('holidays.error'));
 });

@@ -13,6 +13,7 @@ export * from './StatusPill';
 export * from './SalonTypeBadge';
 export * from './Avatar';
 export * from './SalonLogo';
+export * from './TrimlyLogo';
 export * from './SalonCoverPhoto';
 export * from './FullscreenImageViewer';
 export * from './Input';

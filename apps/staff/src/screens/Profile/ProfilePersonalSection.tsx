@@ -6,7 +6,7 @@ interface ProfilePersonalSectionProps {
   displayName: string;
   email: string;
   phone: string | null | undefined;
-  userId: string;
+  workerId: string | null;
   specialization: string;
   editing: boolean;
   nameInput: string;
@@ -18,6 +18,7 @@ interface ProfilePersonalSectionProps {
   onStartEdit: () => void;
   onCancelEdit: () => void;
   onSave: () => void;
+  onCopyWorkerId: () => void;
   onShareStaffId: () => void;
 }
 
@@ -25,7 +26,7 @@ export function ProfilePersonalSection({
   displayName,
   email,
   phone,
-  userId,
+  workerId,
   specialization,
   editing,
   nameInput,
@@ -37,6 +38,7 @@ export function ProfilePersonalSection({
   onStartEdit,
   onCancelEdit,
   onSave,
+  onCopyWorkerId,
   onShareStaffId
 }: ProfilePersonalSectionProps) {
   const rightAction = !editing ? (
@@ -83,13 +85,25 @@ export function ProfilePersonalSection({
       <DetailRow label="Email" icon="mail-outline" value={email} locked />
 
       <DetailRow
-        label="Staff ID"
-        icon="finger-print-outline"
-        value={userId.slice(0, 8).toUpperCase()}
-        actionLabel="Share"
-        actionIconName="share-outline"
-        onActionPress={onShareStaffId}
-      />
+        label="Trimly Worker ID"
+        icon="id-card-outline"
+        value={workerId || 'Generating...'}
+        actionLabel={workerId ? 'Share' : undefined}
+        actionIconName={workerId ? 'share-outline' : undefined}
+        onActionPress={workerId ? onShareStaffId : undefined}
+      >
+        {workerId ? (
+          <View style={styles.workerIdActions}>
+            <Button
+              label="Copy ID"
+              variant="outline"
+              size="sm"
+              icon="copy-outline"
+              onPress={onCopyWorkerId}
+            />
+          </View>
+        ) : undefined}
+      </DetailRow>
 
       <DetailRow
         label="Specialization"
@@ -109,5 +123,9 @@ const styles = StyleSheet.create({
   },
   errorWrap: {
     marginBottom: 10
+  },
+  workerIdActions: {
+    marginTop: 6,
+    alignSelf: 'flex-start'
   }
 });

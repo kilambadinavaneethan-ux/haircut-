@@ -12,6 +12,10 @@
       "resizeMode": "contain",
       "backgroundColor": "#381B15"
     },
+    "notification": {
+      "icon": "./assets/trimly-notification-icon.png",
+      "color": "#C9A968"
+    },
     "ios": {
       "supportsTablet": true,
       "infoPlist": {

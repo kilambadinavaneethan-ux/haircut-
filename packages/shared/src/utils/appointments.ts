@@ -17,25 +17,39 @@ export function hasAppointmentOverlap(
     Appointment,
     'id' | 'selected_stylist_id' | 'appointment_start' | 'appointment_end' | 'appointment_status'
   >[],
-  stylistId?: string | null
+  stylistId?: string | null,
+  qualifiedStylistIds?: readonly string[]
 ): boolean {
-  return appointments.some(appt => {
-    if (
-      appt.appointment_status !== 'pending_payment' &&
-      appt.appointment_status !== 'confirmed' &&
-      appt.appointment_status !== 'checked_in' &&
-      appt.appointment_status !== 'in_service'
-    ) {
-      return false;
-    }
-    if (stylistId && appt.selected_stylist_id && appt.selected_stylist_id !== stylistId) {
-      return false;
-    }
-    const existingStart = new Date(appt.appointment_start).getTime();
-    const existingEnd = new Date(appt.appointment_end).getTime();
-    if (!Number.isFinite(existingStart) || !Number.isFinite(existingEnd)) return false;
-    return existingStart < candidateEndMs && existingEnd > candidateStartMs;
+  const activeAppts = appointments.filter(appt => {
+    return (
+      appt.appointment_status === 'pending_payment' ||
+      appt.appointment_status === 'confirmed' ||
+      appt.appointment_status === 'checked_in' ||
+      appt.appointment_status === 'in_service'
+    );
   });
+
+  const overlapsStylist = (targetStylistId: string | null) =>
+    activeAppts.some(appt => {
+      if (targetStylistId && appt.selected_stylist_id && appt.selected_stylist_id !== targetStylistId) {
+        return false;
+      }
+      const existingStart = new Date(appt.appointment_start).getTime();
+      const existingEnd = new Date(appt.appointment_end).getTime();
+      if (!Number.isFinite(existingStart) || !Number.isFinite(existingEnd)) return false;
+      return existingStart < candidateEndMs && existingEnd > candidateStartMs;
+    });
+
+  if (stylistId) {
+    return overlapsStylist(stylistId);
+  }
+
+  // When "Any qualified stylist" is chosen, a slot is blocked ONLY if every qualified stylist is busy
+  if (qualifiedStylistIds && qualifiedStylistIds.length > 0) {
+    return qualifiedStylistIds.every(id => overlapsStylist(id));
+  }
+
+  return overlapsStylist(null);
 }
 
 function formatSlotTimeLabel(minutesSinceMidnight: number): string {
@@ -66,7 +80,7 @@ export function generateAppointmentSlots(params: {
     | 'slot_interval_minutes'
     | 'min_prep_minutes'
     | 'advance_booking_days'
-  >;
+  > & { emergency_closed?: boolean | null };
   localDate: string; // YYYY-MM-DD
   durationMinutes: number;
   holidayDates?: readonly string[];
@@ -75,6 +89,7 @@ export function generateAppointmentSlots(params: {
     'id' | 'selected_stylist_id' | 'appointment_start' | 'appointment_end' | 'appointment_status'
   >[];
   stylistId?: string | null;
+  qualifiedStylistIds?: readonly string[];
   nowMs?: number;
 }): AppointmentSlot[] {
   const {
@@ -84,6 +99,7 @@ export function generateAppointmentSlots(params: {
     holidayDates = [],
     existingAppointments = [],
     stylistId = null,
+    qualifiedStylistIds,
     nowMs = Date.now()
   } = params;
 
@@ -92,22 +108,25 @@ export function generateAppointmentSlots(params: {
   const interval = shop.slot_interval_minutes || 30;
   const minPrep = shop.min_prep_minutes ?? 15;
 
-  if (holidayDates.includes(localDate)) return [];
+  const normalizedHolidaySet = new Set(holidayDates.map(d => String(d).slice(0, 10)));
+  if (normalizedHolidaySet.has(localDate)) return [];
 
   const [yr, mo, dy] = localDate.split('-').map(Number);
   if (!yr || !mo || !dy) return [];
-  // Compute UTC midnight equivalent of IST (+05:30 default) or generic shop date checks
   const dateObj = new Date(Date.UTC(yr, mo - 1, dy, 12, 0, 0));
   const dow = dateObj.getUTCDay();
   if (Array.isArray(shop.weekly_holidays) && shop.weekly_holidays.includes(dow)) {
     return [];
   }
 
+  const clock = getShopLocalClock(nowMs, tz);
+  if (localDate < clock.localDate) return [];
+  if (shop.emergency_closed && localDate === clock.localDate) return [];
+
   const openMins = parseShopTimeToMinutes(shop.opening_time) ?? 9 * 60;
   const closeMins = parseShopTimeToMinutes(shop.closing_time) ?? 21 * 60;
   if (closeMins <= openMins) return [];
 
-  const clock = getShopLocalClock(nowMs, tz);
   const minStartForToday =
     clock.localDate === localDate ? clock.minutesSinceMidnight + minPrep : -1;
 
@@ -118,14 +137,19 @@ export function generateAppointmentSlots(params: {
 
   const slots: AppointmentSlot[] = [];
   for (let startMin = openMins; startMin + safeDuration <= closeMins; startMin += interval) {
-    if (localDate < clock.localDate) continue;
     if (localDate === clock.localDate && startMin < minStartForToday) continue;
 
     const startUtcMs = Date.UTC(yr, mo - 1, dy, 0, 0, 0) + (startMin - tzOffsetMinutes) * 60_000;
     const endUtcMs = startUtcMs + safeDuration * 60_000;
     if (startUtcMs <= nowMs) continue;
 
-    const blocked = hasAppointmentOverlap(startUtcMs, endUtcMs, existingAppointments, stylistId);
+    const blocked = hasAppointmentOverlap(
+      startUtcMs,
+      endUtcMs,
+      existingAppointments,
+      stylistId,
+      qualifiedStylistIds
+    );
     slots.push({
       startIso: new Date(startUtcMs).toISOString(),
       endIso: new Date(endUtcMs).toISOString(),
@@ -137,6 +161,100 @@ export function generateAppointmentSlots(params: {
   }
 
   return slots;
+}
+
+export interface EligibleAppointmentDateOption {
+  date: string; // YYYY-MM-DD in salon timezone
+  label: string;
+}
+
+/**
+ * Returns ONLY eligible working dates within the salon's advance booking window (strictly
+ * without extending the window to replace excluded holidays).
+ * Excludes individual `shop_holidays`, `weekly_holidays`, today if `emergency_closed`, past dates,
+ * and dates with zero remaining available slots for the requested duration.
+ */
+export function getEligibleAppointmentDates(params: {
+  shop: Pick<
+    Shop,
+    | 'opening_time'
+    | 'closing_time'
+    | 'timezone'
+    | 'weekly_holidays'
+    | 'slot_interval_minutes'
+    | 'min_prep_minutes'
+    | 'advance_booking_days'
+  > & {
+    emergency_closed?: boolean | null;
+    supports_appointments?: boolean | null;
+  };
+  holidayDates?: readonly string[];
+  durationMinutes: number;
+  existingAppointments?: readonly Pick<
+    Appointment,
+    'id' | 'selected_stylist_id' | 'appointment_start' | 'appointment_end' | 'appointment_status'
+  >[];
+  stylistId?: string | null;
+  qualifiedStylistIds?: readonly string[];
+  maxDays?: number;
+  nowMs?: number;
+}): EligibleAppointmentDateOption[] {
+  const {
+    shop,
+    holidayDates = [],
+    durationMinutes,
+    existingAppointments = [],
+    stylistId = null,
+    qualifiedStylistIds,
+    nowMs = Date.now()
+  } = params;
+
+  if (shop.supports_appointments === false) return [];
+
+  const tz = shop.timezone || 'Asia/Kolkata';
+  const windowDays = Math.max(
+    1,
+    Math.min(params.maxDays ?? shop.advance_booking_days ?? 7, 14)
+  );
+  const todayLocal = getShopLocalClock(nowMs, tz).localDate;
+  const [yr, mo, dy] = todayLocal.split('-').map(Number);
+  if (!yr || !mo || !dy) return [];
+
+  const out: EligibleAppointmentDateOption[] = [];
+  for (let i = 0; i < windowDays; i++) {
+    // Anchor at noon UTC of each salon-local calendar day to avoid DST/midnight roll errors
+    const utcNoonMs = Date.UTC(yr, mo - 1, dy + i, 12, 0, 0);
+    const localDate = new Date(utcNoonMs).toISOString().slice(0, 10);
+
+    const slots = generateAppointmentSlots({
+      shop,
+      localDate,
+      durationMinutes,
+      holidayDates,
+      existingAppointments,
+      stylistId,
+      qualifiedStylistIds,
+      nowMs
+    });
+
+    if (!slots.some(s => s.available)) continue;
+
+    const label =
+      i === 0
+        ? 'Today'
+        : i === 1
+          ? 'Tomorrow'
+          : new Date(utcNoonMs).toLocaleDateString('en-IN', {
+              timeZone: tz,
+              weekday: 'short',
+              day: 'numeric',
+              month: 'short'
+            });
+
+    out.push({ date: localDate, label });
+  }
+
+  return out;
 }
 
 export type AppointmentDueCheckInput = Pick<

@@ -1,10 +1,12 @@
 import {
   type Barber,
   formatCurrencyINR,
+  type Language,
   type Service,
   type ServiceAudience,
   type ShopOpenEvaluation,
-  type StylistPreferenceGender
+  type StylistPreferenceGender,
+  translate
 } from '@quickcut/shared';
 
 export type BookingMode = 'live_queue' | 'appointment';
@@ -68,6 +70,7 @@ export interface FooterActionState {
 
 export function resolveFooterActionState(params: {
   fee: number | null;
+  creditsWaived?: boolean;
   bookingMode: BookingMode;
   selectedSlotIso: string | null;
   openEvaluation: ShopOpenEvaluation;
@@ -77,6 +80,7 @@ export function resolveFooterActionState(params: {
 }): FooterActionState {
   const {
     fee,
+    creditsWaived = false,
     bookingMode,
     selectedSlotIso,
     openEvaluation,
@@ -124,6 +128,8 @@ export function resolveFooterActionState(params: {
     };
   }
 
+  const payableOnlinePaise = creditsWaived ? 0 : Math.max(0, fee);
+
   if (bookingMode === 'appointment') {
     if (!selectedSlotIso) {
       return {
@@ -134,45 +140,95 @@ export function resolveFooterActionState(params: {
     }
     return {
       label:
-        fee > 0 ? `Pay ${formatCurrencyINR(fee)} & Confirm Appointment →` : 'Confirm Appointment →',
+        payableOnlinePaise > 0
+          ? `Pay ${formatCurrencyINR(payableOnlinePaise)} & Confirm Appointment →`
+          : 'Confirm Appointment →',
       disabled: isJoining,
       actionKind: 'submit_booking'
     };
   }
 
   return {
-    label: fee > 0 ? `Pay ${formatCurrencyINR(fee)} & Join Queue →` : 'Join Queue →',
+    label:
+      payableOnlinePaise > 0
+        ? `Pay ${formatCurrencyINR(payableOnlinePaise)} & Join Queue →`
+        : 'Join Queue →',
     disabled: isJoining,
     actionKind: 'submit_booking'
   };
 }
 
+export type ConvenienceFeeDisplayState = 'free' | 'waived' | 'paid';
+
 export interface PaymentBreakdownViewModel {
   serviceCountLabel: string;
   subtotalText: string;
+  feeState: ConvenienceFeeDisplayState;
   feeText: string;
+  feeSummaryLine: string;
+  showFeeNote: boolean;
+  feeNoteText: string | null;
   payAtSalonText: string;
   payNowText: string | null;
   totalCustomerCostText: string;
   isFreeFee: boolean;
+  isWaivedFee: boolean;
 }
 
 export function buildPaymentBreakdown(params: {
   serviceCount: number;
   serviceSubtotalPaise: number;
   feePaise: number;
+  creditsWaived?: boolean;
+  lang?: Language;
 }): PaymentBreakdownViewModel {
-  const { serviceCount, serviceSubtotalPaise, feePaise } = params;
-  const isFreeFee = feePaise <= 0;
+  const {
+    serviceCount,
+    serviceSubtotalPaise,
+    feePaise,
+    creditsWaived = false,
+    lang = 'en'
+  } = params;
+  const safeFeePaise = Math.max(0, Math.round(feePaise));
+  const isFreeFee = safeFeePaise <= 0;
+  const isWaivedFee = !isFreeFee && creditsWaived;
+  const feeState: ConvenienceFeeDisplayState = isFreeFee
+    ? 'free'
+    : isWaivedFee
+      ? 'waived'
+      : 'paid';
   const serviceCountLabel = serviceCount === 1 ? '1 service' : `${serviceCount} services`;
+  const feeValueText =
+    feeState === 'free'
+      ? lang === 'ta'
+        ? 'இலவசம்'
+        : 'FREE'
+      : feeState === 'waived'
+        ? lang === 'ta'
+          ? 'தள்ளுபடி'
+          : 'Waived'
+        : formatCurrencyINR(safeFeePaise);
+  const feeSummaryLine =
+    feeState === 'free'
+      ? translate('convenience_fee_free', lang)
+      : feeState === 'waived'
+        ? translate('convenience_fee_waived', lang)
+        : `${lang === 'ta' ? 'வசதிக் கட்டணம்' : 'Convenience fee'}: ${formatCurrencyINR(safeFeePaise)}`;
+  const showFeeNote = feeState === 'paid';
+  const payableFeePaise = feeState === 'paid' ? safeFeePaise : 0;
 
   return {
     serviceCountLabel,
     subtotalText: formatCurrencyINR(serviceSubtotalPaise),
-    feeText: isFreeFee ? 'FREE' : formatCurrencyINR(feePaise),
+    feeState,
+    feeText: feeValueText,
+    feeSummaryLine,
+    showFeeNote,
+    feeNoteText: showFeeNote ? translate('convenience_fee_note', lang) : null,
     payAtSalonText: formatCurrencyINR(serviceSubtotalPaise),
-    payNowText: isFreeFee ? null : formatCurrencyINR(feePaise),
-    totalCustomerCostText: formatCurrencyINR(serviceSubtotalPaise + Math.max(0, feePaise)),
-    isFreeFee
+    payNowText: feeState === 'paid' ? formatCurrencyINR(safeFeePaise) : null,
+    totalCustomerCostText: formatCurrencyINR(serviceSubtotalPaise + payableFeePaise),
+    isFreeFee,
+    isWaivedFee
   };
 }

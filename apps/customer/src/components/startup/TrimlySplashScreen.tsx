@@ -1,11 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { BRAND } from '@quickcut/shared';
-import { AppText } from '@quickcut/ui';
+import { AppText, TrimlyLogo } from '@quickcut/ui';
 import { TRIMLY_COLORS } from '../../constants/homeRedesign';
 
-const TRIMLY_LOGO_SOURCE = require('../../../assets/trimly-logo-transparent.png');
 const SPLASH_BG = '#381B15';
 
 interface TrimlySplashScreenProps {
@@ -102,10 +101,9 @@ export function TrimlySplashScreen({ onComplete }: TrimlySplashScreenProps) {
             }
           ]}
         >
-          <Image
-            source={TRIMLY_LOGO_SOURCE}
-            style={styles.logoImage}
-            resizeMode="contain"
+          <TrimlyLogo
+            variant="transparent"
+            size={148}
             accessibilityLabel={BRAND.name}
           />
         </Animated.View>
@@ -146,10 +144,6 @@ const styles = StyleSheet.create({
   logoContainer: {
     alignItems: 'center',
     justifyContent: 'center'
-  },
-  logoImage: {
-    width: 144,
-    height: 144
   },
   brandTextWrap: {
     marginTop: 18,

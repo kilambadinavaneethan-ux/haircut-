@@ -1,8 +1,8 @@
 import React, { useEffect } from 'react';
-import { BackHandler, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppText, Button, ErrorBanner, FloatingTabBar, LoadingState, useTheme, WalkinCustomerModal } from '@quickcut/ui';
+import { AppText, Button, ErrorBanner, FloatingTabBar, TrimlyLogo, useTheme, WalkinCustomerModal } from '@quickcut/ui';
 import { AddShopModal } from '../components/AddShopModal';
 import { EditShopModal } from '../components/EditShopModal';
 import { GenerateJoiningCodeSheet } from '../components/GenerateJoiningCodeSheet';
@@ -92,19 +92,20 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
 
   if (app.authLoading || (app.ownerUser && !app.hasLoadedShops && !app.dataError)) {
     return (
-      <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
-        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
+      <View style={[styles.centerContainer, { backgroundColor: '#381B15' }]}>
+        <StatusBar style="light" />
         <View
           style={[
             styles.logoCircle,
-            { backgroundColor: theme.colors.ink, borderColor: theme.colors.accent }
+            { backgroundColor: '#381B15', borderColor: theme.colors.accent }
           ]}
         >
-          <AppText variant="heading" color="accent" weight="800">
-            QO
-          </AppText>
+        <TrimlyLogo variant="transparent" size={44} accessibilityLabel="Trimly Partner" />
         </View>
-        <LoadingState message="Loading Trimly Partner App..." />
+        <ActivityIndicator size="small" color="#C9A968" style={{ marginTop: 12 }} />
+        <AppText variant="caption" style={{ color: '#FAF8F3', marginTop: 8 }}>
+          Loading Trimly Partner App...
+        </AppText>
       </View>
     );
   }
@@ -318,6 +319,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onOpenGenerateJoiningCode={() => setJoiningCodeOpen(true)}
           onOpenInvitationHistory={() => app.setSubScreen('invitation_history')}
           onOpenSalaries={() => app.setSubScreen('salaries')}
+          onGoToQueue={() => app.setActiveTab('queue')}
           onToggleBarberActive={b => void app.handleToggleBarberActive(b)}
           onLeaveBarber={app.handleLeaveBarber}
           onSaveBarberSkills={app.handleSaveBarberSkills}

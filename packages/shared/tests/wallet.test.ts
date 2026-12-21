@@ -311,3 +311,44 @@ test('Admin Wallet SQL migration and UI wiring contracts are in place', () => {
   assert.ok(accountModal.includes('TRIMLY WALLET'));
   assert.ok(accountModal.includes('getAdminWalletCapabilities'));
 });
+
+test('Corrective migration removes all public.admin_users refs and FeesWalletsTab prevents false zeros', () => {
+  const fixSql = readRepoFile(
+    'supabase/migrations/20261220000003_fix_wallet_admin_authorization.sql'
+  );
+  // Zero active SQL references to missing admin_users table (ignore comments!)
+  const codeLines = fixSql
+    .split(/\r?\n/)
+    .filter(l => !/^\s*--/.test(l))
+    .join('\n');
+  assert.equal(/admin_users/i.test(codeLines), false);
+
+  for (const fn of [
+    'refund_wallet_booking_fee',
+    'get_admin_wallet_summary',
+    'search_admin_wallet_transactions',
+    'admin_freeze_unfreeze_wallet',
+    'admin_issue_promo_credits',
+    'admin_request_wallet_adjustment',
+    'admin_decide_wallet_adjustment',
+    'admin_update_wallet_settings'
+  ]) {
+    assert.ok(fixSql.includes(`FUNCTION public.${fn}`), `Missing ${fn}`);
+  }
+  assert.ok(fixSql.includes('public.has_admin_permission('));
+  assert.ok(fixSql.includes('public.get_active_admin_scope()'));
+  assert.ok(fixSql.includes("account_state"));
+  assert.ok(fixSql.includes('v_adj.requested_by = v_uid'));
+  assert.equal(/\(\s*'operations_admin'\s*,\s*'wallet\./.test(fixSql), false);
+  assert.equal(/\(\s*'account_admin'\s*,\s*'wallet\./.test(fixSql), false);
+
+  const setupAll = readRepoFile('supabase/setup_all.sql');
+  assert.ok(setupAll.includes('20261220000003_fix_wallet_admin_authorization.sql'));
+
+  const walletsTab = readRepoFile('apps/admin/mobile/src/screens/Fees/FeesWalletsTab.tsx');
+  assert.ok(walletsTab.includes('Promise.allSettled'));
+  assert.ok(walletsTab.includes('summaryError'));
+  assert.ok(walletsTab.includes('analyticsError'));
+  assert.ok(walletsTab.includes('reconError'));
+  assert.ok(walletsTab.includes('Unable to load wallet information. Please try again.'));
+});

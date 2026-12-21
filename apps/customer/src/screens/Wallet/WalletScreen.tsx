@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -21,7 +20,7 @@ import {
   type WalletLedgerEntry,
   type WalletSettings
 } from '@quickcut/shared';
-import { AppText, ErrorBanner, usePreferences } from '@quickcut/ui';
+import { AppText, ErrorBanner, TrimlyLogo, usePreferences } from '@quickcut/ui';
 import { AddMoneyModal } from './AddMoneyModal';
 import { GiftCardsModal } from './GiftCardsModal';
 import { TransactionDetailModal } from './TransactionDetailModal';
@@ -202,17 +201,18 @@ export function WalletScreen({
 
         {/* Main Bank-Card-Style Wallet Card (>= 180dp) */}
         <View style={styles.walletCard}>
-          <Image
-            source={require('../../../assets/trimly-logo-transparent.png')}
+          <TrimlyLogo
+            variant="watermark"
+            size={140}
+            opacity={0.12}
             style={styles.cardWatermark}
-            resizeMode="contain"
           />
           <View style={styles.cardTopRow}>
             <View style={styles.cardBrandRow}>
-              <Image
-                source={require('../../../assets/trimly-logo-transparent.png')}
-                style={styles.cardMiniLogo}
-                resizeMode="contain"
+              <TrimlyLogo
+                variant="transparent"
+                size={24}
+                accessibilityLabel="Trimly Wallet"
               />
               <AppText variant="subheading" weight="800" style={{ color: '#FFFFFF' }}>
                 {translate('wallet.title', language)}
@@ -543,10 +543,7 @@ const styles = StyleSheet.create({
   cardWatermark: {
     position: 'absolute',
     right: -18,
-    bottom: -18,
-    width: 140,
-    height: 140,
-    opacity: 0.12
+    bottom: -18
   },
   cardTopRow: {
     flexDirection: 'row',
@@ -557,10 +554,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8
-  },
-  cardMiniLogo: {
-    width: 24,
-    height: 24
   },
   modePill: {
     backgroundColor: '#C9A968',

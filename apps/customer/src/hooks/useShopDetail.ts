@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Linking } from 'react-native';
+import { Alert, AppState, Linking } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import {
   type Appointment,
@@ -7,10 +7,11 @@ import {
   calculateMultiServiceSummary,
   CheckoutError,
   evaluateShopBookingAvailability,
-  formatShopLocalDate,
   generateAppointmentSlots,
+  getEligibleAppointmentDates,
   getQualifiedStylistsForServices,
   getShopLocalClock,
+  getSupabaseClient,
   parseShopTimeToMinutes,
   type SalonFacilities,
   Service,
@@ -41,27 +42,6 @@ interface UseShopDetailOptions {
 
 export type BookingMode = 'live_queue' | 'appointment';
 
-function getUpcomingLocalDates(tz = 'Asia/Kolkata', count = 7): { date: string; label: string }[] {
-  const out: { date: string; label: string }[] = [];
-  for (let i = 0; i < count; i++) {
-    const ms = Date.now() + i * 24 * 60 * 60 * 1000;
-    const date = formatShopLocalDate(ms, tz);
-    const label =
-      i === 0
-        ? 'Today'
-        : i === 1
-          ? 'Tomorrow'
-          : new Date(ms).toLocaleDateString('en-IN', {
-              timeZone: tz,
-              weekday: 'short',
-              day: 'numeric',
-              month: 'short'
-            });
-    out.push({ date, label });
-  }
-  return out;
-}
-
 export function useShopDetail({
   visible,
   shop,
@@ -91,11 +71,12 @@ export function useShopDetail({
   const [audienceFilter, setAudienceFilter] = useState<'all' | ServiceAudience | 'common'>('all');
   const [preferredGender, setPreferredGender] = useState<StylistPreferenceGender>('any');
   const [bookingMode, setBookingMode] = useState<BookingMode>('live_queue');
-  const [appointmentDate, setAppointmentDate] = useState<string>(() =>
-    formatShopLocalDate(Date.now(), 'Asia/Kolkata')
-  );
+  const [appointmentDate, setAppointmentDate] = useState<string>('');
   const [selectedSlotIso, setSelectedSlotIso] = useState<string | null>(null);
   const [customerNotes, setCustomerNotes] = useState('');
+  const [holidayLoaded, setHolidayLoaded] = useState(false);
+  const [availabilityNotice, setAvailabilityNotice] = useState<string | null>(null);
+  const [scheduleEpoch, setScheduleEpoch] = useState(0);
 
   const [isJoining, setIsJoining] = useState(false);
   const [catalogError, setCatalogError] = useState<string | null>(null);
@@ -122,7 +103,10 @@ export function useShopDetail({
     setAudienceFilter('all');
     setPreferredGender('any');
     setSelectedSlotIso(null);
+    setAppointmentDate('');
     setCustomerNotes('');
+    setAvailabilityNotice(null);
+    setHolidayLoaded(false);
     setFee(null);
     setServices([]);
     setBarbers([]);
@@ -138,7 +122,6 @@ export function useShopDetail({
           ? 'appointment'
           : 'live_queue';
     setBookingMode(preferredMode);
-    setAppointmentDate(formatShopLocalDate(Date.now(), shop?.timezone || 'Asia/Kolkata'));
 
     try {
       const result = await fetchShopCatalog(shopId);
@@ -148,15 +131,17 @@ export function useShopDetail({
       setFee(result.fee);
       setFeesEnabled(result.feesEnabled);
       setHolidayDates(result.holidayDates);
+      setHolidayLoaded(true);
       setStaffServices(result.staffServices);
       setFacilities(result.facilities);
       setUpcomingAppointments(result.upcomingAppointments);
     } catch (err: unknown) {
       if (id === generation.current) {
+        setHolidayLoaded(false);
         const msg =
           err instanceof Error
             ? err.message
-            : 'Unable to verify services and prices. Please retry.';
+            : 'Unable to load available dates. Please try again.';
         setCatalogError(msg);
       }
     } finally {
@@ -223,32 +208,133 @@ export function useShopDetail({
     }
   }, [barberId, qualifiedStylists]);
 
-  const dateOptions = useMemo(
-    () =>
-      getUpcomingLocalDates(
-        shop?.timezone || 'Asia/Kolkata',
-        Math.min(shop?.advance_booking_days ?? 7, 14)
-      ),
-    [shop?.timezone, shop?.advance_booking_days]
+  const qualifiedStylistIds = useMemo(
+    () => qualifiedStylists.map(b => b.id),
+    [qualifiedStylists]
   );
 
+  // Silent availability refresh (preserves selected services/notes) when owner changes holidays/hours or app resumes
+  const refreshAvailabilitySilently = useCallback(async () => {
+    if (!shopId || !visible) return;
+    try {
+      const result = await fetchShopCatalog(shopId);
+      setServices(result.services);
+      setBarbers(result.barbers);
+      setFee(result.fee);
+      setFeesEnabled(result.feesEnabled);
+      setHolidayDates(result.holidayDates);
+      setHolidayLoaded(true);
+      setStaffServices(result.staffServices);
+      setFacilities(result.facilities);
+      setUpcomingAppointments(result.upcomingAppointments);
+      setCatalogError(null);
+      setScheduleEpoch(prev => prev + 1);
+    } catch {
+      // Keep last known state; explicit Retry handles persistent failures
+    }
+  }, [shopId, visible]);
+
+  useEffect(() => {
+    if (!visible || !shopId) return;
+    const supabase = getSupabaseClient();
+    const channel = supabase
+      .channel(`shop-availability-${shopId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'shop_holidays', filter: `shop_id=eq.${shopId}` },
+        () => {
+          void refreshAvailabilitySilently();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'shops', filter: `id=eq.${shopId}` },
+        () => {
+          void refreshAvailabilitySilently();
+        }
+      )
+      .subscribe();
+
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') {
+        void refreshAvailabilitySilently();
+      }
+    });
+
+    return () => {
+      sub.remove();
+      void supabase.removeChannel(channel);
+    };
+  }, [refreshAvailabilitySilently, shopId, visible]);
+
+  const dateOptions = useMemo(() => {
+    if (!shop || !holidayLoaded || loadingServices || catalogError) return [];
+    return getEligibleAppointmentDates({
+      shop,
+      holidayDates,
+      durationMinutes: Math.max(15, multiSummary.totalDurationMinutes || 30),
+      existingAppointments: upcomingAppointments,
+      stylistId: barberId,
+      qualifiedStylistIds
+    });
+  }, [
+    shop,
+    holidayLoaded,
+    loadingServices,
+    catalogError,
+    holidayDates,
+    multiSummary.totalDurationMinutes,
+    upcomingAppointments,
+    barberId,
+    qualifiedStylistIds,
+    scheduleEpoch
+  ]);
+
+  // Auto-select first eligible working date; if previously chosen date becomes a holiday, clear & inform customer
+  useEffect(() => {
+    if (!holidayLoaded || loadingServices || catalogError) return;
+    if (dateOptions.length === 0) {
+      if (appointmentDate) {
+        setAppointmentDate('');
+        setSelectedSlotIso(null);
+      }
+      return;
+    }
+    const stillValid = dateOptions.some(d => d.date === appointmentDate);
+    if (!stillValid) {
+      if (appointmentDate) {
+        setAvailabilityNotice(
+          'The salon has updated its availability. Please select another appointment time.'
+        );
+        setSelectedSlotIso(null);
+      }
+      setAppointmentDate(dateOptions[0].date);
+    }
+  }, [appointmentDate, catalogError, dateOptions, holidayLoaded, loadingServices]);
+
   const appointmentSlots = useMemo(() => {
-    if (!shop) return [];
+    if (!shop || !holidayLoaded || !appointmentDate || loadingServices || catalogError) return [];
     return generateAppointmentSlots({
       shop,
       localDate: appointmentDate,
       durationMinutes: Math.max(15, multiSummary.totalDurationMinutes || 30),
       holidayDates,
       existingAppointments: upcomingAppointments,
-      stylistId: barberId
+      stylistId: barberId,
+      qualifiedStylistIds
     });
   }, [
     shop,
+    holidayLoaded,
     appointmentDate,
+    loadingServices,
+    catalogError,
     multiSummary.totalDurationMinutes,
     holidayDates,
     upcomingAppointments,
-    barberId
+    barberId,
+    qualifiedStylistIds,
+    scheduleEpoch
   ]);
 
   useEffect(() => {
@@ -549,6 +635,7 @@ export function useShopDetail({
     customerNotes,
     setCustomerNotes,
     appointmentSuccessMsg,
+    availabilityNotice,
     isJoining,
     catalogError,
     checkoutError,

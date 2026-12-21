@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { translate } from '@quickcut/shared';
 import {
   AppText,
   Button,
@@ -9,6 +10,7 @@ import {
   ModalSheet,
   showConfirmDialog,
   StatusPill,
+  usePreferences,
   useTheme
 } from '@quickcut/ui';
 import { cancelCustomerAppointment } from '../../services/queueService';
@@ -56,6 +58,8 @@ export function VisitDetailsSheet({
   onRebookShop
 }: VisitDetailsSheetProps) {
   const theme = useTheme();
+  const { display } = usePreferences();
+  const lang = display.language;
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
@@ -354,11 +358,26 @@ export function VisitDetailsSheet({
           ))}
 
           {serviceSubtotalText ? (
-            <DetailRow label="Service Subtotal" value={serviceSubtotalText} />
+            <DetailRow label="Service amount" value={serviceSubtotalText} />
           ) : null}
-          <DetailRow label="Trimly Convenience Fee" value={feeText || 'FREE'} />
+          <DetailRow label={translate('convenience_fee', lang)} value={feeText || 'FREE'} />
+          {record.feePaise > 0 ? (
+            <View
+              style={[
+                styles.feeNoteBox,
+                {
+                  backgroundColor: theme.mode === 'dark' ? theme.colors.surface : '#FBF4E6',
+                  borderColor: theme.mode === 'dark' ? theme.colors.border : '#E9D9B8'
+                }
+              ]}
+            >
+              <AppText variant="micro" color="secondary" style={styles.feeNoteText}>
+                {translate('convenience_fee_note', lang)}
+              </AppText>
+            </View>
+          ) : null}
           {discountText ? <DetailRow label="Discount" value={`-${discountText}`} /> : null}
-          {totalText ? <DetailRow label="Total Amount" value={totalText} /> : null}
+          {totalText ? <DetailRow label="Total payable" value={totalText} /> : null}
         </View>
 
         {/* Review & Rating (Completed visits only) */}
@@ -479,5 +498,16 @@ const styles = StyleSheet.create({
   },
   footerStack: {
     gap: 8
+  },
+  feeNoteBox: {
+    marginTop: 2,
+    marginBottom: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1
+  },
+  feeNoteText: {
+    lineHeight: 16
   }
 });

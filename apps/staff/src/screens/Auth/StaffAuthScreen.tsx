@@ -1,5 +1,5 @@
 import React, { ComponentRef, useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   mapSupabaseAuthError,
@@ -17,6 +17,7 @@ import {
   PasswordInput,
   Screen,
   SubmitButton,
+  TrimlyLogo,
   useTheme,
   ValidationSummary
 } from '@quickcut/ui';
@@ -125,18 +126,13 @@ export function StaffAuthScreen({ onLoginSuccess, onBack }: StaffAuthScreenProps
             style={[
               styles.iconCircle,
               {
-                backgroundColor: theme.colors.ink,
+                backgroundColor: '#381B15',
                 borderColor: theme.colors.accent
               },
               theme.shadows.md
             ]}
           >
-            <Image
-              source={require('../../../assets/trimly-logo-transparent.png')}
-              style={{ width: 42, height: 42 }}
-              resizeMode="contain"
-              accessibilityLabel="Trimly Staff"
-            />
+            <TrimlyLogo variant="transparent" size={42} accessibilityLabel="Trimly Staff" />
           </View>
           <AppText variant="title" weight="800">
             Trimly Staff

@@ -5,6 +5,7 @@ import { Alert } from 'react-native';
 import {
   Barber,
   QueueEntryWithDetails,
+  sanitizeStaffRemovalError,
   Service,
   Shop,
   formatAppointmentActionError,
@@ -217,52 +218,53 @@ export function useOwnerOpsActions({
   );
 
   const handleLeaveBarber = useCallback(
-    (barber: Barber, linkedStaff?: StaffMemberWithProfile) => {
-      if (!activeShop) return;
-      Alert.alert(
-        'Leave Owner Shop',
-        `Remove "${barber.name}" from ${activeShop.name}? Their staff account will NOT be deleted — they will simply leave this shop and can join another shop.`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Leave Shop',
-            style: 'destructive',
-            onPress: async () => {
-              try {
-                await releaseStaffFromShop({
-                  shopId: activeShop.id,
-                  barberId: barber.id,
-                  staffId: linkedStaff?.id ?? null,
-                  staffUserId: barber.user_id ?? linkedStaff?.user_id ?? null
-                });
-                setBarbers(prev =>
-                  prev.filter(
-                    b => b.id !== barber.id && (!barber.user_id || b.user_id !== barber.user_id)
-                  )
-                );
-                if (barber.user_id || linkedStaff?.id) {
-                  setStaffList(prev =>
-                    prev.filter(
-                      s =>
-                        s.id !== linkedStaff?.id &&
-                        (!barber.user_id || s.user_id !== barber.user_id)
-                    )
-                  );
+    async (
+      barber: Barber,
+      linkedStaff?: StaffMemberWithProfile,
+      reason?: string | null
+    ): Promise<{ ok: boolean; message: string }> => {
+      if (!activeShop) return { ok: false, message: 'No salon selected.' };
+      try {
+        const res = await releaseStaffFromShop({
+          shopId: activeShop.id,
+          barberId: barber.id,
+          staffId: linkedStaff?.id ?? null,
+          staffUserId: barber.user_id ?? linkedStaff?.user_id ?? null,
+          reason: reason?.trim() || null
+        });
+        const nowIso = new Date().toISOString();
+        setBarbers(prev =>
+          prev.map(b =>
+            b.id === barber.id || (barber.user_id && b.user_id === barber.user_id)
+              ? {
+                  ...b,
+                  is_active: false,
+                  membership_status: 'former',
+                  removed_at: nowIso,
+                  removal_reason: reason?.trim() || null
                 }
-                Alert.alert(
-                  'Left Shop',
-                  `"${barber.name}" has left ${activeShop.name}. Their staff account remains active.`
-                );
-              } catch (err: unknown) {
-                Alert.alert(
-                  'Error',
-                  err instanceof Error ? err.message : 'Could not complete leave shop action.'
-                );
-              }
-            }
-          }
-        ]
-      );
+              : b
+          )
+        );
+        if (barber.user_id || linkedStaff?.id) {
+          setStaffList(prev =>
+            prev.filter(
+              s =>
+                s.id !== linkedStaff?.id &&
+                (!barber.user_id || s.user_id !== barber.user_id)
+            )
+          );
+        }
+        return {
+          ok: true,
+          message: res.message || 'Staff member removed from your salon successfully.'
+        };
+      } catch (err: unknown) {
+        return {
+          ok: false,
+          message: sanitizeStaffRemovalError(err)
+        };
+      }
     },
     [activeShop, setBarbers, setStaffList]
   );

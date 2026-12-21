@@ -1,6 +1,5 @@
 import React, { ComponentRef, useRef, useState } from 'react';
 import {
-  Image,
   KeyboardAvoidingView,
   LayoutChangeEvent,
   Platform,
@@ -28,6 +27,7 @@ import {
   AppText,
   Button,
   Card,
+  TrimlyLogo,
   FieldError,
   FocusableInputHandle,
   FormErrorBanner,
@@ -324,12 +324,7 @@ export function AuthScreen({
               theme.shadows.md
             ]}
           >
-            <Image
-              source={require('../../../assets/trimly-logo-transparent.png')}
-              style={{ width: 42, height: 42 }}
-              resizeMode="contain"
-              accessibilityLabel="Trimly Partner"
-            />
+            <TrimlyLogo variant="transparent" size={42} accessibilityLabel="Trimly Partner" />
           </View>
           <AppText variant="title" weight="800">
             Trimly Partner

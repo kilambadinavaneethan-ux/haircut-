@@ -6,6 +6,7 @@ import { AppText, ModalSheet, useTheme } from '@quickcut/ui';
 interface AddStaffOptionsSheetProps {
   visible: boolean;
   onClose: () => void;
+  onSearchWorkerById: () => void;
   onCreateStaffAccount: () => void;
   onGenerateJoiningCode: () => void;
   onOpenInvitationHistory: () => void;
@@ -14,6 +15,7 @@ interface AddStaffOptionsSheetProps {
 export function AddStaffOptionsSheet({
   visible,
   onClose,
+  onSearchWorkerById,
   onCreateStaffAccount,
   onGenerateJoiningCode,
   onOpenInvitationHistory
@@ -23,6 +25,35 @@ export function AddStaffOptionsSheet({
   return (
     <ModalSheet visible={visible} onClose={onClose} title="Add Staff">
       <View style={styles.list}>
+        <Pressable
+          onPress={() => {
+            onClose();
+            onSearchWorkerById();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Search Worker by ID"
+          style={[
+            styles.optionRow,
+            {
+              borderColor: theme.colors.accentBorder,
+              backgroundColor: theme.colors.surface
+            }
+          ]}
+        >
+          <View style={[styles.iconWrap, { backgroundColor: theme.colors.ink }]}>
+            <Ionicons name="id-card-outline" size={20} color={theme.colors.accent} />
+          </View>
+          <View style={styles.textCol}>
+            <AppText variant="body" weight="700">
+              Search Worker by ID
+            </AppText>
+            <AppText variant="caption" color="secondary">
+              Find a Trimly professional and view their experience, ratings and skills before inviting them.
+            </AppText>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={theme.colors.accent} />
+        </Pressable>
+
         <Pressable
           onPress={() => {
             onClose();
@@ -80,7 +111,7 @@ export function AddStaffOptionsSheet({
               Invitation History
             </AppText>
             <AppText variant="caption" color="secondary">
-              View active, used, expired and revoked codes.
+              View pending, accepted, declined, expired and revoked invitations.
             </AppText>
           </View>
           <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />

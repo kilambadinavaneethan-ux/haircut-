@@ -1,7 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Platform, Pressable, Share, StyleSheet, Switch, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { type Language, Profile, Shop } from '@quickcut/shared';
+import {
+  type Language,
+  type MyProfessionalProfileState,
+  Profile,
+  Shop
+} from '@quickcut/shared';
 import {
   AppText,
   Avatar,
@@ -17,6 +22,9 @@ import {
   usePreferences,
   useTheme
 } from '@quickcut/ui';
+import { StaffJoiningRequestsSheet } from '../../components/StaffJoiningRequestsSheet';
+import { StaffPrivacySettingsSheet } from '../../components/StaffPrivacySettingsSheet';
+import { fetchMyProfessionalProfile } from '../../services/staffProfessionalService';
 import { fetchStaffBreakHistory } from '../../services/staffQueueService';
 import type { StaffNumbers } from '../../services/staffShopService';
 import {
@@ -108,16 +116,27 @@ export function ProfileScreen({
   const [breaks, setBreaks] = useState<
     { id: string; kind: string; started_at: string; ended_at: string | null }[]
   >([]);
+  const [profProfile, setProfProfile] = useState<MyProfessionalProfileState | null>(null);
+  const [joiningSheetOpen, setJoiningSheetOpen] = useState(false);
+  const [privacySheetOpen, setPrivacySheetOpen] = useState(false);
+
+  const loadProfessionalProfile = useCallback(async () => {
+    const res = await fetchMyProfessionalProfile();
+    if (res.success && res.profile) {
+      setProfProfile(res.profile);
+    }
+  }, []);
 
   useEffect(() => {
     let alive = true;
     void fetchStaffBreakHistory(userId, assignedShop.id).then(rows => {
       if (alive) setBreaks(rows);
     });
+    void loadProfessionalProfile();
     return () => {
       alive = false;
     };
-  }, [userId, assignedShop.id]);
+  }, [userId, assignedShop.id, loadProfessionalProfile]);
 
   useEffect(() => {
     if (!editing) {
@@ -168,11 +187,24 @@ export function ProfileScreen({
     }
   };
 
+  const handleCopyWorkerId = async () => {
+    const code = profProfile?.professional_code;
+    if (!code) return;
+    Alert.alert('Trimly Worker ID', code, [
+      { text: 'Share / Copy', onPress: () => void Share.share({ message: code }) },
+      { text: 'Close', style: 'cancel' }
+    ]);
+  };
+
   const handleShareStaffId = async () => {
+    const code = profProfile?.professional_code;
+    if (!code) return;
     try {
-      await Share.share({ message: userId });
+      await Share.share({
+        message: `My Trimly Worker ID: ${code} (${displayName})`
+      });
     } catch {
-      Alert.alert('Share Failed', 'Could not open share sheet for Staff ID.');
+      Alert.alert('Share Failed', 'Could not open share sheet for Worker ID.');
     }
   };
 
@@ -275,7 +307,7 @@ export function ProfileScreen({
           displayName={displayName}
           email={email}
           phone={profile?.phone}
-          userId={userId}
+          workerId={profProfile?.professional_code ?? null}
           specialization={specializationLabel}
           editing={editing}
           nameInput={nameInput}
@@ -287,7 +319,8 @@ export function ProfileScreen({
           onStartEdit={handleStartEdit}
           onCancelEdit={handleCancelEdit}
           onSave={handleSave}
-          onShareStaffId={handleShareStaffId}
+          onCopyWorkerId={() => void handleCopyWorkerId()}
+          onShareStaffId={() => void handleShareStaffId()}
         />
       </View>
 
@@ -336,6 +369,53 @@ export function ProfileScreen({
       {/* 4. SETTINGS */}
       <View style={styles.sectionGap}>
         <SectionCard title="Settings">
+          {/* Joining Requests */}
+          <Pressable
+            onPress={() => setJoiningSheetOpen(true)}
+            style={[styles.listRow, { borderBottomColor: theme.colors.borderSubtle }]}
+          >
+            <Ionicons name="mail-outline" size={20} color={theme.colors.accent} />
+            <View style={styles.settingTextCol}>
+              <AppText variant="body" weight="600">
+                Joining Requests
+              </AppText>
+              <AppText variant="caption" color="secondary">
+                Salon invitations &amp; profile access requests
+              </AppText>
+            </View>
+            {(profProfile?.pending_joining_requests ?? 0) +
+              (profProfile?.pending_access_requests ?? 0) >
+            0 ? (
+              <StatusPill
+                label={String(
+                  (profProfile?.pending_joining_requests ?? 0) +
+                    (profProfile?.pending_access_requests ?? 0)
+                )}
+                tone="warning"
+              />
+            ) : null}
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+          </Pressable>
+
+          {/* Privacy Settings */}
+          <Pressable
+            onPress={() => setPrivacySheetOpen(true)}
+            style={[styles.listRow, { borderBottomColor: theme.colors.borderSubtle }]}
+          >
+            <Ionicons name="shield-checkmark-outline" size={20} color={theme.colors.textSecondary} />
+            <View style={styles.settingTextCol}>
+              <AppText variant="body" weight="600">
+                Privacy Settings
+              </AppText>
+              <AppText variant="caption" color="secondary">
+                {profProfile?.is_discoverable
+                  ? 'Discoverable by Worker ID'
+                  : 'Profile hidden from Worker ID search'}
+              </AppText>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+          </Pressable>
+
           {/* Language */}
           <Pressable
             onPress={() => onChangeLanguage(language === 'en' ? 'ta' : 'en')}
@@ -460,6 +540,26 @@ export function ProfileScreen({
           </Pressable>
         </SectionCard>
       </View>
+
+      <StaffJoiningRequestsSheet
+        visible={joiningSheetOpen}
+        currentShopName={assignedShop.name}
+        hasActiveInChair={hasActiveInChair}
+        onClose={() => setJoiningSheetOpen(false)}
+        onChanged={joinedNewShop => {
+          void loadProfessionalProfile();
+          if (joinedNewShop) {
+            onRetryLoadShop?.();
+          }
+        }}
+      />
+
+      <StaffPrivacySettingsSheet
+        visible={privacySheetOpen}
+        profile={profProfile}
+        onClose={() => setPrivacySheetOpen(false)}
+        onUpdated={next => setProfProfile(next)}
+      />
     </Screen>
   );
 }

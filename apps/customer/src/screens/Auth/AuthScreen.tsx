@@ -1,7 +1,6 @@
 import React, { ComponentRef, useRef, useState } from 'react';
 import {
   Alert,
-  Image,
   KeyboardAvoidingView,
   LayoutChangeEvent,
   Platform,
@@ -23,7 +22,7 @@ import {
   validateTermsAccepted,
   CustomerGender
 } from '@quickcut/shared';
-import { AppText, Button, FocusableInputHandle, Screen, useTheme } from '@quickcut/ui';
+import { AppText, Button, FocusableInputHandle, Screen, TrimlyLogo, useTheme } from '@quickcut/ui';
 import {
   sendPasswordResetEmail,
   SessionUser,
@@ -340,19 +339,14 @@ export function AuthScreen({ onAuthSuccess, onBack }: AuthScreenProps) {
             style={[
               styles.logoCircle,
               {
-                backgroundColor: theme.colors.ink,
+                backgroundColor: '#381B15',
                 borderColor: theme.colors.accent
               },
               theme.shadows.md
             ]}
           >
             <View style={[styles.logoInnerBorder, { borderColor: theme.colors.accentBorder }]}>
-              <Image
-                source={require('../../../assets/trimly-logo-transparent.png')}
-                style={{ width: 46, height: 46 }}
-                resizeMode="contain"
-                accessibilityLabel="Trimly"
-              />
+              <TrimlyLogo variant="transparent" size={46} accessibilityLabel="Trimly" />
             </View>
           </View>
           <AppText variant="title" weight="800">

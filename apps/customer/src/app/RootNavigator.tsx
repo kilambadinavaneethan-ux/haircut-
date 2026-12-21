@@ -1,13 +1,13 @@
 import { watchPush } from '../services/notifications';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Animated,
   AppState,
   type AppStateStatus,
   BackHandler,
   Easing,
-  Image,
   StyleSheet,
   View
 } from 'react-native';
@@ -18,8 +18,8 @@ import { getSupabaseClient, resolveDeviceCoordinates } from '@quickcut/shared';
 import {
   AppText,
   FloatingTabBar,
-  LoadingState,
   openDeviceLocationSettings,
+  TrimlyLogo,
   usePreferences,
   useTheme
 } from '@quickcut/ui';
@@ -466,13 +466,11 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     return (
       <View style={[styles.loadingScreen, { backgroundColor: '#381B15' }]}>
         <StatusBar style="light" />
-        <Image
-          source={require('../../assets/trimly-logo-transparent.png')}
-          style={{ width: 88, height: 88, marginBottom: 8 }}
-          resizeMode="contain"
-          accessibilityLabel="Trimly"
-        />
-        <LoadingState message="Opening Trimly..." />
+        <TrimlyLogo variant="transparent" size={96} accessibilityLabel="Trimly" />
+        <ActivityIndicator size="small" color="#C9A968" style={{ marginTop: 14 }} />
+        <AppText variant="caption" style={{ color: '#FAF8F3', marginTop: 8 }}>
+          Opening Trimly...
+        </AppText>
       </View>
     );
   }

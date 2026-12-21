@@ -1,8 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Shop, StaffJoinCodeItem } from '@quickcut/shared';
+import {
+  formatWorkerRoleLabel,
+  type OwnerJoiningRequestItem,
+  type Shop,
+  type StaffJoinCodeItem
+} from '@quickcut/shared';
 import {
   AppText,
   Button,
@@ -18,8 +23,29 @@ import {
 } from '@quickcut/ui';
 import { formatSwitchCodeDateTime } from '../../components/SwitchCodesList';
 import { fetchShopJoinCodes, revokeOwnerJoinCode } from '../../services/ownerOperationsService';
+import {
+  fetchOwnerJoiningRequests,
+  revokeJoiningRequest,
+  sendJoiningRequest
+} from '../../services/workerProfileService';
 
-type InvitationFilter = 'all' | 'active' | 'used' | 'expired' | 'revoked';
+type InvitationFilter = 'all' | 'pending' | 'accepted' | 'declined' | 'expired' | 'revoked';
+
+type CombinedInviteRow =
+  | {
+      kind: 'direct';
+      id: string;
+      status: 'pending' | 'accepted' | 'declined' | 'expired' | 'revoked';
+      created_at: string;
+      data: OwnerJoiningRequestItem;
+    }
+  | {
+      kind: 'code';
+      id: string;
+      status: 'pending' | 'accepted' | 'expired' | 'revoked';
+      created_at: string;
+      data: StaffJoinCodeItem;
+    };
 
 interface InvitationHistoryScreenProps {
   activeShop: Shop;
@@ -28,23 +54,22 @@ interface InvitationHistoryScreenProps {
   refreshSignal?: number;
 }
 
-function getRoleDisplay(role: string): string {
-  switch (role) {
-    case 'senior_barber':
-      return 'Senior Stylist';
-    case 'manager':
-      return 'Manager';
-    default:
-      return 'Stylist';
-  }
+function mapCodeStatus(
+  status: StaffJoinCodeItem['status']
+): 'pending' | 'accepted' | 'expired' | 'revoked' {
+  if (status === 'active') return 'pending';
+  if (status === 'used') return 'accepted';
+  return status;
 }
 
-function getStatusPillProps(status: StaffJoinCodeItem['status']) {
+function getStatusPillProps(status: CombinedInviteRow['status']) {
   switch (status) {
-    case 'active':
-      return { label: 'Active', tone: 'success' as const };
-    case 'used':
-      return { label: 'Used', tone: 'info' as const };
+    case 'pending':
+      return { label: 'Pending', tone: 'warning' as const };
+    case 'accepted':
+      return { label: 'Accepted', tone: 'success' as const };
+    case 'declined':
+      return { label: 'Declined', tone: 'neutral' as const };
     case 'expired':
       return { label: 'Expired', tone: 'neutral' as const };
     case 'revoked':
@@ -62,22 +87,31 @@ export function InvitationHistoryScreen({
   const insets = useSafeAreaInsets();
   const [filter, setFilter] = useState<InvitationFilter>('all');
   const [codes, setCodes] = useState<StaffJoinCodeItem[]>([]);
+  const [directRequests, setDirectRequests] = useState<OwnerJoiningRequestItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const loadCodes = useCallback(
+  const loadAll = useCallback(
     async (isRefresh = false) => {
       if (isRefresh) setRefreshing(true);
       else setLoading(true);
       setErrorMsg(null);
-      const res = await fetchShopJoinCodes(activeShop.id);
-      if (!res.success) {
-        setErrorMsg(res.message || 'Could not load invitation history.');
-      } else {
-        setCodes(res.codes);
-      }
+
+      const [codesRes, reqRes] = await Promise.all([
+        fetchShopJoinCodes(activeShop.id),
+        fetchOwnerJoiningRequests(activeShop.id)
+      ]);
+
+      const errs: string[] = [];
+      if (!codesRes.success) errs.push(codesRes.message || 'Could not load joining codes.');
+      else setCodes(codesRes.codes);
+
+      if (!reqRes.success) errs.push(reqRes.message || 'Could not load direct invitations.');
+      else setDirectRequests(reqRes.requests);
+
+      if (errs.length > 0) setErrorMsg(errs.join(' '));
       setLoading(false);
       setRefreshing(false);
     },
@@ -85,44 +119,102 @@ export function InvitationHistoryScreen({
   );
 
   useEffect(() => {
-    void loadCodes(false);
-  }, [loadCodes, refreshSignal]);
+    void loadAll(false);
+  }, [loadAll, refreshSignal]);
 
-  const filteredCodes = useMemo(() => {
-    if (filter === 'all') return codes;
-    return codes.filter(c => c.status === filter);
-  }, [codes, filter]);
+  const combined = useMemo<CombinedInviteRow[]>(() => {
+    const rows: CombinedInviteRow[] = [
+      ...directRequests.map(d => ({
+        kind: 'direct' as const,
+        id: `direct-${d.id}`,
+        status: d.status,
+        created_at: d.created_at,
+        data: d
+      })),
+      ...codes.map(c => ({
+        kind: 'code' as const,
+        id: `code-${c.id}`,
+        status: mapCodeStatus(c.status),
+        created_at: c.created_at,
+        data: c
+      }))
+    ];
+    return rows.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  }, [codes, directRequests]);
 
-  const handleRevoke = (item: StaffJoinCodeItem) => {
+  const filtered = useMemo(() => {
+    if (filter === 'all') return combined;
+    return combined.filter(row => row.status === filter);
+  }, [combined, filter]);
+
+  const handleRevokeCode = (item: StaffJoinCodeItem) => {
     showConfirmDialog({
       title: 'Revoke Joining Code',
-      message: `Revoke this invitation${item.label ? ` (${item.label})` : ''}? It will stop working immediately.`,
+      message: `Revoke this joining code${item.label ? ` (${item.label})` : ''}? It will stop working immediately.`,
       confirmLabel: 'Revoke',
       cancelLabel: 'Keep Active',
       destructive: true,
       onConfirm: async () => {
-        setRevokingId(item.id);
+        setBusyId(`code-${item.id}`);
         setErrorMsg(null);
         const res = await revokeOwnerJoinCode(item.id);
-        if (!res.success) {
-          setErrorMsg(res.message || 'Could not revoke this code.');
-        } else {
-          await loadCodes(false);
-        }
-        setRevokingId(null);
+        if (!res.success) setErrorMsg(res.message || 'Could not revoke this code.');
+        else await loadAll(false);
+        setBusyId(null);
       }
     });
+  };
+
+  const handleRevokeDirect = (item: OwnerJoiningRequestItem) => {
+    showConfirmDialog({
+      title: 'Revoke Joining Request',
+      message: `Revoke your invitation to ${item.worker_name} (${item.worker_id})?`,
+      confirmLabel: 'Revoke',
+      cancelLabel: 'Keep Pending',
+      destructive: true,
+      onConfirm: async () => {
+        setBusyId(`direct-${item.id}`);
+        setErrorMsg(null);
+        const res = await revokeJoiningRequest(item.id);
+        if (!res.success) setErrorMsg(res.message);
+        else await loadAll(false);
+        setBusyId(null);
+      }
+    });
+  };
+
+  const handleResendDirect = async (item: OwnerJoiningRequestItem) => {
+    setBusyId(`direct-${item.id}`);
+    setErrorMsg(null);
+    const validRole = ['barber', 'senior_barber', 'manager', 'receptionist'].includes(
+      item.proposed_role
+    )
+      ? (item.proposed_role as 'barber' | 'senior_barber' | 'manager' | 'receptionist')
+      : 'barber';
+    const res = await sendJoiningRequest({
+      workerId: item.worker_id,
+      shopId: activeShop.id,
+      proposedRole: validRole,
+      message: item.message ?? undefined,
+      validHours: 24
+    });
+    setBusyId(null);
+    if (!res.success) {
+      Alert.alert('Unable to Resend', res.message);
+      return;
+    }
+    Alert.alert('Sent', 'Joining request sent successfully.');
+    await loadAll(false);
   };
 
   return (
     <Screen
       scroll
       refreshing={refreshing}
-      onRefresh={() => void loadCodes(true)}
+      onRefresh={() => void loadAll(true)}
       bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + Math.max(insets.bottom, 12) + 20}
       edges={['left', 'right']}
     >
-      {/* Header */}
       <View style={styles.topHeader}>
         <Pressable onPress={onBack} hitSlop={8} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color={theme.colors.text} />
@@ -143,9 +235,10 @@ export function InvitationHistoryScreen({
         <FilterChips
           scrollable
           options={[
-            { key: 'all', label: `All (${codes.length})` },
-            { key: 'active', label: 'Active' },
-            { key: 'used', label: 'Used' },
+            { key: 'all', label: `All (${combined.length})` },
+            { key: 'pending', label: 'Pending' },
+            { key: 'accepted', label: 'Accepted' },
+            { key: 'declined', label: 'Declined' },
             { key: 'expired', label: 'Expired' },
             { key: 'revoked', label: 'Revoked' }
           ]}
@@ -156,15 +249,15 @@ export function InvitationHistoryScreen({
 
       {errorMsg ? (
         <View style={styles.sectionGap}>
-          <ErrorBanner message={errorMsg} onRetry={() => void loadCodes(false)} />
+          <ErrorBanner message={errorMsg} onRetry={() => void loadAll(false)} />
         </View>
       ) : null}
 
       {loading && !refreshing ? (
         <LoadingState message="Loading invitations..." size="small" />
-      ) : codes.length === 0 ? (
+      ) : combined.length === 0 ? (
         <Card style={styles.emptyCard}>
-          <Ionicons name="key-outline" size={26} color={theme.colors.textMuted} />
+          <Ionicons name="mail-open-outline" size={26} color={theme.colors.textMuted} />
           <AppText variant="body" weight="700">
             No invitations yet.
           </AppText>
@@ -175,7 +268,7 @@ export function InvitationHistoryScreen({
             onPress={onOpenGenerateCode}
           />
         </Card>
-      ) : filteredCodes.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <Card style={styles.emptyCard}>
           <AppText variant="body" weight="600" color="secondary">
             No {filter} invitations found.
@@ -183,19 +276,72 @@ export function InvitationHistoryScreen({
         </Card>
       ) : (
         <View style={styles.cardsGap}>
-          {filteredCodes.map(item => {
-            const pill = getStatusPillProps(item.status);
-            const isRevoking = revokingId === item.id;
+          {filtered.map(row => {
+            const pill = getStatusPillProps(row.status);
+            const isBusy = busyId === row.id;
 
+            if (row.kind === 'direct') {
+              const item = row.data;
+              return (
+                <Card key={row.id} padding={14} style={styles.inviteCard}>
+                  <View style={styles.cardTop}>
+                    <View style={styles.infoCol}>
+                      <AppText variant="body" weight="700" numberOfLines={1}>
+                        {item.worker_name}
+                      </AppText>
+                      <AppText variant="caption" color="accent" weight="700">
+                        {item.worker_id} · Direct Request
+                      </AppText>
+                      <AppText variant="caption" color="secondary">
+                        {item.shop_name} · {formatWorkerRoleLabel(item.proposed_role)}
+                      </AppText>
+                    </View>
+                    <StatusPill label={pill.label} tone={pill.tone} />
+                  </View>
+
+                  <AppText variant="micro" color="muted">
+                    Sent {formatSwitchCodeDateTime(item.created_at)} · Expires{' '}
+                    {formatSwitchCodeDateTime(item.expires_at)}
+                  </AppText>
+
+                  {item.status === 'pending' ? (
+                    <View style={styles.activeActions}>
+                      <Button
+                        label="Revoke"
+                        variant="danger"
+                        size="sm"
+                        loading={isBusy}
+                        disabled={isBusy}
+                        onPress={() => handleRevokeDirect(item)}
+                      />
+                    </View>
+                  ) : item.status === 'expired' ? (
+                    <View style={styles.activeActions}>
+                      <Button
+                        label="Resend"
+                        variant="outline"
+                        size="sm"
+                        icon="refresh-outline"
+                        loading={isBusy}
+                        disabled={isBusy}
+                        onPress={() => void handleResendDirect(item)}
+                      />
+                    </View>
+                  ) : null}
+                </Card>
+              );
+            }
+
+            const item = row.data;
             return (
-              <Card key={item.id} padding={14} style={styles.inviteCard}>
+              <Card key={row.id} padding={14} style={styles.inviteCard}>
                 <View style={styles.cardTop}>
                   <View style={styles.infoCol}>
                     <AppText variant="body" weight="700" numberOfLines={1}>
                       {item.label || 'Staff Joining Code'}
                     </AppText>
                     <AppText variant="caption" color="secondary">
-                      Role: {getRoleDisplay(item.staff_role)}
+                      Joining Code · Role: {formatWorkerRoleLabel(item.staff_role)}
                     </AppText>
                   </View>
                   <StatusPill label={pill.label} tone={pill.tone} />
@@ -218,9 +364,9 @@ export function InvitationHistoryScreen({
                       label="Revoke"
                       variant="danger"
                       size="sm"
-                      loading={isRevoking}
-                      disabled={isRevoking}
-                      onPress={() => handleRevoke(item)}
+                      loading={isBusy}
+                      disabled={isBusy}
+                      onPress={() => handleRevokeCode(item)}
                     />
                   </View>
                 ) : null}

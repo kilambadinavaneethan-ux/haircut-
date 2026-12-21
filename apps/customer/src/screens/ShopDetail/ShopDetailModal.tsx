@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { Barber } from '@quickcut/shared';
-import { AppText, Button, FilterChips, Input, StatusPill } from '@quickcut/ui';
+import { AppText, Button, ErrorBanner, FilterChips, Input, LoadingState, StatusPill } from '@quickcut/ui';
 import { BookingTypeSheet } from '../../components/BookingTypeSheet';
 import { StylistSelectorSheet } from '../../components/StylistSelectorSheet';
 import { type BookingMode, useShopDetail } from '../../hooks/useShopDetail';
@@ -9,7 +9,12 @@ import { openShopDirections, type ShopWithQueueInfo } from '../../utils/geo';
 import { JoinQueueFooter } from './JoinQueueFooter';
 import { SalonDetailBottomSheet } from './SalonDetailBottomSheet';
 import { ShopInfoSection, ShopStylistsSection } from './ShopBarbersQueueSection';
-import { ShopDetailHeader, ShopDetailTabKey } from './ShopDetailHeader';
+import {
+  ShopDetailCompactHeader,
+  ShopDetailHeader,
+  type ShopDetailTabKey,
+  ShopDetailTabs
+} from './ShopDetailHeader';
 import { ShopAnalysisSection } from './ShopAnalysisSection';
 import { ShopReviews } from './ShopReviews';
 import { ShopServicesSection } from './ShopServicesSection';
@@ -89,6 +94,7 @@ export function ShopDetailModal({
     customerNotes,
     setCustomerNotes,
     appointmentSuccessMsg,
+    availabilityNotice,
     isJoining,
     catalogError,
     checkoutError,
@@ -138,8 +144,23 @@ export function ShopDetailModal({
       onChangeTab={setActiveTab}
       errorMsg={catalogError}
       onRetry={reloadCatalog}
+      showTabs={false}
     />
   );
+
+  const compactHeaderElement = (
+    <ShopDetailCompactHeader
+      shop={shop}
+      favourite={favourite}
+      openEvaluation={openEvaluation}
+      queueLength={queueLength}
+      estimatedWaitMinutes={estimatedWaitMinutes}
+      onToggleFavourite={onFavourite}
+      onClose={onClose}
+    />
+  );
+
+  const tabsElement = <ShopDetailTabs activeTab={activeTab} onChangeTab={setActiveTab} />;
 
   const footerElement = (
     <JoinQueueFooter
@@ -170,7 +191,10 @@ export function ShopDetailModal({
       visible={visible}
       onClose={onClose}
       header={headerElement}
-      footer={footerElement}
+      compactHeader={compactHeaderElement}
+      tabs={tabsElement}
+      footer={activeTab === 'services' ? footerElement : undefined}
+      resetKey={shop.id}
     >
       {activeTab === 'services' ? (
         <View style={styles.stack}>
@@ -208,26 +232,51 @@ export function ShopDetailModal({
               <AppText variant="body" weight="700">
                 Choose Date & Time Slot
               </AppText>
-              <FilterChips
-                scrollable
-                options={dateOptions.map(d => ({ key: d.date, label: d.label }))}
-                value={appointmentDate}
-                onChange={setAppointmentDate}
-              />
 
-              {appointmentSlots.filter(s => s.available).length === 0 ? (
+              {availabilityNotice ? (
+                <StatusPill
+                  label={availabilityNotice}
+                  tone="warning"
+                  icon="information-circle-outline"
+                />
+              ) : null}
+
+              {loadingServices ? (
+                <LoadingState message="Checking available dates..." />
+              ) : catalogError ? (
+                <ErrorBanner
+                  message="Unable to load available dates. Please try again."
+                  retryLabel="Retry"
+                  onRetry={reloadCatalog}
+                />
+              ) : dateOptions.length === 0 ? (
                 <AppText variant="caption" color="muted">
-                  No open slots on this date for the selected duration. Try another date.
+                  No appointments are available during this period. Please check again later.
                 </AppText>
               ) : (
-                <FilterChips
-                  scrollable
-                  options={appointmentSlots
-                    .filter(s => s.available)
-                    .map(s => ({ key: s.startIso, label: s.label }))}
-                  value={selectedSlotIso ?? ''}
-                  onChange={setSelectedSlotIso}
-                />
+                <>
+                  <FilterChips
+                    scrollable
+                    options={dateOptions.map(d => ({ key: d.date, label: d.label }))}
+                    value={appointmentDate}
+                    onChange={setAppointmentDate}
+                  />
+
+                  {appointmentSlots.filter(s => s.available).length === 0 ? (
+                    <AppText variant="caption" color="muted">
+                      No open slots on this date for the selected duration. Try another date.
+                    </AppText>
+                  ) : (
+                    <FilterChips
+                      scrollable
+                      options={appointmentSlots
+                        .filter(s => s.available)
+                        .map(s => ({ key: s.startIso, label: s.label }))}
+                      value={selectedSlotIso ?? ''}
+                      onChange={setSelectedSlotIso}
+                    />
+                  )}
+                </>
               )}
 
               <Input

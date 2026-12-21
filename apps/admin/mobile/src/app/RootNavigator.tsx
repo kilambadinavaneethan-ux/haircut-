@@ -8,6 +8,7 @@ import {
   FloatingTabBar,
   type FloatingTabItem,
   IconButton,
+  TrimlyLogo,
   useTheme
 } from '@quickcut/ui';
 import {
@@ -131,10 +132,11 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
 
   if (authLoading) {
     return (
-      <View style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}>
-        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
-        <ActivityIndicator size="large" color={theme.colors.ink} />
-        <AppText variant="body" color="secondary">
+      <View style={[styles.centerContainer, { backgroundColor: '#381B15' }]}>
+        <StatusBar style="light" />
+        <TrimlyLogo variant="transparent" size={76} accessibilityLabel="Trimly Admin" />
+        <ActivityIndicator size="small" color="#C9A968" />
+        <AppText variant="body" style={{ color: '#FAF8F3' }}>
           Loading Trimly Admin...
         </AppText>
       </View>

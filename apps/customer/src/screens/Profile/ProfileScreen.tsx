@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   BackHandler,
-  Image,
   ScrollView,
   Share,
   StyleSheet,
@@ -27,6 +26,7 @@ import {
   AppText,
   ErrorBanner,
   showConfirmDialog,
+  TrimlyLogo,
   UI_FLOATING_TAB_BAR_HEIGHT,
   usePreferences,
   useTheme
@@ -510,17 +510,18 @@ export function ProfileScreen({
             >
               <View pointerEvents="none" style={styles.walletGradientGlowTop} />
               <View pointerEvents="none" style={styles.walletGradientGlowBottom} />
-              <Image
-                source={require('../../../assets/trimly-logo-transparent.png')}
+              <TrimlyLogo
+                variant="watermark"
+                size={116}
+                opacity={0.14}
                 style={styles.walletWatermark}
-                resizeMode="contain"
               />
               <View style={styles.walletTopRow}>
                 <View style={styles.walletTitleRow}>
-                  <Image
-                    source={require('../../../assets/trimly-logo-transparent.png')}
-                    style={styles.walletMiniLogo}
-                    resizeMode="contain"
+                  <TrimlyLogo
+                    variant="transparent"
+                    size={22}
+                    accessibilityLabel="Trimly Wallet"
                   />
                   <AppText variant="subheading" weight="800" style={{ color: '#FFFFFF' }}>
                     {translate('wallet.title', language)}
@@ -1072,10 +1073,7 @@ const styles = StyleSheet.create({
   walletWatermark: {
     position: 'absolute',
     right: -14,
-    bottom: -14,
-    width: 116,
-    height: 116,
-    opacity: 0.14
+    bottom: -14
   },
   walletTopRow: {
     flexDirection: 'row',
@@ -1103,10 +1101,6 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 8,
     paddingVertical: 2
-  },
-  walletMiniLogo: {
-    width: 22,
-    height: 22
   },
   viewWalletPill: {
     backgroundColor: '#C9A968',

@@ -58,7 +58,7 @@ export function AdminSidebar({
               width: 36,
               height: 36,
               borderRadius: 8,
-              background: 'var(--bg-sidebar-chip)',
+              background: '#381B15',
               border: '1px solid var(--accent-gold)',
               color: 'var(--accent-gold)',
               display: 'flex',

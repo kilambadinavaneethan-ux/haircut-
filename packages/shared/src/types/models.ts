@@ -3,7 +3,13 @@ import { Database } from './database';
 export type Profile = Database['public']['Tables']['profiles']['Row'];
 export type Shop = Database['public']['Tables']['shops']['Row'];
 export type ShopStaff = Database['public']['Tables']['shop_staff']['Row'];
-export type Barber = Database['public']['Tables']['barbers']['Row'];
+export type BarberMembershipStatus = 'active' | 'inactive' | 'former';
+export type Barber = Database['public']['Tables']['barbers']['Row'] & {
+  membership_status?: BarberMembershipStatus;
+  removed_at?: string | null;
+  removed_by?: string | null;
+  removal_reason?: string | null;
+};
 export type Service = Database['public']['Tables']['services']['Row'];
 export type QueueEntry = Database['public']['Tables']['queue_entries']['Row'];
 export type FeeRecord = Database['public']['Tables']['fee_records']['Row'];

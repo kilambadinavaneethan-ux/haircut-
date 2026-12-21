@@ -11,7 +11,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { formatCurrencyINR, generateQueueQRPayload, QueueEntryWithDetails } from '@quickcut/shared';
+import {
+  formatCurrencyINR,
+  generateQueueQRPayload,
+  QueueEntryWithDetails,
+  translate
+} from '@quickcut/shared';
 import {
   AppText,
   Button,
@@ -24,6 +29,7 @@ import {
   showConfirmDialog,
   StatusPill,
   UI_FLOATING_TAB_BAR_HEIGHT,
+  usePreferences,
   useTheme
 } from '@quickcut/ui';
 import type { ActiveTicketViewState } from '../../hooks/useActiveTicket';
@@ -88,6 +94,8 @@ export function LiveQueueScreen({
   onSignOut
 }: LiveQueueScreenProps) {
   const theme = useTheme();
+  const { display } = usePreferences();
+  const lang = display.language;
   const insets = useSafeAreaInsets();
   const [servicesExpanded, setServicesExpanded] = useState(false);
   const [qrModalVisible, setQrModalVisible] = useState(false);
@@ -715,11 +723,33 @@ export function LiveQueueScreen({
               ))}
 
               {serviceSummary.hasConvenienceFee ? (
+                <>
+                  <DetailRow
+                    label="Convenience fee"
+                    value={formatCurrencyINR(serviceSummary.feePaise)}
+                  />
+                  <View
+                    style={[
+                      styles.feeNoteBox,
+                      {
+                        backgroundColor:
+                          theme.mode === 'dark' ? theme.colors.surfaceMuted : '#FBF4E6',
+                        borderColor:
+                          theme.mode === 'dark' ? theme.colors.border : '#E9D9B8'
+                      }
+                    ]}
+                  >
+                    <AppText variant="micro" color="secondary" style={styles.feeNoteText}>
+                      {translate('convenience_fee_note', lang)}
+                    </AppText>
+                  </View>
+                </>
+              ) : (
                 <DetailRow
-                  label="Trimly convenience fee"
-                  value={formatCurrencyINR(serviceSummary.feePaise)}
+                  label="Convenience fee"
+                  value={lang === 'ta' ? 'இலவசம்' : 'FREE'}
                 />
-              ) : null}
+              )}
 
               {serviceSummary.totalAmountLabel ? (
                 <DetailRow label="Total" value={serviceSummary.totalAmountLabel} />
@@ -870,8 +900,27 @@ export function LiveQueueScreen({
           />
           <DetailRow label="Check-in Status" value={qrPassState.badgeLabel} />
           {serviceSummary.hasConvenienceFee ? (
-            <DetailRow label="Convenience Fee" value={formatCurrencyINR(serviceSummary.feePaise)} />
-          ) : null}
+            <>
+              <DetailRow label="Convenience fee" value={formatCurrencyINR(serviceSummary.feePaise)} />
+              <View
+                style={[
+                  styles.feeNoteBox,
+                  {
+                    backgroundColor:
+                      theme.mode === 'dark' ? theme.colors.surfaceMuted : '#FBF4E6',
+                    borderColor:
+                      theme.mode === 'dark' ? theme.colors.border : '#E9D9B8'
+                  }
+                ]}
+              >
+                <AppText variant="micro" color="secondary" style={styles.feeNoteText}>
+                  {translate('convenience_fee_note', lang)}
+                </AppText>
+              </View>
+            </>
+          ) : (
+            <DetailRow label="Convenience fee" value={lang === 'ta' ? 'இலவசம்' : 'FREE'} />
+          )}
           {serviceSummary.totalAmountLabel ? (
             <DetailRow label="Total Amount" value={serviceSummary.totalAmountLabel} />
           ) : null}
@@ -1061,5 +1110,16 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     gap: 2
+  },
+  feeNoteBox: {
+    marginTop: 2,
+    marginBottom: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1
+  },
+  feeNoteText: {
+    lineHeight: 16
   }
 });

@@ -55,6 +55,16 @@ export const TRANSLATIONS: Record<string, { en: string; ta: string }> = {
   available_time: { en: 'Available Time', ta: 'கிடைக்கும் நேரம்' },
   estimated_duration: { en: 'Estimated Duration', ta: 'மதிப்பிடப்பட்ட நேரம்' },
   convenience_fee: { en: 'Convenience Fee', ta: 'வசதிக் கட்டணம்' },
+  convenience_fee_free: { en: 'Convenience fee: FREE', ta: 'வசதிக் கட்டணம்: இலவசம்' },
+  convenience_fee_waived: { en: 'Convenience fee: Waived', ta: 'வசதிக் கட்டணம்: தள்ளுபடி' },
+  convenience_fee_loading: {
+    en: 'Checking convenience fee...',
+    ta: 'வசதிக் கட்டணம் சரிபார்க்கப்படுகிறது...'
+  },
+  convenience_fee_note: {
+    en: 'Sorry for the extra charge! This small fee helps us maintain and improve Trimly. Thank you for supporting us. ❤️',
+    ta: 'கூடுதல் கட்டணத்திற்கு மன்னிக்கவும்! இந்தச் சிறிய கட்டணம் Trimly செயலியைப் பராமரிக்கவும் மேம்படுத்தவும் உதவுகிறது. உங்கள் ஆதரவுக்கு நன்றி. ❤️'
+  },
   total_amount: { en: 'Total Amount', ta: 'மொத்தத் தொகை' },
   any_qualified_stylist: { en: 'Any Qualified Stylist', ta: 'தகுதியான எந்த சேவையாளரும்' },
   male_stylist: { en: 'Male Stylist', ta: 'ஆண் சேவையாளர்' },
@@ -331,7 +341,40 @@ export const TRANSLATIONS: Record<string, { en: string; ta: string }> = {
   'salon_images.title': { en: 'Salon Images', ta: 'சலூன் படங்கள்' },
   'salon_images.preview_customer': { en: 'Preview Customer View', ta: 'வாடிக்கையாளர் பார்வை' },
   'salon_images.approvals_title': { en: 'Salon Image Approvals', ta: 'சலூன் பட ஒப்புதல்கள்' },
-  'salon_images.settings_title': { en: 'Storage & Image Settings', ta: 'சேமிப்பகம் & பட அமைப்புகள்' }
+  'salon_images.settings_title': { en: 'Storage & Image Settings', ta: 'சேமிப்பகம் & பட அமைப்புகள்' },
+  'worker.search_title': { en: 'Search Worker by ID', ta: 'ஐடி மூலம் பணியாளரைத் தேடு' },
+  'worker.search_desc': {
+    en: 'Find a Trimly professional and view their experience, ratings and skills before inviting them.',
+    ta: 'அழைப்பதற்கு முன் டிரிம்லி நிபுணரின் அனுபவம், மதிப்பீடுகள் மற்றும் திறன்களைப் பார்க்கவும்.'
+  },
+  'worker.search_placeholder': {
+    en: 'Enter Trimly Worker ID',
+    ta: 'டிரிம்லி பணியாளர் ஐடியை உள்ளிடவும்'
+  },
+  'worker.search_btn': { en: 'Search Worker', ta: 'பணியாளரைத் தேடு' },
+  'worker.unavailable': {
+    en: 'Worker profile unavailable. Please check the Worker ID.',
+    ta: 'பணியாளர் சுயவிவரம் கிடைக்கவில்லை. ஐடியைச் சரிபார்க்கவும்.'
+  },
+  'worker.already_member': {
+    en: 'This worker is already a member of your salon.',
+    ta: 'இந்தப் பணியாளர் ஏற்கனவே உங்கள் சலூனில் உள்ளார்.'
+  },
+  'worker.send_request': { en: 'Send Joining Request', ta: 'இணைப்புக் கோரிக்கை அனுப்பு' },
+  'worker.request_sent': {
+    en: 'Joining request sent successfully.',
+    ta: 'இணைப்புக் கோரிக்கை வெற்றிகரமாக அனுப்பப்பட்டது.'
+  },
+  'worker.request_access': {
+    en: 'Request Full Profile Access',
+    ta: 'முழு சுயவிவர அணுகலைக் கோரு'
+  },
+  'worker.joining_requests': { en: 'Joining Requests', ta: 'இணைப்புக் கோரிக்கைகள்' },
+  'worker.privacy_settings': { en: 'Privacy Settings', ta: 'தனியுரிமை அமைப்புகள்' },
+  'worker.discoverable_label': {
+    en: 'Allow salon owners to find my professional profile using my Worker ID.',
+    ta: 'எனது பணியாளர் ஐடி மூலம் சலூன் உரிமையாளர்கள் என் சுயவிவரத்தைக் கண்டறிய அனுமதிக்கவும்.'
+  }
 };
 
 export function translate(key: string, lang: Language = 'en'): string {

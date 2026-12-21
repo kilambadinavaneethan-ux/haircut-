@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   type Barber,
   getApprovedSalonCoverUrl,
+  getApprovedSalonLogoUrl,
   getSalonTypeBadge,
   type ShopOpenEvaluation
 } from '@quickcut/shared';
@@ -12,6 +13,7 @@ import {
   ErrorBanner,
   FullscreenImageViewer,
   SalonCoverPhoto,
+  SalonLogo,
   useTheme
 } from '@quickcut/ui';
 import { formatCompactDistance, formatShortTime12h } from '../../utils/discoveryFilters';
@@ -19,6 +21,189 @@ import type { ShopWithQueueInfo } from '../../utils/geo';
 import { ShopBarbersQueueSection } from './ShopBarbersQueueSection';
 
 export type ShopDetailTabKey = 'services' | 'reviews' | 'analysis' | 'info';
+
+export const SHOP_DETAIL_TABS: readonly { key: ShopDetailTabKey; label: string }[] = [
+  { key: 'services', label: 'Services' },
+  { key: 'reviews', label: 'Reviews' },
+  { key: 'analysis', label: 'Analysis' },
+  { key: 'info', label: 'Info' }
+];
+
+export const COMPACT_HEADER_HEIGHT = 60;
+export const STICKY_TABS_HEIGHT = 46;
+
+function buildQueueSummaryLine(params: {
+  shop: ShopWithQueueInfo;
+  openEvaluation: ShopOpenEvaluation;
+  queueLength: number | null;
+  estimatedWaitMinutes: number;
+}): string {
+  const { shop, openEvaluation, queueLength, estimatedWaitMinutes } = params;
+  if (
+    !openEvaluation.withinHours ||
+    openEvaluation.reason === 'holiday' ||
+    openEvaluation.reason === 'emergency_closed' ||
+    openEvaluation.reason === 'unapproved'
+  ) {
+    return `Live queue closed · Opens at ${formatShortTime12h(shop.opening_time)}`;
+  }
+  if (openEvaluation.reason === 'paused') {
+    return queueLength == null ? 'Queue paused right now' : `${queueLength} waiting · Queue paused`;
+  }
+  if (queueLength == null || estimatedWaitMinutes < 0) {
+    return shop.stale ? 'Queue offline · Pull to refresh later' : 'Queue status unavailable';
+  }
+  if (estimatedWaitMinutes < 5) {
+    return `${queueLength} waiting · Ready in under 5 minutes`;
+  }
+  return `${queueLength} waiting · Est. ${estimatedWaitMinutes} mins wait`;
+}
+
+function buildCompactWaitLine(params: {
+  shop: ShopWithQueueInfo;
+  openEvaluation: ShopOpenEvaluation;
+  queueLength: number | null;
+  estimatedWaitMinutes: number;
+}): string {
+  const { shop, openEvaluation, queueLength, estimatedWaitMinutes } = params;
+  if (!openEvaluation.isOpen) {
+    return openEvaluation.reason === 'paused'
+      ? 'Queue paused'
+      : `Closed · Opens ${formatShortTime12h(shop.opening_time)}`;
+  }
+  if (queueLength == null || estimatedWaitMinutes < 0) {
+    return shop.stale ? 'Queue offline' : `Open until ${formatShortTime12h(shop.closing_time)}`;
+  }
+  return estimatedWaitMinutes < 5
+    ? `${queueLength} waiting · < 5 min wait`
+    : `${queueLength} waiting · ~${estimatedWaitMinutes} min wait`;
+}
+
+interface ShopDetailTabsProps {
+  activeTab: ShopDetailTabKey;
+  onChangeTab: (tab: ShopDetailTabKey) => void;
+}
+
+export function ShopDetailTabs({ activeTab, onChangeTab }: ShopDetailTabsProps) {
+  const theme = useTheme();
+  return (
+    <View
+      style={[
+        styles.tabRow,
+        {
+          backgroundColor: theme.colors.surface,
+          borderBottomColor: theme.colors.borderSubtle
+        }
+      ]}
+    >
+      {SHOP_DETAIL_TABS.map(tab => {
+        const isActive = activeTab === tab.key;
+        return (
+          <TouchableOpacity
+            key={tab.key}
+            onPress={() => onChangeTab(tab.key)}
+            activeOpacity={0.8}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: isActive }}
+            style={[
+              styles.tabBtn,
+              isActive && {
+                borderBottomColor: theme.colors.ink,
+                borderBottomWidth: 2.5
+              }
+            ]}
+          >
+            <AppText
+              variant="body"
+              weight={isActive ? '800' : '600'}
+              color={isActive ? 'ink' : 'muted'}
+              numberOfLines={1}
+            >
+              {tab.label}
+            </AppText>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
+interface ShopDetailCompactHeaderProps {
+  shop: ShopWithQueueInfo;
+  favourite: boolean;
+  openEvaluation: ShopOpenEvaluation;
+  queueLength: number | null;
+  estimatedWaitMinutes: number;
+  onToggleFavourite: (shopId: string) => void;
+  onClose: () => void;
+}
+
+export function ShopDetailCompactHeader({
+  shop,
+  favourite,
+  openEvaluation,
+  queueLength,
+  estimatedWaitMinutes,
+  onToggleFavourite,
+  onClose
+}: ShopDetailCompactHeaderProps) {
+  const theme = useTheme();
+  const logoUrl = getApprovedSalonLogoUrl(shop);
+  const subtitle = buildCompactWaitLine({
+    shop,
+    openEvaluation,
+    queueLength,
+    estimatedWaitMinutes
+  });
+
+  return (
+    <View
+      style={[
+        styles.compactBar,
+        {
+          backgroundColor: theme.colors.surface,
+          borderBottomColor: theme.colors.borderSubtle
+        }
+      ]}
+    >
+      <TouchableOpacity
+        onPress={onClose}
+        activeOpacity={0.75}
+        accessibilityRole="button"
+        accessibilityLabel="Close salon details"
+        style={[styles.compactIconBtn, { backgroundColor: theme.colors.surfaceMuted }]}
+      >
+        <Ionicons name="close" size={19} color={theme.colors.text} />
+      </TouchableOpacity>
+
+      <SalonLogo name={shop.name} uri={logoUrl} size={34} />
+
+      <View style={styles.compactTitleCol}>
+        <AppText variant="body" weight="800" numberOfLines={1} color="primary">
+          {shop.name}
+        </AppText>
+        <AppText variant="micro" weight="600" numberOfLines={1} color="secondary">
+          {subtitle}
+        </AppText>
+      </View>
+
+      <TouchableOpacity
+        onPress={() => onToggleFavourite(shop.id)}
+        activeOpacity={0.75}
+        accessibilityRole="button"
+        accessibilityLabel={favourite ? 'Remove from favourites' : 'Save to favourites'}
+        accessibilityState={{ selected: favourite }}
+        style={styles.compactIconBtn}
+      >
+        <Ionicons
+          name={favourite ? 'heart' : 'heart-outline'}
+          size={20}
+          color={favourite ? theme.colors.status.danger.solid : theme.colors.text}
+        />
+      </TouchableOpacity>
+    </View>
+  );
+}
 
 interface ShopDetailHeaderProps {
   shop: ShopWithQueueInfo;
@@ -35,14 +220,9 @@ interface ShopDetailHeaderProps {
   onChangeTab: (tab: ShopDetailTabKey) => void;
   errorMsg: string | null;
   onRetry: () => void;
+  /** Set false when tabs are rendered separately as a sticky bar in SalonDetailBottomSheet. */
+  showTabs?: boolean;
 }
-
-const TABS: readonly { key: ShopDetailTabKey; label: string }[] = [
-  { key: 'services', label: 'Services' },
-  { key: 'reviews', label: 'Reviews' },
-  { key: 'analysis', label: 'Analysis' },
-  { key: 'info', label: 'Info' }
-];
 
 export function ShopDetailHeader({
   shop,
@@ -58,7 +238,8 @@ export function ShopDetailHeader({
   activeTab,
   onChangeTab,
   errorMsg,
-  onRetry
+  onRetry,
+  showTabs = true
 }: ShopDetailHeaderProps) {
   const theme = useTheme();
   const [queueExpanded, setQueueExpanded] = useState(false);
@@ -85,24 +266,12 @@ export function ShopDetailHeader({
     Boolean
   );
 
-  let queueLine: string;
-  if (
-    !openEvaluation.withinHours ||
-    openEvaluation.reason === 'holiday' ||
-    openEvaluation.reason === 'emergency_closed' ||
-    openEvaluation.reason === 'unapproved'
-  ) {
-    queueLine = `Live queue closed · Opens at ${formatShortTime12h(shop.opening_time)}`;
-  } else if (openEvaluation.reason === 'paused') {
-    queueLine =
-      queueLength == null ? 'Queue paused right now' : `${queueLength} waiting · Queue paused`;
-  } else if (queueLength == null || estimatedWaitMinutes < 0) {
-    queueLine = shop.stale ? 'Queue offline · Pull to refresh later' : 'Queue status unavailable';
-  } else if (estimatedWaitMinutes < 5) {
-    queueLine = `${queueLength} waiting · Ready in under 5 minutes`;
-  } else {
-    queueLine = `${queueLength} waiting · Est. ${estimatedWaitMinutes} mins wait`;
-  }
+  const queueLine = buildQueueSummaryLine({
+    shop,
+    openEvaluation,
+    queueLength,
+    estimatedWaitMinutes
+  });
 
   return (
     <View style={styles.wrap}>
@@ -136,7 +305,7 @@ export function ShopDetailHeader({
             >
               <Ionicons name="close" size={20} color="#211C18" />
             </TouchableOpacity>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={styles.coverRightActions}>
               {approvedCoverUrl ? (
                 <TouchableOpacity
                   onPress={() => setCoverViewerOpen(true)}
@@ -168,7 +337,7 @@ export function ShopDetailHeader({
       </TouchableOpacity>
 
       {/* Salon Name (leaves room for overlapping logo when cover photo exists) */}
-      <View style={[styles.row1, approvedCoverUrl && { marginTop: 26 }]}>
+      <View style={[styles.row1, approvedCoverUrl && styles.nameOverlapOffset]}>
         <AppText variant="heading" weight="800" numberOfLines={2} style={styles.salonName}>
           {shop.name}
         </AppText>
@@ -181,12 +350,12 @@ export function ShopDetailHeader({
         onClose={() => setCoverViewerOpen(false)}
       />
 
-      {/* Row 2: Salon Address */}
+      {/* Salon Address */}
       <AppText variant="caption" color="secondary" numberOfLines={2} style={styles.addressText}>
         {shop.address}
       </AppText>
 
-      {/* Row 3: Open Status · Type · Distance */}
+      {/* Open Status · Type · Distance */}
       <View style={styles.row3}>
         <View
           style={[
@@ -212,7 +381,7 @@ export function ShopDetailHeader({
         </AppText>
       </View>
 
-      {/* Row 4: Tappable Live Queue Summary -> Expands Queue Info */}
+      {/* Tappable Live Queue Summary -> Expands Queue Info */}
       <TouchableOpacity
         onPress={() => setQueueExpanded(prev => !prev)}
         activeOpacity={0.75}
@@ -265,40 +434,11 @@ export function ShopDetailHeader({
         </View>
       ) : null}
 
-      {/* Minimal Underline 3-Tab Navigation: Services | Reviews | Info */}
-      <View style={[styles.tabRow, { borderBottomColor: theme.colors.borderSubtle }]}>
-        {TABS.map(tab => {
-          const isActive = activeTab === tab.key;
-          return (
-            <TouchableOpacity
-              key={tab.key}
-              onPress={() => onChangeTab(tab.key)}
-              activeOpacity={0.8}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: isActive }}
-              style={[
-                styles.tabBtn,
-                isActive && {
-                  borderBottomColor: theme.colors.ink,
-                  borderBottomWidth: 2.5
-                }
-              ]}
-            >
-              <AppText
-                variant="body"
-                weight={isActive ? '800' : '600'}
-                color={isActive ? 'ink' : 'muted'}
-              >
-                {tab.label}
-              </AppText>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+      {showTabs ? <ShopDetailTabs activeTab={activeTab} onChangeTab={onChangeTab} /> : null}
 
       {errorMsg ? (
         <View style={styles.errorWrap}>
-          <ErrorBanner message={errorMsg} onRetry={onRetry} />
+          <ErrorBanner message={errorMsg} retryLabel="Retry" onRetry={onRetry} />
         </View>
       ) : null}
     </View>
@@ -307,12 +447,16 @@ export function ShopDetailHeader({
 
 const styles = StyleSheet.create({
   wrap: {
-    gap: 6
+    gap: 6,
+    paddingBottom: 6
   },
   row1: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6
+  },
+  nameOverlapOffset: {
+    marginTop: 26
   },
   coverTopActions: {
     position: 'absolute',
@@ -322,6 +466,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between'
+  },
+  coverRightActions: {
+    flexDirection: 'row',
+    gap: 8
   },
   coverIconBtn: {
     width: 36,
@@ -333,13 +481,6 @@ const styles = StyleSheet.create({
   },
   salonName: {
     flex: 1
-  },
-  iconActionBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center'
   },
   addressText: {
     marginTop: -2
@@ -372,16 +513,36 @@ const styles = StyleSheet.create({
   tabRow: {
     flexDirection: 'row',
     borderBottomWidth: 1,
-    marginTop: 4
+    minHeight: STICKY_TABS_HEIGHT
   },
   tabBtn: {
     flex: 1,
-    minHeight: 44,
+    minHeight: STICKY_TABS_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 8,
     borderBottomWidth: 2.5,
     borderBottomColor: 'transparent'
+  },
+  compactBar: {
+    minHeight: COMPACT_HEADER_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth
+  },
+  compactIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  compactTitleCol: {
+    flex: 1,
+    minWidth: 0
   },
   errorWrap: {
     marginTop: 8

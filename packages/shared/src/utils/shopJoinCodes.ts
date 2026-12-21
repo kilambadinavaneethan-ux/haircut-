@@ -221,13 +221,38 @@ export interface ReleaseStaffFromShopInput {
   barberId?: string | null;
   staffId?: string | null;
   staffUserId?: string | null;
+  reason?: string | null;
 }
 
 export interface ReleaseStaffFromShopResult {
   success: boolean;
+  error?: string;
+  message?: string;
   shop_id: string | null;
   barber_id?: string | null;
   staff_user_id?: string | null;
+  worker_id?: string | null;
+  closed_breaks_count?: number;
+  active_queue_count?: number;
+  active_appointment_count?: number;
+}
+
+export interface StaffRemovalPreview {
+  success: boolean;
+  error?: string;
+  message?: string;
+  barber_id?: string;
+  staff_user_id?: string | null;
+  worker_name?: string;
+  avatar_url?: string | null;
+  worker_id?: string | null;
+  joined_at?: string | null;
+  completed_services?: number;
+  active_queue_count?: number;
+  active_appointment_count?: number;
+  has_active_bookings?: boolean;
+  on_active_break?: boolean;
+  membership_status?: 'active' | 'inactive' | 'former';
 }
 
 interface TypedRpcClient {
@@ -238,7 +263,89 @@ interface TypedRpcClient {
 }
 
 /**
- * Releases a staff member / barber station from an owner's shop without deleting their staff account.
+ * Converts raw backend/PostgreSQL errors during staff removal into safe user-facing copy.
+ * Never exposes SQL queries, table names, or foreign key constraint names.
+ */
+export function sanitizeStaffRemovalError(err: unknown): string {
+  const raw =
+    err instanceof Error
+      ? err.message
+      : typeof err === 'object' && err !== null && 'message' in err
+        ? String((err as { message?: unknown }).message ?? '')
+        : String(err ?? '');
+  const lower = raw.toLowerCase();
+
+  if (lower.includes('foreign key') || lower.includes('fkey') || lower.includes('violates')) {
+    return 'Unable to remove staff right now because historical records are attached. Please update the database migration or try again.';
+  }
+  if (
+    lower.includes('active booking') ||
+    lower.includes('in-chair') ||
+    lower.includes('in_service') ||
+    lower.includes('active service')
+  ) {
+    return 'This staff member has active bookings. Please reassign or complete them before removing the staff member.';
+  }
+  if (lower.includes('already inactive') || lower.includes('already removed')) {
+    return 'This worker is already inactive.';
+  }
+  if (
+    lower.includes('permission') ||
+    lower.includes('unauthorized') ||
+    lower.includes('forbidden') ||
+    lower.includes('only the shop owner')
+  ) {
+    return 'You do not have permission to perform this action.';
+  }
+  if (lower.includes('not authenticated') || lower.includes('sign in')) {
+    return 'Your session has expired. Please sign in again.';
+  }
+  if (
+    lower.includes('select ') ||
+    lower.includes('delete from') ||
+    lower.includes('update ') ||
+    lower.includes('relation "') ||
+    lower.includes('column "')
+  ) {
+    return 'Unable to remove staff. Please try again.';
+  }
+  return raw && raw.length < 180 ? raw : 'Unable to remove staff. Please try again.';
+}
+
+/**
+ * Fetches pre-removal preview info (photo, Worker ID, joining date, completed services,
+ * active bookings & break status) for the Owner confirmation modal.
+ */
+export async function fetchStaffRemovalPreview(
+  shopId: string,
+  barberId: string
+): Promise<StaffRemovalPreview> {
+  const supabase = getSupabaseClient();
+  const rpcClient = supabase as unknown as TypedRpcClient;
+
+  try {
+    const { data, error } = await rpcClient.rpc('get_staff_removal_preview', {
+      p_shop_id: shopId,
+      p_barber_id: barberId
+    });
+    if (error || !data || typeof data !== 'object') {
+      return {
+        success: false,
+        message: sanitizeStaffRemovalError(error || 'Unable to load staff details.')
+      };
+    }
+    return data as StaffRemovalPreview;
+  } catch (err) {
+    return {
+      success: false,
+      message: sanitizeStaffRemovalError(err)
+    };
+  }
+}
+
+/**
+ * Safely soft-removes a staff member / barber station from an owner's shop
+ * WITHOUT deleting barbers, staff accounts, Worker IDs, breaks, reviews, or payment history.
  */
 export async function ownerReleaseStaffFromShop(
   input: ReleaseStaffFromShopInput
@@ -249,19 +356,27 @@ export async function ownerReleaseStaffFromShop(
   const { data, error } = await rpcClient.rpc('owner_release_staff_from_shop', {
     p_shop_id: input.shopId,
     p_barber_id: input.barberId ?? null,
-    p_staff_id: input.staffId ?? null
+    p_staff_id: input.staffId ?? null,
+    p_reason: input.reason?.trim() || null
   });
 
   if (!error && data && typeof data === 'object') {
     const res = data as Partial<ReleaseStaffFromShopResult>;
+    if (res.success === false) {
+      throw new Error(sanitizeStaffRemovalError(res.message || res.error));
+    }
     return {
-      success: res.success !== false,
+      success: true,
       shop_id: res.shop_id ?? input.shopId,
       barber_id: res.barber_id ?? input.barberId ?? null,
-      staff_user_id: res.staff_user_id ?? input.staffUserId ?? null
+      staff_user_id: res.staff_user_id ?? input.staffUserId ?? null,
+      worker_id: res.worker_id ?? null,
+      closed_breaks_count: res.closed_breaks_count ?? 0,
+      message: res.message || 'Staff member removed from your salon successfully.'
     };
   }
 
+  // Fallback ONLY if the new 4-arg RPC hasn't been deployed yet (missing function)
   const msg = (error?.message || '').toLowerCase();
   const isMissingRpc =
     error?.code === 'PGRST202' ||
@@ -270,45 +385,48 @@ export async function ownerReleaseStaffFromShop(
     msg.includes('does not exist');
 
   if (error && !isMissingRpc) {
-    throw new Error(error.message || 'Could not remove staff member from shop.');
+    throw new Error(sanitizeStaffRemovalError(error));
   }
 
-  type DeleteTable = {
+  // Safe non-destructive fallback: NEVER execute DELETE FROM barbers!
+  type SafeTable = {
+    update: (vals: Record<string, unknown>) => {
+      eq: (col: string, val: string) => {
+        eq: (col2: string, val2: string) => Promise<{ error: { message?: string } | null }>;
+      };
+    };
     delete: () => {
-      eq: (
-        col: string,
-        val: string
-      ) => {
+      eq: (col: string, val: string) => {
         eq: (col2: string, val2: string) => Promise<{ error: { message?: string } | null }>;
       };
     };
   };
 
+  if (input.barberId) {
+    const { error: barberUpdErr } = await (supabase.from('barbers') as unknown as SafeTable)
+      .update({ is_active: false })
+      .eq('id', input.barberId)
+      .eq('shop_id', input.shopId);
+    if (barberUpdErr) {
+      throw new Error(sanitizeStaffRemovalError(barberUpdErr));
+    }
+  }
+
   if (input.staffId) {
-    const { error: staffDelErr } = await (supabase.from('shop_staff') as unknown as DeleteTable)
+    const { error: staffDelErr } = await (supabase.from('shop_staff') as unknown as SafeTable)
       .delete()
       .eq('id', input.staffId)
       .eq('shop_id', input.shopId);
     if (staffDelErr) {
-      throw new Error(staffDelErr.message || 'Could not unlink staff membership.');
+      throw new Error(sanitizeStaffRemovalError(staffDelErr));
     }
   } else if (input.staffUserId) {
-    const { error: staffDelErr } = await (supabase.from('shop_staff') as unknown as DeleteTable)
+    const { error: staffDelErr } = await (supabase.from('shop_staff') as unknown as SafeTable)
       .delete()
       .eq('user_id', input.staffUserId)
       .eq('shop_id', input.shopId);
     if (staffDelErr) {
-      throw new Error(staffDelErr.message || 'Could not unlink staff membership.');
-    }
-  }
-
-  if (input.barberId) {
-    const { error: barberDelErr } = await (supabase.from('barbers') as unknown as DeleteTable)
-      .delete()
-      .eq('id', input.barberId)
-      .eq('shop_id', input.shopId);
-    if (barberDelErr) {
-      throw new Error(barberDelErr.message || 'Could not remove barber station from shop.');
+      throw new Error(sanitizeStaffRemovalError(staffDelErr));
     }
   }
 
@@ -316,7 +434,8 @@ export async function ownerReleaseStaffFromShop(
     success: true,
     shop_id: input.shopId,
     barber_id: input.barberId ?? null,
-    staff_user_id: input.staffUserId ?? null
+    staff_user_id: input.staffUserId ?? null,
+    message: 'Staff member removed from your salon successfully.'
   };
 }
 
@@ -332,9 +451,16 @@ export async function staffLeaveShop(shopId?: string | null): Promise<{ shopId: 
   });
 
   if (error) {
-    throw new Error(error.message || 'Could not leave shop right now.');
+    throw new Error(sanitizeStaffRemovalError(error));
   }
 
-  const res = (data && typeof data === 'object' ? data : {}) as { shop_id?: string | null };
+  const res = (data && typeof data === 'object' ? data : {}) as {
+    success?: boolean;
+    message?: string;
+    shop_id?: string | null;
+  };
+  if (res.success === false) {
+    throw new Error(sanitizeStaffRemovalError(res.message || 'Unable to leave salon right now.'));
+  }
   return { shopId: res.shop_id ?? shopId ?? null };
 }

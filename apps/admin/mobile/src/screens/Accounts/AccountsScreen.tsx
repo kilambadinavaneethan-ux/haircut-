@@ -1,4 +1,5 @@
 import { AccountAccess } from './AccountAccess';
+import { StaffProfessionalsModal } from '../../components/StaffProfessionalsModal';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -200,6 +201,7 @@ export function AccountsScreen({
   const [customDateTo, setCustomDateTo] = useState('');
   const [sortOrder, setSortOrder] = useState<AccountSortOrder>('newest');
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [staffProfsOpen, setStaffProfsOpen] = useState(false);
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
   const [genderDropdownOpen, setGenderDropdownOpen] = useState(false);
 
@@ -905,6 +907,21 @@ export function AccountsScreen({
                 </TouchableOpacity>
               ) : null}
 
+              {!showingMissingOnly &&
+              (currentAdminScope === 'super_admin' ||
+                hasAdminPermission(currentAdminScope, 'accounts.view') ||
+                hasAdminPermission(currentAdminScope, 'trust.view')) ? (
+                <View style={{ marginBottom: 8 }}>
+                  <Button
+                    label="Staff Professionals (TR-ST IDs)"
+                    variant="outline"
+                    size="sm"
+                    icon="id-card-outline"
+                    onPress={() => setStaffProfsOpen(true)}
+                  />
+                </View>
+              ) : null}
+
               {showingMissingOnly ? (
                 <View style={styles.missingSection}>
                   {visibleMissingAccounts.length === 0 ? (
@@ -1130,6 +1147,12 @@ export function AccountsScreen({
           setTargetRole(p.role);
         }}
         onManageAccess={setTarget}
+      />
+
+      <StaffProfessionalsModal
+        visible={staffProfsOpen}
+        adminScope={currentAdminScope}
+        onClose={() => setStaffProfsOpen(false)}
       />
 
       <ProvisionAccountModal

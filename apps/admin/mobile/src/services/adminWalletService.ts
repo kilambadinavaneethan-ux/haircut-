@@ -105,7 +105,9 @@ export async function fetchWalletAnalyticsEntries(days = 30): Promise<WalletLedg
     .order('created_at', { ascending: false })
     .limit(250);
 
-  if (error) return [];
+  if (error) {
+    throw new Error(errMsg(error, 'Unable to load wallet analytics.'));
+  }
   return Array.isArray(data) ? (data as unknown as WalletLedgerEntry[]) : [];
 }
 
@@ -302,7 +304,22 @@ export async function updateWalletSettingsRpc(patch: Partial<WalletSettings> & R
   return data;
 }
 
-export async function fetchAdminWalletSubLists() {
+export interface AdminWalletSubListsResult {
+  refunds: WalletRefundRow[];
+  adjustments: WalletAdjustmentRow[];
+  disputes: WalletDisputeRow[];
+  audits: WalletAuditRow[];
+  reconciliations: WalletReconciliationRow[];
+  errors: {
+    refunds?: string;
+    adjustments?: string;
+    disputes?: string;
+    audits?: string;
+    reconciliations?: string;
+  };
+}
+
+export async function fetchAdminWalletSubLists(): Promise<AdminWalletSubListsResult> {
   const supabase = getSupabaseClient();
   const [refundsRes, adjRes, disputesRes, auditRes, reconRes] = await Promise.all([
     supabase
@@ -339,6 +356,17 @@ export async function fetchAdminWalletSubLists() {
     audits: Array.isArray(auditRes.data) ? (auditRes.data as unknown as WalletAuditRow[]) : [],
     reconciliations: Array.isArray(reconRes.data)
       ? (reconRes.data as unknown as WalletReconciliationRow[])
-      : []
+      : [],
+    errors: {
+      refunds: refundsRes.error ? errMsg(refundsRes.error, 'Unable to load refunds.') : undefined,
+      adjustments: adjRes.error
+        ? errMsg(adjRes.error, 'Unable to load adjustments.')
+        : undefined,
+      disputes: disputesRes.error ? errMsg(disputesRes.error, 'Unable to load disputes.') : undefined,
+      audits: auditRes.error ? errMsg(auditRes.error, 'Unable to load audit logs.') : undefined,
+      reconciliations: reconRes.error
+        ? errMsg(reconRes.error, 'Unable to load reconciliation data.')
+        : undefined
+    }
   };
 }

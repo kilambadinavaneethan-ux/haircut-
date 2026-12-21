@@ -148,12 +148,14 @@ export default function RootMonorepoApp() {
         <StatusBar style="light" />
         <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.header}>
-          <Image
-            source={require('./assets/trimly-logo-transparent.png')}
-            style={{ width: 72, height: 72, marginBottom: 10 }}
-            resizeMode="contain"
-            accessibilityLabel="Trimly"
-          />
+          <View style={styles.headerLogoBadge}>
+            <Image
+              source={require('./assets/trimly-logo-transparent.png')}
+              style={{ width: 62, height: 62 }}
+              resizeMode="contain"
+              accessibilityLabel="Trimly"
+            />
+          </View>
           <Text style={styles.brandTitle}>Trimly</Text>
           <Text style={styles.brandSubtitle}>Your Style. Your Time. • Select an application:</Text>
         </View>
@@ -165,7 +167,12 @@ export default function RootMonorepoApp() {
           activeOpacity={0.85}
         >
           <View style={styles.iconCircle}>
-            <Text style={styles.cardEmoji}>📱</Text>
+            <Image
+              source={require('./assets/trimly-icon.png')}
+              style={styles.cardLogoImage}
+              resizeMode="cover"
+              accessibilityLabel="Trimly Customer"
+            />
           </View>
           <View style={styles.cardDetails}>
             <Text style={styles.cardTitle}>Trimly (Customer App)</Text>
@@ -185,7 +192,12 @@ export default function RootMonorepoApp() {
           activeOpacity={0.85}
         >
           <View style={[styles.iconCircle, { borderColor: '#3B82F6' }]}>
-            <Text style={styles.cardEmoji}>💈</Text>
+            <Image
+              source={require('./assets/trimly-icon.png')}
+              style={styles.cardLogoImage}
+              resizeMode="cover"
+              accessibilityLabel="Trimly Staff"
+            />
           </View>
           <View style={styles.cardDetails}>
             <Text style={styles.cardTitle}>Trimly Staff</Text>
@@ -205,7 +217,12 @@ export default function RootMonorepoApp() {
           activeOpacity={0.85}
         >
           <View style={[styles.iconCircle, { borderColor: '#60A5FA' }]}>
-            <Text style={styles.cardEmoji}>🏪</Text>
+            <Image
+              source={require('./assets/trimly-icon.png')}
+              style={styles.cardLogoImage}
+              resizeMode="cover"
+              accessibilityLabel="Trimly Partner"
+            />
           </View>
           <View style={styles.cardDetails}>
             <Text style={styles.cardTitle}>Trimly Partner</Text>
@@ -225,7 +242,12 @@ export default function RootMonorepoApp() {
           activeOpacity={0.85}
         >
           <View style={[styles.iconCircle, { borderColor: '#EAB308' }]}>
-            <Text style={styles.cardEmoji}>👑</Text>
+            <Image
+              source={require('./assets/trimly-icon.png')}
+              style={styles.cardLogoImage}
+              resizeMode="cover"
+              accessibilityLabel="Trimly Admin"
+            />
           </View>
           <View style={styles.cardDetails}>
             <Text style={styles.cardTitle}>Trimly Admin</Text>
@@ -325,6 +347,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 24
   },
+  headerLogoBadge: {
+    width: 82,
+    height: 82,
+    borderRadius: 20,
+    backgroundColor: '#381B15',
+    borderWidth: 1.5,
+    borderColor: '#C9A968',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12
+  },
   brandTitle: {
     fontSize: 26,
     fontWeight: '800',
@@ -348,13 +381,18 @@ const styles = StyleSheet.create({
   iconCircle: {
     width: 56,
     height: 56,
-    borderRadius: 28,
-    backgroundColor: '#1E293B',
+    borderRadius: 16,
+    backgroundColor: '#381B15',
     borderWidth: 2,
     borderColor: '#10B981',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 16
+    marginRight: 16,
+    overflow: 'hidden'
+  },
+  cardLogoImage: {
+    width: 52,
+    height: 52
   },
   cardEmoji: {
     fontSize: 26

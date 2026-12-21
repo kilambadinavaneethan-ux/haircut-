@@ -1,5 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import {
+  Alert,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
@@ -17,6 +23,7 @@ import {
   Card,
   EmptyState,
   ErrorBanner,
+  FilterChips,
   LoadingState,
   ModalSheet,
   Screen,
@@ -25,11 +32,12 @@ import {
   useTheme
 } from '@quickcut/ui';
 import { AddStaffOptionsSheet } from '../../components/AddStaffOptionsSheet';
+import { RemoveStaffModal } from '../../components/RemoveStaffModal';
 import { StaffSkillModal } from '../../components/StaffSkillModal';
 import { HireProfessionalModal } from './HireProfessionalModal';
 import type { StaffMemberWithProfile } from '../../hooks/useOwnerData';
 
-type AvailabilityFilter = 'all' | 'available' | 'on_break';
+type StaffManagementFilter = 'active' | 'inactive' | 'former' | 'pending' | 'all';
 
 export interface StaffScreenProps {
   activeShop: Shop;
@@ -48,8 +56,13 @@ export interface StaffScreenProps {
   onOpenGenerateJoiningCode: () => void;
   onOpenInvitationHistory: () => void;
   onOpenSalaries?: () => void;
+  onGoToQueue?: () => void;
   onToggleBarberActive: (barber: Barber) => void;
-  onLeaveBarber: (barber: Barber, linkedStaff?: StaffMemberWithProfile) => void;
+  onLeaveBarber: (
+    barber: Barber,
+    linkedStaff?: StaffMemberWithProfile,
+    reason?: string | null
+  ) => Promise<{ ok: boolean; message: string }>;
   onSaveBarberSkills: (
     barber: Barber,
     payload: {
@@ -88,6 +101,7 @@ export function StaffScreen({
   onOpenGenerateJoiningCode,
   onOpenInvitationHistory,
   onOpenSalaries,
+  onGoToQueue,
   onToggleBarberActive,
   onLeaveBarber,
   onSaveBarberSkills
@@ -95,12 +109,17 @@ export function StaffScreen({
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<AvailabilityFilter>('all');
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<StaffManagementFilter>('active');
   const [addSheetOpen, setAddSheetOpen] = useState(false);
   const [hireProfOpen, setHireProfOpen] = useState(false);
   const [skillModalBarber, setSkillModalBarber] = useState<Barber | null>(null);
   const [selectedBarber, setSelectedBarber] = useState<Barber | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<{
+    barber: Barber;
+    linkedStaff?: StaffMemberWithProfile;
+  } | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
 
   const shopTz = activeShop.timezone || 'Asia/Kolkata';
   const todayStr = useMemo(() => formatShopLocalDate(Date.now(), shopTz), [shopTz]);
@@ -135,20 +154,33 @@ export function StaffScreen({
     return map;
   }, [completedEntries30d]);
 
-  const activeCount = useMemo(() => barbers.filter(b => b.is_active).length, [barbers]);
+  const isFormerBarber = (b: Barber) => b.membership_status === 'former';
+  const activeBarbersList = useMemo(
+    () => barbers.filter(b => !isFormerBarber(b) && b.is_active),
+    [barbers]
+  );
+  const inactiveBarbersList = useMemo(
+    () => barbers.filter(b => !isFormerBarber(b) && !b.is_active),
+    [barbers]
+  );
+  const formerBarbersList = useMemo(() => barbers.filter(isFormerBarber), [barbers]);
   const staffCountText = useMemo(() => {
-    if (barbers.length === 0) return '0 staff members';
-    if (barbers.length === 1) {
-      return activeCount === 1 ? '1 active staff member' : '0 of 1 staff active';
+    const currentTotal = activeBarbersList.length + inactiveBarbersList.length;
+    if (currentTotal === 0) return '0 active staff members';
+    if (currentTotal === 1) {
+      return activeBarbersList.length === 1 ? '1 active staff member' : '0 of 1 staff active';
     }
-    return `${activeCount} of ${barbers.length} staff active`;
-  }, [activeCount, barbers.length]);
+    return `${activeBarbersList.length} of ${currentTotal} staff active`;
+  }, [activeBarbersList.length, inactiveBarbersList.length]);
 
   const filteredBarbers = useMemo(() => {
+    if (statusFilter === 'pending') return [];
     const query = searchQuery.trim().toLowerCase();
     return barbers.filter(barber => {
-      if (statusFilter === 'available' && !barber.is_active) return false;
-      if (statusFilter === 'on_break' && barber.is_active) return false;
+      const former = isFormerBarber(barber);
+      if (statusFilter === 'active' && (former || !barber.is_active)) return false;
+      if (statusFilter === 'inactive' && (former || barber.is_active)) return false;
+      if (statusFilter === 'former' && !former) return false;
       if (!query) return true;
 
       const linkedStaff = staffList.find(s => s.user_id === barber.user_id);
@@ -162,6 +194,20 @@ export function StaffScreen({
       );
     });
   }, [barbers, searchQuery, staffList, statusFilter]);
+
+  const handleConfirmRemoveStaff = async (reason: string) => {
+    if (!removeTarget || removing) return;
+    setRemoving(true);
+    setRemoveError(null);
+    const res = await onLeaveBarber(removeTarget.barber, removeTarget.linkedStaff, reason);
+    setRemoving(false);
+    if (!res.ok) {
+      setRemoveError(res.message);
+      return;
+    }
+    setRemoveTarget(null);
+    Alert.alert('Removed', 'Staff member removed from your salon successfully.');
+  };
 
   const selectedLinkedStaff = selectedBarber
     ? staffList.find(s => s.user_id === selectedBarber.user_id)
@@ -232,22 +278,43 @@ export function StaffScreen({
             <Ionicons name="close-circle" size={18} color={theme.colors.textMuted} />
           </Pressable>
         ) : null}
-        <Pressable
-          onPress={() => setFilterOpen(true)}
-          hitSlop={8}
-          accessibilityLabel="Filter staff availability"
-          style={[
-            styles.filterIconBtn,
-            statusFilter !== 'all' && { backgroundColor: theme.colors.accentSoft }
-          ]}
-        >
-          <Ionicons
-            name="options-outline"
-            size={18}
-            color={statusFilter !== 'all' ? theme.colors.accent : theme.colors.textSecondary}
-          />
-        </Pressable>
       </View>
+
+      {/* 5-Filter Staff Management Bar */}
+      <View style={styles.sectionGap}>
+        <FilterChips
+          scrollable
+          options={[
+            { key: 'active', label: `Active Staff (${activeBarbersList.length})` },
+            { key: 'inactive', label: `Inactive Staff (${inactiveBarbersList.length})` },
+            { key: 'former', label: `Former Staff (${formerBarbersList.length})` },
+            { key: 'pending', label: 'Pending Invitations' },
+            { key: 'all', label: `All Staff (${barbers.length})` }
+          ]}
+          value={statusFilter}
+          onChange={v => setStatusFilter(v as StaffManagementFilter)}
+        />
+      </View>
+
+      {statusFilter === 'pending' ? (
+        <View style={styles.sectionGap}>
+          <Card style={styles.emptyCard}>
+            <Ionicons name="mail-open-outline" size={28} color={theme.colors.accent} />
+            <AppText variant="body" weight="700">
+              Pending Invitations
+            </AppText>
+            <AppText variant="caption" color="secondary" style={styles.emptySubtitle}>
+              Review all pending direct Worker ID requests and active joining codes.
+            </AppText>
+            <Button
+              label="Open Invitation History"
+              variant="primary"
+              icon="time-outline"
+              onPress={onOpenInvitationHistory}
+            />
+          </Card>
+        </View>
+      ) : null}
 
       {loadingData && !refreshing ? (
         <View style={styles.sectionGap}>
@@ -255,7 +322,7 @@ export function StaffScreen({
         </View>
       ) : null}
 
-      {!loadingData && !dataError && barbers.length === 0 ? (
+      {statusFilter !== 'pending' && !loadingData && !dataError && barbers.length === 0 ? (
         <View style={styles.sectionGap}>
           <Card style={styles.emptyCard}>
             <Ionicons name="people-outline" size={28} color={theme.colors.textMuted} />
@@ -273,31 +340,42 @@ export function StaffScreen({
             />
           </Card>
         </View>
-      ) : filteredBarbers.length === 0 && !loadingData ? (
+      ) : statusFilter !== 'pending' && filteredBarbers.length === 0 && !loadingData ? (
         <View style={styles.sectionGap}>
           <EmptyState
             icon="search-outline"
-            title="No Matching Staff"
-            subtitle="Try a different name, ID, or clear your filter."
+            title={
+              statusFilter === 'former'
+                ? 'No Former Staff'
+                : statusFilter === 'inactive'
+                  ? 'No Inactive Staff'
+                  : 'No Matching Staff'
+            }
+            subtitle="Try a different filter, name, or ID."
           />
         </View>
-      ) : (
+      ) : statusFilter !== 'pending' ? (
         <View style={[styles.cardsGap, styles.sectionGap]}>
           {filteredBarbers.map(barber => {
             const linkedStaff = staffList.find(s => s.user_id === barber.user_id);
             const servedToday = servedTodayByBarber.get(barber.id) ?? 0;
             const roleLabel = getRoleDisplay(linkedStaff?.role);
-            const isServing = servingBarberIds.has(barber.id);
-            const statusLabel = isServing
-              ? 'Serving'
-              : barber.is_active
-                ? 'Available'
-                : 'On Break';
-            const statusTone = isServing
-              ? ('info' as const)
-              : barber.is_active
-                ? ('success' as const)
-                : ('warning' as const);
+            const former = isFormerBarber(barber);
+            const isServing = !former && servingBarberIds.has(barber.id);
+            const statusLabel = former
+              ? 'Former'
+              : isServing
+                ? 'Serving'
+                : barber.is_active
+                  ? 'Available'
+                  : 'On Break';
+            const statusTone = former
+              ? ('neutral' as const)
+              : isServing
+                ? ('info' as const)
+                : barber.is_active
+                  ? ('success' as const)
+                  : ('warning' as const);
 
             return (
               <Card
@@ -314,18 +392,31 @@ export function StaffScreen({
                       {barber.name}
                     </AppText>
                     <AppText variant="caption" color="secondary" numberOfLines={1}>
-                      {roleLabel} · {servedToday} served today
+                      {former
+                        ? `Removed${barber.removed_at ? ` · ${new Date(barber.removed_at).toLocaleDateString('en-IN')}` : ''}${barber.removal_reason ? ` · ${barber.removal_reason}` : ''}`
+                        : `${roleLabel} · ${servedToday} served today`}
                     </AppText>
                   </View>
 
                   <StatusPill label={statusLabel} tone={statusTone} />
                   <Ionicons name="chevron-forward" size={16} color={theme.colors.textMuted} />
                 </View>
+                {former ? (
+                  <View style={styles.formerActions}>
+                    <Button
+                      label="Invite Again"
+                      variant="outline"
+                      size="sm"
+                      icon="send-outline"
+                      onPress={() => setHireProfOpen(true)}
+                    />
+                  </View>
+                ) : null}
               </Card>
             );
           })}
         </View>
-      )}
+      ) : null}
 
       {/* Invitation History Shortcut */}
       <Pressable
@@ -366,51 +457,15 @@ export function StaffScreen({
         <Ionicons name="arrow-forward" size={18} color={theme.colors.accent} />
       </Pressable>
 
-      {/* Add Staff 3-Option Bottom Sheet */}
+      {/* Add Staff 4-Option Bottom Sheet */}
       <AddStaffOptionsSheet
         visible={addSheetOpen}
         onClose={() => setAddSheetOpen(false)}
+        onSearchWorkerById={() => setHireProfOpen(true)}
         onCreateStaffAccount={onOpenGiveStaffAccount}
         onGenerateJoiningCode={onOpenGenerateJoiningCode}
         onOpenInvitationHistory={onOpenInvitationHistory}
       />
-
-      {/* Filter Sheet */}
-      <ModalSheet
-        visible={filterOpen}
-        onClose={() => setFilterOpen(false)}
-        title="Filter Staff"
-      >
-        <View style={styles.sheetList}>
-          {(
-            [
-              { key: 'all', label: 'All Staff' },
-              { key: 'available', label: 'Available' },
-              { key: 'on_break', label: 'On Break' }
-            ] as const
-          ).map(opt => (
-            <Pressable
-              key={opt.key}
-              onPress={() => {
-                setStatusFilter(opt.key);
-                setFilterOpen(false);
-              }}
-              style={[styles.sheetActionRow, { borderColor: theme.colors.border }]}
-            >
-              <AppText
-                variant="body"
-                weight={statusFilter === opt.key ? '700' : '500'}
-                style={styles.flexText}
-              >
-                {opt.label}
-              </AppText>
-              {statusFilter === opt.key ? (
-                <Ionicons name="checkmark" size={18} color={theme.colors.ink} />
-              ) : null}
-            </Pressable>
-          ))}
-        </View>
-      </ModalSheet>
 
       {/* Organized Staff Details Sheet */}
       <ModalSheet
@@ -485,20 +540,22 @@ export function StaffScreen({
               <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
             </Pressable>
 
-            <Pressable
-              style={[styles.sheetActionRow, { borderColor: theme.colors.border }]}
-              onPress={() => {
-                const target = selectedBarber;
-                setSelectedBarber(null);
-                onToggleBarberActive(target);
-              }}
-            >
-              <Ionicons name="swap-horizontal-outline" size={20} color={theme.colors.text} />
-              <AppText variant="body" weight="600" style={styles.flexText}>
-                {selectedBarber.is_active ? 'Set On Break' : 'Set Available'}
-              </AppText>
-              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
-            </Pressable>
+            {!isFormerBarber(selectedBarber) ? (
+              <Pressable
+                style={[styles.sheetActionRow, { borderColor: theme.colors.border }]}
+                onPress={() => {
+                  const target = selectedBarber;
+                  setSelectedBarber(null);
+                  onToggleBarberActive(target);
+                }}
+              >
+                <Ionicons name="swap-horizontal-outline" size={20} color={theme.colors.text} />
+                <AppText variant="body" weight="600" style={styles.flexText}>
+                  {selectedBarber.is_active ? 'Set On Break' : 'Set Available'}
+                </AppText>
+                <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+              </Pressable>
+            ) : null}
 
             {onOpenSalaries ? (
               <Pressable
@@ -516,25 +573,42 @@ export function StaffScreen({
               </Pressable>
             ) : null}
 
-            <Pressable
-              style={[styles.sheetActionRow, { borderColor: theme.colors.border }]}
-              onPress={() => {
-                const target = selectedBarber;
-                const linked = selectedLinkedStaff;
-                setSelectedBarber(null);
-                onLeaveBarber(target, linked);
-              }}
-            >
-              <Ionicons
-                name="exit-outline"
-                size={20}
-                color={theme.colors.status.danger.solid}
-              />
-              <AppText variant="body" weight="600" color="danger" style={styles.flexText}>
-                Release from salon
-              </AppText>
-              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
-            </Pressable>
+            {isFormerBarber(selectedBarber) ? (
+              <Pressable
+                style={[styles.sheetActionRow, { borderColor: theme.colors.accentBorder }]}
+                onPress={() => {
+                  setSelectedBarber(null);
+                  setHireProfOpen(true);
+                }}
+              >
+                <Ionicons name="send-outline" size={20} color={theme.colors.accent} />
+                <AppText variant="body" weight="600" style={styles.flexText}>
+                  Invite Again (Search by Worker ID)
+                </AppText>
+                <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+              </Pressable>
+            ) : (
+              <Pressable
+                style={[styles.sheetActionRow, { borderColor: theme.colors.border }]}
+                onPress={() => {
+                  const target = selectedBarber;
+                  const linked = selectedLinkedStaff;
+                  setSelectedBarber(null);
+                  setRemoveError(null);
+                  setRemoveTarget({ barber: target, linkedStaff: linked });
+                }}
+              >
+                <Ionicons
+                  name="exit-outline"
+                  size={20}
+                  color={theme.colors.status.danger.solid}
+                />
+                <AppText variant="body" weight="600" color="danger" style={styles.flexText}>
+                  Remove from Salon
+                </AppText>
+                <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+              </Pressable>
+            )}
           </View>
         ) : null}
       </ModalSheet>
@@ -550,9 +624,27 @@ export function StaffScreen({
 
       <HireProfessionalModal
         visible={hireProfOpen}
-        shopId={activeShop.id}
-        shopName={activeShop.name}
+        activeShop={activeShop}
         onClose={() => setHireProfOpen(false)}
+        onInviteSent={() => onOpenInvitationHistory()}
+      />
+
+      <RemoveStaffModal
+        visible={!!removeTarget}
+        shopId={activeShop.id}
+        barber={removeTarget?.barber ?? null}
+        fallbackJoinedAt={removeTarget?.linkedStaff?.created_at ?? removeTarget?.barber.created_at}
+        fallbackCompletedCount={
+          removeTarget ? served30dByBarber.get(removeTarget.barber.id) ?? 0 : 0
+        }
+        removing={removing}
+        errorMsg={removeError}
+        onClose={() => {
+          setRemoveTarget(null);
+          setRemoveError(null);
+        }}
+        onConfirmRemove={reason => void handleConfirmRemoveStaff(reason)}
+        onGoToQueue={onGoToQueue}
       />
     </Screen>
   );
@@ -653,5 +745,10 @@ const styles = StyleSheet.create({
   },
   flexText: {
     flex: 1
+  },
+  formerActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginTop: 6
   }
 });

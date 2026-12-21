@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   ScrollView,
   StyleSheet,
@@ -18,15 +17,25 @@ import {
   getAdminWalletCapabilities,
   getAvailableWalletBalancePaise,
   type Language,
+  logSafeDiagnostic,
+  sanitizeDiagnosticText,
   type WalletLedgerEntry,
   type WalletOperatingMode
 } from '@quickcut/shared';
-import { AppText, Button, ErrorBanner, SectionCard, showConfirmDialog } from '@quickcut/ui';
+import {
+  AppText,
+  Button,
+  ErrorBanner,
+  LoadingSkeleton,
+  SectionCard,
+  showConfirmDialog
+} from '@quickcut/ui';
 import {
   type AdminWalletTransactionRow,
   searchAdminWalletTransactions
 } from '../../services/adminFeesService';
 import {
+  type AdminWalletSubListsResult,
   type CustomerWalletDirectoryItem,
   decideWalletAdjustmentRpc,
   fetchAdminWalletSubLists,
@@ -66,6 +75,9 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
   const [summary, setSummary] = useState<AdminWalletSummary | null>(null);
   const [analyticsEntries, setAnalyticsEntries] = useState<WalletLedgerEntry[]>([]);
   const [loading, setLoading] = useState(false);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
+  const [reconError, setReconError] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Directory state
@@ -96,8 +108,18 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
   const loadAll = useCallback(async () => {
     setLoading(true);
     setErrorMsg(null);
+    setSummaryError(null);
+    setAnalyticsError(null);
+    setReconError(null);
+
+    const safeFail = (operation: string, reason: unknown): string => {
+      const sanitized = sanitizeDiagnosticText(reason);
+      logSafeDiagnostic({ operation, sanitizedMessage: sanitized });
+      return 'Unable to load wallet information. Please try again.';
+    };
+
     try {
-      const [sum, entries, dir, txns, subs] = await Promise.all([
+      const [sumRes, entriesRes, dirRes, txnsRes, subsRes] = await Promise.allSettled([
         fetchAdminWalletSummaryRpc(),
         fetchWalletAnalyticsEntries(dateRangeDays),
         capabilities.canViewDirectory
@@ -113,35 +135,76 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
           : Promise.resolve([]),
         capabilities.canViewTransactions || capabilities.canViewAudit
           ? fetchAdminWalletSubLists()
-          : Promise.resolve({
+          : Promise.resolve<AdminWalletSubListsResult>({
               refunds: [],
               adjustments: [],
               disputes: [],
               audits: [],
-              reconciliations: []
+              reconciliations: [],
+              errors: {}
             })
       ]);
 
-      setSummary(sum);
-      setAnalyticsEntries(entries);
-      setWallets(dir);
-      setTransactions(txns);
-      setRefunds(subs.refunds);
-      setAdjustments(subs.adjustments);
-      setDisputes(subs.disputes);
-      setAudits(subs.audits);
-      setReconciliations(subs.reconciliations);
+      let topError: string | null = null;
 
-      if (sum.settings) {
-        setDraftMode(sum.settings.operating_mode);
-        setDraftRechargeEnabled(sum.settings.recharge_enabled);
-        setDraftGiftCardsEnabled(sum.settings.gift_cards_enabled);
-        setDraftReferralEnabled(sum.settings.referral_rewards_enabled);
-        setDraftMinTopupRupees(String(Math.round(sum.settings.min_topup_paise / 100)));
-        setDraftMaxTopupRupees(String(Math.round(sum.settings.max_topup_paise / 100)));
+      if (sumRes.status === 'fulfilled') {
+        const sum = sumRes.value;
+        setSummary(sum);
+        if (sum.settings) {
+          setDraftMode(sum.settings.operating_mode);
+          setDraftRechargeEnabled(sum.settings.recharge_enabled);
+          setDraftGiftCardsEnabled(sum.settings.gift_cards_enabled);
+          setDraftReferralEnabled(sum.settings.referral_rewards_enabled);
+          setDraftMinTopupRupees(String(Math.round(sum.settings.min_topup_paise / 100)));
+          setDraftMaxTopupRupees(String(Math.round(sum.settings.max_topup_paise / 100)));
+        }
+      } else {
+        setSummary(null);
+        const msg = safeFail('admin_wallet.summary', sumRes.reason);
+        setSummaryError(msg);
+        topError = msg;
       }
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to load wallet management data.');
+
+      if (entriesRes.status === 'fulfilled') {
+        setAnalyticsEntries(entriesRes.value);
+      } else {
+        setAnalyticsEntries([]);
+        setAnalyticsError(safeFail('admin_wallet.analytics', entriesRes.reason));
+      }
+
+      if (dirRes.status === 'fulfilled') {
+        setWallets(dirRes.value);
+      } else {
+        setWallets([]);
+        const msg = safeFail('admin_wallet.directory', dirRes.reason);
+        if (!topError) topError = msg;
+      }
+
+      if (txnsRes.status === 'fulfilled') {
+        setTransactions(txnsRes.value);
+      } else {
+        setTransactions([]);
+        const msg = safeFail('admin_wallet.transactions', txnsRes.reason);
+        if (!topError) topError = msg;
+      }
+
+      if (subsRes.status === 'fulfilled') {
+        const subs = subsRes.value;
+        setRefunds(subs.refunds);
+        setAdjustments(subs.adjustments);
+        setDisputes(subs.disputes);
+        setAudits(subs.audits);
+        setReconciliations(subs.reconciliations);
+        if (subs.errors.reconciliations) {
+          setReconError(safeFail('admin_wallet.reconciliation', subs.errors.reconciliations));
+        }
+      } else {
+        const msg = safeFail('admin_wallet.sublists', subsRes.reason);
+        setReconError(msg);
+        if (!topError) topError = msg;
+      }
+
+      setErrorMsg(topError);
     } finally {
       setLoading(false);
     }
@@ -307,7 +370,20 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
             </View>
 
             {loading && !summary ? (
-              <ActivityIndicator size="small" color="#C9A968" style={{ marginVertical: 12 }} />
+              <LoadingSkeleton lines={2} height={22} />
+            ) : summaryError || !summary ? (
+              <View style={{ gap: 8, paddingVertical: 8 }}>
+                <AppText variant="body" weight="700" style={{ color: '#FFFFFF' }}>
+                  Unable to load wallet information. Please try again.
+                </AppText>
+                <Button
+                  label="Retry"
+                  variant="outline"
+                  size="sm"
+                  onPress={() => void loadAll()}
+                  style={{ alignSelf: 'flex-start' }}
+                />
+              </View>
             ) : (
               <>
                 <AppText variant="display" weight="800" style={{ color: '#FFFFFF' }}>
@@ -319,7 +395,7 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
                       Cash Outstanding
                     </AppText>
                     <AppText variant="body" weight="800" style={{ color: '#FFFFFF' }}>
-                      {formatCurrencyINR(summary?.total_cash_outstanding_paise ?? 0, 2)}
+                      {formatCurrencyINR(summary.total_cash_outstanding_paise, 2)}
                     </AppText>
                   </View>
                   <View>
@@ -327,7 +403,7 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
                       Promo Credits
                     </AppText>
                     <AppText variant="body" weight="800" style={{ color: '#C9A968' }}>
-                      {formatCurrencyINR(summary?.total_credits_outstanding_paise ?? 0, 2)}
+                      {formatCurrencyINR(summary.total_credits_outstanding_paise, 2)}
                     </AppText>
                   </View>
                   <View>
@@ -335,7 +411,7 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
                       Gift Card Liability
                     </AppText>
                     <AppText variant="body" weight="800" style={{ color: '#FFFFFF' }}>
-                      {formatCurrencyINR(summary?.total_gift_card_liability_paise ?? 0, 2)}
+                      {formatCurrencyINR(summary.total_gift_card_liability_paise, 2)}
                     </AppText>
                   </View>
                 </View>
@@ -414,35 +490,41 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
             title="Wallet Analytics"
             subtitle="Customer deposits kept strictly separate from earned convenience fees"
           >
-            <View style={styles.analyticsGrid}>
-              <View style={styles.analyticsRow}>
-                <AppText variant="caption" color="secondary">
-                  Daily / Weekly / Monthly Recharges
-                </AppText>
-                <AppText variant="caption" weight="700">
-                  {formatCurrencyINR(analytics.dailyRechargePaise)} /{' '}
-                  {formatCurrencyINR(analytics.weeklyRechargePaise)} /{' '}
-                  {formatCurrencyINR(analytics.monthlyRechargePaise)}
-                </AppText>
+            {loading && analyticsEntries.length === 0 && !analyticsError ? (
+              <LoadingSkeleton lines={2} />
+            ) : analyticsError ? (
+              <ErrorBanner message={analyticsError} onRetry={() => void loadAll()} />
+            ) : (
+              <View style={styles.analyticsGrid}>
+                <View style={styles.analyticsRow}>
+                  <AppText variant="caption" color="secondary">
+                    Daily / Weekly / Monthly Recharges
+                  </AppText>
+                  <AppText variant="caption" weight="700">
+                    {formatCurrencyINR(analytics.dailyRechargePaise)} /{' '}
+                    {formatCurrencyINR(analytics.weeklyRechargePaise)} /{' '}
+                    {formatCurrencyINR(analytics.monthlyRechargePaise)}
+                  </AppText>
+                </View>
+                <View style={styles.analyticsRow}>
+                  <AppText variant="caption" color="secondary">
+                    Wallet Fee Usage / Promo Credit Usage
+                  </AppText>
+                  <AppText variant="caption" weight="700">
+                    {formatCurrencyINR(analytics.walletFeeUsagePaise)} /{' '}
+                    {formatCurrencyINR(analytics.promoCreditUsagePaise)}
+                  </AppText>
+                </View>
+                <View style={styles.analyticsRow}>
+                  <AppText variant="caption" color="secondary">
+                    Success / Failure Rate
+                  </AppText>
+                  <AppText variant="caption" weight="700">
+                    {analytics.successRatePct}% / {analytics.failureRatePct}%
+                  </AppText>
+                </View>
               </View>
-              <View style={styles.analyticsRow}>
-                <AppText variant="caption" color="secondary">
-                  Wallet Fee Usage / Promo Credit Usage
-                </AppText>
-                <AppText variant="caption" weight="700">
-                  {formatCurrencyINR(analytics.walletFeeUsagePaise)} /{' '}
-                  {formatCurrencyINR(analytics.promoCreditUsagePaise)}
-                </AppText>
-              </View>
-              <View style={styles.analyticsRow}>
-                <AppText variant="caption" color="secondary">
-                  Success / Failure Rate
-                </AppText>
-                <AppText variant="caption" weight="700">
-                  {analytics.successRatePct}% / {analytics.failureRatePct}%
-                </AppText>
-              </View>
-            </View>
+            )}
           </SectionCard>
 
           {/* Reconciliation Summary */}
@@ -451,7 +533,11 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
               title="Reconciliation Watch"
               subtitle="Verified payments, duplicate refs & ledger mismatches"
             >
-              {reconciliations.length === 0 ? (
+              {loading && reconciliations.length === 0 && !reconError ? (
+                <LoadingSkeleton lines={1} />
+              ) : reconError ? (
+                <ErrorBanner message={reconError} onRetry={() => void loadAll()} />
+              ) : reconciliations.length === 0 ? (
                 <AppText variant="caption" color="secondary">
                   No open reconciliation discrepancies detected.
                 </AppText>

@@ -1,0 +1,20 @@
+{
+  "name": "Trimly Partner - Salon Owner Portal",
+  "short_name": "Trimly Partner",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#381B15",
+  "theme_color": "#381B15",
+  "icons": [
+    {
+      "src": "/trimly-pwa-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/trimly-pwa-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

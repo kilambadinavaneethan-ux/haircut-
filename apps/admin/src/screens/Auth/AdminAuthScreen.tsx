@@ -212,7 +212,7 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
               width: 52,
               height: 52,
               borderRadius: 12,
-              background: 'var(--bg-sidebar-chip)',
+              background: '#381B15',
               border: '1px solid var(--accent-gold)',
               color: 'var(--accent-gold)',
               fontSize: 20,
@@ -235,11 +235,7 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
               letterSpacing: '-0.02em'
             }}
           >
-            <img
-              src="/trimly-logo-transparent.png"
-              alt="Trimly Admin"
-              style={{ width: 38, height: 38, objectFit: 'contain' }}
-            />rimly Admin
+            Trimly Admin
           </h1>
           <p style={{ fontSize: 13, color: 'var(--text-sidebar-muted)', marginTop: 4 }}>
             Platform Governance & Master Security Console

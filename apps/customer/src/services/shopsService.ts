@@ -173,11 +173,15 @@ export async function fetchShopCatalog(shopId: string) {
   const fee = policyData?.online_paise;
   const feesEnabled = policyData?.online_fee_enabled ?? policyData?.fees_enabled ?? false;
 
-  if (svc.error || barbers.error || policy.error) {
-    const firstErr = svc.error || barbers.error || policy.error;
+  if (svc.error || barbers.error || policy.error || holidays.error) {
+    const firstErr = svc.error || barbers.error || policy.error || holidays.error;
     logSafeDiagnostic({
       operation: 'fetchShopCatalog',
-      code: policy.error ? 'PAYMENT_CONFIG_MISSING' : 'CATALOG_FETCH_ERROR',
+      code: policy.error
+        ? 'PAYMENT_CONFIG_MISSING'
+        : holidays.error
+          ? 'HOLIDAYS_FETCH_ERROR'
+          : 'CATALOG_FETCH_ERROR',
       dbCode:
         typeof firstErr === 'object' && firstErr && 'code' in firstErr
           ? String((firstErr as { code: unknown }).code)
@@ -188,6 +192,12 @@ export async function fetchShopCatalog(shopId: string) {
       throw new CheckoutError({
         code: 'PAYMENT_CONFIG_MISSING',
         message: 'Fee policy is unavailable on the server. Refresh prices and retry.'
+      });
+    }
+    if (holidays.error) {
+      throw new CheckoutError({
+        code: 'NETWORK_UNAVAILABLE',
+        message: 'Unable to load available dates. Please try again.'
       });
     }
     throw new CheckoutError({
@@ -203,10 +213,9 @@ export async function fetchShopCatalog(shopId: string) {
     });
   }
 
-  const holidayDates =
-    !holidays.error && Array.isArray(holidays.data)
-      ? (holidays.data as { holiday_date: string }[]).map(h => h.holiday_date)
-      : [];
+  const holidayDates = Array.isArray(holidays.data)
+    ? (holidays.data as { holiday_date: string }[]).map(h => String(h.holiday_date).slice(0, 10))
+    : [];
 
   return {
     services: svc.data as Service[],

@@ -12,8 +12,8 @@ import {
   View
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { getSupabaseClient } from '@quickcut/shared';
-import { AppText, SegmentedControl, showConfirmDialog, useTheme } from '@quickcut/ui';
+import { BRAND, getSupabaseClient } from '@quickcut/shared';
+import { AppText, SegmentedControl, showConfirmDialog, TrimlyLogo, useTheme } from '@quickcut/ui';
 import type { ShopViewMode } from '../../constants/customer';
 import { LocalProfilePhotoService } from '../../services/localProfilePhotoService';
 import type {
@@ -424,7 +424,29 @@ interface AboutQuickCutViewProps {
 
 export function AboutQuickCutView({ appVersion, onOpenGuide }: AboutQuickCutViewProps) {
   return (
-    <SettingsSection>
+    <View style={{ gap: 12 }}>
+      <View
+        style={{
+          alignItems: 'center',
+          paddingVertical: 20,
+          paddingHorizontal: 16,
+          backgroundColor: '#381B15',
+          borderRadius: 16,
+          borderWidth: 1,
+          borderColor: 'rgba(201, 169, 104, 0.4)',
+          gap: 8
+        }}
+      >
+        <TrimlyLogo variant="transparent" size={64} accessibilityLabel={BRAND.name} />
+        <AppText variant="heading" weight="800" style={{ color: '#FFFFFF' }}>
+          {BRAND.name}
+        </AppText>
+        <AppText variant="caption" weight="600" style={{ color: '#C9A968' }}>
+          {BRAND.tagline}
+        </AppText>
+      </View>
+
+      <SettingsSection>
       <SettingsRow
         icon="shield-checkmark-outline"
         title="Privacy policy"
@@ -442,6 +464,7 @@ export function AboutQuickCutView({ appVersion, onOpenGuide }: AboutQuickCutView
         isLast
       />
     </SettingsSection>
+    </View>
   );
 }
 

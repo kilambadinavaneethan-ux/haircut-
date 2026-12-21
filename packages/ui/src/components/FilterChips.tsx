@@ -57,7 +57,9 @@ export function FilterChips<T extends string>({
 const styles = StyleSheet.create({
   scrollRow: {
     flexDirection: 'row',
-    gap: 8
+    gap: 8,
+    paddingHorizontal: 2,
+    paddingRight: 16
   },
   wrapRow: {
     flexDirection: 'row',
