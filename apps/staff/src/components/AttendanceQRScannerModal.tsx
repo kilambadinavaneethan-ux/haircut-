@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Alert, StyleSheet, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { AppText, Button, ErrorBanner, ModalSheet, useTheme } from '@quickcut/ui';
 
@@ -18,25 +18,40 @@ export function AttendanceQRScannerModal({
   const [permission, requestPermission] = useCameraPermissions();
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const scanLockRef = useRef(false);
 
   useEffect(() => {
     if (visible) {
+      scanLockRef.current = false;
       setBusy(false);
       setErrorMsg(null);
     }
   }, [visible]);
 
   const handleBarcode = async (raw: string) => {
-    if (busy || !raw) return;
+    const trimmed = String(raw || '').trim();
+    if (scanLockRef.current || busy || !trimmed) return;
+    scanLockRef.current = true;
     setBusy(true);
     setErrorMsg(null);
-    const res = await onScannedToken(raw);
-    if (!res.success) {
-      setErrorMsg(res.message);
+    try {
+      const res = await onScannedToken(trimmed);
+      if (!res.success) {
+        setErrorMsg(res.message || 'Unable to verify QR code.');
+        setBusy(false);
+        scanLockRef.current = false;
+        return;
+      }
+      Alert.alert(
+        'Workplace Verified Successfully',
+        res.message || 'Workplace Verified Successfully'
+      );
+      onClose();
+    } catch {
+      setErrorMsg('Unable to verify QR code. Please try again.');
       setBusy(false);
-      return;
+      scanLockRef.current = false;
     }
-    onClose();
   };
 
   return (

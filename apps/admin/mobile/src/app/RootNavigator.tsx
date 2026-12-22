@@ -30,6 +30,7 @@ import { AdminManagementScreen } from '../screens/More/AdminManagementScreen';
 import { CustomerAnalyticsScreen } from '../screens/More/CustomerAnalyticsScreen';
 import { TrustAndRewardsScreen } from '../screens/More/TrustAndRewardsScreen';
 import { WorkforceControlScreen } from '../screens/More/WorkforceControlScreen';
+import { SystemHealthScreen } from '../screens/More/SystemHealthScreen';
 import { MoreScreen } from '../screens/More/MoreScreen';
 import { ServiceCategoriesScreen } from '../screens/More/ServiceCategoriesScreen';
 import { ProfileScreen } from '../screens/Profile/ProfileScreen';
@@ -304,6 +305,10 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
             setActiveTab('more');
             setMoreSubScreen('customer_analytics');
           }}
+          onOpenSystemHealth={() => {
+            setActiveTab('more');
+            setMoreSubScreen('system_health');
+          }}
         />
       ) : null}
 
@@ -497,6 +502,18 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         hasAdminPermission(adminUser.adminScope, 'workforce.view') ||
         hasAdminPermission(adminUser.adminScope, 'workforce.analytics') ? (
           <WorkforceControlScreen
+            adminScope={adminUser.adminScope}
+            bottomInset={insets.bottom}
+            onBack={() => setMoreSubScreen('menu')}
+          />
+        ) : (
+          <PermissionDeniedView />
+        )
+      ) : null}
+
+      {activeTab === 'more' && moreSubScreen === 'system_health' ? (
+        hasAdminPermission(adminUser.adminScope, 'health.view') ? (
+          <SystemHealthScreen
             adminScope={adminUser.adminScope}
             bottomInset={insets.bottom}
             onBack={() => setMoreSubScreen('menu')}

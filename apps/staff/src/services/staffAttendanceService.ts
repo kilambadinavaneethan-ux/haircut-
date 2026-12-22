@@ -1,5 +1,6 @@
 import * as Location from 'expo-location';
 import {
+  type EffectiveWorkforcePolicy,
   getSupabaseClient,
   sanitizeLocationError,
   type TempAccessReason
@@ -145,6 +146,26 @@ export async function verifyWorkplaceLocation(
     return (data ?? { success: false, status: 'unverified' }) as VerificationResult;
   } catch (err) {
     return { success: false, status: 'unverified', message: sanitizeLocationError(err) };
+  }
+}
+
+export async function fetchEffectiveWorkforcePolicy(
+  shopId: string
+): Promise<{ ok: true; policy: EffectiveWorkforcePolicy } | { ok: false; error: string }> {
+  try {
+    const { data, error } = await getRpc().rpc('get_effective_workforce_settings', {
+      p_shop_id: shopId
+    });
+    if (error) {
+      return { ok: false, error: sanitizeLocationError(error) };
+    }
+    const res = data as Partial<EffectiveWorkforcePolicy> | null;
+    if (!res || res.success !== true) {
+      return { ok: false, error: 'Unable to load location verification policy.' };
+    }
+    return { ok: true, policy: res as EffectiveWorkforcePolicy };
+  } catch (err) {
+    return { ok: false, error: sanitizeLocationError(err) };
   }
 }
 

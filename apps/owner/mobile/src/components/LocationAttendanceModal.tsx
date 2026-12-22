@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
+  AppState,
   Image,
   Modal,
   ScrollView,
@@ -15,6 +17,7 @@ import { toQR } from 'toqr';
 import {
   type AttendanceReportRow,
   buildAttendanceCsv,
+  formatDistanceShort,
   formatDurationHM,
   formatTempAccessReason,
   type GeofenceSettings,
@@ -33,12 +36,18 @@ import {
   ModalSheet,
   StatCard,
   StatusPill,
+  TrimlyLogo,
   lightTheme,
   useTheme
 } from '@quickcut/ui';
 
 type OwnerTab = 'live' | 'qr' | 'settings' | 'reports';
 type ReportRange = 'today' | 'yesterday' | '7d' | '30d' | 'month';
+type QrStatus = 'idle' | 'generating' | 'active' | 'expired' | 'failed' | 'disabled';
+
+const QR_REQUEST_TIMEOUT_MS = 12_000;
+const QR_DISABLED_MESSAGE =
+  'QR attendance verification has been disabled by the administrator.';
 
 interface RpcCaller {
   rpc: (
@@ -83,6 +92,7 @@ interface DashboardPayload {
     max_radius_m: number;
     max_temp_approval_minutes: number;
     allow_owner_configuration: boolean;
+    global_master_enabled?: boolean;
   };
   live: {
     total_staff: number;
@@ -207,12 +217,17 @@ export function LocationAttendanceModal({
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<DashboardPayload | null>(null);
 
-  // QR state
+  // QR state machine (explicit states — zero infinite loops)
+  const [qrState, setQrState] = useState<QrStatus>('idle');
   const [qrToken, setQrToken] = useState<string | null>(null);
   const [qrExpiresAt, setQrExpiresAt] = useState<number | null>(null);
-  const [qrBusy, setQrBusy] = useState(false);
+  const [qrValiditySec, setQrValiditySec] = useState<number>(60);
+  const [qrError, setQrError] = useState<string | null>(null);
   const [qrFullScreen, setQrFullScreen] = useState(false);
   const [nowMs, setNowMs] = useState(Date.now());
+  const qrInFlightRef = useRef(false);
+  const qrRequestIdRef = useRef(0);
+  const qrAutoRefreshFiredRef = useRef(false);
 
   // Settings form state
   const [enabled, setEnabled] = useState(true);
@@ -264,50 +279,203 @@ export function LocationAttendanceModal({
     }
   }, [loadDashboard, range, visible]);
 
+  // Realtime sync with Super Admin master switch & salon overrides
+  useEffect(() => {
+    if (!visible) return;
+    const client = getSupabaseClient();
+    const channel = client
+      .channel(`owner-workforce-sync-${activeShop.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'workforce_global_settings' },
+        () => {
+          void loadDashboard(range);
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'salon_geofencing_settings',
+          filter: `shop_id=eq.${activeShop.id}`
+        },
+        () => {
+          void loadDashboard(range);
+        }
+      )
+      .subscribe();
+    return () => {
+      void client.removeChannel(channel);
+    };
+  }, [activeShop.id, loadDashboard, range, visible]);
+
+  const generateQr = useCallback(
+    async (options?: { force?: boolean }) => {
+      if (qrInFlightRef.current && !options?.force) return;
+      const reqId = ++qrRequestIdRef.current;
+      qrInFlightRef.current = true;
+      qrAutoRefreshFiredRef.current = false;
+      setQrState('generating');
+      setQrError(null);
+      // Invalidate previous QR immediately so an expired/stale QR is never shown as active
+      setQrToken(null);
+      setQrExpiresAt(null);
+
+      let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+      try {
+        const rpcPromise = getRpc().rpc('owner_generate_attendance_qr', {
+          p_shop_id: activeShop.id
+        });
+        const timeoutPromise = new Promise<never>((_, reject) => {
+          timeoutHandle = setTimeout(() => {
+            reject(new Error('QR request timed out. Please check your internet connection.'));
+          }, QR_REQUEST_TIMEOUT_MS);
+        });
+
+        const { data: res, error: rpcErr } = await Promise.race([rpcPromise, timeoutPromise]);
+        if (timeoutHandle) clearTimeout(timeoutHandle);
+        if (reqId !== qrRequestIdRef.current) return;
+
+        if (rpcErr) {
+          throw new Error(rpcErr.message || 'Unable to reach QR service.');
+        }
+        const payload = res as {
+          success?: boolean;
+          error?: string;
+          token?: string;
+          expires_at?: string;
+          validity_seconds?: number;
+          message?: string;
+        } | null;
+
+        if (!payload || payload.success !== true) {
+          const code = payload?.error || 'UNKNOWN';
+          if (code === 'DISABLED' || code === 'MASTER_OFF') {
+            setQrState('disabled');
+            setQrError(payload?.message || QR_DISABLED_MESSAGE);
+            return;
+          }
+          console.warn('[Trimly Attendance QR] generate failed:', {
+            shopId: activeShop.id,
+            code
+          });
+          setQrState('failed');
+          setQrError(payload?.message || 'Unable to generate QR code.');
+          return;
+        }
+
+        if (!payload.token) {
+          setQrState('failed');
+          setQrError('Unable to generate QR code.');
+          return;
+        }
+
+        const validity = Math.max(15, Math.min(600, Number(payload.validity_seconds) || 60));
+        const parsedExp = payload.expires_at ? Date.parse(payload.expires_at) : NaN;
+        const expMs = Number.isFinite(parsedExp) ? parsedExp : Date.now() + validity * 1000;
+
+        setQrValiditySec(validity);
+        setQrToken(payload.token);
+        setQrExpiresAt(expMs);
+        setNowMs(Date.now());
+        setQrState('active');
+      } catch (err) {
+        if (timeoutHandle) clearTimeout(timeoutHandle);
+        if (reqId !== qrRequestIdRef.current) return;
+        const sanitized = sanitizeLocationError(err);
+        console.warn('[Trimly Attendance QR] exception:', {
+          shopId: activeShop.id,
+          reason: sanitized
+        });
+        setQrState('failed');
+        setQrError(sanitized || 'Unable to generate QR code.');
+      } finally {
+        if (reqId === qrRequestIdRef.current) {
+          qrInFlightRef.current = false;
+        }
+      }
+    },
+    [activeShop.id]
+  );
+
+  // Reset QR state whenever modal closes or selected salon changes
+  useEffect(() => {
+    if (!visible) {
+      qrRequestIdRef.current += 1;
+      qrInFlightRef.current = false;
+      qrAutoRefreshFiredRef.current = false;
+      setQrState('idle');
+      setQrToken(null);
+      setQrExpiresAt(null);
+      setQrError(null);
+      setQrFullScreen(false);
+    }
+  }, [visible, activeShop.id]);
+
+  // Trigger initial QR generation ONCE when opening QR tab (never depends on qrBusy/qrState!)
   useEffect(() => {
     if (!visible || tab !== 'qr') return;
+    void generateQr();
+    return () => {
+      qrRequestIdRef.current += 1;
+      qrInFlightRef.current = false;
+    };
+  }, [activeShop.id, generateQr, tab, visible]);
+
+  // Countdown tick while on QR tab or full-screen modal
+  useEffect(() => {
+    if (!visible || (tab !== 'qr' && !qrFullScreen)) return;
+    if (qrState !== 'active' && qrState !== 'expired') return;
     const t = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(t);
-  }, [tab, visible]);
+  }, [qrFullScreen, qrState, tab, visible]);
 
-  const generateQr = useCallback(async () => {
-    setQrBusy(true);
-    setError(null);
-    try {
-      const { data: res, error: rpcErr } = await getRpc().rpc('owner_generate_attendance_qr', {
-        p_shop_id: activeShop.id
-      });
-      if (rpcErr) throw new Error(rpcErr.message);
-      const payload = res as {
-        success?: boolean;
-        token?: string;
-        expires_at?: string;
-        message?: string;
-      };
-      if (!payload?.success || !payload.token) {
-        throw new Error(payload?.message || 'Unable to generate QR code.');
-      }
-      setQrToken(payload.token);
-      setQrExpiresAt(payload.expires_at ? Date.parse(payload.expires_at) : Date.now() + 60000);
-      setNowMs(Date.now());
-    } catch (err) {
-      setError(sanitizeLocationError(err));
-    } finally {
-      setQrBusy(false);
-    }
-  }, [activeShop.id]);
+  const qrSecondsLeft =
+    qrState === 'active' && qrExpiresAt ? Math.max(0, Math.ceil((qrExpiresAt - nowMs) / 1000)) : 0;
 
+  // Auto-refresh ONCE when an active QR reaches expiration
   useEffect(() => {
-    if (visible && tab === 'qr' && !qrToken && !qrBusy) {
+    if (!visible || (tab !== 'qr' && !qrFullScreen)) return;
+    if (qrState === 'active' && qrExpiresAt && nowMs >= qrExpiresAt && !qrAutoRefreshFiredRef.current) {
+      qrAutoRefreshFiredRef.current = true;
+      setQrState('expired');
+      setQrToken(null);
       void generateQr();
     }
-  }, [generateQr, qrBusy, qrToken, tab, visible]);
+  }, [generateQr, nowMs, qrExpiresAt, qrFullScreen, qrState, tab, visible]);
 
-  const qrSecondsLeft = qrExpiresAt ? Math.max(0, Math.ceil((qrExpiresAt - nowMs) / 1000)) : 0;
-  const qrDataUri = useMemo(
-    () => (qrToken && qrSecondsLeft > 0 ? buildQRBitmapDataUri(qrToken) : null),
-    [qrSecondsLeft, qrToken]
-  );
+  // Refresh expired QR when returning from background
+  useEffect(() => {
+    if (!visible || (tab !== 'qr' && !qrFullScreen)) return;
+    const sub = AppState.addEventListener('change', nextAppState => {
+      if (nextAppState === 'active') {
+        const now = Date.now();
+        setNowMs(now);
+        if (qrState === 'active' && qrExpiresAt && now >= qrExpiresAt) {
+          void generateQr();
+        }
+      }
+    });
+    return () => sub.remove();
+  }, [generateQr, qrExpiresAt, qrFullScreen, qrState, tab, visible]);
+
+  // Stop QR immediately if Admin disables Master Switch or QR Verification via Realtime
+  useEffect(() => {
+    const eff = (data as (DashboardPayload & { effective?: { global_master_enabled?: boolean; qr_verification_enabled?: boolean } }) | null)?.effective;
+    if (!eff) return;
+    if (eff.global_master_enabled === false || eff.qr_verification_enabled === false) {
+      qrRequestIdRef.current += 1;
+      qrInFlightRef.current = false;
+      setQrToken(null);
+      setQrExpiresAt(null);
+      setQrState('disabled');
+      setQrError(QR_DISABLED_MESSAGE);
+    }
+  }, [data]);
+
+  // Memoize BMP strictly on qrToken (never recompute every 1-second tick!)
+  const qrDataUri = useMemo(() => (qrToken ? buildQRBitmapDataUri(qrToken) : null), [qrToken]);
 
   const handleDecideApproval = async (
     requestId: string,
@@ -358,18 +526,33 @@ export function LocationAttendanceModal({
     const warn = Math.round(Number(warningRadius));
     const grace = Math.round(Number(graceMinutes));
     const acc = Math.round(Number(maxAccuracy));
-    const minR = data?.limits.min_radius_m ?? 50;
+    const minR = data?.limits.min_radius_m ?? 10;
     const maxR = data?.limits.max_radius_m ?? 500;
 
     if (!Number.isFinite(allowed) || allowed < minR || allowed > maxR) {
-      Alert.alert('Invalid Radius', `Allowed radius must be between ${minR} and ${maxR} metres.`);
+      Alert.alert(
+        'Invalid Radius',
+        `Allowed radius must be between ${formatDistanceShort(minR)} and ${formatDistanceShort(maxR)}.`
+      );
       return;
     }
-    if (!Number.isFinite(warn) || warn < allowed) {
+    if (!Number.isFinite(warn) || warn < 10 || warn > 15000) {
+      Alert.alert('Invalid Warning Radius', 'Warning radius must be between 10 m and 15 km.');
+      return;
+    }
+    if (warn < allowed) {
       Alert.alert(
         'Invalid Warning Radius',
         'Warning radius must be greater than or equal to the allowed radius.'
       );
+      return;
+    }
+    if (!Number.isFinite(grace) || grace < 0 || grace > 60) {
+      Alert.alert('Invalid Grace Period', 'Grace period must be between 0 and 60 minutes.');
+      return;
+    }
+    if (!Number.isFinite(acc) || acc < 5 || acc > 200) {
+      Alert.alert('Invalid GPS Accuracy', 'GPS accuracy threshold must be between 5 and 200 metres.');
       return;
     }
 
@@ -380,8 +563,8 @@ export function LocationAttendanceModal({
         p_enabled: enabled,
         p_allowed_radius_m: allowed,
         p_warning_radius_m: warn,
-        p_grace_period_minutes: Number.isFinite(grace) ? grace : 5,
-        p_max_gps_accuracy_m: Number.isFinite(acc) ? acc : 50,
+        p_grace_period_minutes: grace,
+        p_max_gps_accuracy_m: acc,
         p_qr_verification_enabled: qrEnabled,
         p_qr_fallback_enabled: qrFallback
       });
@@ -411,7 +594,10 @@ export function LocationAttendanceModal({
   };
 
   const live = data?.live;
-  const settingsLocked = data ? !data.limits.allow_owner_configuration : false;
+  const globalMasterOff = data?.limits.global_master_enabled === false;
+  const settingsLocked = data
+    ? !data.limits.allow_owner_configuration || globalMasterOff
+    : false;
 
   return (
     <>
@@ -578,56 +764,111 @@ export function LocationAttendanceModal({
 
               {tab === 'qr' ? (
                 <Card style={styles.qrCard}>
-                  <AppText variant="body" weight="800" align="center">
-                    Live Salon Attendance QR
-                  </AppText>
-                  <AppText variant="caption" color="secondary" align="center">
-                    Valid for 60 seconds. Staff scan this code from their Workplace Verification card.
-                  </AppText>
+                  <View style={styles.qrHeader}>
+                    <AppText variant="body" weight="800" align="center">
+                      {activeShop.name}
+                    </AppText>
+                    <AppText variant="caption" color="secondary" align="center">
+                      Live Attendance QR · Valid for {qrValiditySec}s
+                    </AppText>
+                  </View>
 
                   <View
                     style={[
                       styles.qrFrame,
                       {
-                        borderColor: theme.colors.accent,
+                        borderColor:
+                          qrState === 'active'
+                            ? theme.colors.status.success.solid
+                            : theme.colors.accent,
                         backgroundColor: lightTheme.colors.surface
                       }
                     ]}
                   >
-                    {qrDataUri ? (
+                    {qrState === 'active' && qrDataUri ? (
                       <Image
                         source={{ uri: qrDataUri }}
                         style={{ width: 200, height: 200 }}
                         resizeMode="contain"
+                        fadeDuration={0}
                       />
-                    ) : (
-                      <View style={styles.qrExpired}>
-                        <Ionicons name="qr-code-outline" size={44} color={theme.colors.textMuted} />
-                        <AppText variant="caption" color="secondary">
-                          {qrBusy ? 'Generating...' : 'QR expired — tap Regenerate'}
+                    ) : qrState === 'generating' || qrState === 'expired' || qrState === 'idle' ? (
+                      <View style={styles.qrPlaceholder}>
+                        <ActivityIndicator size="large" color={theme.colors.accent} />
+                        <AppText variant="caption" weight="700" color="secondary" align="center">
+                          {qrState === 'expired'
+                            ? 'Refreshing expired QR code...'
+                            : 'Generating QR code...'}
                         </AppText>
+                      </View>
+                    ) : qrState === 'disabled' ? (
+                      <View style={styles.qrPlaceholder}>
+                        <Ionicons name="ban-outline" size={40} color={theme.colors.textMuted} />
+                        <AppText variant="caption" color="secondary" align="center">
+                          {QR_DISABLED_MESSAGE}
+                        </AppText>
+                      </View>
+                    ) : (
+                      <View style={styles.qrPlaceholder}>
+                        <Ionicons
+                          name="alert-circle-outline"
+                          size={40}
+                          color={theme.colors.status.danger.solid}
+                        />
+                        <AppText variant="caption" weight="700" color="danger" align="center">
+                          Unable to generate QR code.
+                        </AppText>
+                        {qrError ? (
+                          <AppText variant="micro" color="secondary" align="center">
+                            {qrError}
+                          </AppText>
+                        ) : null}
                       </View>
                     )}
                   </View>
 
-                  <StatusPill
-                    label={qrSecondsLeft > 0 ? `Expires in ${qrSecondsLeft}s` : 'Expired'}
-                    tone={qrSecondsLeft > 15 ? 'success' : qrSecondsLeft > 0 ? 'warning' : 'danger'}
-                  />
+                  {/* Explicit state badges — never shows Expired while Generating */}
+                  {qrState === 'active' ? (
+                    <View style={styles.qrBadgeRow}>
+                      <StatusPill label="Active" tone="success" />
+                      <StatusPill
+                        label={`Expires in ${qrSecondsLeft}s`}
+                        tone={qrSecondsLeft > 15 ? 'accent' : 'warning'}
+                      />
+                    </View>
+                  ) : qrState === 'generating' || qrState === 'idle' ? (
+                    <StatusPill label="Generating..." tone="accent" />
+                  ) : qrState === 'expired' ? (
+                    <StatusPill label="Refreshing..." tone="warning" />
+                  ) : qrState === 'disabled' ? (
+                    <StatusPill label="Disabled" tone="neutral" />
+                  ) : (
+                    <StatusPill label="Unavailable" tone="danger" />
+                  )}
 
                   <View style={styles.btnWrap}>
-                    <Button
-                      label="Regenerate QR"
-                      variant="primary"
-                      icon="refresh-outline"
-                      loading={qrBusy}
-                      onPress={() => void generateQr()}
-                    />
+                    {qrState === 'failed' ? (
+                      <Button
+                        label="Retry"
+                        variant="primary"
+                        icon="refresh-outline"
+                        onPress={() => void generateQr({ force: true })}
+                      />
+                    ) : qrState !== 'disabled' ? (
+                      <Button
+                        label="Regenerate QR"
+                        variant="primary"
+                        icon="refresh-outline"
+                        loading={qrState === 'generating'}
+                        disabled={qrState === 'generating'}
+                        onPress={() => void generateQr({ force: true })}
+                      />
+                    ) : null}
                     <Button
                       label="Full Screen"
                       variant="outline"
                       icon="expand-outline"
-                      disabled={!qrDataUri}
+                      disabled={qrState !== 'active' || !qrDataUri}
                       onPress={() => setQrFullScreen(true)}
                     />
                   </View>
@@ -636,7 +877,12 @@ export function LocationAttendanceModal({
 
               {tab === 'settings' ? (
                 <Card style={styles.itemCard}>
-                  {settingsLocked ? (
+                  {globalMasterOff ? (
+                    <AppText variant="caption" weight="700" color="warning">
+                      Staff location restriction is currently turned OFF globally by Trimly Super
+                      Admin. Owners cannot override this global setting.
+                    </AppText>
+                  ) : settingsLocked ? (
                     <AppText variant="caption" color="warning">
                       Location settings are currently locked by platform administrators.
                     </AppText>
@@ -804,27 +1050,48 @@ export function LocationAttendanceModal({
         onRequestClose={() => setQrFullScreen(false)}
       >
         <View style={[styles.fullScreen, { backgroundColor: theme.colors.ink }]}>
+          <TrimlyLogo variant="transparent" size={56} accessibilityLabel="Trimly" />
           <AppText variant="heading" weight="800" style={{ color: theme.colors.background }}>
             {activeShop.name}
           </AppText>
           <AppText variant="caption" style={{ color: theme.colors.accent }}>
-            Staff Attendance QR · Expires in {qrSecondsLeft}s
+            {qrState === 'active'
+              ? `Active · Expires in ${qrSecondsLeft}s`
+              : qrState === 'disabled'
+                ? QR_DISABLED_MESSAGE
+                : qrState === 'failed'
+                  ? 'Unable to generate QR code.'
+                  : 'Generating fresh QR code...'}
           </AppText>
           <View style={[styles.fullQrBox, { backgroundColor: lightTheme.colors.surface }]}>
-            {qrDataUri ? (
+            {qrState === 'active' && qrDataUri ? (
               <Image
                 source={{ uri: qrDataUri }}
                 style={{ width: 260, height: 260 }}
                 resizeMode="contain"
+                fadeDuration={0}
               />
+            ) : qrState === 'generating' || qrState === 'expired' ? (
+              <ActivityIndicator size="large" color={theme.colors.accent} />
+            ) : qrState === 'disabled' ? (
+              <AppText variant="caption" color="secondary" align="center">
+                {QR_DISABLED_MESSAGE}
+              </AppText>
             ) : (
-              <AppText variant="body" color="secondary">
-                Expired — regenerate QR
+              <AppText variant="caption" color="danger" align="center">
+                {qrError || 'Unable to generate QR code.'}
               </AppText>
             )}
           </View>
           <View style={styles.btnWrap}>
-            <Button label="Regenerate" variant="accent" onPress={() => void generateQr()} />
+            {qrState !== 'disabled' ? (
+              <Button
+                label={qrState === 'failed' ? 'Retry' : 'Regenerate'}
+                variant="accent"
+                disabled={qrState === 'generating'}
+                onPress={() => void generateQr({ force: true })}
+              />
+            ) : null}
             <Button label="Close" variant="outline" onPress={() => setQrFullScreen(false)} />
           </View>
         </View>
@@ -843,19 +1110,22 @@ const styles = StyleSheet.create({
   itemHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   btnWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   qrCard: { alignItems: 'center', gap: 12, padding: 16 },
+  qrHeader: { alignItems: 'center', gap: 2 },
+  qrBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   qrFrame: {
     borderWidth: 2,
     borderRadius: 16,
-    padding: 12,
+    padding: 16,
     alignItems: 'center',
     justifyContent: 'center'
   },
-  qrExpired: {
+  qrPlaceholder: {
     width: 200,
     height: 200,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8
+    paddingHorizontal: 12,
+    gap: 10
   },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   twoCol: { flexDirection: 'row', gap: 10 },

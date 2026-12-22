@@ -31,3 +31,4 @@ export * from './ConfirmDialog';
 export * from './FloatingTabBar';
 
 export * from './DisplaySettings';
+export * from './TrimlyErrorBoundary';

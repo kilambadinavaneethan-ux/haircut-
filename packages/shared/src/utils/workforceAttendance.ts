@@ -280,3 +280,302 @@ export const TEMP_ACCESS_REASON_OPTIONS: ReadonlyArray<{
   { key: 'outdoor_service', label: 'Authorized outdoor service' },
   { key: 'other', label: 'Other reason' }
 ];
+
+export type SalonOverrideMode = 'global' | 'enabled' | 'disabled';
+
+export type DistanceUnit = 'm' | 'km';
+
+export const GEOFENCE_LIMITS = {
+  allowedRadiusM: { min: 10, max: 10000, default: 100 },
+  warningRadiusM: { min: 10, max: 15000, default: 150 },
+  gracePeriodMin: { min: 0, max: 60, default: 5 },
+  gpsAccuracyM: { min: 5, max: 200, default: 50 },
+  recheckIntervalMin: { min: 1, max: 120, default: 5 },
+  qrValiditySec: { min: 15, max: 600, default: 60 },
+  tempApprovalMin: { min: 15, max: 480, default: 30 },
+  largeRadiusWarnM: 500
+} as const;
+
+export const RADIUS_PRESETS_M: ReadonlyArray<{ label: string; metres: number }> = [
+  { label: '50 m', metres: 50 },
+  { label: '100 m', metres: 100 },
+  { label: '250 m', metres: 250 },
+  { label: '500 m', metres: 500 },
+  { label: '1 km', metres: 1000 },
+  { label: '2 km', metres: 2000 },
+  { label: '5 km', metres: 5000 },
+  { label: '10 km', metres: 10000 }
+];
+
+export function metresToUnitValue(metres: number, unit: DistanceUnit): string {
+  if (!Number.isFinite(metres)) return '';
+  if (unit === 'km') {
+    const km = metres / 1000;
+    return Number.isInteger(km) ? String(km) : String(Number(km.toFixed(3)));
+  }
+  return String(Math.round(metres));
+}
+
+export function unitInputToMetres(raw: string, unit: DistanceUnit): number {
+  const num = Number(String(raw ?? '').trim());
+  if (!Number.isFinite(num)) return NaN;
+  return unit === 'km' ? Math.round(num * 1000) : Math.round(num);
+}
+
+export function formatDistanceEquivalent(metres: number): string {
+  if (!Number.isFinite(metres)) return 'Invalid distance';
+  const rounded = Math.round(metres);
+  const km = Number((rounded / 1000).toFixed(3));
+  if (rounded >= 1000) {
+    return `${rounded.toLocaleString('en-IN')} m = ${km} km`;
+  }
+  return `${rounded} m = ${km} km`;
+}
+
+export function formatDistanceShort(metres: number): string {
+  if (!Number.isFinite(metres)) return '—';
+  const rounded = Math.round(metres);
+  if (rounded >= 1000) {
+    return `${Number((rounded / 1000).toFixed(2))} km`;
+  }
+  return `${rounded} m`;
+}
+
+export interface WorkforceMasterSettings {
+  geofencing_enabled: boolean;
+  gps_verification_enabled: boolean;
+  qr_verification_enabled: boolean;
+  auto_attendance_enabled: boolean;
+  mock_location_detection_enabled: boolean;
+  temp_approval_enabled: boolean;
+  allow_owner_configuration: boolean;
+  auto_reverification_enabled: boolean;
+  outside_notifications_enabled: boolean;
+  location_audit_logs_enabled: boolean;
+  suspicious_alerts_enabled: boolean;
+  default_allowed_radius_m: number;
+  default_warning_radius_m: number;
+  min_allowed_radius_m?: number;
+  max_allowed_radius_m?: number;
+  default_grace_period_minutes: number;
+  max_gps_accuracy_m: number;
+  recheck_interval_minutes: number;
+  default_temp_approval_minutes: number;
+  max_temp_approval_minutes: number;
+  qr_validity_seconds: number;
+  location_retention_days: number;
+}
+
+export const DEFAULT_WORKFORCE_MASTER_SETTINGS: WorkforceMasterSettings = {
+  geofencing_enabled: true,
+  gps_verification_enabled: true,
+  qr_verification_enabled: true,
+  auto_attendance_enabled: true,
+  mock_location_detection_enabled: true,
+  temp_approval_enabled: true,
+  allow_owner_configuration: true,
+  auto_reverification_enabled: true,
+  outside_notifications_enabled: true,
+  location_audit_logs_enabled: true,
+  suspicious_alerts_enabled: true,
+  default_allowed_radius_m: 100,
+  default_warning_radius_m: 150,
+  min_allowed_radius_m: 50,
+  max_allowed_radius_m: 500,
+  default_grace_period_minutes: 5,
+  max_gps_accuracy_m: 50,
+  recheck_interval_minutes: 5,
+  default_temp_approval_minutes: 30,
+  max_temp_approval_minutes: 120,
+  qr_validity_seconds: 60,
+  location_retention_days: 30
+};
+
+export interface EffectiveWorkforcePolicy {
+  success: boolean;
+  shop_id: string;
+  global_master_enabled: boolean;
+  override_mode: SalonOverrideMode;
+  effective_enabled: boolean;
+  effective_reason:
+    | 'global_master_off'
+    | 'salon_override_disabled'
+    | 'salon_override_enabled'
+    | 'global_master_on';
+  gps_verification_enabled: boolean;
+  qr_verification_enabled: boolean;
+  qr_fallback_enabled: boolean;
+  auto_attendance_enabled: boolean;
+  mock_location_detection_enabled: boolean;
+  temp_approval_enabled: boolean;
+  allow_owner_configuration: boolean;
+  auto_reverification_enabled: boolean;
+  outside_notifications_enabled: boolean;
+  location_audit_logs_enabled: boolean;
+  allowed_radius_m: number;
+  warning_radius_m: number;
+  grace_period_minutes: number;
+  max_gps_accuracy_m: number;
+  recheck_interval_minutes: number;
+  default_temp_approval_minutes: number;
+  max_temp_approval_minutes: number;
+  qr_validity_seconds: number;
+  updated_at?: string;
+}
+
+export interface WorkforceSettingsHistoryItem {
+  id: string;
+  admin_id: string | null;
+  admin_name: string;
+  scope_type: 'global' | 'salon';
+  shop_id: string | null;
+  shop_name: string | null;
+  setting_name: string;
+  previous_value: string | null;
+  new_value: string | null;
+  reason: string | null;
+  created_at: string;
+}
+
+/**
+ * Pure policy resolution matching PostgreSQL `get_effective_workforce_settings`.
+ * Global master OFF always overrides every salon-level setting.
+ */
+export function resolveEffectiveWorkforcePolicy(
+  globalMasterEnabled: boolean,
+  salonOverrideMode: SalonOverrideMode = 'global'
+): {
+  effectiveEnabled: boolean;
+  reason: EffectiveWorkforcePolicy['effective_reason'];
+} {
+  if (!globalMasterEnabled) {
+    return { effectiveEnabled: false, reason: 'global_master_off' };
+  }
+  if (salonOverrideMode === 'disabled') {
+    return { effectiveEnabled: false, reason: 'salon_override_disabled' };
+  }
+  if (salonOverrideMode === 'enabled') {
+    return { effectiveEnabled: true, reason: 'salon_override_enabled' };
+  }
+  return { effectiveEnabled: true, reason: 'global_master_on' };
+}
+
+/**
+ * Validates admin workforce master settings before saving.
+ * When Master Switch is OFF, unsaved draft inputs are NOT required to block disabling.
+ */
+export function validateMasterWorkforceSettings(
+  settings: Partial<WorkforceMasterSettings>
+): { valid: boolean; error?: string; warnsLargeRadius?: boolean } {
+  const enabled = settings.geofencing_enabled ?? true;
+  if (!enabled) {
+    return { valid: true };
+  }
+
+  const gps = settings.gps_verification_enabled ?? true;
+  const qr = settings.qr_verification_enabled ?? true;
+  if (!gps && !qr) {
+    return {
+      valid: false,
+      error:
+        'Enable at least GPS verification or Dynamic QR verification before enabling Staff Location Restriction.'
+    };
+  }
+
+  const allowed = settings.default_allowed_radius_m ?? GEOFENCE_LIMITS.allowedRadiusM.default;
+  const warning = settings.default_warning_radius_m ?? GEOFENCE_LIMITS.warningRadiusM.default;
+  if (
+    !Number.isFinite(allowed) ||
+    allowed < GEOFENCE_LIMITS.allowedRadiusM.min ||
+    allowed > GEOFENCE_LIMITS.allowedRadiusM.max
+  ) {
+    return {
+      valid: false,
+      error: 'Allowed radius must be between 10 and 10,000 metres (10 km).'
+    };
+  }
+  if (
+    !Number.isFinite(warning) ||
+    warning < GEOFENCE_LIMITS.warningRadiusM.min ||
+    warning > GEOFENCE_LIMITS.warningRadiusM.max
+  ) {
+    return {
+      valid: false,
+      error: 'Warning radius must be between 10 and 15,000 metres (15 km).'
+    };
+  }
+  if (warning < allowed) {
+    return {
+      valid: false,
+      error: 'Warning radius must be greater than or equal to the allowed radius.'
+    };
+  }
+
+  if (settings.min_allowed_radius_m !== undefined) {
+    if (
+      !Number.isFinite(settings.min_allowed_radius_m) ||
+      settings.min_allowed_radius_m < GEOFENCE_LIMITS.allowedRadiusM.min ||
+      settings.min_allowed_radius_m > GEOFENCE_LIMITS.allowedRadiusM.max
+    ) {
+      return {
+        valid: false,
+        error: 'Owner minimum radius limit must be between 10 and 10,000 metres.'
+      };
+    }
+  }
+  if (settings.max_allowed_radius_m !== undefined) {
+    const minBound = settings.min_allowed_radius_m ?? GEOFENCE_LIMITS.allowedRadiusM.min;
+    if (
+      !Number.isFinite(settings.max_allowed_radius_m) ||
+      settings.max_allowed_radius_m < minBound ||
+      settings.max_allowed_radius_m > GEOFENCE_LIMITS.allowedRadiusM.max
+    ) {
+      return {
+        valid: false,
+        error: 'Owner maximum radius limit must be between owner minimum and 10,000 metres.'
+      };
+    }
+  }
+
+  if (settings.default_grace_period_minutes !== undefined) {
+    if (
+      !Number.isFinite(settings.default_grace_period_minutes) ||
+      settings.default_grace_period_minutes < GEOFENCE_LIMITS.gracePeriodMin.min ||
+      settings.default_grace_period_minutes > GEOFENCE_LIMITS.gracePeriodMin.max
+    ) {
+      return { valid: false, error: 'Grace period must be between 0 and 60 minutes.' };
+    }
+  }
+  if (settings.max_gps_accuracy_m !== undefined) {
+    if (
+      !Number.isFinite(settings.max_gps_accuracy_m) ||
+      settings.max_gps_accuracy_m < GEOFENCE_LIMITS.gpsAccuracyM.min ||
+      settings.max_gps_accuracy_m > GEOFENCE_LIMITS.gpsAccuracyM.max
+    ) {
+      return { valid: false, error: 'GPS accuracy threshold must be between 5 and 200 metres.' };
+    }
+  }
+  if (settings.recheck_interval_minutes !== undefined) {
+    if (
+      !Number.isFinite(settings.recheck_interval_minutes) ||
+      settings.recheck_interval_minutes < GEOFENCE_LIMITS.recheckIntervalMin.min ||
+      settings.recheck_interval_minutes > GEOFENCE_LIMITS.recheckIntervalMin.max
+    ) {
+      return { valid: false, error: 'Reverification interval must be between 1 and 120 minutes.' };
+    }
+  }
+  if (settings.qr_validity_seconds !== undefined) {
+    if (
+      !Number.isFinite(settings.qr_validity_seconds) ||
+      settings.qr_validity_seconds < GEOFENCE_LIMITS.qrValiditySec.min ||
+      settings.qr_validity_seconds > GEOFENCE_LIMITS.qrValiditySec.max
+    ) {
+      return { valid: false, error: 'QR expiration must be between 15 and 600 seconds.' };
+    }
+  }
+
+  return {
+    valid: true,
+    warnsLargeRadius: allowed > GEOFENCE_LIMITS.largeRadiusWarnM
+  };
+}

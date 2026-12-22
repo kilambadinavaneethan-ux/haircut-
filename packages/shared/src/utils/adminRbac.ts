@@ -47,7 +47,11 @@ export type AdminPermission =
   | 'fraud.manage'
   | 'workforce.view'
   | 'workforce.configure'
-  | 'workforce.analytics';
+  | 'workforce.analytics'
+  | 'health.view'
+  | 'health.manage_incidents'
+  | 'health.configure'
+  | 'health.maintenance';
 
 export const ADMIN_ROLE_PERMISSIONS: Record<AdminSubrole, readonly AdminPermission[]> = {
   super_admin: [
@@ -76,7 +80,11 @@ export const ADMIN_ROLE_PERMISSIONS: Record<AdminSubrole, readonly AdminPermissi
     'fraud.manage',
     'workforce.view',
     'workforce.configure',
-    'workforce.analytics'
+    'workforce.analytics',
+    'health.view',
+    'health.manage_incidents',
+    'health.configure',
+    'health.maintenance'
   ],
   operations_admin: [
     'shops.view',
@@ -85,7 +93,9 @@ export const ADMIN_ROLE_PERMISSIONS: Record<AdminSubrole, readonly AdminPermissi
     'queues.manage',
     'workforce.view',
     'workforce.configure',
-    'workforce.analytics'
+    'workforce.analytics',
+    'health.view',
+    'health.manage_incidents'
   ],
   finance_admin: [
     'payments.view',
@@ -95,7 +105,8 @@ export const ADMIN_ROLE_PERMISSIONS: Record<AdminSubrole, readonly AdminPermissi
     'rewards.configure',
     'rewards.adjust',
     'workforce.view',
-    'workforce.analytics'
+    'workforce.analytics',
+    'health.view'
   ],
   support_admin: [
     'support.manage',
@@ -103,16 +114,19 @@ export const ADMIN_ROLE_PERMISSIONS: Record<AdminSubrole, readonly AdminPermissi
     'payments.view',
     'audit.view',
     'trust.view',
-    'workforce.view'
+    'workforce.view',
+    'health.view',
+    'health.manage_incidents'
   ],
   account_admin: [
     'accounts.view',
     'accounts.create',
     'accounts.suspend',
     'audit.view',
-    'workforce.view'
+    'workforce.view',
+    'health.view'
   ],
-  analytics_admin: ['analytics.view', 'trust.view', 'workforce.analytics'],
+  analytics_admin: ['analytics.view', 'trust.view', 'workforce.analytics', 'health.view'],
   review_admin: ['trust.view', 'reviews.moderate', 'fraud.manage', 'audit.view'],
   read_only_analyst: ['trust.view', 'analytics.view']
 };

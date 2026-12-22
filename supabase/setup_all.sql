@@ -1,4 +1,4 @@
--- CONSOLIDATED PLATFORM SETUP SNAPSHOT (20261022000001 through 20261221000004).
+-- CONSOLIDATED PLATFORM SETUP SNAPSHOT (20261022000001 through 20261222000004).
 -- Note: Includes optional development seed data cleanly before lifecycle/transaction upgrades. Use numbered supabase/migrations/ for incremental CLI deployments.
 -- Trimly Platform - Initial Schema
 -- Migration: 20261022000001_initial_schema.sql
@@ -23251,3 +23251,3541 @@ GRANT EXECUTE ON FUNCTION public.owner_decide_attendance_correction(UUID, TEXT, 
 
 NOTIFY pgrst, 'reload schema';
 
+-- ============================================================================
+-- 20261222000001_master_location_control_and_overrides.sql
+-- ============================================================================
+-- Trimly Centralized Master Staff Location Restriction Switch, Feature Toggles,
+-- Individual Salon Overrides, Settings Change History & Realtime Sync
+-- Migration: 20261222000001_master_location_control_and_overrides.sql
+--
+-- Reuses: workforce_global_settings, salon_geofencing_settings, staff_attendance_sessions,
+--         location_verification_events, attendance_qr_sessions, staff_temp_access_requests,
+--         shops, profiles, audit_logs, admin_role_permissions.
+-- Security: ONLY super_admin can toggle global master switch (geofencing_enabled) or reset
+--           defaults. All errors fail closed (UI never treats errors as Master OFF).
+--           Settings change history is retained even when location_audit_logs_enabled = false.
+--           Customer App discovery/maps untouched. Existing attendance records preserved.
+
+-- ============================================================================
+-- 1. EXTEND workforce_global_settings WITH ALL INDIVIDUAL FEATURE SWITCHES
+-- ============================================================================
+ALTER TABLE public.workforce_global_settings
+  ADD COLUMN IF NOT EXISTS gps_verification_enabled BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS auto_attendance_enabled BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS mock_location_detection_enabled BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS auto_reverification_enabled BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS outside_notifications_enabled BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS location_audit_logs_enabled BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS default_temp_approval_minutes INTEGER NOT NULL DEFAULT 30;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'workforce_global_default_temp_mins_chk'
+  ) THEN
+    ALTER TABLE public.workforce_global_settings
+      ADD CONSTRAINT workforce_global_default_temp_mins_chk
+      CHECK (default_temp_approval_minutes BETWEEN 15 AND 480);
+  END IF;
+END $$;
+
+-- ============================================================================
+-- 2. EXTEND salon_geofencing_settings WITH 3-STATE INDIVIDUAL SALON OVERRIDE
+-- ============================================================================
+ALTER TABLE public.salon_geofencing_settings
+  ADD COLUMN IF NOT EXISTS override_mode TEXT NOT NULL DEFAULT 'global';
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'salon_geo_override_mode_chk'
+  ) THEN
+    ALTER TABLE public.salon_geofencing_settings
+      ADD CONSTRAINT salon_geo_override_mode_chk
+      CHECK (override_mode IN ('global', 'enabled', 'disabled'));
+  END IF;
+END $$;
+
+-- Backfill override_mode safely for any existing rows (preserve disabled rows)
+UPDATE public.salon_geofencing_settings
+SET override_mode = CASE WHEN enabled = false THEN 'disabled' ELSE 'global' END
+WHERE override_mode IS NULL;
+
+-- ============================================================================
+-- 3. ALLOW MANUAL ATTENDANCE WHEN MASTER SWITCH / OVERRIDE IS OFF
+-- ============================================================================
+ALTER TABLE public.staff_attendance_sessions
+  DROP CONSTRAINT IF EXISTS staff_attendance_sessions_verification_method_check;
+ALTER TABLE public.staff_attendance_sessions
+  ADD CONSTRAINT staff_attendance_sessions_verification_method_check
+  CHECK (verification_method IN ('gps', 'qr', 'owner_approval', 'gps_qr', 'manual'));
+
+ALTER TABLE public.staff_attendance_sessions
+  DROP CONSTRAINT IF EXISTS staff_attendance_sessions_verification_status_check;
+ALTER TABLE public.staff_attendance_sessions
+  ADD CONSTRAINT staff_attendance_sessions_verification_status_check
+  CHECK (verification_status IN (
+    'verified', 'warning', 'outside', 'unverified', 'temp_approved',
+    'missing_shop_location', 'manual', 'restriction_off'
+  ));
+
+-- ============================================================================
+-- 4. IMMUTABLE ADMINISTRATIVE SETTINGS CHANGE HISTORY
+--    (Always retained even when location_audit_logs_enabled = false)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.workforce_settings_history (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  admin_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  admin_name TEXT NOT NULL,
+  scope_type TEXT NOT NULL CHECK (scope_type IN ('global', 'salon')),
+  shop_id UUID REFERENCES public.shops(id) ON DELETE SET NULL,
+  shop_name TEXT,
+  setting_name TEXT NOT NULL,
+  previous_value TEXT,
+  new_value TEXT,
+  reason TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_wf_settings_hist_created
+  ON public.workforce_settings_history(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_wf_settings_hist_shop
+  ON public.workforce_settings_history(shop_id, created_at DESC)
+  WHERE shop_id IS NOT NULL;
+
+ALTER TABLE public.workforce_settings_history ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.workforce_settings_history FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON TABLE public.workforce_settings_history TO authenticated;
+
+DROP POLICY IF EXISTS wf_settings_hist_read ON public.workforce_settings_history;
+CREATE POLICY wf_settings_hist_read ON public.workforce_settings_history
+  FOR SELECT TO authenticated USING (
+    public.is_admin()
+    OR public.has_admin_permission('workforce.view')
+    OR public.has_admin_permission('audit.view')
+    OR (shop_id IS NOT NULL AND public.is_shop_owner(shop_id))
+  );
+
+-- ============================================================================
+-- 5. ENABLE SUPABASE REALTIME FOR SETTINGS TABLES (SAFE / IDEMPOTENT)
+-- ============================================================================
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.workforce_global_settings;
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.salon_geofencing_settings;
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
+  END IF;
+END $$;
+
+-- ============================================================================
+-- 6. EFFECTIVE WORKFORCE POLICY RESOLVER (SINGLE SOURCE OF TRUTH)
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.get_effective_workforce_settings(p_shop_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_global public.workforce_global_settings%ROWTYPE;
+  v_cfg public.salon_geofencing_settings%ROWTYPE;
+  v_has_cfg BOOLEAN := false;
+  v_override_mode TEXT := 'global';
+  v_effective_enabled BOOLEAN;
+  v_effective_reason TEXT;
+BEGIN
+  IF v_uid IS NULL OR NOT public.account_active() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'UNAUTHENTICATED');
+  END IF;
+
+  IF p_shop_id IS NULL OR NOT (
+    public.is_shop_staff(p_shop_id)
+    OR public.is_shop_owner(p_shop_id)
+    OR public.is_admin()
+    OR public.has_admin_permission('workforce.view')
+  ) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'FORBIDDEN');
+  END IF;
+
+  SELECT * INTO v_global FROM public.workforce_global_settings WHERE id = 1;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'error', 'SETTINGS_MISSING');
+  END IF;
+
+  SELECT * INTO v_cfg FROM public.salon_geofencing_settings WHERE shop_id = p_shop_id;
+  v_has_cfg := FOUND;
+  IF v_has_cfg THEN
+    v_override_mode := COALESCE(v_cfg.override_mode, CASE WHEN v_cfg.enabled = false THEN 'disabled' ELSE 'global' END);
+  END IF;
+
+  -- Global Master OFF ALWAYS overrides every individual salon override
+  IF NOT COALESCE(v_global.geofencing_enabled, true) THEN
+    v_effective_enabled := false;
+    v_effective_reason := 'global_master_off';
+  ELSIF v_override_mode = 'disabled' THEN
+    v_effective_enabled := false;
+    v_effective_reason := 'salon_override_disabled';
+  ELSIF v_override_mode = 'enabled' THEN
+    v_effective_enabled := true;
+    v_effective_reason := 'salon_override_enabled';
+  ELSE
+    v_effective_enabled := true;
+    v_effective_reason := 'global_master_on';
+  END IF;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'shop_id', p_shop_id,
+    'global_master_enabled', COALESCE(v_global.geofencing_enabled, true),
+    'override_mode', v_override_mode,
+    'effective_enabled', v_effective_enabled,
+    'effective_reason', v_effective_reason,
+    'gps_verification_enabled', COALESCE(v_global.gps_verification_enabled, true),
+    'qr_verification_enabled', COALESCE(v_global.qr_verification_enabled, true) AND (NOT v_has_cfg OR COALESCE(v_cfg.qr_verification_enabled, true)),
+    'qr_fallback_enabled', CASE WHEN v_has_cfg THEN COALESCE(v_cfg.qr_fallback_enabled, false) ELSE false END,
+    'auto_attendance_enabled', COALESCE(v_global.auto_attendance_enabled, true),
+    'mock_location_detection_enabled', COALESCE(v_global.mock_location_detection_enabled, true),
+    'temp_approval_enabled', COALESCE(v_global.temp_approval_enabled, true),
+    'allow_owner_configuration', COALESCE(v_global.allow_owner_configuration, true),
+    'auto_reverification_enabled', COALESCE(v_global.auto_reverification_enabled, true),
+    'outside_notifications_enabled', COALESCE(v_global.outside_notifications_enabled, true),
+    'location_audit_logs_enabled', COALESCE(v_global.location_audit_logs_enabled, true),
+    'allowed_radius_m', CASE WHEN v_has_cfg AND COALESCE(v_global.allow_owner_configuration, true) THEN v_cfg.allowed_radius_m ELSE COALESCE(v_global.default_allowed_radius_m, 100) END,
+    'warning_radius_m', CASE WHEN v_has_cfg AND COALESCE(v_global.allow_owner_configuration, true) THEN v_cfg.warning_radius_m ELSE COALESCE(v_global.default_warning_radius_m, 150) END,
+    'grace_period_minutes', CASE WHEN v_has_cfg AND COALESCE(v_global.allow_owner_configuration, true) THEN v_cfg.grace_period_minutes ELSE COALESCE(v_global.default_grace_period_minutes, 5) END,
+    'max_gps_accuracy_m', CASE WHEN v_has_cfg AND COALESCE(v_global.allow_owner_configuration, true) THEN v_cfg.max_gps_accuracy_m ELSE COALESCE(v_global.max_gps_accuracy_m, 50) END,
+    'recheck_interval_minutes', COALESCE(v_global.recheck_interval_minutes, 5),
+    'default_temp_approval_minutes', COALESCE(v_global.default_temp_approval_minutes, 30),
+    'max_temp_approval_minutes', COALESCE(v_global.max_temp_approval_minutes, 120),
+    'qr_validity_seconds', COALESCE(v_global.qr_validity_seconds, 60),
+    'updated_at', GREATEST(v_global.updated_at, COALESCE(v_cfg.updated_at, v_global.updated_at))
+  );
+END;
+$$;
+
+-- ============================================================================
+-- 7. UPDATE LOCATION VERIFICATION, CHECK-IN, QR & OPERATIONAL GATE
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.verify_staff_workplace_location(
+  p_shop_id UUID,
+  p_lat DOUBLE PRECISION,
+  p_lng DOUBLE PRECISION,
+  p_accuracy_m DOUBLE PRECISION DEFAULT NULL,
+  p_captured_at TIMESTAMPTZ DEFAULT NULL,
+  p_is_mocked BOOLEAN DEFAULT false
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_now TIMESTAMPTZ := timezone('utc'::text, now());
+  v_eff JSONB;
+  v_global public.workforce_global_settings%ROWTYPE;
+  v_shop public.shops%ROWTYPE;
+  v_sess public.staff_attendance_sessions%ROWTYPE;
+  v_dist_m DOUBLE PRECISION;
+  v_rounded_m INTEGER;
+  v_allowed_m INTEGER;
+  v_warning_m INTEGER;
+  v_grace_m INTEGER;
+  v_max_acc_m INTEGER;
+  v_mock_on BOOLEAN;
+  v_notify_on BOOLEAN;
+  v_audit_on BOOLEAN;
+  v_risk TEXT[] := '{}';
+  v_status TEXT;
+  v_event_result TEXT;
+  v_message TEXT;
+  v_expires TIMESTAMPTZ;
+  v_grace_expires TIMESTAMPTZ;
+BEGIN
+  IF v_uid IS NULL OR NOT public.account_active() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'UNAUTHENTICATED', 'message', 'Please sign in again.');
+  END IF;
+  IF p_shop_id IS NULL OR NOT public.is_shop_staff(p_shop_id) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'FORBIDDEN', 'message', 'You are not assigned to this salon.');
+  END IF;
+
+  v_eff := public.get_effective_workforce_settings(p_shop_id);
+  IF COALESCE((v_eff->>'success')::boolean, false) = false THEN
+    RETURN jsonb_build_object('success', false, 'error', COALESCE(v_eff->>'error', 'SETTINGS_ERROR'), 'message', 'Unable to load location verification settings.');
+  END IF;
+
+  SELECT * INTO v_global FROM public.workforce_global_settings WHERE id = 1;
+  SELECT * INTO v_shop FROM public.shops WHERE id = p_shop_id;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'error', 'SHOP_NOT_FOUND', 'message', 'Salon not found.');
+  END IF;
+
+  v_allowed_m := COALESCE((v_eff->>'allowed_radius_m')::integer, 100);
+  v_warning_m := COALESCE((v_eff->>'warning_radius_m')::integer, 150);
+  v_grace_m := COALESCE((v_eff->>'grace_period_minutes')::integer, 5);
+  v_max_acc_m := COALESCE((v_eff->>'max_gps_accuracy_m')::integer, 50);
+  v_mock_on := COALESCE((v_eff->>'mock_location_detection_enabled')::boolean, true);
+  v_notify_on := COALESCE((v_eff->>'outside_notifications_enabled')::boolean, true);
+  v_audit_on := COALESCE((v_eff->>'location_audit_logs_enabled')::boolean, true);
+
+  IF NOT COALESCE((v_eff->>'effective_enabled')::boolean, true) THEN
+    RETURN jsonb_build_object(
+      'success', true,
+      'status', 'verified',
+      'geofencing_disabled', true,
+      'override_reason', v_eff->>'effective_reason',
+      'distance_m', NULL,
+      'allowed_radius_m', v_allowed_m,
+      'warning_radius_m', v_warning_m,
+      'message', 'Location restrictions are currently disabled.'
+    );
+  END IF;
+
+  IF NOT COALESCE((v_eff->>'gps_verification_enabled')::boolean, true) THEN
+    RETURN jsonb_build_object(
+      'success', true,
+      'status', 'unverified',
+      'gps_disabled', true,
+      'allowed_radius_m', v_allowed_m,
+      'warning_radius_m', v_warning_m,
+      'message', 'GPS verification is disabled. Please scan the Salon QR code or request owner approval.'
+    );
+  END IF;
+
+  IF v_shop.latitude IS NULL OR v_shop.longitude IS NULL THEN
+    IF v_audit_on THEN
+      INSERT INTO public.location_verification_events (shop_id, user_id, method, result)
+      VALUES (p_shop_id, v_uid, 'gps', 'missing_shop_location');
+    END IF;
+    IF v_notify_on THEN
+      INSERT INTO public.notifications (user_id, title, message, type, metadata)
+      VALUES (
+        v_shop.owner_id,
+        'Trimly',
+        'Salon location has not been configured for ' || v_shop.name || '. Please pin your salon on the map for staff GPS verification.',
+        'workforce_alert',
+        jsonb_build_object('event_key', 'missing_gps:' || p_shop_id::text || ':' || to_char(v_now, 'YYYY-MM-DD'), 'shop_id', p_shop_id)
+      ) ON CONFLICT DO NOTHING;
+    END IF;
+    RETURN jsonb_build_object(
+      'success', true,
+      'status', 'missing_shop_location',
+      'allowed_radius_m', v_allowed_m,
+      'warning_radius_m', v_warning_m,
+      'message', 'Salon location has not been configured.'
+    );
+  END IF;
+
+  IF p_lat IS NULL OR p_lng IS NULL OR p_lat < -90 OR p_lat > 90 OR p_lng < -180 OR p_lng > 180 THEN
+    RETURN jsonb_build_object('success', false, 'error', 'INVALID_COORDS', 'message', 'Invalid location reading. Please try again.');
+  END IF;
+
+  IF v_mock_on AND COALESCE(p_is_mocked, false) THEN
+    v_risk := array_append(v_risk, 'mock_location_indicator');
+  END IF;
+
+  IF p_captured_at IS NOT NULL AND p_captured_at < v_now - make_interval(secs => COALESCE(v_global.max_location_age_seconds, 60)) THEN
+    IF v_audit_on THEN
+      INSERT INTO public.location_verification_events (shop_id, user_id, method, result, accuracy_m, risk_signals)
+      VALUES (p_shop_id, v_uid, 'gps', 'stale', ROUND(COALESCE(p_accuracy_m, 0))::integer, array_append(v_risk, 'stale_gps'));
+    END IF;
+    RETURN jsonb_build_object(
+      'success', true,
+      'status', 'stale',
+      'allowed_radius_m', v_allowed_m,
+      'warning_radius_m', v_warning_m,
+      'risk_signals', array_append(v_risk, 'stale_gps'),
+      'message', 'Location reading is outdated. Please capture a fresh location.'
+    );
+  END IF;
+
+  IF p_accuracy_m IS NOT NULL AND p_accuracy_m > v_max_acc_m THEN
+    IF v_audit_on THEN
+      INSERT INTO public.location_verification_events (shop_id, user_id, method, result, accuracy_m, risk_signals)
+      VALUES (p_shop_id, v_uid, 'gps', 'poor_accuracy', ROUND(p_accuracy_m)::integer, array_append(v_risk, 'poor_accuracy'));
+    END IF;
+    RETURN jsonb_build_object(
+      'success', true,
+      'status', 'poor_accuracy',
+      'accuracy_m', ROUND(p_accuracy_m)::integer,
+      'max_accuracy_m', v_max_acc_m,
+      'allowed_radius_m', v_allowed_m,
+      'warning_radius_m', v_warning_m,
+      'message', 'GPS accuracy is low. Move near a window or retry verification.'
+    );
+  END IF;
+
+  v_dist_m := public.haversine_distance_meters(p_lat, p_lng, v_shop.latitude, v_shop.longitude);
+  v_rounded_m := GREATEST(0, ROUND(v_dist_m)::integer);
+
+  IF v_mock_on AND COALESCE(p_is_mocked, false) THEN
+    v_status := 'unverified';
+    v_event_result := 'mock_detected';
+    v_message := 'Unable to verify physical location. Please use Salon QR Code or request owner approval.';
+  ELSIF v_rounded_m <= v_allowed_m THEN
+    v_status := 'verified';
+    v_event_result := 'verified';
+    v_expires := v_now + make_interval(secs => COALESCE(v_global.verification_expiry_seconds, 360));
+    v_message := 'Location verified.';
+  ELSIF v_rounded_m <= v_warning_m THEN
+    v_status := 'warning';
+    v_event_result := 'warning';
+    v_message := 'You are near the edge of your salon zone (' || v_rounded_m || 'm).';
+  ELSE
+    v_status := 'outside';
+    v_event_result := 'outside';
+    v_message := 'You are outside your salon (' || v_rounded_m || 'm away).';
+  END IF;
+
+  SELECT * INTO v_sess
+  FROM public.staff_attendance_sessions
+  WHERE user_id = v_uid AND shop_id = p_shop_id AND check_out_at IS NULL
+  FOR UPDATE;
+
+  IF FOUND THEN
+    IF v_status = 'verified' THEN
+      UPDATE public.staff_attendance_sessions
+      SET verification_status = 'verified',
+          verification_method = 'gps',
+          last_distance_m = v_rounded_m,
+          last_verified_at = v_now,
+          verification_expires_at = v_expires,
+          grace_started_at = NULL,
+          outside_alert_sent_at = NULL,
+          status = CASE WHEN status IN ('outside_salon', 'location_unverified') THEN 'checked_in' ELSE status END,
+          updated_at = v_now
+      WHERE id = v_sess.id;
+    ELSE
+      v_grace_expires := COALESCE(v_sess.grace_started_at, v_now) + make_interval(mins => v_grace_m);
+      UPDATE public.staff_attendance_sessions
+      SET verification_status = CASE WHEN v_status = 'warning' THEN 'warning' ELSE 'outside' END,
+          last_distance_m = v_rounded_m,
+          grace_started_at = COALESCE(grace_started_at, v_now),
+          status = CASE WHEN v_now >= v_grace_expires THEN 'outside_salon' ELSE status END,
+          updated_at = v_now
+      WHERE id = v_sess.id;
+
+      IF v_notify_on AND v_now >= v_grace_expires AND v_sess.outside_alert_sent_at IS NULL THEN
+        UPDATE public.staff_attendance_sessions SET outside_alert_sent_at = v_now WHERE id = v_sess.id;
+        INSERT INTO public.notifications (user_id, title, message, type, metadata)
+        VALUES (
+          v_shop.owner_id,
+          'Trimly',
+          'A checked-in staff member appears outside ' || v_shop.name || ' (' || v_rounded_m || 'm away).',
+          'workforce_alert',
+          jsonb_build_object('event_key', 'outside:' || v_sess.id::text || ':' || to_char(v_now, 'YYYY-MM-DD-HH24'), 'shop_id', p_shop_id)
+        ) ON CONFLICT DO NOTHING;
+      END IF;
+    END IF;
+  END IF;
+
+  IF v_audit_on THEN
+    INSERT INTO public.location_verification_events (
+      shop_id, user_id, attendance_session_id, method, result, approx_distance_m, accuracy_m, risk_signals
+    ) VALUES (
+      p_shop_id, v_uid, v_sess.id, 'gps', v_event_result, v_rounded_m,
+      CASE WHEN p_accuracy_m IS NOT NULL THEN ROUND(p_accuracy_m)::integer ELSE NULL END,
+      v_risk
+    );
+  END IF;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'status', v_status,
+    'distance_m', v_rounded_m,
+    'allowed_radius_m', v_allowed_m,
+    'warning_radius_m', v_warning_m,
+    'grace_expires_at', v_grace_expires,
+    'verification_expires_at', v_expires,
+    'risk_signals', v_risk,
+    'message', v_message
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.staff_check_in(
+  p_shop_id UUID,
+  p_lat DOUBLE PRECISION DEFAULT NULL,
+  p_lng DOUBLE PRECISION DEFAULT NULL,
+  p_accuracy_m DOUBLE PRECISION DEFAULT NULL,
+  p_captured_at TIMESTAMPTZ DEFAULT NULL,
+  p_is_mocked BOOLEAN DEFAULT false
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_now TIMESTAMPTZ := timezone('utc'::text, now());
+  v_shop public.shops%ROWTYPE;
+  v_global public.workforce_global_settings%ROWTYPE;
+  v_eff JSONB;
+  v_effective_enabled BOOLEAN;
+  v_prof_id UUID;
+  v_barber_id UUID;
+  v_existing public.staff_attendance_sessions%ROWTYPE;
+  v_verif JSONB;
+  v_tz TEXT;
+  v_local_date DATE;
+  v_local_time TIME;
+  v_late_min INTEGER := 0;
+  v_sess_id UUID;
+  v_approval public.staff_temp_access_requests%ROWTYPE;
+  v_method TEXT := 'gps';
+  v_vstatus TEXT := 'verified';
+BEGIN
+  IF v_uid IS NULL OR NOT public.account_active() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'UNAUTHENTICATED', 'message', 'Please sign in again.');
+  END IF;
+  IF p_shop_id IS NULL OR NOT public.is_shop_staff(p_shop_id) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'FORBIDDEN', 'message', 'You are not assigned to this salon.');
+  END IF;
+
+  SELECT * INTO v_existing
+  FROM public.staff_attendance_sessions
+  WHERE user_id = v_uid AND check_out_at IS NULL
+  LIMIT 1;
+  IF FOUND THEN
+    IF v_existing.shop_id = p_shop_id THEN
+      RETURN jsonb_build_object('success', false, 'error', 'ALREADY_CHECKED_IN', 'message', 'You are already checked in.', 'session_id', v_existing.id);
+    END IF;
+    RETURN jsonb_build_object('success', false, 'error', 'SHIFT_ACTIVE_ELSEWHERE', 'message', 'Please check out from your other salon before checking in here.');
+  END IF;
+
+  v_eff := public.get_effective_workforce_settings(p_shop_id);
+  IF COALESCE((v_eff->>'success')::boolean, false) = false THEN
+    RETURN jsonb_build_object('success', false, 'error', 'SETTINGS_ERROR', 'message', 'Unable to verify attendance settings. Please try again.');
+  END IF;
+  v_effective_enabled := COALESCE((v_eff->>'effective_enabled')::boolean, true);
+
+  SELECT * INTO v_shop FROM public.shops WHERE id = p_shop_id;
+  SELECT * INTO v_global FROM public.workforce_global_settings WHERE id = 1;
+
+  IF NOT v_effective_enabled THEN
+    -- Manual attendance allowed when Master OFF or salon override Disabled
+    v_method := 'manual';
+    v_vstatus := 'restriction_off';
+    v_verif := jsonb_build_object('success', true, 'status', 'verified', 'distance_m', NULL);
+  ELSE
+    SELECT * INTO v_approval
+    FROM public.staff_temp_access_requests
+    WHERE shop_id = p_shop_id AND user_id = v_uid AND status = 'approved' AND expires_at > v_now
+    ORDER BY expires_at DESC
+    LIMIT 1;
+
+    IF p_lat IS NOT NULL AND p_lng IS NOT NULL THEN
+      v_verif := public.verify_staff_workplace_location(p_shop_id, p_lat, p_lng, p_accuracy_m, p_captured_at, p_is_mocked);
+    ELSIF v_approval.id IS NOT NULL THEN
+      v_verif := jsonb_build_object('success', true, 'status', 'temp_approved', 'verification_expires_at', v_approval.expires_at);
+    ELSE
+      RETURN jsonb_build_object('success', false, 'error', 'LOCATION_REQUIRED', 'message', 'Location verification is required to check in.');
+    END IF;
+
+    IF COALESCE((v_verif->>'status'), '') NOT IN ('verified', 'temp_approved') AND v_approval.id IS NULL THEN
+      RETURN jsonb_build_object(
+        'success', false,
+        'error', 'VERIFICATION_FAILED',
+        'verification', v_verif,
+        'message', COALESCE(v_verif->>'message', 'You must be inside your salon to check in.')
+      );
+    END IF;
+
+    v_method := CASE WHEN v_approval.id IS NOT NULL AND (v_verif->>'status') <> 'verified' THEN 'owner_approval' ELSE 'gps' END;
+    v_vstatus := CASE WHEN v_approval.id IS NOT NULL AND (v_verif->>'status') <> 'verified' THEN 'temp_approved' ELSE 'verified' END;
+  END IF;
+
+  v_prof_id := public.ensure_professional_profile_for_user(v_uid);
+  SELECT id INTO v_barber_id FROM public.barbers WHERE shop_id = p_shop_id AND user_id = v_uid ORDER BY created_at ASC LIMIT 1;
+
+  v_tz := COALESCE(NULLIF(trim(v_shop.timezone), ''), 'Asia/Kolkata');
+  v_local_date := (timezone(v_tz, v_now))::date;
+  v_local_time := (timezone(v_tz, v_now))::time;
+
+  IF v_shop.opening_time IS NOT NULL AND v_local_time > v_shop.opening_time THEN
+    v_late_min := GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (v_local_time - v_shop.opening_time)) / 60)::integer);
+  END IF;
+
+  INSERT INTO public.staff_attendance_sessions (
+    shop_id, user_id, professional_id, barber_id, attendance_date, status,
+    check_in_at, late_arrival_minutes, verification_method, verification_status,
+    last_distance_m, last_verified_at, verification_expires_at, active_approval_id, approved_by
+  ) VALUES (
+    p_shop_id, v_uid, v_prof_id, v_barber_id, v_local_date,
+    CASE WHEN v_vstatus = 'temp_approved' THEN 'temporarily_approved' ELSE 'checked_in' END,
+    v_now, v_late_min, v_method, v_vstatus,
+    (v_verif->>'distance_m')::integer,
+    v_now,
+    CASE
+      WHEN NOT v_effective_enabled THEN v_now + interval '24 hours'
+      ELSE COALESCE((v_verif->>'verification_expires_at')::timestamptz, v_now + make_interval(secs => COALESCE(v_global.verification_expiry_seconds, 360)))
+    END,
+    v_approval.id,
+    v_approval.decided_by
+  )
+  RETURNING id INTO v_sess_id;
+
+  IF v_barber_id IS NOT NULL THEN
+    UPDATE public.barbers SET is_active = true, membership_status = 'active'
+    WHERE id = v_barber_id AND COALESCE(membership_status, 'active') <> 'former';
+  END IF;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'session_id', v_sess_id,
+    'check_in_at', v_now,
+    'verification_method', v_method,
+    'distance_m', (v_verif->>'distance_m')::integer,
+    'message', CASE WHEN v_method = 'manual' THEN 'Checked in manually.' ELSE 'Checked in successfully.' END
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.validate_staff_operational_permission(p_shop_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_now TIMESTAMPTZ := timezone('utc'::text, now());
+  v_eff JSONB;
+  v_sess public.staff_attendance_sessions%ROWTYPE;
+BEGIN
+  IF v_uid IS NULL OR NOT public.account_active() THEN
+    RETURN jsonb_build_object('allowed', false, 'reason', 'UNAUTHENTICATED');
+  END IF;
+  IF public.is_shop_owner(p_shop_id) OR public.is_admin() THEN
+    RETURN jsonb_build_object('allowed', true, 'reason', 'OWNER_OR_ADMIN');
+  END IF;
+  IF NOT public.is_shop_staff(p_shop_id) THEN
+    RETURN jsonb_build_object('allowed', false, 'reason', 'NOT_STAFF');
+  END IF;
+
+  v_eff := public.get_effective_workforce_settings(p_shop_id);
+  IF COALESCE((v_eff->>'success')::boolean, false) = false THEN
+    RETURN jsonb_build_object('allowed', false, 'reason', 'SETTINGS_ERROR', 'message', 'Unable to verify location policy.');
+  END IF;
+
+  IF NOT COALESCE((v_eff->>'effective_enabled')::boolean, true) THEN
+    RETURN jsonb_build_object('allowed', true, 'reason', COALESCE(v_eff->>'effective_reason', 'RESTRICTION_DISABLED'));
+  END IF;
+
+  SELECT * INTO v_sess
+  FROM public.staff_attendance_sessions
+  WHERE user_id = v_uid AND shop_id = p_shop_id AND check_out_at IS NULL
+  LIMIT 1;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('allowed', false, 'reason', 'NOT_CHECKED_IN', 'message', 'Please check in at your salon first.');
+  END IF;
+
+  IF v_sess.verification_expires_at IS NOT NULL AND v_sess.verification_expires_at > v_now THEN
+    RETURN jsonb_build_object('allowed', true, 'reason', v_sess.verification_status, 'session_id', v_sess.id);
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.staff_temp_access_requests
+    WHERE user_id = v_uid AND shop_id = p_shop_id AND status = 'approved' AND expires_at > v_now
+  ) THEN
+    RETURN jsonb_build_object('allowed', true, 'reason', 'TEMP_APPROVED', 'session_id', v_sess.id);
+  END IF;
+
+  RETURN jsonb_build_object('allowed', false, 'reason', 'VERIFICATION_EXPIRED', 'message', 'Please verify your salon location again.');
+END;
+$$;
+
+-- ============================================================================
+-- 8. UPDATE ADMIN WORKFORCE CONTROL RPCs (STRICT SUPER_ADMIN MASTER SWITCH,
+--    SALON OVERRIDES, RESET DEFAULTS & CHANGE HISTORY)
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.admin_get_workforce_control()
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_scope TEXT := public.get_active_admin_scope();
+  v_global public.workforce_global_settings%ROWTYPE;
+  v_salons JSONB := '[]'::jsonb;
+  v_history JSONB := '[]'::jsonb;
+BEGIN
+  IF v_scope IS NULL OR NOT (
+    v_scope = 'super_admin'
+    OR public.has_admin_permission('workforce.view')
+    OR public.has_admin_permission('workforce.analytics')
+  ) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'FORBIDDEN');
+  END IF;
+
+  SELECT * INTO v_global FROM public.workforce_global_settings WHERE id = 1;
+
+  SELECT COALESCE(jsonb_agg(row_to_json(s)::jsonb), '[]'::jsonb) INTO v_salons
+  FROM (
+    SELECT
+      sh.id,
+      sh.name,
+      sh.address,
+      sh.status,
+      (sh.latitude IS NOT NULL AND sh.longitude IS NOT NULL) AS has_gps,
+      COALESCE(sg.override_mode, CASE WHEN sg.enabled = false THEN 'disabled' ELSE 'global' END) AS override_mode,
+      COALESCE(sg.allowed_radius_m, v_global.default_allowed_radius_m) AS allowed_radius_m,
+      COALESCE(sg.warning_radius_m, v_global.default_warning_radius_m) AS warning_radius_m,
+      COALESCE(sg.qr_verification_enabled, v_global.qr_verification_enabled) AS qr_verification_enabled,
+      sg.updated_at AS override_updated_at
+    FROM public.shops sh
+    LEFT JOIN public.salon_geofencing_settings sg ON sg.shop_id = sh.id
+    ORDER BY sh.name ASC
+    LIMIT 300
+  ) s;
+
+  SELECT COALESCE(jsonb_agg(row_to_json(h)::jsonb), '[]'::jsonb) INTO v_history
+  FROM (
+    SELECT id, admin_id, admin_name, scope_type, shop_id, shop_name, setting_name, previous_value, new_value, reason, created_at
+    FROM public.workforce_settings_history
+    ORDER BY created_at DESC
+    LIMIT 50
+  ) h;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'is_super_admin', (v_scope = 'super_admin'),
+    'can_toggle_master', (v_scope = 'super_admin'),
+    'can_configure', (v_scope = 'super_admin' OR public.has_admin_permission('workforce.configure')),
+    'settings', to_jsonb(v_global),
+    'salons', v_salons,
+    'history', v_history,
+    'analytics', jsonb_build_object(
+      'salons_with_geofencing', (
+        SELECT COUNT(*)::integer FROM public.shops sh
+        LEFT JOIN public.salon_geofencing_settings sg ON sg.shop_id = sh.id
+        WHERE COALESCE(v_global.geofencing_enabled, true) = true
+          AND COALESCE(sg.override_mode, CASE WHEN sg.enabled = false THEN 'disabled' ELSE 'global' END) <> 'disabled'
+      ),
+      'checked_in_staff', (SELECT COUNT(*)::integer FROM public.staff_attendance_sessions WHERE check_out_at IS NULL),
+      'gps_passed', (SELECT COUNT(*)::integer FROM public.location_verification_events WHERE method = 'gps' AND result = 'verified' AND created_at >= now() - interval '30 days'),
+      'gps_failed', (SELECT COUNT(*)::integer FROM public.location_verification_events WHERE method = 'gps' AND result IN ('outside', 'poor_accuracy', 'stale', 'mock_detected') AND created_at >= now() - interval '30 days'),
+      'qr_verifications', (SELECT COUNT(*)::integer FROM public.location_verification_events WHERE method = 'qr' AND result = 'verified' AND created_at >= now() - interval '30 days'),
+      'temp_approvals', (SELECT COUNT(*)::integer FROM public.staff_temp_access_requests WHERE status = 'approved' AND created_at >= now() - interval '30 days'),
+      'suspicious_events', (SELECT COUNT(*)::integer FROM public.location_verification_events WHERE array_length(risk_signals, 1) > 0 AND created_at >= now() - interval '30 days'),
+      'salons_missing_gps', (SELECT COUNT(*)::integer FROM public.shops WHERE status = 'approved' AND (latitude IS NULL OR longitude IS NULL))
+    )
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_update_workforce_global_settings(
+  p_settings JSONB,
+  p_reason TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_scope TEXT := public.get_active_admin_scope();
+  v_admin_name TEXT;
+  v_old public.workforce_global_settings%ROWTYPE;
+  v_new public.workforce_global_settings%ROWTYPE;
+  v_reason TEXT := NULLIF(left(trim(COALESCE(p_reason, '')), 300), '');
+BEGIN
+  IF v_scope IS NULL OR NOT (v_scope = 'super_admin' OR public.has_admin_permission('workforce.configure')) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'FORBIDDEN', 'message', 'Workforce configuration permission required.');
+  END IF;
+
+  SELECT * INTO v_old FROM public.workforce_global_settings WHERE id = 1 FOR UPDATE;
+  SELECT COALESCE(NULLIF(trim(full_name), ''), 'Administrator') INTO v_admin_name FROM public.profiles WHERE id = v_uid;
+
+  -- Strictly restrict Master Switch toggle to Super Admin ONLY
+  IF (p_settings ? 'geofencing_enabled')
+     AND (p_settings->>'geofencing_enabled')::boolean IS DISTINCT FROM v_old.geofencing_enabled
+     AND v_scope <> 'super_admin' THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'SUPER_ADMIN_ONLY',
+      'message', 'Only a Super Admin can turn the global Staff Location Restriction switch ON or OFF.'
+    );
+  END IF;
+
+  v_new := v_old;
+  v_new.geofencing_enabled := COALESCE((p_settings->>'geofencing_enabled')::boolean, v_old.geofencing_enabled);
+  v_new.gps_verification_enabled := COALESCE((p_settings->>'gps_verification_enabled')::boolean, v_old.gps_verification_enabled);
+  v_new.qr_verification_enabled := COALESCE((p_settings->>'qr_verification_enabled')::boolean, v_old.qr_verification_enabled);
+  v_new.auto_attendance_enabled := COALESCE((p_settings->>'auto_attendance_enabled')::boolean, v_old.auto_attendance_enabled);
+  v_new.mock_location_detection_enabled := COALESCE((p_settings->>'mock_location_detection_enabled')::boolean, v_old.mock_location_detection_enabled);
+  v_new.temp_approval_enabled := COALESCE((p_settings->>'temp_approval_enabled')::boolean, v_old.temp_approval_enabled);
+  v_new.allow_owner_configuration := COALESCE((p_settings->>'allow_owner_configuration')::boolean, v_old.allow_owner_configuration);
+  v_new.auto_reverification_enabled := COALESCE((p_settings->>'auto_reverification_enabled')::boolean, v_old.auto_reverification_enabled);
+  v_new.outside_notifications_enabled := COALESCE((p_settings->>'outside_notifications_enabled')::boolean, v_old.outside_notifications_enabled);
+  v_new.location_audit_logs_enabled := COALESCE((p_settings->>'location_audit_logs_enabled')::boolean, v_old.location_audit_logs_enabled);
+  v_new.suspicious_alerts_enabled := COALESCE((p_settings->>'suspicious_alerts_enabled')::boolean, v_old.suspicious_alerts_enabled);
+  v_new.default_allowed_radius_m := LEAST(500, GREATEST(50, COALESCE((p_settings->>'default_allowed_radius_m')::integer, v_old.default_allowed_radius_m)));
+  v_new.default_warning_radius_m := GREATEST(v_new.default_allowed_radius_m, COALESCE((p_settings->>'default_warning_radius_m')::integer, v_old.default_warning_radius_m));
+  v_new.default_grace_period_minutes := LEAST(60, GREATEST(1, COALESCE((p_settings->>'default_grace_period_minutes')::integer, v_old.default_grace_period_minutes)));
+  v_new.max_gps_accuracy_m := LEAST(200, GREATEST(10, COALESCE((p_settings->>'max_gps_accuracy_m')::integer, v_old.max_gps_accuracy_m)));
+  v_new.recheck_interval_minutes := LEAST(60, GREATEST(1, COALESCE((p_settings->>'recheck_interval_minutes')::integer, v_old.recheck_interval_minutes)));
+  v_new.default_temp_approval_minutes := LEAST(480, GREATEST(15, COALESCE((p_settings->>'default_temp_approval_minutes')::integer, v_old.default_temp_approval_minutes)));
+  v_new.max_temp_approval_minutes := GREATEST(v_new.default_temp_approval_minutes, LEAST(480, GREATEST(15, COALESCE((p_settings->>'max_temp_approval_minutes')::integer, v_old.max_temp_approval_minutes))));
+  v_new.qr_validity_seconds := LEAST(300, GREATEST(30, COALESCE((p_settings->>'qr_validity_seconds')::integer, v_old.qr_validity_seconds)));
+  v_new.location_retention_days := LEAST(365, GREATEST(7, COALESCE((p_settings->>'location_retention_days')::integer, v_old.location_retention_days)));
+
+  -- Prevent invalid configuration: restriction ON without any verification method
+  IF v_new.geofencing_enabled AND NOT v_new.gps_verification_enabled AND NOT v_new.qr_verification_enabled THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'NO_VERIFICATION_METHOD',
+      'message', 'Enable at least GPS verification or Dynamic QR verification before enabling Staff Location Restriction.'
+    );
+  END IF;
+
+  UPDATE public.workforce_global_settings
+  SET geofencing_enabled = v_new.geofencing_enabled,
+      gps_verification_enabled = v_new.gps_verification_enabled,
+      qr_verification_enabled = v_new.qr_verification_enabled,
+      auto_attendance_enabled = v_new.auto_attendance_enabled,
+      mock_location_detection_enabled = v_new.mock_location_detection_enabled,
+      temp_approval_enabled = v_new.temp_approval_enabled,
+      allow_owner_configuration = v_new.allow_owner_configuration,
+      auto_reverification_enabled = v_new.auto_reverification_enabled,
+      outside_notifications_enabled = v_new.outside_notifications_enabled,
+      location_audit_logs_enabled = v_new.location_audit_logs_enabled,
+      suspicious_alerts_enabled = v_new.suspicious_alerts_enabled,
+      default_allowed_radius_m = v_new.default_allowed_radius_m,
+      default_warning_radius_m = v_new.default_warning_radius_m,
+      default_grace_period_minutes = v_new.default_grace_period_minutes,
+      max_gps_accuracy_m = v_new.max_gps_accuracy_m,
+      recheck_interval_minutes = v_new.recheck_interval_minutes,
+      default_temp_approval_minutes = v_new.default_temp_approval_minutes,
+      max_temp_approval_minutes = v_new.max_temp_approval_minutes,
+      qr_validity_seconds = v_new.qr_validity_seconds,
+      location_retention_days = v_new.location_retention_days,
+      updated_by = v_uid,
+      updated_at = timezone('utc'::text, now())
+  WHERE id = 1;
+
+  -- Record every changed setting in immutable history (ignores location_audit_logs_enabled)
+  IF v_new.geofencing_enabled IS DISTINCT FROM v_old.geofencing_enabled THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Enable Staff Location Restriction', v_old.geofencing_enabled::text, v_new.geofencing_enabled::text, v_reason);
+  END IF;
+  IF v_new.gps_verification_enabled IS DISTINCT FROM v_old.gps_verification_enabled THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'GPS Verification', v_old.gps_verification_enabled::text, v_new.gps_verification_enabled::text, v_reason);
+  END IF;
+  IF v_new.qr_verification_enabled IS DISTINCT FROM v_old.qr_verification_enabled THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Dynamic QR Verification', v_old.qr_verification_enabled::text, v_new.qr_verification_enabled::text, v_reason);
+  END IF;
+  IF v_new.auto_attendance_enabled IS DISTINCT FROM v_old.auto_attendance_enabled THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Automatic Attendance', v_old.auto_attendance_enabled::text, v_new.auto_attendance_enabled::text, v_reason);
+  END IF;
+  IF v_new.mock_location_detection_enabled IS DISTINCT FROM v_old.mock_location_detection_enabled THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Mock Location Detection', v_old.mock_location_detection_enabled::text, v_new.mock_location_detection_enabled::text, v_reason);
+  END IF;
+  IF v_new.temp_approval_enabled IS DISTINCT FROM v_old.temp_approval_enabled THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Owner Emergency Approval', v_old.temp_approval_enabled::text, v_new.temp_approval_enabled::text, v_reason);
+  END IF;
+  IF v_new.allow_owner_configuration IS DISTINCT FROM v_old.allow_owner_configuration THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Owner Location Customization', v_old.allow_owner_configuration::text, v_new.allow_owner_configuration::text, v_reason);
+  END IF;
+  IF v_new.auto_reverification_enabled IS DISTINCT FROM v_old.auto_reverification_enabled THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Automatic Location Reverification', v_old.auto_reverification_enabled::text, v_new.auto_reverification_enabled::text, v_reason);
+  END IF;
+  IF v_new.outside_notifications_enabled IS DISTINCT FROM v_old.outside_notifications_enabled THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Outside Salon Notifications', v_old.outside_notifications_enabled::text, v_new.outside_notifications_enabled::text, v_reason);
+  END IF;
+  IF v_new.location_audit_logs_enabled IS DISTINCT FROM v_old.location_audit_logs_enabled THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Location Verification Audit Logs', v_old.location_audit_logs_enabled::text, v_new.location_audit_logs_enabled::text, v_reason);
+  END IF;
+  IF v_new.default_allowed_radius_m IS DISTINCT FROM v_old.default_allowed_radius_m THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Allowed Radius (m)', v_old.default_allowed_radius_m::text, v_new.default_allowed_radius_m::text, v_reason);
+  END IF;
+  IF v_new.default_warning_radius_m IS DISTINCT FROM v_old.default_warning_radius_m THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Warning Radius (m)', v_old.default_warning_radius_m::text, v_new.default_warning_radius_m::text, v_reason);
+  END IF;
+  IF v_new.default_grace_period_minutes IS DISTINCT FROM v_old.default_grace_period_minutes THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Grace Period (min)', v_old.default_grace_period_minutes::text, v_new.default_grace_period_minutes::text, v_reason);
+  END IF;
+  IF v_new.max_gps_accuracy_m IS DISTINCT FROM v_old.max_gps_accuracy_m THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'GPS Accuracy Threshold (m)', v_old.max_gps_accuracy_m::text, v_new.max_gps_accuracy_m::text, v_reason);
+  END IF;
+  IF v_new.recheck_interval_minutes IS DISTINCT FROM v_old.recheck_interval_minutes THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Reverification Interval (min)', v_old.recheck_interval_minutes::text, v_new.recheck_interval_minutes::text, v_reason);
+  END IF;
+  IF v_new.default_temp_approval_minutes IS DISTINCT FROM v_old.default_temp_approval_minutes THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Temporary Approval Duration (min)', v_old.default_temp_approval_minutes::text, v_new.default_temp_approval_minutes::text, v_reason);
+  END IF;
+  IF v_new.qr_validity_seconds IS DISTINCT FROM v_old.qr_validity_seconds THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'QR Expiration (sec)', v_old.qr_validity_seconds::text, v_new.qr_validity_seconds::text, v_reason);
+  END IF;
+
+  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, payload)
+  VALUES (v_uid, 'WORKFORCE_SETTINGS_UPDATED', 'workforce_global_settings', '1', jsonb_build_object('settings', p_settings, 'reason', v_reason));
+
+  RETURN jsonb_build_object('success', true, 'message', 'Location & attendance settings saved.');
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_set_salon_location_override(
+  p_shop_id UUID,
+  p_override_mode TEXT,
+  p_reason TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_scope TEXT := public.get_active_admin_scope();
+  v_admin_name TEXT;
+  v_shop_name TEXT;
+  v_old_mode TEXT := 'global';
+  v_reason TEXT := NULLIF(left(trim(COALESCE(p_reason, '')), 300), '');
+BEGIN
+  IF v_scope IS NULL OR NOT (v_scope = 'super_admin' OR public.has_admin_permission('workforce.configure')) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'FORBIDDEN', 'message', 'Workforce configuration permission required.');
+  END IF;
+  IF p_override_mode NOT IN ('global', 'enabled', 'disabled') THEN
+    RETURN jsonb_build_object('success', false, 'error', 'INVALID_MODE', 'message', 'Override mode must be global, enabled, or disabled.');
+  END IF;
+
+  SELECT name INTO v_shop_name FROM public.shops WHERE id = p_shop_id;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'error', 'SHOP_NOT_FOUND', 'message', 'Salon not found.');
+  END IF;
+
+  SELECT COALESCE(override_mode, CASE WHEN enabled = false THEN 'disabled' ELSE 'global' END)
+  INTO v_old_mode
+  FROM public.salon_geofencing_settings
+  WHERE shop_id = p_shop_id;
+  v_old_mode := COALESCE(v_old_mode, 'global');
+
+  INSERT INTO public.salon_geofencing_settings (
+    shop_id, override_mode, enabled, updated_by, updated_at
+  ) VALUES (
+    p_shop_id, p_override_mode, (p_override_mode <> 'disabled'), v_uid, timezone('utc'::text, now())
+  )
+  ON CONFLICT (shop_id) DO UPDATE SET
+    override_mode = EXCLUDED.override_mode,
+    enabled = (EXCLUDED.override_mode <> 'disabled'),
+    updated_by = EXCLUDED.updated_by,
+    updated_at = EXCLUDED.updated_at;
+
+  SELECT COALESCE(NULLIF(trim(full_name), ''), 'Administrator') INTO v_admin_name FROM public.profiles WHERE id = v_uid;
+
+  IF v_old_mode IS DISTINCT FROM p_override_mode THEN
+    INSERT INTO public.workforce_settings_history (
+      admin_id, admin_name, scope_type, shop_id, shop_name, setting_name, previous_value, new_value, reason
+    ) VALUES (
+      v_uid, v_admin_name, 'salon', p_shop_id, v_shop_name, 'Salon Location Restriction', v_old_mode, p_override_mode, v_reason
+    );
+  END IF;
+
+  RETURN jsonb_build_object('success', true, 'override_mode', p_override_mode, 'message', 'Salon override updated.');
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_reset_workforce_defaults(p_reason TEXT DEFAULT NULL)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_scope TEXT := public.get_active_admin_scope();
+BEGIN
+  IF v_scope <> 'super_admin' THEN
+    RETURN jsonb_build_object('success', false, 'error', 'SUPER_ADMIN_ONLY', 'message', 'Only a Super Admin can reset workforce settings to defaults.');
+  END IF;
+
+  RETURN public.admin_update_workforce_global_settings(
+    jsonb_build_object(
+      'geofencing_enabled', true,
+      'gps_verification_enabled', true,
+      'qr_verification_enabled', true,
+      'auto_attendance_enabled', true,
+      'mock_location_detection_enabled', true,
+      'temp_approval_enabled', true,
+      'allow_owner_configuration', true,
+      'auto_reverification_enabled', true,
+      'outside_notifications_enabled', true,
+      'location_audit_logs_enabled', true,
+      'suspicious_alerts_enabled', true,
+      'default_allowed_radius_m', 100,
+      'default_warning_radius_m', 150,
+      'default_grace_period_minutes', 5,
+      'max_gps_accuracy_m', 50,
+      'recheck_interval_minutes', 5,
+      'default_temp_approval_minutes', 30,
+      'max_temp_approval_minutes', 120,
+      'qr_validity_seconds', 60,
+      'location_retention_days', 30
+    ),
+    COALESCE(NULLIF(trim(COALESCE(p_reason, '')), ''), 'Reset to platform defaults')
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.owner_update_geofencing_settings(
+  p_shop_id UUID,
+  p_enabled BOOLEAN,
+  p_allowed_radius_m INTEGER,
+  p_warning_radius_m INTEGER,
+  p_grace_period_minutes INTEGER,
+  p_max_gps_accuracy_m INTEGER,
+  p_qr_verification_enabled BOOLEAN,
+  p_qr_fallback_enabled BOOLEAN
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_global public.workforce_global_settings%ROWTYPE;
+  v_shop_name TEXT;
+  v_old_mode TEXT := 'global';
+  v_new_mode TEXT;
+  v_actor_name TEXT;
+BEGIN
+  IF v_uid IS NULL OR NOT public.account_active() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'UNAUTHENTICATED');
+  END IF;
+  IF NOT (public.is_shop_owner(p_shop_id) OR public.is_admin()) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'FORBIDDEN', 'message', 'Only the salon owner can update these settings.');
+  END IF;
+
+  SELECT * INTO v_global FROM public.workforce_global_settings WHERE id = 1;
+  IF NOT COALESCE(v_global.geofencing_enabled, true) AND p_enabled AND NOT public.is_admin() THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'GLOBAL_MASTER_OFF',
+      'message', 'Staff location restriction is currently turned OFF globally by Trimly Super Admin.'
+    );
+  END IF;
+  IF NOT COALESCE(v_global.allow_owner_configuration, true) AND NOT public.is_admin() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'LOCKED_BY_ADMIN', 'message', 'Location settings are managed by platform administrators.');
+  END IF;
+  IF p_allowed_radius_m < COALESCE(v_global.min_allowed_radius_m, 50) OR p_allowed_radius_m > COALESCE(v_global.max_allowed_radius_m, 500) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'INVALID_RADIUS', 'message', 'Allowed radius must be within platform limits (50–500 m).');
+  END IF;
+  IF p_warning_radius_m < p_allowed_radius_m THEN
+    RETURN jsonb_build_object('success', false, 'error', 'INVALID_WARNING', 'message', 'Warning radius must be greater than or equal to the allowed radius.');
+  END IF;
+
+  SELECT name INTO v_shop_name FROM public.shops WHERE id = p_shop_id;
+  SELECT COALESCE(override_mode, CASE WHEN enabled = false THEN 'disabled' ELSE 'global' END)
+  INTO v_old_mode FROM public.salon_geofencing_settings WHERE shop_id = p_shop_id;
+  v_old_mode := COALESCE(v_old_mode, 'global');
+  v_new_mode := CASE WHEN p_enabled THEN 'enabled' ELSE 'disabled' END;
+
+  INSERT INTO public.salon_geofencing_settings (
+    shop_id, override_mode, enabled, allowed_radius_m, warning_radius_m,
+    grace_period_minutes, max_gps_accuracy_m, qr_verification_enabled,
+    qr_fallback_enabled, updated_by, updated_at
+  ) VALUES (
+    p_shop_id, v_new_mode, p_enabled, p_allowed_radius_m, p_warning_radius_m,
+    LEAST(60, GREATEST(1, p_grace_period_minutes)),
+    LEAST(200, GREATEST(10, p_max_gps_accuracy_m)),
+    p_qr_verification_enabled, p_qr_fallback_enabled, v_uid, timezone('utc'::text, now())
+  )
+  ON CONFLICT (shop_id) DO UPDATE SET
+    override_mode = EXCLUDED.override_mode,
+    enabled = EXCLUDED.enabled,
+    allowed_radius_m = EXCLUDED.allowed_radius_m,
+    warning_radius_m = EXCLUDED.warning_radius_m,
+    grace_period_minutes = EXCLUDED.grace_period_minutes,
+    max_gps_accuracy_m = EXCLUDED.max_gps_accuracy_m,
+    qr_verification_enabled = EXCLUDED.qr_verification_enabled,
+    qr_fallback_enabled = EXCLUDED.qr_fallback_enabled,
+    updated_by = EXCLUDED.updated_by,
+    updated_at = EXCLUDED.updated_at;
+
+  SELECT COALESCE(NULLIF(trim(full_name), ''), 'Owner') INTO v_actor_name FROM public.profiles WHERE id = v_uid;
+  INSERT INTO public.workforce_settings_history (
+    admin_id, admin_name, scope_type, shop_id, shop_name, setting_name, previous_value, new_value, reason
+  ) VALUES (
+    v_uid, v_actor_name, 'salon', p_shop_id, v_shop_name, 'Owner Salon Geofence Update',
+    v_old_mode, v_new_mode || ' (' || p_allowed_radius_m || 'm/' || p_warning_radius_m || 'm)', 'Updated from Owner App'
+  );
+
+  RETURN jsonb_build_object('success', true, 'message', 'Location and attendance settings saved.');
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.owner_get_workforce_dashboard(
+  p_shop_id UUID,
+  p_date_from DATE DEFAULT NULL,
+  p_date_to DATE DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_global public.workforce_global_settings%ROWTYPE;
+  v_cfg public.salon_geofencing_settings%ROWTYPE;
+  v_eff JSONB;
+  v_from DATE := COALESCE(p_date_from, CURRENT_DATE - 7);
+  v_to DATE := COALESCE(p_date_to, CURRENT_DATE);
+  v_pending_approvals JSONB := '[]'::jsonb;
+  v_pending_corrections JSONB := '[]'::jsonb;
+  v_history JSONB := '[]'::jsonb;
+  v_live_counts JSONB;
+BEGIN
+  IF v_uid IS NULL OR NOT public.account_active() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'UNAUTHENTICATED');
+  END IF;
+  IF NOT (public.is_shop_owner(p_shop_id) OR public.is_admin()) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'FORBIDDEN');
+  END IF;
+
+  SELECT * INTO v_global FROM public.workforce_global_settings WHERE id = 1;
+  SELECT * INTO v_cfg FROM public.salon_geofencing_settings WHERE shop_id = p_shop_id;
+  IF NOT FOUND THEN
+    v_cfg.shop_id := p_shop_id;
+    v_cfg.override_mode := 'global';
+    v_cfg.enabled := COALESCE(v_global.geofencing_enabled, true);
+    v_cfg.allowed_radius_m := COALESCE(v_global.default_allowed_radius_m, 100);
+    v_cfg.warning_radius_m := COALESCE(v_global.default_warning_radius_m, 150);
+    v_cfg.grace_period_minutes := COALESCE(v_global.default_grace_period_minutes, 5);
+    v_cfg.max_gps_accuracy_m := COALESCE(v_global.max_gps_accuracy_m, 50);
+    v_cfg.recheck_interval_minutes := COALESCE(v_global.recheck_interval_minutes, 5);
+    v_cfg.qr_verification_enabled := COALESCE(v_global.qr_verification_enabled, true);
+    v_cfg.qr_fallback_enabled := false;
+  END IF;
+
+  v_eff := public.get_effective_workforce_settings(p_shop_id);
+
+  SELECT jsonb_build_object(
+    'total_staff', (SELECT COUNT(*)::integer FROM public.shop_staff WHERE shop_id = p_shop_id),
+    'checked_in', (SELECT COUNT(*)::integer FROM public.staff_attendance_sessions WHERE shop_id = p_shop_id AND check_out_at IS NULL),
+    'available', (SELECT COUNT(*)::integer FROM public.barbers WHERE shop_id = p_shop_id AND is_active = true AND COALESCE(membership_status, 'active') <> 'former'),
+    'on_break', (SELECT COUNT(*)::integer FROM public.staff_breaks WHERE shop_id = p_shop_id AND ended_at IS NULL),
+    'outside_salon', (SELECT COUNT(*)::integer FROM public.staff_attendance_sessions WHERE shop_id = p_shop_id AND check_out_at IS NULL AND verification_status = 'outside'),
+    'pending_approvals', (SELECT COUNT(*)::integer FROM public.staff_temp_access_requests WHERE shop_id = p_shop_id AND status = 'pending'),
+    'checked_out_today', (SELECT COUNT(*)::integer FROM public.staff_attendance_sessions WHERE shop_id = p_shop_id AND attendance_date = CURRENT_DATE AND check_out_at IS NOT NULL)
+  ) INTO v_live_counts;
+
+  SELECT COALESCE(jsonb_agg(row_to_json(r)::jsonb), '[]'::jsonb) INTO v_pending_approvals
+  FROM (
+    SELECT
+      t.id, t.user_id, p.full_name AS worker_name, p.avatar_url,
+      pp.professional_code AS worker_id, t.reason_category, t.details,
+      t.approx_distance_m, t.requested_minutes, t.status, t.expires_at, t.created_at
+    FROM public.staff_temp_access_requests t
+    JOIN public.profiles p ON p.id = t.user_id
+    LEFT JOIN public.professional_profiles pp ON pp.id = t.professional_id
+    WHERE t.shop_id = p_shop_id AND t.status IN ('pending', 'approved')
+    ORDER BY (t.status = 'pending') DESC, t.created_at DESC
+    LIMIT 30
+  ) r;
+
+  SELECT COALESCE(jsonb_agg(row_to_json(c)::jsonb), '[]'::jsonb) INTO v_pending_corrections
+  FROM (
+    SELECT
+      cr.id, cr.attendance_session_id, p.full_name AS worker_name,
+      cr.requested_check_in_at, cr.requested_check_out_at, cr.reason, cr.status, cr.created_at
+    FROM public.attendance_correction_requests cr
+    JOIN public.profiles p ON p.id = cr.user_id
+    WHERE cr.shop_id = p_shop_id AND cr.status = 'pending'
+    ORDER BY cr.created_at DESC
+    LIMIT 20
+  ) c;
+
+  SELECT COALESCE(jsonb_agg(row_to_json(h)::jsonb), '[]'::jsonb) INTO v_history
+  FROM (
+    SELECT
+      a.id, p.full_name AS worker_name, pp.professional_code AS worker_id,
+      a.attendance_date, a.check_in_at, a.check_out_at,
+      a.total_work_minutes, a.total_break_minutes,
+      a.late_arrival_minutes, a.early_departure_minutes, a.overtime_minutes,
+      a.verification_method, a.verification_status, a.status
+    FROM public.staff_attendance_sessions a
+    JOIN public.profiles p ON p.id = a.user_id
+    LEFT JOIN public.professional_profiles pp ON pp.id = a.professional_id
+    WHERE a.shop_id = p_shop_id
+      AND a.attendance_date BETWEEN v_from AND v_to
+    ORDER BY a.attendance_date DESC, a.check_in_at DESC
+    LIMIT 200
+  ) h;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'settings', to_jsonb(v_cfg),
+    'effective', v_eff,
+    'limits', jsonb_build_object(
+      'min_radius_m', COALESCE(v_global.min_allowed_radius_m, 50),
+      'max_radius_m', COALESCE(v_global.max_allowed_radius_m, 500),
+      'max_temp_approval_minutes', COALESCE(v_global.max_temp_approval_minutes, 120),
+      'allow_owner_configuration', COALESCE(v_global.allow_owner_configuration, true),
+      'global_master_enabled', COALESCE(v_global.geofencing_enabled, true)
+    ),
+    'live', v_live_counts,
+    'approvals', v_pending_approvals,
+    'corrections', v_pending_corrections,
+    'history', v_history
+  );
+END;
+$$;
+
+-- ============================================================================
+-- 9. FUNCTION GRANTS (AUTHENTICATED ONLY; NO ANON/PUBLIC ACCESS)
+-- ============================================================================
+REVOKE ALL ON FUNCTION public.get_effective_workforce_settings(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_effective_workforce_settings(UUID) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.admin_update_workforce_global_settings(JSONB, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_update_workforce_global_settings(JSONB, TEXT) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.admin_set_salon_location_override(UUID, TEXT, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_set_salon_location_override(UUID, TEXT, TEXT) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.admin_reset_workforce_defaults(TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_reset_workforce_defaults(TEXT) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.owner_generate_attendance_qr(p_shop_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_now TIMESTAMPTZ := timezone('utc'::text, now());
+  v_eff JSONB;
+  v_global public.workforce_global_settings%ROWTYPE;
+  v_token TEXT;
+  v_hash TEXT;
+  v_exp TIMESTAMPTZ;
+  v_id UUID;
+BEGIN
+  IF v_uid IS NULL OR NOT public.account_active() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'UNAUTHENTICATED', 'message', 'Please sign in again.');
+  END IF;
+  IF NOT (public.is_shop_owner(p_shop_id) OR public.is_admin()) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'FORBIDDEN', 'message', 'Only the salon owner can generate this QR.');
+  END IF;
+
+  v_eff := public.get_effective_workforce_settings(p_shop_id);
+  IF NOT COALESCE((v_eff->>'global_master_enabled')::boolean, true) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'MASTER_OFF', 'message', 'Staff location restriction is currently turned OFF globally.');
+  END IF;
+  IF NOT COALESCE((v_eff->>'qr_verification_enabled')::boolean, true) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'DISABLED', 'message', 'Dynamic QR verification is currently disabled.');
+  END IF;
+
+  SELECT * INTO v_global FROM public.workforce_global_settings WHERE id = 1;
+
+  UPDATE public.attendance_qr_sessions
+  SET revoked_at = v_now
+  WHERE shop_id = p_shop_id AND revoked_at IS NULL;
+
+  v_token := 'TRATT-' || upper(encode(gen_random_bytes(12), 'hex'));
+  v_hash := encode(digest(v_token, 'sha256'), 'hex');
+  v_exp := v_now + make_interval(secs => COALESCE(v_global.qr_validity_seconds, 60));
+
+  INSERT INTO public.attendance_qr_sessions (shop_id, token_hash, created_by, expires_at)
+  VALUES (p_shop_id, v_hash, v_uid, v_exp)
+  RETURNING id INTO v_id;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'qr_session_id', v_id,
+    'token', v_token,
+    'expires_at', v_exp,
+    'validity_seconds', COALESCE(v_global.qr_validity_seconds, 60)
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.staff_redeem_attendance_qr(
+  p_shop_id UUID,
+  p_token TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_now TIMESTAMPTZ := timezone('utc'::text, now());
+  v_eff JSONB;
+  v_audit_on BOOLEAN := true;
+  v_hash TEXT := encode(digest(trim(COALESCE(p_token, '')), 'sha256'), 'hex');
+  v_qr public.attendance_qr_sessions%ROWTYPE;
+  v_global public.workforce_global_settings%ROWTYPE;
+  v_sess public.staff_attendance_sessions%ROWTYPE;
+  v_exp TIMESTAMPTZ;
+  v_shop public.shops%ROWTYPE;
+  v_prof_id UUID;
+  v_barber_id UUID;
+BEGIN
+  IF v_uid IS NULL OR NOT public.account_active() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'UNAUTHENTICATED', 'message', 'Please sign in again.');
+  END IF;
+  IF NOT public.is_shop_staff(p_shop_id) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'FORBIDDEN', 'message', 'This QR code is not for your assigned salon.');
+  END IF;
+
+  v_eff := public.get_effective_workforce_settings(p_shop_id);
+  IF COALESCE((v_eff->>'success')::boolean, false) = false THEN
+    RETURN jsonb_build_object('success', false, 'error', 'SETTINGS_ERROR', 'message', 'Unable to verify location settings.');
+  END IF;
+  v_audit_on := COALESCE((v_eff->>'location_audit_logs_enabled')::boolean, true);
+
+  IF NOT COALESCE((v_eff->>'effective_enabled')::boolean, true) THEN
+    RETURN jsonb_build_object('success', true, 'message', 'Location restrictions are disabled. QR verification is not required.');
+  END IF;
+  IF NOT COALESCE((v_eff->>'qr_verification_enabled')::boolean, true) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'DISABLED', 'message', 'QR verification is currently disabled.');
+  END IF;
+
+  SELECT * INTO v_qr
+  FROM public.attendance_qr_sessions
+  WHERE shop_id = p_shop_id AND token_hash = v_hash
+  LIMIT 1;
+
+  IF NOT FOUND OR v_qr.revoked_at IS NOT NULL THEN
+    IF v_audit_on THEN
+      INSERT INTO public.location_verification_events (shop_id, user_id, method, result)
+      VALUES (p_shop_id, v_uid, 'qr', 'qr_invalid');
+    END IF;
+    RETURN jsonb_build_object('success', false, 'error', 'QR_INVALID', 'message', 'Invalid or revoked salon QR code.');
+  END IF;
+
+  IF v_qr.expires_at <= v_now THEN
+    IF v_audit_on THEN
+      INSERT INTO public.location_verification_events (shop_id, user_id, method, result)
+      VALUES (p_shop_id, v_uid, 'qr', 'qr_expired');
+    END IF;
+    RETURN jsonb_build_object('success', false, 'error', 'QR_EXPIRED', 'message', 'This QR code has expired. Please scan the latest code.');
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM public.attendance_qr_redemptions WHERE qr_session_id = v_qr.id AND user_id = v_uid) THEN
+    IF v_audit_on THEN
+      INSERT INTO public.location_verification_events (shop_id, user_id, method, result)
+      VALUES (p_shop_id, v_uid, 'qr', 'qr_duplicate');
+    END IF;
+    RETURN jsonb_build_object('success', false, 'error', 'QR_DUPLICATE', 'message', 'You have already redeemed this QR code.');
+  END IF;
+
+  INSERT INTO public.attendance_qr_redemptions (qr_session_id, shop_id, user_id)
+  VALUES (v_qr.id, p_shop_id, v_uid);
+
+  SELECT * INTO v_global FROM public.workforce_global_settings WHERE id = 1;
+  v_exp := v_now + make_interval(secs => COALESCE(v_global.verification_expiry_seconds, 360));
+
+  SELECT * INTO v_sess
+  FROM public.staff_attendance_sessions
+  WHERE user_id = v_uid AND shop_id = p_shop_id AND check_out_at IS NULL
+  LIMIT 1;
+
+  IF FOUND THEN
+    UPDATE public.staff_attendance_sessions
+    SET verification_method = CASE WHEN verification_method = 'gps' THEN 'gps_qr' ELSE 'qr' END,
+        verification_status = 'verified',
+        last_verified_at = v_now,
+        verification_expires_at = v_exp,
+        grace_started_at = NULL,
+        status = CASE WHEN status IN ('outside_salon', 'location_unverified') THEN 'checked_in' ELSE status END,
+        updated_at = v_now
+    WHERE id = v_sess.id;
+  ELSE
+    SELECT * INTO v_shop FROM public.shops WHERE id = p_shop_id;
+    v_prof_id := public.ensure_professional_profile_for_user(v_uid);
+    SELECT id INTO v_barber_id FROM public.barbers WHERE shop_id = p_shop_id AND user_id = v_uid LIMIT 1;
+
+    INSERT INTO public.staff_attendance_sessions (
+      shop_id, user_id, professional_id, barber_id, attendance_date,
+      status, check_in_at, verification_method, verification_status,
+      last_verified_at, verification_expires_at
+    ) VALUES (
+      p_shop_id, v_uid, v_prof_id, v_barber_id,
+      (timezone(COALESCE(NULLIF(trim(v_shop.timezone), ''), 'Asia/Kolkata'), v_now))::date,
+      'checked_in', v_now, 'qr', 'verified', v_now, v_exp
+    );
+  END IF;
+
+  IF v_audit_on THEN
+    INSERT INTO public.location_verification_events (shop_id, user_id, attendance_session_id, method, result)
+    VALUES (p_shop_id, v_uid, v_sess.id, 'qr', 'verified');
+  END IF;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'verification_expires_at', v_exp,
+    'message', 'Salon QR verified successfully.'
+  );
+END;
+$$;
+
+NOTIFY pgrst, 'reload schema';
+
+-- ============================================================================
+-- 20261222000002_expand_geofence_limits_and_owner_bounds.sql
+-- ============================================================================
+-- Trimly Flexible Geofencing Limits (10m–10km Allowed, 10m–15km Warning),
+-- Independent Owner Min/Max Bounds, and Independent Master Switch Toggle
+-- Migration: 20261222000002_expand_geofence_limits_and_owner_bounds.sql
+--
+-- Updates ONLY constraints and RPC validations; preserves all existing settings,
+-- salon overrides, audit history, and attendance records.
+
+-- ============================================================================
+-- 1. DROP OLD 500m / RESTRICTIVE CHECK CONSTRAINTS & APPLY FLEXIBLE RANGES
+-- ============================================================================
+DO $$
+DECLARE
+  r RECORD;
+BEGIN
+  -- Safely drop existing auto-named CHECK constraints on workforce_global_settings
+  -- that reference the old 500m/30s/10m/1m limits, keeping id = 1 check intact.
+  FOR r IN
+    SELECT conname
+    FROM pg_constraint
+    WHERE conrelid = 'public.workforce_global_settings'::regclass
+      AND contype = 'c'
+      AND conname NOT IN ('workforce_global_settings_id_check')
+      AND pg_get_constraintdef(oid) ~ '(default_allowed_radius_m|min_allowed_radius_m|max_allowed_radius_m|default_warning_radius_m|default_grace_period_minutes|max_gps_accuracy_m|recheck_interval_minutes|qr_validity_seconds)'
+  LOOP
+    EXECUTE format('ALTER TABLE public.workforce_global_settings DROP CONSTRAINT IF EXISTS %I', r.conname);
+  END LOOP;
+
+  FOR r IN
+    SELECT conname
+    FROM pg_constraint
+    WHERE conrelid = 'public.salon_geofencing_settings'::regclass
+      AND contype = 'c'
+      AND pg_get_constraintdef(oid) ~ '(allowed_radius_m|warning_radius_m|grace_period_minutes|max_gps_accuracy_m|recheck_interval_minutes)'
+  LOOP
+    EXECUTE format('ALTER TABLE public.salon_geofencing_settings DROP CONSTRAINT IF EXISTS %I', r.conname);
+  END LOOP;
+END $$;
+
+ALTER TABLE public.workforce_global_settings
+  ADD CONSTRAINT wf_global_allowed_radius_chk
+    CHECK (default_allowed_radius_m BETWEEN 10 AND 10000),
+  ADD CONSTRAINT wf_global_min_radius_chk
+    CHECK (min_allowed_radius_m BETWEEN 10 AND 10000),
+  ADD CONSTRAINT wf_global_max_radius_chk
+    CHECK (max_allowed_radius_m BETWEEN 10 AND 10000 AND max_allowed_radius_m >= min_allowed_radius_m),
+  ADD CONSTRAINT wf_global_warning_radius_chk
+    CHECK (default_warning_radius_m BETWEEN 10 AND 15000 AND default_warning_radius_m >= default_allowed_radius_m),
+  ADD CONSTRAINT wf_global_grace_period_chk
+    CHECK (default_grace_period_minutes BETWEEN 0 AND 60),
+  ADD CONSTRAINT wf_global_gps_accuracy_chk
+    CHECK (max_gps_accuracy_m BETWEEN 5 AND 200),
+  ADD CONSTRAINT wf_global_recheck_interval_chk
+    CHECK (recheck_interval_minutes BETWEEN 1 AND 120),
+  ADD CONSTRAINT wf_global_qr_validity_chk
+    CHECK (qr_validity_seconds BETWEEN 15 AND 600);
+
+ALTER TABLE public.salon_geofencing_settings
+  ADD CONSTRAINT salon_geo_allowed_radius_chk
+    CHECK (allowed_radius_m BETWEEN 10 AND 10000),
+  ADD CONSTRAINT salon_geo_warning_radius_chk
+    CHECK (warning_radius_m BETWEEN 10 AND 15000 AND warning_radius_m >= allowed_radius_m),
+  ADD CONSTRAINT salon_geo_grace_period_chk
+    CHECK (grace_period_minutes BETWEEN 0 AND 60),
+  ADD CONSTRAINT salon_geo_gps_accuracy_chk
+    CHECK (max_gps_accuracy_m BETWEEN 5 AND 200),
+  ADD CONSTRAINT salon_geo_recheck_interval_chk
+    CHECK (recheck_interval_minutes BETWEEN 1 AND 120);
+
+-- ============================================================================
+-- 2. INDEPENDENT MASTER SWITCH RPC (NEVER BLOCKED BY UNSAVED DRAFT RADII)
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.admin_set_master_location_switch(
+  p_enabled BOOLEAN,
+  p_reason TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_scope TEXT := public.get_active_admin_scope();
+  v_old public.workforce_global_settings%ROWTYPE;
+  v_admin_name TEXT;
+  v_reason TEXT := NULLIF(left(trim(COALESCE(p_reason, '')), 300), '');
+BEGIN
+  IF v_uid IS NULL OR NOT public.account_active() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'UNAUTHENTICATED', 'message', 'Please sign in again.');
+  END IF;
+  IF v_scope <> 'super_admin' THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'SUPER_ADMIN_ONLY',
+      'message', 'Only a Super Admin can turn the global Staff Location Restriction switch ON or OFF.'
+    );
+  END IF;
+
+  SELECT * INTO v_old FROM public.workforce_global_settings WHERE id = 1 FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'error', 'SETTINGS_MISSING', 'message', 'Global settings record not found.');
+  END IF;
+
+  -- When enabling, require at least one saved verification method
+  IF p_enabled AND NOT v_old.gps_verification_enabled AND NOT v_old.qr_verification_enabled THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'NO_VERIFICATION_METHOD',
+      'message', 'Enable at least GPS Verification or Dynamic QR Verification before enabling Staff Location Restriction.'
+    );
+  END IF;
+
+  UPDATE public.workforce_global_settings
+  SET geofencing_enabled = p_enabled,
+      updated_by = v_uid,
+      updated_at = timezone('utc'::text, now())
+  WHERE id = 1;
+
+  IF v_old.geofencing_enabled IS DISTINCT FROM p_enabled THEN
+    SELECT COALESCE(NULLIF(trim(full_name), ''), 'Administrator') INTO v_admin_name
+    FROM public.profiles WHERE id = v_uid;
+
+    INSERT INTO public.workforce_settings_history (
+      admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason
+    ) VALUES (
+      v_uid, v_admin_name, 'global', 'Enable Staff Location Restriction',
+      v_old.geofencing_enabled::text, p_enabled::text,
+      COALESCE(v_reason, CASE WHEN p_enabled THEN 'Master switch enabled' ELSE 'Master switch disabled' END)
+    );
+  END IF;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'geofencing_enabled', p_enabled,
+    'message', CASE WHEN p_enabled THEN 'Staff location restriction enabled.' ELSE 'Staff location restriction disabled globally.' END
+  );
+END;
+$$;
+
+-- ============================================================================
+-- 3. UPDATED admin_update_workforce_global_settings (STRICT VALIDATION, NO 500m CAP)
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.admin_update_workforce_global_settings(
+  p_settings JSONB,
+  p_reason TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_scope TEXT := public.get_active_admin_scope();
+  v_admin_name TEXT;
+  v_old public.workforce_global_settings%ROWTYPE;
+  v_new public.workforce_global_settings%ROWTYPE;
+  v_reason TEXT := NULLIF(left(trim(COALESCE(p_reason, '')), 300), '');
+BEGIN
+  IF v_uid IS NULL OR NOT public.account_active() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'UNAUTHENTICATED', 'message', 'Please sign in again.');
+  END IF;
+  IF v_scope IS NULL OR NOT (v_scope = 'super_admin' OR public.has_admin_permission('workforce.configure')) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'FORBIDDEN', 'message', 'Workforce configuration permission required.');
+  END IF;
+
+  SELECT * INTO v_old FROM public.workforce_global_settings WHERE id = 1 FOR UPDATE;
+  SELECT COALESCE(NULLIF(trim(full_name), ''), 'Administrator') INTO v_admin_name FROM public.profiles WHERE id = v_uid;
+
+  IF (p_settings ? 'geofencing_enabled')
+     AND (p_settings->>'geofencing_enabled')::boolean IS DISTINCT FROM v_old.geofencing_enabled
+     AND v_scope <> 'super_admin' THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'SUPER_ADMIN_ONLY',
+      'message', 'Only a Super Admin can turn the global Staff Location Restriction switch ON or OFF.'
+    );
+  END IF;
+
+  -- If turning master switch OFF, preserve all previously saved valid settings cleanly
+  IF (p_settings ? 'geofencing_enabled') AND (p_settings->>'geofencing_enabled')::boolean = false THEN
+    RETURN public.admin_set_master_location_switch(false, v_reason);
+  END IF;
+
+  v_new := v_old;
+  v_new.geofencing_enabled := COALESCE((p_settings->>'geofencing_enabled')::boolean, v_old.geofencing_enabled);
+  v_new.gps_verification_enabled := COALESCE((p_settings->>'gps_verification_enabled')::boolean, v_old.gps_verification_enabled);
+  v_new.qr_verification_enabled := COALESCE((p_settings->>'qr_verification_enabled')::boolean, v_old.qr_verification_enabled);
+  v_new.auto_attendance_enabled := COALESCE((p_settings->>'auto_attendance_enabled')::boolean, v_old.auto_attendance_enabled);
+  v_new.mock_location_detection_enabled := COALESCE((p_settings->>'mock_location_detection_enabled')::boolean, v_old.mock_location_detection_enabled);
+  v_new.temp_approval_enabled := COALESCE((p_settings->>'temp_approval_enabled')::boolean, v_old.temp_approval_enabled);
+  v_new.allow_owner_configuration := COALESCE((p_settings->>'allow_owner_configuration')::boolean, v_old.allow_owner_configuration);
+  v_new.auto_reverification_enabled := COALESCE((p_settings->>'auto_reverification_enabled')::boolean, v_old.auto_reverification_enabled);
+  v_new.outside_notifications_enabled := COALESCE((p_settings->>'outside_notifications_enabled')::boolean, v_old.outside_notifications_enabled);
+  v_new.location_audit_logs_enabled := COALESCE((p_settings->>'location_audit_logs_enabled')::boolean, v_old.location_audit_logs_enabled);
+  v_new.suspicious_alerts_enabled := COALESCE((p_settings->>'suspicious_alerts_enabled')::boolean, v_old.suspicious_alerts_enabled);
+
+  v_new.default_allowed_radius_m := COALESCE((p_settings->>'default_allowed_radius_m')::integer, v_old.default_allowed_radius_m);
+  v_new.default_warning_radius_m := COALESCE((p_settings->>'default_warning_radius_m')::integer, v_old.default_warning_radius_m);
+  v_new.min_allowed_radius_m := COALESCE((p_settings->>'min_allowed_radius_m')::integer, v_old.min_allowed_radius_m);
+  v_new.max_allowed_radius_m := COALESCE((p_settings->>'max_allowed_radius_m')::integer, v_old.max_allowed_radius_m);
+  v_new.default_grace_period_minutes := COALESCE((p_settings->>'default_grace_period_minutes')::integer, v_old.default_grace_period_minutes);
+  v_new.max_gps_accuracy_m := COALESCE((p_settings->>'max_gps_accuracy_m')::integer, v_old.max_gps_accuracy_m);
+  v_new.recheck_interval_minutes := COALESCE((p_settings->>'recheck_interval_minutes')::integer, v_old.recheck_interval_minutes);
+  v_new.default_temp_approval_minutes := COALESCE((p_settings->>'default_temp_approval_minutes')::integer, v_old.default_temp_approval_minutes);
+  v_new.max_temp_approval_minutes := COALESCE((p_settings->>'max_temp_approval_minutes')::integer, v_old.max_temp_approval_minutes);
+  v_new.qr_validity_seconds := COALESCE((p_settings->>'qr_validity_seconds')::integer, v_old.qr_validity_seconds);
+  v_new.location_retention_days := COALESCE((p_settings->>'location_retention_days')::integer, v_old.location_retention_days);
+
+  -- Explicit validation errors (never silently clamp bad inputs!)
+  IF v_new.geofencing_enabled AND NOT v_new.gps_verification_enabled AND NOT v_new.qr_verification_enabled THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'NO_VERIFICATION_METHOD',
+      'message', 'Enable at least GPS verification or Dynamic QR verification before enabling Staff Location Restriction.'
+    );
+  END IF;
+
+  IF v_new.default_allowed_radius_m < 10 OR v_new.default_allowed_radius_m > 10000 THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'INVALID_ALLOWED_RADIUS',
+      'message', 'Allowed radius must be between 10 and 10,000 metres (10 km).'
+    );
+  END IF;
+
+  IF v_new.default_warning_radius_m < 10 OR v_new.default_warning_radius_m > 15000 THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'INVALID_WARNING_RADIUS',
+      'message', 'Warning radius must be between 10 and 15,000 metres (15 km).'
+    );
+  END IF;
+
+  IF v_new.default_warning_radius_m < v_new.default_allowed_radius_m THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'WARNING_BELOW_ALLOWED',
+      'message', 'Warning radius must be greater than or equal to the allowed radius.'
+    );
+  END IF;
+
+  IF v_new.min_allowed_radius_m < 10 OR v_new.min_allowed_radius_m > 10000 THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'INVALID_OWNER_MIN_RADIUS',
+      'message', 'Owner minimum radius limit must be between 10 and 10,000 metres.'
+    );
+  END IF;
+
+  IF v_new.max_allowed_radius_m < v_new.min_allowed_radius_m OR v_new.max_allowed_radius_m > 10000 THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'INVALID_OWNER_MAX_RADIUS',
+      'message', 'Owner maximum radius limit must be between the owner minimum and 10,000 metres.'
+    );
+  END IF;
+
+  IF v_new.default_grace_period_minutes < 0 OR v_new.default_grace_period_minutes > 60 THEN
+    RETURN jsonb_build_object('success', false, 'error', 'INVALID_GRACE_PERIOD', 'message', 'Grace period must be between 0 and 60 minutes.');
+  END IF;
+
+  IF v_new.max_gps_accuracy_m < 5 OR v_new.max_gps_accuracy_m > 200 THEN
+    RETURN jsonb_build_object('success', false, 'error', 'INVALID_GPS_ACCURACY', 'message', 'GPS accuracy threshold must be between 5 and 200 metres.');
+  END IF;
+
+  IF v_new.recheck_interval_minutes < 1 OR v_new.recheck_interval_minutes > 120 THEN
+    RETURN jsonb_build_object('success', false, 'error', 'INVALID_RECHECK_INTERVAL', 'message', 'Reverification interval must be between 1 and 120 minutes.');
+  END IF;
+
+  IF v_new.qr_validity_seconds < 15 OR v_new.qr_validity_seconds > 600 THEN
+    RETURN jsonb_build_object('success', false, 'error', 'INVALID_QR_EXPIRATION', 'message', 'QR expiration must be between 15 and 600 seconds.');
+  END IF;
+
+  v_new.default_temp_approval_minutes := LEAST(480, GREATEST(15, v_new.default_temp_approval_minutes));
+  v_new.max_temp_approval_minutes := GREATEST(v_new.default_temp_approval_minutes, LEAST(480, v_new.max_temp_approval_minutes));
+  v_new.location_retention_days := LEAST(365, GREATEST(7, v_new.location_retention_days));
+
+  UPDATE public.workforce_global_settings
+  SET geofencing_enabled = v_new.geofencing_enabled,
+      gps_verification_enabled = v_new.gps_verification_enabled,
+      qr_verification_enabled = v_new.qr_verification_enabled,
+      auto_attendance_enabled = v_new.auto_attendance_enabled,
+      mock_location_detection_enabled = v_new.mock_location_detection_enabled,
+      temp_approval_enabled = v_new.temp_approval_enabled,
+      allow_owner_configuration = v_new.allow_owner_configuration,
+      auto_reverification_enabled = v_new.auto_reverification_enabled,
+      outside_notifications_enabled = v_new.outside_notifications_enabled,
+      location_audit_logs_enabled = v_new.location_audit_logs_enabled,
+      suspicious_alerts_enabled = v_new.suspicious_alerts_enabled,
+      default_allowed_radius_m = v_new.default_allowed_radius_m,
+      default_warning_radius_m = v_new.default_warning_radius_m,
+      min_allowed_radius_m = v_new.min_allowed_radius_m,
+      max_allowed_radius_m = v_new.max_allowed_radius_m,
+      default_grace_period_minutes = v_new.default_grace_period_minutes,
+      max_gps_accuracy_m = v_new.max_gps_accuracy_m,
+      recheck_interval_minutes = v_new.recheck_interval_minutes,
+      default_temp_approval_minutes = v_new.default_temp_approval_minutes,
+      max_temp_approval_minutes = v_new.max_temp_approval_minutes,
+      qr_validity_seconds = v_new.qr_validity_seconds,
+      location_retention_days = v_new.location_retention_days,
+      updated_by = v_uid,
+      updated_at = timezone('utc'::text, now())
+  WHERE id = 1;
+
+  -- Immutable settings change history (retained even when location_audit_logs_enabled = false)
+  IF v_new.geofencing_enabled IS DISTINCT FROM v_old.geofencing_enabled THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Enable Staff Location Restriction', v_old.geofencing_enabled::text, v_new.geofencing_enabled::text, v_reason);
+  END IF;
+  IF v_new.default_allowed_radius_m IS DISTINCT FROM v_old.default_allowed_radius_m THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Allowed Radius (m)', v_old.default_allowed_radius_m::text, v_new.default_allowed_radius_m::text, v_reason);
+  END IF;
+  IF v_new.default_warning_radius_m IS DISTINCT FROM v_old.default_warning_radius_m THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Warning Radius (m)', v_old.default_warning_radius_m::text, v_new.default_warning_radius_m::text, v_reason);
+  END IF;
+  IF v_new.min_allowed_radius_m IS DISTINCT FROM v_old.min_allowed_radius_m THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Owner Min Radius (m)', v_old.min_allowed_radius_m::text, v_new.min_allowed_radius_m::text, v_reason);
+  END IF;
+  IF v_new.max_allowed_radius_m IS DISTINCT FROM v_old.max_allowed_radius_m THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Owner Max Radius (m)', v_old.max_allowed_radius_m::text, v_new.max_allowed_radius_m::text, v_reason);
+  END IF;
+  IF v_new.default_grace_period_minutes IS DISTINCT FROM v_old.default_grace_period_minutes THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Grace Period (min)', v_old.default_grace_period_minutes::text, v_new.default_grace_period_minutes::text, v_reason);
+  END IF;
+  IF v_new.max_gps_accuracy_m IS DISTINCT FROM v_old.max_gps_accuracy_m THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'GPS Accuracy Threshold (m)', v_old.max_gps_accuracy_m::text, v_new.max_gps_accuracy_m::text, v_reason);
+  END IF;
+  IF v_new.recheck_interval_minutes IS DISTINCT FROM v_old.recheck_interval_minutes THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Reverification Interval (min)', v_old.recheck_interval_minutes::text, v_new.recheck_interval_minutes::text, v_reason);
+  END IF;
+  IF v_new.qr_validity_seconds IS DISTINCT FROM v_old.qr_validity_seconds THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'QR Expiration (sec)', v_old.qr_validity_seconds::text, v_new.qr_validity_seconds::text, v_reason);
+  END IF;
+
+  IF v_new.gps_verification_enabled IS DISTINCT FROM v_old.gps_verification_enabled THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'GPS Verification', v_old.gps_verification_enabled::text, v_new.gps_verification_enabled::text, v_reason);
+  END IF;
+  IF v_new.qr_verification_enabled IS DISTINCT FROM v_old.qr_verification_enabled THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Dynamic QR Verification', v_old.qr_verification_enabled::text, v_new.qr_verification_enabled::text, v_reason);
+  END IF;
+  IF v_new.auto_attendance_enabled IS DISTINCT FROM v_old.auto_attendance_enabled THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Automatic Attendance', v_old.auto_attendance_enabled::text, v_new.auto_attendance_enabled::text, v_reason);
+  END IF;
+  IF v_new.mock_location_detection_enabled IS DISTINCT FROM v_old.mock_location_detection_enabled THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Mock Location Detection', v_old.mock_location_detection_enabled::text, v_new.mock_location_detection_enabled::text, v_reason);
+  END IF;
+  IF v_new.temp_approval_enabled IS DISTINCT FROM v_old.temp_approval_enabled THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Owner Emergency Approval', v_old.temp_approval_enabled::text, v_new.temp_approval_enabled::text, v_reason);
+  END IF;
+  IF v_new.allow_owner_configuration IS DISTINCT FROM v_old.allow_owner_configuration THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Owner Location Customization', v_old.allow_owner_configuration::text, v_new.allow_owner_configuration::text, v_reason);
+  END IF;
+  IF v_new.auto_reverification_enabled IS DISTINCT FROM v_old.auto_reverification_enabled THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Automatic Location Reverification', v_old.auto_reverification_enabled::text, v_new.auto_reverification_enabled::text, v_reason);
+  END IF;
+  IF v_new.outside_notifications_enabled IS DISTINCT FROM v_old.outside_notifications_enabled THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Outside Salon Notifications', v_old.outside_notifications_enabled::text, v_new.outside_notifications_enabled::text, v_reason);
+  END IF;
+  IF v_new.location_audit_logs_enabled IS DISTINCT FROM v_old.location_audit_logs_enabled THEN
+    INSERT INTO public.workforce_settings_history (admin_id, admin_name, scope_type, setting_name, previous_value, new_value, reason)
+    VALUES (v_uid, v_admin_name, 'global', 'Location Verification Audit Logs', v_old.location_audit_logs_enabled::text, v_new.location_audit_logs_enabled::text, v_reason);
+  END IF;
+
+  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, payload)
+  VALUES (v_uid, 'WORKFORCE_SETTINGS_UPDATED', 'workforce_global_settings', '1', jsonb_build_object('settings', p_settings, 'reason', v_reason));
+
+  RETURN jsonb_build_object('success', true, 'message', 'Location & attendance settings saved.');
+END;
+$$;
+
+-- ============================================================================
+-- 4. UPDATED owner_update_geofencing_settings (ENFORCES ADMIN-ASSIGNED BOUNDS)
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.owner_update_geofencing_settings(
+  p_shop_id UUID,
+  p_enabled BOOLEAN,
+  p_allowed_radius_m INTEGER,
+  p_warning_radius_m INTEGER,
+  p_grace_period_minutes INTEGER,
+  p_max_gps_accuracy_m INTEGER,
+  p_qr_verification_enabled BOOLEAN,
+  p_qr_fallback_enabled BOOLEAN
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_global public.workforce_global_settings%ROWTYPE;
+  v_shop_name TEXT;
+  v_old_mode TEXT := 'global';
+  v_new_mode TEXT;
+  v_actor_name TEXT;
+  v_min_r INTEGER;
+  v_max_r INTEGER;
+BEGIN
+  IF v_uid IS NULL OR NOT public.account_active() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'UNAUTHENTICATED');
+  END IF;
+  IF NOT (public.is_shop_owner(p_shop_id) OR public.is_admin()) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'FORBIDDEN', 'message', 'Only the salon owner can update these settings.');
+  END IF;
+
+  SELECT * INTO v_global FROM public.workforce_global_settings WHERE id = 1;
+  IF NOT COALESCE(v_global.geofencing_enabled, true) AND p_enabled AND NOT public.is_admin() THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'GLOBAL_MASTER_OFF',
+      'message', 'Staff location restriction is currently turned OFF globally by Trimly Super Admin.'
+    );
+  END IF;
+  IF NOT COALESCE(v_global.allow_owner_configuration, true) AND NOT public.is_admin() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'LOCKED_BY_ADMIN', 'message', 'Location settings are managed by platform administrators.');
+  END IF;
+
+  v_min_r := CASE WHEN public.is_admin() THEN 10 ELSE COALESCE(v_global.min_allowed_radius_m, 10) END;
+  v_max_r := CASE WHEN public.is_admin() THEN 10000 ELSE COALESCE(v_global.max_allowed_radius_m, 500) END;
+
+  IF p_allowed_radius_m < v_min_r OR p_allowed_radius_m > v_max_r THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'INVALID_RADIUS',
+      'message', 'Allowed radius must be between ' || v_min_r || ' and ' || v_max_r || ' metres.'
+    );
+  END IF;
+  IF p_warning_radius_m < 10 OR p_warning_radius_m > 15000 THEN
+    RETURN jsonb_build_object('success', false, 'error', 'INVALID_WARNING', 'message', 'Warning radius must be between 10 and 15,000 metres.');
+  END IF;
+  IF p_warning_radius_m < p_allowed_radius_m THEN
+    RETURN jsonb_build_object('success', false, 'error', 'WARNING_BELOW_ALLOWED', 'message', 'Warning radius must be greater than or equal to the allowed radius.');
+  END IF;
+  IF p_grace_period_minutes < 0 OR p_grace_period_minutes > 60 THEN
+    RETURN jsonb_build_object('success', false, 'error', 'INVALID_GRACE_PERIOD', 'message', 'Grace period must be between 0 and 60 minutes.');
+  END IF;
+  IF p_max_gps_accuracy_m < 5 OR p_max_gps_accuracy_m > 200 THEN
+    RETURN jsonb_build_object('success', false, 'error', 'INVALID_GPS_ACCURACY', 'message', 'GPS accuracy threshold must be between 5 and 200 metres.');
+  END IF;
+
+  SELECT name INTO v_shop_name FROM public.shops WHERE id = p_shop_id;
+  SELECT COALESCE(override_mode, CASE WHEN enabled = false THEN 'disabled' ELSE 'global' END)
+  INTO v_old_mode FROM public.salon_geofencing_settings WHERE shop_id = p_shop_id;
+  v_old_mode := COALESCE(v_old_mode, 'global');
+  v_new_mode := CASE WHEN p_enabled THEN 'enabled' ELSE 'disabled' END;
+
+  INSERT INTO public.salon_geofencing_settings (
+    shop_id, override_mode, enabled, allowed_radius_m, warning_radius_m,
+    grace_period_minutes, max_gps_accuracy_m, qr_verification_enabled,
+    qr_fallback_enabled, updated_by, updated_at
+  ) VALUES (
+    p_shop_id, v_new_mode, p_enabled, p_allowed_radius_m, p_warning_radius_m,
+    p_grace_period_minutes, p_max_gps_accuracy_m,
+    p_qr_verification_enabled, p_qr_fallback_enabled, v_uid, timezone('utc'::text, now())
+  )
+  ON CONFLICT (shop_id) DO UPDATE SET
+    override_mode = EXCLUDED.override_mode,
+    enabled = EXCLUDED.enabled,
+    allowed_radius_m = EXCLUDED.allowed_radius_m,
+    warning_radius_m = EXCLUDED.warning_radius_m,
+    grace_period_minutes = EXCLUDED.grace_period_minutes,
+    max_gps_accuracy_m = EXCLUDED.max_gps_accuracy_m,
+    qr_verification_enabled = EXCLUDED.qr_verification_enabled,
+    qr_fallback_enabled = EXCLUDED.qr_fallback_enabled,
+    updated_by = EXCLUDED.updated_by,
+    updated_at = EXCLUDED.updated_at;
+
+  SELECT COALESCE(NULLIF(trim(full_name), ''), 'Owner') INTO v_actor_name FROM public.profiles WHERE id = v_uid;
+  INSERT INTO public.workforce_settings_history (
+    admin_id, admin_name, scope_type, shop_id, shop_name, setting_name, previous_value, new_value, reason
+  ) VALUES (
+    v_uid, v_actor_name, 'salon', p_shop_id, v_shop_name, 'Owner Salon Geofence Update',
+    v_old_mode, v_new_mode || ' (' || p_allowed_radius_m || 'm/' || p_warning_radius_m || 'm)', 'Updated from Owner App'
+  );
+
+  RETURN jsonb_build_object('success', true, 'message', 'Location and attendance settings saved.');
+END;
+$$;
+
+-- ============================================================================
+-- 5. GRANTS
+-- ============================================================================
+REVOKE ALL ON FUNCTION public.admin_set_master_location_switch(BOOLEAN, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_set_master_location_switch(BOOLEAN, TEXT) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.admin_update_workforce_global_settings(JSONB, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_update_workforce_global_settings(JSONB, TEXT) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.owner_update_geofencing_settings(UUID, BOOLEAN, INTEGER, INTEGER, INTEGER, INTEGER, BOOLEAN, BOOLEAN) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.owner_update_geofencing_settings(UUID, BOOLEAN, INTEGER, INTEGER, INTEGER, INTEGER, BOOLEAN, BOOLEAN) TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
+
+-- ============================================================================
+-- 20261222000003_fix_attendance_qr_pgcrypto_and_expiry.sql
+-- ============================================================================
+-- Trimly Fix: Live Staff Attendance QR Generation & Redemption (pgcrypto schema fix)
+-- Migration: 20261222000003_fix_attendance_qr_pgcrypto_and_expiry.sql
+--
+-- ROOT CAUSE:
+--   On Supabase PostgreSQL, `pgcrypto` functions (`gen_random_bytes` and `digest`) live
+--   in the `extensions` schema. Previous `owner_generate_attendance_qr` and
+--   `staff_redeem_attendance_qr` used `SET search_path = public, pg_temp`, causing
+--   runtime errors (`function gen_random_bytes(integer) does not exist` /
+--   `function digest(text, unknown) does not exist`).
+--
+-- FIX:
+--   - Add `extensions` to `search_path` on both RPCs (`SET search_path = public, extensions, pg_temp`).
+--   - Enforce dynamic Admin `qr_validity_seconds` (15–600s, default 60s).
+--   - Return clear structured error codes (`MASTER_OFF`, `DISABLED`, `FORBIDDEN`, `UNAUTHENTICATED`).
+--   - Allow multiple distinct staff members to scan the same active salon QR independently
+--     while preventing duplicate attendance sessions for the same worker.
+--   - Return "Workplace Verified Successfully" on valid scan.
+
+CREATE OR REPLACE FUNCTION public.owner_generate_attendance_qr(p_shop_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions, pg_temp
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_now TIMESTAMPTZ := timezone('utc'::text, now());
+  v_eff JSONB;
+  v_global public.workforce_global_settings%ROWTYPE;
+  v_shop_name TEXT;
+  v_validity INTEGER := 60;
+  v_token TEXT;
+  v_hash TEXT;
+  v_exp TIMESTAMPTZ;
+  v_id UUID;
+BEGIN
+  IF v_uid IS NULL OR NOT public.account_active() THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'UNAUTHENTICATED',
+      'message', 'Your session has expired. Please sign in again.'
+    );
+  END IF;
+
+  IF p_shop_id IS NULL THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'INVALID_SHOP',
+      'message', 'No salon selected.'
+    );
+  END IF;
+
+  SELECT name INTO v_shop_name FROM public.shops WHERE id = p_shop_id;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'SHOP_NOT_FOUND',
+      'message', 'Selected salon was not found.'
+    );
+  END IF;
+
+  IF NOT (public.is_shop_owner(p_shop_id) OR public.is_admin()) THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'FORBIDDEN',
+      'message', 'Only the salon owner can generate this attendance QR code.'
+    );
+  END IF;
+
+  v_eff := public.get_effective_workforce_settings(p_shop_id);
+  IF COALESCE((v_eff->>'success')::boolean, false) = false THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', COALESCE(v_eff->>'error', 'SETTINGS_ERROR'),
+      'message', 'Unable to verify QR attendance settings. Please try again.'
+    );
+  END IF;
+
+  IF NOT COALESCE((v_eff->>'global_master_enabled')::boolean, true) THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'MASTER_OFF',
+      'message', 'QR attendance verification has been disabled by the administrator.'
+    );
+  END IF;
+
+  IF NOT COALESCE((v_eff->>'qr_verification_enabled')::boolean, true) THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'DISABLED',
+      'message', 'QR attendance verification has been disabled by the administrator.'
+    );
+  END IF;
+
+  SELECT * INTO v_global FROM public.workforce_global_settings WHERE id = 1;
+  v_validity := LEAST(600, GREATEST(15, COALESCE(v_global.qr_validity_seconds, 60)));
+
+  -- Revoke previous active QR sessions for this salon only
+  UPDATE public.attendance_qr_sessions
+  SET revoked_at = v_now
+  WHERE shop_id = p_shop_id AND revoked_at IS NULL;
+
+  -- Generate ephemeral cryptographic token (never embeds credentials or PII)
+  v_token := 'TRATT-' || upper(encode(gen_random_bytes(16), 'hex'));
+  v_hash := encode(digest(v_token, 'sha256'), 'hex');
+  v_exp := v_now + make_interval(secs => v_validity);
+
+  INSERT INTO public.attendance_qr_sessions (shop_id, token_hash, created_by, expires_at)
+  VALUES (p_shop_id, v_hash, v_uid, v_exp)
+  RETURNING id INTO v_id;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'qr_session_id', v_id,
+    'shop_id', p_shop_id,
+    'shop_name', v_shop_name,
+    'token', v_token,
+    'issued_at', v_now,
+    'expires_at', v_exp,
+    'validity_seconds', v_validity
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.staff_redeem_attendance_qr(
+  p_shop_id UUID,
+  p_token TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions, pg_temp
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_now TIMESTAMPTZ := timezone('utc'::text, now());
+  v_clean_token TEXT := upper(trim(COALESCE(p_token, '')));
+  v_eff JSONB;
+  v_audit_on BOOLEAN := true;
+  v_hash TEXT;
+  v_qr public.attendance_qr_sessions%ROWTYPE;
+  v_global public.workforce_global_settings%ROWTYPE;
+  v_sess public.staff_attendance_sessions%ROWTYPE;
+  v_other_sess public.staff_attendance_sessions%ROWTYPE;
+  v_exp TIMESTAMPTZ;
+  v_shop public.shops%ROWTYPE;
+  v_prof_id UUID;
+  v_barber_id UUID;
+  v_sess_id UUID;
+BEGIN
+  IF v_uid IS NULL OR NOT public.account_active() THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'UNAUTHENTICATED',
+      'message', 'Your session has expired. Please sign in again.'
+    );
+  END IF;
+
+  IF p_shop_id IS NULL OR NOT public.is_shop_staff(p_shop_id) THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'FORBIDDEN',
+      'message', 'You are not an active staff member of this salon.'
+    );
+  END IF;
+
+  IF v_clean_token = '' OR length(v_clean_token) < 12 OR v_clean_token NOT LIKE 'TRATT-%' THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'QR_INVALID',
+      'message', 'Invalid salon attendance QR code.'
+    );
+  END IF;
+
+  v_eff := public.get_effective_workforce_settings(p_shop_id);
+  IF COALESCE((v_eff->>'success')::boolean, false) = false THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'SETTINGS_ERROR',
+      'message', 'Unable to verify location settings. Please try again.'
+    );
+  END IF;
+  v_audit_on := COALESCE((v_eff->>'location_audit_logs_enabled')::boolean, true);
+
+  IF NOT COALESCE((v_eff->>'effective_enabled')::boolean, true) THEN
+    RETURN jsonb_build_object(
+      'success', true,
+      'restriction_off', true,
+      'message', 'Location restrictions are currently disabled. QR verification is not required.'
+    );
+  END IF;
+
+  IF NOT COALESCE((v_eff->>'qr_verification_enabled')::boolean, true) THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'DISABLED',
+      'message', 'QR attendance verification has been disabled by the administrator.'
+    );
+  END IF;
+
+  v_hash := encode(digest(v_clean_token, 'sha256'), 'hex');
+
+  SELECT * INTO v_qr
+  FROM public.attendance_qr_sessions
+  WHERE shop_id = p_shop_id AND token_hash = v_hash
+  LIMIT 1;
+
+  IF NOT FOUND THEN
+    IF v_audit_on THEN
+      INSERT INTO public.location_verification_events (shop_id, user_id, method, result)
+      VALUES (p_shop_id, v_uid, 'qr', 'qr_invalid');
+    END IF;
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'QR_INVALID',
+      'message', 'This QR code is invalid or belongs to a different salon.'
+    );
+  END IF;
+
+  IF v_qr.revoked_at IS NOT NULL THEN
+    IF v_audit_on THEN
+      INSERT INTO public.location_verification_events (shop_id, user_id, method, result)
+      VALUES (p_shop_id, v_uid, 'qr', 'qr_invalid');
+    END IF;
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'QR_REVOKED',
+      'message', 'This QR code has been replaced. Please scan the latest code.'
+    );
+  END IF;
+
+  IF v_qr.expires_at <= v_now THEN
+    IF v_audit_on THEN
+      INSERT INTO public.location_verification_events (shop_id, user_id, method, result)
+      VALUES (p_shop_id, v_uid, 'qr', 'qr_expired');
+    END IF;
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'QR_EXPIRED',
+      'message', 'This QR code has expired. Please scan the latest code.'
+    );
+  END IF;
+
+  -- Prevent duplicate redemption by the same worker while allowing other staff to scan independently
+  IF EXISTS (
+    SELECT 1 FROM public.attendance_qr_redemptions
+    WHERE qr_session_id = v_qr.id AND user_id = v_uid
+  ) THEN
+    IF v_audit_on THEN
+      INSERT INTO public.location_verification_events (shop_id, user_id, method, result)
+      VALUES (p_shop_id, v_uid, 'qr', 'qr_duplicate');
+    END IF;
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'QR_DUPLICATE',
+      'message', 'You have already used this QR code. Please wait for the next code to refresh.'
+    );
+  END IF;
+
+  -- Prevent duplicate active attendance across different salons
+  SELECT * INTO v_other_sess
+  FROM public.staff_attendance_sessions
+  WHERE user_id = v_uid AND shop_id <> p_shop_id AND check_out_at IS NULL
+  LIMIT 1;
+
+  IF FOUND THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'SHIFT_ACTIVE_ELSEWHERE',
+      'message', 'Please check out from your other salon before checking in here.'
+    );
+  END IF;
+
+  INSERT INTO public.attendance_qr_redemptions (qr_session_id, shop_id, user_id)
+  VALUES (v_qr.id, p_shop_id, v_uid);
+
+  SELECT * INTO v_global FROM public.workforce_global_settings WHERE id = 1;
+  v_exp := v_now + make_interval(secs => COALESCE(v_global.verification_expiry_seconds, 360));
+
+  SELECT * INTO v_sess
+  FROM public.staff_attendance_sessions
+  WHERE user_id = v_uid AND shop_id = p_shop_id AND check_out_at IS NULL
+  LIMIT 1
+  FOR UPDATE;
+
+  IF FOUND THEN
+    v_sess_id := v_sess.id;
+    UPDATE public.staff_attendance_sessions
+    SET verification_method = CASE WHEN verification_method = 'gps' THEN 'gps_qr' ELSE 'qr' END,
+        verification_status = 'verified',
+        last_verified_at = v_now,
+        verification_expires_at = v_exp,
+        grace_started_at = NULL,
+        outside_alert_sent_at = NULL,
+        status = CASE WHEN status IN ('outside_salon', 'location_unverified') THEN 'checked_in' ELSE status END,
+        updated_at = v_now
+    WHERE id = v_sess.id;
+  ELSE
+    SELECT * INTO v_shop FROM public.shops WHERE id = p_shop_id;
+    v_prof_id := public.ensure_professional_profile_for_user(v_uid);
+    SELECT id INTO v_barber_id
+    FROM public.barbers
+    WHERE shop_id = p_shop_id AND user_id = v_uid AND COALESCE(membership_status, 'active') <> 'former'
+    ORDER BY created_at ASC LIMIT 1;
+
+    INSERT INTO public.staff_attendance_sessions (
+      shop_id, user_id, professional_id, barber_id, attendance_date,
+      status, check_in_at, verification_method, verification_status,
+      last_verified_at, verification_expires_at
+    ) VALUES (
+      p_shop_id, v_uid, v_prof_id, v_barber_id,
+      (timezone(COALESCE(NULLIF(trim(v_shop.timezone), ''), 'Asia/Kolkata'), v_now))::date,
+      'checked_in', v_now, 'qr', 'verified', v_now, v_exp
+    )
+    RETURNING id INTO v_sess_id;
+
+    IF v_barber_id IS NOT NULL THEN
+      UPDATE public.barbers SET is_active = true WHERE id = v_barber_id;
+    END IF;
+  END IF;
+
+  IF v_audit_on THEN
+    INSERT INTO public.location_verification_events (shop_id, user_id, attendance_session_id, method, result)
+    VALUES (p_shop_id, v_uid, v_sess_id, 'qr', 'verified');
+  END IF;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'session_id', v_sess_id,
+    'verification_expires_at', v_exp,
+    'message', 'Workplace Verified Successfully'
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.owner_generate_attendance_qr(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.owner_generate_attendance_qr(UUID) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.staff_redeem_attendance_qr(UUID, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.staff_redeem_attendance_qr(UUID, TEXT) TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
+
+-- ============================================================================
+-- 20261222000004_internal_system_health_monitoring.sql
+-- ============================================================================
+-- Trimly Internal System Health, Error Monitoring, Incident Management & Diagnostics
+-- Migration: 20261222000004_internal_system_health_monitoring.sql
+--
+-- Zero external monitoring SaaS. Reuses existing Supabase PostgreSQL, RLS, Realtime,
+-- platform_settings.maintenance_mode, admin_role_permissions, and audit_logs.
+-- Safe & read-only checks only: never creates real bookings, payments, or queue rows.
+-- Privacy-first: strict redaction, bounded payloads, non-recursive RLS, separate from
+-- financial tables. Retention cleanup never deletes financial or security audit logs.
+
+-- ============================================================================
+-- 1. ADMIN RBAC PERMISSIONS (ALL 6 TRIMLY ADMIN ROLES)
+-- ============================================================================
+INSERT INTO public.admin_role_permissions (admin_scope, permission)
+VALUES
+  ('super_admin', 'health.view'),
+  ('super_admin', 'health.manage_incidents'),
+  ('super_admin', 'health.configure'),
+  ('super_admin', 'health.maintenance'),
+  ('operations_admin', 'health.view'),
+  ('operations_admin', 'health.manage_incidents'),
+  ('finance_admin', 'health.view'),
+  ('support_admin', 'health.view'),
+  ('support_admin', 'health.manage_incidents'),
+  ('account_admin', 'health.view'),
+  ('analytics_admin', 'health.view')
+ON CONFLICT (admin_scope, permission) DO NOTHING;
+
+-- ============================================================================
+-- 2. SETTINGS, SERVICE STATUS, HEALTH CHECKS & SCHEDULER HEARTBEATS
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.system_health_settings (
+  id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  monitoring_enabled BOOLEAN NOT NULL DEFAULT true,
+  auto_health_checks_enabled BOOLEAN NOT NULL DEFAULT true,
+  customer_monitoring_enabled BOOLEAN NOT NULL DEFAULT true,
+  owner_monitoring_enabled BOOLEAN NOT NULL DEFAULT true,
+  staff_monitoring_enabled BOOLEAN NOT NULL DEFAULT true,
+  admin_monitoring_enabled BOOLEAN NOT NULL DEFAULT true,
+  database_monitoring_enabled BOOLEAN NOT NULL DEFAULT true,
+  auth_monitoring_enabled BOOLEAN NOT NULL DEFAULT true,
+  queue_monitoring_enabled BOOLEAN NOT NULL DEFAULT true,
+  booking_monitoring_enabled BOOLEAN NOT NULL DEFAULT true,
+  wallet_monitoring_enabled BOOLEAN NOT NULL DEFAULT true,
+  payment_monitoring_enabled BOOLEAN NOT NULL DEFAULT true,
+  storage_monitoring_enabled BOOLEAN NOT NULL DEFAULT true,
+  attendance_monitoring_enabled BOOLEAN NOT NULL DEFAULT true,
+  performance_monitoring_enabled BOOLEAN NOT NULL DEFAULT true,
+  error_collection_enabled BOOLEAN NOT NULL DEFAULT true,
+  realtime_updates_enabled BOOLEAN NOT NULL DEFAULT true,
+  critical_alerts_enabled BOOLEAN NOT NULL DEFAULT true,
+  recovery_notifications_enabled BOOLEAN NOT NULL DEFAULT true,
+  auto_incidents_enabled BOOLEAN NOT NULL DEFAULT true,
+  auto_cleanup_enabled BOOLEAN NOT NULL DEFAULT true,
+  check_interval_minutes INTEGER NOT NULL DEFAULT 5 CHECK (check_interval_minutes IN (1, 5, 10, 15, 30, 60)),
+  slow_api_warning_ms INTEGER NOT NULL DEFAULT 2000 CHECK (slow_api_warning_ms BETWEEN 200 AND 30000),
+  critical_api_ms INTEGER NOT NULL DEFAULT 5000 CHECK (critical_api_ms BETWEEN 500 AND 60000),
+  failed_checks_before_incident INTEGER NOT NULL DEFAULT 3 CHECK (failed_checks_before_incident BETWEEN 1 AND 20),
+  success_checks_before_recovery INTEGER NOT NULL DEFAULT 2 CHECK (success_checks_before_recovery BETWEEN 1 AND 20),
+  alert_cooldown_minutes INTEGER NOT NULL DEFAULT 15 CHECK (alert_cooldown_minutes BETWEEN 1 AND 180),
+  raw_error_retention_days INTEGER NOT NULL DEFAULT 30 CHECK (raw_error_retention_days BETWEEN 7 AND 365),
+  aggregate_retention_days INTEGER NOT NULL DEFAULT 90 CHECK (aggregate_retention_days BETWEEN 30 AND 730),
+  weights JSONB NOT NULL DEFAULT jsonb_build_object(
+    'database', 20, 'authentication', 15, 'queue', 15, 'appointments', 15,
+    'payments_wallets', 15, 'staff_attendance', 10, 'storage', 5, 'notifications', 5
+  ),
+  updated_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  CHECK (critical_api_ms >= slow_api_warning_ms)
+);
+
+INSERT INTO public.system_health_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS public.system_service_status (
+  service_key TEXT PRIMARY KEY,
+  display_name TEXT NOT NULL,
+  category TEXT NOT NULL CHECK (category IN (
+    'database', 'authentication', 'queue', 'appointments',
+    'payments_wallets', 'staff_attendance', 'storage', 'notifications',
+    'edge_functions', 'realtime', 'schema', 'scheduler'
+  )),
+  app_scope TEXT NOT NULL DEFAULT 'platform' CHECK (app_scope IN ('platform', 'customer', 'owner', 'staff', 'admin')),
+  weight_pct INTEGER NOT NULL DEFAULT 5 CHECK (weight_pct BETWEEN 0 AND 100),
+  is_essential BOOLEAN NOT NULL DEFAULT false,
+  status TEXT NOT NULL DEFAULT 'unknown' CHECK (status IN ('healthy', 'degraded', 'warning', 'critical', 'unknown', 'maintenance')),
+  last_checked_at TIMESTAMPTZ,
+  last_response_ms INTEGER,
+  error_rate_pct NUMERIC(5,2) NOT NULL DEFAULT 0,
+  consecutive_failures INTEGER NOT NULL DEFAULT 0,
+  consecutive_successes INTEGER NOT NULL DEFAULT 0,
+  last_error_summary TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+INSERT INTO public.system_service_status (service_key, display_name, category, app_scope, weight_pct, is_essential)
+VALUES
+  ('database_core', 'PostgreSQL Database', 'database', 'platform', 20, true),
+  ('auth_service', 'Authentication & Sessions', 'authentication', 'platform', 15, true),
+  ('queue_engine', 'Live Queue Management', 'queue', 'customer', 15, true),
+  ('appointment_engine', 'Appointment Booking', 'appointments', 'customer', 15, true),
+  ('payments_wallets', 'Payments & Trimly Wallet', 'payments_wallets', 'customer', 15, true),
+  ('staff_attendance', 'Staff, Worker ID & Attendance', 'staff_attendance', 'staff', 10, false),
+  ('storage_service', 'Salon Logo & Cover Storage', 'storage', 'owner', 5, false),
+  ('notifications_service', 'Notifications & Realtime', 'notifications', 'platform', 5, false),
+  ('schema_compatibility', 'Database Schema & RPC Parity', 'schema', 'admin', 0, true),
+  ('scheduler_heartbeat', 'Background Health Scheduler', 'scheduler', 'admin', 0, false)
+ON CONFLICT (service_key) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS public.system_health_checks (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  trigger_type TEXT NOT NULL DEFAULT 'manual' CHECK (trigger_type IN ('cron', 'manual', 'admin_open', 'edge_function')),
+  overall_status TEXT NOT NULL CHECK (overall_status IN ('healthy', 'degraded', 'warning', 'critical', 'unknown', 'maintenance')),
+  health_score NUMERIC(5,2),
+  coverage_pct NUMERIC(5,2) NOT NULL DEFAULT 0,
+  checked_services INTEGER NOT NULL DEFAULT 0,
+  healthy_services INTEGER NOT NULL DEFAULT 0,
+  duration_ms INTEGER NOT NULL DEFAULT 0,
+  details JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_sys_health_checks_created
+  ON public.system_health_checks(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.system_scheduler_heartbeats (
+  scheduler_name TEXT PRIMARY KEY,
+  last_started_at TIMESTAMPTZ,
+  last_completed_at TIMESTAMPTZ,
+  last_status TEXT NOT NULL DEFAULT 'unknown' CHECK (last_status IN ('healthy', 'degraded', 'failed', 'unknown')),
+  last_duration_ms INTEGER,
+  consecutive_failures INTEGER NOT NULL DEFAULT 0,
+  last_error TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+INSERT INTO public.system_scheduler_heartbeats (scheduler_name)
+VALUES ('internal_health_check'), ('monitoring_cleanup')
+ON CONFLICT (scheduler_name) DO NOTHING;
+
+-- ============================================================================
+-- 3. ERROR GROUPS, ERROR LOGS, INCIDENTS & TIMELINE
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.system_error_groups (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  fingerprint TEXT NOT NULL UNIQUE,
+  app_name TEXT NOT NULL CHECK (app_name IN ('customer', 'owner', 'staff', 'admin', 'backend')),
+  module_name TEXT NOT NULL,
+  screen_name TEXT,
+  operation_name TEXT,
+  error_category TEXT NOT NULL DEFAULT 'runtime',
+  sanitized_message TEXT NOT NULL,
+  sanitized_code TEXT,
+  latest_stack TEXT,
+  app_version TEXT,
+  os_version TEXT,
+  severity TEXT NOT NULL DEFAULT 'medium' CHECK (severity IN ('critical', 'high', 'medium', 'low')),
+  status TEXT NOT NULL DEFAULT 'unresolved' CHECK (status IN ('unresolved', 'acknowledged', 'investigating', 'resolved', 'ignored')),
+  occurrence_count INTEGER NOT NULL DEFAULT 1,
+  affected_sessions INTEGER NOT NULL DEFAULT 1,
+  assigned_admin_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  resolution_notes TEXT,
+  first_seen_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_sys_err_groups_status_sev
+  ON public.system_error_groups(status, severity, last_seen_at DESC);
+CREATE INDEX IF NOT EXISTS idx_sys_err_groups_app_mod
+  ON public.system_error_groups(app_name, module_name, last_seen_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.system_error_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  group_id UUID REFERENCES public.system_error_groups(id) ON DELETE CASCADE,
+  app_name TEXT NOT NULL,
+  module_name TEXT NOT NULL,
+  screen_name TEXT,
+  operation_name TEXT,
+  error_category TEXT NOT NULL DEFAULT 'runtime',
+  severity TEXT NOT NULL DEFAULT 'medium' CHECK (severity IN ('critical', 'high', 'medium', 'low')),
+  sanitized_message TEXT NOT NULL,
+  sanitized_code TEXT,
+  sanitized_stack TEXT,
+  session_hash TEXT,
+  app_version TEXT,
+  build_number TEXT,
+  os_version TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_sys_err_logs_created
+  ON public.system_error_logs(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_sys_err_logs_group
+  ON public.system_error_logs(group_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.system_incidents (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title TEXT NOT NULL,
+  app_name TEXT NOT NULL DEFAULT 'platform',
+  module_name TEXT NOT NULL,
+  service_key TEXT REFERENCES public.system_service_status(service_key) ON DELETE SET NULL,
+  error_group_id UUID REFERENCES public.system_error_groups(id) ON DELETE SET NULL,
+  severity TEXT NOT NULL DEFAULT 'high' CHECK (severity IN ('critical', 'high', 'medium', 'low')),
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'acknowledged', 'investigating', 'fix_in_progress', 'monitoring', 'resolved', 'reopened')),
+  assigned_admin_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  detected_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  acknowledged_at TIMESTAMPTZ,
+  resolved_at TIMESTAMPTZ,
+  downtime_seconds INTEGER,
+  summary TEXT,
+  recommended_action TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_sys_incidents_status_sev
+  ON public.system_incidents(status, severity, detected_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.system_incident_history (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  incident_id UUID NOT NULL REFERENCES public.system_incidents(id) ON DELETE CASCADE,
+  actor_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  actor_name TEXT NOT NULL,
+  action TEXT NOT NULL,
+  previous_status TEXT,
+  new_status TEXT,
+  note TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_sys_inc_hist_inc
+  ON public.system_incident_history(incident_id, created_at DESC);
+
+-- ============================================================================
+-- 4. PERFORMANCE, ALERTS, DAILY AGGREGATES, AUDIT & MODULE MAINTENANCE
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.system_performance_metrics (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  app_name TEXT NOT NULL CHECK (app_name IN ('customer', 'owner', 'staff', 'admin', 'backend')),
+  module_name TEXT NOT NULL,
+  operation_name TEXT NOT NULL,
+  duration_ms INTEGER NOT NULL CHECK (duration_ms >= 0 AND duration_ms <= 120000),
+  succeeded BOOLEAN NOT NULL DEFAULT true,
+  app_version TEXT,
+  recorded_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_sys_perf_recorded
+  ON public.system_performance_metrics(recorded_at DESC);
+CREATE INDEX IF NOT EXISTS idx_sys_perf_app_mod
+  ON public.system_performance_metrics(app_name, module_name, recorded_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.system_monitoring_alerts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  service_key TEXT,
+  incident_id UUID REFERENCES public.system_incidents(id) ON DELETE SET NULL,
+  app_name TEXT NOT NULL DEFAULT 'platform',
+  module_name TEXT NOT NULL,
+  severity TEXT NOT NULL CHECK (severity IN ('critical', 'high', 'medium', 'low', 'info')),
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  acknowledged_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  acknowledged_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_sys_alerts_created
+  ON public.system_monitoring_alerts(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.system_daily_aggregates (
+  metric_date DATE PRIMARY KEY,
+  total_checks INTEGER NOT NULL DEFAULT 0,
+  successful_checks INTEGER NOT NULL DEFAULT 0,
+  uptime_pct NUMERIC(5,2),
+  total_errors INTEGER NOT NULL DEFAULT 0,
+  critical_errors INTEGER NOT NULL DEFAULT 0,
+  avg_response_ms INTEGER,
+  p95_response_ms INTEGER,
+  max_response_ms INTEGER,
+  app_breakdown JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+-- Always retained even when monitoring_enabled = false
+CREATE TABLE IF NOT EXISTS public.system_monitoring_audit_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  admin_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  admin_name TEXT NOT NULL,
+  action TEXT NOT NULL,
+  setting_name TEXT,
+  previous_value TEXT,
+  new_value TEXT,
+  reason TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_sys_mon_audit_created
+  ON public.system_monitoring_audit_logs(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.system_module_maintenance (
+  module_key TEXT PRIMARY KEY,
+  display_name TEXT NOT NULL,
+  is_enabled BOOLEAN NOT NULL DEFAULT false,
+  affected_apps TEXT[] NOT NULL DEFAULT ARRAY['customer', 'owner', 'staff'],
+  message TEXT,
+  scheduled_start_at TIMESTAMPTZ,
+  expected_recovery_at TIMESTAMPTZ,
+  updated_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+INSERT INTO public.system_module_maintenance (module_key, display_name, affected_apps, message)
+VALUES
+  ('global_platform', 'Global Platform Maintenance', ARRAY['customer','owner','staff'], 'Trimly is briefly undergoing scheduled maintenance. Please check back soon.'),
+  ('appointment_booking', 'Appointment Booking', ARRAY['customer','owner'], 'Appointment booking is temporarily paused for maintenance.'),
+  ('wallet_recharge', 'Wallet Recharge', ARRAY['customer'], 'Wallet recharges are temporarily unavailable. Existing balances remain safe.'),
+  ('qr_attendance', 'QR Attendance Verification', ARRAY['owner','staff'], 'QR attendance verification is temporarily under maintenance.'),
+  ('new_queue_entries', 'New Live Queue Entries', ARRAY['customer','staff'], 'New queue entries are temporarily paused. Active customers continue normally.')
+ON CONFLICT (module_key) DO NOTHING;
+
+-- ============================================================================
+-- 5. NON-RECURSIVE ROW LEVEL SECURITY (ADMINS ONLY FOR DIAGNOSTICS)
+-- ============================================================================
+DO $$
+DECLARE t TEXT;
+BEGIN
+  FOREACH t IN ARRAY ARRAY[
+    'system_health_settings',
+    'system_service_status',
+    'system_health_checks',
+    'system_scheduler_heartbeats',
+    'system_error_groups',
+    'system_error_logs',
+    'system_incidents',
+    'system_incident_history',
+    'system_performance_metrics',
+    'system_monitoring_alerts',
+    'system_daily_aggregates',
+    'system_monitoring_audit_logs',
+    'system_module_maintenance'
+  ] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('REVOKE ALL ON TABLE public.%I FROM PUBLIC, anon, authenticated', t);
+    EXECUTE format('GRANT SELECT ON TABLE public.%I TO authenticated', t);
+  END LOOP;
+END $$;
+
+-- Module maintenance notices are safe to read by all active users
+DROP POLICY IF EXISTS sys_mod_maint_read ON public.system_module_maintenance;
+CREATE POLICY sys_mod_maint_read ON public.system_module_maintenance
+  FOR SELECT TO authenticated USING (public.account_active());
+
+-- All diagnostic & monitoring tables restricted to authorized admins ONLY
+DO $$
+DECLARE t TEXT;
+BEGIN
+  FOREACH t IN ARRAY ARRAY[
+    'system_health_settings',
+    'system_service_status',
+    'system_health_checks',
+    'system_scheduler_heartbeats',
+    'system_error_groups',
+    'system_error_logs',
+    'system_incidents',
+    'system_incident_history',
+    'system_performance_metrics',
+    'system_monitoring_alerts',
+    'system_daily_aggregates',
+    'system_monitoring_audit_logs'
+  ] LOOP
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', t || '_admin_read', t);
+    EXECUTE format(
+      'CREATE POLICY %I ON public.%I FOR SELECT TO authenticated USING (public.is_admin() OR public.has_admin_permission(''health.view''))',
+      t || '_admin_read', t
+    );
+  END LOOP;
+END $$;
+
+-- Enable Supabase Realtime safely for live Admin Health Dashboard
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.system_service_status;
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.system_incidents;
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
+    BEGIN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.system_monitoring_alerts;
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
+  END IF;
+END $$;
+
+-- ============================================================================
+-- 6. SAFE, READ-ONLY INTERNAL HEALTH CHECK ENGINE
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.run_internal_health_check(
+  p_trigger_type TEXT DEFAULT 'manual'
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions, pg_temp
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_is_cron BOOLEAN := (p_trigger_type IN ('cron', 'edge_function') AND current_user IN ('postgres', 'service_role', 'supabase_admin'));
+  v_now TIMESTAMPTZ := timezone('utc'::text, now());
+  v_start TIMESTAMPTZ := clock_timestamp();
+  v_cfg public.system_health_settings%ROWTYPE;
+  v_t0 TIMESTAMPTZ;
+  v_ms INTEGER;
+  v_status TEXT;
+  v_err TEXT;
+  v_count INTEGER;
+  v_missing TEXT[] := '{}';
+  v_weighted_sum NUMERIC := 0;
+  v_active_weight NUMERIC := 0;
+  v_total_weight NUMERIC := 0;
+  v_score NUMERIC;
+  v_coverage NUMERIC := 0;
+  v_overall TEXT := 'unknown';
+  v_checked INTEGER := 0;
+  v_healthy INTEGER := 0;
+  v_essential_down BOOLEAN := false;
+  v_svc RECORD;
+  v_inc_id UUID;
+BEGIN
+  IF NOT v_is_cron AND NOT (public.is_admin() OR public.has_admin_permission('health.view')) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'FORBIDDEN', 'message', 'Admin health permission required.');
+  END IF;
+
+  SELECT * INTO v_cfg FROM public.system_health_settings WHERE id = 1;
+
+  -- Check 1: Database core read latency
+  v_t0 := clock_timestamp();
+  BEGIN
+    PERFORM 1 FROM public.platform_settings WHERE id = 1;
+    v_ms := GREATEST(0, ROUND(EXTRACT(EPOCH FROM (clock_timestamp() - v_t0)) * 1000)::integer);
+    v_status := CASE
+      WHEN v_ms >= v_cfg.critical_api_ms THEN 'critical'
+      WHEN v_ms >= v_cfg.slow_api_warning_ms THEN 'degraded'
+      ELSE 'healthy'
+    END;
+    v_err := NULL;
+  EXCEPTION WHEN OTHERS THEN
+    v_ms := NULL; v_status := 'critical'; v_err := 'Database core query failed';
+  END;
+  UPDATE public.system_service_status
+  SET status = v_status, last_checked_at = v_now, last_response_ms = v_ms,
+      consecutive_failures = CASE WHEN v_status IN ('critical','warning') THEN consecutive_failures + 1 ELSE 0 END,
+      consecutive_successes = CASE WHEN v_status = 'healthy' THEN consecutive_successes + 1 ELSE 0 END,
+      last_error_summary = v_err, updated_at = v_now
+  WHERE service_key = 'database_core';
+
+  -- Check 2: Auth service tables reachability
+  v_t0 := clock_timestamp();
+  BEGIN
+    SELECT COUNT(*)::integer INTO v_count FROM public.profiles LIMIT 1;
+    v_ms := GREATEST(0, ROUND(EXTRACT(EPOCH FROM (clock_timestamp() - v_t0)) * 1000)::integer);
+    v_status := CASE WHEN v_ms >= v_cfg.critical_api_ms THEN 'degraded' ELSE 'healthy' END;
+    v_err := NULL;
+  EXCEPTION WHEN OTHERS THEN
+    v_ms := NULL; v_status := 'critical'; v_err := 'Profile/auth linkage check failed';
+  END;
+  UPDATE public.system_service_status
+  SET status = v_status, last_checked_at = v_now, last_response_ms = v_ms,
+      consecutive_failures = CASE WHEN v_status IN ('critical','warning') THEN consecutive_failures + 1 ELSE 0 END,
+      consecutive_successes = CASE WHEN v_status = 'healthy' THEN consecutive_successes + 1 ELSE 0 END,
+      last_error_summary = v_err, updated_at = v_now
+  WHERE service_key = 'auth_service';
+
+  -- Check 3: Queue management (read-only count, never creates queue entries)
+  v_t0 := clock_timestamp();
+  BEGIN
+    PERFORM COUNT(*) FROM public.queue_entries WHERE status = 'waiting';
+    v_ms := GREATEST(0, ROUND(EXTRACT(EPOCH FROM (clock_timestamp() - v_t0)) * 1000)::integer);
+    v_status := CASE WHEN v_ms >= v_cfg.critical_api_ms THEN 'degraded' ELSE 'healthy' END;
+    v_err := NULL;
+  EXCEPTION WHEN OTHERS THEN
+    v_ms := NULL; v_status := 'critical'; v_err := 'Queue read check failed';
+  END;
+  UPDATE public.system_service_status
+  SET status = v_status, last_checked_at = v_now, last_response_ms = v_ms,
+      consecutive_failures = CASE WHEN v_status IN ('critical','warning') THEN consecutive_failures + 1 ELSE 0 END,
+      consecutive_successes = CASE WHEN v_status = 'healthy' THEN consecutive_successes + 1 ELSE 0 END,
+      last_error_summary = v_err, updated_at = v_now
+  WHERE service_key = 'queue_engine';
+
+  -- Check 4: Appointment booking read check
+  v_t0 := clock_timestamp();
+  BEGIN
+    IF EXISTS (SELECT 1 FROM public.system_module_maintenance WHERE module_key = 'appointment_booking' AND is_enabled = true) THEN
+      v_status := 'maintenance'; v_ms := 0; v_err := 'Under scheduled maintenance';
+    ELSE
+      PERFORM COUNT(*) FROM public.appointments WHERE appointment_start >= v_now - interval '1 day';
+      v_ms := GREATEST(0, ROUND(EXTRACT(EPOCH FROM (clock_timestamp() - v_t0)) * 1000)::integer);
+      v_status := CASE WHEN v_ms >= v_cfg.critical_api_ms THEN 'degraded' ELSE 'healthy' END;
+      v_err := NULL;
+    END IF;
+  EXCEPTION WHEN OTHERS THEN
+    v_ms := NULL; v_status := 'critical'; v_err := 'Appointments read check failed';
+  END;
+  UPDATE public.system_service_status
+  SET status = v_status, last_checked_at = v_now, last_response_ms = v_ms,
+      consecutive_failures = CASE WHEN v_status IN ('critical','warning') THEN consecutive_failures + 1 ELSE 0 END,
+      consecutive_successes = CASE WHEN v_status = 'healthy' THEN consecutive_successes + 1 ELSE 0 END,
+      last_error_summary = v_err, updated_at = v_now
+  WHERE service_key = 'appointment_engine';
+
+  -- Check 5: Payments & Wallet integrity (negative balance guard!)
+  v_t0 := clock_timestamp();
+  BEGIN
+    IF to_regclass('public.customer_wallets') IS NOT NULL THEN
+      SELECT COUNT(*)::integer INTO v_count FROM public.customer_wallets WHERE cash_balance_paise < 0 OR promo_balance_paise < 0;
+      v_ms := GREATEST(0, ROUND(EXTRACT(EPOCH FROM (clock_timestamp() - v_t0)) * 1000)::integer);
+      IF v_count > 0 THEN
+        v_status := 'critical'; v_err := v_count || ' wallet(s) have negative balance';
+      ELSE
+        v_status := CASE WHEN v_ms >= v_cfg.critical_api_ms THEN 'degraded' ELSE 'healthy' END;
+        v_err := NULL;
+      END IF;
+    ELSE
+      v_ms := NULL; v_status := 'unknown'; v_err := 'Wallet table not deployed yet';
+    END IF;
+  EXCEPTION WHEN OTHERS THEN
+    v_ms := NULL; v_status := 'warning'; v_err := 'Wallet integrity check failed';
+  END;
+  UPDATE public.system_service_status
+  SET status = v_status, last_checked_at = v_now, last_response_ms = v_ms,
+      consecutive_failures = CASE WHEN v_status IN ('critical','warning') THEN consecutive_failures + 1 ELSE 0 END,
+      consecutive_successes = CASE WHEN v_status = 'healthy' THEN consecutive_successes + 1 ELSE 0 END,
+      last_error_summary = v_err, updated_at = v_now
+  WHERE service_key = 'payments_wallets';
+
+  -- Check 6: Staff & Attendance read check
+  v_t0 := clock_timestamp();
+  BEGIN
+    IF to_regclass('public.staff_attendance_sessions') IS NOT NULL THEN
+      PERFORM COUNT(*) FROM public.staff_attendance_sessions WHERE check_out_at IS NULL;
+      v_ms := GREATEST(0, ROUND(EXTRACT(EPOCH FROM (clock_timestamp() - v_t0)) * 1000)::integer);
+      v_status := 'healthy'; v_err := NULL;
+    ELSE
+      v_ms := NULL; v_status := 'unknown'; v_err := 'Attendance table not deployed yet';
+    END IF;
+  EXCEPTION WHEN OTHERS THEN
+    v_ms := NULL; v_status := 'warning'; v_err := 'Attendance check failed';
+  END;
+  UPDATE public.system_service_status
+  SET status = v_status, last_checked_at = v_now, last_response_ms = v_ms,
+      consecutive_failures = CASE WHEN v_status IN ('critical','warning') THEN consecutive_failures + 1 ELSE 0 END,
+      consecutive_successes = CASE WHEN v_status = 'healthy' THEN consecutive_successes + 1 ELSE 0 END,
+      last_error_summary = v_err, updated_at = v_now
+  WHERE service_key = 'staff_attendance';
+
+  -- Check 7: Storage buckets availability (metadata only)
+  v_t0 := clock_timestamp();
+  BEGIN
+    IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'storage') THEN
+      SELECT COUNT(*)::integer INTO v_count FROM storage.buckets WHERE id IN ('salon-logos', 'salon-covers');
+      v_ms := GREATEST(0, ROUND(EXTRACT(EPOCH FROM (clock_timestamp() - v_t0)) * 1000)::integer);
+      v_status := CASE WHEN v_count >= 2 THEN 'healthy' WHEN v_count >= 1 THEN 'warning' ELSE 'degraded' END;
+      v_err := CASE WHEN v_count < 2 THEN 'Expected salon-logos and salon-covers buckets' ELSE NULL END;
+    ELSE
+      v_ms := NULL; v_status := 'unknown'; v_err := 'Storage schema unavailable';
+    END IF;
+  EXCEPTION WHEN OTHERS THEN
+    v_ms := NULL; v_status := 'warning'; v_err := 'Storage metadata check failed';
+  END;
+  UPDATE public.system_service_status
+  SET status = v_status, last_checked_at = v_now, last_response_ms = v_ms,
+      consecutive_failures = CASE WHEN v_status IN ('critical','warning') THEN consecutive_failures + 1 ELSE 0 END,
+      consecutive_successes = CASE WHEN v_status = 'healthy' THEN consecutive_successes + 1 ELSE 0 END,
+      last_error_summary = v_err, updated_at = v_now
+  WHERE service_key = 'storage_service';
+
+  -- Check 8: Notifications & Realtime publication check
+  v_t0 := clock_timestamp();
+  BEGIN
+    SELECT COUNT(*)::integer INTO v_count FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public';
+    v_ms := GREATEST(0, ROUND(EXTRACT(EPOCH FROM (clock_timestamp() - v_t0)) * 1000)::integer);
+    v_status := CASE WHEN v_count >= 3 THEN 'healthy' ELSE 'warning' END;
+    v_err := CASE WHEN v_count < 3 THEN 'Realtime publication missing tables' ELSE NULL END;
+  EXCEPTION WHEN OTHERS THEN
+    v_ms := NULL; v_status := 'warning'; v_err := 'Realtime check failed';
+  END;
+  UPDATE public.system_service_status
+  SET status = v_status, last_checked_at = v_now, last_response_ms = v_ms,
+      consecutive_failures = CASE WHEN v_status IN ('critical','warning') THEN consecutive_failures + 1 ELSE 0 END,
+      consecutive_successes = CASE WHEN v_status = 'healthy' THEN consecutive_successes + 1 ELSE 0 END,
+      last_error_summary = v_err, updated_at = v_now
+  WHERE service_key = 'notifications_service';
+
+  -- Check 9: Schema & RPC compatibility (no SQL leaked!)
+  v_missing := '{}';
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='queue_entry_services' AND column_name='assigned_stylist_id') THEN
+    v_missing := array_append(v_missing, 'queue_entry_services.assigned_stylist_id');
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname='get_professional_profile') THEN
+    v_missing := array_append(v_missing, 'rpc:get_professional_profile');
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname='owner_generate_attendance_qr') THEN
+    v_missing := array_append(v_missing, 'rpc:owner_generate_attendance_qr');
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname='get_effective_workforce_settings') THEN
+    v_missing := array_append(v_missing, 'rpc:get_effective_workforce_settings');
+  END IF;
+  UPDATE public.system_service_status
+  SET status = CASE WHEN array_length(v_missing, 1) IS NULL THEN 'healthy' ELSE 'warning' END,
+      last_checked_at = v_now,
+      last_response_ms = 0,
+      last_error_summary = CASE WHEN array_length(v_missing, 1) IS NULL THEN NULL ELSE array_length(v_missing, 1) || ' required object(s) missing' END,
+      updated_at = v_now
+  WHERE service_key = 'schema_compatibility';
+
+  -- Check 10: Scheduler heartbeat
+  UPDATE public.system_scheduler_heartbeats
+  SET last_started_at = v_start, last_completed_at = v_now, last_status = 'healthy',
+      last_duration_ms = GREATEST(0, ROUND(EXTRACT(EPOCH FROM (clock_timestamp() - v_start)) * 1000)::integer),
+      consecutive_failures = 0, last_error = NULL, updated_at = v_now
+  WHERE scheduler_name = 'internal_health_check';
+
+  UPDATE public.system_service_status
+  SET status = 'healthy', last_checked_at = v_now, last_response_ms = 0, last_error_summary = NULL, updated_at = v_now
+  WHERE service_key = 'scheduler_heartbeat';
+
+  -- Compute weighted overall health score (excludes unknown & maintenance from denominator; shows coverage separately!)
+  FOR v_svc IN SELECT * FROM public.system_service_status LOOP
+    IF v_svc.weight_pct > 0 THEN
+      v_total_weight := v_total_weight + v_svc.weight_pct;
+      IF v_svc.status NOT IN ('unknown', 'maintenance') THEN
+        v_active_weight := v_active_weight + v_svc.weight_pct;
+        v_weighted_sum := v_weighted_sum + v_svc.weight_pct * CASE v_svc.status
+          WHEN 'healthy' THEN 1.0
+          WHEN 'degraded' THEN 0.7
+          WHEN 'warning' THEN 0.45
+          ELSE 0.0
+        END;
+      END IF;
+    END IF;
+    IF v_svc.status <> 'unknown' THEN
+      v_checked := v_checked + 1;
+    END IF;
+    IF v_svc.status = 'healthy' THEN
+      v_healthy := v_healthy + 1;
+    END IF;
+    IF v_svc.is_essential AND v_svc.status = 'critical' THEN
+      v_essential_down := true;
+    END IF;
+
+    -- Auto-incident creation & auto-recovery
+    IF v_cfg.auto_incidents_enabled THEN
+      IF v_svc.status IN ('critical', 'warning') AND v_svc.consecutive_failures >= v_cfg.failed_checks_before_incident THEN
+        SELECT id INTO v_inc_id FROM public.system_incidents
+        WHERE service_key = v_svc.service_key AND status NOT IN ('resolved') LIMIT 1;
+        IF NOT FOUND THEN
+          INSERT INTO public.system_incidents (title, app_name, module_name, service_key, severity, status, summary, recommended_action)
+          VALUES (
+            v_svc.display_name || ' ' || upper(v_svc.status),
+            v_svc.app_scope,
+            v_svc.category,
+            v_svc.service_key,
+            CASE WHEN v_svc.status = 'critical' THEN 'critical' ELSE 'high' END,
+            'new',
+            COALESCE(v_svc.last_error_summary, 'Consecutive health checks failed.'),
+            'Run a full health check, inspect recent error logs, and verify Supabase service health.'
+          )
+          RETURNING id INTO v_inc_id;
+
+          INSERT INTO public.system_incident_history (incident_id, actor_name, action, new_status, note)
+          VALUES (v_inc_id, 'Trimly Health Monitor', 'AUTO_CREATED', 'new', COALESCE(v_svc.last_error_summary, 'Failure threshold reached'));
+
+          IF v_cfg.critical_alerts_enabled AND NOT EXISTS (
+            SELECT 1 FROM public.system_monitoring_alerts
+            WHERE service_key = v_svc.service_key AND created_at >= v_now - make_interval(mins => v_cfg.alert_cooldown_minutes)
+          ) THEN
+            INSERT INTO public.system_monitoring_alerts (service_key, incident_id, app_name, module_name, severity, title, message)
+            VALUES (
+              v_svc.service_key, v_inc_id, v_svc.app_scope, v_svc.category,
+              CASE WHEN v_svc.status = 'critical' THEN 'critical' ELSE 'high' END,
+              v_svc.display_name || ' Issue Detected',
+              COALESCE(v_svc.last_error_summary, 'Repeated check failures detected.')
+            );
+          END IF;
+        END IF;
+      ELSIF v_svc.status = 'healthy' AND v_svc.consecutive_successes >= v_cfg.success_checks_before_recovery THEN
+        FOR v_inc_id IN
+          SELECT id FROM public.system_incidents
+          WHERE service_key = v_svc.service_key AND status NOT IN ('resolved')
+        LOOP
+          UPDATE public.system_incidents
+          SET status = 'resolved', resolved_at = v_now,
+              downtime_seconds = GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (v_now - detected_at)))::integer),
+              updated_at = v_now
+          WHERE id = v_inc_id;
+          INSERT INTO public.system_incident_history (incident_id, actor_name, action, new_status, note)
+          VALUES (v_inc_id, 'Trimly Health Monitor', 'AUTO_RECOVERED', 'resolved', 'Service passed required consecutive healthy checks.');
+        END LOOP;
+      END IF;
+    END IF;
+  END LOOP;
+
+  IF v_total_weight > 0 THEN
+    v_coverage := ROUND((v_active_weight / v_total_weight) * 100, 1);
+  END IF;
+  IF v_active_weight > 0 THEN
+    v_score := ROUND((v_weighted_sum / v_active_weight) * 100, 1);
+  ELSE
+    v_score := NULL;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM public.system_module_maintenance WHERE module_key = 'global_platform' AND is_enabled = true) THEN
+    v_overall := 'maintenance';
+  ELSIF v_essential_down THEN
+    v_overall := 'critical';
+  ELSIF v_score IS NULL THEN
+    v_overall := 'unknown';
+  ELSIF v_score >= 95 THEN
+    v_overall := 'healthy';
+  ELSIF v_score >= 75 THEN
+    v_overall := 'degraded';
+  ELSIF v_score >= 50 THEN
+    v_overall := 'warning';
+  ELSE
+    v_overall := 'critical';
+  END IF;
+
+  INSERT INTO public.system_health_checks (
+    trigger_type, overall_status, health_score, coverage_pct,
+    checked_services, healthy_services, duration_ms, details, created_by
+  ) VALUES (
+    p_trigger_type, v_overall, v_score, v_coverage,
+    v_checked, v_healthy,
+    GREATEST(0, ROUND(EXTRACT(EPOCH FROM (clock_timestamp() - v_start)) * 1000)::integer),
+    jsonb_build_object('missing_objects_count', COALESCE(array_length(v_missing, 1), 0)),
+    v_uid
+  );
+
+  -- Update daily aggregate row
+  INSERT INTO public.system_daily_aggregates (metric_date, total_checks, successful_checks, uptime_pct, updated_at)
+  VALUES (
+    CURRENT_DATE, 1,
+    CASE WHEN v_overall IN ('healthy','degraded','maintenance') THEN 1 ELSE 0 END,
+    CASE WHEN v_overall IN ('healthy','degraded','maintenance') THEN 100.0 ELSE 0.0 END,
+    v_now
+  )
+  ON CONFLICT (metric_date) DO UPDATE SET
+    total_checks = public.system_daily_aggregates.total_checks + 1,
+    successful_checks = public.system_daily_aggregates.successful_checks + CASE WHEN v_overall IN ('healthy','degraded','maintenance') THEN 1 ELSE 0 END,
+    uptime_pct = ROUND(
+      ((public.system_daily_aggregates.successful_checks + CASE WHEN v_overall IN ('healthy','degraded','maintenance') THEN 1 ELSE 0 END)::numeric
+        / GREATEST(1, public.system_daily_aggregates.total_checks + 1)) * 100, 2
+    ),
+    updated_at = v_now;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'overall_status', v_overall,
+    'health_score', v_score,
+    'coverage_pct', v_coverage,
+    'checked_services', v_checked,
+    'healthy_services', v_healthy,
+    'checked_at', v_now
+  );
+END;
+$$;
+
+-- ============================================================================
+-- 7. BATCHED CLIENT ERROR & PERFORMANCE INGESTION (RATE-LIMITED & REDACTED)
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.report_client_system_error(p_events JSONB)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_cfg public.system_health_settings%ROWTYPE;
+  v_ev JSONB;
+  v_idx INTEGER := 0;
+  v_accepted INTEGER := 0;
+  v_fp TEXT;
+  v_app TEXT;
+  v_mod TEXT;
+  v_msg TEXT;
+  v_sev TEXT;
+  v_gid UUID;
+BEGIN
+  IF v_uid IS NULL OR NOT public.account_active() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'UNAUTHENTICATED');
+  END IF;
+
+  SELECT * INTO v_cfg FROM public.system_health_settings WHERE id = 1;
+  IF NOT COALESCE(v_cfg.monitoring_enabled, true) OR NOT COALESCE(v_cfg.error_collection_enabled, true) THEN
+    RETURN jsonb_build_object('success', true, 'accepted', 0, 'skipped', 'monitoring_disabled');
+  END IF;
+
+  IF p_events IS NULL OR jsonb_typeof(p_events) <> 'array' THEN
+    RETURN jsonb_build_object('success', false, 'error', 'INVALID_PAYLOAD');
+  END IF;
+
+  FOR v_ev IN SELECT * FROM jsonb_array_elements(p_events) LOOP
+    v_idx := v_idx + 1;
+    EXIT WHEN v_idx > 20; -- Strict batch cap to protect DB storage
+
+    v_app := lower(COALESCE(v_ev->>'app_name', 'customer'));
+    IF v_app NOT IN ('customer', 'owner', 'staff', 'admin', 'backend') THEN
+      CONTINUE;
+    END IF;
+    v_mod := left(COALESCE(NULLIF(trim(v_ev->>'module_name'), ''), 'general'), 80);
+    v_msg := left(COALESCE(NULLIF(trim(v_ev->>'sanitized_message'), ''), 'Unexpected error'), 400);
+    v_sev := lower(COALESCE(v_ev->>'severity', 'medium'));
+    IF v_sev NOT IN ('critical', 'high', 'medium', 'low') THEN v_sev := 'medium'; END IF;
+    v_fp := left(COALESCE(NULLIF(trim(v_ev->>'fingerprint'), ''), md5(v_app || ':' || v_mod || ':' || v_msg)), 120);
+
+    INSERT INTO public.system_error_groups (
+      fingerprint, app_name, module_name, screen_name, operation_name,
+      error_category, sanitized_message, sanitized_code, latest_stack,
+      app_version, os_version, severity, status, occurrence_count, affected_sessions
+    ) VALUES (
+      v_fp, v_app, v_mod, left(v_ev->>'screen_name', 80), left(v_ev->>'operation_name', 80),
+      left(COALESCE(v_ev->>'error_category', 'runtime'), 40), v_msg, left(v_ev->>'sanitized_code', 60),
+      left(v_ev->>'sanitized_stack', 1500), left(v_ev->>'app_version', 30), left(v_ev->>'os_version', 40),
+      v_sev, 'unresolved', 1, 1
+    )
+    ON CONFLICT (fingerprint) DO UPDATE SET
+      occurrence_count = public.system_error_groups.occurrence_count + 1,
+      last_seen_at = timezone('utc'::text, now()),
+      status = CASE WHEN public.system_error_groups.status = 'resolved' THEN 'unresolved' ELSE public.system_error_groups.status END,
+      latest_stack = COALESCE(EXCLUDED.latest_stack, public.system_error_groups.latest_stack)
+    RETURNING id INTO v_gid;
+
+    INSERT INTO public.system_error_logs (
+      group_id, app_name, module_name, screen_name, operation_name,
+      error_category, severity, sanitized_message, sanitized_code, sanitized_stack,
+      session_hash, app_version, build_number, os_version
+    ) VALUES (
+      v_gid, v_app, v_mod, left(v_ev->>'screen_name', 80), left(v_ev->>'operation_name', 80),
+      left(COALESCE(v_ev->>'error_category', 'runtime'), 40), v_sev, v_msg,
+      left(v_ev->>'sanitized_code', 60), left(v_ev->>'sanitized_stack', 1500),
+      left(v_ev->>'session_hash', 64), left(v_ev->>'app_version', 30),
+      left(v_ev->>'build_number', 20), left(v_ev->>'os_version', 40)
+    );
+
+    v_accepted := v_accepted + 1;
+  END LOOP;
+
+  RETURN jsonb_build_object('success', true, 'accepted', v_accepted);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.report_client_perf_sample(p_samples JSONB)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_cfg public.system_health_settings%ROWTYPE;
+  v_s JSONB;
+  v_idx INTEGER := 0;
+  v_accepted INTEGER := 0;
+  v_app TEXT;
+  v_dur INTEGER;
+BEGIN
+  IF v_uid IS NULL OR NOT public.account_active() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'UNAUTHENTICATED');
+  END IF;
+  SELECT * INTO v_cfg FROM public.system_health_settings WHERE id = 1;
+  IF NOT COALESCE(v_cfg.monitoring_enabled, true) OR NOT COALESCE(v_cfg.performance_monitoring_enabled, true) THEN
+    RETURN jsonb_build_object('success', true, 'accepted', 0);
+  END IF;
+  IF p_samples IS NULL OR jsonb_typeof(p_samples) <> 'array' THEN
+    RETURN jsonb_build_object('success', false, 'error', 'INVALID_PAYLOAD');
+  END IF;
+
+  FOR v_s IN SELECT * FROM jsonb_array_elements(p_samples) LOOP
+    v_idx := v_idx + 1;
+    EXIT WHEN v_idx > 20;
+    v_app := lower(COALESCE(v_s->>'app_name', 'customer'));
+    IF v_app NOT IN ('customer', 'owner', 'staff', 'admin', 'backend') THEN CONTINUE; END IF;
+    v_dur := LEAST(120000, GREATEST(0, COALESCE((v_s->>'duration_ms')::integer, 0)));
+    INSERT INTO public.system_performance_metrics (app_name, module_name, operation_name, duration_ms, succeeded, app_version)
+    VALUES (v_app, left(COALESCE(v_s->>'module_name', 'general'), 60), left(COALESCE(v_s->>'operation_name', 'op'), 60), v_dur, COALESCE((v_s->>'succeeded')::boolean, true), left(v_s->>'app_version', 30));
+    v_accepted := v_accepted + 1;
+  END LOOP;
+
+  RETURN jsonb_build_object('success', true, 'accepted', v_accepted);
+END;
+$$;
+
+-- ============================================================================
+-- 8. ADMIN DASHBOARD, INCIDENTS, MAINTENANCE, SETTINGS & CLEANUP RPCs
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.admin_get_system_health_dashboard(
+  p_date_from DATE DEFAULT NULL,
+  p_date_to DATE DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_scope TEXT := public.get_active_admin_scope();
+  v_from DATE := COALESCE(p_date_from, CURRENT_DATE - 7);
+  v_to DATE := COALESCE(p_date_to, CURRENT_DATE);
+  v_cfg public.system_health_settings%ROWTYPE;
+  v_latest JSONB;
+  v_services JSONB;
+  v_errors JSONB;
+  v_incidents JSONB;
+  v_alerts JSONB;
+  v_heartbeats JSONB;
+  v_maintenance JSONB;
+  v_aggregates JSONB;
+  v_audit JSONB;
+  v_perf JSONB;
+BEGIN
+  IF v_scope IS NULL OR NOT (v_scope = 'super_admin' OR public.has_admin_permission('health.view')) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'FORBIDDEN');
+  END IF;
+
+  SELECT * INTO v_cfg FROM public.system_health_settings WHERE id = 1;
+  SELECT to_jsonb(c) INTO v_latest FROM (
+    SELECT * FROM public.system_health_checks ORDER BY created_at DESC LIMIT 1
+  ) c;
+  SELECT COALESCE(jsonb_agg(row_to_json(s)::jsonb ORDER BY weight_pct DESC, display_name ASC), '[]'::jsonb)
+    INTO v_services FROM public.system_service_status s;
+  SELECT COALESCE(jsonb_agg(row_to_json(e)::jsonb), '[]'::jsonb) INTO v_errors FROM (
+    SELECT * FROM public.system_error_groups ORDER BY last_seen_at DESC LIMIT 60
+  ) e;
+  SELECT COALESCE(jsonb_agg(row_to_json(i)::jsonb), '[]'::jsonb) INTO v_incidents FROM (
+    SELECT * FROM public.system_incidents ORDER BY detected_at DESC LIMIT 40
+  ) i;
+  SELECT COALESCE(jsonb_agg(row_to_json(a)::jsonb), '[]'::jsonb) INTO v_alerts FROM (
+    SELECT * FROM public.system_monitoring_alerts WHERE acknowledged_at IS NULL ORDER BY created_at DESC LIMIT 20
+  ) a;
+  SELECT COALESCE(jsonb_agg(row_to_json(h)::jsonb), '[]'::jsonb) INTO v_heartbeats FROM public.system_scheduler_heartbeats h;
+  SELECT COALESCE(jsonb_agg(row_to_json(m)::jsonb ORDER BY module_key), '[]'::jsonb) INTO v_maintenance FROM public.system_module_maintenance m;
+  SELECT COALESCE(jsonb_agg(row_to_json(g)::jsonb ORDER BY metric_date ASC), '[]'::jsonb) INTO v_aggregates FROM (
+    SELECT * FROM public.system_daily_aggregates WHERE metric_date BETWEEN v_from AND v_to
+  ) g;
+  SELECT COALESCE(jsonb_agg(row_to_json(l)::jsonb), '[]'::jsonb) INTO v_audit FROM (
+    SELECT * FROM public.system_monitoring_audit_logs ORDER BY created_at DESC LIMIT 40
+  ) l;
+
+  SELECT jsonb_build_object(
+    'sample_count', COUNT(*)::integer,
+    'avg_ms', ROUND(AVG(duration_ms))::integer,
+    'median_ms', ROUND(percentile_cont(0.5) WITHIN GROUP (ORDER BY duration_ms))::integer,
+    'p95_ms', ROUND(percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms))::integer,
+    'max_ms', MAX(duration_ms)::integer,
+    'error_rate_pct', CASE WHEN COUNT(*) > 0 THEN ROUND((COUNT(*) FILTER (WHERE NOT succeeded)::numeric / COUNT(*)) * 100, 2) ELSE NULL END
+  ) INTO v_perf
+  FROM public.system_performance_metrics
+  WHERE recorded_at::date BETWEEN v_from AND v_to;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'is_super_admin', (v_scope = 'super_admin'),
+    'can_configure', (v_scope = 'super_admin'),
+    'can_manage_incidents', (v_scope = 'super_admin' OR public.has_admin_permission('health.manage_incidents')),
+    'can_manage_maintenance', (v_scope = 'super_admin'),
+    'settings', to_jsonb(v_cfg),
+    'latest_check', v_latest,
+    'services', v_services,
+    'error_groups', v_errors,
+    'incidents', v_incidents,
+    'alerts', v_alerts,
+    'heartbeats', v_heartbeats,
+    'maintenance', v_maintenance,
+    'daily_aggregates', v_aggregates,
+    'perf_summary', v_perf,
+    'audit_logs', v_audit,
+    'kpi', jsonb_build_object(
+      'errors_today', (SELECT COALESCE(SUM(occurrence_count), 0)::integer FROM public.system_error_groups WHERE last_seen_at::date = CURRENT_DATE),
+      'critical_errors', (SELECT COUNT(*)::integer FROM public.system_error_groups WHERE severity = 'critical' AND status = 'unresolved'),
+      'active_incidents', (SELECT COUNT(*)::integer FROM public.system_incidents WHERE status <> 'resolved'),
+      'resolved_incidents', (SELECT COUNT(*)::integer FROM public.system_incidents WHERE status = 'resolved'),
+      'measured_uptime_pct', (SELECT ROUND(AVG(uptime_pct), 2) FROM public.system_daily_aggregates WHERE metric_date BETWEEN v_from AND v_to AND total_checks > 0)
+    )
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_update_incident_status(
+  p_incident_id UUID,
+  p_status TEXT,
+  p_severity TEXT DEFAULT NULL,
+  p_note TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_scope TEXT := public.get_active_admin_scope();
+  v_name TEXT;
+  v_inc public.system_incidents%ROWTYPE;
+BEGIN
+  IF v_scope IS NULL OR NOT (v_scope = 'super_admin' OR public.has_admin_permission('health.manage_incidents')) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'FORBIDDEN');
+  END IF;
+  IF p_status NOT IN ('new', 'acknowledged', 'investigating', 'fix_in_progress', 'monitoring', 'resolved', 'reopened') THEN
+    RETURN jsonb_build_object('success', false, 'error', 'INVALID_STATUS');
+  END IF;
+  SELECT * INTO v_inc FROM public.system_incidents WHERE id = p_incident_id FOR UPDATE;
+  IF NOT FOUND THEN RETURN jsonb_build_object('success', false, 'error', 'NOT_FOUND'); END IF;
+
+  UPDATE public.system_incidents
+  SET status = p_status,
+      severity = COALESCE(p_severity, severity),
+      acknowledged_at = CASE WHEN p_status = 'acknowledged' AND acknowledged_at IS NULL THEN timezone('utc'::text, now()) ELSE acknowledged_at END,
+      resolved_at = CASE WHEN p_status = 'resolved' THEN timezone('utc'::text, now()) WHEN p_status = 'reopened' THEN NULL ELSE resolved_at END,
+      downtime_seconds = CASE WHEN p_status = 'resolved' THEN GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (timezone('utc'::text, now()) - detected_at)))::integer) ELSE downtime_seconds END,
+      updated_at = timezone('utc'::text, now())
+  WHERE id = p_incident_id;
+
+  SELECT COALESCE(NULLIF(trim(full_name), ''), 'Administrator') INTO v_name FROM public.profiles WHERE id = v_uid;
+  INSERT INTO public.system_incident_history (incident_id, actor_id, actor_name, action, previous_status, new_status, note)
+  VALUES (p_incident_id, v_uid, v_name, 'STATUS_UPDATED', v_inc.status, p_status, NULLIF(left(trim(COALESCE(p_note, '')), 400), ''));
+
+  RETURN jsonb_build_object('success', true, 'status', p_status);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_update_error_group_status(
+  p_group_id UUID,
+  p_status TEXT,
+  p_note TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_scope TEXT := public.get_active_admin_scope();
+BEGIN
+  IF v_scope IS NULL OR NOT (v_scope = 'super_admin' OR public.has_admin_permission('health.manage_incidents')) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'FORBIDDEN');
+  END IF;
+  IF p_status NOT IN ('unresolved', 'acknowledged', 'investigating', 'resolved', 'ignored') THEN
+    RETURN jsonb_build_object('success', false, 'error', 'INVALID_STATUS');
+  END IF;
+  UPDATE public.system_error_groups
+  SET status = p_status,
+      resolution_notes = COALESCE(NULLIF(left(trim(COALESCE(p_note, '')), 400), ''), resolution_notes)
+  WHERE id = p_group_id;
+  RETURN jsonb_build_object('success', true);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_acknowledge_health_alert(p_alert_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_scope TEXT := public.get_active_admin_scope();
+BEGIN
+  IF v_scope IS NULL OR NOT (v_scope = 'super_admin' OR public.has_admin_permission('health.manage_incidents')) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'FORBIDDEN');
+  END IF;
+  UPDATE public.system_monitoring_alerts
+  SET acknowledged_by = v_uid, acknowledged_at = timezone('utc'::text, now())
+  WHERE id = p_alert_id;
+  RETURN jsonb_build_object('success', true);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_update_system_health_settings(
+  p_settings JSONB,
+  p_reason TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_scope TEXT := public.get_active_admin_scope();
+  v_name TEXT;
+  v_old public.system_health_settings%ROWTYPE;
+  v_warn INTEGER;
+  v_crit INTEGER;
+  v_reason TEXT := NULLIF(left(trim(COALESCE(p_reason, '')), 300), '');
+BEGIN
+  IF v_scope <> 'super_admin' THEN
+    RETURN jsonb_build_object('success', false, 'error', 'SUPER_ADMIN_ONLY', 'message', 'Only Super Admin can change global monitoring settings.');
+  END IF;
+  SELECT * INTO v_old FROM public.system_health_settings WHERE id = 1 FOR UPDATE;
+  v_warn := LEAST(30000, GREATEST(200, COALESCE((p_settings->>'slow_api_warning_ms')::integer, v_old.slow_api_warning_ms)));
+  v_crit := GREATEST(v_warn, LEAST(60000, GREATEST(500, COALESCE((p_settings->>'critical_api_ms')::integer, v_old.critical_api_ms))));
+
+  UPDATE public.system_health_settings
+  SET monitoring_enabled = COALESCE((p_settings->>'monitoring_enabled')::boolean, monitoring_enabled),
+      auto_health_checks_enabled = COALESCE((p_settings->>'auto_health_checks_enabled')::boolean, auto_health_checks_enabled),
+      customer_monitoring_enabled = COALESCE((p_settings->>'customer_monitoring_enabled')::boolean, customer_monitoring_enabled),
+      owner_monitoring_enabled = COALESCE((p_settings->>'owner_monitoring_enabled')::boolean, owner_monitoring_enabled),
+      staff_monitoring_enabled = COALESCE((p_settings->>'staff_monitoring_enabled')::boolean, staff_monitoring_enabled),
+      admin_monitoring_enabled = COALESCE((p_settings->>'admin_monitoring_enabled')::boolean, admin_monitoring_enabled),
+      database_monitoring_enabled = COALESCE((p_settings->>'database_monitoring_enabled')::boolean, database_monitoring_enabled),
+      auth_monitoring_enabled = COALESCE((p_settings->>'auth_monitoring_enabled')::boolean, auth_monitoring_enabled),
+      queue_monitoring_enabled = COALESCE((p_settings->>'queue_monitoring_enabled')::boolean, queue_monitoring_enabled),
+      booking_monitoring_enabled = COALESCE((p_settings->>'booking_monitoring_enabled')::boolean, booking_monitoring_enabled),
+      wallet_monitoring_enabled = COALESCE((p_settings->>'wallet_monitoring_enabled')::boolean, wallet_monitoring_enabled),
+      payment_monitoring_enabled = COALESCE((p_settings->>'payment_monitoring_enabled')::boolean, payment_monitoring_enabled),
+      storage_monitoring_enabled = COALESCE((p_settings->>'storage_monitoring_enabled')::boolean, storage_monitoring_enabled),
+      attendance_monitoring_enabled = COALESCE((p_settings->>'attendance_monitoring_enabled')::boolean, attendance_monitoring_enabled),
+      performance_monitoring_enabled = COALESCE((p_settings->>'performance_monitoring_enabled')::boolean, performance_monitoring_enabled),
+      error_collection_enabled = COALESCE((p_settings->>'error_collection_enabled')::boolean, error_collection_enabled),
+      realtime_updates_enabled = COALESCE((p_settings->>'realtime_updates_enabled')::boolean, realtime_updates_enabled),
+      critical_alerts_enabled = COALESCE((p_settings->>'critical_alerts_enabled')::boolean, critical_alerts_enabled),
+      recovery_notifications_enabled = COALESCE((p_settings->>'recovery_notifications_enabled')::boolean, recovery_notifications_enabled),
+      auto_incidents_enabled = COALESCE((p_settings->>'auto_incidents_enabled')::boolean, auto_incidents_enabled),
+      auto_cleanup_enabled = COALESCE((p_settings->>'auto_cleanup_enabled')::boolean, auto_cleanup_enabled),
+      check_interval_minutes = CASE WHEN (p_settings->>'check_interval_minutes')::integer IN (1,5,10,15,30,60) THEN (p_settings->>'check_interval_minutes')::integer ELSE check_interval_minutes END,
+      slow_api_warning_ms = v_warn,
+      critical_api_ms = v_crit,
+      failed_checks_before_incident = LEAST(20, GREATEST(1, COALESCE((p_settings->>'failed_checks_before_incident')::integer, failed_checks_before_incident))),
+      success_checks_before_recovery = LEAST(20, GREATEST(1, COALESCE((p_settings->>'success_checks_before_recovery')::integer, success_checks_before_recovery))),
+      alert_cooldown_minutes = LEAST(180, GREATEST(1, COALESCE((p_settings->>'alert_cooldown_minutes')::integer, alert_cooldown_minutes))),
+      raw_error_retention_days = LEAST(365, GREATEST(7, COALESCE((p_settings->>'raw_error_retention_days')::integer, raw_error_retention_days))),
+      aggregate_retention_days = LEAST(730, GREATEST(30, COALESCE((p_settings->>'aggregate_retention_days')::integer, aggregate_retention_days))),
+      updated_by = v_uid,
+      updated_at = timezone('utc'::text, now())
+  WHERE id = 1;
+
+  SELECT COALESCE(NULLIF(trim(full_name), ''), 'Administrator') INTO v_name FROM public.profiles WHERE id = v_uid;
+  INSERT INTO public.system_monitoring_audit_logs (admin_id, admin_name, action, setting_name, previous_value, new_value, reason)
+  VALUES (v_uid, v_name, 'SETTINGS_UPDATED', 'system_health_settings', v_old.monitoring_enabled::text, COALESCE(p_settings->>'monitoring_enabled', v_old.monitoring_enabled::text), v_reason);
+
+  RETURN jsonb_build_object('success', true, 'message', 'System monitoring settings saved.');
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_set_module_maintenance(
+  p_module_key TEXT,
+  p_enabled BOOLEAN,
+  p_message TEXT DEFAULT NULL,
+  p_expected_recovery TIMESTAMPTZ DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_scope TEXT := public.get_active_admin_scope();
+  v_name TEXT;
+  v_old BOOLEAN := false;
+BEGIN
+  IF v_scope <> 'super_admin' THEN
+    RETURN jsonb_build_object('success', false, 'error', 'SUPER_ADMIN_ONLY', 'message', 'Only Super Admin can change maintenance mode.');
+  END IF;
+  SELECT is_enabled INTO v_old FROM public.system_module_maintenance WHERE module_key = p_module_key;
+  IF NOT FOUND THEN RETURN jsonb_build_object('success', false, 'error', 'NOT_FOUND'); END IF;
+
+  UPDATE public.system_module_maintenance
+  SET is_enabled = p_enabled,
+      message = COALESCE(NULLIF(left(trim(COALESCE(p_message, '')), 300), ''), message),
+      expected_recovery_at = p_expected_recovery,
+      updated_by = v_uid,
+      updated_at = timezone('utc'::text, now())
+  WHERE module_key = p_module_key;
+
+  IF p_module_key = 'global_platform' THEN
+    UPDATE public.platform_settings SET maintenance_mode = p_enabled, updated_by = v_uid, updated_at = now() WHERE id = 1;
+  END IF;
+
+  SELECT COALESCE(NULLIF(trim(full_name), ''), 'Administrator') INTO v_name FROM public.profiles WHERE id = v_uid;
+  INSERT INTO public.system_monitoring_audit_logs (admin_id, admin_name, action, setting_name, previous_value, new_value, reason)
+  VALUES (v_uid, v_name, 'MAINTENANCE_CHANGED', p_module_key, v_old::text, p_enabled::text, left(COALESCE(p_message, ''), 200));
+
+  RETURN jsonb_build_object('success', true, 'is_enabled', p_enabled);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.cleanup_expired_monitoring_data()
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_cfg public.system_health_settings%ROWTYPE;
+  v_raw INTEGER := 0;
+  v_perf INTEGER := 0;
+  v_chk INTEGER := 0;
+  v_agg INTEGER := 0;
+BEGIN
+  SELECT * INTO v_cfg FROM public.system_health_settings WHERE id = 1;
+  IF NOT COALESCE(v_cfg.auto_cleanup_enabled, true) THEN
+    RETURN jsonb_build_object('success', true, 'skipped', true);
+  END IF;
+
+  DELETE FROM public.system_error_logs WHERE created_at < now() - make_interval(days => COALESCE(v_cfg.raw_error_retention_days, 30));
+  GET DIAGNOSTICS v_raw = ROW_COUNT;
+  DELETE FROM public.system_performance_metrics WHERE recorded_at < now() - make_interval(days => COALESCE(v_cfg.raw_error_retention_days, 30));
+  GET DIAGNOSTICS v_perf = ROW_COUNT;
+  DELETE FROM public.system_health_checks WHERE created_at < now() - make_interval(days => COALESCE(v_cfg.raw_error_retention_days, 30));
+  GET DIAGNOSTICS v_chk = ROW_COUNT;
+  DELETE FROM public.system_daily_aggregates WHERE metric_date < CURRENT_DATE - COALESCE(v_cfg.aggregate_retention_days, 90);
+  GET DIAGNOSTICS v_agg = ROW_COUNT;
+
+  UPDATE public.system_scheduler_heartbeats
+  SET last_completed_at = timezone('utc'::text, now()), last_status = 'healthy', last_error = NULL, updated_at = timezone('utc'::text, now())
+  WHERE scheduler_name = 'monitoring_cleanup';
+
+  RETURN jsonb_build_object('success', true, 'deleted_error_logs', v_raw, 'deleted_perf', v_perf, 'deleted_checks', v_chk, 'deleted_aggregates', v_agg);
+END;
+$$;
+
+-- ============================================================================
+-- 9. FUNCTION GRANTS (AUTHENTICATED ONLY; NO ANON/PUBLIC ACCESS)
+-- ============================================================================
+REVOKE ALL ON FUNCTION public.run_internal_health_check(TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.run_internal_health_check(TEXT) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.report_client_system_error(JSONB) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.report_client_system_error(JSONB) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.report_client_perf_sample(JSONB) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.report_client_perf_sample(JSONB) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.admin_get_system_health_dashboard(DATE, DATE) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_get_system_health_dashboard(DATE, DATE) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.admin_update_incident_status(UUID, TEXT, TEXT, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_update_incident_status(UUID, TEXT, TEXT, TEXT) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.admin_update_error_group_status(UUID, TEXT, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_update_error_group_status(UUID, TEXT, TEXT) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.admin_acknowledge_health_alert(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_acknowledge_health_alert(UUID) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.admin_update_system_health_settings(JSONB, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_update_system_health_settings(JSONB, TEXT) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.admin_set_module_maintenance(TEXT, BOOLEAN, TEXT, TIMESTAMPTZ) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_set_module_maintenance(TEXT, BOOLEAN, TEXT, TIMESTAMPTZ) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.cleanup_expired_monitoring_data() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.cleanup_expired_monitoring_data() TO service_role;
+
+-- Optional pg_cron schedule (safe no-op if extension not enabled on project)
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+    PERFORM cron.schedule('trimly-health-check-5m', '*/5 * * * *', $job$SELECT public.run_internal_health_check('cron');$job$);
+    PERFORM cron.schedule('trimly-monitoring-cleanup-daily', '15 3 * * *', $job$SELECT public.cleanup_expired_monitoring_data();$job$);
+  END IF;
+EXCEPTION WHEN OTHERS THEN
+  NULL;
+END $$;
+
+NOTIFY pgrst, 'reload schema';

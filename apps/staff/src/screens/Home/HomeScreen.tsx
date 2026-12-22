@@ -128,7 +128,7 @@ export function HomeScreen({
     checkedIn: boolean;
     operationalAllowed: boolean;
     status: string;
-  }>({ checkedIn: false, operationalAllowed: true, status: 'unverified' });
+  }>({ checkedIn: false, operationalAllowed: false, status: 'loading' });
 
   const availabilityStatus = getStaffAvailabilityStatus({
     hasChair: !!chair,

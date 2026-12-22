@@ -42,6 +42,7 @@ export interface DashboardScreenProps {
   onOpenSupportDesk: () => void;
   onOpenFees: () => void;
   onOpenCustomerAnalytics: () => void;
+  onOpenSystemHealth?: () => void;
   pendingLogoApprovalsCount?: number;
 }
 
@@ -68,6 +69,7 @@ export function DashboardScreen({
   onOpenSupportDesk,
   onOpenFees,
   onOpenCustomerAnalytics,
+  onOpenSystemHealth,
   pendingLogoApprovalsCount = 0
 }: DashboardScreenProps) {
   const theme = useTheme();
@@ -143,6 +145,36 @@ export function DashboardScreen({
           ) : null}
         </View>
       </View>
+
+      {onOpenSystemHealth && (!adminScope || adminScope === 'super_admin') ? (
+        <Pressable
+          onPress={onOpenSystemHealth}
+          accessibilityRole="button"
+          accessibilityLabel="Open System Health and Diagnostics"
+          style={[
+            styles.healthPillRow,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border,
+              borderRadius: theme.radius.md
+            }
+          ]}
+        >
+          <Ionicons
+            name="pulse-outline"
+            size={16}
+            color={isLive ? theme.colors.status.success.solid : theme.colors.textMuted}
+          />
+          <AppText variant="caption" weight="700" color="primary" style={styles.flexOne}>
+            System Health &amp; Diagnostics
+          </AppText>
+          <StatusPill
+            label={isLive ? 'Check' : 'Unknown'}
+            tone={isLive ? 'success' : 'neutral'}
+          />
+          <Ionicons name="chevron-forward" size={14} color={theme.colors.textMuted} />
+        </Pressable>
+      ) : null}
 
       {adminScope && adminScope !== 'super_admin' ? (
         <View style={styles.sectionGap}>
@@ -1130,6 +1162,15 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 6,
     borderBottomWidth: StyleSheet.hairlineWidth
+  },
+  healthPillRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 12
   }
 });
 

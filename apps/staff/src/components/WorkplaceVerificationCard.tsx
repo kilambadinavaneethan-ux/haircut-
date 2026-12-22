@@ -10,18 +10,22 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   calculateShiftDurationMinutes,
+  type EffectiveWorkforcePolicy,
+  formatDistanceShort,
   formatDurationHM,
+  getSupabaseClient,
   LOCATION_PERMISSION_DISCLOSURE,
   type Language,
   type Shop
 } from '@quickcut/shared';
-import { AppText, Button, Card, StatusPill, useTheme } from '@quickcut/ui';
+import { AppText, Button, Card, ErrorBanner, StatusPill, useTheme } from '@quickcut/ui';
 import { AttendanceQRScannerModal } from './AttendanceQRScannerModal';
 import { TempAccessRequestSheet } from './TempAccessRequestSheet';
 import {
   captureForegroundLocation,
   checkInAtSalon,
   checkOutFromSalon,
+  fetchEffectiveWorkforcePolicy,
   fetchMyAttendanceSummary,
   redeemSalonAttendanceQR,
   type AttendanceSessionRow,
@@ -44,8 +48,6 @@ export interface WorkplaceVerificationCardProps {
   }) => void;
 }
 
-const RECHECK_INTERVAL_MS = 5 * 60 * 1000;
-
 export function WorkplaceVerificationCard({
   assignedShop,
   language,
@@ -57,6 +59,8 @@ export function WorkplaceVerificationCard({
   const theme = useTheme();
   const [busy, setBusy] = useState(false);
   const [initializing, setInitializing] = useState(true);
+  const [policy, setPolicy] = useState<EffectiveWorkforcePolicy | null>(null);
+  const [policyError, setPolicyError] = useState<string | null>(null);
   const [activeSession, setActiveSession] = useState<AttendanceSessionRow | null>(null);
   const [verification, setVerification] = useState<VerificationResult | null>(null);
   const [gpsIssue, setGpsIssue] = useState<
@@ -67,6 +71,7 @@ export function WorkplaceVerificationCard({
   const [tempReqOpen, setTempReqOpen] = useState(false);
   const [nowMs, setNowMs] = useState(Date.now());
   const mountedRef = useRef(true);
+  const prevEffectiveEnabledRef = useRef<boolean | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -88,15 +93,51 @@ export function WorkplaceVerificationCard({
     if (!mountedRef.current) return null;
     const today = summary?.today && !summary.today.check_out_at ? summary.today : null;
     setActiveSession(today);
-    setInitializing(false);
     return today;
   }, []);
 
+  const restrictionDisabled = Boolean(policy && policy.effective_enabled === false);
+  const gpsEnabled = policy ? policy.gps_verification_enabled !== false : true;
+  const qrEnabled = policy ? policy.qr_verification_enabled !== false : true;
+  const tempApprovalEnabled = policy ? policy.temp_approval_enabled !== false : true;
+  const autoReverifyEnabled = policy ? policy.auto_reverification_enabled !== false : true;
+  const recheckIntervalMs = Math.max(1, policy?.recheck_interval_minutes ?? 5) * 60 * 1000;
+
   const runVerification = useCallback(
-    async (requestPermission = false): Promise<{
+    async (
+      requestPermission = false,
+      policyOverride?: EffectiveWorkforcePolicy | null
+    ): Promise<{
       sample: CapturedGpsSample | null;
       result: VerificationResult | null;
     }> => {
+      const effectivePolicy = policyOverride ?? policy;
+
+      // Never verify or request GPS permission when Master OFF or salon override Disabled
+      if (effectivePolicy && effectivePolicy.effective_enabled === false) {
+        setGpsIssue('none');
+        setDisclosureVisible(false);
+        const disabledRes: VerificationResult = {
+          success: true,
+          status: 'verified',
+          geofencing_disabled: true,
+          message: 'Location restrictions are disabled.'
+        };
+        setVerification(disabledRes);
+        return { sample: null, result: disabledRes };
+      }
+
+      if (effectivePolicy && effectivePolicy.gps_verification_enabled === false) {
+        setGpsIssue('none');
+        const res: VerificationResult = {
+          success: true,
+          status: 'unverified',
+          message: 'GPS verification is disabled. Use Salon QR code or request owner approval.'
+        };
+        setVerification(res);
+        return { sample: null, result: res };
+      }
+
       if (!hasShopCoords) {
         const res: VerificationResult = {
           success: false,
@@ -127,66 +168,166 @@ export function WorkplaceVerificationCard({
       await syncSession();
       return { sample, result };
     },
-    [assignedShop.id, hasShopCoords, language, syncSession]
+    [assignedShop.id, hasShopCoords, language, policy, syncSession]
   );
 
-  // Notify parent of operational access state
-  useEffect(() => {
-    const checkedIn = Boolean(activeSession && !activeSession.check_out_at);
-    const status =
-      verification?.status || activeSession?.verification_status || (checkedIn ? 'verified' : 'unverified');
-    const geofencingDisabled = Boolean(verification?.geofencing_disabled);
-    const expOk =
-      activeSession?.verification_expires_at &&
-      Date.parse(activeSession.verification_expires_at) > nowMs;
-    const operationalAllowed =
-      geofencingDisabled ||
-      (checkedIn &&
-        (status === 'verified' ||
-          status === 'temp_approved' ||
-          (status === 'warning' && Boolean(expOk))));
+  // Load authoritative effective policy + session. NEVER interpret DB error as Master OFF.
+  const refreshPolicyAndState = useCallback(async () => {
+    const [polRes] = await Promise.all([
+      fetchEffectiveWorkforcePolicy(assignedShop.id),
+      syncSession()
+    ]);
+    if (!mountedRef.current) return;
 
-    onVerificationStateChange?.({ checkedIn, operationalAllowed, status });
-  }, [activeSession, nowMs, onVerificationStateChange, verification]);
+    if (!polRes.ok) {
+      setPolicyError(polRes.error);
+      setInitializing(false);
+      return;
+    }
 
-  // Initial load (does NOT force OS permission prompt before disclosure)
-  useEffect(() => {
-    void (async () => {
-      const today = await syncSession();
-      if (!mountedRef.current) return;
-      if (hasShopCoords) {
+    setPolicyError(null);
+    const nextPolicy = polRes.policy;
+    const prevEnabled = prevEffectiveEnabledRef.current;
+    prevEffectiveEnabledRef.current = nextPolicy.effective_enabled;
+    setPolicy(nextPolicy);
+    setInitializing(false);
+
+    // Master switched OFF -> immediately stop warnings/permission prompts
+    if (!nextPolicy.effective_enabled) {
+      setGpsIssue('none');
+      setDisclosureVisible(false);
+      setVerification({
+        success: true,
+        status: 'verified',
+        geofencing_disabled: true
+      });
+      return;
+    }
+
+    // Master switched ON (initial load OR re-enabled from OFF) -> verify immediately
+    if (prevEnabled === null || prevEnabled === false) {
+      if (nextPolicy.gps_verification_enabled && hasShopCoords) {
         const sample = await captureForegroundLocation(false);
         if (!mountedRef.current) return;
         if (sample.ok) {
           setGpsIssue('none');
           const res = await verifyWorkplaceLocation(assignedShop.id, sample);
           if (mountedRef.current) setVerification(res);
-        } else if (sample.reason && today) {
+        } else if (sample.reason) {
           setGpsIssue(sample.reason);
         }
+      } else {
+        await runVerification(false, nextPolicy);
       }
-    })();
-  }, [assignedShop.id, hasShopCoords, syncSession]);
+    }
+  }, [assignedShop.id, hasShopCoords, runVerification, syncSession]);
 
-  // Foreground-only recheck on app resume & 5-minute interval while checked in
+  useEffect(() => {
+    void refreshPolicyAndState();
+  }, [refreshPolicyAndState]);
+
+  // Realtime sync for global master switch + this salon's override (with refresh fallback)
+  useEffect(() => {
+    const client = getSupabaseClient();
+    const channel = client
+      .channel(`staff-workforce-policy-${assignedShop.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'workforce_global_settings' },
+        () => {
+          void refreshPolicyAndState();
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'salon_geofencing_settings',
+          filter: `shop_id=eq.${assignedShop.id}`
+        },
+        () => {
+          void refreshPolicyAndState();
+        }
+      )
+      .subscribe();
+    return () => {
+      void client.removeChannel(channel);
+    };
+  }, [assignedShop.id, refreshPolicyAndState]);
+
+  // Notify parent of operational access state (fail-closed if policy failed to load!)
+  useEffect(() => {
+    const checkedIn = Boolean(activeSession && !activeSession.check_out_at);
+    if (policyError || !policy) {
+      onVerificationStateChange?.({
+        checkedIn,
+        operationalAllowed: false,
+        status: 'policy_error'
+      });
+      return;
+    }
+    if (!policy.effective_enabled) {
+      onVerificationStateChange?.({
+        checkedIn,
+        operationalAllowed: true,
+        status: 'restriction_off'
+      });
+      return;
+    }
+    const status =
+      verification?.status ||
+      activeSession?.verification_status ||
+      (checkedIn ? 'verified' : 'unverified');
+    const expOk =
+      activeSession?.verification_expires_at &&
+      Date.parse(activeSession.verification_expires_at) > nowMs;
+    const operationalAllowed =
+      checkedIn &&
+      (status === 'verified' ||
+        status === 'temp_approved' ||
+        (status === 'warning' && Boolean(expOk)));
+
+    onVerificationStateChange?.({ checkedIn, operationalAllowed, status });
+  }, [activeSession, nowMs, onVerificationStateChange, policy, policyError, verification]);
+
+  // Foreground-only recheck on app resume (only when restriction ON)
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => {
-      if (state === 'active' && hasShopCoords) {
-        void runVerification(false);
+      if (state === 'active') {
+        void refreshPolicyAndState();
       }
     });
     return () => sub.remove();
-  }, [hasShopCoords, runVerification]);
+  }, [refreshPolicyAndState]);
 
+  // Periodic foreground recheck ONLY when restriction ON + auto_reverification ON + checked in
   useEffect(() => {
-    if (!activeSession || activeSession.check_out_at || !hasShopCoords) return;
+    if (
+      !policy?.effective_enabled ||
+      !autoReverifyEnabled ||
+      !gpsEnabled ||
+      !activeSession ||
+      activeSession.check_out_at ||
+      !hasShopCoords
+    ) {
+      return;
+    }
     const id = setInterval(() => {
       if (AppState.currentState === 'active') {
         void runVerification(false);
       }
-    }, RECHECK_INTERVAL_MS);
+    }, recheckIntervalMs);
     return () => clearInterval(id);
-  }, [activeSession, hasShopCoords, runVerification]);
+  }, [
+    activeSession,
+    autoReverifyEnabled,
+    gpsEnabled,
+    hasShopCoords,
+    policy?.effective_enabled,
+    recheckIntervalMs,
+    runVerification
+  ]);
 
   const handleEnableLocation = async () => {
     setDisclosureVisible(false);
@@ -195,11 +336,24 @@ export function WorkplaceVerificationCard({
     setBusy(false);
   };
 
+  const handleManualCheckIn = async () => {
+    if (busy) return;
+    setBusy(true);
+    const res = await checkInAtSalon(assignedShop.id);
+    setBusy(false);
+    if (!res.success) {
+      Alert.alert('Check-in Unavailable', res.message);
+      return;
+    }
+    await syncSession();
+    Alert.alert(staffT('attendance.checked_in', language, 'Checked In'), res.message);
+  };
+
   const handleVerifyOrCheckIn = async (performCheckIn: boolean) => {
     if (busy) return;
     setBusy(true);
     try {
-      const { sample, result } = await runVerification(false);
+      const { sample } = await runVerification(false);
       if (sample && !sample.ok && sample.reason === 'permission_denied') {
         setDisclosureVisible(true);
         return;
@@ -213,13 +367,8 @@ export function WorkplaceVerificationCard({
           );
         } else {
           await syncSession();
-          Alert.alert(
-            staffT('attendance.checked_in', language, 'Checked In'),
-            res.message
-          );
+          Alert.alert(staffT('attendance.checked_in', language, 'Checked In'), res.message);
         }
-      } else if (result?.message) {
-        // Silent card update when result already renders inline
       }
     } finally {
       setBusy(false);
@@ -278,10 +427,6 @@ export function WorkplaceVerificationCard({
     ).catch(() => undefined);
   };
 
-  const handleOpenSettings = () => {
-    void Linking.openSettings().catch(() => undefined);
-  };
-
   const handleScannedQR = async (token: string) => {
     const res = await redeemSalonAttendanceQR(assignedShop.id, token);
     if (res.success) {
@@ -307,24 +452,115 @@ export function WorkplaceVerificationCard({
     return Math.max(0, calc.grossMinutes - (activeSession.total_break_minutes || 0));
   }, [activeSession, nowMs]);
 
+  if (initializing) return null;
+
+  // Fail-closed error banner (NEVER treat a database error as Master OFF)
+  if (policyError) {
+    return (
+      <Card style={[styles.card, { borderColor: theme.colors.status.danger.border }]}>
+        <ErrorBanner
+          message={policyError}
+          onRetry={() => void refreshPolicyAndState()}
+        />
+        {activeSession ? (
+          <Button
+            label={staffT('attendance.check_out', language, 'Check Out')}
+            variant="danger"
+            size="sm"
+            onPress={handleCheckOut}
+          />
+        ) : null}
+      </Card>
+    );
+  }
+
+  // MASTER OFF / SALON OVERRIDE DISABLED: no location warnings, no GPS requests, manual attendance available
+  if (restrictionDisabled) {
+    const checkInLabel = activeSession?.check_in_at
+      ? new Date(activeSession.check_in_at).toLocaleTimeString('en-IN', {
+          hour: '2-digit',
+          minute: '2-digit'
+        })
+      : null;
+    return (
+      <Card style={[styles.card, { borderColor: theme.colors.border }]}>
+        <View style={styles.headerRow}>
+          <Ionicons name="time-outline" size={20} color={theme.colors.accent} />
+          <View style={styles.flex}>
+            <AppText variant="body" weight="800">
+              {activeSession ? 'Attendance Active' : 'Manual Attendance'}
+            </AppText>
+            <AppText variant="caption" color="secondary">
+              {activeSession && checkInLabel
+                ? `Checked in at ${checkInLabel} · Working ${formatDurationHM(liveWorkMinutes)}`
+                : 'Location verification is off. Check in manually to log your shift.'}
+            </AppText>
+          </View>
+          <StatusPill
+            label={activeSession ? (isOnBreak ? 'On Break' : 'Checked In') : 'Optional'}
+            tone={activeSession ? (isOnBreak ? 'warning' : 'success') : 'neutral'}
+          />
+        </View>
+        <View style={styles.btnRow}>
+          {!activeSession ? (
+            <Button
+              label="Manual Check In"
+              variant="primary"
+              size="sm"
+              icon="log-in-outline"
+              loading={busy}
+              onPress={() => void handleManualCheckIn()}
+              style={styles.flex}
+            />
+          ) : (
+            <>
+              {isOnBreak && onResumeWork ? (
+                <Button
+                  label="Resume"
+                  variant="primary"
+                  size="sm"
+                  icon="play-outline"
+                  onPress={onResumeWork}
+                  style={styles.flex}
+                />
+              ) : onStartBreak ? (
+                <Button
+                  label="Start Break"
+                  variant="outline"
+                  size="sm"
+                  icon="cafe-outline"
+                  onPress={onStartBreak}
+                  style={styles.flex}
+                />
+              ) : null}
+              <Button
+                label={staffT('attendance.check_out', language, 'Check Out')}
+                variant="danger"
+                size="sm"
+                icon="log-out-outline"
+                loading={busy}
+                onPress={handleCheckOut}
+                style={styles.flex}
+              />
+            </>
+          )}
+        </View>
+      </Card>
+    );
+  }
+
   const effectiveStatus = !hasShopCoords
     ? 'missing_shop_location'
     : verification?.status || activeSession?.verification_status || 'unverified';
   const distanceText =
     typeof verification?.distance_m === 'number'
-      ? `${verification.distance_m} m from salon`
+      ? `${formatDistanceShort(verification.distance_m)} from salon`
       : null;
 
-  const isInside =
-    effectiveStatus === 'verified' ||
-    effectiveStatus === 'temp_approved' ||
-    Boolean(verification?.geofencing_disabled);
+  const isInside = effectiveStatus === 'verified' || effectiveStatus === 'temp_approved';
   const isWarning = effectiveStatus === 'warning';
   const isOutside = effectiveStatus === 'outside';
 
-  if (initializing) return null;
-
-  // Disclosure before requesting OS foreground location permission
   if (disclosureVisible) {
     return (
       <Card
@@ -365,7 +601,7 @@ export function WorkplaceVerificationCard({
     );
   }
 
-  // Case A: Checked in and verified / temp approved
+  // Case A: Checked in & verified / temp approved
   if (activeSession && isInside) {
     const checkInLabel = new Date(activeSession.check_in_at).toLocaleTimeString('en-IN', {
       hour: '2-digit',
@@ -464,7 +700,7 @@ export function WorkplaceVerificationCard({
   }
 
   // Case B: Missing salon coords or GPS / permission issue
-  if (!hasShopCoords || gpsIssue !== 'none') {
+  if ((gpsEnabled && (!hasShopCoords || gpsIssue !== 'none'))) {
     const title = !hasShopCoords
       ? staffT('attendance.missing_coords_title', language, 'Salon Location Missing')
       : gpsIssue === 'services_disabled'
@@ -520,7 +756,7 @@ export function WorkplaceVerificationCard({
                 label={staffT('attendance.open_settings', language, 'Open Settings')}
                 variant="outline"
                 size="sm"
-                onPress={handleOpenSettings}
+                onPress={() => void Linking.openSettings().catch(() => undefined)}
               />
             ) : null}
             <Button
@@ -530,19 +766,23 @@ export function WorkplaceVerificationCard({
               loading={busy}
               onPress={() => void handleVerifyOrCheckIn(false)}
             />
-            <Button
-              label={staffT('attendance.scan_qr', language, 'Scan Salon QR')}
-              variant="outline"
-              size="sm"
-              icon="qr-code-outline"
-              onPress={() => setQrOpen(true)}
-            />
-            <Button
-              label={staffT('attendance.request_approval', language, 'Request Owner Approval')}
-              variant="ghost"
-              size="sm"
-              onPress={() => setTempReqOpen(true)}
-            />
+            {qrEnabled ? (
+              <Button
+                label={staffT('attendance.scan_qr', language, 'Scan Salon QR')}
+                variant="outline"
+                size="sm"
+                icon="qr-code-outline"
+                onPress={() => setQrOpen(true)}
+              />
+            ) : null}
+            {tempApprovalEnabled ? (
+              <Button
+                label={staffT('attendance.request_approval', language, 'Request Owner Approval')}
+                variant="ghost"
+                size="sm"
+                onPress={() => setTempReqOpen(true)}
+              />
+            ) : null}
             {activeSession ? (
               <Button
                 label={staffT('attendance.check_out', language, 'Check Out')}
@@ -571,7 +811,7 @@ export function WorkplaceVerificationCard({
     );
   }
 
-  // Case C: Ready to check in (inside salon), Warning zone, or Outside salon
+  // Case C: Inside ready to check in / Warning / Outside / QR-only mode
   const cardBorder = isInside
     ? theme.colors.status.success.border
     : isWarning
@@ -617,7 +857,7 @@ export function WorkplaceVerificationCard({
             </AppText>
             <AppText variant="caption" color="secondary">
               {distanceText
-                ? `${distanceText}${verification?.allowed_radius_m ? ` (allowed ${verification.allowed_radius_m} m)` : ''}`
+                ? `${distanceText}${verification?.allowed_radius_m ? ` (allowed ${formatDistanceShort(verification.allowed_radius_m)})` : ''}`
                 : verification?.message || 'Check in to unlock salon queue operations.'}
             </AppText>
           </View>
@@ -634,7 +874,7 @@ export function WorkplaceVerificationCard({
               loading={busy}
               onPress={() => void handleVerifyOrCheckIn(true)}
             />
-          ) : (
+          ) : gpsEnabled ? (
             <Button
               label={staffT('attendance.verify_again', language, 'Verify Location Again')}
               variant="primary"
@@ -643,27 +883,33 @@ export function WorkplaceVerificationCard({
               loading={busy}
               onPress={() => void handleVerifyOrCheckIn(false)}
             />
-          )}
-          <Button
-            label={staffT('attendance.directions', language, 'Get Directions')}
-            variant="outline"
-            size="sm"
-            icon="navigate-outline"
-            onPress={handleOpenDirections}
-          />
-          <Button
-            label={staffT('attendance.scan_qr', language, 'Scan Salon QR Code')}
-            variant="outline"
-            size="sm"
-            icon="qr-code-outline"
-            onPress={() => setQrOpen(true)}
-          />
-          <Button
-            label={staffT('attendance.request_approval', language, 'Request Owner Approval')}
-            variant="ghost"
-            size="sm"
-            onPress={() => setTempReqOpen(true)}
-          />
+          ) : null}
+          {gpsEnabled ? (
+            <Button
+              label={staffT('attendance.directions', language, 'Get Directions')}
+              variant="outline"
+              size="sm"
+              icon="navigate-outline"
+              onPress={handleOpenDirections}
+            />
+          ) : null}
+          {qrEnabled ? (
+            <Button
+              label={staffT('attendance.scan_qr', language, 'Scan Salon QR Code')}
+              variant="outline"
+              size="sm"
+              icon="qr-code-outline"
+              onPress={() => setQrOpen(true)}
+            />
+          ) : null}
+          {tempApprovalEnabled ? (
+            <Button
+              label={staffT('attendance.request_approval', language, 'Request Owner Approval')}
+              variant="ghost"
+              size="sm"
+              onPress={() => setTempReqOpen(true)}
+            />
+          ) : null}
           {activeSession ? (
             <Button
               label={staffT('attendance.check_out', language, 'Check Out')}

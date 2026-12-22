@@ -399,7 +399,21 @@ export const TRANSLATIONS: Record<string, { en: string; ta: string }> = {
   'attendance.request_approval': {
     en: 'Request Owner Approval',
     ta: 'உரிமையாளர் ஒப்புதல் கோரு'
-  }
+  },
+  'health.title': { en: 'System Health & Diagnostics', ta: 'கணினி ஆரோக்கியம் & கண்டறிதல்' },
+  'health.healthy': { en: 'Healthy', ta: 'சீராக உள்ளது' },
+  'health.degraded': { en: 'Degraded', ta: 'மெதுவாக உள்ளது' },
+  'health.warning': { en: 'Warning', ta: 'எச்சரிக்கை' },
+  'health.critical': { en: 'Critical', ta: 'அவசரம்' },
+  'health.unknown': { en: 'Unknown', ta: 'தெரியவில்லை' },
+  'health.maintenance': { en: 'Maintenance', ta: 'பராமரிப்பு' },
+  'health.run_check': { en: 'Run Full Health Check', ta: 'முழு சோதனை இயக்கு' },
+  'health.server_unreachable': {
+    en: 'Unable to connect to Trimly servers.',
+    ta: 'Trimly சேவையகங்களுடன் இணைக்க முடியவில்லை.'
+  },
+  'health.copy_report': { en: 'Copy Diagnostic Report', ta: 'கண்டறிதல் அறிக்கை நகலெடு' },
+  'health.insufficient_data': { en: 'Insufficient data', ta: 'போதுமான தரவு இல்லை' }
 };
 
 export function translate(key: string, lang: Language = 'en'): string {

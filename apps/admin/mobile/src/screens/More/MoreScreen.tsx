@@ -69,12 +69,19 @@ export function MoreScreen({
     },
     {
       key: 'workforce_control',
-      title: 'Workforce Location & Attendance',
-      subtitle: 'Aggregated geofencing stats, QR rules & global defaults',
+      title: 'Workforce Management',
+      subtitle: 'Location & Attendance Settings, master switch & salon overrides',
       icon: 'location-outline',
       visible:
         hasAdminPermission(adminScope, 'workforce.view') ||
         hasAdminPermission(adminScope, 'workforce.analytics')
+    },
+    {
+      key: 'system_health',
+      title: 'System Health & Diagnostics',
+      subtitle: 'Uptime, error logs, incidents, performance & maintenance',
+      icon: 'pulse-outline',
+      visible: hasAdminPermission(adminScope, 'health.view')
     },
     {
       key: 'fees',

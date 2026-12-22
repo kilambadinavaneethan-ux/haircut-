@@ -1,5 +1,9 @@
 import React from 'react';
-import { configurePersistentAppSupabaseClient } from '@quickcut/ui';
+import {
+  configurePersistentAppSupabaseClient,
+  reportTrimlyAppError,
+  TrimlyErrorBoundary
+} from '@quickcut/ui';
 import { AppProviders } from './src/app/AppProviders';
 import { RootNavigator } from './src/app/RootNavigator';
 
@@ -10,8 +14,13 @@ export interface StaffAppProps {
 export default function StaffApp({ onBack }: StaffAppProps) {
   configurePersistentAppSupabaseClient('quickcut-staff');
   return (
-    <AppProviders>
-      <RootNavigator onBack={onBack} />
-    </AppProviders>
+    <TrimlyErrorBoundary
+      appName="Trimly Staff"
+      onReportError={(err, stack) => reportTrimlyAppError('staff', 'app_root', err, { stack })}
+    >
+      <AppProviders>
+        <RootNavigator onBack={onBack} />
+      </AppProviders>
+    </TrimlyErrorBoundary>
   );
 }
