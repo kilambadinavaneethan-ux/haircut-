@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   Share,
   StyleSheet,
@@ -24,7 +23,8 @@ import {
   Screen,
   StatusPill,
   UI_FLOATING_TAB_BAR_HEIGHT,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 
 interface MyPerformanceScreenProps {
@@ -254,7 +254,7 @@ export function MyPerformanceScreen({
   const handleCopyWorkerId = () => {
     const code = data?.professional_code;
     if (!code) return;
-    Alert.alert('Trimly Worker ID', code, [
+    trimlyAlert('Trimly Worker ID', code, [
       { text: 'Share / Copy', onPress: () => void Share.share({ message: code }) },
       { text: 'Close', style: 'cancel' }
     ]);
@@ -274,7 +274,7 @@ export function MyPerformanceScreen({
       await loadPerformance(period);
     } catch (err) {
       logPerfDevDiagnostic('respond_professional_profile_access', err);
-      Alert.alert('Unable to update', 'Could not update profile access. Please try again.');
+      trimlyAlert('Unable to update', 'Could not update profile access. Please try again.');
     }
   };
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   getApprovedSalonLogoUrl,
@@ -7,7 +7,7 @@ import {
   QueueEntryWithDetails,
   Shop
 } from '@quickcut/shared';
-import { AppText, Card, ModalSheet, SalonLogo, useTheme } from '@quickcut/ui';
+import { AppText, Card, ModalSheet, SalonLogo, useTheme, trimlyAlert } from '@quickcut/ui';
 import {
   formatCountdownMmSs,
   getFirstName,
@@ -107,7 +107,7 @@ export function HomeHeroCard({
       onTogglePauseQueue();
       return;
     }
-    Alert.alert(
+    trimlyAlert(
       'Pause Salon Queue?',
       'This pauses online check-ins for the entire salon, not just your personal chair. For a personal break, use your availability dropdown instead.',
       [

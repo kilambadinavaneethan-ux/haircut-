@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   SALON_SERVICE_TEMPLATES,
@@ -8,7 +8,7 @@ import {
   type ServiceAudience,
   type ServiceTemplateItem
 } from '@quickcut/shared';
-import { AppText, Button, ErrorBanner, Input, ModalSheet, useTheme } from '@quickcut/ui';
+import { AppText, Button, ErrorBanner, Input, ModalSheet, useTheme, trimlyAlert } from '@quickcut/ui';
 
 export interface ServiceModalProps {
   visible: boolean;
@@ -203,7 +203,7 @@ export function ServiceModal({
   const handleRequestClose = () => {
     if (saving) return;
     if (hasUnsavedChanges) {
-      Alert.alert('Discard changes?', 'You have unsaved changes. Discard them?', [
+      trimlyAlert('Discard changes?', 'You have unsaved changes. Discard them?', [
         { text: 'Keep Editing', style: 'cancel' },
         { text: 'Discard', style: 'destructive', onPress: onClose }
       ]);
@@ -235,7 +235,7 @@ export function ServiceModal({
     if (!res.ok) {
       setErrorMsg(res.error || 'Could not save service.');
     } else if (!editingService) {
-      Alert.alert('Service added successfully', `"${trimmedName}" is now on your service menu.`);
+      trimlyAlert('Service added successfully', `"${trimmedName}" is now on your service menu.`);
     }
   };
 
@@ -277,7 +277,7 @@ export function ServiceModal({
         (s.service_audience || 'all') === audience
     );
     if (duplicate) {
-      Alert.alert(
+      trimlyAlert(
         'Duplicate Service',
         `A service named "${duplicate.name}" already exists for this audience. Save anyway?`,
         [

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Profile } from '@quickcut/shared';
 import { actions, ADMIN_SCOPES, type AdminScope, useAccountAccess } from '../../../governance';
+import { showTrimlyWebConfirm } from '../../utils/webDialog';
 export function AccountAccess({
   target,
   onClose,
@@ -44,18 +45,19 @@ export function AccountAccess({
                 }}
                 disabled={a.busy}
                 onClick={() => {
-                  if (
-                    window.confirm(
-                      actions[state] +
-                        ' for ' +
-                        target.full_name +
-                        '? ' +
-                        (state === 'active'
-                          ? 'A new sign-in will be required.'
-                          : 'Access will stop immediately. ' + a.notice)
-                    )
-                  )
-                    void a.change(state);
+                  void showTrimlyWebConfirm(
+                    actions[state] + '?',
+                    actions[state] +
+                      ' for ' +
+                      target.full_name +
+                      '? ' +
+                      (state === 'active'
+                        ? 'A new sign-in will be required.'
+                        : 'Access will stop immediately. ' + a.notice),
+                    { confirmLabel: actions[state], destructive: state !== 'active' }
+                  ).then(ok => {
+                    if (ok) void a.change(state);
+                  });
                 }}
               >
                 {actions[state]}
@@ -105,16 +107,17 @@ export function AccountAccess({
                     type="button"
                     disabled={a.busy || !a.owner.trim()}
                     onClick={() => {
-                      if (
-                        window.confirm(
-                          'Transfer ' +
-                            s.name +
-                            ' to ' +
-                            a.owner +
-                            '? The current owner will lose ownership.'
-                        )
-                      )
-                        void a.transfer(s.id);
+                      void showTrimlyWebConfirm(
+                        'Transfer Ownership?',
+                        'Transfer ' +
+                          s.name +
+                          ' to ' +
+                          a.owner +
+                          '? The current owner will lose ownership.',
+                        { confirmLabel: 'Transfer', destructive: true }
+                      ).then(ok => {
+                        if (ok) void a.transfer(s.id);
+                      });
                     }}
                   >
                     Transfer {s.name}

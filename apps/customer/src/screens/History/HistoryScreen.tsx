@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   RefreshControl,
   SectionList,
   StyleSheet,
@@ -12,10 +11,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   AppText,
   ErrorBanner,
-  LoadingState,
   UI_FLOATING_TAB_BAR_HEIGHT,
   useTheme
 } from '@quickcut/ui';
+import { TrimlyLoader } from '../../components/loading';
 import { useVisitHistory } from '../../hooks/useVisitHistory';
 import {
   type HistoryMonthSection,
@@ -116,7 +115,7 @@ export function HistoryScreen({
             Bookings & History
           </AppText>
         </View>
-        <LoadingState message="Loading bookings..." />
+        <TrimlyLoader type="section" context="appointments" message="Loading bookings..." />
       </View>
     );
   }
@@ -227,7 +226,7 @@ export function HistoryScreen({
         ListFooterComponent={
           loadingMore && activeTab !== 'upcoming' ? (
             <View style={styles.loadingMoreWrap}>
-              <ActivityIndicator size="small" color={theme.colors.ink} />
+              <TrimlyLoader type="inline" context="appointments" size={26} showMessage={false} colorOverride={theme.colors.ink} />
             </View>
           ) : undefined
         }

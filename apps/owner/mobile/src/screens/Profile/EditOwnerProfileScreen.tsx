@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Profile } from '@quickcut/shared';
@@ -13,7 +13,8 @@ import {
   Screen,
   SectionCard,
   UI_FLOATING_TAB_BAR_HEIGHT,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 
 interface EditOwnerProfileScreenProps {
@@ -58,7 +59,7 @@ export function EditOwnerProfileScreen({
   const handleBackPress = () => {
     if (saving) return;
     if (hasUnsavedChanges) {
-      Alert.alert('Discard changes?', 'You have unsaved profile changes. Discard them?', [
+      trimlyAlert('Discard changes?', 'You have unsaved profile changes. Discard them?', [
         { text: 'Keep Editing', style: 'cancel' },
         { text: 'Discard', style: 'destructive', onPress: onBack }
       ]);

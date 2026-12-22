@@ -1,7 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
   AppState,
   Linking,
   Platform,
@@ -13,7 +11,8 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BRAND, getSupabaseClient } from '@quickcut/shared';
-import { AppText, SegmentedControl, showConfirmDialog, TrimlyLogo, useTheme } from '@quickcut/ui';
+import { AppText, SegmentedControl, showConfirmDialog, TrimlyLogo, useTheme, trimlyAlert } from '@quickcut/ui';
+import { TrimlyButtonLoader } from '../../components/loading';
 import type { ShopViewMode } from '../../constants/customer';
 import { LocalProfilePhotoService } from '../../services/localProfilePhotoService';
 import type {
@@ -166,7 +165,7 @@ export function NotificationsSettingsView({
     await refreshNotifStatus();
     if (!granted && Platform.OS !== 'web') {
       Linking.openSettings().catch(() => {
-        Alert.alert(
+        trimlyAlert(
           'Notifications Disabled',
           'Open device Settings and allow notifications for Trimly.'
         );
@@ -363,7 +362,7 @@ export function AppPreferencesView({
           disabled={syncingData}
           trailing={
             syncingData ? (
-              <ActivityIndicator size="small" color={theme.colors.ink} />
+              <TrimlyButtonLoader size={18} color={theme.colors.ink} />
             ) : (
               <Ionicons name="chevron-forward" size={16} color={theme.colors.textMuted} />
             )
@@ -513,13 +512,13 @@ export function AccountManagementView({
           if (error || !result?.success) {
             const msg = error?.message || 'Could not confirm deletion request. Contact support.';
             onError(msg);
-            Alert.alert('Deletion Failed', msg);
+            trimlyAlert('Deletion Failed', msg);
             return;
           }
           if (userId) {
             await LocalProfilePhotoService.purgeAccountPhotos(userId);
           }
-          Alert.alert(
+          trimlyAlert(
             'Request recorded',
             'Recovery available until ' + new Date(result.recovery_until).toLocaleString()
           );

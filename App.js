@@ -10,7 +10,11 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { teardownActiveSupabaseClient } from '@quickcut/shared';
+import {
+  getCurrentAppEnvironment,
+  getEnvironmentBadgeMeta,
+  teardownActiveSupabaseClient
+} from '@quickcut/shared';
 
 const ThemeGallery = __DEV__ ? require('./packages/ui/src/dev/ThemeGallery').default : null;
 
@@ -50,8 +54,11 @@ function loadSelectedApp(appKey) {
  *   npm run admin:mobile   (or npm run dev:admin:mobile)
  */
 export default function RootMonorepoApp() {
+  const appEnv = getCurrentAppEnvironment();
+  const isProd = appEnv === 'production';
+  const envBadge = getEnvironmentBadgeMeta(appEnv);
   const target = process.env.EXPO_PUBLIC_APP_TARGET;
-  const [selectedApp, setSelectedApp] = useState(target || null);
+  const [selectedApp, setSelectedApp] = useState(target || (isProd ? 'customer' : null));
 
   const handleSelectApp = useCallback(appKey => {
     teardownActiveSupabaseClient();
@@ -69,7 +76,7 @@ export default function RootMonorepoApp() {
     return (
       <View key="customer" style={styles.fullScreenWrapper}>
         <CustomerApp onBack={handleBackToApps} />
-        {__DEV__ ? (
+        {!isProd && __DEV__ ? (
           <TouchableOpacity
             style={styles.floatingBackButton}
             onPress={handleBackToApps}
@@ -90,7 +97,7 @@ export default function RootMonorepoApp() {
     return (
       <View key="staff" style={styles.fullScreenWrapper}>
         <StaffApp onBack={handleBackToApps} />
-        {__DEV__ ? (
+        {!isProd && __DEV__ ? (
           <TouchableOpacity
             style={styles.floatingBackButton}
             onPress={handleBackToApps}
@@ -111,7 +118,7 @@ export default function RootMonorepoApp() {
     return (
       <View key="owner" style={styles.fullScreenWrapper}>
         <OwnerMobileApp onBack={handleBackToApps} />
-        {__DEV__ ? (
+        {!isProd && __DEV__ ? (
           <TouchableOpacity
             style={styles.floatingBackButton}
             onPress={handleBackToApps}
@@ -157,6 +164,13 @@ export default function RootMonorepoApp() {
             />
           </View>
           <Text style={styles.brandTitle}>Trimly</Text>
+          {envBadge.label ? (
+            <View style={{ backgroundColor: envBadge.color || '#D97706', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, marginTop: 6 }}>
+              <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800', letterSpacing: 0.8 }}>
+                {envBadge.label === 'STAGING' ? 'BETA · STAGING' : 'DEVELOPMENT'}
+              </Text>
+            </View>
+          ) : null}
           <Text style={styles.brandSubtitle}>Your Style. Your Time. • Select an application:</Text>
         </View>
 

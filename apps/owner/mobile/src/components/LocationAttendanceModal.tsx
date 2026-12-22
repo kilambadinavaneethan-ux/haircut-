@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   AppState,
   Image,
   Modal,
@@ -38,7 +37,8 @@ import {
   StatusPill,
   TrimlyLogo,
   lightTheme,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 
 type OwnerTab = 'live' | 'qr' | 'settings' | 'reports';
@@ -494,7 +494,7 @@ export function LocationAttendanceModal({
       if (!out?.success) throw new Error(out?.message || 'Action failed.');
       await loadDashboard(range);
     } catch (err) {
-      Alert.alert('Unable to Update', sanitizeLocationError(err));
+      trimlyAlert('Unable to Update', sanitizeLocationError(err));
     } finally {
       setActionBusyId(null);
     }
@@ -515,7 +515,7 @@ export function LocationAttendanceModal({
       if (!out?.success) throw new Error(out?.message || 'Action failed.');
       await loadDashboard(range);
     } catch (err) {
-      Alert.alert('Unable to Update', sanitizeLocationError(err));
+      trimlyAlert('Unable to Update', sanitizeLocationError(err));
     } finally {
       setActionBusyId(null);
     }
@@ -530,29 +530,29 @@ export function LocationAttendanceModal({
     const maxR = data?.limits.max_radius_m ?? 500;
 
     if (!Number.isFinite(allowed) || allowed < minR || allowed > maxR) {
-      Alert.alert(
+      trimlyAlert(
         'Invalid Radius',
         `Allowed radius must be between ${formatDistanceShort(minR)} and ${formatDistanceShort(maxR)}.`
       );
       return;
     }
     if (!Number.isFinite(warn) || warn < 10 || warn > 15000) {
-      Alert.alert('Invalid Warning Radius', 'Warning radius must be between 10 m and 15 km.');
+      trimlyAlert('Invalid Warning Radius', 'Warning radius must be between 10 m and 15 km.');
       return;
     }
     if (warn < allowed) {
-      Alert.alert(
+      trimlyAlert(
         'Invalid Warning Radius',
         'Warning radius must be greater than or equal to the allowed radius.'
       );
       return;
     }
     if (!Number.isFinite(grace) || grace < 0 || grace > 60) {
-      Alert.alert('Invalid Grace Period', 'Grace period must be between 0 and 60 minutes.');
+      trimlyAlert('Invalid Grace Period', 'Grace period must be between 0 and 60 minutes.');
       return;
     }
     if (!Number.isFinite(acc) || acc < 5 || acc > 200) {
-      Alert.alert('Invalid GPS Accuracy', 'GPS accuracy threshold must be between 5 and 200 metres.');
+      trimlyAlert('Invalid GPS Accuracy', 'GPS accuracy threshold must be between 5 and 200 metres.');
       return;
     }
 
@@ -571,10 +571,10 @@ export function LocationAttendanceModal({
       if (rpcErr) throw new Error(rpcErr.message);
       const out = res as { success?: boolean; message?: string };
       if (!out?.success) throw new Error(out?.message || 'Save failed.');
-      Alert.alert('Saved', out.message || 'Location settings updated.');
+      trimlyAlert('Saved', out.message || 'Location settings updated.');
       await loadDashboard(range);
     } catch (err) {
-      Alert.alert('Save Failed', sanitizeLocationError(err));
+      trimlyAlert('Save Failed', sanitizeLocationError(err));
     } finally {
       setSavingSettings(false);
     }
@@ -583,7 +583,7 @@ export function LocationAttendanceModal({
   const handleShareCsv = async () => {
     const rows = data?.history ?? [];
     if (rows.length === 0) {
-      Alert.alert('No Records', 'There are no attendance records in this date range to export.');
+      trimlyAlert('No Records', 'There are no attendance records in this date range to export.');
       return;
     }
     const csv = buildAttendanceCsv(rows);

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { AppText, Button, ErrorBanner, ModalSheet, useTheme } from '@quickcut/ui';
+import { AppText, Button, ErrorBanner, ModalSheet, trimlyPopup, useTheme } from '@quickcut/ui';
 
 interface AttendanceQRScannerModalProps {
   visible: boolean;
@@ -42,7 +42,7 @@ export function AttendanceQRScannerModal({
         scanLockRef.current = false;
         return;
       }
-      Alert.alert(
+      trimlyPopup.success(
         'Workplace Verified Successfully',
         res.message || 'Workplace Verified Successfully'
       );

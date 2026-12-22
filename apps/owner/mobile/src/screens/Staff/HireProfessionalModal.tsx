@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -31,7 +30,8 @@ import {
   ModalSheet,
   SalonLogo,
   SegmentedControl,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 import {
   requestFullProfileAccess,
@@ -114,11 +114,11 @@ export function HireProfessionalModal({
     const res = await requestFullProfileAccess(result.worker.worker_id, activeShop.id);
     setRequestingAccess(false);
     if (!res.success) {
-      Alert.alert('Request Failed', res.message);
+      trimlyAlert('Request Failed', res.message);
       return;
     }
     setResult(prev => (prev ? { ...prev, access_status: 'pending' } : prev));
-    Alert.alert('Access Requested', res.message);
+    trimlyAlert('Access Requested', res.message);
   };
 
   const handleSendInvite = async () => {
@@ -133,10 +133,10 @@ export function HireProfessionalModal({
     });
     setSendingInvite(false);
     if (!res.success) {
-      Alert.alert('Unable to Send', res.message);
+      trimlyAlert('Unable to Send', res.message);
       return;
     }
-    Alert.alert('Success', 'Joining request sent successfully.');
+    trimlyAlert('Success', 'Joining request sent successfully.');
     setConfirmMode(false);
     setInviteMessage('');
     setResult(prev =>

@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
-import { Alert } from 'react-native';
+import { trimlyAlert } from '@quickcut/ui';
+
 import { Barber, Shop, SupportTicket } from '@quickcut/shared';
 import { AdminUser, ShopDetailStats } from '../constants/admin';
 import {
@@ -28,10 +29,10 @@ export function useAdminActions(params: {
         });
         setShops(prev => prev.map(s => (s.id === shop.id ? { ...s, status: 'approved' } : s)));
         void loadCoreDashboardData();
-        Alert.alert('Shop Approved', `"${shop.name}" is now live and accepting customer queues.`);
+        trimlyAlert('Shop Approved', `"${shop.name}" is now live and accepting customer queues.`);
         return true;
       } catch (err: unknown) {
-        Alert.alert('Error', err instanceof Error ? err.message : 'Failed to approve shop.');
+        trimlyAlert('Error', err instanceof Error ? err.message : 'Failed to approve shop.');
         return false;
       }
     },
@@ -53,7 +54,7 @@ export function useAdminActions(params: {
         });
         setShops(prev => prev.map(s => (s.id === shop.id ? { ...s, status: 'suspended' } : s)));
         void loadCoreDashboardData();
-        Alert.alert(
+        trimlyAlert(
           options?.isReject ? 'Salon Rejected' : 'Shop Suspended',
           options?.isReject
             ? `"${shop.name}" registration has been rejected.`
@@ -61,7 +62,7 @@ export function useAdminActions(params: {
         );
         return true;
       } catch (err: unknown) {
-        Alert.alert(
+        trimlyAlert(
           'Error',
           err instanceof Error
             ? err.message
@@ -78,7 +79,7 @@ export function useAdminActions(params: {
   const handleApproveShop = useCallback(
     async (shop: Shop) => {
       const missingCoords = shop.latitude == null || shop.longitude == null;
-      Alert.alert(
+      trimlyAlert(
         missingCoords ? 'Approve Without Map Location?' : 'Approve Shop',
         missingCoords
           ? 'It will not appear on the customer map until the owner sets a location. Approve anyway?'
@@ -94,7 +95,7 @@ export function useAdminActions(params: {
 
   const handleSuspendShop = useCallback(
     (shop: Shop) => {
-      Alert.alert(
+      trimlyAlert(
         'Suspend Shop',
         `Are you sure you want to suspend "${shop.name}"? Customer queue access will be halted.`,
         [
@@ -113,9 +114,9 @@ export function useAdminActions(params: {
                   prev.map(s => (s.id === shop.id ? { ...s, status: 'suspended' } : s))
                 );
                 void loadCoreDashboardData();
-                Alert.alert('Shop Suspended', `"${shop.name}" has been suspended.`);
+                trimlyAlert('Shop Suspended', `"${shop.name}" has been suspended.`);
               } catch (err: unknown) {
-                Alert.alert(
+                trimlyAlert(
                   'Error',
                   err instanceof Error ? err.message : 'Failed to suspend shop.'
                 );
@@ -136,13 +137,13 @@ export function useAdminActions(params: {
         setShops(prev =>
           prev.map(s => (s.id === shop.id ? { ...s, is_queue_paused: nextState } : s))
         );
-        Alert.alert(
+        trimlyAlert(
           nextState ? 'Queue Paused' : 'Queue Resumed',
           `Queue for "${shop.name}" is now ${nextState ? 'paused' : 'active'}.`
         );
         return true;
       } catch (err: unknown) {
-        Alert.alert('Error', err instanceof Error ? err.message : 'Failed to toggle queue.');
+        trimlyAlert('Error', err instanceof Error ? err.message : 'Failed to toggle queue.');
         return false;
       }
     },
@@ -154,13 +155,13 @@ export function useAdminActions(params: {
       try {
         const nextActive = !barber.is_active;
         await setBarberActiveStatus(barber.id, nextActive);
-        Alert.alert(
+        trimlyAlert(
           'Duty Status Updated',
           `${barber.name} status is now ${nextActive ? 'Serving' : 'On Break'}.`
         );
         await loadCoreDashboardData();
       } catch (err: unknown) {
-        Alert.alert(
+        trimlyAlert(
           'Error',
           err instanceof Error ? err.message : 'Could not update barber status.'
         );
@@ -175,9 +176,9 @@ export function useAdminActions(params: {
         await markSupportTicketResolved(ticketId);
         setTickets(prev => prev.map(t => (t.id === ticketId ? { ...t, status: 'resolved' } : t)));
         void loadCoreDashboardData();
-        Alert.alert('Ticket Resolved', 'The support ticket has been marked as resolved.');
+        trimlyAlert('Ticket Resolved', 'The support ticket has been marked as resolved.');
       } catch (err: unknown) {
-        Alert.alert('Error', err instanceof Error ? err.message : 'Could not resolve ticket.');
+        trimlyAlert('Error', err instanceof Error ? err.message : 'Could not resolve ticket.');
       }
     },
     [loadCoreDashboardData, setTickets]

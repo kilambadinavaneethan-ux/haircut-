@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Linking, Platform, Pressable, Share, StyleSheet, Switch, View } from 'react-native';
+import { Linking, Platform, Pressable, Share, StyleSheet, Switch, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   type Language,
@@ -20,7 +20,8 @@ import {
   StatusPill,
   UI_FLOATING_TAB_BAR_HEIGHT,
   usePreferences,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 import { MyAttendanceSheet } from '../../components/MyAttendanceSheet';
 import { StaffJoiningRequestsSheet } from '../../components/StaffJoiningRequestsSheet';
@@ -192,7 +193,7 @@ export function ProfileScreen({
   const handleCopyWorkerId = async () => {
     const code = profProfile?.professional_code;
     if (!code) return;
-    Alert.alert('Trimly Worker ID', code, [
+    trimlyAlert('Trimly Worker ID', code, [
       { text: 'Share / Copy', onPress: () => void Share.share({ message: code }) },
       { text: 'Close', style: 'cancel' }
     ]);
@@ -206,7 +207,7 @@ export function ProfileScreen({
         message: `My Trimly Worker ID: ${code} (${displayName})`
       });
     } catch {
-      Alert.alert('Share Failed', 'Could not open share sheet for Worker ID.');
+      trimlyAlert('Share Failed', 'Could not open share sheet for Worker ID.');
     }
   };
 
@@ -217,13 +218,13 @@ export function ProfileScreen({
         message: `Join Trimly using my referral code ${staffReferralCode} at ${assignedShop.name}!`
       });
     } catch {
-      Alert.alert('Share Failed', 'Could not open share sheet.');
+      trimlyAlert('Share Failed', 'Could not open share sheet.');
     }
   };
 
   const handleLeaveShopPress = () => {
     if (hasActiveInChair) {
-      Alert.alert(
+      trimlyAlert(
         'Finish Active Service',
         'You cannot leave the shop while actively serving a customer in your chair.'
       );

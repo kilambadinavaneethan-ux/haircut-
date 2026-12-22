@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Switch,
@@ -28,7 +27,8 @@ import {
   ErrorBanner,
   LoadingSkeleton,
   SectionCard,
-  showConfirmDialog
+  showConfirmDialog,
+  trimlyAlert
 } from '@quickcut/ui';
 import {
   type AdminWalletTransactionRow,
@@ -270,10 +270,10 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
             min_topup_paise: Math.max(1000, Math.round((Number(draftMinTopupRupees) || 50) * 100)),
             max_topup_paise: Math.max(5000, Math.round((Number(draftMaxTopupRupees) || 1000) * 100))
           });
-          Alert.alert('Saved', 'Wallet settings updated and logged.');
+          trimlyAlert('Saved', 'Wallet settings updated and logged.');
           void loadAll();
         } catch (err) {
-          Alert.alert('Error', err instanceof Error ? err.message : 'Could not update settings.');
+          trimlyAlert('Error', err instanceof Error ? err.message : 'Could not update settings.');
         } finally {
           setSavingSettings(false);
         }
@@ -292,7 +292,7 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
           await decideWalletAdjustmentRpc(adj.id, decision);
           void loadAll();
         } catch (err) {
-          Alert.alert('Blocked', err instanceof Error ? err.message : 'Could not process decision.');
+          trimlyAlert('Blocked', err instanceof Error ? err.message : 'Could not process decision.');
         }
       }
     });

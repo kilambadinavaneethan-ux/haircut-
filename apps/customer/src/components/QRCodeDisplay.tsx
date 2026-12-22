@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
-import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { toQR } from 'toqr';
 import { AppText, lightTheme, useTheme } from '@quickcut/ui';
+import { TrimlyLoader } from './loading';
 
 interface QRCodeDisplayProps {
   value: string;
@@ -165,7 +166,7 @@ export const QRCodeDisplay = React.memo(function QRCodeDisplay({
       >
         {!imageSource ? (
           <View style={[styles.loadingBox, { width: size, height: size }]}>
-            <ActivityIndicator color={theme.colors.accent} />
+            <TrimlyLoader type="inline" context="queue" size={28} showMessage={false} colorOverride={theme.colors.accent} />
           </View>
         ) : (
           <Image

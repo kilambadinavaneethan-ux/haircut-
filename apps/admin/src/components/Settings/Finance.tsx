@@ -1,6 +1,11 @@
 import React from 'react';
 import { Shop } from '@quickcut/shared';
 import { frequencies, rupees, useFinance } from '../../../governance';
+import {
+  showTrimlyWebAlert,
+  showTrimlyWebConfirm,
+  showTrimlyWebPrompt
+} from '../../utils/webDialog';
 
 const SETTLEMENT_STATUS_FILTERS = ['all', 'pending', 'partially_paid', 'disputed', 'paid', 'open'];
 
@@ -144,7 +149,11 @@ export function Finance({ shops }: { shops: Shop[] }) {
           style={{ padding: 12, background: 'var(--accent-gold)', borderRadius: 8 }}
           disabled={f.busy || !f.valid}
           onClick={() => {
-            if (window.confirm(f.confirmation)) void f.save();
+            void showTrimlyWebConfirm('Save Fee Settings?', f.confirmation, {
+              confirmLabel: 'Save Settings'
+            }).then(ok => {
+              if (ok) void f.save();
+            });
           }}
         >
           Save Fee Settings
@@ -338,8 +347,13 @@ export function Finance({ shops }: { shops: Shop[] }) {
                       <button
                         disabled={f.busy}
                         onClick={() => {
-                          if (window.confirm('Close without adjustment?'))
-                            void f.decide(d.id, 'resolved');
+                          void showTrimlyWebConfirm(
+                            'Resolve Dispute?',
+                            'Close without adjustment?',
+                            { confirmLabel: 'Resolve' }
+                          ).then(ok => {
+                            if (ok) void f.decide(d.id, 'resolved');
+                          });
                         }}
                       >
                         Resolve
@@ -347,7 +361,12 @@ export function Finance({ shops }: { shops: Shop[] }) {
                       <button
                         disabled={f.busy}
                         onClick={() => {
-                          if (window.confirm('Reject dispute?')) void f.decide(d.id, 'rejected');
+                          void showTrimlyWebConfirm('Reject Dispute?', 'Reject this dispute?', {
+                            confirmLabel: 'Reject',
+                            destructive: true
+                          }).then(ok => {
+                            if (ok) void f.decide(d.id, 'rejected');
+                          });
                         }}
                       >
                         Reject
@@ -355,21 +374,34 @@ export function Finance({ shops }: { shops: Shop[] }) {
                       <button
                         disabled={f.busy}
                         onClick={() => {
-                          const id = window.prompt('Enter the walk-in ledger ID to reverse');
-                          const item = f.balance?.entries.find(
-                            e => e.kind === 'walkin' && e.id === id
-                          );
-                          if (!item) return window.alert('Select an existing walk-in ledger ID.');
-                          if (
-                            window.confirm(
-                              'Reverse ' +
-                                rupees(item.amount_paise) +
+                          void (async () => {
+                            const id = await showTrimlyWebPrompt(
+                              'Reverse Collection',
+                              'Enter the walk-in ledger ID to reverse.',
+                              'Ledger ID'
+                            );
+                            if (!id) return;
+                            const item = f.balance?.entries.find(
+                              e => e.kind === 'walkin' && e.id === id
+                            );
+                            if (!item) {
+                              await showTrimlyWebAlert(
+                                'Not Found',
+                                'Select an existing walk-in ledger ID.'
+                              );
+                              return;
+                            }
+                            const ok = await showTrimlyWebConfirm(
+                              'Confirm Reversal',
+                              'Reverse ₹' +
+                                (item.amount_paise / 100).toFixed(2) +
                                 ' for ' +
                                 item.created_at +
-                                '?'
-                            )
-                          )
-                            void f.decide(d.id, 'resolved', item.id);
+                                '?',
+                              { confirmLabel: 'Reverse', destructive: true }
+                            );
+                            if (ok) void f.decide(d.id, 'resolved', item.id);
+                          })();
                         }}
                       >
                         Reverse a collection

@@ -6,9 +6,20 @@ node_modules/
 # Environment Variables & Keys (Keep real keys safe)
 .env
 .env.local
+.env.development
 .env.development.local
+.env.staging
+.env.staging.local
+.env.test
 .env.test.local
+.env.production
 .env.production.local
+apps/**/.env
+apps/**/.env.development
+apps/**/.env.staging
+apps/**/.env.production
+apps/**/.env.local
+staging-test-credentials.local.json
 *.env.backup
 
 # Build outputs & caches

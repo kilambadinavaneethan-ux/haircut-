@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Modal,
   ScrollView,
   StyleSheet,
@@ -17,6 +16,7 @@ import {
   type WalletSettings
 } from '@quickcut/shared';
 import { AppText, Button, ErrorBanner } from '@quickcut/ui';
+import { TrimlyLoader } from '../../components/loading';
 import { createWalletTopupOrder } from '../../services/walletService';
 
 const QUICK_AMOUNTS_RUPEES = [50, 100, 200, 500, 1000] as const;
@@ -103,7 +103,7 @@ export function AddMoneyModal({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <TouchableOpacity style={styles.dismissArea} activeOpacity={1} onPress={onClose} />
-        <View style={styles.sheet}>
+        <View accessibilityViewIsModal style={styles.sheet}>
           <View style={styles.handle} />
           <View style={styles.headerRow}>
             <View>
@@ -262,7 +262,7 @@ export function AddMoneyModal({
               disabled={submitting || rechargeUnavailable || !validation.valid}
               fullWidth
             />
-            {submitting ? <ActivityIndicator size="small" color="#3B2115" /> : null}
+            {submitting ? <TrimlyLoader type="inline" context="payment" size={28} showMessage={false} /> : null}
           </ScrollView>
         </View>
       </View>
@@ -273,7 +273,7 @@ export function AddMoneyModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(20, 12, 8, 0.55)',
+    backgroundColor: 'rgba(33, 28, 24, 0.56)',
     justifyContent: 'flex-end'
   },
   dismissArea: {
@@ -281,8 +281,8 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: '#FAF8F3',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
     paddingHorizontal: 18,
     paddingTop: 10,
     paddingBottom: 24,

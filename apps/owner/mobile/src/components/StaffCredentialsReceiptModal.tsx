@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Share, StyleSheet, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { AppText, Button, Card, DetailRow, ModalSheet, useTheme } from '@quickcut/ui';
+import { AppText, Button, Card, DetailRow, ModalSheet, useTheme, trimlyAlert } from '@quickcut/ui';
 import type { IssuedStaffCredentials } from '../hooks/useOwnerApp';
 
 export interface StaffCredentialsReceiptModalProps {
@@ -42,7 +42,7 @@ export function StaffCredentialsReceiptModal({
     try {
       await Share.share({ message: receiptText });
     } catch {
-      Alert.alert('Share Failed', 'Could not open share dialog.');
+      trimlyAlert('Share Failed', 'Could not open share dialog.');
     }
   };
 

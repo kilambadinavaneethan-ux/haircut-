@@ -1,5 +1,6 @@
 export type * from './types/database';
 export type * from './types/models';
+export * from './config/environment';
 export * from './constants/brand';
 export * from './constants/config';
 export * from './utils/waitTime';
@@ -33,3 +34,4 @@ export * from './utils/trustAndRewards';
 export * from './utils/workerProfiles';
 export * from './utils/workforceAttendance';
 export * from './utils/systemHealth';
+export * from './utils/testingAndRelease';

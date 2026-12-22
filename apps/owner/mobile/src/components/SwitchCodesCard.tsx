@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Share, StyleSheet, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { StaffJoinCodeItem, StaffJoinCodeRole, formatShopJoinCode } from '@quickcut/shared';
 import {
@@ -12,7 +12,8 @@ import {
   Input,
   SectionCard,
   showConfirmDialog,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 import {
   fetchShopJoinCodes,
@@ -122,7 +123,7 @@ export function SwitchCodesCard({ shopId, shopName }: SwitchCodesCardProps) {
         )}). Enter this one-time code in the Staff App.`
       });
     } catch {
-      Alert.alert('Share Failed', 'Could not open share dialog.');
+      trimlyAlert('Share Failed', 'Could not open share dialog.');
     }
   };
 

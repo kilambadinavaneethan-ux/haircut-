@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, Linking } from 'react-native';
+import { trimlyAlert } from '@quickcut/ui';
+import { AppState, Linking } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import {
   type Appointment,
@@ -476,7 +477,7 @@ export function useShopDetail({
         setAppointmentSuccessMsg(
           `Appointment booked (${res.appointmentStatus === 'confirmed' || !res.requiresPayment ? 'Confirmed' : 'Pending Payment'}) for ${new Date(selectedSlotIso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}.`
         );
-        Alert.alert(
+        trimlyAlert(
           'Appointment Confirmed',
           `Your ${selectedServiceIds.length}-service appointment at ${shop.name} is confirmed!`,
           [{ text: 'Done', onPress: onClose }]

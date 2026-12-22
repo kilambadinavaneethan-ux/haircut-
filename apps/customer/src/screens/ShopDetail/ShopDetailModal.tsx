@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { Barber } from '@quickcut/shared';
-import { AppText, Button, ErrorBanner, FilterChips, Input, LoadingState, StatusPill } from '@quickcut/ui';
+import { AppText, Button, ErrorBanner, FilterChips, Input, StatusPill } from '@quickcut/ui';
+import { TrimlyLoader } from '../../components/loading';
 import { BookingTypeSheet } from '../../components/BookingTypeSheet';
 import { StylistSelectorSheet } from '../../components/StylistSelectorSheet';
 import { type BookingMode, useShopDetail } from '../../hooks/useShopDetail';
@@ -242,7 +243,7 @@ export function ShopDetailModal({
               ) : null}
 
               {loadingServices ? (
-                <LoadingState message="Checking available dates..." />
+                <TrimlyLoader type="section" context="appointments" message="Checking available dates..." />
               ) : catalogError ? (
                 <ErrorBanner
                   message="Unable to load available dates. Please try again."

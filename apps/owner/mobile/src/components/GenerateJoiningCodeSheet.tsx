@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Pressable, Share, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { formatShopJoinCode, StaffJoinCodeRole } from '@quickcut/shared';
-import { AppText, Button, Card, ErrorBanner, Input, ModalSheet, useTheme } from '@quickcut/ui';
+import { AppText, Button, Card, ErrorBanner, Input, ModalSheet, useTheme, trimlyAlert } from '@quickcut/ui';
 import { generateOwnerJoinCode } from '../services/ownerOperationsService';
 import { formatSwitchCodeDateTime } from './SwitchCodesList';
 
@@ -125,7 +125,7 @@ export function GenerateJoiningCodeSheet({
         ].join('\n')
       });
     } catch {
-      Alert.alert('Share Failed', 'Could not open share dialog.');
+      trimlyAlert('Share Failed', 'Could not open share dialog.');
     }
   };
 

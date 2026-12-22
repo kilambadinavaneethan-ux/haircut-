@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Linking, Alert } from 'react-native';
+import { Linking } from 'react-native';
 import { getSupabaseClient } from '@quickcut/shared';
-import { AppText, Card, Button } from '@quickcut/ui';
+import { AppText, Card, Button, trimlyAlert } from '@quickcut/ui';
 import {
   cancelPendingCheckout,
   joinShopQueue,
@@ -82,13 +82,13 @@ export function Payments({ customerId, refreshing }: { customerId: string; refre
                   try {
                     const outcome = await verifyPendingOrder(order.id);
                     await loadOrders();
-                    Alert.alert(
+                    trimlyAlert(
                       'Payment Status',
                       `Current order status: ${outcome.status.replaceAll('_', ' ')}.`
                     );
                   } catch (err: unknown) {
                     const msg = err instanceof Error ? err.message : 'Unable to verify right now.';
-                    Alert.alert('Verification Unavailable', msg);
+                    trimlyAlert('Verification Unavailable', msg);
                   } finally {
                     setBusyId(null);
                   }
@@ -105,7 +105,7 @@ export function Payments({ customerId, refreshing }: { customerId: string; refre
                       try {
                         await Linking.openURL(checkoutUrl(order.checkout_url));
                       } catch {
-                        Alert.alert('Could not open checkout');
+                        trimlyAlert('Could not open checkout');
                       }
                     }}
                   />
@@ -125,7 +125,7 @@ export function Payments({ customerId, refreshing }: { customerId: string; refre
                     } catch (err: unknown) {
                       const msg =
                         err instanceof Error ? err.message : 'Could not cancel pending checkout.';
-                      Alert.alert('Cancel Failed', msg);
+                      trimlyAlert('Cancel Failed', msg);
                     } finally {
                       setBusyId(null);
                     }
@@ -152,11 +152,11 @@ export function Payments({ customerId, refreshing }: { customerId: string; refre
                     if ('url' in next && next.url) {
                       await Linking.openURL(checkoutUrl(next.url));
                     } else if ('entryId' in next && next.entryId) {
-                      Alert.alert('Queue Joined', 'Your queue ticket is confirmed.');
+                      trimlyAlert('Queue Joined', 'Your queue ticket is confirmed.');
                     }
                   } catch (err: unknown) {
                     const msg = err instanceof Error ? err.message : 'Checkout unavailable';
-                    Alert.alert('Retry Unavailable', msg);
+                    trimlyAlert('Retry Unavailable', msg);
                   } finally {
                     setBusyId(null);
                   }

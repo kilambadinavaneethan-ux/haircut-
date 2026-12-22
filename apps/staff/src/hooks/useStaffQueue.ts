@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, Share } from 'react-native';
+import { trimlyAlert } from '@quickcut/ui';
+import { AppState, Share } from 'react-native';
 import {
   type Barber,
   calculateShopCurrentWait,
@@ -212,7 +213,7 @@ export function useStaffQueue({
         await callQueueEntry(userId, entry, chair);
         await handleRefresh();
       } catch (err: unknown) {
-        Alert.alert('Cannot Call Customer', err instanceof Error ? err.message : 'Retry later');
+        trimlyAlert('Cannot Call Customer', err instanceof Error ? err.message : 'Retry later');
       }
     },
     [chair, handleRefresh, userId]
@@ -225,7 +226,7 @@ export function useStaffQueue({
         await skipQueueEntry(userId, entry);
         await handleRefresh();
       } catch (err: unknown) {
-        Alert.alert('Cannot Skip Customer', err instanceof Error ? err.message : 'Retry later');
+        trimlyAlert('Cannot Skip Customer', err instanceof Error ? err.message : 'Retry later');
       }
     },
     [handleRefresh, userId]
@@ -238,7 +239,7 @@ export function useStaffQueue({
         await recallSkippedEntry(userId, entry);
         await handleRefresh();
       } catch (err: unknown) {
-        Alert.alert('Cannot Recall Customer', err instanceof Error ? err.message : 'Retry later');
+        trimlyAlert('Cannot Recall Customer', err instanceof Error ? err.message : 'Retry later');
       }
     },
     [handleRefresh, userId]
@@ -263,7 +264,7 @@ export function useStaffQueue({
         await handleRefresh();
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : 'Could not start service';
-        Alert.alert('Cannot Start Service', msg);
+        trimlyAlert('Cannot Start Service', msg);
       }
     },
     [handleRefresh, userId, chair]
@@ -278,7 +279,7 @@ export function useStaffQueue({
       const performComplete = () => {
         const fee = entry.is_walkin ? (entry.fee_paise ?? 0) : 0;
         const choose = (collect: boolean) =>
-          Alert.alert(
+          trimlyAlert(
             'Confirm service payment',
             entry.final_price_paise == null
               ? 'Unknown price. Reconcile separately.'
@@ -289,7 +290,7 @@ export function useStaffQueue({
               { text: 'Cancel', style: 'cancel' }
             ]
           );
-        Alert.alert(
+        trimlyAlert(
           'Complete ticket #' + entry.queue_number,
           fee > 0
             ? 'Walk-in convenience fee ₹' + fee / 100
@@ -310,7 +311,7 @@ export function useStaffQueue({
           const servicePaise = entry.final_price_paise ?? 0;
           const feePaise = entry.is_walkin && collect ? (entry.fee_paise ?? 0) : 0;
           const totalPaise = servicePaise + feePaise;
-          Alert.alert(
+          trimlyAlert(
             'Service Completed',
             `Ticket #${entry.queue_number} marked ${method.toUpperCase()} (₹${totalPaise / 100}).`,
             [
@@ -336,12 +337,12 @@ export function useStaffQueue({
           );
         } catch (err: unknown) {
           const msg = err instanceof Error ? err.message : 'Could not complete service';
-          Alert.alert('Error', msg);
+          trimlyAlert('Error', msg);
         }
       };
 
       if (isOnlineCustomer && !isCheckedIn && entry.status !== 'in_service') {
-        Alert.alert(
+        trimlyAlert(
           'Arrival Unverified',
           `Customer #${entry.queue_number} has not scanned their arrival QR pass. Verify arrival now?`,
           [
@@ -367,7 +368,7 @@ export function useStaffQueue({
   const handleMarkCancelled = useCallback(
     (entry: QueueEntryWithDetails) => {
       if (!userId) return;
-      Alert.alert(
+      trimlyAlert(
         'Cancel Ticket',
         `Cancel ticket #${entry.queue_number} (${getQueueEntryCustomerDisplayName(entry, 'Customer')})?`,
         [
@@ -385,7 +386,7 @@ export function useStaffQueue({
                 );
                 await handleRefresh();
               } catch {
-                Alert.alert('Error', 'Could not cancel ticket');
+                trimlyAlert('Error', 'Could not cancel ticket');
               }
             }
           }
@@ -398,7 +399,7 @@ export function useStaffQueue({
   const handleMarkNoShow = useCallback(
     (entry: QueueEntryWithDetails) => {
       if (!userId) return;
-      Alert.alert('Mark Customer No-Show', `Customer #${entry.queue_number} did not show up?`, [
+      trimlyAlert('Mark Customer No-Show', `Customer #${entry.queue_number} did not show up?`, [
         { text: 'Back', style: 'cancel' },
         {
           text: 'Mark No-Show',
@@ -408,7 +409,7 @@ export function useStaffQueue({
               await updateQueueEntryStatus(userId, entry, 'no_show', 'CUSTOMER_MARKED_NO_SHOW');
               await handleRefresh();
             } catch {
-              Alert.alert('Error', 'Could not mark no-show');
+              trimlyAlert('Error', 'Could not mark no-show');
             }
           }
         }
@@ -447,7 +448,7 @@ export function useStaffQueue({
         await reassignQueueEntryStylist(userId, entry, barberId);
         await handleRefresh();
       } catch (err: unknown) {
-        Alert.alert(
+        trimlyAlert(
           'Reassign Failed',
           err instanceof Error ? err.message : 'Could not reassign stylist'
         );
@@ -461,9 +462,9 @@ export function useStaffQueue({
       if (!userId) return;
       try {
         await reportQueueIssue(userId, entry, reason);
-        Alert.alert('Issue Reported', `Logged issue for ticket #${entry.queue_number}.`);
+        trimlyAlert('Issue Reported', `Logged issue for ticket #${entry.queue_number}.`);
       } catch {
-        Alert.alert('Error', 'Could not submit issue report.');
+        trimlyAlert('Error', 'Could not submit issue report.');
       }
     },
     [userId]
@@ -503,7 +504,7 @@ export function useStaffQueue({
       setAssignedShop(prev => (prev ? { ...prev, is_queue_paused: nextState } : prev));
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to update pause state';
-      Alert.alert('Error', msg);
+      trimlyAlert('Error', msg);
     }
   }, [assignedShop, isQueuePaused, setAssignedShop, setIsQueuePaused, userId]);
 
@@ -518,7 +519,7 @@ export function useStaffQueue({
         await advanceServiceStage(userId, entryServiceId, status, nextStylistId);
         await handleRefresh();
       } catch (err: unknown) {
-        Alert.alert(
+        trimlyAlert(
           'Stage Update Failed',
           err instanceof Error ? err.message : 'Could not update service stage'
         );
@@ -545,7 +546,7 @@ export function useStaffQueue({
           );
           await handleRefresh();
         } catch (err: unknown) {
-          Alert.alert('Appointment Update Failed', formatAppointmentActionError(err, nextStatus));
+          trimlyAlert('Appointment Update Failed', formatAppointmentActionError(err, nextStatus));
         } finally {
           processingApptRef.current = null;
           setProcessingAppointmentId(null);
@@ -553,7 +554,7 @@ export function useStaffQueue({
       };
 
       if (nextStatus === 'no_show') {
-        Alert.alert('Mark No Show?', 'Are you sure this customer missed their appointment?', [
+        trimlyAlert('Mark No Show?', 'Are you sure this customer missed their appointment?', [
           { text: 'Keep', style: 'cancel' },
           { text: 'Mark No Show', style: 'destructive', onPress: () => void runUpdate() }
         ]);

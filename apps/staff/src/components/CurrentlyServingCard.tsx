@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   type Barber,
@@ -8,7 +8,7 @@ import {
   type Language,
   QueueEntryWithDetails
 } from '@quickcut/shared';
-import { AppText, Button, Card, Chip, ModalSheet, StatusPill, useTheme } from '@quickcut/ui';
+import { AppText, Button, Card, Chip, ModalSheet, StatusPill, useTheme, trimlyAlert } from '@quickcut/ui';
 import { formatElapsedMmSs } from '../utils/staffFormat';
 import { staffT } from '../utils/staffI18n';
 
@@ -89,7 +89,7 @@ export function CurrentlyServingCard({
 
   const handlePrimaryComplete = () => {
     if (hasPendingStages && activeStage && onAdvanceStage) {
-      Alert.alert(
+      trimlyAlert(
         'Additional Services Pending',
         `${servicesList.length - completedStagesCount} of ${servicesList.length} services are not marked done yet. Complete "${activeStage.service_name_snapshot}" first or finish the entire booking?`,
         [

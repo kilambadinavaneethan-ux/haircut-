@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import {
   callSupabaseRpc,
   getSupabaseClient,
@@ -17,7 +17,8 @@ import {
   Screen,
   StatusPill,
   UI_FLOATING_TAB_BAR_HEIGHT,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 
 type CategoryFilterKey = 'all' | 'men' | 'women' | 'common';
@@ -104,7 +105,7 @@ export function ServiceCategoriesScreen({ bottomInset, onBack }: ServiceCategori
   const handleSaveCategory = async () => {
     const trimmed = name.trim();
     if (!trimmed) {
-      Alert.alert('Validation', 'Please enter a category name.');
+      trimlyAlert('Validation', 'Please enter a category name.');
       return;
     }
     setSaving(true);
@@ -124,7 +125,7 @@ export function ServiceCategoriesScreen({ bottomInset, onBack }: ServiceCategori
           error && typeof error === 'object' && 'message' in error
             ? String((error as { message?: unknown }).message ?? 'Could not save category.')
             : 'Could not save category.';
-        Alert.alert('Error', msg);
+        trimlyAlert('Error', msg);
       } else {
         setName('');
         setNameTamil('');
@@ -149,7 +150,7 @@ export function ServiceCategoriesScreen({ bottomInset, onBack }: ServiceCategori
         error && typeof error === 'object' && 'message' in error
           ? String((error as { message?: unknown }).message ?? 'Could not update category.')
           : 'Could not update category.';
-      Alert.alert('Error', msg);
+      trimlyAlert('Error', msg);
     } else {
       await loadCategories();
     }

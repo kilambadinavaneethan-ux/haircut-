@@ -1,4 +1,5 @@
-import { Alert, Linking, Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
+import { trimlyAlert } from '../components/popups/TrimlyPopupProvider';
 
 /**
  * Opens the phone's system Location settings screen directly (Android Location Source Settings
@@ -6,7 +7,7 @@ import { Alert, Linking, Platform } from 'react-native';
  */
 export async function openDeviceLocationSettings(): Promise<boolean> {
   if (Platform.OS === 'web') {
-    Alert.alert(
+    trimlyAlert(
       'Location Off',
       'Turn on Location access in your browser site settings or device settings and try again.'
     );
@@ -26,7 +27,7 @@ export async function openDeviceLocationSettings(): Promise<boolean> {
     await Linking.openSettings();
     return true;
   } catch {
-    Alert.alert(
+    trimlyAlert(
       'Location Services Off',
       'Open your phone Settings and turn on Location (GPS), then return to the app.'
     );

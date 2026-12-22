@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppText, Card, useTheme } from '@quickcut/ui';
+import { TrimlyLoader } from '../../components/loading';
 import {
   fetchSalonQualityAnalysis,
   type SalonQualityAnalysis
@@ -39,7 +40,7 @@ export function ShopAnalysisSection({ shopId }: ShopAnalysisSectionProps) {
   if (loading) {
     return (
       <View style={styles.centerBox}>
-        <ActivityIndicator size="small" color="#C9A968" />
+        <TrimlyLoader type="inline" context="reviews" size={32} showMessage={false} colorOverride="#C9A968" />
         <AppText variant="caption" color="secondary">
           Loading Trimly Analysis...
         </AppText>

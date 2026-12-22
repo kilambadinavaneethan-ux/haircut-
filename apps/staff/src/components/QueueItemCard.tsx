@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   type Barber,
@@ -8,7 +8,7 @@ import {
   type Language,
   QueueEntryWithDetails
 } from '@quickcut/shared';
-import { AppText, Button, Card, ModalSheet, StatusPill, useTheme } from '@quickcut/ui';
+import { AppText, Button, Card, ModalSheet, StatusPill, useTheme, trimlyAlert } from '@quickcut/ui';
 import { formatWaitedDuration } from '../utils/staffFormat';
 import { staffT } from '../utils/staffI18n';
 
@@ -211,7 +211,7 @@ export function QueueItemCard({
                 style={[styles.menuItem, { borderColor: theme.colors.border }]}
                 onPress={() => {
                   setMenuVisible(false);
-                  Alert.alert(
+                  trimlyAlert(
                     'Skip Customer?',
                     `Move #${entry.queue_number} (${customerName}) to skipped list?`,
                     [

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { formatDurationHM } from '@quickcut/shared';
 import {
   AppText,
@@ -10,7 +10,8 @@ import {
   ModalSheet,
   StatCard,
   StatusPill,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 import {
   type AttendanceSessionRow,
@@ -48,7 +49,7 @@ export function MyAttendanceSheet({ visible, onClose }: MyAttendanceSheetProps) 
 
   const handleSubmitCorrection = async () => {
     if (!corrTarget || corrReason.trim().length < 5) {
-      Alert.alert('Reason Required', 'Please describe the correction needed (min 5 characters).');
+      trimlyAlert('Reason Required', 'Please describe the correction needed (min 5 characters).');
       return;
     }
     setSavingCorr(true);
@@ -58,10 +59,10 @@ export function MyAttendanceSheet({ visible, onClose }: MyAttendanceSheetProps) 
     });
     setSavingCorr(false);
     if (!res.success) {
-      Alert.alert('Failed', res.message);
+      trimlyAlert('Failed', res.message);
       return;
     }
-    Alert.alert('Submitted', res.message);
+    trimlyAlert('Submitted', res.message);
     setCorrTarget(null);
     setCorrReason('');
     await load();

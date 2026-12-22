@@ -1,4 +1,5 @@
-import { Alert, Platform, Vibration } from 'react-native';
+import { Platform, Vibration } from 'react-native';
+import { trimlyAlert } from '@quickcut/ui';
 import { getSupabaseClient, COLORS } from '@quickcut/shared';
 
 interface NotificationPermissionResponse {
@@ -235,7 +236,7 @@ export async function notifyTurnProximity(
     }
   }
 
-  Alert.alert(title, body);
+  trimlyAlert(title, body);
 }
 
 /**

@@ -1,10 +1,10 @@
 import { customerSupabaseStorage } from '../services/supabaseStorage';
 import { queueSnapshot, retryDelay } from '../utils/queueState';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, Linking, Platform } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
 import { resolveDeviceCoordinates, type SalonFilterCategory } from '@quickcut/shared';
-import { openDeviceLocationSettings } from '@quickcut/ui';
+import { openDeviceLocationSettings, trimlyAlert } from '@quickcut/ui';
 import type { ShopsMapHandle } from '../components/ShopsMap';
 import {
   DISCOVERY_REFRESH_MS,
@@ -81,7 +81,7 @@ export function useShopsDiscovery(
               : [];
           if (alive) setFavourites(merged);
         } catch {
-          if (alive) Alert.alert('Could not load favourites');
+          if (alive) trimlyAlert('Could not load favourites');
         }
       })();
     return () => {
@@ -97,7 +97,7 @@ export function useShopsDiscovery(
       setFavourites(next);
       void syncCustomerFavourite(userId, shopId, added).catch(() => undefined);
     } catch {
-      Alert.alert('Could not save favourites on this device');
+      trimlyAlert('Could not save favourites on this device');
     }
   };
   const [salonCategory, setSalonCategory] = useState<SalonFilterCategory>('all');
@@ -349,7 +349,7 @@ export function useShopsDiscovery(
           if (outcome.reason === 'permission_denied') {
             setLocationStatus('denied');
             if (animateOnSuccess) {
-              Alert.alert(
+              trimlyAlert(
                 'Location Permission Needed',
                 outcome.canAskAgain
                   ? 'Allow location access to find your current position on the map.'
@@ -390,7 +390,7 @@ export function useShopsDiscovery(
 
           setLocationStatus('unavailable');
           if (animateOnSuccess) {
-            Alert.alert(
+            trimlyAlert(
               'Location Unavailable',
               'Could not detect your GPS location right now. Make sure GPS or Wi-Fi location is enabled and try again.'
             );
@@ -407,7 +407,7 @@ export function useShopsDiscovery(
       } catch {
         setLocationStatus('unavailable');
         if (animateOnSuccess) {
-          Alert.alert(
+          trimlyAlert(
             'Location Unavailable',
             'Could not detect your current location right now. Please try again.'
           );

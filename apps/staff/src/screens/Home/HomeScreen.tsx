@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   type Barber,
@@ -20,7 +20,8 @@ import {
   Screen,
   StatusPill,
   UI_FLOATING_TAB_BAR_HEIGHT,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 import { CurrentlyServingCard } from '../../components/CurrentlyServingCard';
 import { QueueItemCard } from '../../components/QueueItemCard';
@@ -139,7 +140,7 @@ export function HomeScreen({
 
   async function changeShift(action: 'break' | 'resume' | 'shift_end', durationMinutes?: number) {
     if (!chair) {
-      Alert.alert('Chair Not Assigned', 'Ask your salon owner to assign a chair to your account.');
+      trimlyAlert('Chair Not Assigned', 'Ask your salon owner to assign a chair to your account.');
       return;
     }
     setAvailabilityBusy(true);
@@ -163,7 +164,7 @@ export function HomeScreen({
       onRefresh();
       setAvailabilityOpen(false);
     } catch (e) {
-      Alert.alert('Chair unavailable', e instanceof Error ? e.message : 'Retry later');
+      trimlyAlert('Chair unavailable', e instanceof Error ? e.message : 'Retry later');
     } finally {
       setAvailabilityBusy(false);
     }
@@ -171,13 +172,13 @@ export function HomeScreen({
 
   const handleEndShiftConfirm = () => {
     if (inChairEntry) {
-      Alert.alert(
+      trimlyAlert(
         'Finish Active Service',
         'Complete or transfer the active customer before ending your shift.'
       );
       return;
     }
-    Alert.alert('End Shift?', 'New bookings will pause for your chair.', [
+    trimlyAlert('End Shift?', 'New bookings will pause for your chair.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'End Shift',

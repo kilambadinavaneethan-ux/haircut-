@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Alert } from 'react-native';
-import { AppText, Button, Card } from '@quickcut/ui';
+
+import { AppText, Button, Card, trimlyAlert } from '@quickcut/ui';
 import { getSupabaseClient } from '@quickcut/shared';
 
 type Review = {
@@ -45,9 +45,9 @@ export function ShopReviews({ shopId }: { shopId: string }) {
       );
       if (error) throw error;
       setReportedIds(prev => ({ ...prev, [queueId]: true }));
-      Alert.alert('Reported', 'Thank you. Our moderation team will review this feedback.');
+      trimlyAlert('Reported', 'Thank you. Our moderation team will review this feedback.');
     } catch {
-      Alert.alert('Report failed', 'Could not report review right now.');
+      trimlyAlert('Report failed', 'Could not report review right now.');
     }
   }
 

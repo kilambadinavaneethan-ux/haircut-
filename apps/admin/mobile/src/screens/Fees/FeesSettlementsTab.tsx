@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Share,
   StyleSheet,
   TouchableOpacity,
@@ -19,7 +18,8 @@ import {
   ModalSheet,
   SearchBar,
   StatusPill,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 import type { SettlementOverview, SettlementShopRow } from '../../../../governance';
 import { recordShopSettlementRpc } from '../../services/adminFeesService';
@@ -213,13 +213,13 @@ export function FeesSettlementsTab({
         notes: recordNotes
       });
       if (!res.ok) {
-        Alert.alert('Settlement Failed', res.error || 'Could not record settlement.');
+        trimlyAlert('Settlement Failed', res.error || 'Could not record settlement.');
         setRecordConfirming(false);
         return;
       }
       setRecordOpen(false);
       setRecordConfirming(false);
-      Alert.alert(
+      trimlyAlert(
         'Settlement Recorded',
         `${formatInr(check.amountPaise)} recorded for ${detailRow.shop_name}.`
       );

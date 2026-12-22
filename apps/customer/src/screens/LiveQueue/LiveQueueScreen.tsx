@@ -1,7 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
   Linking,
   RefreshControl,
   ScrollView,
@@ -11,6 +9,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { TrimlyButtonLoader } from '../../components/loading';
 import {
   formatCurrencyINR,
   generateQueueQRPayload,
@@ -30,7 +29,8 @@ import {
   StatusPill,
   UI_FLOATING_TAB_BAR_HEIGHT,
   usePreferences,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 import type { ActiveTicketViewState } from '../../hooks/useActiveTicket';
 import { useLiveQueue } from '../../hooks/useLiveQueue';
@@ -255,7 +255,7 @@ export function LiveQueueScreen({
           await leaveQueue();
         } catch (err: unknown) {
           const message = err instanceof Error ? err.message : 'Could not leave queue';
-          Alert.alert('Unable to Leave Queue', message);
+          trimlyAlert('Unable to Leave Queue', message);
         }
       }
     });
@@ -320,7 +320,7 @@ export function LiveQueueScreen({
           ]}
         >
           {refreshing ? (
-            <ActivityIndicator size="small" color={theme.colors.ink} />
+            <TrimlyButtonLoader size={18} color={theme.colors.ink} />
           ) : (
             <Ionicons name="refresh-outline" size={20} color={theme.colors.ink} />
           )}
@@ -405,7 +405,7 @@ export function LiveQueueScreen({
                   try {
                     await Linking.openURL(checkoutUrl(pendingOrder.checkout_url));
                   } catch {
-                    Alert.alert('Checkout link expired', 'Cancel and start a fresh checkout.');
+                    trimlyAlert('Checkout link expired', 'Cancel and start a fresh checkout.');
                   }
                 }}
               />
@@ -837,7 +837,7 @@ export function LiveQueueScreen({
               ]}
             >
               {cancelling ? (
-                <ActivityIndicator size="small" color={theme.colors.status.danger.text} />
+                <TrimlyButtonLoader size={18} color={theme.colors.status.danger.text} />
               ) : (
                 <Ionicons name="exit-outline" size={16} color={theme.colors.status.danger.text} />
               )}

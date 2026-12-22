@@ -38,7 +38,8 @@ import {
   StatCard,
   StatusPill,
   UI_FLOATING_TAB_BAR_HEIGHT,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 
 type ControlTab = 'settings' | 'salons' | 'history' | 'analytics';
@@ -309,7 +310,7 @@ export function WorkforceControlScreen({
       setChangeReason('');
       await load();
     } catch (err) {
-      Alert.alert('Update Failed', sanitizeLocationError(err));
+      trimlyAlert('Update Failed', sanitizeLocationError(err));
     } finally {
       setSavingMaster(false);
     }
@@ -317,14 +318,14 @@ export function WorkforceControlScreen({
 
   const handleMasterSwitchPress = (nextValue: boolean) => {
     if (!canToggleMaster) {
-      Alert.alert(
+      trimlyAlert(
         'Super Admin Only',
         'Only a Super Admin can turn the global Staff Location Restriction switch ON or OFF.'
       );
       return;
     }
     if (!nextValue) {
-      Alert.alert(
+      trimlyAlert(
         'Disable Staff Location Restriction?',
         'Staff members will be able to perform their authorized salon operations from any location across the platform.',
         [
@@ -337,7 +338,7 @@ export function WorkforceControlScreen({
         ]
       );
     } else {
-      Alert.alert(
+      trimlyAlert(
         'Enable Staff Location Restriction?',
         'Staff members will need to verify their workplace location before performing restricted operations.',
         [
@@ -365,10 +366,10 @@ export function WorkforceControlScreen({
       const out = data as { success?: boolean; message?: string };
       if (!out?.success) throw new Error(out?.message || 'Could not update settings.');
       setChangeReason('');
-      Alert.alert('Saved', out.message || 'Location & attendance settings updated.');
+      trimlyAlert('Saved', out.message || 'Location & attendance settings updated.');
       await load();
     } catch (err) {
-      Alert.alert('Save Failed', sanitizeLocationError(err));
+      trimlyAlert('Save Failed', sanitizeLocationError(err));
     } finally {
       setSaving(false);
     }
@@ -404,12 +405,12 @@ export function WorkforceControlScreen({
 
     const validation = validateMasterWorkforceSettings(candidate);
     if (!validation.valid) {
-      Alert.alert('Invalid Configuration', validation.error || 'Please check your settings.');
+      trimlyAlert('Invalid Configuration', validation.error || 'Please check your settings.');
       return;
     }
 
     if (validation.warnsLargeRadius) {
-      Alert.alert(
+      trimlyAlert(
         `Large Radius (${formatDistanceEquivalent(candidate.default_allowed_radius_m)})`,
         'A larger radius allows staff to perform salon operations farther away from the workplace.',
         [
@@ -428,7 +429,7 @@ export function WorkforceControlScreen({
 
   const handleResetDefaults = () => {
     if (!canToggleMaster) return;
-    Alert.alert(
+    trimlyAlert(
       'Reset to Defaults?',
       'Restore all global location & attendance switches and thresholds to platform defaults (100m / 150m / 5m / 50m / 30m / 60s)?',
       [
@@ -449,9 +450,9 @@ export function WorkforceControlScreen({
                 if (!out?.success) throw new Error(out?.message || 'Reset failed.');
                 setChangeReason('');
                 await load();
-                Alert.alert('Defaults Restored', 'Workforce settings reset to defaults.');
+                trimlyAlert('Defaults Restored', 'Workforce settings reset to defaults.');
               } catch (err) {
-                Alert.alert('Reset Failed', sanitizeLocationError(err));
+                trimlyAlert('Reset Failed', sanitizeLocationError(err));
               } finally {
                 setSaving(false);
               }
@@ -482,7 +483,7 @@ export function WorkforceControlScreen({
       );
       await load();
     } catch (err) {
-      Alert.alert('Update Failed', sanitizeLocationError(err));
+      trimlyAlert('Update Failed', sanitizeLocationError(err));
     } finally {
       setSavingSalonId(null);
     }

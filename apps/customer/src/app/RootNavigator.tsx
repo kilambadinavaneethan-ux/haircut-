@@ -1,8 +1,6 @@
 import { watchPush } from '../services/notifications';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
   Animated,
   AppState,
   type AppStateStatus,
@@ -21,7 +19,8 @@ import {
   openDeviceLocationSettings,
   TrimlyLogo,
   usePreferences,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 import { LocationPickerSheet } from '../components/LocationPickerSheet';
 import {
@@ -29,6 +28,7 @@ import {
   type LocationDetectionPhase
 } from '../components/startup/LocationDetectionScreen';
 import { TrimlySplashScreen } from '../components/startup/TrimlySplashScreen';
+import { TrimlyFullScreenLoader } from '../components/loading';
 import { CUSTOMER_TABS, CustomerTabKey } from '../constants/customer';
 import { useActiveTicket } from '../hooks/useActiveTicket';
 import { useAuthSession } from '../hooks/useAuthSession';
@@ -464,13 +464,13 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
 
   if (authLoading) {
     return (
-      <View style={[styles.loadingScreen, { backgroundColor: '#381B15' }]}>
-        <StatusBar style="light" />
-        <TrimlyLogo variant="transparent" size={96} accessibilityLabel="Trimly" />
-        <ActivityIndicator size="small" color="#C9A968" style={{ marginTop: 14 }} />
-        <AppText variant="caption" style={{ color: '#FAF8F3', marginTop: 8 }}>
-          Opening Trimly...
-        </AppText>
+      <View style={styles.loadingScreen}>
+        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
+        <TrimlyFullScreenLoader
+          visible
+          context="startup"
+          message={language === 'ta' ? 'டிரிம்லி திறக்கிறது...' : 'Opening Trimly...'}
+        />
       </View>
     );
   }
@@ -564,7 +564,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         .eq('status', 'approved')
         .maybeSingle();
       if (error || !data) {
-        Alert.alert('Salon Unavailable', 'This salon is currently not accepting new bookings.');
+        trimlyAlert('Salon Unavailable', 'This salon is currently not accepting new bookings.');
         return;
       }
       targetShop = {

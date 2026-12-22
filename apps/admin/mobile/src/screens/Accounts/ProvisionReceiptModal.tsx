@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Alert, Share, StyleSheet, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { AppText, Button, DetailRow, ModalSheet } from '@quickcut/ui';
+import { AppText, Button, DetailRow, ModalSheet, trimlyAlert } from '@quickcut/ui';
 import { ProvisionedAccountReceipt } from '../../constants/admin';
 
 interface ProvisionReceiptModalProps {
@@ -104,7 +104,7 @@ export function ProvisionReceiptModal({
                 try {
                   await Share.share({ message: receiptMessage });
                 } catch {
-                  Alert.alert('Share Failed', 'Could not open share dialog.');
+                  trimlyAlert('Share Failed', 'Could not open share dialog.');
                 }
               }}
               style={styles.flexBtn}

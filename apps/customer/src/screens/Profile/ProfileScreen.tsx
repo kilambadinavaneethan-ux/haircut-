@@ -1,7 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
   BackHandler,
   ScrollView,
   Share,
@@ -13,6 +11,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { TrimlyLoader } from '../../components/loading';
 import {
   CustomerGender,
   type CustomerWallet,
@@ -29,7 +28,8 @@ import {
   TrimlyLogo,
   UI_FLOATING_TAB_BAR_HEIGHT,
   usePreferences,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 import { CustomerAvatar } from '../../components/CustomerAvatar';
 import { useLocalProfilePhoto } from '../../hooks/useLocalProfilePhoto';
@@ -199,7 +199,7 @@ export function ProfileScreen({
   const handleSaveProfile = async () => {
     if (!profile?.id) return;
     if (!fullNameInput.trim()) {
-      Alert.alert('Invalid Name', 'Please enter your full name.');
+      trimlyAlert('Invalid Name', 'Please enter your full name.');
       return;
     }
     if (genderInput !== 'male' && genderInput !== 'female') {
@@ -226,7 +226,7 @@ export function ProfileScreen({
               typeof (err as { message?: unknown }).message === 'string'
             ? (err as { message: string }).message
             : 'Could not save profile.';
-      Alert.alert('Update Failed', msg);
+      trimlyAlert('Update Failed', msg);
       showNotice('error', msg);
     } finally {
       setSavingProfile(false);
@@ -242,7 +242,7 @@ export function ProfileScreen({
       setTimeout(() => setCopiedId(false), 2000);
       showNotice('success', `Customer ID ${code} copied.`);
     } catch {
-      Alert.alert('Customer ID', code);
+      trimlyAlert('Customer ID', code);
     }
   };
 
@@ -549,7 +549,7 @@ export function ProfileScreen({
 
               {loadingWallet && !wallet ? (
                 <View style={styles.walletLoadingRow}>
-                  <ActivityIndicator size="small" color="#C9A968" />
+                  <TrimlyLoader type="inline" context="wallet" size={22} showMessage={false} colorOverride="#C9A968" darkModeOverride />
                   <AppText variant="caption" style={{ color: '#DCCCB8' }}>
                     Loading wallet balance...
                   </AppText>

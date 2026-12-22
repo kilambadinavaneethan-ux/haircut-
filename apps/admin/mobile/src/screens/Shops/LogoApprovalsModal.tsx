@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Image,
   Modal,
@@ -30,7 +29,8 @@ import {
   FullscreenImageViewer,
   SalonLogo,
   StatusPill,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 import { type OwnerSummary } from '../../constants/admin';
 import {
@@ -221,7 +221,7 @@ export function LogoApprovalsModal({
 
   const confirmRemove = (item: ApprovalRowItem) => {
     const label = item.imageType === 'logo' ? 'logo' : 'shop cover photo';
-    Alert.alert(
+    trimlyAlert(
       `Remove ${label}?`,
       `This removes only the ${label} for ${item.shop.name}. The other image type will not be affected.`,
       [
@@ -535,6 +535,7 @@ export function LogoApprovalsModal({
         >
           <View style={styles.rejectBackdrop}>
             <View
+              accessibilityViewIsModal
               style={[
                 styles.rejectCard,
                 { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
@@ -713,13 +714,13 @@ const styles = StyleSheet.create({
   },
   rejectBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(33, 28, 24, 0.56)',
     justifyContent: 'center',
     padding: 20
   },
   rejectCard: {
     borderWidth: 1,
-    borderRadius: 18,
+    borderRadius: 22,
     padding: 16,
     gap: 12
   },

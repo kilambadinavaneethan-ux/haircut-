@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
+  PanResponder,
   Platform,
   ScrollView,
   StyleProp,
@@ -11,70 +12,128 @@ import {
   ViewStyle
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { POPUP_THEME } from '@quickcut/shared';
 import { useTheme } from '../theme';
 import { AppText } from './AppText';
 import { IconButton } from './IconButton';
+import { getActivePopupBridge, trimlyAlert } from './popups/TrimlyPopupProvider';
+
+export type ModalSheetSnapPoint = '40%' | '65%' | '90%' | 'full';
 
 export interface ModalSheetProps {
   visible: boolean;
   onClose: () => void;
   title?: string;
   subtitle?: string;
+  snapPoint?: ModalSheetSnapPoint;
+  confirmBeforeClose?: boolean;
+  confirmCloseMessage?: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }
+
+const SNAP_MAX_HEIGHT: Record<ModalSheetSnapPoint, ViewStyle['maxHeight']> = {
+  '40%': '46%',
+  '65%': '68%',
+  '90%': '90%',
+  full: '97%'
+};
 
 export function ModalSheet({
   visible,
   onClose,
   title,
   subtitle,
+  snapPoint = '90%',
+  confirmBeforeClose = false,
+  confirmCloseMessage = 'You have unsaved changes. Discard them and close?',
   children,
   footer,
   style
 }: ModalSheetProps) {
   const theme = useTheme();
+  const pal = POPUP_THEME[theme.mode];
   const insets = useSafeAreaInsets();
 
+  const requestClose = () => {
+    if (!confirmBeforeClose) {
+      onClose();
+      return;
+    }
+    const bridge = getActivePopupBridge();
+    if (bridge) {
+      bridge.confirm({
+        title: 'Discard Changes?',
+        message: confirmCloseMessage,
+        icon: 'warning-outline',
+        confirmLabel: 'Discard',
+        cancelLabel: 'Keep Editing',
+        destructive: true,
+        onConfirm: onClose
+      });
+      return;
+    }
+    trimlyAlert('Discard Changes?', confirmCloseMessage, [
+      { text: 'Keep Editing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: onClose }
+    ]);
+  };
+
+  // Drag-handle-only swipe-to-dismiss so gestures never conflict with inner ScrollView / maps / zoom
+  const handlePan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderRelease: (_, g) => {
+        if (g.dy > 48) {
+          requestClose();
+        }
+      }
+    })
+  ).current;
+
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={requestClose}>
       <KeyboardAvoidingView
-        style={[styles.backdrop, { backgroundColor: theme.colors.overlay }]}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={[styles.backdrop, { backgroundColor: pal.overlay }]}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <TouchableOpacity
           style={styles.dismissArea}
           activeOpacity={1}
           accessibilityRole="button"
           accessibilityLabel="Close modal"
-          onPress={onClose}
+          onPress={requestClose}
         />
 
         <View
+          accessibilityViewIsModal
           style={[
             styles.sheet,
             {
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.colors.border,
-              borderTopLeftRadius: theme.radius.xl,
-              borderTopRightRadius: theme.radius.xl,
+              maxHeight: SNAP_MAX_HEIGHT[snapPoint],
+              backgroundColor: pal.surface,
+              borderColor: pal.border,
+              borderTopLeftRadius: POPUP_THEME.animation.sheetRadius,
+              borderTopRightRadius: POPUP_THEME.animation.sheetRadius,
               paddingBottom: Math.max(insets.bottom, theme.spacing.lg)
             },
             theme.shadows.lg,
             style
           ]}
         >
-          <View style={[styles.handle, { backgroundColor: theme.colors.borderStrong }]} />
+          <View {...handlePan.panHandlers} style={styles.handleTouch}>
+            <View style={[styles.handle, { backgroundColor: theme.colors.borderStrong }]} />
+          </View>
 
           {title ? (
-            <View style={[styles.header, { borderBottomColor: theme.colors.borderSubtle }]}>
+            <View style={[styles.header, { borderBottomColor: pal.border }]}>
               <View style={styles.headerText}>
-                <AppText variant="heading" weight="700" color="primary" numberOfLines={1}>
+                <AppText variant="heading" weight="800" color="primary" numberOfLines={2}>
                   {title}
                 </AppText>
                 {subtitle ? (
-                  <AppText variant="caption" color="secondary" numberOfLines={1}>
+                  <AppText variant="caption" color="secondary" numberOfLines={2}>
                     {subtitle}
                   </AppText>
                 ) : null}
@@ -82,7 +141,7 @@ export function ModalSheet({
               <IconButton
                 icon="close"
                 variant="subtle"
-                onPress={onClose}
+                onPress={requestClose}
                 accessibilityLabel="Close sheet"
               />
             </View>
@@ -91,12 +150,15 @@ export function ModalSheet({
           <ScrollView
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
+            nestedScrollEnabled
             contentContainerStyle={styles.body}
           >
             {children}
           </ScrollView>
 
-          {footer ? <View style={styles.footer}>{footer}</View> : null}
+          {footer ? (
+            <View style={[styles.footer, { borderTopColor: pal.border }]}>{footer}</View>
+          ) : null}
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -112,19 +174,20 @@ const styles = StyleSheet.create({
     flex: 1
   },
   sheet: {
-    maxHeight: '86%',
     borderTopWidth: 1,
     borderLeftWidth: 1,
     borderRightWidth: 1,
-    paddingHorizontal: 18,
-    paddingTop: 10
+    paddingHorizontal: 19,
+    paddingTop: 6
+  },
+  handleTouch: {
+    alignItems: 'center',
+    paddingVertical: 8
   },
   handle: {
-    width: 40,
+    width: 42,
     height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 12
+    borderRadius: 2
   },
   header: {
     flexDirection: 'row',
@@ -132,17 +195,19 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
     paddingBottom: 12,
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     marginBottom: 12
   },
   headerText: {
     flex: 1,
-    minWidth: 0
+    minWidth: 0,
+    gap: 2
   },
   body: {
-    paddingBottom: 12
+    paddingBottom: 14
   },
   footer: {
-    paddingTop: 8
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth
   }
 });

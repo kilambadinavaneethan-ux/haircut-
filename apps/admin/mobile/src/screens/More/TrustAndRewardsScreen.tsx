@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Switch, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   type AdminSubrole,
@@ -17,7 +17,8 @@ import {
   Screen,
   StatusPill,
   UI_FLOATING_TAB_BAR_HEIGHT,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 
 interface TrustAndRewardsScreenProps {
@@ -134,7 +135,7 @@ export function TrustAndRewardsScreen({
     reverseReward: boolean
   ) => {
     if (!canModerate) {
-      Alert.alert('Permission Denied', 'Review moderation permission required.');
+      trimlyAlert('Permission Denied', 'Review moderation permission required.');
       return;
     }
     try {
@@ -148,18 +149,18 @@ export function TrustAndRewardsScreen({
       if (error) throw error;
       await loadAll();
     } catch (err) {
-      Alert.alert('Moderation failed', sanitizeDiagnosticText(err));
+      trimlyAlert('Moderation failed', sanitizeDiagnosticText(err));
     }
   };
 
   const handlePublishDefaultWeights = async () => {
     if (!canConfigureScoring) {
-      Alert.alert('Permission Denied', 'Super Admin scoring configuration permission required.');
+      trimlyAlert('Permission Denied', 'Super Admin scoring configuration permission required.');
       return;
     }
     const weights = scoringVersion?.salon_weights ?? (DEFAULT_SALON_SCORE_WEIGHTS as unknown as Record<string, number>);
     if (!validateWeightsTotal100(weights)) {
-      Alert.alert('Invalid Weights', 'All salon scoring weights must total exactly 100%.');
+      trimlyAlert('Invalid Weights', 'All salon scoring weights must total exactly 100%.');
       return;
     }
     try {
@@ -171,10 +172,10 @@ export function TrustAndRewardsScreen({
         p_period_days: scoringVersion?.analysis_period_days ?? 90
       } as never);
       if (error) throw error;
-      Alert.alert('Published', 'New scoring configuration version published.');
+      trimlyAlert('Published', 'New scoring configuration version published.');
       await loadAll();
     } catch (err) {
-      Alert.alert('Publish failed', sanitizeDiagnosticText(err));
+      trimlyAlert('Publish failed', sanitizeDiagnosticText(err));
     }
   };
 

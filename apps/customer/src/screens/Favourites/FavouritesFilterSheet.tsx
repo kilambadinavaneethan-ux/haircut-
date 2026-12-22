@@ -60,6 +60,7 @@ export function FavouritesFilterSheet({
       <View style={styles.backdrop}>
         <TouchableOpacity style={styles.dismissArea} activeOpacity={1} onPress={onClose} />
         <View
+          accessibilityViewIsModal
           style={[
             styles.sheet,
             { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
@@ -193,15 +194,15 @@ export function FavouritesFilterSheet({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(20, 12, 8, 0.5)',
+    backgroundColor: 'rgba(33, 28, 24, 0.56)',
     justifyContent: 'flex-end'
   },
   dismissArea: {
     flex: 1
   },
   sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
     borderTopWidth: 1,
     paddingHorizontal: 18,
     paddingTop: 10,

@@ -1,6 +1,5 @@
 import React, { ComponentRef, useRef, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   LayoutChangeEvent,
   Platform,
@@ -22,7 +21,7 @@ import {
   validateTermsAccepted,
   CustomerGender
 } from '@quickcut/shared';
-import { AppText, Button, FocusableInputHandle, Screen, TrimlyLogo, useTheme } from '@quickcut/ui';
+import { AppText, Button, FocusableInputHandle, Screen, TrimlyLogo, useTheme, trimlyAlert } from '@quickcut/ui';
 import {
   sendPasswordResetEmail,
   SessionUser,
@@ -283,7 +282,7 @@ export function AuthScreen({ onAuthSuccess, onBack }: AuthScreenProps) {
       return;
     }
 
-    Alert.alert('Reset Password', `Send password reset link to ${email.trim()}?`, [
+    trimlyAlert('Reset Password', `Send password reset link to ${email.trim()}?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Send Link',

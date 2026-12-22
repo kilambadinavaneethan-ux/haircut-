@@ -1,7 +1,7 @@
 import React from 'react';
-import { Alert, Modal } from 'react-native';
+import { Modal } from 'react-native';
 import { Profile } from '@quickcut/shared';
-import { AppText, Input, Button, Screen, SectionCard } from '@quickcut/ui';
+import { AppText, Input, Button, Screen, SectionCard, trimlyAlert } from '@quickcut/ui';
 import { useAccountAccess, actions, ADMIN_SCOPES, type AdminScope } from '../../../../governance';
 export function AccountAccess({
   target,
@@ -42,7 +42,7 @@ export function AccountAccess({
                   label={actions[state]}
                   disabled={a.busy}
                   onPress={() =>
-                    Alert.alert(
+                    trimlyAlert(
                       actions[state] + '?',
                       state === 'active'
                         ? 'The user can sign in again.'
@@ -81,7 +81,7 @@ export function AccountAccess({
                       label={'Transfer ' + s.name}
                       disabled={a.busy || !a.owner.trim()}
                       onPress={() =>
-                        Alert.alert('Transfer ownership?', s.name + ' will belong to ' + a.owner, [
+                        trimlyAlert('Transfer ownership?', s.name + ' will belong to ' + a.owner, [
                           { text: 'Cancel', style: 'cancel' },
                           { text: 'Transfer', onPress: () => void a.transfer(s.id) }
                         ])

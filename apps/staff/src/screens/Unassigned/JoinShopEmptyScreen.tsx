@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Share, StyleSheet, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   type MyProfessionalProfileState,
   type RedeemShopJoinCodeResult
 } from '@quickcut/shared';
-import { AppText, Button, Card, ErrorBanner, Screen, useTheme } from '@quickcut/ui';
+import { AppText, Button, Card, ErrorBanner, Screen, useTheme, trimlyAlert } from '@quickcut/ui';
 import { JoinShopCodeForm } from '../../components/JoinShopCodeModal';
 import { StaffJoiningRequestsSheet } from '../../components/StaffJoiningRequestsSheet';
 import { StaffPrivacySettingsSheet } from '../../components/StaffPrivacySettingsSheet';
@@ -54,7 +54,7 @@ export function JoinShopEmptyScreen({
   const handleShareWorkerId = () => {
     if (!workerId) return;
     void Share.share({ message: `My Trimly Worker ID: ${workerId}` }).catch(() => {
-      Alert.alert('Trimly Worker ID', workerId);
+      trimlyAlert('Trimly Worker ID', workerId);
     });
   };
 

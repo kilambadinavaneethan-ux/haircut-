@@ -7,7 +7,8 @@ import {
   Service,
   type ServiceAudience
 } from '@quickcut/shared';
-import { AppText, EmptyState, LoadingState, ModalSheet, useTheme } from '@quickcut/ui';
+import { AppText, EmptyState, ModalSheet, useTheme } from '@quickcut/ui';
+import { TrimlyLoader } from '../../components/loading';
 import {
   type AudienceFilterOptionKey,
   getAvailableServiceAudiences
@@ -50,7 +51,7 @@ export function ShopServicesSection({
   }, [audienceFilter, services, showAudienceDropdown]);
 
   if (loading) {
-    return <LoadingState message="Loading salon menu..." />;
+    return <TrimlyLoader type="section" context="salon_detail" message="Loading salon menu..." />;
   }
 
   if (services.length === 0) {

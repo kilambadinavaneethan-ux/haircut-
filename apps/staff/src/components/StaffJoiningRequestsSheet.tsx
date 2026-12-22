@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   formatWorkerRoleLabel,
@@ -17,7 +17,8 @@ import {
   SegmentedControl,
   showConfirmDialog,
   StatusPill,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 import {
   acceptIncomingJoiningRequest,
@@ -70,7 +71,7 @@ export function StaffJoiningRequestsSheet({
 
   const handleAccept = (req: StaffIncomingJoiningRequest) => {
     if (hasActiveInChair) {
-      Alert.alert(
+      trimlyAlert(
         'Finish Active Service',
         'Complete your active customer service before switching salons.'
       );
@@ -86,10 +87,10 @@ export function StaffJoiningRequestsSheet({
         const res = await acceptIncomingJoiningRequest(req.id);
         setBusyId(null);
         if (!res.success) {
-          Alert.alert('Unable to Accept', res.message);
+          trimlyAlert('Unable to Accept', res.message);
           return;
         }
-        Alert.alert('Joined Salon', res.message);
+        trimlyAlert('Joined Salon', res.message);
         onChanged(true);
         onClose();
       }
@@ -107,7 +108,7 @@ export function StaffJoiningRequestsSheet({
         setBusyId(req.id);
         const res = await declineIncomingJoiningRequest(req.id);
         setBusyId(null);
-        if (!res.success) Alert.alert('Failed', res.message);
+        if (!res.success) trimlyAlert('Failed', res.message);
         else {
           await load();
           onChanged(false);
@@ -123,7 +124,7 @@ export function StaffJoiningRequestsSheet({
     setBusyId(req.id);
     const res = await respondToProfileAccessRequest(req.id, decision);
     setBusyId(null);
-    if (!res.success) Alert.alert('Failed', res.message);
+    if (!res.success) trimlyAlert('Failed', res.message);
     else {
       await load();
       onChanged(false);

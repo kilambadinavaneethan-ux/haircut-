@@ -1,7 +1,8 @@
 import { completeTicket, Method } from '../../../src/utils/finance';
+import { trimlyAlert } from '@quickcut/ui';
 import { queuePrice, Transaction } from '../../../src/utils/report';
 import { useCallback, useRef, useState } from 'react';
-import { Alert } from 'react-native';
+
 import {
   Barber,
   QueueEntryWithDetails,
@@ -63,7 +64,7 @@ export function useOwnerOpsActions({
     async (entry: QueueEntryWithDetails) => {
       try {
         await verifyOwnerCheckIn(entry);
-        Alert.alert(
+        trimlyAlert(
           'Arrival Verified',
           `Customer #${entry.queue_number} (${getQueueEntryCustomerDisplayName(
             entry,
@@ -72,7 +73,7 @@ export function useOwnerOpsActions({
         );
         await loadOwnerData();
       } catch (err: unknown) {
-        Alert.alert(
+        trimlyAlert(
           'Verification Error',
           err instanceof Error ? err.message : 'Could not verify customer arrival.'
         );
@@ -85,7 +86,7 @@ export function useOwnerOpsActions({
     async (entry: QueueEntryWithDetails) => {
       try {
         await startOwnerService(entry);
-        Alert.alert(
+        trimlyAlert(
           'Service Started',
           `Customer #${entry.queue_number} (${getQueueEntryCustomerDisplayName(
             entry,
@@ -94,7 +95,7 @@ export function useOwnerOpsActions({
         );
         await loadOwnerData();
       } catch (err: unknown) {
-        Alert.alert('Error', err instanceof Error ? err.message : 'Could not start service.');
+        trimlyAlert('Error', err instanceof Error ? err.message : 'Could not start service.');
       }
     },
     [loadOwnerData]
@@ -107,7 +108,7 @@ export function useOwnerOpsActions({
           await completeTicket(entry.id, method, fee);
           await loadOwnerData();
         } catch (err) {
-          Alert.alert(
+          trimlyAlert(
             'Could not complete service',
             err instanceof Error ? err.message : 'Refresh and retry.'
           );
@@ -115,20 +116,20 @@ export function useOwnerOpsActions({
       };
       const paid = (method: Method) => {
         if (entry.is_walkin && entry.fee_paise)
-          Alert.alert('Was the customer fee collected?', queuePrice(entry), [
+          trimlyAlert('Was the customer fee collected?', queuePrice(entry), [
             { text: 'Back', style: 'cancel' },
             { text: 'Service only', onPress: () => void finish(method) },
             { text: 'Total collected', onPress: () => void finish(method, true) }
           ]);
         else void finish(method);
       };
-      Alert.alert('Complete #' + entry.queue_number + '?', queuePrice(entry), [
+      trimlyAlert('Complete #' + entry.queue_number + '?', queuePrice(entry), [
         { text: 'Back', style: 'cancel' },
         { text: 'Unpaid', onPress: () => void finish('unpaid') },
         {
           text: 'Collected',
           onPress: () =>
-            Alert.alert('Payment method', queuePrice(entry), [
+            trimlyAlert('Payment method', queuePrice(entry), [
               { text: 'Back', style: 'cancel' },
               { text: 'Cash', onPress: () => paid('cash') },
               { text: 'UPI', onPress: () => paid('upi') }
@@ -140,7 +141,7 @@ export function useOwnerOpsActions({
   );
   const handleOwnerCancelTicket = useCallback(
     (entry: QueueEntryWithDetails) => {
-      Alert.alert(
+      trimlyAlert(
         'Cancel Ticket',
         `Cancel ticket #${entry.queue_number} (${getQueueEntryCustomerDisplayName(entry, 'Customer')})?`,
         [
@@ -153,7 +154,7 @@ export function useOwnerOpsActions({
                 await cancelOwnerTicket(entry.id);
                 await loadOwnerData();
               } catch (err: unknown) {
-                Alert.alert(
+                trimlyAlert(
                   'Error',
                   err instanceof Error ? err.message : 'Could not cancel ticket.'
                 );
@@ -208,7 +209,7 @@ export function useOwnerOpsActions({
           prev.map(b => (b.id === barber.id ? { ...b, is_active: nextStatus } : b))
         );
       } catch (err: unknown) {
-        Alert.alert(
+        trimlyAlert(
           'Error',
           err instanceof Error ? err.message : 'Could not update barber status.'
         );
@@ -288,7 +289,7 @@ export function useOwnerOpsActions({
           setServices(prev => prev.map(s => (s.id === saved.id ? saved : s)));
         } else {
           setServices(prev => [...prev, saved]);
-          Alert.alert('Service Added', `"${values.name}" is now available in your shop.`);
+          trimlyAlert('Service Added', `"${values.name}" is now available in your shop.`);
         }
         setServiceModalVisible(false);
         setEditingService(null);
@@ -312,7 +313,7 @@ export function useOwnerOpsActions({
           prev.map(s => (s.id === service.id ? { ...s, is_active: nextActive } : s))
         );
       } catch (err: unknown) {
-        Alert.alert(
+        trimlyAlert(
           'Error',
           err instanceof Error ? err.message : 'Could not update service status.'
         );
@@ -323,7 +324,7 @@ export function useOwnerOpsActions({
 
   const handleDeleteService = useCallback(
     (service: Service) => {
-      Alert.alert('Delete Service', `Delete "${service.name}" from your shop menu?`, [
+      trimlyAlert('Delete Service', `Delete "${service.name}" from your shop menu?`, [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Delete',
@@ -332,7 +333,7 @@ export function useOwnerOpsActions({
             try {
               const res = await deleteShopService(service.id);
               if (res.referenced) {
-                Alert.alert(
+                trimlyAlert(
                   'Service Has History',
                   'This service is linked to past queue tickets and cannot be deleted. You can deactivate it instead so customers no longer see it.',
                   [
@@ -349,7 +350,7 @@ export function useOwnerOpsActions({
               }
               setServices(prev => prev.filter(s => s.id !== service.id));
             } catch (err: unknown) {
-              Alert.alert(
+              trimlyAlert(
                 'Error',
                 err instanceof Error ? err.message : 'Could not delete service.'
               );
@@ -374,7 +375,7 @@ export function useOwnerOpsActions({
           await updateOwnerAppointmentStatus(appointmentId, nextStatus);
           await loadOwnerData();
         } catch (err: unknown) {
-          Alert.alert('Appointment Update Failed', formatAppointmentActionError(err, nextStatus));
+          trimlyAlert('Appointment Update Failed', formatAppointmentActionError(err, nextStatus));
         } finally {
           processingApptRef.current = null;
           setProcessingAppointmentId(null);
@@ -382,7 +383,7 @@ export function useOwnerOpsActions({
       };
 
       if (nextStatus === 'no_show') {
-        Alert.alert('Mark No Show?', 'Mark this overdue or missed appointment as No Show?', [
+        trimlyAlert('Mark No Show?', 'Mark this overdue or missed appointment as No Show?', [
           { text: 'Keep', style: 'cancel' },
           { text: 'Mark No Show', style: 'destructive', onPress: () => void execute() }
         ]);

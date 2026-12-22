@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Image, Modal, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Image, Modal, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type ProfilePhotoSourceType, translate } from '@quickcut/shared';
 import { AppText, showConfirmDialog, usePreferences, useTheme } from '@quickcut/ui';
+import { TrimlyButtonLoader } from '../../components/loading';
 
 interface ProfilePhotoActionSheetProps {
   visible: boolean;
@@ -54,6 +55,7 @@ export function ProfilePhotoActionSheet({
         <View style={styles.backdrop}>
           <TouchableOpacity style={styles.dismissArea} activeOpacity={1} onPress={onClose} />
           <View
+            accessibilityViewIsModal
             style={[
               styles.sheet,
               { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
@@ -65,7 +67,7 @@ export function ProfilePhotoActionSheet({
               <AppText variant="heading" weight="800" color="primary">
                 {lang === 'ta' ? 'சுயவிவரப் புகைப்படம்' : 'Profile Photo'}
               </AppText>
-              {busy ? <ActivityIndicator size="small" color={theme.colors.ink} /> : null}
+              {busy ? <TrimlyButtonLoader size={18} color={theme.colors.ink} /> : null}
             </View>
 
             {photoUri ? (
@@ -208,13 +210,13 @@ export function ProfilePhotoActionSheet({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(20, 12, 8, 0.5)',
+    backgroundColor: 'rgba(33, 28, 24, 0.56)',
     justifyContent: 'flex-end'
   },
   dismissArea: { flex: 1 },
   sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
     borderTopWidth: 1,
     paddingHorizontal: 18,
     paddingTop: 10,

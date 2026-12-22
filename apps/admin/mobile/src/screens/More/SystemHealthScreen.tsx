@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
   Pressable,
   ScrollView,
   Share,
@@ -34,7 +33,8 @@ import {
   StatCard,
   StatusPill,
   UI_FLOATING_TAB_BAR_HEIGHT,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 
 type HealthTab =
@@ -339,12 +339,12 @@ export function SystemHealthScreen({
       const res = data as { success?: boolean; overall_status?: string; health_score?: number | null };
       if (!res?.success) throw new Error('Health check failed.');
       await load(range);
-      Alert.alert(
+      trimlyAlert(
         'Health Check Complete',
         `Status: ${(res.overall_status || 'unknown').toUpperCase()}${res.health_score != null ? ` · Score ${res.health_score}%` : ''}`
       );
     } catch (err) {
-      Alert.alert('Health Check Failed', sanitizeLocationError(err));
+      trimlyAlert('Health Check Failed', sanitizeLocationError(err));
     } finally {
       setRunningCheck(false);
     }
@@ -359,7 +359,7 @@ export function SystemHealthScreen({
       if (rpcErr) throw new Error(rpcErr.message);
       await load(range);
     } catch (err) {
-      Alert.alert('Update Failed', sanitizeLocationError(err));
+      trimlyAlert('Update Failed', sanitizeLocationError(err));
     }
   };
 
@@ -372,7 +372,7 @@ export function SystemHealthScreen({
       if (rpcErr) throw new Error(rpcErr.message);
       await load(range);
     } catch (err) {
-      Alert.alert('Update Failed', sanitizeLocationError(err));
+      trimlyAlert('Update Failed', sanitizeLocationError(err));
     }
   };
 
@@ -381,12 +381,12 @@ export function SystemHealthScreen({
       await getRpc().rpc('admin_acknowledge_health_alert', { p_alert_id: alertId });
       await load(range);
     } catch {
-      Alert.alert('Failed', 'Could not acknowledge alert.');
+      trimlyAlert('Failed', 'Could not acknowledge alert.');
     }
   };
 
   const handleToggleMaintenance = (mod: MaintenanceRow, nextVal: boolean) => {
-    Alert.alert(
+    trimlyAlert(
       nextVal ? `Enable ${mod.display_name}?` : `Disable ${mod.display_name}?`,
       nextVal
         ? `Affected apps (${mod.affected_apps.join(', ')}) will see a maintenance notice.`
@@ -403,7 +403,7 @@ export function SystemHealthScreen({
                 p_enabled: nextVal,
                 p_message: mod.message
               });
-              if (rpcErr) Alert.alert('Failed', sanitizeLocationError(rpcErr));
+              if (rpcErr) trimlyAlert('Failed', sanitizeLocationError(rpcErr));
               else await load(range);
             })();
           }
@@ -423,17 +423,17 @@ export function SystemHealthScreen({
       const out = data as { success?: boolean; message?: string };
       if (!out?.success) throw new Error(out?.message || 'Save failed.');
       setChangeReason('');
-      Alert.alert('Saved', 'System monitoring settings updated.');
+      trimlyAlert('Saved', 'System monitoring settings updated.');
       await load(range);
     } catch (err) {
-      Alert.alert('Save Failed', sanitizeLocationError(err));
+      trimlyAlert('Save Failed', sanitizeLocationError(err));
     } finally {
       setSavingSettings(false);
     }
   };
 
   const handleResetDefaults = () => {
-    Alert.alert('Reset Monitoring Settings?', 'Restore all monitoring toggles and thresholds to defaults?', [
+    trimlyAlert('Reset Monitoring Settings?', 'Restore all monitoring toggles and thresholds to defaults?', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Reset',

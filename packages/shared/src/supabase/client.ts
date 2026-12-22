@@ -1,4 +1,5 @@
 import { createClient, SupabaseClient, SupportedStorage } from '@supabase/supabase-js';
+import { validateEnvironmentConfig } from '../config/environment';
 import { Database } from '../types/database';
 
 export type { SupportedStorage };
@@ -47,6 +48,31 @@ function resolveSupabaseConfig(options: CreateClientOptions): {
     throw new Error(
       'Missing Supabase anon key environment variable. Set EXPO_PUBLIC_SUPABASE_ANON_KEY (Expo mobile), VITE_SUPABASE_ANON_KEY (Vite web), or SUPABASE_ANON_KEY (Node) in your local .env file.'
     );
+  }
+
+  // Enforce cross-environment isolation when explicit env config vars are present.
+  if (typeof process !== 'undefined' && process.env && (process.env.EXPO_PUBLIC_APP_ENV || process.env.VITE_APP_ENV || process.env.APP_ENV)) {
+    const check = validateEnvironmentConfig({
+      APP_ENV: process.env.APP_ENV,
+      EXPO_PUBLIC_APP_ENV: process.env.EXPO_PUBLIC_APP_ENV,
+      VITE_APP_ENV: process.env.VITE_APP_ENV,
+      EXPO_PUBLIC_SUPABASE_URL: url,
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: anonKey,
+      EXPO_PUBLIC_PAYMENT_MODE: process.env.EXPO_PUBLIC_PAYMENT_MODE,
+      VITE_PAYMENT_MODE: process.env.VITE_PAYMENT_MODE,
+      EXPO_PUBLIC_PRODUCTION_PROJECT_REF: process.env.EXPO_PUBLIC_PRODUCTION_PROJECT_REF,
+      VITE_PRODUCTION_PROJECT_REF: process.env.VITE_PRODUCTION_PROJECT_REF,
+      PRODUCTION_PROJECT_REF: process.env.PRODUCTION_PROJECT_REF,
+      EXPO_PUBLIC_STAGING_PROJECT_REF: process.env.EXPO_PUBLIC_STAGING_PROJECT_REF,
+      VITE_STAGING_PROJECT_REF: process.env.VITE_STAGING_PROJECT_REF,
+      STAGING_PROJECT_REF: process.env.STAGING_PROJECT_REF,
+      EXPO_PUBLIC_RAZORPAY_KEY_ID: process.env.EXPO_PUBLIC_RAZORPAY_KEY_ID,
+      VITE_RAZORPAY_KEY_ID: process.env.VITE_RAZORPAY_KEY_ID,
+      RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID
+    });
+    if (!check.valid) {
+      throw new Error(`Trimly Environment Guard Blocked Initialization:\n- ${check.errors.join('\n- ')}`);
+    }
   }
 
   return { url, anonKey };

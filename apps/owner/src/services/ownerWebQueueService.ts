@@ -1,5 +1,6 @@
 import { ownerRpc, completeTicket } from '../utils/finance';
 import { queuePrice, Transaction } from '../utils/report';
+import { showTrimlyWebConfirm, showTrimlyWebPrompt } from '../utils/webDialog';
 import {
   addShopWalkinCustomer,
   callSupabaseRpc,
@@ -33,10 +34,12 @@ export async function updateQueueEntryStatus(
     return true;
   }
   if (newStatus === 'completed') {
-    const method = window
-      .prompt(queuePrice(entry) + ' — Enter cash, upi or unpaid')
-      ?.trim()
-      .toLowerCase();
+    const rawMethod = await showTrimlyWebPrompt(
+      'Complete Service',
+      queuePrice(entry) + ' — Enter cash, upi or unpaid',
+      'cash | upi | unpaid'
+    );
+    const method = rawMethod?.trim().toLowerCase();
     if (!method) return false;
     if (method !== 'cash' && method !== 'upi' && method !== 'unpaid')
       throw Error('Enter cash, upi or unpaid.');
@@ -44,18 +47,22 @@ export async function updateQueueEntryStatus(
       method !== 'unpaid' &&
       entry.is_walkin &&
       !!entry.fee_paise &&
-      window.confirm('Did you collect the customer fee as well?');
-    if (
-      !window.confirm(
-        'Complete #' +
-          entry.queue_number +
-          ' · ' +
-          method +
-          (fee ? ' with fee' : ' without fee') +
-          '?'
-      )
-    )
-      return false;
+      (await showTrimlyWebConfirm(
+        'Customer Fee Collected?',
+        'Did you collect the customer convenience fee as well?',
+        { confirmLabel: 'Yes, Collected', cancelLabel: 'No' }
+      ));
+    const confirmed = await showTrimlyWebConfirm(
+      'Confirm Completion',
+      'Complete #' +
+        entry.queue_number +
+        ' · ' +
+        method +
+        (fee ? ' with fee' : ' without fee') +
+        '?',
+      { confirmLabel: 'Complete' }
+    );
+    if (!confirmed) return false;
     await completeTicket(entryId, method, fee);
     return true;
   }

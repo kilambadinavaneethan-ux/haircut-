@@ -647,6 +647,7 @@ export function SalonLogoManager({
             onPress={() => setActiveSheet(null)}
           />
           <View
+            accessibilityViewIsModal
             style={[
               styles.sheet,
               { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
@@ -730,6 +731,7 @@ export function SalonLogoManager({
       >
         <View style={styles.confirmBackdrop}>
           <View
+            accessibilityViewIsModal
             style={[
               styles.confirmCard,
               { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
@@ -971,12 +973,12 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: 'rgba(33, 28, 24, 0.56)',
     justifyContent: 'flex-end'
   },
   sheet: {
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
     borderWidth: 1,
     paddingHorizontal: 20,
     paddingTop: 10,
@@ -998,14 +1000,14 @@ const styles = StyleSheet.create({
   },
   confirmBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
+    backgroundColor: 'rgba(33, 28, 24, 0.56)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 20
   },
   confirmCard: {
     width: '100%',
-    borderRadius: 18,
+    borderRadius: 22,
     borderWidth: 1,
     padding: 16,
     gap: 12

@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -21,6 +20,7 @@ import {
   type WalletSettings
 } from '@quickcut/shared';
 import { AppText, ErrorBanner, TrimlyLogo, usePreferences } from '@quickcut/ui';
+import { TrimlyLoader } from '../../components/loading';
 import { AddMoneyModal } from './AddMoneyModal';
 import { GiftCardsModal } from './GiftCardsModal';
 import { TransactionDetailModal } from './TransactionDetailModal';
@@ -232,7 +232,7 @@ export function WalletScreen({
               {translate('wallet.available_balance', language).toUpperCase()}
             </AppText>
             {loadingWallet && !wallet ? (
-              <ActivityIndicator size="small" color="#C9A968" style={{ marginVertical: 8 }} />
+              <TrimlyLoader type="inline" context="wallet" size={28} showMessage={false} colorOverride="#C9A968" darkModeOverride style={{ marginVertical: 8 }} />
             ) : walletError && !wallet ? (
               <AppText variant="heading" weight="800" style={{ color: '#FDE68A' }}>
                 Unavailable
@@ -389,7 +389,7 @@ export function WalletScreen({
                   disabled={loadingTransactions}
                 >
                   {loadingTransactions ? (
-                    <ActivityIndicator size="small" color="#3B2115" />
+                    <TrimlyLoader type="inline" context="wallet" size={26} showMessage={false} />
                   ) : (
                     <AppText variant="caption" weight="700" style={{ color: '#3B2115' }}>
                       Load More Transactions

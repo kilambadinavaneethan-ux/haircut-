@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Linking, Pressable, Share, StyleSheet, Switch, View } from 'react-native';
+import { Linking, Pressable, Share, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -16,7 +16,8 @@ import {
   showConfirmDialog,
   UI_FLOATING_TAB_BAR_HEIGHT,
   usePreferences,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 import { useFinance } from '../../../../src/utils/finance';
 import { LatLngPoint, LocationPicker } from '../../components/LocationPicker';
@@ -140,17 +141,17 @@ export function ProfileScreen({
 
   const handleSaveLocation = async () => {
     if (!draftLocation) {
-      Alert.alert('Select Location', 'Tap or search on the map to set your shop pin.');
+      trimlyAlert('Select Location', 'Tap or search on the map to set your shop pin.');
       return;
     }
     setSavingLocation(true);
     const res = await onSaveShopLocation(activeShop.id, draftLocation);
     setSavingLocation(false);
     if (res.ok) {
-      Alert.alert('Location Saved', `${activeShop.name} map location has been updated.`);
+      trimlyAlert('Location Saved', `${activeShop.name} map location has been updated.`);
       setLocationModalOpen(false);
     } else {
-      Alert.alert('Could Not Save', res.error || 'Please try again.');
+      trimlyAlert('Could Not Save', res.error || 'Please try again.');
     }
   };
 
@@ -169,7 +170,7 @@ export function ProfileScreen({
         message: `Join ${activeShop.name} on Trimly! Use my owner referral code ${shopReferralCode} when signing up in the Trimly App.`
       });
     } catch {
-      Alert.alert('Share Failed', 'Could not open share dialog.');
+      trimlyAlert('Share Failed', 'Could not open share dialog.');
     }
   };
 

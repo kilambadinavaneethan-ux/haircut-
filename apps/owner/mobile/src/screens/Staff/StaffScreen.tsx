@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Alert,
   Pressable,
   StyleSheet,
   TextInput,
@@ -29,7 +28,8 @@ import {
   Screen,
   StatusPill,
   UI_FLOATING_TAB_BAR_HEIGHT,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 import { AddStaffOptionsSheet } from '../../components/AddStaffOptionsSheet';
 import { LocationAttendanceModal } from '../../components/LocationAttendanceModal';
@@ -208,7 +208,7 @@ export function StaffScreen({
       return;
     }
     setRemoveTarget(null);
-    Alert.alert('Removed', 'Staff member removed from your salon successfully.');
+    trimlyAlert('Removed', 'Staff member removed from your salon successfully.');
   };
 
   const selectedLinkedStaff = selectedBarber

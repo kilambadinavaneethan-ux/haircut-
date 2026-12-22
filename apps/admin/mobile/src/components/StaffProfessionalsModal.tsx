@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   type AdminProfessionalSummary,
@@ -20,7 +20,8 @@ import {
   ModalSheet,
   SearchBar,
   StatusPill,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 
 interface StaffProfessionalsModalProps {
@@ -113,7 +114,7 @@ export function StaffProfessionalsModal({
   const handleSaveVerification = async () => {
     if (!editing) return;
     if (reason.trim().length < 5) {
-      Alert.alert('Reason Required', 'Please enter a documented reason (minimum 5 characters).');
+      trimlyAlert('Reason Required', 'Please enter a documented reason (minimum 5 characters).');
       return;
     }
     setSaving(true);
@@ -127,15 +128,15 @@ export function StaffProfessionalsModal({
       if (error) throw error;
       const res = (data ?? {}) as { success?: boolean; message?: string };
       if (res.success === false) {
-        Alert.alert('Update Failed', res.message || 'Permission denied.');
+        trimlyAlert('Update Failed', res.message || 'Permission denied.');
       } else {
-        Alert.alert('Updated', `Verification status set to ${nextStatus}.`);
+        trimlyAlert('Updated', `Verification status set to ${nextStatus}.`);
         setEditing(null);
         setReason('');
         await load();
       }
     } catch (err) {
-      Alert.alert('Update Failed', sanitizeDiagnosticText(err));
+      trimlyAlert('Update Failed', sanitizeDiagnosticText(err));
     } finally {
       setSaving(false);
     }

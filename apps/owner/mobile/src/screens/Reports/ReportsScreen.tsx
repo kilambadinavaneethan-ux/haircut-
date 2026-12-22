@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Linking, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, Share, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   type Appointment,
@@ -18,7 +18,8 @@ import {
   Screen,
   SectionCard,
   UI_FLOATING_TAB_BAR_HEIGHT,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 import { useFinance } from '../../../../src/utils/finance';
 import { calculateReport, type StatsPeriod } from '../../../../src/utils/report';
@@ -183,7 +184,7 @@ export function ReportsScreen({
       ].join('\n');
       await Share.share({ message: text });
     } catch {
-      Alert.alert('Share Failed', 'Could not share report.');
+      trimlyAlert('Share Failed', 'Could not share report.');
     }
   };
 
@@ -201,7 +202,7 @@ export function ReportsScreen({
       );
       await Share.share({ message: csv });
     } catch {
-      Alert.alert('Export Failed', 'Could not export CSV.');
+      trimlyAlert('Export Failed', 'Could not export CSV.');
     }
   };
 

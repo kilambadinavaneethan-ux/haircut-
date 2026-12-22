@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert } from 'react-native';
+import { trimlyAlert } from '@quickcut/ui';
+
 import { Profile, RedeemShopJoinCodeResult, Service, Shop } from '@quickcut/shared';
 import { StaffTabKey } from '../constants/staff';
 import {
@@ -167,7 +168,7 @@ export function useStaffAuthAndShop() {
       clearShopScopedState();
       await loadShop(sessionUser.id);
       setActiveTab('home');
-      Alert.alert('Shop Updated', `You're now at ${result.shop_name || 'your new shop'}`);
+      trimlyAlert('Shop Updated', `You're now at ${result.shop_name || 'your new shop'}`);
     },
     [clearShopScopedState, loadShop, sessionUser]
   );
@@ -187,12 +188,12 @@ export function useStaffAuthAndShop() {
       await leaveStaffShop(assignedShop.id);
       clearShopScopedState();
       setActiveTab('home');
-      Alert.alert(
+      trimlyAlert(
         'Left Shop',
         `You have left ${prevShopName}. Your staff account stays active and you can join another shop anytime.`
       );
     } catch (err: unknown) {
-      Alert.alert('Could Not Leave Shop', err instanceof Error ? err.message : 'Please try again.');
+      trimlyAlert('Could Not Leave Shop', err instanceof Error ? err.message : 'Please try again.');
     }
   }, [assignedShop, clearShopScopedState]);
 

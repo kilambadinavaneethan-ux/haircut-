@@ -334,3 +334,56 @@ export const THEME = {
   animation: ANIMATION,
   getTheme
 } as const;
+
+/**
+ * Trimly Premium Pop-Up Design System Tokens (Light & Dark).
+ * Matches brand specification without altering existing screen tokens.
+ */
+export const POPUP_THEME = {
+  light: {
+    primary: '#3C2117',
+    primaryDark: '#321A13',
+    gold: '#C9A968',
+    goldLight: '#E6C581',
+    background: '#FAF8F3',
+    surface: '#FFFFFF',
+    secondarySurface: '#F4EFE6',
+    text: '#211C18',
+    textSecondary: '#756B63',
+    border: '#E8E0D5',
+    overlay: 'rgba(33, 28, 24, 0.56)',
+    success: { solid: '#217346', bg: '#E7F5ED', border: '#B6E2C8', text: '#175432' },
+    error: { solid: '#B42318', bg: '#FEECEA', border: '#F6C0BA', text: '#8A1A11' },
+    warning: { solid: '#A15C00', bg: '#FFF5E0', border: '#F2D399', text: '#7A4500' },
+    info: { solid: '#285EA8', bg: '#EBF2FC', border: '#BBD1F2', text: '#1C447A' }
+  },
+  dark: {
+    primary: '#E0BC78',
+    primaryDark: '#C9A968',
+    gold: '#E0BC78',
+    goldLight: '#E6C581',
+    background: '#15110F',
+    surface: '#241B17',
+    secondarySurface: '#30241E',
+    text: '#FAF8F3',
+    textSecondary: '#C8BBB1',
+    border: '#49382F',
+    overlay: 'rgba(10, 7, 6, 0.72)',
+    success: { solid: '#34D399', bg: '#13291E', border: '#24523A', text: '#86EFAC' },
+    error: { solid: '#F87171', bg: '#2F1715', border: '#5F2B26', text: '#FCA5A5' },
+    warning: { solid: '#FBBF24', bg: '#2D210B', border: '#5E4416', text: '#FDE68A' },
+    info: { solid: '#60A5FA', bg: '#142235', border: '#28456C', text: '#BFDBFE' }
+  },
+  animation: {
+    openMs: 210,
+    closeMs: 170,
+    sheetRadius: 26,
+    dialogRadius: 22
+  },
+  toastDurationsMs: {
+    success: 2500,
+    info: 3000,
+    warning: 4000,
+    error: 5000
+  }
+} as const;

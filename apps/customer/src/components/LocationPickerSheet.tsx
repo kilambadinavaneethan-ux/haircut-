@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Modal,
   ScrollView,
   StyleSheet,
@@ -14,6 +13,7 @@ import type { Language } from '@quickcut/shared';
 import { AppText } from '@quickcut/ui';
 import { MANUAL_LOCATIONS } from '../constants/customer';
 import { customerHomeT, TRIMLY_COLORS } from '../constants/homeRedesign';
+import { TrimlyButtonLoader, TrimlyLoader } from './loading';
 import {
   type SavedDiscoveryLocation,
   searchLocationsByQuery
@@ -93,7 +93,7 @@ export function LocationPickerSheet({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <TouchableOpacity style={styles.backdropDismiss} activeOpacity={1} onPress={onClose} />
-        <View style={styles.sheet}>
+        <View accessibilityViewIsModal style={styles.sheet}>
           <View style={styles.handle} />
           <View style={styles.headerRow}>
             <AppText variant="heading" weight="800" style={{ color: TRIMLY_COLORS.textPrimary }}>
@@ -131,7 +131,7 @@ export function LocationPickerSheet({
             >
               <View style={styles.actionIconWrap}>
                 {locatingCurrent ? (
-                  <ActivityIndicator size="small" color={TRIMLY_COLORS.darkBrown} />
+                  <TrimlyButtonLoader size={18} color={TRIMLY_COLORS.darkBrown} />
                 ) : (
                   <Ionicons name="locate" size={18} color={TRIMLY_COLORS.darkBrown} />
                 )}
@@ -177,7 +177,7 @@ export function LocationPickerSheet({
           >
             {searching ? (
               <View style={styles.searchingRow}>
-                <ActivityIndicator size="small" color={TRIMLY_COLORS.darkBrown} />
+                <TrimlyLoader type="inline" context="location" size={24} showMessage={false} />
                 <AppText variant="caption" style={{ color: TRIMLY_COLORS.textSecondary }}>
                   Searching locations...
                 </AppText>
@@ -294,7 +294,7 @@ export function LocationPickerSheet({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(20, 12, 8, 0.52)',
+    backgroundColor: 'rgba(33, 28, 24, 0.56)',
     justifyContent: 'flex-end'
   },
   backdropDismiss: {
@@ -302,8 +302,8 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: TRIMLY_COLORS.cream,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
     paddingHorizontal: 18,
     paddingTop: 10,
     paddingBottom: 24,

@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { Alert, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import {
   TEMP_ACCESS_REASON_OPTIONS,
   type TempAccessReason
 } from '@quickcut/shared';
-import { AppText, Button, FilterChips, ModalSheet, useTheme } from '@quickcut/ui';
+import { AppText, Button, FilterChips, ModalSheet, useTheme, trimlyAlert } from '@quickcut/ui';
 import { submitTempAccessRequest } from '../services/staffAttendanceService';
 
 interface TempAccessRequestSheetProps {
@@ -48,10 +48,10 @@ export function TempAccessRequestSheet({
     });
     setSubmitting(false);
     if (!res.success) {
-      Alert.alert('Request Failed', res.message);
+      trimlyAlert('Request Failed', res.message);
       return;
     }
-    Alert.alert('Request Sent', res.message);
+    trimlyAlert('Request Sent', res.message);
     setDetails('');
     onSubmitted();
     onClose();

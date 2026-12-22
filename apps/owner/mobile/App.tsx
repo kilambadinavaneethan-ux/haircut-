@@ -1,8 +1,11 @@
 import React from 'react';
+import { getStorageNamespace, getTrimlyEnvValidation } from '@quickcut/shared';
 import {
   configurePersistentAppSupabaseClient,
+  EnvironmentGuard,
   reportTrimlyAppError,
-  TrimlyErrorBoundary
+  TrimlyErrorBoundary,
+  TrimlyPopupProvider
 } from '@quickcut/ui';
 import { AppProviders } from './src/app/AppProviders';
 import { RootNavigator } from './src/app/RootNavigator';
@@ -12,15 +15,21 @@ export interface OwnerMobileAppProps {
 }
 
 export default function OwnerMobileApp({ onBack }: OwnerMobileAppProps) {
-  configurePersistentAppSupabaseClient('quickcut-owner');
+  if (getTrimlyEnvValidation().valid) {
+    configurePersistentAppSupabaseClient(getStorageNamespace('owner'));
+  }
   return (
     <TrimlyErrorBoundary
       appName="Trimly Partner"
       onReportError={(err, stack) => reportTrimlyAppError('owner', 'app_root', err, { stack })}
     >
-      <AppProviders>
-        <RootNavigator onBack={onBack} />
-      </AppProviders>
+      <EnvironmentGuard>
+        <AppProviders>
+          <TrimlyPopupProvider>
+            <RootNavigator onBack={onBack} />
+          </TrimlyPopupProvider>
+        </AppProviders>
+      </EnvironmentGuard>
     </TrimlyErrorBoundary>
   );
 }

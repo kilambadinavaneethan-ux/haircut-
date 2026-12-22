@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   AppState,
   Linking,
   Platform,
@@ -18,7 +17,7 @@ import {
   type Language,
   type Shop
 } from '@quickcut/shared';
-import { AppText, Button, Card, ErrorBanner, StatusPill, useTheme } from '@quickcut/ui';
+import { AppText, Button, Card, ErrorBanner, StatusPill, useTheme, trimlyAlert } from '@quickcut/ui';
 import { AttendanceQRScannerModal } from './AttendanceQRScannerModal';
 import { TempAccessRequestSheet } from './TempAccessRequestSheet';
 import {
@@ -342,11 +341,11 @@ export function WorkplaceVerificationCard({
     const res = await checkInAtSalon(assignedShop.id);
     setBusy(false);
     if (!res.success) {
-      Alert.alert('Check-in Unavailable', res.message);
+      trimlyAlert('Check-in Unavailable', res.message);
       return;
     }
     await syncSession();
-    Alert.alert(staffT('attendance.checked_in', language, 'Checked In'), res.message);
+    trimlyAlert(staffT('attendance.checked_in', language, 'Checked In'), res.message);
   };
 
   const handleVerifyOrCheckIn = async (performCheckIn: boolean) => {
@@ -361,13 +360,13 @@ export function WorkplaceVerificationCard({
       if (performCheckIn) {
         const res = await checkInAtSalon(assignedShop.id, sample ?? undefined);
         if (!res.success) {
-          Alert.alert(
+          trimlyAlert(
             staffT('attendance.checkin_failed', language, 'Check-in Unavailable'),
             res.message
           );
         } else {
           await syncSession();
-          Alert.alert(staffT('attendance.checked_in', language, 'Checked In'), res.message);
+          trimlyAlert(staffT('attendance.checked_in', language, 'Checked In'), res.message);
         }
       }
     } finally {
@@ -376,7 +375,7 @@ export function WorkplaceVerificationCard({
   };
 
   const handleCheckOut = () => {
-    Alert.alert(
+    trimlyAlert(
       staffT('attendance.checkout_title', language, 'Check Out?'),
       staffT(
         'attendance.checkout_msg',
@@ -394,11 +393,11 @@ export function WorkplaceVerificationCard({
               const res = await checkOutFromSalon(assignedShop.id);
               setBusy(false);
               if (!res.success) {
-                Alert.alert('Cannot Check Out', res.message);
+                trimlyAlert('Cannot Check Out', res.message);
                 return;
               }
               await syncSession();
-              Alert.alert(
+              trimlyAlert(
                 staffT('attendance.checked_out', language, 'Checked Out'),
                 `${res.message}${res.totalWorkMinutes != null ? ` Total work: ${formatDurationHM(res.totalWorkMinutes)}.` : ''}`
               );

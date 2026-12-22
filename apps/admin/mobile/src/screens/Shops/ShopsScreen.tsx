@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   AppState,
   FlatList,
   Linking,
@@ -31,7 +30,8 @@ import {
   openDeviceLocationSettings,
   UI_FLOATING_TAB_BAR_HEIGHT,
   usePreferences,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 import { OwnerSummary, ShopDetailStats, ShopFilterKey } from '../../constants/admin';
 import { AdminShopsMap, type AdminShopsMapHandle } from './AdminShopsMap';
@@ -228,7 +228,7 @@ export function ShopsScreen({
           if (!animateOnSuccess) return;
 
           if (outcome.reason === 'permission_denied') {
-            Alert.alert(
+            trimlyAlert(
               'Location Permission Needed',
               outcome.canAskAgain
                 ? 'Allow location access to find your current position on the map.'
@@ -274,7 +274,7 @@ export function ShopsScreen({
             return;
           }
 
-          Alert.alert(
+          trimlyAlert(
             'Location Unavailable',
             'Could not detect your GPS location right now. Make sure GPS or Wi-Fi location is enabled and try again.'
           );

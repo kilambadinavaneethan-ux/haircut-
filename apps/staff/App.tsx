@@ -1,8 +1,11 @@
 import React from 'react';
+import { getStorageNamespace, getTrimlyEnvValidation } from '@quickcut/shared';
 import {
   configurePersistentAppSupabaseClient,
+  EnvironmentGuard,
   reportTrimlyAppError,
-  TrimlyErrorBoundary
+  TrimlyErrorBoundary,
+  TrimlyPopupProvider
 } from '@quickcut/ui';
 import { AppProviders } from './src/app/AppProviders';
 import { RootNavigator } from './src/app/RootNavigator';
@@ -12,15 +15,21 @@ export interface StaffAppProps {
 }
 
 export default function StaffApp({ onBack }: StaffAppProps) {
-  configurePersistentAppSupabaseClient('quickcut-staff');
+  if (getTrimlyEnvValidation().valid) {
+    configurePersistentAppSupabaseClient(getStorageNamespace('staff'));
+  }
   return (
     <TrimlyErrorBoundary
       appName="Trimly Staff"
       onReportError={(err, stack) => reportTrimlyAppError('staff', 'app_root', err, { stack })}
     >
-      <AppProviders>
-        <RootNavigator onBack={onBack} />
-      </AppProviders>
+      <EnvironmentGuard>
+        <AppProviders>
+          <TrimlyPopupProvider>
+            <RootNavigator onBack={onBack} />
+          </TrimlyPopupProvider>
+        </AppProviders>
+      </EnvironmentGuard>
     </TrimlyErrorBoundary>
   );
 }

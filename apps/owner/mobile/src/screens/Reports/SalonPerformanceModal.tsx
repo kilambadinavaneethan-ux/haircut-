@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { getSupabaseClient, sanitizeDiagnosticText } from '@quickcut/shared';
-import { AppText, Button, Card, Input, ModalSheet, useTheme } from '@quickcut/ui';
+import { AppText, Button, Card, Input, ModalSheet, useTheme, trimlyAlert } from '@quickcut/ui';
 
 interface SalonPerformanceModalProps {
   visible: boolean;
@@ -61,7 +61,7 @@ export function SalonPerformanceModal({
   const handleReply = async (reviewId: string) => {
     const text = (replyDrafts[reviewId] ?? '').trim();
     if (text.length < 2) {
-      Alert.alert('Reply too short', 'Please enter at least 2 characters.');
+      trimlyAlert('Reply too short', 'Please enter at least 2 characters.');
       return;
     }
     setSavingId(reviewId);
@@ -75,7 +75,7 @@ export function SalonPerformanceModal({
       setReplyDrafts(prev => ({ ...prev, [reviewId]: '' }));
       await loadData();
     } catch (err) {
-      Alert.alert('Reply failed', sanitizeDiagnosticText(err));
+      trimlyAlert('Reply failed', sanitizeDiagnosticText(err));
     } finally {
       setSavingId(null);
     }
@@ -89,10 +89,10 @@ export function SalonPerformanceModal({
         p_reason: 'Reported by salon owner for moderation review'
       } as never);
       if (error) throw error;
-      Alert.alert('Reported', 'Review flagged for admin moderation.');
+      trimlyAlert('Reported', 'Review flagged for admin moderation.');
       await loadData();
     } catch (err) {
-      Alert.alert('Report failed', sanitizeDiagnosticText(err));
+      trimlyAlert('Report failed', sanitizeDiagnosticText(err));
     }
   };
 

@@ -1,12 +1,12 @@
 import React, { RefObject } from 'react';
 import {
-  ActivityIndicator,
   LayoutChangeEvent,
   StyleSheet,
   TouchableOpacity,
   View
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { TrimlyButtonLoader } from '../../components/loading';
 import {
   CustomerGender,
   ReferralValidationResult,
@@ -266,7 +266,7 @@ export function AuthFormCard({
               {validatingReferral || referralValidation?.valid ? (
                 <View style={styles.referralBadgeOverlay}>
                   {validatingReferral ? (
-                    <ActivityIndicator size="small" color={theme.colors.accent} />
+                    <TrimlyButtonLoader size={18} color={theme.colors.accent} />
                   ) : (
                     <Ionicons
                       name="checkmark-circle"

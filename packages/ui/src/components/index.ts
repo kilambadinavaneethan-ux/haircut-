@@ -32,3 +32,5 @@ export * from './FloatingTabBar';
 
 export * from './DisplaySettings';
 export * from './TrimlyErrorBoundary';
+export * from './EnvironmentBadge';
+export * from './popups';

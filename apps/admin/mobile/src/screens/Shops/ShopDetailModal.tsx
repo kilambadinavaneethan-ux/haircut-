@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, Alert, Image, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
 import {
   callSupabaseRpc,
   formatShopTime12h,
@@ -7,7 +7,7 @@ import {
   type Language,
   Shop
 } from '@quickcut/shared';
-import { AppText, Button, DetailRow, ModalSheet, StatusPill, useTheme } from '@quickcut/ui';
+import { AppText, Button, DetailRow, ModalSheet, StatusPill, useTheme, trimlyAlert } from '@quickcut/ui';
 import { ShopDetailStats } from '../../constants/admin';
 import { type ShopDetailSectionKey } from './ShopManageSheet';
 import { hasValidShopCoordinates, tShops } from './shopFilters';
@@ -121,9 +121,9 @@ export function ShopDetailModal({
                   p_note: 'Approved by admin mobile'
                 });
                 if (error) {
-                  Alert.alert('Error', 'Could not approve salon type change.');
+                  trimlyAlert('Error', 'Could not approve salon type change.');
                 } else {
-                  Alert.alert('Approved', 'Salon type updated.');
+                  trimlyAlert('Approved', 'Salon type updated.');
                   onClose();
                 }
               }}

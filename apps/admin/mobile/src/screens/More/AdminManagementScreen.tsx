@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   StyleSheet,
   TouchableOpacity,
   View
@@ -30,7 +29,8 @@ import {
   StatusPill,
   UI_FLOATING_TAB_BAR_HEIGHT,
   usePreferences,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 import { AdminRoleBadge } from '../../components/AdminRoleBadge';
 
@@ -150,7 +150,7 @@ export function AdminManagementScreen({
         p_scope: selectedScope
       });
       if (error) {
-        Alert.alert('Role Update Rejected', error.message || 'Could not update admin role.');
+        trimlyAlert('Role Update Rejected', error.message || 'Could not update admin role.');
         return;
       }
       const { data: verifiedRow, error: verifyErr } = await getSupabaseClient()
@@ -160,7 +160,7 @@ export function AdminManagementScreen({
         .maybeSingle();
       const persistedScope = (verifiedRow as { admin_scope?: string | null } | null)?.admin_scope;
       if (verifyErr || persistedScope !== selectedScope) {
-        Alert.alert(
+        trimlyAlert(
           'Role Verification Failed',
           `Expected "${selectedScope}", but database contains "${persistedScope ?? 'none'}".`
         );
@@ -168,7 +168,7 @@ export function AdminManagementScreen({
       }
       setRoleTarget(null);
       await loadAdmins();
-      Alert.alert(
+      trimlyAlert(
         'Role Updated',
         `Administrator role updated to ${ADMIN_ROLE_META[selectedScope].label}.`
       );
@@ -181,11 +181,11 @@ export function AdminManagementScreen({
     if (!suspendTarget || submitting) return;
     const isSuspended = suspendTarget.account_state === 'suspended';
     if (!isSuspended && !suspendReason.trim()) {
-      Alert.alert('Reason Required', 'Please enter a reason for suspending this administrator.');
+      trimlyAlert('Reason Required', 'Please enter a reason for suspending this administrator.');
       return;
     }
     if (suspendTarget.id === currentAdminId) {
-      Alert.alert('Action Blocked', 'You cannot suspend your own administrator account.');
+      trimlyAlert('Action Blocked', 'You cannot suspend your own administrator account.');
       return;
     }
 
@@ -203,7 +203,7 @@ export function AdminManagementScreen({
         p_reason: isSuspended ? 'Reactivated by Super Admin' : suspendReason.trim()
       });
       if (error) {
-        Alert.alert('Action Rejected', error.message || 'Could not update administrator status.');
+        trimlyAlert('Action Rejected', error.message || 'Could not update administrator status.');
         return;
       }
       setSuspendTarget(null);

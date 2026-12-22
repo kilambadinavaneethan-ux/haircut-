@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
@@ -19,7 +19,8 @@ import {
   showConfirmDialog,
   StatusPill,
   UI_FLOATING_TAB_BAR_HEIGHT,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 import { formatSwitchCodeDateTime } from '../../components/SwitchCodesList';
 import { fetchShopJoinCodes, revokeOwnerJoinCode } from '../../services/ownerOperationsService';
@@ -200,10 +201,10 @@ export function InvitationHistoryScreen({
     });
     setBusyId(null);
     if (!res.success) {
-      Alert.alert('Unable to Resend', res.message);
+      trimlyAlert('Unable to Resend', res.message);
       return;
     }
-    Alert.alert('Sent', 'Joining request sent successfully.');
+    trimlyAlert('Sent', 'Joining request sent successfully.');
     await loadAll(false);
   };
 

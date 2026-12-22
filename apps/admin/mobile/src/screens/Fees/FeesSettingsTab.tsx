@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   StyleSheet,
   Switch,
   TouchableOpacity,
@@ -17,7 +16,8 @@ import {
   ModalSheet,
   SectionCard,
   StatusPill,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 import type { FeeSettingHistoryEntry, PaymentBackendHealth, Policy } from '../../../../governance';
 import { tFees } from './feesUtils';
@@ -422,7 +422,7 @@ export function FeesSettingsTab({
         variant="primary"
         disabled={!valid || busy || !hasUnsavedChanges}
         onPress={() =>
-          Alert.alert('Confirm Fee Settings Change', confirmation, [
+          trimlyAlert('Confirm Fee Settings Change', confirmation, [
             { text: 'Cancel', style: 'cancel' },
             { text: 'Save', onPress: () => void onSaveSettings() }
           ])
@@ -455,7 +455,7 @@ export function FeesSettingsTab({
               size="sm"
               disabled={busy}
               onPress={() =>
-                Alert.alert(
+                trimlyAlert(
                   'Reset to ₹0 Test Mode?',
                   'This disables online and walk-in convenience fee collection for new bookings while preserving existing balances.',
                   [
@@ -479,7 +479,7 @@ export function FeesSettingsTab({
               size="sm"
               disabled={opsBusy}
               onPress={() =>
-                Alert.alert(
+                trimlyAlert(
                   isMaintenance ? 'Disable Maintenance Mode?' : 'Enable Maintenance Mode?',
                   isMaintenance
                     ? 'Customer bookings will resume normally.'

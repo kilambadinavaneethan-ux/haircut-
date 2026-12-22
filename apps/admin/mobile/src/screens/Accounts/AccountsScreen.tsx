@@ -3,7 +3,6 @@ import { StaffProfessionalsModal } from '../../components/StaffProfessionalsModa
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Platform,
   RefreshControl,
@@ -37,7 +36,8 @@ import {
   SearchBar,
   UI_FLOATING_TAB_BAR_HEIGHT,
   usePreferences,
-  useTheme
+  useTheme,
+  trimlyAlert
 } from '@quickcut/ui';
 import {
   AccountRoleFilter,
@@ -473,7 +473,7 @@ export function AccountsScreen({
     }
 
     if (newRole === 'admin') {
-      Alert.alert(
+      trimlyAlert(
         'Confirm Administrator Account',
         `Create a new Administrator account for "${newName.trim()}"? This account will have administrative access.`,
         [
@@ -499,7 +499,7 @@ export function AccountsScreen({
         ? `Make ${editingProfile.full_name} an admin?`
         : `Change ${editingProfile.full_name}'s role from ${editingProfile.role.toUpperCase()} to ${targetRole.toUpperCase()}?`;
 
-    Alert.alert('Confirm Role Change', promptMessage, [
+    trimlyAlert('Confirm Role Change', promptMessage, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Confirm',
@@ -510,7 +510,7 @@ export function AccountsScreen({
           if (res.ok) {
             setEditingProfile(null);
           } else {
-            Alert.alert('Error', res.error || 'Could not update role.');
+            trimlyAlert('Error', res.error || 'Could not update role.');
           }
         }
       }

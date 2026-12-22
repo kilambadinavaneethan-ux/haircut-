@@ -1,12 +1,12 @@
 import React from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
-import { AppText } from './AppText';
-import { Button } from './Button';
-import { ModalSheet } from './ModalSheet';
+import type { IoniconName } from '../theme/tokens';
+import { TrimlyConfirmDialog } from './popups/TrimlyDialog';
+import { getActivePopupBridge, trimlyAlert } from './popups/TrimlyPopupProvider';
 
 export interface ConfirmDialogOptions {
   title: string;
   message: string;
+  icon?: IoniconName;
   confirmLabel?: string;
   cancelLabel?: string;
   destructive?: boolean;
@@ -14,16 +14,37 @@ export interface ConfirmDialogOptions {
   onCancel?: () => void;
 }
 
+/**
+ * Routes confirmation prompts through TrimlyPopupProvider when mounted
+ * (upgrading all 21 call sites to the premium TrimlyConfirmDialog).
+ * Falls back cleanly to native Alert only if invoked outside a provider.
+ */
 export function showConfirmDialog({
   title,
   message,
+  icon,
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
   destructive = false,
   onConfirm,
   onCancel
 }: ConfirmDialogOptions): void {
-  Alert.alert(title, message, [
+  const bridge = getActivePopupBridge();
+  if (bridge) {
+    bridge.confirm({
+      title,
+      message,
+      icon,
+      confirmLabel,
+      cancelLabel,
+      destructive,
+      onConfirm,
+      onCancel
+    });
+    return;
+  }
+
+  trimlyAlert(title, message, [
     { text: cancelLabel, style: 'cancel', onPress: onCancel },
     {
       text: confirmLabel,
@@ -45,6 +66,7 @@ export function ConfirmDialog({
   visible,
   title,
   message,
+  icon,
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
   destructive = false,
@@ -53,47 +75,19 @@ export function ConfirmDialog({
   onCancel,
   onClose
 }: ConfirmDialogProps) {
-  const handleCancel = () => {
-    onCancel?.();
-    onClose();
-  };
-
   return (
-    <ModalSheet visible={visible} onClose={handleCancel} title={title}>
-      <AppText variant="body" color="secondary" style={styles.message}>
-        {message}
-      </AppText>
-      <View style={styles.actions}>
-        <Button
-          label={cancelLabel}
-          variant="outline"
-          onPress={handleCancel}
-          disabled={loading}
-          style={styles.flexBtn}
-        />
-        <Button
-          label={confirmLabel}
-          variant={destructive ? 'danger' : 'primary'}
-          loading={loading}
-          onPress={() => {
-            void onConfirm();
-          }}
-          style={styles.flexBtn}
-        />
-      </View>
-    </ModalSheet>
+    <TrimlyConfirmDialog
+      visible={visible}
+      title={title}
+      message={message}
+      icon={icon}
+      confirmLabel={confirmLabel}
+      cancelLabel={cancelLabel}
+      destructive={destructive}
+      loading={loading}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+      onClose={onClose}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  message: {
-    marginBottom: 18
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: 10
-  },
-  flexBtn: {
-    flex: 1
-  }
-});

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Share } from 'react-native';
+import { trimlyAlert } from '@quickcut/ui';
+import { Share } from 'react-native';
 import {
   mapSupabaseAuthError,
   parseAndFormatShopTime,
@@ -174,7 +175,7 @@ export function useOwnerApp() {
           if (res.createdShop) {
             data.setShops([res.createdShop]);
             data.setActiveShopId(res.createdShop.id);
-            Alert.alert(
+            trimlyAlert(
               'Account & Shop Created!',
               `Welcome, ${payload.fullName.trim()}! Your shop "${payload.shopName.trim()}" has been registered and submitted for admin approval.`
             );
@@ -226,7 +227,7 @@ export function useOwnerApp() {
         data.setShops(prev => [created, ...prev]);
         data.selectShop(created.id);
         setAddShopVisible(false);
-        Alert.alert('Shop Submitted', `"${values.name}" has been submitted for admin approval!`);
+        trimlyAlert('Shop Submitted', `"${values.name}" has been submitted for admin approval!`);
         return { ok: true };
       } catch (err: unknown) {
         return {
@@ -246,12 +247,12 @@ export function useOwnerApp() {
       data.setShops(prev =>
         prev.map(s => (s.id === data.activeShop?.id ? { ...s, is_queue_paused: nextState } : s))
       );
-      Alert.alert(
+      trimlyAlert(
         nextState ? 'Queue Paused' : 'Queue Resumed',
         `Live customer queue for "${data.activeShop.name}" is now ${nextState ? 'paused' : 'open'}.`
       );
     } catch (err: unknown) {
-      Alert.alert('Error', err instanceof Error ? err.message : 'Failed to toggle queue.');
+      trimlyAlert('Error', err instanceof Error ? err.message : 'Failed to toggle queue.');
     }
   }, [data]);
 
@@ -377,7 +378,7 @@ export function useOwnerApp() {
         message: `Join ${data.activeShop.name} on Trimly! Use shop referral code ${code} during sign-up.`
       });
     } catch {
-      Alert.alert('Share Failed', 'Could not open share dialog.');
+      trimlyAlert('Share Failed', 'Could not open share dialog.');
     }
   }, [data.activeShop, data.ownerProfile]);
 

@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   ScrollView,
   StyleSheet,
@@ -18,7 +17,7 @@ import {
   type Language,
   type WalletLedgerEntry
 } from '@quickcut/shared';
-import { AppText, Button, ErrorBanner, showConfirmDialog } from '@quickcut/ui';
+import { AppText, Button, ErrorBanner, showConfirmDialog, trimlyAlert } from '@quickcut/ui';
 import {
   type CustomerWalletDirectoryItem,
   fetchWalletRecentLedgerForCustomer,
@@ -141,7 +140,7 @@ export function WalletCustomerDetailModal({
         reason: creditCampaign.trim() || 'Goodwill credit',
         expiryDays: Math.max(1, parseInt(creditExpiryDays, 10) || 30)
       });
-      Alert.alert('Credits Issued', `Issued ₹${(amt / 100).toFixed(2)} promotional credits.`);
+      trimlyAlert('Credits Issued', `Issued ₹${(amt / 100).toFixed(2)} promotional credits.`);
       setActiveAction('none');
       onUpdated();
     } catch (err) {
@@ -167,7 +166,7 @@ export function WalletCustomerDetailModal({
         reason: adjReason.trim(),
         reference: adjRef.trim()
       });
-      Alert.alert(
+      trimlyAlert(
         'Adjustment Requested',
         'Adjustment submitted for independent Super Admin approval.'
       );
@@ -184,7 +183,7 @@ export function WalletCustomerDetailModal({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <TouchableOpacity style={styles.dismiss} activeOpacity={1} onPress={onClose} />
-        <View style={styles.sheet}>
+        <View accessibilityViewIsModal style={styles.sheet}>
           <View style={styles.handle} />
           <View style={styles.headerRow}>
             <View>
@@ -451,14 +450,14 @@ export function WalletCustomerDetailModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(20, 12, 8, 0.55)',
+    backgroundColor: 'rgba(33, 28, 24, 0.56)',
     justifyContent: 'flex-end'
   },
   dismiss: { flex: 1 },
   sheet: {
     backgroundColor: '#FAF8F3',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
     paddingHorizontal: 18,
     paddingTop: 10,
     paddingBottom: 24,

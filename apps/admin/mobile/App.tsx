@@ -1,8 +1,11 @@
 import React from 'react';
+import { getStorageNamespace, getTrimlyEnvValidation } from '@quickcut/shared';
 import {
   configurePersistentAppSupabaseClient,
+  EnvironmentGuard,
   reportTrimlyAppError,
-  TrimlyErrorBoundary
+  TrimlyErrorBoundary,
+  TrimlyPopupProvider
 } from '@quickcut/ui';
 import { AppProviders } from './src/app/AppProviders';
 import { RootNavigator } from './src/app/RootNavigator';
@@ -12,15 +15,21 @@ interface AdminMobileAppProps {
 }
 
 export default function AdminMobileApp({ onBack }: AdminMobileAppProps) {
-  configurePersistentAppSupabaseClient('quickcut-admin');
+  if (getTrimlyEnvValidation().valid) {
+    configurePersistentAppSupabaseClient(getStorageNamespace('admin'));
+  }
   return (
     <TrimlyErrorBoundary
       appName="Trimly Admin"
       onReportError={(err, stack) => reportTrimlyAppError('admin', 'app_root', err, { stack })}
     >
-      <AppProviders>
-        <RootNavigator onBack={onBack} />
-      </AppProviders>
+      <EnvironmentGuard>
+        <AppProviders>
+          <TrimlyPopupProvider>
+            <RootNavigator onBack={onBack} />
+          </TrimlyPopupProvider>
+        </AppProviders>
+      </EnvironmentGuard>
     </TrimlyErrorBoundary>
   );
 }

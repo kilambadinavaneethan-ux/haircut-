@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, View } from 'react-native';
 import type { MyProfessionalProfileState, WorkerAvailabilityStatus } from '@quickcut/shared';
-import { AppText, FilterChips, ModalSheet, useTheme } from '@quickcut/ui';
+import { AppText, FilterChips, ModalSheet, useTheme, trimlyAlert } from '@quickcut/ui';
 import { updateMyPrivacySettings } from '../services/staffProfessionalService';
 
 interface StaffPrivacySettingsSheetProps {
@@ -38,7 +38,7 @@ export function StaffPrivacySettingsSheet({
     const res = await updateMyPrivacySettings(patch);
     setSavingKey(null);
     if (!res.success || !res.profile) {
-      Alert.alert('Update Failed', res.message || 'Could not update privacy settings.');
+      trimlyAlert('Update Failed', res.message || 'Could not update privacy settings.');
       return;
     }
     onUpdated(res.profile);
