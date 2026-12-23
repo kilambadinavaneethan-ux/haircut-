@@ -1,5 +1,5 @@
 -- ============================================================================
--- TRIMLY STAGING (wdmnmkhtavqgfgcnxpdd) — READ-ONLY VERIFICATION QUERIES
+-- TRIMLY DEVELOPMENT (wdmnmkhtavqgfgcnxpdd) — READ-ONLY VERIFICATION QUERIES
 -- Safe to run in Supabase SQL Editor. Makes ZERO modifications.
 -- ============================================================================
 

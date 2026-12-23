@@ -1,7 +1,7 @@
 -- ============================================================================
--- TRIMLY STAGING (wdmnmkhtavqgfgcnxpdd) PENDING MIGRATIONS BUNDLE
+-- TRIMLY DEVELOPMENT (wdmnmkhtavqgfgcnxpdd) PENDING MIGRATIONS BUNDLE
 -- Range: 20261221000003 through 20261222000004 (6 additive migrations)
--- SAFETY: Zero DROP TABLE / TRUNCATE. Preserves all existing staging data.
+-- SAFETY: Zero DROP TABLE / TRUNCATE. Preserves all existing database data.
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------

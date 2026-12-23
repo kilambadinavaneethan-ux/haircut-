@@ -10,10 +10,8 @@ import { AppText } from './AppText';
 import { TrimlyLogo } from './TrimlyLogo';
 
 /**
- * Compact persistent badge identifying non-production builds.
+ * Compact persistent badge identifying development builds.
  * Renders NOTHING in production.
- * - development: Orange DEV pill
- * - staging:     Blue STAGING pill
  */
 export function EnvironmentBadge() {
   const env = getCurrentAppEnvironment();
@@ -27,15 +25,15 @@ export function EnvironmentBadge() {
       style={[styles.pill, { backgroundColor: meta.color }]}
     >
       <AppText variant="micro" weight="800" style={styles.pillText}>
-        {meta.label === 'STAGING' ? 'BETA · STAGING' : 'DEV'}
+        DEV
       </AppText>
     </View>
   );
 }
 
 /**
- * Safe fail-closed error screen shown if environment variables are missing
- * or violate cross-environment isolation guards (e.g. staging -> production).
+ * Safe fail-closed error screen shown if environment variables are missing,
+ * obsolete, or violate development/production isolation guards.
  * Stops backend initialization immediately.
  */
 export function EnvironmentConfigErrorScreen({ errors }: { errors: readonly string[] }) {

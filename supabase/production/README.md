@@ -3,7 +3,7 @@
 **Target project**: `hoalmucoxcnvoplhfdcr` (`https://hoalmucoxcnvoplhfdcr.supabase.co`)
 
 > **Important Safety Rules**
-> - Do **NOT** copy staging customers, owners, staff, salons, reviews, bookings, wallets, images, or passwords from `wdmnmkhtavqgfgcnxpdd`.
+> - Do **NOT** copy development customers, owners, staff, salons, reviews, bookings, wallets, images, or passwords from `wdmnmkhtavqgfgcnxpdd`.
 > - Do **NOT** run `npx supabase db reset` against production.
 > - Take a manual check before applying migrations.
 

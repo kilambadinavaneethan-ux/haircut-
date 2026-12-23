@@ -14,7 +14,6 @@ import {
 import {
   getAdminTabsForRole,
   hasAdminPermission,
-  isTestingAllowed,
   type SalonType
 } from '@quickcut/shared';
 import { AdminRoleBadge } from '../components/AdminRoleBadge';
@@ -32,7 +31,6 @@ import { CustomerAnalyticsScreen } from '../screens/More/CustomerAnalyticsScreen
 import { TrustAndRewardsScreen } from '../screens/More/TrustAndRewardsScreen';
 import { WorkforceControlScreen } from '../screens/More/WorkforceControlScreen';
 import { SystemHealthScreen } from '../screens/More/SystemHealthScreen';
-import { TestingCenterScreen } from '../screens/More/TestingCenterScreen';
 import { MoreScreen } from '../screens/More/MoreScreen';
 import { ServiceCategoriesScreen } from '../screens/More/ServiceCategoriesScreen';
 import { ProfileScreen } from '../screens/Profile/ProfileScreen';
@@ -523,15 +521,6 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         ) : (
           <PermissionDeniedView />
         )
-      ) : null}
-
-      {activeTab === 'more' && moreSubScreen === 'testing_center' && isTestingAllowed() ? (
-        <TestingCenterScreen
-          adminScope={adminUser.adminScope}
-          bottomInset={insets.bottom}
-          onOpenSystemHealth={() => setMoreSubScreen('system_health')}
-          onBack={() => setMoreSubScreen('menu')}
-        />
       ) : null}
 
       {activeTab === 'more' && moreSubScreen === 'fees' ? (

@@ -3,40 +3,34 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import {
-  assertNonProductionForTesting,
-  computeReleaseReadiness,
-  DEFAULT_STAGING_SEED_TARGETS,
   getAndroidPackageId,
   getAppDisplayName,
   getEnvironmentBadgeMeta,
   getMonitoringIntervalMinutes,
   getStorageNamespace,
-  STAGING_CITIES,
-  STAGING_TEST_PERSONAS,
-  TEST_PAYMENT_BANNER,
+  KNOWN_DEV_PROJECT_REF,
+  KNOWN_PRODUCTION_PROJECT_REF,
   validateEnvironmentConfig
 } from '../src/index';
 
 const ROOT = path.resolve(__dirname, '../../..');
 
-describe('Trimly Development / Staging / Production Environment System', () => {
-  it('blocks cross-environment Supabase connections and service_role keys in client vars', () => {
-    const stageToProd = validateEnvironmentConfig({
-      EXPO_PUBLIC_APP_ENV: 'staging',
-      EXPO_PUBLIC_SUPABASE_URL: 'https://prodref123.supabase.co',
-      EXPO_PUBLIC_SUPABASE_ANON_KEY: 'anon-key',
-      EXPO_PUBLIC_PRODUCTION_PROJECT_REF: 'prodref123'
+describe('Trimly Development & Production Environment System', () => {
+  it('blocks cross-environment Supabase connections, service_role leaks, and obsolete staging env values', () => {
+    const devToProd = validateEnvironmentConfig({
+      EXPO_PUBLIC_APP_ENV: 'development',
+      EXPO_PUBLIC_SUPABASE_URL: `https://${KNOWN_PRODUCTION_PROJECT_REF}.supabase.co`,
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: 'anon-key'
     });
-    assert.equal(stageToProd.valid, false);
-    assert.ok(stageToProd.errors.some(e => e.includes('SAFETY BLOCK')));
+    assert.equal(devToProd.valid, false);
+    assert.ok(devToProd.errors.some(e => e.includes('SAFETY BLOCK')));
 
-    const prodToStage = validateEnvironmentConfig({
+    const prodToDev = validateEnvironmentConfig({
       EXPO_PUBLIC_APP_ENV: 'production',
-      EXPO_PUBLIC_SUPABASE_URL: 'https://stageref456.supabase.co',
-      EXPO_PUBLIC_SUPABASE_ANON_KEY: 'anon-key',
-      EXPO_PUBLIC_STAGING_PROJECT_REF: 'stageref456'
+      EXPO_PUBLIC_SUPABASE_URL: `https://${KNOWN_DEV_PROJECT_REF}.supabase.co`,
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: 'anon-key'
     });
-    assert.equal(prodToStage.valid, false);
+    assert.equal(prodToDev.valid, false);
 
     const prodLocal = validateEnvironmentConfig({
       EXPO_PUBLIC_APP_ENV: 'production',
@@ -46,33 +40,43 @@ describe('Trimly Development / Staging / Production Environment System', () => {
     assert.equal(prodLocal.valid, false);
 
     const serviceRoleLeak = validateEnvironmentConfig({
-      EXPO_PUBLIC_APP_ENV: 'staging',
-      EXPO_PUBLIC_SUPABASE_URL: 'https://stageref456.supabase.co',
+      EXPO_PUBLIC_APP_ENV: 'development',
+      EXPO_PUBLIC_SUPABASE_URL: `https://${KNOWN_DEV_PROJECT_REF}.supabase.co`,
       EXPO_PUBLIC_SUPABASE_ANON_KEY: 'ey_service_role_secret'
     });
     assert.equal(serviceRoleLeak.valid, false);
+
+    for (const obsolete of ['staging', 'stage', 'beta']) {
+      const res = validateEnvironmentConfig({
+        EXPO_PUBLIC_APP_ENV: obsolete,
+        EXPO_PUBLIC_SUPABASE_URL: `https://${KNOWN_DEV_PROJECT_REF}.supabase.co`,
+        EXPO_PUBLIC_SUPABASE_ANON_KEY: 'anon-key'
+      });
+      assert.equal(res.valid, false, `Obsolete env "${obsolete}" must fail validation`);
+      assert.ok(res.errors.some(e => /obsolete/i.test(e)));
+    }
   });
 
-  it('enforces payment mode isolation between staging and production', () => {
-    const stageLive = validateEnvironmentConfig({
-      EXPO_PUBLIC_APP_ENV: 'staging',
-      EXPO_PUBLIC_SUPABASE_URL: 'https://stageref456.supabase.co',
+  it('enforces payment mode isolation between development and production', () => {
+    const devLive = validateEnvironmentConfig({
+      EXPO_PUBLIC_APP_ENV: 'development',
+      EXPO_PUBLIC_SUPABASE_URL: `https://${KNOWN_DEV_PROJECT_REF}.supabase.co`,
       EXPO_PUBLIC_SUPABASE_ANON_KEY: 'anon-key',
       EXPO_PUBLIC_PAYMENT_MODE: 'live'
     });
-    assert.equal(stageLive.valid, false);
+    assert.equal(devLive.valid, false);
 
-    const stageLiveKey = validateEnvironmentConfig({
-      EXPO_PUBLIC_APP_ENV: 'staging',
-      EXPO_PUBLIC_SUPABASE_URL: 'https://stageref456.supabase.co',
+    const devLiveKey = validateEnvironmentConfig({
+      EXPO_PUBLIC_APP_ENV: 'development',
+      EXPO_PUBLIC_SUPABASE_URL: `https://${KNOWN_DEV_PROJECT_REF}.supabase.co`,
       EXPO_PUBLIC_SUPABASE_ANON_KEY: 'anon-key',
       EXPO_PUBLIC_RAZORPAY_KEY_ID: 'rzp_live_abc'
     });
-    assert.equal(stageLiveKey.valid, false);
+    assert.equal(devLiveKey.valid, false);
 
     const prodSim = validateEnvironmentConfig({
       EXPO_PUBLIC_APP_ENV: 'production',
-      EXPO_PUBLIC_SUPABASE_URL: 'https://prodref123.supabase.co',
+      EXPO_PUBLIC_SUPABASE_URL: `https://${KNOWN_PRODUCTION_PROJECT_REF}.supabase.co`,
       EXPO_PUBLIC_SUPABASE_ANON_KEY: 'anon-key',
       EXPO_PUBLIC_PAYMENT_MODE: 'simulator'
     });
@@ -80,7 +84,7 @@ describe('Trimly Development / Staging / Production Environment System', () => {
 
     const prodTestKey = validateEnvironmentConfig({
       EXPO_PUBLIC_APP_ENV: 'production',
-      EXPO_PUBLIC_SUPABASE_URL: 'https://prodref123.supabase.co',
+      EXPO_PUBLIC_SUPABASE_URL: `https://${KNOWN_PRODUCTION_PROJECT_REF}.supabase.co`,
       EXPO_PUBLIC_SUPABASE_ANON_KEY: 'anon-key',
       EXPO_PUBLIC_RAZORPAY_KEY_ID: 'rzp_test_abc'
     });
@@ -88,102 +92,47 @@ describe('Trimly Development / Staging / Production Environment System', () => {
 
     const validProd = validateEnvironmentConfig({
       EXPO_PUBLIC_APP_ENV: 'production',
-      EXPO_PUBLIC_SUPABASE_URL: 'https://prodref123.supabase.co',
+      EXPO_PUBLIC_SUPABASE_URL: `https://${KNOWN_PRODUCTION_PROJECT_REF}.supabase.co`,
       EXPO_PUBLIC_SUPABASE_ANON_KEY: 'anon-key',
-      EXPO_PUBLIC_PAYMENT_MODE: 'disabled',
-      EXPO_PUBLIC_PRODUCTION_PROJECT_REF: 'prodref123',
-      EXPO_PUBLIC_STAGING_PROJECT_REF: 'stageref456'
+      EXPO_PUBLIC_PAYMENT_MODE: 'disabled'
     });
     assert.equal(validProd.valid, true);
-    assert.equal(validProd.config?.testingCenterAllowed, false);
     assert.equal(validProd.config?.launcherAllowed, false);
     assert.equal(validProd.config?.environmentBadgeLabel, null);
   });
 
   it('namespaces storage, package IDs, display names, badges, and monitoring intervals', () => {
     assert.equal(getStorageNamespace('customer', 'development'), 'trimly-dev-customer');
-    assert.equal(getStorageNamespace('customer', 'staging'), 'trimly-staging-customer');
     assert.equal(getStorageNamespace('customer', 'production'), 'trimly-production-customer');
 
     assert.equal(getAndroidPackageId('customer', 'development'), 'com.quickcut.customer.dev');
-    assert.equal(getAndroidPackageId('customer', 'staging'), 'com.quickcut.customer.staging');
     assert.equal(getAndroidPackageId('customer', 'production'), 'com.quickcut.customer');
 
     assert.equal(getAppDisplayName('customer', 'development'), 'Trimly Dev');
-    assert.equal(getAppDisplayName('customer', 'staging'), 'Trimly Beta');
     assert.equal(getAppDisplayName('customer', 'production'), 'Trimly');
 
     assert.equal(getEnvironmentBadgeMeta('development').label, 'DEV');
-    assert.equal(getEnvironmentBadgeMeta('staging').label, 'STAGING');
     assert.equal(getEnvironmentBadgeMeta('production').label, null);
 
     assert.equal(getMonitoringIntervalMinutes('development'), 30);
-    assert.equal(getMonitoringIntervalMinutes('staging'), 15);
     assert.equal(getMonitoringIntervalMinutes('production'), 5);
   });
 
-  it('evaluates Release Readiness honestly and blocks testing endpoints in production', () => {
-    const noData = computeReleaseReadiness({
-      totalTests: 0,
-      passedTests: 0,
-      failedTests: 0,
-      criticalIssues: 0,
-      highPriorityIssues: 0,
-      envValid: true,
-      migrationsVerified: false,
-      paymentConfigVerified: false,
-      untestedFeatures: 10
-    });
-    assert.equal(noData.status, 'GREY');
-    assert.equal(noData.blockedForProduction, true);
-    assert.equal(noData.passRatePercent, null);
-
-    const green = computeReleaseReadiness({
-      totalTests: 100,
-      passedTests: 100,
-      failedTests: 0,
-      criticalIssues: 0,
-      highPriorityIssues: 0,
-      envValid: true,
-      migrationsVerified: true,
-      paymentConfigVerified: true,
-      untestedFeatures: 0
-    });
-    assert.equal(green.status, 'GREEN');
-    assert.equal(green.blockedForProduction, false);
-
-    assert.throws(() => assertNonProductionForTesting('production', 'seed'), /SAFETY BLOCK/);
-    assert.doesNotThrow(() => assertNonProductionForTesting('staging', 'seed'));
-
-    assert.equal(STAGING_CITIES.length, 8);
-    assert.equal(STAGING_TEST_PERSONAS.length, 16);
-    assert.equal(DEFAULT_STAGING_SEED_TARGETS.customers, 100);
-    assert.ok(TEST_PAYMENT_BANNER.includes('No real money'));
-  });
-
-  it('ships env templates, eas.json, app.config.js overlays, and all 7 operational guides', () => {
-    for (const rel of [
-      '.env.development.example',
+  it('ensures staging-only files and EAS profile are completely removed', () => {
+    for (const removed of [
       '.env.staging.example',
-      '.env.production.example',
-      'eas.json',
-      'apps/customer/app.config.js',
-      'apps/staff/app.config.js',
-      'apps/owner/mobile/app.config.js',
-      'apps/admin/mobile/app.config.js',
-      'scripts/check-env.mjs',
-      'scripts/run-with-env.mjs',
-      'scripts/db-guard.mjs',
       'scripts/seed-staging.mjs',
-      'docs/ENVIRONMENT_SETUP.md',
+      'apps/admin/mobile/src/screens/More/TestingCenterScreen.tsx',
+      'packages/shared/src/utils/testingAndRelease.ts',
       'docs/STAGING_GUIDE.md',
-      'docs/PRODUCTION_GUIDE.md',
-      'docs/DATABASE_MIGRATION_GUIDE.md',
-      'docs/TESTING_CHECKLIST.md',
-      'docs/RELEASE_CHECKLIST.md',
-      'docs/ROLLBACK_GUIDE.md'
+      'supabase/staging/synthetic_reset.sql'
     ]) {
-      assert.ok(fs.existsSync(path.join(ROOT, rel)), `Missing required file: ${rel}`);
+      assert.ok(!fs.existsSync(path.join(ROOT, removed)), `Staging artifact still exists: ${removed}`);
     }
+
+    const eas = JSON.parse(fs.readFileSync(path.join(ROOT, 'eas.json'), 'utf8'));
+    assert.ok(eas.build.development);
+    assert.ok(eas.build.production);
+    assert.equal(eas.build.staging, undefined);
   });
 });

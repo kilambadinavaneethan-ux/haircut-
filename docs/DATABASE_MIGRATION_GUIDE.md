@@ -1,25 +1,14 @@
 # Trimly Database Migration Workflow
 
-Never modify previously applied migrations. Every schema change follows this 10-step flow:
+Never modify previously applied migrations. Every schema change follows this safe flow:
 
-1. **Create a new versioned migration** under `supabase/migrations/YYYYMMDDHHMMSS_description.sql`.
-2. **Test on a disposable local database** (`npm run db:start` and `npm run test:embedded`).
-3. **Verify environment guard** (`npm run env:verify-db`).
-4. **Apply to `trimly-staging`**:
-   ```powershell
-   npx supabase link --project-ref YOUR-STAGING-REF
-   npx supabase db push --remote
-   ```
-5. **Verify existing data compatibility** & run regression tests (`npm test`).
-6. **Verify RLS policies & all 6 admin role permissions** (zero recursion, fail-closed access).
-7. **Prepare production backup & rollback plan** (take a manual backup/snapshot in Supabase Dashboard).
-8. **Require explicit human approval** before touching production.
-9. **Apply verified migration to `trimly-production`**:
-   ```powershell
-   npx supabase link --project-ref YOUR-PRODUCTION-REF
-   npx supabase db push --remote
-   ```
-10. **Run production smoke checks** (auth, salon discovery, queue read, System Health dashboard).
+1. Create a new versioned migration under `supabase/migrations/YYYYMMDDHHMMSS_description.sql`.
+2. Test against a disposable local database (`npm run db:start` / `npm run test:embedded`).
+3. Verify environment guard (`npm run env:verify-db`).
+4. Apply and verify on your development project (`wdmnmkhtavqgfgcnxpdd`).
+5. Confirm RLS policies, all 6 admin roles, and existing data compatibility.
+6. Take a backup snapshot of production (`hoalmucoxcnvoplhfdcr`) before deploying.
+7. Apply verified migrations to `hoalmucoxcnvoplhfdcr` after explicit approval.
+8. Run smoke checks and verify System Health monitoring.
 
-> **NEVER** run `npx supabase db reset` against production.
-> **NEVER** copy production customer data, auth users, wallet balances, or payments into staging.
+> Never run `npx supabase db reset` against either remote Supabase project.

@@ -11,19 +11,7 @@
       "env": {
         "APP_ENV": "development",
         "EXPO_PUBLIC_APP_ENV": "development",
-        "EXPO_PUBLIC_PAYMENT_MODE": "simulator"
-      },
-      "android": {
-        "buildType": "apk"
-      }
-    },
-    "staging": {
-      "distribution": "internal",
-      "channel": "staging",
-      "env": {
-        "APP_ENV": "staging",
-        "EXPO_PUBLIC_APP_ENV": "staging",
-        "EXPO_PUBLIC_PAYMENT_MODE": "simulator"
+        "EXPO_PUBLIC_PAYMENT_MODE": "test"
       },
       "android": {
         "buildType": "apk"

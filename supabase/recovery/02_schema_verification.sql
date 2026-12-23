@@ -1,5 +1,5 @@
 -- ============================================================================
--- TRIMLY STAGING (wdmnmkhtavqgfgcnxpdd) — 02 MIGRATION PRESENCE VERIFICATION
+-- TRIMLY DEVELOPMENT (wdmnmkhtavqgfgcnxpdd) — 02 MIGRATION PRESENCE VERIFICATION
 -- STRICTLY READ-ONLY. Checks structural presence for key migration milestones
 -- including the 6 previously reported pending migrations and 5 DB error fixes.
 -- ============================================================================

@@ -1,8 +1,8 @@
-# Trimly Migration Recovery Report (Staging `wdmnmkhtavqgfgcnxpdd`)
+# Trimly Migration Recovery Report (Development `wdmnmkhtavqgfgcnxpdd`)
 
 **Date**: 2026-12-22
 **Branch**: `feat/quickcut-production-upgrade`
-**Linked Local CLI Project Ref** (`supabase/.temp/project-ref`): `wdmnmkhtavqgfgcnxpdd` (**STAGING**)
+**Linked Local CLI Project Ref** (`supabase/.temp/project-ref`): `wdmnmkhtavqgfgcnxpdd` (**DEVELOPMENT**)
 **Production Project** (`hoalmucoxcnvoplhfdcr`): **Untouched**
 
 ---
@@ -12,8 +12,8 @@
 | Area | Status | Notes |
 | :--- | :--- | :--- |
 | Local 66-migration audit | **COMPLETED & VERIFIED** | All 66 files scanned; 0 `DROP TABLE` statements found. |
-| Root cause of `20261115092953` mismatch | **VERIFIED (Live Staging Evidence)** | Remote `20261115092953` (`referral_system_and_staff_details`) matches local `20261115000001_referral_system_and_staff_details.sql` line-for-line (sections 1–4). Applied with a Dashboard/MCP timestamp instead of the local filename timestamp. |
-| All 16 milestone & 5 error-fix checks on staging | **VERIFIED (16 / 16 PRESENT)** | Live read-only SQL checks on `wdmnmkhtavqgfgcnxpdd` confirmed **all 6** previously reported "pending" migrations and **all 5** DB error fixes are already applied in the staging schema. |
+| Root cause of `20261115092953` mismatch | **VERIFIED (Live DB Evidence)** | Remote `20261115092953` (`referral_system_and_staff_details`) matches local `20261115000001_referral_system_and_staff_details.sql` line-for-line (sections 1–4). Applied with a Dashboard/MCP timestamp instead of the local filename timestamp. |
+| All 16 milestone & 5 error-fix checks on `wdmnmkhtavqgfgcnxpdd` | **VERIFIED (16 / 16 PRESENT)** | Live read-only SQL checks confirmed **all 6** previously reported "pending" migrations and **all 5** DB error fixes are already applied in the schema. |
 | `supabase/config.toml` CLI warnings | **COMPLETED** | Replaced deprecated `auth.email.enable_signup` with `enabled = true`; replaced invalid `double_positive_sign_in` with `double_confirm_changes = true`. |
 | Remote backup & `migration repair` | **PENDING APPROVAL (Exact Commands Ready)** | Zero data loss — updates only `supabase_migrations.schema_migrations`. |
 | Edge Function `system-health` deploy | **PENDING APPROVAL / MANUAL ACTION** | Deploy to `wdmnmkhtavqgfgcnxpdd` after history repair. |
@@ -44,7 +44,7 @@
 
 ## 4. Audit of the 6 Previously Reported Pending Migrations
 
-All 6 files exist locally, are **100% additive** (`0 DROP TABLE`, `0 TRUNCATE`, `0 demo seed data`), and are bundled cleanly in `supabase/staging/pending_migrations_20261221_to_20261222.sql`:
+All 6 files exist locally, are **100% additive** (`0 DROP TABLE`, `0 TRUNCATE`, `0 demo seed data`), and are bundled cleanly in `supabase/recovery/pending_migrations_20261221_to_20261222.sql`:
 
 1. `20261221000003_fix_worker_search_and_profile_rls.sql`
 2. `20261221000004_staff_geofencing_smart_attendance.sql`

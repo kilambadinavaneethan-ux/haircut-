@@ -1,15 +1,14 @@
 /**
  * Centralized Typed Environment Configuration & Safety Guards for Trimly.
  *
- * Single codebase supporting three isolated environments:
- * - development (local dev / Expo Go / debugging)
- * - staging     (Trimly Beta / production-like QA / synthetic data & test payments)
- * - production  (public Google Play release / real salons & payments)
+ * Single codebase supporting two isolated environments:
+ * - development (local dev / Expo Go / debugging against wdmnmkhtavqgfgcnxpdd or local Supabase)
+ * - production  (public Google Play release / real salons & payments against hoalmucoxcnvoplhfdcr)
  *
- * Never silently falls back to production. Fails closed on missing or mismatched config.
+ * Never silently falls back to production. Fails closed on missing, obsolete, or mismatched config.
  */
 
-export type AppEnvironment = 'development' | 'staging' | 'production';
+export type AppEnvironment = 'development' | 'production';
 export type PaymentMode = 'disabled' | 'simulator' | 'test' | 'live';
 export type TrimlyAppKey = 'customer' | 'staff' | 'owner' | 'admin' | 'owner-web' | 'admin-web' | 'launcher';
 
@@ -20,16 +19,13 @@ export interface TrimlyEnvConfig {
   supabaseProjectRef: string | null;
   apiBaseUrl: string;
   paymentMode: PaymentMode;
-  productionProjectRef: string | null;
-  stagingProjectRef: string | null;
+  productionProjectRef: string;
   appVersion: string;
   debugEnabled: boolean;
   devToolsEnabled: boolean;
-  testAccountsAllowed: boolean;
-  testingCenterAllowed: boolean;
   launcherAllowed: boolean;
   monitoringIntervalMinutes: number;
-  environmentBadgeLabel: 'DEV' | 'STAGING' | null;
+  environmentBadgeLabel: 'DEV' | null;
   environmentBadgeColor: string | null;
 }
 
@@ -58,9 +54,6 @@ export interface RawEnvInput {
   EXPO_PUBLIC_PRODUCTION_PROJECT_REF?: string;
   VITE_PRODUCTION_PROJECT_REF?: string;
   PRODUCTION_PROJECT_REF?: string;
-  EXPO_PUBLIC_STAGING_PROJECT_REF?: string;
-  VITE_STAGING_PROJECT_REF?: string;
-  STAGING_PROJECT_REF?: string;
   EXPO_PUBLIC_APP_VERSION?: string;
   VITE_APP_VERSION?: string;
   RAZORPAY_KEY_ID?: string;
@@ -69,9 +62,9 @@ export interface RawEnvInput {
   NODE_ENV?: string;
 }
 
-const VALID_ENVS: readonly AppEnvironment[] = ['development', 'staging', 'production'];
+const VALID_ENVS: readonly AppEnvironment[] = ['development', 'production'];
 
-export const KNOWN_STAGING_PROJECT_REF = 'wdmnmkhtavqgfgcnxpdd';
+export const KNOWN_DEV_PROJECT_REF = 'wdmnmkhtavqgfgcnxpdd';
 export const KNOWN_PRODUCTION_PROJECT_REF = 'hoalmucoxcnvoplhfdcr';
 
 function isPlaceholderValue(val: string): boolean {
@@ -98,37 +91,36 @@ export function normalizeAppEnvironment(raw?: string | null): AppEnvironment | n
   const value = (raw || '').trim().toLowerCase();
   if (!value) return null;
   if (value === 'dev' || value === 'local' || value === 'development') return 'development';
-  if (value === 'stage' || value === 'staging' || value === 'beta') return 'staging';
   if (value === 'prod' || value === 'production') return 'production';
+  // Explicitly reject obsolete staging/stage/beta values (never silently map to production or dev)
   return null;
 }
 
 export function getMonitoringIntervalMinutes(env: AppEnvironment): number {
-  if (env === 'development') return 30;
-  if (env === 'staging') return 15;
-  return 5;
+  return env === 'development' ? 30 : 5;
 }
 
 export function getEnvironmentBadgeMeta(
   env: AppEnvironment
-): { label: 'DEV' | 'STAGING' | null; color: string | null } {
+): { label: 'DEV' | null; color: string | null } {
   if (env === 'development') return { label: 'DEV', color: '#D97706' };
-  if (env === 'staging') return { label: 'STAGING', color: '#2563EB' };
   return { label: null, color: null };
 }
 
 /**
  * Produces an isolated storage namespace per environment AND application so sessions,
- * caches, notification tokens, and preferences never collide across Dev / Staging / Prod.
+ * caches, notification tokens, and preferences never collide between Development and Production.
  */
 export function getStorageNamespace(appKey: TrimlyAppKey, env?: AppEnvironment): string {
   const resolved = env ?? getCurrentAppEnvironment();
-  const shortEnv =
-    resolved === 'development' ? 'dev' : resolved === 'staging' ? 'staging' : 'production';
+  const shortEnv = resolved === 'development' ? 'dev' : 'production';
   return `trimly-${shortEnv}-${appKey}`;
 }
 
-export function getAppDisplayName(appKey: Exclude<TrimlyAppKey, 'launcher' | 'owner-web' | 'admin-web'>, env: AppEnvironment): string {
+export function getAppDisplayName(
+  appKey: Exclude<TrimlyAppKey, 'launcher' | 'owner-web' | 'admin-web'>,
+  env: AppEnvironment
+): string {
   const base =
     appKey === 'customer'
       ? 'Trimly'
@@ -137,9 +129,7 @@ export function getAppDisplayName(appKey: Exclude<TrimlyAppKey, 'launcher' | 'ow
         : appKey === 'staff'
           ? 'Trimly Staff'
           : 'Trimly Admin';
-  if (env === 'development') return `${base} Dev`;
-  if (env === 'staging') return `${base} Beta`;
-  return base;
+  return env === 'development' ? `${base} Dev` : base;
 }
 
 export function getAndroidPackageId(
@@ -154,9 +144,7 @@ export function getAndroidPackageId(
         : appKey === 'staff'
           ? 'com.quickcut.staff'
           : 'com.quickcut.admin';
-  if (env === 'development') return `${prodId}.dev`;
-  if (env === 'staging') return `${prodId}.staging`;
-  return prodId;
+  return env === 'development' ? `${prodId}.dev` : prodId;
 }
 
 export function getAppScheme(
@@ -164,9 +152,7 @@ export function getAppScheme(
   env: AppEnvironment
 ): string {
   const prodScheme = `quickcut-${appKey}`;
-  if (env === 'development') return `${prodScheme}-dev`;
-  if (env === 'staging') return `${prodScheme}-staging`;
-  return prodScheme;
+  return env === 'development' ? `${prodScheme}-dev` : prodScheme;
 }
 
 function resolveRawProcessEnv(): RawEnvInput {
@@ -188,9 +174,6 @@ function resolveRawProcessEnv(): RawEnvInput {
     EXPO_PUBLIC_PRODUCTION_PROJECT_REF: process.env.EXPO_PUBLIC_PRODUCTION_PROJECT_REF,
     VITE_PRODUCTION_PROJECT_REF: process.env.VITE_PRODUCTION_PROJECT_REF,
     PRODUCTION_PROJECT_REF: process.env.PRODUCTION_PROJECT_REF,
-    EXPO_PUBLIC_STAGING_PROJECT_REF: process.env.EXPO_PUBLIC_STAGING_PROJECT_REF,
-    VITE_STAGING_PROJECT_REF: process.env.VITE_STAGING_PROJECT_REF,
-    STAGING_PROJECT_REF: process.env.STAGING_PROJECT_REF,
     EXPO_PUBLIC_APP_VERSION: process.env.EXPO_PUBLIC_APP_VERSION,
     VITE_APP_VERSION: process.env.VITE_APP_VERSION,
     RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID,
@@ -202,7 +185,7 @@ function resolveRawProcessEnv(): RawEnvInput {
 
 /**
  * Pure validator usable at startup, in CLI build guards, and in unit tests.
- * Never prints secrets and fails closed on cross-environment mismatches.
+ * Rejects obsolete staging values loudly and never silently switches to production.
  */
 export function validateEnvironmentConfig(raw: RawEnvInput): EnvValidationResult {
   const errors: string[] = [];
@@ -214,7 +197,7 @@ export function validateEnvironmentConfig(raw: RawEnvInput): EnvValidationResult
 
   if (explicitRaw && !parsedEnv) {
     errors.push(
-      `Invalid APP_ENV "${explicitRaw}". Allowed values: ${VALID_ENVS.join(', ')}.`
+      `Invalid or obsolete APP_ENV "${explicitRaw}". Allowed values: ${VALID_ENVS.join(', ')}.`
     );
   }
   if (!explicitRaw) {
@@ -260,7 +243,6 @@ export function validateEnvironmentConfig(raw: RawEnvInput): EnvValidationResult
     );
   }
 
-  // Guard against accidentally placing a service_role key in public client env vars
   if (supabaseAnonKey && /service_role/i.test(supabaseAnonKey)) {
     errors.push('Refusing service_role key in client-exposed anon key variable.');
   }
@@ -272,32 +254,26 @@ export function validateEnvironmentConfig(raw: RawEnvInput): EnvValidationResult
     raw.PRODUCTION_PROJECT_REF ||
     KNOWN_PRODUCTION_PROJECT_REF
   ).trim();
-  const stagingProjectRef = (
-    raw.EXPO_PUBLIC_STAGING_PROJECT_REF ||
-    raw.VITE_STAGING_PROJECT_REF ||
-    raw.STAGING_PROJECT_REF ||
-    KNOWN_STAGING_PROJECT_REF
-  ).trim();
 
   // Cross-environment isolation guards (fail closed)
-  if (env !== 'production' && productionProjectRef && projectRef === productionProjectRef) {
+  if (env === 'development' && projectRef === productionProjectRef) {
     errors.push(
-      `SAFETY BLOCK: "${env}" environment cannot connect to the production Supabase project (${productionProjectRef}).`
+      `SAFETY BLOCK: "development" cannot connect to the production Supabase project (${productionProjectRef}).`
     );
   }
-  if (env === 'production' && stagingProjectRef && projectRef === stagingProjectRef) {
+  if (env === 'production' && projectRef === KNOWN_DEV_PROJECT_REF) {
     errors.push(
-      `SAFETY BLOCK: "production" environment cannot connect to the staging Supabase project (${stagingProjectRef}).`
+      `SAFETY BLOCK: "production" cannot connect to the development Supabase project (${KNOWN_DEV_PROJECT_REF}).`
     );
   }
   if (env === 'production' && projectRef === 'local') {
-    errors.push('SAFETY BLOCK: "production" environment cannot use a localhost Supabase URL.');
+    errors.push('SAFETY BLOCK: "production" cannot use a localhost Supabase URL.');
   }
 
   const rawPaymentMode = (
     raw.EXPO_PUBLIC_PAYMENT_MODE ||
     raw.VITE_PAYMENT_MODE ||
-    (env === 'production' ? 'disabled' : 'simulator')
+    (env === 'production' ? 'disabled' : 'test')
   )
     .trim()
     .toLowerCase();
@@ -321,17 +297,14 @@ export function validateEnvironmentConfig(raw: RawEnvInput): EnvValidationResult
     ''
   ).trim();
 
-  if (env !== 'production' && paymentMode === 'live') {
-    errors.push(`SAFETY BLOCK: "${env}" cannot use PAYMENT_MODE=live.`);
+  if (env === 'development' && paymentMode === 'live') {
+    errors.push('SAFETY BLOCK: "development" cannot use PAYMENT_MODE=live.');
   }
-  if (env !== 'production' && razorpayKeyId.startsWith('rzp_live_')) {
-    errors.push(`SAFETY BLOCK: "${env}" cannot include a live Razorpay key (rzp_live_*).`);
+  if (env === 'development' && razorpayKeyId.startsWith('rzp_live_')) {
+    errors.push('SAFETY BLOCK: "development" cannot include a live Razorpay key (rzp_live_*).');
   }
-  if (env === 'production' && paymentMode === 'simulator') {
-    errors.push('SAFETY BLOCK: "production" cannot use PAYMENT_MODE=simulator.');
-  }
-  if (env === 'production' && paymentMode === 'test') {
-    errors.push('SAFETY BLOCK: "production" cannot use PAYMENT_MODE=test.');
+  if (env === 'production' && (paymentMode === 'simulator' || paymentMode === 'test')) {
+    errors.push(`SAFETY BLOCK: "production" cannot use PAYMENT_MODE=${paymentMode}.`);
   }
   if (env === 'production' && razorpayKeyId.startsWith('rzp_test_')) {
     errors.push('SAFETY BLOCK: "production" cannot include a test Razorpay key (rzp_test_*).');
@@ -359,13 +332,10 @@ export function validateEnvironmentConfig(raw: RawEnvInput): EnvValidationResult
           apiBaseUrl,
           paymentMode,
           productionProjectRef,
-          stagingProjectRef,
           appVersion: (raw.EXPO_PUBLIC_APP_VERSION || raw.VITE_APP_VERSION || '1.0.0').trim(),
           debugEnabled: env === 'development',
           devToolsEnabled: env === 'development',
-          testAccountsAllowed: env !== 'production',
-          testingCenterAllowed: env === 'staging' || env === 'development',
-          launcherAllowed: env !== 'production',
+          launcherAllowed: env === 'development',
           monitoringIntervalMinutes: getMonitoringIntervalMinutes(env),
           environmentBadgeLabel: badge.label,
           environmentBadgeColor: badge.color
@@ -388,15 +358,6 @@ export function getCurrentAppEnvironment(): AppEnvironment {
 
 export function getTrimlyEnvValidation(): EnvValidationResult {
   return validateEnvironmentConfig(resolveRawProcessEnv());
-}
-
-export function isTestingAllowed(): boolean {
-  return getCurrentAppEnvironment() !== 'production';
-}
-
-export function isPaymentSimulationAllowed(): boolean {
-  const env = getCurrentAppEnvironment();
-  return env === 'development' || env === 'staging';
 }
 
 export function isProductionEnvironment(): boolean {

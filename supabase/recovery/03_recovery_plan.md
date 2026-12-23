@@ -1,6 +1,6 @@
-# Trimly Staging Migration Recovery Plan (`wdmnmkhtavqgfgcnxpdd`)
+# Trimly Development Database Migration Recovery Plan (`wdmnmkhtavqgfgcnxpdd`)
 
-> **Scope**: STAGING (`wdmnmkhtavqgfgcnxpdd`) **ONLY**.
+> **Scope**: DEVELOPMENT (`wdmnmkhtavqgfgcnxpdd`) **ONLY**.
 > **Production (`hoalmucoxcnvoplhfdcr`)**: Completely untouched.
 > **Rule**: Never run `db reset` on either remote project. Never blindly mark all 66 migrations as applied before verifying the audit output.
 
@@ -11,7 +11,7 @@
 From Windows PowerShell (in `D:\my-first-website\hair cut app`):
 
 ```powershell
-# Confirm you are linked to STAGING (must print wdmnmkhtavqgfgcnxpdd)
+# Confirm you are linked to DEVELOPMENT (must print wdmnmkhtavqgfgcnxpdd)
 Get-Content supabase\.temp\project-ref
 
 # Create backup folder outside repo
@@ -19,8 +19,8 @@ New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\trimly-backups" | Ou
 $ts = Get-Date -Format "yyyyMMdd_HHmmss"
 
 # Export schema + migration history + data (requires DB password prompt or Dashboard backup)
-npx supabase db dump --remote -f "$env:USERPROFILE\trimly-backups\staging_schema_$ts.sql"
-npx supabase db dump --remote --data-only -f "$env:USERPROFILE\trimly-backups\staging_data_$ts.sql"
+npx supabase db dump --remote -f "$env:USERPROFILE\trimly-backups\dev_schema_$ts.sql"
+npx supabase db dump --remote --data-only -f "$env:USERPROFILE\trimly-backups\dev_data_$ts.sql"
 ```
 
 *(Never save database dumps inside the Git repository.)*
@@ -76,7 +76,7 @@ Confirm:
 
 ---
 
-## Step 6 — Apply Verified Pending Staging Migrations & Deploy `system-health`
+## Step 6 — Apply Verified Pending Migrations & Deploy `system-health`
 
 After explicit approval:
 
