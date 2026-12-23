@@ -27,8 +27,6 @@ import {
   LocationDetectionScreen,
   type LocationDetectionPhase
 } from '../components/startup/LocationDetectionScreen';
-import { TrimlySplashScreen } from '../components/startup/TrimlySplashScreen';
-import { TrimlyFullScreenLoader } from '../components/loading';
 import { CUSTOMER_TABS, CustomerTabKey } from '../constants/customer';
 import { useActiveTicket } from '../hooks/useActiveTicket';
 import { useAuthSession } from '../hooks/useAuthSession';
@@ -36,7 +34,13 @@ import { useCustomerFavourites } from '../hooks/useCustomerFavourites';
 import { useCustomerWallet } from '../hooks/useCustomerWallet';
 import { useLocalProfilePhoto } from '../hooks/useLocalProfilePhoto';
 import { useShopsDiscovery } from '../hooks/useShopsDiscovery';
-import { AuthScreen } from '../screens/Auth/AuthScreen';
+import { AuthScreen, type AuthSuccessMeta } from '../screens/Auth/AuthScreen';
+import { CustomerOnboarding } from '../screens/Auth/CustomerOnboarding';
+import {
+  hasCompletedCustomerOnboarding,
+  markCustomerOnboardingCompleted
+} from '../screens/Auth/onboardingStorage';
+import type { SessionUser } from '../services/authService';
 import { DiscoverScreen } from '../screens/Discover/DiscoverScreen';
 import { FavouritesScreen } from '../screens/Favourites/FavouritesScreen';
 import { HistoryScreen } from '../screens/History/HistoryScreen';
@@ -74,7 +78,8 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   const { display } = usePreferences();
   const language = display.language;
   const insets = useSafeAreaInsets();
-  const [splashDone, setSplashDone] = useState(false);
+  const [introFinished, setIntroFinished] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
   const [locationStartupDone, setLocationStartupDone] = useState(false);
   const [locationPhase, setLocationPhase] = useState<LocationDetectionPhase>('detecting');
   const [displayLocation, setDisplayLocation] = useState<SavedDiscoveryLocation | null>(null);
@@ -433,6 +438,27 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     void clearRecentLocations();
   }, []);
 
+  const handleAuthSuccess = useCallback(
+    async (user?: SessionUser, meta?: AuthSuccessMeta) => {
+      if (meta?.isNewRegistration && user?.id) {
+        const done = await hasCompletedCustomerOnboarding(user.id);
+        if (!done) {
+          setShowOnboarding(true);
+        }
+      }
+      await completeAuthSession(user);
+    },
+    [completeAuthSession]
+  );
+
+  const handleFinishOnboarding = useCallback(() => {
+    const uid = sessionUser?.id;
+    setShowOnboarding(false);
+    if (uid) {
+      void markCustomerOnboardingCompleted(uid);
+    }
+  }, [sessionUser?.id]);
+
   // Android back: close modal/wallet first -> return to Home -> exit
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -458,25 +484,24 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     return () => subscription.remove();
   }, [walletScreenVisible, detailModalVisible, currentTab, onBack]);
 
-  if (!splashDone) {
-    return <TrimlySplashScreen onComplete={() => setSplashDone(true)} />;
-  }
-
-  if (authLoading) {
+  // Single continuous scene: cinematic splash resolves auth in parallel and either
+  // exits straight to Home (authenticated) or morphs smoothly into the Login sheet.
+  // Never remounts between intro -> login, and never replays on background resume.
+  if (!introFinished || !sessionUser) {
     return (
-      <View style={styles.loadingScreen}>
-        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
-        <TrimlyFullScreenLoader
-          visible
-          context="startup"
-          message={language === 'ta' ? 'டிரிம்லி திறக்கிறது...' : 'Opening Trimly...'}
-        />
-      </View>
+      <AuthScreen
+        onBack={onBack}
+        onAuthSuccess={handleAuthSuccess}
+        showSplashIntro={!introFinished}
+        authLoading={authLoading}
+        isAuthenticated={Boolean(sessionUser)}
+        onIntroFinished={() => setIntroFinished(true)}
+      />
     );
   }
 
-  if (!sessionUser) {
-    return <AuthScreen onBack={onBack} onAuthSuccess={completeAuthSession} />;
+  if (showOnboarding) {
+    return <CustomerOnboarding onComplete={handleFinishOnboarding} />;
   }
 
   if (!locationStartupDone) {

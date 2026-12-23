@@ -8,9 +8,9 @@
     "icon": "./assets/trimly-icon.png",
     "userInterfaceStyle": "automatic",
     "splash": {
-      "image": "./assets/trimly-splash.png",
+      "image": "./assets/branding/trimly-splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#381B15"
+      "backgroundColor": "#371A14"
     },
     "notification": {
       "icon": "./assets/trimly-notification-icon.png",
@@ -27,7 +27,7 @@
       "package": "com.quickcut.customer",
       "adaptiveIcon": {
         "foregroundImage": "./assets/trimly-adaptive-icon.png",
-        "backgroundColor": "#381B15"
+        "backgroundColor": "#371A14"
       },
       "permissions": [
         "INTERNET",

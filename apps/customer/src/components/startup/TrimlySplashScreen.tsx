@@ -5,7 +5,7 @@ import { BRAND } from '@quickcut/shared';
 import { AppText, TrimlyLogo } from '@quickcut/ui';
 import { TRIMLY_COLORS } from '../../constants/homeRedesign';
 
-const SPLASH_BG = '#381B15';
+const SPLASH_BG = '#371A14';
 
 interface TrimlySplashScreenProps {
   onComplete: () => void;

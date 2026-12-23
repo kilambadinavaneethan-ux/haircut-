@@ -46,7 +46,7 @@ export interface SignUpCustomerParams {
   password: string;
   fullName: string;
   phone?: string;
-  gender?: CustomerGender | null;
+  gender?: CustomerGender | 'other' | null;
   referralCode?: string | null;
 }
 
@@ -174,9 +174,14 @@ export async function signUpCustomerAccount(
   const supabase = getCustomerClient();
   const trimmedEmail = params.email.trim();
   const normalizedPhone = params.phone?.trim() ? normalizeIndianMobile(params.phone) : null;
-  if (params.gender !== 'male' && params.gender !== 'female') {
-    throw new Error('Please select your gender.');
-  }
+  // Optional gender: preserve exact display choice in metadata and map DB-safe value
+  // ('male' | 'female' | 'prefer_not_to_say' | null) compatible with profiles.gender CHECK.
+  const dbGender: CustomerGender | null =
+    params.gender === 'male' || params.gender === 'female'
+      ? params.gender
+      : params.gender === 'other' || params.gender === 'prefer_not_to_say'
+        ? 'prefer_not_to_say'
+        : null;
 
   const { data, error } = await withAuthTimeout(
     supabase.auth.signUp({
@@ -186,7 +191,8 @@ export async function signUpCustomerAccount(
         data: {
           full_name: params.fullName.trim(),
           phone: normalizedPhone,
-          gender: params.gender ?? null,
+          gender: dbGender,
+          gender_display: params.gender ?? null,
           role: 'customer',
           referral_code: params.referralCode || null
         }
