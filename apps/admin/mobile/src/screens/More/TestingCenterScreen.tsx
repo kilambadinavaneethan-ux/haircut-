@@ -59,8 +59,10 @@ interface StagingSummaryCounts {
 
 interface StagingBatchSummary {
   batch_id: string;
+  exists?: boolean;
   batch_status: string;
   staging_project_ref: string | null;
+  auth_cleanup_pending_count?: number;
   last_started_at: string | null;
   last_completed_at: string | null;
   last_verified_at: string | null;
@@ -73,6 +75,13 @@ interface StagingBatchSummary {
   } | null;
   counts: StagingSummaryCounts;
   admin_role_breakdown: Record<string, number>;
+  platform_totals?: {
+    all_profiles?: number;
+    all_shops?: number;
+    all_appointments?: number;
+    all_queue_entries?: number;
+    all_wallet_credit_grants?: number;
+  };
 }
 
 const SIM_SCENARIOS: readonly { key: PaymentSimulationScenario; label: string }[] = [
@@ -498,6 +507,12 @@ export function TestingCenterScreen({
 
           <Card style={styles.card}>
             <AppText variant="subheading" weight="800">Actual Staging Records</AppText>
+            <AppText variant="caption" color="secondary">
+              Authoritative counts for batch {batchSummary?.batch_id || DEFAULT_BATCH_ID} only
+              {batchSummary?.auth_cleanup_pending_count
+                ? ` • ${batchSummary.auth_cleanup_pending_count} auth login(s) awaiting cleanup`
+                : ''}
+            </AppText>
             <StatusRow
               label="Total Testing Accounts"
               value={`${c?.total_testing_accounts ?? 0} / 136`}
@@ -539,6 +554,24 @@ export function TestingCenterScreen({
               value={String(STAGING_TEST_PERSONAS.length)}
             />
           </Card>
+
+          {batchSummary?.platform_totals ? (
+            <Card style={styles.card}>
+              <AppText variant="subheading" weight="800">Platform-Wide Totals (All Records)</AppText>
+              <StatusRow
+                label="All Profiles / Shops"
+                value={`${batchSummary.platform_totals.all_profiles ?? 0} / ${batchSummary.platform_totals.all_shops ?? 0}`}
+              />
+              <StatusRow
+                label="All Appointments / Queue Entries"
+                value={`${batchSummary.platform_totals.all_appointments ?? 0} / ${batchSummary.platform_totals.all_queue_entries ?? 0}`}
+              />
+              <StatusRow
+                label="All Wallet Credit Grants"
+                value={String(batchSummary.platform_totals.all_wallet_credit_grants ?? 0)}
+              />
+            </Card>
+          ) : null}
 
           {batchSummary?.admin_role_breakdown &&
           Object.keys(batchSummary.admin_role_breakdown).length > 0 ? (

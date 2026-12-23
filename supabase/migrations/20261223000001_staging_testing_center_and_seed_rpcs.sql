@@ -1,64 +1,191 @@
--- Trimly Staging Testing Center, Synthetic Batch Registry & Safe Reset RPCs
+-- Trimly Staging Testing Center, Trusted Environment Registry, Manifest & Safe Reset RPCs
 -- Migration: 20261223000001_staging_testing_center_and_seed_rpcs.sql
 --
--- Additive, non-destructive migration:
--- 1. Allows trusted server-side service_role / postgres role assignment in
---    fn_prevent_profile_role_escalation() (fixes bootstrap_super_admin and
---    server-side staging seed account provisioning while keeping anon and
---    non-admin authenticated users strictly blocked).
--- 2. Adds public.staging_seed_batches and public.staging_seed_records metadata
---    tables for deterministic, idempotent, resumable staging test data.
--- 3. Adds Super Admin-only backend RPCs:
---      - public.get_staging_testing_center_summary(p_batch_id)
---      - public.reset_staging_seed_batch(p_batch_id, p_confirm)
---
--- Note: Both RPCs refuse execution if app.trimly_env = 'production' and
--- strictly authorize active super_admin (or server-side service_role).
--- Never deletes non-synthetic records or accounts outside @staging.trimly.test.
+-- IMPORTANT SAFETY NOTICE:
+-- 1. FAIL-CLOSED: This migration DOES NOT label any database as staging!
+--    Until an operator explicitly inserts the verified staging row into
+--    public.trimly_environment_config via SQL Editor (postgres / supabase_admin),
+--    EVERY staging RPC refuses execution (rejects NULL, empty, unknown, and prod).
+-- 2. PRODUCTION PROTECTED: CHECK constraints mathematically forbid setting
+--    wdmnmkhtavqgfgcnxpdd as 'staging' or enabling staging_tools_enabled on it.
+--    Even service_role calls are blocked on production or unconfigured databases.
+-- 3. ZERO BROAD DELETES: reset_staging_seed_batch() uses ONLY the server-managed
+--    public.staging_seed_records manifest (exact batch_id + entity_type + UUID +
+--    project_ref). Zero LIKE patterns, zero comments/notes matching, zero
+--    editable shop names, zero raw_user_meta_data matching.
+-- 4. PRESERVES ROLE PROTECTION: fn_prevent_profile_role_escalation() keeps all
+--    original restrictions for customers, staff, owners, restricted admins, anon,
+--    NULL auth results, and production. Only the staging-only, service_role-only
+--    staging_provision_test_profile_role() RPC can provision @staging.trimly.test
+--    test profiles inside an active 'running' batch with audited logging.
+-- 5. MANUAL STAGING BOOTSTRAP (run ONLY in xqkpasezsdcjezwojpbc SQL Editor):
+--    INSERT INTO public.trimly_environment_config
+--      (id, environment, project_ref, staging_tools_enabled, configured_by)
+--    VALUES
+--      (1, 'staging', 'xqkpasezsdcjezwojpbc', true, current_user)
+--    ON CONFLICT (id) DO NOTHING;
 
 -- ============================================================================
--- 1. Allow service_role in profile role escalation guard (server-side only)
+-- 1. Trusted Deployment-Controlled Environment Registry (EMPTY by default!)
 -- ============================================================================
-CREATE OR REPLACE FUNCTION public.fn_prevent_profile_role_escalation()
-RETURNS TRIGGER AS $$
+CREATE TABLE IF NOT EXISTS public.trimly_environment_config (
+    id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    environment TEXT NOT NULL CHECK (environment IN ('development', 'staging', 'production')),
+    project_ref TEXT NOT NULL CHECK (project_ref ~ '^[a-z0-9]{10,40}$'),
+    staging_tools_enabled BOOLEAN NOT NULL DEFAULT false,
+    configured_by TEXT,
+    configured_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    CONSTRAINT chk_prod_never_staging_tools
+        CHECK (environment <> 'production' OR staging_tools_enabled = false),
+    CONSTRAINT chk_known_prod_ref_locked
+        CHECK (
+            project_ref <> 'wdmnmkhtavqgfgcnxpdd'
+            OR (environment = 'production' AND staging_tools_enabled = false)
+        )
+);
+
+ALTER TABLE public.trimly_environment_config ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.trimly_environment_config FROM PUBLIC, anon, authenticated, service_role;
+
+-- Note: Intentionally NO INSERT here so every database starts fail-closed.
+
+-- ============================================================================
+-- 2. Fail-Closed Environment & Authorization Helpers (NULL always = DENIED)
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public._assert_staging_environment(p_action TEXT)
+RETURNS VOID
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
 DECLARE
-    v_is_privileged BOOLEAN;
+    v_cfg public.trimly_environment_config%ROWTYPE;
+    v_session_env TEXT;
 BEGIN
-    v_is_privileged := (
-        COALESCE(auth.role(), '') = 'service_role'
-        OR session_user IN ('postgres', 'supabase_admin')
-        OR public.is_admin()
-    );
-
-    IF TG_OP = 'INSERT' THEN
-        IF NEW.role != 'customer' AND NOT v_is_privileged THEN
-            NEW.role := 'customer'::user_role;
-        END IF;
-    ELSIF TG_OP = 'UPDATE' THEN
-        IF NEW.role IS DISTINCT FROM OLD.role AND NOT v_is_privileged THEN
-            RAISE EXCEPTION 'Unauthorized: Only platform administrators can change account roles.';
-        END IF;
+    -- Mutable session setting can only DENY (defense in depth), never ENABLE.
+    v_session_env := lower(trim(COALESCE(current_setting('app.trimly_env', true), '')));
+    IF v_session_env = 'production' THEN
+        RAISE EXCEPTION 'SAFETY BLOCK: % denied (session marked production).', p_action;
     END IF;
 
-    NEW.updated_at := timezone('utc'::text, now());
-    RETURN NEW;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
+    SELECT * INTO v_cfg
+    FROM public.trimly_environment_config
+    WHERE id = 1;
 
-REVOKE ALL ON FUNCTION public.fn_prevent_profile_role_escalation() FROM PUBLIC, anon, authenticated;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'SAFETY BLOCK: % denied — public.trimly_environment_config is not configured (fail-closed).', p_action;
+    END IF;
+
+    IF v_cfg.project_ref IS NULL OR v_cfg.project_ref = 'wdmnmkhtavqgfgcnxpdd' THEN
+        RAISE EXCEPTION 'SAFETY BLOCK: % strictly forbidden on PRODUCTION (wdmnmkhtavqgfgcnxpdd).', p_action;
+    END IF;
+
+    IF v_cfg.environment IS DISTINCT FROM 'staging'
+       OR v_cfg.staging_tools_enabled IS DISTINCT FROM true
+       OR v_cfg.project_ref IS DISTINCT FROM 'xqkpasezsdcjezwojpbc' THEN
+        RAISE EXCEPTION 'SAFETY BLOCK: % requires verified staging project xqkpasezsdcjezwojpbc with staging_tools_enabled=true (got env=%, ref=%).',
+            p_action,
+            COALESCE(v_cfg.environment, 'NULL'),
+            COALESCE(v_cfg.project_ref, 'NULL');
+    END IF;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public._assert_staging_environment(TEXT) FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION public._assert_staging_super_admin(p_action TEXT)
+RETURNS VOID
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_role public.user_role;
+    v_scope TEXT;
+    v_state TEXT;
+    v_uid UUID;
+    v_jwt_role TEXT;
+BEGIN
+    -- ALWAYS enforce fail-closed staging environment first (even for service_role!)
+    PERFORM public._assert_staging_environment(p_action);
+
+    v_jwt_role := COALESCE(auth.role(), '');
+    IF v_jwt_role = 'service_role'
+       OR (v_jwt_role = '' AND session_user IN ('postgres', 'supabase_admin')) THEN
+        RETURN;
+    END IF;
+
+    v_uid := auth.uid();
+    IF v_uid IS NULL THEN
+        RAISE EXCEPTION 'Access denied: Authentication required for %.', p_action;
+    END IF;
+
+    SELECT p.role, p.admin_scope, p.account_state
+    INTO v_role, v_scope, v_state
+    FROM public.profiles p
+    WHERE p.id = v_uid;
+
+    IF NOT FOUND
+       OR v_role IS DISTINCT FROM 'admin'::public.user_role
+       OR v_state IS DISTINCT FROM 'active'
+       OR v_scope IS DISTINCT FROM 'super_admin' THEN
+        RAISE EXCEPTION 'Access denied: Active Super Admin privileges required for %.', p_action;
+    END IF;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public._assert_staging_super_admin(TEXT) FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION public._assert_staging_service_role(p_action TEXT)
+RETURNS VOID
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+    PERFORM public._assert_staging_environment(p_action);
+
+    IF COALESCE(auth.role(), '') <> 'service_role'
+       AND NOT (COALESCE(auth.role(), '') = '' AND session_user IN ('postgres', 'supabase_admin')) THEN
+        RAISE EXCEPTION 'Access denied: Server-side service_role required for %.', p_action;
+    END IF;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public._assert_staging_service_role(TEXT) FROM PUBLIC, anon, authenticated, service_role;
 
 -- ============================================================================
--- 2. Staging Seed Batch Metadata & Record Manifest (RLS Enabled)
+-- 3. Staging Seed Batch Metadata & Authoritative Record Manifest
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS public.staging_seed_batches (
     batch_id TEXT PRIMARY KEY CHECK (batch_id ~ '^[A-Z0-9_-]{3,64}$'),
-    staging_project_ref TEXT NOT NULL,
+    staging_project_ref TEXT NOT NULL
+        CHECK (staging_project_ref = 'xqkpasezsdcjezwojpbc'),
     status TEXT NOT NULL DEFAULT 'pending'
-        CHECK (status IN ('pending', 'running', 'completed', 'verified', 'interrupted', 'reset')),
+        CHECK (status IN (
+            'pending',
+            'running',
+            'completed',
+            'verified',
+            'interrupted',
+            'resetting',
+            'reset_pending_auth_cleanup',
+            'reset_failed',
+            'reset'
+        )),
     target_counts JSONB NOT NULL DEFAULT '{}'::jsonb,
     inserted_counts JSONB NOT NULL DEFAULT '{}'::jsonb,
     last_verification JSONB,
     last_error TEXT,
+    auth_cleanup_pending_ids UUID[] NOT NULL DEFAULT '{}'::uuid[],
+    auth_cleanup_completed_at TIMESTAMPTZ,
+    reset_audit JSONB,
+    locked_by TEXT,
+    locked_at TIMESTAMPTZ,
     started_at TIMESTAMPTZ,
     completed_at TIMESTAMPTZ,
     verified_at TIMESTAMPTZ,
@@ -69,7 +196,25 @@ CREATE TABLE IF NOT EXISTS public.staging_seed_batches (
 
 CREATE TABLE IF NOT EXISTS public.staging_seed_records (
     batch_id TEXT NOT NULL REFERENCES public.staging_seed_batches(batch_id) ON DELETE CASCADE,
-    entity_type TEXT NOT NULL,
+    staging_project_ref TEXT NOT NULL
+        CHECK (staging_project_ref = 'xqkpasezsdcjezwojpbc'),
+    entity_type TEXT NOT NULL CHECK (entity_type IN (
+        'user',
+        'shop',
+        'holiday',
+        'professional_profile',
+        'barber',
+        'shop_staff',
+        'employment_history',
+        'service',
+        'appointment',
+        'queue_entry',
+        'shop_review',
+        'customer_wallet',
+        'wallet_credit_grant',
+        'wallet_ledger_entry',
+        'attendance_session'
+    )),
     record_id UUID NOT NULL,
     metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
@@ -78,6 +223,9 @@ CREATE TABLE IF NOT EXISTS public.staging_seed_records (
 
 CREATE INDEX IF NOT EXISTS idx_staging_seed_records_lookup
     ON public.staging_seed_records(entity_type, record_id);
+
+CREATE INDEX IF NOT EXISTS idx_staging_seed_records_batch_entity
+    ON public.staging_seed_records(batch_id, entity_type);
 
 ALTER TABLE public.staging_seed_batches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.staging_seed_records ENABLE ROW LEVEL SECURITY;
@@ -95,11 +243,18 @@ CREATE POLICY staging_seed_batches_super_admin_read
     ON public.staging_seed_batches
     FOR SELECT TO authenticated
     USING (
-        current_setting('app.trimly_env', true) IS DISTINCT FROM 'production'
+        EXISTS (
+            SELECT 1 FROM public.trimly_environment_config cfg
+            WHERE cfg.id = 1
+              AND cfg.environment = 'staging'
+              AND cfg.staging_tools_enabled = true
+              AND cfg.project_ref = 'xqkpasezsdcjezwojpbc'
+        )
+        AND COALESCE(lower(trim(current_setting('app.trimly_env', true))), '') <> 'production'
         AND EXISTS (
             SELECT 1 FROM public.profiles p
             WHERE p.id = (SELECT auth.uid())
-              AND p.role = 'admin'
+              AND p.role = 'admin'::public.user_role
               AND p.account_state = 'active'
               AND p.admin_scope = 'super_admin'
         )
@@ -110,55 +265,213 @@ CREATE POLICY staging_seed_records_super_admin_read
     ON public.staging_seed_records
     FOR SELECT TO authenticated
     USING (
-        current_setting('app.trimly_env', true) IS DISTINCT FROM 'production'
+        EXISTS (
+            SELECT 1 FROM public.trimly_environment_config cfg
+            WHERE cfg.id = 1
+              AND cfg.environment = 'staging'
+              AND cfg.staging_tools_enabled = true
+              AND cfg.project_ref = 'xqkpasezsdcjezwojpbc'
+        )
+        AND COALESCE(lower(trim(current_setting('app.trimly_env', true))), '') <> 'production'
         AND EXISTS (
             SELECT 1 FROM public.profiles p
             WHERE p.id = (SELECT auth.uid())
-              AND p.role = 'admin'
+              AND p.role = 'admin'::public.user_role
               AND p.account_state = 'active'
               AND p.admin_scope = 'super_admin'
         )
     );
 
 -- ============================================================================
--- 3. Helper Authorization Check (Active Super Admin or service_role, Non-Prod)
+-- 4. Narrowly Scoped Profile Role Protection (Zero Global Weakening!)
+--    Original restrictions for customers, staff, owners, restricted admins,
+--    anon, NULL auth results, and production remain 100% preserved.
 -- ============================================================================
-CREATE OR REPLACE FUNCTION public._assert_staging_super_admin(p_action TEXT)
-RETURNS VOID
+CREATE OR REPLACE FUNCTION public._is_trusted_staging_role_provisioner()
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+    IF COALESCE(current_setting('trimly.staging_role_provision', true), '') <> 'on' THEN
+        RETURN false;
+    END IF;
+    IF COALESCE(auth.role(), '') <> 'service_role'
+       AND NOT (COALESCE(auth.role(), '') = '' AND session_user IN ('postgres', 'supabase_admin')) THEN
+        RETURN false;
+    END IF;
+    IF COALESCE(lower(trim(current_setting('app.trimly_env', true))), '') = 'production' THEN
+        RETURN false;
+    END IF;
+    RETURN EXISTS (
+        SELECT 1 FROM public.trimly_environment_config cfg
+        WHERE cfg.id = 1
+          AND cfg.environment = 'staging'
+          AND cfg.staging_tools_enabled = true
+          AND cfg.project_ref = 'xqkpasezsdcjezwojpbc'
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public._is_trusted_staging_role_provisioner() FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION public.fn_prevent_profile_role_escalation()
+RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-    v_role user_role;
-    v_scope TEXT;
-    v_state TEXT;
+    v_authorized BOOLEAN;
 BEGIN
-    IF current_setting('app.trimly_env', true) = 'production' THEN
-        RAISE EXCEPTION 'SAFETY BLOCK: % is strictly forbidden in production.', p_action;
+    -- Handle NULL authorization results explicitly as DENIED
+    v_authorized := COALESCE(public.is_admin(), false)
+        OR COALESCE(public._is_trusted_staging_role_provisioner(), false);
+
+    IF TG_OP = 'INSERT' THEN
+        IF NEW.role IS DISTINCT FROM 'customer'::public.user_role AND NOT v_authorized THEN
+            NEW.role := 'customer'::public.user_role;
+        END IF;
+    ELSIF TG_OP = 'UPDATE' THEN
+        IF NEW.role IS DISTINCT FROM OLD.role AND NOT v_authorized THEN
+            RAISE EXCEPTION 'Unauthorized: Only platform administrators can change account roles.';
+        END IF;
     END IF;
 
-    IF COALESCE(auth.role(), '') = 'service_role' OR session_user IN ('postgres', 'supabase_admin') THEN
-        RETURN;
-    END IF;
-
-    SELECT role, admin_scope, account_state
-    INTO v_role, v_scope, v_state
-    FROM public.profiles
-    WHERE id = auth.uid();
-
-    IF v_role IS DISTINCT FROM 'admin'::user_role
-       OR v_state IS DISTINCT FROM 'active'
-       OR v_scope IS DISTINCT FROM 'super_admin' THEN
-        RAISE EXCEPTION 'Access denied: Active Super Admin privileges required for %.', p_action;
-    END IF;
+    NEW.updated_at := timezone('utc'::text, now());
+    RETURN NEW;
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public._assert_staging_super_admin(TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.fn_prevent_profile_role_escalation() FROM PUBLIC, anon, authenticated;
+
+-- Dedicated server-side staging role provisioning RPC
+CREATE OR REPLACE FUNCTION public.staging_provision_test_profile_role(
+    p_batch_id TEXT,
+    p_user_id UUID,
+    p_role public.user_role,
+    p_admin_scope TEXT DEFAULT NULL,
+    p_full_name TEXT DEFAULT NULL,
+    p_phone TEXT DEFAULT NULL,
+    p_gender TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_batch TEXT := trim(COALESCE(p_batch_id, ''));
+    v_email TEXT;
+    v_batch_status TEXT;
+BEGIN
+    PERFORM public._assert_staging_service_role('staging_provision_test_profile_role');
+
+    SELECT b.status INTO v_batch_status
+    FROM public.staging_seed_batches b
+    WHERE b.batch_id = v_batch
+      AND b.staging_project_ref = 'xqkpasezsdcjezwojpbc';
+
+    IF NOT FOUND OR v_batch_status NOT IN ('running', 'interrupted') THEN
+        RAISE EXCEPTION 'Batch % must exist in running/interrupted state before provisioning roles.', v_batch;
+    END IF;
+
+    SELECT lower(u.email) INTO v_email
+    FROM auth.users u
+    WHERE u.id = p_user_id;
+
+    IF v_email IS NULL OR v_email NOT LIKE '%@staging.trimly.test' THEN
+        RAISE EXCEPTION 'Refusing role provisioning: target user is not a verified @staging.trimly.test account.';
+    END IF;
+
+    -- Validate admin_scope strictly — NEVER default unknown roles to super_admin
+    IF p_role = 'admin'::public.user_role THEN
+        IF p_admin_scope IS NULL OR p_admin_scope NOT IN (
+            'super_admin',
+            'operations_admin',
+            'finance_admin',
+            'support_admin',
+            'account_admin',
+            'analytics_admin'
+        ) THEN
+            RAISE EXCEPTION 'Invalid or missing admin_scope for admin account: %', COALESCE(p_admin_scope, 'NULL');
+        END IF;
+    ELSIF p_admin_scope IS NOT NULL THEN
+        RAISE EXCEPTION 'Non-admin role (%) cannot carry admin_scope (%).', p_role, p_admin_scope;
+    END IF;
+
+    IF p_gender IS NOT NULL AND p_gender NOT IN ('male', 'female', 'prefer_not_to_say') THEN
+        RAISE EXCEPTION 'Invalid gender value: %', p_gender;
+    END IF;
+
+    -- Enable trusted flag strictly within this statement frame and reset immediately
+    PERFORM set_config('trimly.staging_role_provision', 'on', true);
+    BEGIN
+        INSERT INTO public.profiles (id, role, admin_scope, full_name, phone, gender, account_state)
+        VALUES (
+            p_user_id,
+            p_role,
+            CASE WHEN p_role = 'admin'::public.user_role THEN p_admin_scope ELSE NULL END,
+            COALESCE(NULLIF(trim(p_full_name), ''), split_part(v_email, '@', 1)),
+            p_phone,
+            p_gender,
+            'active'
+        )
+        ON CONFLICT (id) DO UPDATE SET
+            role = EXCLUDED.role,
+            admin_scope = EXCLUDED.admin_scope,
+            full_name = EXCLUDED.full_name,
+            phone = EXCLUDED.phone,
+            gender = EXCLUDED.gender,
+            account_state = 'active',
+            updated_at = timezone('utc'::text, now());
+    EXCEPTION WHEN OTHERS THEN
+        PERFORM set_config('trimly.staging_role_provision', 'off', true);
+        RAISE;
+    END;
+    PERFORM set_config('trimly.staging_role_provision', 'off', true);
+
+    INSERT INTO public.staging_seed_records (batch_id, staging_project_ref, entity_type, record_id, metadata)
+    VALUES (
+        v_batch,
+        'xqkpasezsdcjezwojpbc',
+        'user',
+        p_user_id,
+        jsonb_build_object('role', p_role, 'admin_scope', p_admin_scope)
+    )
+    ON CONFLICT (batch_id, entity_type, record_id) DO UPDATE SET
+        metadata = EXCLUDED.metadata;
+
+    INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, payload)
+    VALUES (
+        NULL,
+        'STAGING_TEST_ACCOUNT_PROVISIONED',
+        'profiles',
+        p_user_id::text,
+        jsonb_build_object(
+            'batch_id', v_batch,
+            'role', p_role,
+            'admin_scope', p_admin_scope,
+            'project_ref', 'xqkpasezsdcjezwojpbc'
+        )
+    );
+
+    RETURN jsonb_build_object(
+        'success', true,
+        'user_id', p_user_id,
+        'role', p_role,
+        'admin_scope', p_admin_scope
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.staging_provision_test_profile_role(TEXT, UUID, public.user_role, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.staging_provision_test_profile_role(TEXT, UUID, public.user_role, TEXT, TEXT, TEXT, TEXT) TO service_role;
 
 -- ============================================================================
--- 4. Testing Center Summary RPC (Real Live Staging Data Counts)
+-- 5. Batch-Specific Testing Center Summary RPC (Manifest-Authoritative!)
 -- ============================================================================
 CREATE OR REPLACE FUNCTION public.get_staging_testing_center_summary(
     p_batch_id TEXT DEFAULT 'TRIMLY-STAGE-BATCH-001'
@@ -170,99 +483,130 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
+    v_batch_id TEXT := trim(COALESCE(p_batch_id, ''));
     v_batch public.staging_seed_batches%ROWTYPE;
     v_has_batch BOOLEAN := false;
-    v_batch_tag TEXT;
-    v_test_user_ids UUID[];
-    v_test_shop_ids UUID[];
-    v_total_accounts INTEGER := 0;
+    v_user_ids UUID[] := '{}'::uuid[];
+    v_shop_ids UUID[] := '{}'::uuid[];
+    v_service_ids UUID[] := '{}'::uuid[];
+    v_appt_ids UUID[] := '{}'::uuid[];
+    v_queue_ids UUID[] := '{}'::uuid[];
+    v_review_ids UUID[] := '{}'::uuid[];
+    v_grant_ids UUID[] := '{}'::uuid[];
+    v_holiday_ids UUID[] := '{}'::uuid[];
+    v_attendance_ids UUID[] := '{}'::uuid[];
     v_customers INTEGER := 0;
     v_owners INTEGER := 0;
     v_staff INTEGER := 0;
     v_admins INTEGER := 0;
     v_admin_roles JSONB := '{}'::jsonb;
-    v_salons INTEGER := 0;
-    v_services INTEGER := 0;
-    v_appointments INTEGER := 0;
-    v_queue_entries INTEGER := 0;
-    v_reviews INTEGER := 0;
-    v_wallet_credits INTEGER := 0;
-    v_holidays INTEGER := 0;
-    v_attendance INTEGER := 0;
+    v_live_users INTEGER := 0;
+    v_live_salons INTEGER := 0;
+    v_live_services INTEGER := 0;
+    v_live_appts INTEGER := 0;
+    v_live_queues INTEGER := 0;
+    v_live_reviews INTEGER := 0;
+    v_live_credits INTEGER := 0;
+    v_live_holidays INTEGER := 0;
+    v_live_attendance INTEGER := 0;
     v_perms_count INTEGER := 0;
 BEGIN
     PERFORM public._assert_staging_super_admin('get_staging_testing_center_summary');
 
-    v_batch_tag := '%[TRIMLY-TEST]%';
-    IF p_batch_id IS NOT NULL AND length(trim(p_batch_id)) > 0 THEN
-        SELECT * INTO v_batch
-        FROM public.staging_seed_batches
-        WHERE batch_id = trim(p_batch_id);
-        v_has_batch := FOUND;
+    IF v_batch_id !~ '^[A-Z0-9_-]{3,64}$' THEN
+        RETURN jsonb_build_object(
+            'batch_id', v_batch_id,
+            'batch_status', 'invalid_batch_id',
+            'exists', false,
+            'counts', jsonb_build_object(
+                'total_testing_accounts', 0, 'test_salons', 0, 'customers', 0, 'owners', 0,
+                'staff', 0, 'admins', 0, 'services', 0, 'appointments', 0, 'queue_entries', 0,
+                'total_bookings', 0, 'reviews', 0, 'wallet_credits', 0, 'holidays', 0,
+                'attendance_records', 0, 'admin_role_permissions', 0
+            ),
+            'admin_role_breakdown', '{}'::jsonb,
+            'platform_totals', jsonb_build_object()
+        );
     END IF;
 
-    SELECT COALESCE(array_agg(u.id), '{}'::uuid[])
-    INTO v_test_user_ids
-    FROM auth.users u
-    WHERE lower(u.email) LIKE '%@staging.trimly.test';
+    SELECT * INTO v_batch
+    FROM public.staging_seed_batches b
+    WHERE b.batch_id = v_batch_id;
+    v_has_batch := FOUND;
 
-    SELECT COALESCE(array_agg(s.id), '{}'::uuid[])
-    INTO v_test_shop_ids
-    FROM public.shops s
-    WHERE s.name LIKE v_batch_tag;
+    IF v_has_batch THEN
+        SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_user_ids
+        FROM public.staging_seed_records r
+        WHERE r.batch_id = v_batch_id AND r.staging_project_ref = 'xqkpasezsdcjezwojpbc' AND r.entity_type = 'user';
 
-    v_total_accounts := COALESCE(array_length(v_test_user_ids, 1), 0);
+        SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_shop_ids
+        FROM public.staging_seed_records r
+        WHERE r.batch_id = v_batch_id AND r.staging_project_ref = 'xqkpasezsdcjezwojpbc' AND r.entity_type = 'shop';
 
-    SELECT
-        COUNT(*) FILTER (WHERE role = 'customer'),
-        COUNT(*) FILTER (WHERE role = 'owner'),
-        COUNT(*) FILTER (WHERE role = 'staff'),
-        COUNT(*) FILTER (WHERE role = 'admin')
-    INTO v_customers, v_owners, v_staff, v_admins
-    FROM public.profiles
-    WHERE id = ANY(v_test_user_ids);
+        SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_service_ids
+        FROM public.staging_seed_records r
+        WHERE r.batch_id = v_batch_id AND r.staging_project_ref = 'xqkpasezsdcjezwojpbc' AND r.entity_type = 'service';
 
-    SELECT COALESCE(jsonb_object_agg(scope_key, cnt), '{}'::jsonb)
-    INTO v_admin_roles
-    FROM (
-        SELECT COALESCE(admin_scope, 'unassigned') AS scope_key, COUNT(*)::int AS cnt
-        FROM public.profiles
-        WHERE id = ANY(v_test_user_ids) AND role = 'admin'
-        GROUP BY COALESCE(admin_scope, 'unassigned')
-    ) sub;
+        SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_appt_ids
+        FROM public.staging_seed_records r
+        WHERE r.batch_id = v_batch_id AND r.staging_project_ref = 'xqkpasezsdcjezwojpbc' AND r.entity_type = 'appointment';
 
-    v_salons := COALESCE(array_length(v_test_shop_ids, 1), 0);
+        SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_queue_ids
+        FROM public.staging_seed_records r
+        WHERE r.batch_id = v_batch_id AND r.staging_project_ref = 'xqkpasezsdcjezwojpbc' AND r.entity_type = 'queue_entry';
 
-    SELECT COUNT(*)::int INTO v_services
-    FROM public.services WHERE shop_id = ANY(v_test_shop_ids);
+        SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_review_ids
+        FROM public.staging_seed_records r
+        WHERE r.batch_id = v_batch_id AND r.staging_project_ref = 'xqkpasezsdcjezwojpbc' AND r.entity_type = 'shop_review';
 
-    SELECT COUNT(*)::int INTO v_appointments
-    FROM public.appointments WHERE shop_id = ANY(v_test_shop_ids);
+        SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_grant_ids
+        FROM public.staging_seed_records r
+        WHERE r.batch_id = v_batch_id AND r.staging_project_ref = 'xqkpasezsdcjezwojpbc' AND r.entity_type = 'wallet_credit_grant';
 
-    SELECT COUNT(*)::int INTO v_queue_entries
-    FROM public.queue_entries WHERE shop_id = ANY(v_test_shop_ids);
+        SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_holiday_ids
+        FROM public.staging_seed_records r
+        WHERE r.batch_id = v_batch_id AND r.staging_project_ref = 'xqkpasezsdcjezwojpbc' AND r.entity_type = 'holiday';
 
-    SELECT COUNT(*)::int INTO v_reviews
-    FROM public.shop_reviews WHERE shop_id = ANY(v_test_shop_ids);
+        SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_attendance_ids
+        FROM public.staging_seed_records r
+        WHERE r.batch_id = v_batch_id AND r.staging_project_ref = 'xqkpasezsdcjezwojpbc' AND r.entity_type = 'attendance_session';
 
-    SELECT COUNT(*)::int INTO v_wallet_credits
-    FROM public.wallet_credit_grants
-    WHERE customer_id = ANY(v_test_user_ids)
-      AND (source_ref_id LIKE 'TRIMLY-%' OR source_ref_id LIKE '%BATCH%');
+        SELECT COUNT(*)::int INTO v_live_users FROM auth.users u WHERE u.id = ANY(v_user_ids);
 
-    SELECT COUNT(*)::int INTO v_holidays
-    FROM public.shop_holidays WHERE shop_id = ANY(v_test_shop_ids);
+        SELECT
+            COUNT(*) FILTER (WHERE p.role = 'customer'::public.user_role)::int,
+            COUNT(*) FILTER (WHERE p.role = 'owner'::public.user_role)::int,
+            COUNT(*) FILTER (WHERE p.role = 'staff'::public.user_role)::int,
+            COUNT(*) FILTER (WHERE p.role = 'admin'::public.user_role)::int
+        INTO v_customers, v_owners, v_staff, v_admins
+        FROM public.profiles p
+        WHERE p.id = ANY(v_user_ids);
 
-    SELECT COUNT(*)::int INTO v_attendance
-    FROM public.staff_attendance_sessions
-    WHERE shop_id = ANY(v_test_shop_ids) OR user_id = ANY(v_test_user_ids);
+        SELECT COALESCE(jsonb_object_agg(scope_key, cnt), '{}'::jsonb)
+        INTO v_admin_roles
+        FROM (
+            SELECT COALESCE(p.admin_scope, 'unassigned') AS scope_key, COUNT(*)::int AS cnt
+            FROM public.profiles p
+            WHERE p.id = ANY(v_user_ids) AND p.role = 'admin'::public.user_role
+            GROUP BY COALESCE(p.admin_scope, 'unassigned')
+        ) sub;
 
-    SELECT COUNT(*)::int INTO v_perms_count
-    FROM public.admin_role_permissions;
+        SELECT COUNT(*)::int INTO v_live_salons FROM public.shops s WHERE s.id = ANY(v_shop_ids);
+        SELECT COUNT(*)::int INTO v_live_services FROM public.services s WHERE s.id = ANY(v_service_ids);
+        SELECT COUNT(*)::int INTO v_live_appts FROM public.appointments a WHERE a.id = ANY(v_appt_ids);
+        SELECT COUNT(*)::int INTO v_live_queues FROM public.queue_entries q WHERE q.id = ANY(v_queue_ids);
+        SELECT COUNT(*)::int INTO v_live_reviews FROM public.shop_reviews r WHERE r.id = ANY(v_review_ids);
+        SELECT COUNT(*)::int INTO v_live_credits FROM public.wallet_credit_grants g WHERE g.id = ANY(v_grant_ids);
+        SELECT COUNT(*)::int INTO v_live_holidays FROM public.shop_holidays h WHERE h.id = ANY(v_holiday_ids);
+        SELECT COUNT(*)::int INTO v_live_attendance FROM public.staff_attendance_sessions a WHERE a.id = ANY(v_attendance_ids);
+    END IF;
+
+    SELECT COUNT(*)::int INTO v_perms_count FROM public.admin_role_permissions;
 
     RETURN jsonb_build_object(
-        'batch_id', COALESCE(NULLIF(trim(p_batch_id), ''), 'TRIMLY-STAGE-BATCH-001'),
-        'batch_status', CASE WHEN v_has_batch THEN v_batch.status ELSE 'not_run' END,
+        'batch_id', v_batch_id,
+        'exists', v_has_batch,
+        'batch_status', CASE WHEN v_has_batch THEN v_batch.status ELSE 'not_found' END,
         'staging_project_ref', CASE WHEN v_has_batch THEN v_batch.staging_project_ref ELSE NULL END,
         'last_started_at', CASE WHEN v_has_batch THEN v_batch.started_at ELSE NULL END,
         'last_completed_at', CASE WHEN v_has_batch THEN v_batch.completed_at ELSE NULL END,
@@ -270,24 +614,32 @@ BEGIN
         'last_reset_at', CASE WHEN v_has_batch THEN v_batch.reset_at ELSE NULL END,
         'last_error', CASE WHEN v_has_batch THEN v_batch.last_error ELSE NULL END,
         'last_verification', CASE WHEN v_has_batch THEN v_batch.last_verification ELSE NULL END,
+        'auth_cleanup_pending_count', CASE WHEN v_has_batch THEN COALESCE(array_length(v_batch.auth_cleanup_pending_ids, 1), 0) ELSE 0 END,
         'counts', jsonb_build_object(
-            'total_testing_accounts', v_total_accounts,
-            'test_salons', v_salons,
+            'total_testing_accounts', v_live_users,
+            'test_salons', v_live_salons,
             'customers', v_customers,
             'owners', v_owners,
             'staff', v_staff,
             'admins', v_admins,
-            'services', v_services,
-            'appointments', v_appointments,
-            'queue_entries', v_queue_entries,
-            'total_bookings', v_appointments + v_queue_entries,
-            'reviews', v_reviews,
-            'wallet_credits', v_wallet_credits,
-            'holidays', v_holidays,
-            'attendance_records', v_attendance,
+            'services', v_live_services,
+            'appointments', v_live_appts,
+            'queue_entries', v_live_queues,
+            'total_bookings', v_live_appts + v_live_queues,
+            'reviews', v_live_reviews,
+            'wallet_credits', v_live_credits,
+            'holidays', v_live_holidays,
+            'attendance_records', v_live_attendance,
             'admin_role_permissions', v_perms_count
         ),
-        'admin_role_breakdown', v_admin_roles
+        'admin_role_breakdown', v_admin_roles,
+        'platform_totals', jsonb_build_object(
+            'all_profiles', (SELECT COUNT(*)::int FROM public.profiles),
+            'all_shops', (SELECT COUNT(*)::int FROM public.shops),
+            'all_appointments', (SELECT COUNT(*)::int FROM public.appointments),
+            'all_queue_entries', (SELECT COUNT(*)::int FROM public.queue_entries),
+            'all_wallet_credit_grants', (SELECT COUNT(*)::int FROM public.wallet_credit_grants)
+        )
     );
 END;
 $$;
@@ -296,11 +648,226 @@ REVOKE ALL ON FUNCTION public.get_staging_testing_center_summary(TEXT) FROM PUBL
 GRANT EXECUTE ON FUNCTION public.get_staging_testing_center_summary(TEXT) TO authenticated, service_role;
 
 -- ============================================================================
--- 5. Safe Targeted Batch Reset RPC (NEVER deletes non-synthetic data)
+-- 6. Conflict Inspection Helper (Shared by Preview & Reset)
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public._detect_staging_batch_conflicts(p_batch_id TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_user_ids UUID[] := '{}'::uuid[];
+    v_shop_ids UUID[] := '{}'::uuid[];
+    v_service_ids UUID[] := '{}'::uuid[];
+    v_barber_ids UUID[] := '{}'::uuid[];
+    v_appt_ids UUID[] := '{}'::uuid[];
+    v_queue_ids UUID[] := '{}'::uuid[];
+    v_review_ids UUID[] := '{}'::uuid[];
+    v_wallet_ids UUID[] := '{}'::uuid[];
+    v_grant_ids UUID[] := '{}'::uuid[];
+    v_ledger_ids UUID[] := '{}'::uuid[];
+    v_holiday_ids UUID[] := '{}'::uuid[];
+    v_emp_ids UUID[] := '{}'::uuid[];
+    v_att_ids UUID[] := '{}'::uuid[];
+    v_staff_ids UUID[] := '{}'::uuid[];
+    v_conflicts JSONB := '[]'::jsonb;
+    v_c INTEGER;
+BEGIN
+    SELECT COALESCE(array_agg(record_id), '{}'::uuid[]) INTO v_user_ids FROM public.staging_seed_records WHERE batch_id = p_batch_id AND entity_type = 'user';
+    SELECT COALESCE(array_agg(record_id), '{}'::uuid[]) INTO v_shop_ids FROM public.staging_seed_records WHERE batch_id = p_batch_id AND entity_type = 'shop';
+    SELECT COALESCE(array_agg(record_id), '{}'::uuid[]) INTO v_service_ids FROM public.staging_seed_records WHERE batch_id = p_batch_id AND entity_type = 'service';
+    SELECT COALESCE(array_agg(record_id), '{}'::uuid[]) INTO v_barber_ids FROM public.staging_seed_records WHERE batch_id = p_batch_id AND entity_type = 'barber';
+    SELECT COALESCE(array_agg(record_id), '{}'::uuid[]) INTO v_appt_ids FROM public.staging_seed_records WHERE batch_id = p_batch_id AND entity_type = 'appointment';
+    SELECT COALESCE(array_agg(record_id), '{}'::uuid[]) INTO v_queue_ids FROM public.staging_seed_records WHERE batch_id = p_batch_id AND entity_type = 'queue_entry';
+    SELECT COALESCE(array_agg(record_id), '{}'::uuid[]) INTO v_review_ids FROM public.staging_seed_records WHERE batch_id = p_batch_id AND entity_type = 'shop_review';
+    SELECT COALESCE(array_agg(record_id), '{}'::uuid[]) INTO v_wallet_ids FROM public.staging_seed_records WHERE batch_id = p_batch_id AND entity_type = 'customer_wallet';
+    SELECT COALESCE(array_agg(record_id), '{}'::uuid[]) INTO v_grant_ids FROM public.staging_seed_records WHERE batch_id = p_batch_id AND entity_type = 'wallet_credit_grant';
+    SELECT COALESCE(array_agg(record_id), '{}'::uuid[]) INTO v_ledger_ids FROM public.staging_seed_records WHERE batch_id = p_batch_id AND entity_type = 'wallet_ledger_entry';
+    SELECT COALESCE(array_agg(record_id), '{}'::uuid[]) INTO v_holiday_ids FROM public.staging_seed_records WHERE batch_id = p_batch_id AND entity_type = 'holiday';
+    SELECT COALESCE(array_agg(record_id), '{}'::uuid[]) INTO v_emp_ids FROM public.staging_seed_records WHERE batch_id = p_batch_id AND entity_type = 'employment_history';
+    SELECT COALESCE(array_agg(record_id), '{}'::uuid[]) INTO v_att_ids FROM public.staging_seed_records WHERE batch_id = p_batch_id AND entity_type = 'attendance_session';
+    SELECT COALESCE(array_agg(record_id), '{}'::uuid[]) INTO v_staff_ids FROM public.staging_seed_records WHERE batch_id = p_batch_id AND entity_type = 'shop_staff';
+
+    -- Unrelated bookings / queue / reviews referencing batch shops or services or barbers
+    SELECT COUNT(*)::int INTO v_c FROM public.appointments a
+    WHERE (a.shop_id = ANY(v_shop_ids) OR a.selected_stylist_id = ANY(v_barber_ids) OR a.customer_id = ANY(v_user_ids))
+      AND NOT (a.id = ANY(v_appt_ids));
+    IF v_c > 0 THEN v_conflicts := v_conflicts || jsonb_build_object('table', 'appointments', 'count', v_c); END IF;
+
+    SELECT COUNT(*)::int INTO v_c FROM public.queue_entries q
+    WHERE (q.shop_id = ANY(v_shop_ids) OR q.service_id = ANY(v_service_ids) OR q.barber_id = ANY(v_barber_ids) OR q.customer_id = ANY(v_user_ids))
+      AND NOT (q.id = ANY(v_queue_ids));
+    IF v_c > 0 THEN v_conflicts := v_conflicts || jsonb_build_object('table', 'queue_entries', 'count', v_c); END IF;
+
+    SELECT COUNT(*)::int INTO v_c FROM public.shop_reviews r
+    WHERE (r.shop_id = ANY(v_shop_ids) OR r.queue_id = ANY(v_queue_ids) OR r.customer_id = ANY(v_user_ids))
+      AND NOT (r.id = ANY(v_review_ids));
+    IF v_c > 0 THEN v_conflicts := v_conflicts || jsonb_build_object('table', 'shop_reviews', 'count', v_c); END IF;
+
+    SELECT COUNT(*)::int INTO v_c FROM public.stylist_reviews r
+    WHERE r.shop_id = ANY(v_shop_ids) OR r.barber_id = ANY(v_barber_ids) OR r.queue_id = ANY(v_queue_ids) OR r.appointment_id = ANY(v_appt_ids) OR r.customer_id = ANY(v_user_ids);
+    IF v_c > 0 THEN v_conflicts := v_conflicts || jsonb_build_object('table', 'stylist_reviews', 'count', v_c); END IF;
+
+    -- Real financial / payment / wallet records referencing batch wallets or shops
+    SELECT COUNT(*)::int INTO v_c FROM public.wallet_ledger_entries l
+    WHERE (l.wallet_id = ANY(v_wallet_ids) OR l.customer_id = ANY(v_user_ids) OR l.shop_id = ANY(v_shop_ids))
+      AND NOT (l.id = ANY(v_ledger_ids));
+    IF v_c > 0 THEN v_conflicts := v_conflicts || jsonb_build_object('table', 'wallet_ledger_entries', 'count', v_c); END IF;
+
+    SELECT COUNT(*)::int INTO v_c FROM public.wallet_credit_grants g
+    WHERE (g.wallet_id = ANY(v_wallet_ids) OR g.customer_id = ANY(v_user_ids))
+      AND NOT (g.id = ANY(v_grant_ids));
+    IF v_c > 0 THEN v_conflicts := v_conflicts || jsonb_build_object('table', 'wallet_credit_grants', 'count', v_c); END IF;
+
+    SELECT COUNT(*)::int INTO v_c FROM public.wallet_refunds f
+    WHERE f.wallet_id = ANY(v_wallet_ids) OR f.original_ledger_id = ANY(v_ledger_ids) OR f.customer_id = ANY(v_user_ids);
+    IF v_c > 0 THEN v_conflicts := v_conflicts || jsonb_build_object('table', 'wallet_refunds', 'count', v_c); END IF;
+
+    SELECT COUNT(*)::int INTO v_c FROM public.wallet_reservations res
+    WHERE res.wallet_id = ANY(v_wallet_ids) OR res.customer_id = ANY(v_user_ids);
+    IF v_c > 0 THEN v_conflicts := v_conflicts || jsonb_build_object('table', 'wallet_reservations', 'count', v_c); END IF;
+
+    SELECT COUNT(*)::int INTO v_c FROM public.wallet_topups t
+    WHERE t.wallet_id = ANY(v_wallet_ids) OR t.customer_id = ANY(v_user_ids);
+    IF v_c > 0 THEN v_conflicts := v_conflicts || jsonb_build_object('table', 'wallet_topups', 'count', v_c); END IF;
+
+    SELECT COUNT(*)::int INTO v_c FROM public.wallet_adjustments adj
+    WHERE adj.wallet_id = ANY(v_wallet_ids) OR adj.ledger_entry_id = ANY(v_ledger_ids);
+    IF v_c > 0 THEN v_conflicts := v_conflicts || jsonb_build_object('table', 'wallet_adjustments', 'count', v_c); END IF;
+
+    SELECT COUNT(*)::int INTO v_c FROM public.wallet_disputes d
+    WHERE d.wallet_id = ANY(v_wallet_ids) OR d.ledger_entry_id = ANY(v_ledger_ids);
+    IF v_c > 0 THEN v_conflicts := v_conflicts || jsonb_build_object('table', 'wallet_disputes', 'count', v_c); END IF;
+
+    SELECT COUNT(*)::int INTO v_c FROM public.payment_orders po
+    WHERE po.shop_id = ANY(v_shop_ids) OR po.customer_id = ANY(v_user_ids) OR po.appointment_id = ANY(v_appt_ids);
+    IF v_c > 0 THEN v_conflicts := v_conflicts || jsonb_build_object('table', 'payment_orders', 'count', v_c); END IF;
+
+    SELECT COUNT(*)::int INTO v_c FROM public.financial_ledger fl WHERE fl.shop_id = ANY(v_shop_ids);
+    IF v_c > 0 THEN v_conflicts := v_conflicts || jsonb_build_object('table', 'financial_ledger', 'count', v_c); END IF;
+
+    SELECT COUNT(*)::int INTO v_c FROM public.fee_records fr WHERE fr.shop_id = ANY(v_shop_ids);
+    IF v_c > 0 THEN v_conflicts := v_conflicts || jsonb_build_object('table', 'fee_records', 'count', v_c); END IF;
+
+    SELECT COUNT(*)::int INTO v_c FROM public.payments p WHERE p.shop_id = ANY(v_shop_ids);
+    IF v_c > 0 THEN v_conflicts := v_conflicts || jsonb_build_object('table', 'payments', 'count', v_c); END IF;
+
+    SELECT COUNT(*)::int INTO v_c FROM public.staff_breaks sb
+    WHERE sb.shop_id = ANY(v_shop_ids) OR sb.barber_id = ANY(v_barber_ids) OR sb.user_id = ANY(v_user_ids);
+    IF v_c > 0 THEN v_conflicts := v_conflicts || jsonb_build_object('table', 'staff_breaks', 'count', v_c); END IF;
+
+    SELECT COUNT(*)::int INTO v_c FROM public.staff_services ss
+    WHERE ss.shop_id = ANY(v_shop_ids) OR ss.barber_id = ANY(v_barber_ids) OR ss.service_id = ANY(v_service_ids);
+    IF v_c > 0 THEN v_conflicts := v_conflicts || jsonb_build_object('table', 'staff_services', 'count', v_c); END IF;
+
+    SELECT COUNT(*)::int INTO v_c FROM public.shop_holidays h
+    WHERE h.shop_id = ANY(v_shop_ids) AND NOT (h.id = ANY(v_holiday_ids));
+    IF v_c > 0 THEN v_conflicts := v_conflicts || jsonb_build_object('table', 'shop_holidays', 'count', v_c); END IF;
+
+    SELECT COUNT(*)::int INTO v_c FROM public.staff_employment_history eh
+    WHERE (eh.shop_id = ANY(v_shop_ids) OR eh.barber_id = ANY(v_barber_ids) OR eh.user_id = ANY(v_user_ids))
+      AND NOT (eh.id = ANY(v_emp_ids));
+    IF v_c > 0 THEN v_conflicts := v_conflicts || jsonb_build_object('table', 'staff_employment_history', 'count', v_c); END IF;
+
+    SELECT COUNT(*)::int INTO v_c FROM public.staff_attendance_sessions att
+    WHERE (att.shop_id = ANY(v_shop_ids) OR att.barber_id = ANY(v_barber_ids) OR att.user_id = ANY(v_user_ids))
+      AND NOT (att.id = ANY(v_att_ids));
+    IF v_c > 0 THEN v_conflicts := v_conflicts || jsonb_build_object('table', 'staff_attendance_sessions', 'count', v_c); END IF;
+
+    SELECT COUNT(*)::int INTO v_c FROM public.shop_staff ss
+    WHERE (ss.shop_id = ANY(v_shop_ids) OR ss.user_id = ANY(v_user_ids))
+      AND NOT (ss.id = ANY(v_staff_ids));
+    IF v_c > 0 THEN v_conflicts := v_conflicts || jsonb_build_object('table', 'shop_staff', 'count', v_c); END IF;
+
+    SELECT COUNT(*)::int INTO v_c FROM public.shops s
+    WHERE s.owner_id = ANY(v_user_ids) AND NOT (s.id = ANY(v_shop_ids));
+    IF v_c > 0 THEN v_conflicts := v_conflicts || jsonb_build_object('table', 'shops_owned_outside_batch', 'count', v_c); END IF;
+
+    SELECT COUNT(*)::int INTO v_c FROM public.customer_wallets w
+    WHERE w.customer_id = ANY(v_user_ids) AND NOT (w.id = ANY(v_wallet_ids));
+    IF v_c > 0 THEN v_conflicts := v_conflicts || jsonb_build_object('table', 'customer_wallets_outside_batch', 'count', v_c); END IF;
+
+    RETURN v_conflicts;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public._detect_staging_batch_conflicts(TEXT) FROM PUBLIC, anon, authenticated, service_role;
+
+-- ============================================================================
+-- 7. Reset Preview RPC (Read-Only, Reports Exact Manifest Counts & Conflicts)
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.preview_staging_seed_batch_reset(p_batch_id TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_batch TEXT := trim(COALESCE(p_batch_id, ''));
+    v_status TEXT;
+    v_counts JSONB;
+    v_conflicts JSONB;
+    v_user_ids UUID[];
+    v_remaining_super_admins INTEGER;
+BEGIN
+    PERFORM public._assert_staging_super_admin('preview_staging_seed_batch_reset');
+
+    SELECT b.status INTO v_status
+    FROM public.staging_seed_batches b
+    WHERE b.batch_id = v_batch
+      AND b.staging_project_ref = 'xqkpasezsdcjezwojpbc';
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Unknown staging batch ID: %', COALESCE(p_batch_id, 'NULL');
+    END IF;
+
+    SELECT COALESCE(jsonb_object_agg(entity_type, cnt), '{}'::jsonb)
+    INTO v_counts
+    FROM (
+        SELECT r.entity_type, COUNT(*)::int AS cnt
+        FROM public.staging_seed_records r
+        WHERE r.batch_id = v_batch AND r.staging_project_ref = 'xqkpasezsdcjezwojpbc'
+        GROUP BY r.entity_type
+    ) sub;
+
+    SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_user_ids
+    FROM public.staging_seed_records r
+    WHERE r.batch_id = v_batch AND r.entity_type = 'user';
+
+    SELECT COUNT(*)::int INTO v_remaining_super_admins
+    FROM public.profiles p
+    WHERE p.role = 'admin'::public.user_role
+      AND p.account_state = 'active'
+      AND p.admin_scope = 'super_admin'
+      AND NOT (p.id = ANY(v_user_ids));
+
+    v_conflicts := public._detect_staging_batch_conflicts(v_batch);
+
+    RETURN jsonb_build_object(
+        'batch_id', v_batch,
+        'status', v_status,
+        'manifest_counts', v_counts,
+        'conflicts', v_conflicts,
+        'can_reset', jsonb_array_length(v_conflicts) = 0,
+        'remaining_super_admins_after_reset', v_remaining_super_admins,
+        'would_remove_last_super_admin', v_remaining_super_admins < 1
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.preview_staging_seed_batch_reset(TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.preview_staging_seed_batch_reset(TEXT) TO authenticated, service_role;
+
+-- ============================================================================
+-- 8. Advisory-Locked Manifest-Only Transactional Reset RPC
 -- ============================================================================
 CREATE OR REPLACE FUNCTION public.reset_staging_seed_batch(
     p_batch_id TEXT,
-    p_confirm TEXT
+    p_confirm TEXT,
+    p_allow_remove_last_super_admin BOOLEAN DEFAULT false
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -309,10 +876,24 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_batch TEXT := trim(COALESCE(p_batch_id, ''));
-    v_tag TEXT;
-    v_shop_ids UUID[];
+    v_batch_row public.staging_seed_batches%ROWTYPE;
+    v_conflicts JSONB;
     v_user_ids UUID[];
+    v_shop_ids UUID[];
+    v_service_ids UUID[];
+    v_barber_ids UUID[];
+    v_staff_ids UUID[];
+    v_emp_ids UUID[];
+    v_prof_ids UUID[];
+    v_holiday_ids UUID[];
+    v_appt_ids UUID[];
+    v_queue_ids UUID[];
+    v_review_ids UUID[];
     v_wallet_ids UUID[];
+    v_grant_ids UUID[];
+    v_ledger_ids UUID[];
+    v_att_ids UUID[];
+    v_remaining_super_admins INTEGER;
     v_cnt INTEGER;
     v_deleted JSONB := '{}'::jsonb;
 BEGIN
@@ -326,126 +907,307 @@ BEGIN
         RAISE EXCEPTION 'Confirmation mismatch. Expected exact string: RESET %', v_batch;
     END IF;
 
-    v_tag := '%[TRIMLY-TEST][BATCH:' || v_batch || ']%';
+    -- Block concurrent seed or reset operations atomically
+    IF NOT pg_try_advisory_xact_lock(hashtext('trimly_staging_batch:' || v_batch)) THEN
+        RAISE EXCEPTION 'Concurrent operation in progress for batch %. Please wait and retry.', v_batch;
+    END IF;
 
-    -- Identify ONLY synthetic shops belonging to this batch
-    SELECT COALESCE(array_agg(DISTINCT id), '{}'::uuid[])
-    INTO v_shop_ids
-    FROM (
-        SELECT s.id
-        FROM public.shops s
-        WHERE s.name LIKE '[TRIMLY-TEST]%'
-          AND (
-              COALESCE(s.salon_description, '') LIKE v_tag
-              OR EXISTS (
-                  SELECT 1 FROM public.staging_seed_records r
-                  WHERE r.batch_id = v_batch AND r.entity_type = 'shop' AND r.record_id = s.id
-              )
-          )
-    ) shops_to_reset;
+    SELECT * INTO v_batch_row
+    FROM public.staging_seed_batches b
+    WHERE b.batch_id = v_batch
+      AND b.staging_project_ref = 'xqkpasezsdcjezwojpbc'
+    FOR UPDATE;
 
-    -- Identify ONLY synthetic @staging.trimly.test users registered to this batch
-    SELECT COALESCE(array_agg(DISTINCT u.id), '{}'::uuid[])
-    INTO v_user_ids
-    FROM auth.users u
-    WHERE lower(u.email) LIKE '%@staging.trimly.test'
-      AND (
-          EXISTS (
-              SELECT 1 FROM public.staging_seed_records r
-              WHERE r.batch_id = v_batch AND r.entity_type = 'user' AND r.record_id = u.id
-          )
-          OR COALESCE(u.raw_user_meta_data->>'trimly_batch_id', '') = v_batch
-      );
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Unknown staging batch ID: %', v_batch;
+    END IF;
 
-    SELECT COALESCE(array_agg(w.id), '{}'::uuid[])
-    INTO v_wallet_ids
-    FROM public.customer_wallets w
-    WHERE w.customer_id = ANY(v_user_ids)
-      AND w.environment = 'sandbox';
+    IF v_batch_row.status IN ('running', 'resetting') THEN
+        RAISE EXCEPTION 'Cannot reset batch % while status is "%".', v_batch, v_batch_row.status;
+    END IF;
 
-    -- FK-safe child-first deletion
-    DELETE FROM public.review_revisions WHERE shop_id = ANY(v_shop_ids) OR customer_id = ANY(v_user_ids);
+    SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_user_ids
+    FROM public.staging_seed_records r
+    WHERE r.batch_id = v_batch AND r.staging_project_ref = 'xqkpasezsdcjezwojpbc' AND r.entity_type = 'user';
+
+    -- If already awaiting auth cleanup, return remaining pending auth IDs idempotently
+    IF v_batch_row.status IN ('reset_pending_auth_cleanup', 'reset_failed')
+       AND COALESCE(array_length(v_batch_row.auth_cleanup_pending_ids, 1), 0) > 0 THEN
+        RETURN jsonb_build_object(
+            'success', true,
+            'batch_id', v_batch,
+            'status', 'reset_pending_auth_cleanup',
+            'resumed_auth_cleanup_only', true,
+            'auth_cleanup_pending_ids', to_jsonb(v_batch_row.auth_cleanup_pending_ids),
+            'deleted', '{}'::jsonb
+        );
+    END IF;
+
+    -- Conflict check: abort cleanly if ANY non-batch child record depends on batch records
+    v_conflicts := public._detect_staging_batch_conflicts(v_batch);
+    IF jsonb_array_length(v_conflicts) > 0 THEN
+        RAISE EXCEPTION 'Reset aborted due to unrelated dependent records: %', v_conflicts::text;
+    END IF;
+
+    -- Last usable staging Super Admin guard
+    SELECT COUNT(*)::int INTO v_remaining_super_admins
+    FROM public.profiles p
+    WHERE p.role = 'admin'::public.user_role
+      AND p.account_state = 'active'
+      AND p.admin_scope = 'super_admin'
+      AND NOT (p.id = ANY(v_user_ids));
+
+    IF v_remaining_super_admins < 1 AND COALESCE(p_allow_remove_last_super_admin, false) = false THEN
+        RAISE EXCEPTION 'SAFETY BLOCK: Resetting batch % would remove the last active staging Super Admin. Create a recovery Super Admin first or explicitly confirm recovery override.', v_batch;
+    END IF;
+
+    -- Collect exact manifest UUIDs ONLY (zero LIKE / name / comment / metadata matching)
+    SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_shop_ids FROM public.staging_seed_records r WHERE r.batch_id = v_batch AND r.entity_type = 'shop';
+    SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_service_ids FROM public.staging_seed_records r WHERE r.batch_id = v_batch AND r.entity_type = 'service';
+    SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_barber_ids FROM public.staging_seed_records r WHERE r.batch_id = v_batch AND r.entity_type = 'barber';
+    SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_staff_ids FROM public.staging_seed_records r WHERE r.batch_id = v_batch AND r.entity_type = 'shop_staff';
+    SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_emp_ids FROM public.staging_seed_records r WHERE r.batch_id = v_batch AND r.entity_type = 'employment_history';
+    SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_prof_ids FROM public.staging_seed_records r WHERE r.batch_id = v_batch AND r.entity_type = 'professional_profile';
+    SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_holiday_ids FROM public.staging_seed_records r WHERE r.batch_id = v_batch AND r.entity_type = 'holiday';
+    SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_appt_ids FROM public.staging_seed_records r WHERE r.batch_id = v_batch AND r.entity_type = 'appointment';
+    SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_queue_ids FROM public.staging_seed_records r WHERE r.batch_id = v_batch AND r.entity_type = 'queue_entry';
+    SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_review_ids FROM public.staging_seed_records r WHERE r.batch_id = v_batch AND r.entity_type = 'shop_review';
+    SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_wallet_ids FROM public.staging_seed_records r WHERE r.batch_id = v_batch AND r.entity_type = 'customer_wallet';
+    SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_grant_ids FROM public.staging_seed_records r WHERE r.batch_id = v_batch AND r.entity_type = 'wallet_credit_grant';
+    SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_ledger_ids FROM public.staging_seed_records r WHERE r.batch_id = v_batch AND r.entity_type = 'wallet_ledger_entry';
+    SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_att_ids FROM public.staging_seed_records r WHERE r.batch_id = v_batch AND r.entity_type = 'attendance_session';
+
+    UPDATE public.staging_seed_batches
+    SET status = 'resetting', last_error = NULL, updated_at = timezone('utc'::text, now())
+    WHERE batch_id = v_batch;
+
+    -- FK-safe manifest-only child-first deletion
+    DELETE FROM public.review_revisions WHERE review_id = ANY(v_review_ids);
     GET DIAGNOSTICS v_cnt = ROW_COUNT; v_deleted := v_deleted || jsonb_build_object('review_revisions', v_cnt);
 
-    DELETE FROM public.stylist_reviews WHERE shop_id = ANY(v_shop_ids) OR customer_id = ANY(v_user_ids);
-    GET DIAGNOSTICS v_cnt = ROW_COUNT; v_deleted := v_deleted || jsonb_build_object('stylist_reviews', v_cnt);
-
-    DELETE FROM public.shop_reviews WHERE shop_id = ANY(v_shop_ids) OR comment LIKE v_tag;
+    DELETE FROM public.shop_reviews WHERE id = ANY(v_review_ids);
     GET DIAGNOSTICS v_cnt = ROW_COUNT; v_deleted := v_deleted || jsonb_build_object('shop_reviews', v_cnt);
 
-    DELETE FROM public.wallet_refunds WHERE wallet_id = ANY(v_wallet_ids) OR customer_id = ANY(v_user_ids);
-    GET DIAGNOSTICS v_cnt = ROW_COUNT; v_deleted := v_deleted || jsonb_build_object('wallet_refunds', v_cnt);
-
-    DELETE FROM public.wallet_reservations WHERE wallet_id = ANY(v_wallet_ids) OR customer_id = ANY(v_user_ids);
-    GET DIAGNOSTICS v_cnt = ROW_COUNT; v_deleted := v_deleted || jsonb_build_object('wallet_reservations', v_cnt);
-
-    DELETE FROM public.wallet_ledger_entries
-    WHERE wallet_id = ANY(v_wallet_ids)
-       OR (customer_id = ANY(v_user_ids) AND idempotency_key LIKE (v_batch || ':%'));
+    DELETE FROM public.wallet_ledger_entries WHERE id = ANY(v_ledger_ids);
     GET DIAGNOSTICS v_cnt = ROW_COUNT; v_deleted := v_deleted || jsonb_build_object('wallet_ledger_entries', v_cnt);
 
-    DELETE FROM public.wallet_credit_grants
-    WHERE wallet_id = ANY(v_wallet_ids)
-       OR (customer_id = ANY(v_user_ids) AND source_ref_id LIKE (v_batch || ':%'));
+    DELETE FROM public.wallet_credit_grants WHERE id = ANY(v_grant_ids);
     GET DIAGNOSTICS v_cnt = ROW_COUNT; v_deleted := v_deleted || jsonb_build_object('wallet_credit_grants', v_cnt);
 
-    DELETE FROM public.customer_wallets WHERE id = ANY(v_wallet_ids);
+    DELETE FROM public.customer_wallets WHERE id = ANY(v_wallet_ids) AND environment = 'sandbox';
     GET DIAGNOSTICS v_cnt = ROW_COUNT; v_deleted := v_deleted || jsonb_build_object('customer_wallets', v_cnt);
 
-    DELETE FROM public.staff_attendance_sessions WHERE shop_id = ANY(v_shop_ids) OR user_id = ANY(v_user_ids);
+    DELETE FROM public.staff_attendance_sessions WHERE id = ANY(v_att_ids);
     GET DIAGNOSTICS v_cnt = ROW_COUNT; v_deleted := v_deleted || jsonb_build_object('staff_attendance_sessions', v_cnt);
 
-    DELETE FROM public.appointments WHERE shop_id = ANY(v_shop_ids) OR customer_notes LIKE v_tag;
+    DELETE FROM public.appointments WHERE id = ANY(v_appt_ids);
     GET DIAGNOSTICS v_cnt = ROW_COUNT; v_deleted := v_deleted || jsonb_build_object('appointments', v_cnt);
 
-    DELETE FROM public.queue_entries WHERE shop_id = ANY(v_shop_ids) OR customer_notes LIKE v_tag;
+    DELETE FROM public.queue_entries WHERE id = ANY(v_queue_ids);
     GET DIAGNOSTICS v_cnt = ROW_COUNT; v_deleted := v_deleted || jsonb_build_object('queue_entries', v_cnt);
 
-    DELETE FROM public.shop_holidays WHERE shop_id = ANY(v_shop_ids) OR reason LIKE v_tag;
+    DELETE FROM public.shop_holidays WHERE id = ANY(v_holiday_ids);
     GET DIAGNOSTICS v_cnt = ROW_COUNT; v_deleted := v_deleted || jsonb_build_object('shop_holidays', v_cnt);
 
-    DELETE FROM public.staff_breaks WHERE shop_id = ANY(v_shop_ids) OR user_id = ANY(v_user_ids);
-    DELETE FROM public.staff_services WHERE shop_id = ANY(v_shop_ids);
-    DELETE FROM public.staff_employment_history WHERE shop_id = ANY(v_shop_ids) OR user_id = ANY(v_user_ids);
+    DELETE FROM public.staff_employment_history WHERE id = ANY(v_emp_ids);
+    GET DIAGNOSTICS v_cnt = ROW_COUNT; v_deleted := v_deleted || jsonb_build_object('employment_history', v_cnt);
 
-    DELETE FROM public.barbers WHERE shop_id = ANY(v_shop_ids);
+    DELETE FROM public.barbers WHERE id = ANY(v_barber_ids);
     GET DIAGNOSTICS v_cnt = ROW_COUNT; v_deleted := v_deleted || jsonb_build_object('barbers', v_cnt);
 
-    DELETE FROM public.shop_staff WHERE shop_id = ANY(v_shop_ids) OR user_id = ANY(v_user_ids);
-    DELETE FROM public.services WHERE shop_id = ANY(v_shop_ids);
-    GET DIAGNOSTICS v_cnt = ROW_COUNT; v_deleted := v_deleted || jsonb_build_object('services', v_cnt);
+    DELETE FROM public.shop_staff WHERE id = ANY(v_staff_ids);
+    GET DIAGNOSTICS v_cnt = ROW_COUNT; v_deleted := v_deleted || jsonb_build_object('shop_staff', v_cnt);
 
-    DELETE FROM public.notifications WHERE user_id = ANY(v_user_ids);
-    DELETE FROM public.support_tickets WHERE shop_id = ANY(v_shop_ids) OR subject LIKE v_tag;
+    DELETE FROM public.services WHERE id = ANY(v_service_ids);
+    GET DIAGNOSTICS v_cnt = ROW_COUNT; v_deleted := v_deleted || jsonb_build_object('services', v_cnt);
 
     DELETE FROM public.shops WHERE id = ANY(v_shop_ids);
     GET DIAGNOSTICS v_cnt = ROW_COUNT; v_deleted := v_deleted || jsonb_build_object('shops', v_cnt);
 
-    DELETE FROM public.professional_profiles WHERE user_id = ANY(v_user_ids);
+    DELETE FROM public.professional_profiles WHERE id = ANY(v_prof_ids);
+    GET DIAGNOSTICS v_cnt = ROW_COUNT; v_deleted := v_deleted || jsonb_build_object('professional_profiles', v_cnt);
 
-    DELETE FROM public.staging_seed_records WHERE batch_id = v_batch;
+    -- Remove non-user manifest entries ONLY; preserve entity_type='user' until Auth cleanup completes!
+    DELETE FROM public.staging_seed_records
+    WHERE batch_id = v_batch AND entity_type <> 'user';
 
-    -- Keep staging_seed_batches audit record marked reset
-    INSERT INTO public.staging_seed_batches (batch_id, staging_project_ref, status, reset_at, updated_at)
-    VALUES (v_batch, 'xqkpasezsdcjezwojpbc', 'reset', timezone('utc'::text, now()), timezone('utc'::text, now()))
-    ON CONFLICT (batch_id) DO UPDATE SET
-        status = 'reset',
+    UPDATE public.staging_seed_batches
+    SET status = CASE WHEN COALESCE(array_length(v_user_ids, 1), 0) > 0 THEN 'reset_pending_auth_cleanup' ELSE 'reset' END,
+        auth_cleanup_pending_ids = v_user_ids,
+        auth_cleanup_completed_at = CASE WHEN COALESCE(array_length(v_user_ids, 1), 0) > 0 THEN NULL ELSE timezone('utc'::text, now()) END,
         reset_at = timezone('utc'::text, now()),
-        last_error = NULL,
-        updated_at = timezone('utc'::text, now());
+        reset_audit = jsonb_build_object(
+            'actor_id', auth.uid(),
+            'actor_role', COALESCE(auth.role(), session_user),
+            'deleted', v_deleted,
+            'pending_auth_count', COALESCE(array_length(v_user_ids, 1), 0),
+            'at', timezone('utc'::text, now())
+        ),
+        updated_at = timezone('utc'::text, now())
+    WHERE batch_id = v_batch;
+
+    INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, payload)
+    VALUES (
+        auth.uid(),
+        'STAGING_BATCH_RESET_EXECUTED',
+        'staging_seed_batches',
+        v_batch,
+        jsonb_build_object(
+            'deleted', v_deleted,
+            'pending_auth_count', COALESCE(array_length(v_user_ids, 1), 0),
+            'project_ref', 'xqkpasezsdcjezwojpbc'
+        )
+    );
 
     RETURN jsonb_build_object(
         'success', true,
         'batch_id', v_batch,
+        'status', CASE WHEN COALESCE(array_length(v_user_ids, 1), 0) > 0 THEN 'reset_pending_auth_cleanup' ELSE 'reset' END,
+        'resumed_auth_cleanup_only', false,
+        'auth_cleanup_pending_ids', to_jsonb(v_user_ids),
         'shop_count_targeted', COALESCE(array_length(v_shop_ids, 1), 0),
         'user_count_targeted', COALESCE(array_length(v_user_ids, 1), 0),
-        'user_ids_for_auth_cleanup', to_jsonb(v_user_ids),
         'deleted', v_deleted
     );
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.reset_staging_seed_batch(TEXT, TEXT) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.reset_staging_seed_batch(TEXT, TEXT) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.reset_staging_seed_batch(TEXT, TEXT, BOOLEAN) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.reset_staging_seed_batch(TEXT, TEXT, BOOLEAN) TO authenticated, service_role;
+
+-- ============================================================================
+-- 9. Resumable Auth Cleanup Completion RPC (Server-Side service_role Only)
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.staging_complete_auth_cleanup(
+    p_batch_id TEXT,
+    p_deleted_user_ids UUID[],
+    p_failed_user_ids UUID[] DEFAULT '{}'::uuid[],
+    p_error TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_batch TEXT := trim(COALESCE(p_batch_id, ''));
+    v_deleted_ids UUID[] := COALESCE(p_deleted_user_ids, '{}'::uuid[]);
+    v_failed_ids UUID[] := COALESCE(p_failed_user_ids, '{}'::uuid[]);
+    v_remaining UUID[];
+BEGIN
+    PERFORM public._assert_staging_service_role('staging_complete_auth_cleanup');
+
+    IF NOT pg_try_advisory_xact_lock(hashtext('trimly_staging_batch:' || v_batch)) THEN
+        RAISE EXCEPTION 'Concurrent operation in progress for batch %.', v_batch;
+    END IF;
+
+    -- Remove manifest records strictly for confirmed deleted auth users in THIS batch
+    DELETE FROM public.staging_seed_records
+    WHERE batch_id = v_batch
+      AND entity_type = 'user'
+      AND record_id = ANY(v_deleted_ids);
+
+    SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[])
+    INTO v_remaining
+    FROM public.staging_seed_records r
+    WHERE r.batch_id = v_batch AND r.entity_type = 'user';
+
+    UPDATE public.staging_seed_batches
+    SET auth_cleanup_pending_ids = v_remaining,
+        status = CASE WHEN COALESCE(array_length(v_remaining, 1), 0) = 0 THEN 'reset' ELSE 'reset_failed' END,
+        auth_cleanup_completed_at = CASE WHEN COALESCE(array_length(v_remaining, 1), 0) = 0 THEN timezone('utc'::text, now()) ELSE NULL END,
+        last_error = CASE WHEN COALESCE(array_length(v_remaining, 1), 0) = 0 THEN NULL ELSE left(COALESCE(p_error, 'Partial auth cleanup failure'), 500) END,
+        updated_at = timezone('utc'::text, now())
+    WHERE batch_id = v_batch;
+
+    INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, payload)
+    VALUES (
+        NULL,
+        CASE WHEN COALESCE(array_length(v_remaining, 1), 0) = 0
+            THEN 'STAGING_BATCH_AUTH_CLEANUP_COMPLETED'
+            ELSE 'STAGING_BATCH_AUTH_CLEANUP_PARTIAL'
+        END,
+        'staging_seed_batches',
+        v_batch,
+        jsonb_build_object(
+            'deleted_count', COALESCE(array_length(v_deleted_ids, 1), 0),
+            'failed_count', COALESCE(array_length(v_failed_ids, 1), 0),
+            'remaining_count', COALESCE(array_length(v_remaining, 1), 0)
+        )
+    );
+
+    RETURN jsonb_build_object(
+        'success', COALESCE(array_length(v_remaining, 1), 0) = 0,
+        'batch_id', v_batch,
+        'remaining_auth_ids', to_jsonb(v_remaining),
+        'status', CASE WHEN COALESCE(array_length(v_remaining, 1), 0) = 0 THEN 'reset' ELSE 'reset_failed' END
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.staging_complete_auth_cleanup(TEXT, UUID[], UUID[], TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.staging_complete_auth_cleanup(TEXT, UUID[], UUID[], TEXT) TO service_role;
+
+-- ============================================================================
+-- 10. Batch Lifecycle Lock Helper (Prevents Concurrent Seed vs Seed / Reset)
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.staging_acquire_seed_batch(
+    p_batch_id TEXT,
+    p_target_counts JSONB,
+    p_actor TEXT DEFAULT 'seed-staging-cli'
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_batch TEXT := trim(COALESCE(p_batch_id, ''));
+    v_existing public.staging_seed_batches%ROWTYPE;
+BEGIN
+    PERFORM public._assert_staging_service_role('staging_acquire_seed_batch');
+
+    IF v_batch !~ '^[A-Z0-9_-]{3,64}$' THEN
+        RAISE EXCEPTION 'Invalid staging batch ID: %', COALESCE(p_batch_id, 'NULL');
+    END IF;
+
+    IF NOT pg_try_advisory_xact_lock(hashtext('trimly_staging_batch:' || v_batch)) THEN
+        RAISE EXCEPTION 'Concurrent seed/reset operation in progress for batch %.', v_batch;
+    END IF;
+
+    SELECT * INTO v_existing FROM public.staging_seed_batches WHERE batch_id = v_batch FOR UPDATE;
+    IF FOUND AND v_existing.status IN ('resetting', 'reset_pending_auth_cleanup') THEN
+        RAISE EXCEPTION 'Cannot seed batch % while status is "%". Complete reset auth cleanup first.', v_batch, v_existing.status;
+    END IF;
+
+    INSERT INTO public.staging_seed_batches (
+        batch_id, staging_project_ref, status, target_counts, locked_by, locked_at, started_at, last_error, updated_at
+    )
+    VALUES (
+        v_batch,
+        'xqkpasezsdcjezwojpbc',
+        'running',
+        COALESCE(p_target_counts, '{}'::jsonb),
+        left(COALESCE(p_actor, 'seed-staging-cli'), 120),
+        timezone('utc'::text, now()),
+        timezone('utc'::text, now()),
+        NULL,
+        timezone('utc'::text, now())
+    )
+    ON CONFLICT (batch_id) DO UPDATE SET
+        status = 'running',
+        target_counts = COALESCE(EXCLUDED.target_counts, public.staging_seed_batches.target_counts),
+        locked_by = EXCLUDED.locked_by,
+        locked_at = timezone('utc'::text, now()),
+        started_at = timezone('utc'::text, now()),
+        last_error = NULL,
+        updated_at = timezone('utc'::text, now());
+
+    RETURN jsonb_build_object('success', true, 'batch_id', v_batch, 'status', 'running');
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.staging_acquire_seed_batch(TEXT, JSONB, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.staging_acquire_seed_batch(TEXT, JSONB, TEXT) TO service_role;
 
 NOTIFY pgrst, 'reload schema';
