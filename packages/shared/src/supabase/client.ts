@@ -31,8 +31,11 @@ function resolveSupabaseConfig(options: CreateClientOptions): {
   const envAnonKey =
     typeof process !== 'undefined' && process.env
       ? process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ||
+        process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
         process.env.VITE_SUPABASE_ANON_KEY ||
-        process.env.SUPABASE_ANON_KEY
+        process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+        process.env.SUPABASE_ANON_KEY ||
+        process.env.SUPABASE_PUBLISHABLE_KEY
       : undefined;
 
   const url = (options.supabaseUrl || envUrl || '').trim();
@@ -63,6 +66,9 @@ function resolveSupabaseConfig(options: CreateClientOptions): {
       EXPO_PUBLIC_PRODUCTION_PROJECT_REF: process.env.EXPO_PUBLIC_PRODUCTION_PROJECT_REF,
       VITE_PRODUCTION_PROJECT_REF: process.env.VITE_PRODUCTION_PROJECT_REF,
       PRODUCTION_PROJECT_REF: process.env.PRODUCTION_PROJECT_REF,
+      EXPO_PUBLIC_STAGING_PROJECT_REF: process.env.EXPO_PUBLIC_STAGING_PROJECT_REF,
+      VITE_STAGING_PROJECT_REF: process.env.VITE_STAGING_PROJECT_REF,
+      STAGING_PROJECT_REF: process.env.STAGING_PROJECT_REF,
       EXPO_PUBLIC_RAZORPAY_KEY_ID: process.env.EXPO_PUBLIC_RAZORPAY_KEY_ID,
       VITE_RAZORPAY_KEY_ID: process.env.VITE_RAZORPAY_KEY_ID,
       RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID

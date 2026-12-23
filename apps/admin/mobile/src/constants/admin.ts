@@ -26,6 +26,7 @@ export type MoreSubScreenKey =
   | 'trust_rewards'
   | 'workforce_control'
   | 'system_health'
+  | 'testing_center'
   | 'profile';
 export type ShopFilterKey = 'all' | 'pending' | 'approved' | 'suspended';
 export type AccountRoleFilter = 'all' | UserRole;

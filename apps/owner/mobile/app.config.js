@@ -1,11 +1,16 @@
 const base = require('./app.json').expo;
 
 const rawEnv = (process.env.EXPO_PUBLIC_APP_ENV || process.env.APP_ENV || 'development').toLowerCase();
-const env = rawEnv === 'production' || rawEnv === 'prod' ? 'production' : 'development';
+const env =
+  rawEnv === 'production' || rawEnv === 'prod'
+    ? 'production'
+    : rawEnv === 'staging' || rawEnv === 'stage' || rawEnv === 'beta'
+      ? 'staging'
+      : 'development';
 
-const suffix = env === 'production' ? '' : '.dev';
-const nameSuffix = env === 'production' ? '' : ' Dev';
-const schemeSuffix = env === 'production' ? '' : '-dev';
+const suffix = env === 'production' ? '' : env === 'staging' ? '.staging' : '.dev';
+const nameSuffix = env === 'production' ? '' : env === 'staging' ? ' Beta' : ' Dev';
+const schemeSuffix = env === 'production' ? '' : env === 'staging' ? '-staging' : '-dev';
 
 module.exports = {
   expo: {
@@ -15,6 +20,9 @@ module.exports = {
     android: {
       ...base.android,
       package: `${base.android.package}${suffix}`
+    },
+    runtimeVersion: {
+      policy: 'appVersion'
     },
     extra: {
       ...(base.extra || {}),

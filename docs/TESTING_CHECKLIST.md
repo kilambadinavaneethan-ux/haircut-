@@ -1,4 +1,6 @@
-# Trimly Testing Checklist
+# Trimly Testing Checklist (Staging `xqkpasezsdcjezwojpbc`)
+
+Verify all items on **Trimly Beta** (`xqkpasezsdcjezwojpbc`) before promoting any update to Production (`wdmnmkhtavqgfgcnxpdd`).
 
 ## Customer App
 - [ ] Registration, mandatory gender selection, login & logout
@@ -6,8 +8,8 @@
 - [ ] Nearby salons, map view, search, filters & all categories
 - [ ] Favourites, salon profile, logo & cover images
 - [ ] Queue joining, appointment booking, holiday exclusion & cancellation
-- [ ] Wallet balance, reward credits, reviews & ratings
-- [ ] Profile & local photo storage
+- [ ] Wallet balance, test payment simulation & reward credits
+- [ ] Reviews & ratings, profile & local photo storage
 - [ ] Dynamic loading animations (25 animations) & Trimly popups
 
 ## Owner App
@@ -21,7 +23,13 @@
 - [ ] GPS verification, QR attendance, check-in/out & breaks
 - [ ] Customer assignment, completion & joining another salon
 
-## Admin App
+## Admin App (Staging Super Admin)
 - [ ] All 6 admin roles & RBAC restrictions
 - [ ] Account provisioning, salon approval/suspension & fees
 - [ ] Wallet management, maintenance mode, GPS master switch & System Health
+- [ ] Testing Center (probes, seed plan, payment simulator, Release Readiness)
+
+## Isolation Checks
+- [ ] Production (`wdmnmkhtavqgfgcnxpdd`) cannot be targeted by Dev/Staging scripts
+- [ ] Staging (`xqkpasezsdcjezwojpbc`) cannot use `rzp_live_*` keys
+- [ ] Production excludes `TestingCenter`, `DEV`/`BETA` badges & launcher controls

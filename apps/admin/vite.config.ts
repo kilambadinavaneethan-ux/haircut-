@@ -7,7 +7,7 @@ export default defineConfig(({ mode }) => {
     process.env.VITE_APP_ENV ||
     env.VITE_APP_ENV ||
     env.APP_ENV ||
-    (mode === 'production' ? 'production' : 'development');
+    (mode === 'production' ? 'production' : mode === 'staging' ? 'staging' : 'development');
   return {
     plugins: [react()],
     define: {
@@ -16,7 +16,14 @@ export default defineConfig(({ mode }) => {
         process.env.VITE_SUPABASE_URL || env.VITE_SUPABASE_URL || ''
       ),
       'process.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(
-        process.env.VITE_SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY || ''
+        process.env.VITE_SUPABASE_ANON_KEY ||
+          process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+          env.VITE_SUPABASE_ANON_KEY ||
+          env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+          ''
+      ),
+      'process.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(
+        process.env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY || ''
       ),
       'process.env.VITE_API_BASE_URL': JSON.stringify(
         process.env.VITE_API_BASE_URL || env.VITE_API_BASE_URL || ''
@@ -26,6 +33,9 @@ export default defineConfig(({ mode }) => {
       ),
       'process.env.VITE_PRODUCTION_PROJECT_REF': JSON.stringify(
         process.env.VITE_PRODUCTION_PROJECT_REF || env.VITE_PRODUCTION_PROJECT_REF || ''
+      ),
+      'process.env.VITE_STAGING_PROJECT_REF': JSON.stringify(
+        process.env.VITE_STAGING_PROJECT_REF || env.VITE_STAGING_PROJECT_REF || ''
       )
     },
     build: {

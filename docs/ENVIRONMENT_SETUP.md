@@ -1,37 +1,36 @@
 # Trimly Environment Setup Guide (Windows PowerShell)
 
-Trimly uses **one codebase** with **two isolated environments**:
+**FINAL AUTHORITATIVE SUPABASE PROJECT MAPPING**
 
-| Environment | Purpose | Supabase Project | App Name (Customer) | Android Package | Badge |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Development** | Daily coding, Expo Go & testing | `wdmnmkhtavqgfgcnxpdd` (existing working DB) or local Supabase | `Trimly Dev` | `com.quickcut.customer.dev` | Orange `DEV` |
-| **Production** | Live salons & Google Play Store | `hoalmucoxcnvoplhfdcr` (dedicated clean DB) | `Trimly` | `com.quickcut.customer` | None |
+| Environment | Supabase Project Ref | URL | Customer App Name | Android Package | Badge | Payment Mode |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Development** | Local (`127.0.0.1:54321`) or Staging (`xqkpasezsdcjezwojpbc`) | Local or `https://xqkpasezsdcjezwojpbc.supabase.co` | `Trimly Dev` | `com.quickcut.customer.dev` | Orange `DEV` | `test` |
+| **Staging** | **`xqkpasezsdcjezwojpbc`** | `https://xqkpasezsdcjezwojpbc.supabase.co` | `Trimly Beta` | `com.quickcut.customer.staging` | Blue `BETA` | `test` |
+| **Production** | **`wdmnmkhtavqgfgcnxpdd`** *(PROTECTED)* | `https://wdmnmkhtavqgfgcnxpdd.supabase.co` | `Trimly` | `com.quickcut.customer` | None | `disabled` |
 
-## 1. Normal Startup (Development)
+> **Critical**: Never reverse these assignments. Development and Staging are **hard-blocked** from connecting to Production (`wdmnmkhtavqgfgcnxpdd`).
 
-```powershell
-# Unified Expo launcher (Customer, Staff, Owner, Admin)
-npx expo start
+## 1. Configure Staging Anon Key Locally (Required Before Running Dev/Staging)
 
-# Or clear Metro cache
-npx expo start -c
+1. Open **Supabase Dashboard → `xqkpasezsdcjezwojpbc` → Project Settings → API**.
+2. Copy the **anon / publishable key**.
+3. Replace `ENTER_STAGING_ANON_KEY_HERE` in `.env`, `.env.development`, `.env.staging`, and `apps/*/.env`.
+4. Verify:
+   ```powershell
+   npm run check:development
+   npm run check:staging
+   npm run check:production
+   npm run env:verify-db
+   ```
 
-# Or launch via env-validated scripts
-npm run dev
-npm run customer
-npm run owner:mobile
-npm run staff
-npm run admin:mobile
-```
+## 2. Storage & Session Isolation
 
-## 2. Environment Validation
+Every environment + app uses an independent storage namespace, auth session key, deep-link scheme, Android package ID, and EAS Update channel (`development`, `staging`, `production`):
+- `trimly-dev-*` · `trimly-staging-*` · `trimly-production-*`
+- All three Android variants (`Trimly Dev`, `Trimly Beta`, `Trimly`) can be installed side-by-side on the same phone.
+- When switching backend environments, fresh authentication is required.
 
-```powershell
-npm run check:environment   # Validates .env (development -> wdmnmkhtavqgfgcnxpdd)
-npm run check:production    # Validates .env.production (blocks until real prod anon key is entered)
-npm run env:verify-db       # Verifies DB guard protects both remote projects
-```
+## 3. Windows Build Options
 
-## 3. Production Credentials
-
-Paste the real anon/publishable key for `hoalmucoxcnvoplhfdcr` into local `.env.production` (gitignored). Never commit `.env*` files or place `service_role` keys in client variables.
+- Native Windows does **not** support `eas build --local`.
+- Use **EAS Cloud builds** (`npm run build:customer:staging` / `npm run build:customer:production`), or run `--local` inside **WSL2 Ubuntu** if you want zero cloud build credits.

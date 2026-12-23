@@ -1,5 +1,5 @@
 -- ============================================================================
--- TRIMLY DEVELOPMENT (wdmnmkhtavqgfgcnxpdd) — 04 POST-RECOVERY VERIFICATION
+-- TRIMLY PRODUCTION (wdmnmkhtavqgfgcnxpdd) — 04 POST-RECOVERY VERIFICATION
 -- STRICTLY READ-ONLY. Run after approved migration repair & db push.
 -- ============================================================================
 

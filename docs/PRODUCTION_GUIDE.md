@@ -1,17 +1,23 @@
-# Trimly Production Guide
+# Trimly Production Guide (`wdmnmkhtavqgfgcnxpdd`)
 
-## 1. Production Safety Rules
-- Dedicated `hoalmucoxcnvoplhfdcr` Supabase project (HTTPS only).
-- **Zero** dummy accounts, **zero** test login, **zero** environment badge, **zero** `Back to All Apps` launcher button.
-- Payments stay `EXPO_PUBLIC_PAYMENT_MODE=disabled` until live Razorpay keys and webhook secrets are configured and verified server-side.
-- Never run `db:reset` against remote development or production projects (blocked by `scripts/db-guard.mjs`).
+**PROTECTED PRODUCTION PROJECT**: `wdmnmkhtavqgfgcnxpdd` (`https://wdmnmkhtavqgfgcnxpdd.supabase.co`)
 
-## 2. Validate & Build Customer App AAB
+## 1. Strict Production Protections
+- **Contains existing Trimly data** — never reset, never seed, never connect Dev/Staging to it.
+- Zero `DEV` / `BETA` badge, zero `Back to All Apps` launcher button, zero `Testing Center`.
+- Payments stay **`EXPO_PUBLIC_PAYMENT_MODE=disabled`** until live Razorpay keys & webhook secrets are configured and verified server-side.
+- Separate production webhook secrets, Edge Function secrets, and `production` Expo Updates channel.
+
+## 2. Verify Production Config
 ```powershell
 npm run check:production
+```
+
+## 3. Build Customer App AAB (Google Play Store)
+```powershell
 npm run build:customer:production
 ```
-- Uses `com.quickcut.customer` (unchanged production package ID).
-- Outputs `.aab` (Android App Bundle) via `eas.json` `production` profile.
-- Uses isolated `production` Expo Updates channel.
-- Do not auto-publish — test and upload manually in Google Play Console.
+- Uses unchanged production package ID `com.quickcut.customer`.
+- Builds an `.aab` (Android App Bundle) via EAS Cloud (`production` profile). For local builds on Windows, run via WSL2 Ubuntu.
+- Owner, Staff, and Admin apps remain internal distribution.
+- **Do not auto-publish** — verify [`RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md) and upload manually to Google Play Console.

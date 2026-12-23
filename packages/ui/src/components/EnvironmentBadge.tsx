@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
-  getCurrentAppEnvironment,
+  getAppEnvironment,
   getEnvironmentBadgeMeta,
   getTrimlyEnvValidation
 } from '@quickcut/shared';
@@ -10,11 +10,13 @@ import { AppText } from './AppText';
 import { TrimlyLogo } from './TrimlyLogo';
 
 /**
- * Compact persistent badge identifying development builds.
+ * Compact persistent badge identifying non-production builds.
  * Renders NOTHING in production.
+ * - development: Orange DEV pill
+ * - staging:     Blue BETA pill
  */
 export function EnvironmentBadge() {
-  const env = getCurrentAppEnvironment();
+  const env = getAppEnvironment();
   const meta = getEnvironmentBadgeMeta(env);
   if (!meta.label || !meta.color) return null;
 
@@ -25,7 +27,7 @@ export function EnvironmentBadge() {
       style={[styles.pill, { backgroundColor: meta.color }]}
     >
       <AppText variant="micro" weight="800" style={styles.pillText}>
-        DEV
+        {meta.label}
       </AppText>
     </View>
   );
@@ -33,7 +35,7 @@ export function EnvironmentBadge() {
 
 /**
  * Safe fail-closed error screen shown if environment variables are missing,
- * obsolete, or violate development/production isolation guards.
+ * conflicting, or violate cross-environment isolation guards.
  * Stops backend initialization immediately.
  */
 export function EnvironmentConfigErrorScreen({ errors }: { errors: readonly string[] }) {

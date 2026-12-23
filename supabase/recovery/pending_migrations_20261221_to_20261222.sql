@@ -1,7 +1,6 @@
 -- ============================================================================
--- TRIMLY DEVELOPMENT (wdmnmkhtavqgfgcnxpdd) PENDING MIGRATIONS BUNDLE
--- Range: 20261221000003 through 20261222000004 (6 additive migrations)
--- SAFETY: Zero DROP TABLE / TRUNCATE. Preserves all existing database data.
+-- TRIMLY REFERENCE BUNDLE (20261221000003 through 20261222000004 — 6 additive migrations)
+-- NOTE: Already verified PRESENT on PRODUCTION (wdmnmkhtavqgfgcnxpdd). Do NOT re-run blindly!
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------

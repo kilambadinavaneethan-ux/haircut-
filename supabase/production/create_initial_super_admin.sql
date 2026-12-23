@@ -1,14 +1,7 @@
 -- ============================================================================
--- TRIMLY PRODUCTION (hoalmucoxcnvoplhfdcr) — SECURE INITIAL SUPER ADMIN SETUP
---
--- HOW TO USE:
--- 1. First, create your personal admin user inside Supabase Dashboard:
---    Authentication → Users → Add User (use your verified email & a strong
---    unique password stored in your password manager).
--- 2. Confirm "Auto Confirm User" is checked (or verify via email link).
--- 3. Replace 'REPLACE_WITH_VERIFIED_ADMIN_EMAIL' below with that exact email.
--- 4. Run this script ONCE in the Supabase SQL Editor for hoalmucoxcnvoplhfdcr.
--- 5. NEVER hardcode or commit passwords or emails into Git.
+-- TRIMLY PRODUCTION (wdmnmkhtavqgfgcnxpdd) — SECURE SUPER ADMIN PROMOTION
+-- Promotes an EXISTING verified Auth user to super_admin.
+-- Zero default passwords, zero hardcoded emails.
 -- ============================================================================
 
 DO $$
@@ -41,7 +34,6 @@ BEGIN
   RAISE NOTICE 'Super Admin promoted successfully for user id %', v_user_id;
 END $$;
 
--- Read-only confirmation
 SELECT id, role, admin_scope, account_state
 FROM public.profiles
 WHERE role = 'admin';

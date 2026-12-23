@@ -1,6 +1,6 @@
 -- ============================================================================
--- TRIMLY DEVELOPMENT (wdmnmkhtavqgfgcnxpdd) — 01 READ-ONLY DATABASE AUDIT
--- Run in Supabase Dashboard SQL Editor for DEVELOPMENT (wdmnmkhtavqgfgcnxpdd).
+-- TRIMLY PRODUCTION (wdmnmkhtavqgfgcnxpdd) — 01 READ-ONLY DATABASE AUDIT
+-- Run in Supabase Dashboard SQL Editor for PROTECTED PRODUCTION (wdmnmkhtavqgfgcnxpdd).
 -- STRICTLY READ-ONLY. Makes ZERO changes. Exposes ZERO customer PII/secrets.
 -- ============================================================================
 

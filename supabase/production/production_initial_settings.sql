@@ -1,11 +1,10 @@
 -- ============================================================================
--- TRIMLY PRODUCTION (hoalmucoxcnvoplhfdcr) — INITIAL SAFE SETTINGS
--- Run ONLY after all 66 schema migrations are verified on production.
--- Keeps real payment collection and convenience fees DISABLED initially.
--- ZERO dummy accounts, ZERO dummy salons, ZERO test transactions!
+-- TRIMLY PRODUCTION (wdmnmkhtavqgfgcnxpdd) — SAFE PAYMENT LOCK SETTINGS
+-- Confirms online & walk-in convenience fees remain DISABLED until live
+-- Razorpay keys & webhook secrets are explicitly enabled and verified.
+-- Does NOT delete or alter any existing customer/salon/booking/wallet data.
 -- ============================================================================
 
--- Verify platform_settings disables fees & keeps test mode off
 UPDATE public.platform_settings
 SET
   online_paise = 0,
@@ -14,7 +13,6 @@ SET
   walkin_collection_enabled = false
 WHERE id = 1;
 
--- Confirm clean business state (read-only verification)
 SELECT
   id,
   online_paise,

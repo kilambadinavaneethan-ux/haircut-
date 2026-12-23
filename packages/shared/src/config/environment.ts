@@ -1,16 +1,25 @@
 /**
  * Centralized Typed Environment Configuration & Safety Guards for Trimly.
  *
- * Single codebase supporting two isolated environments:
- * - development (local dev / Expo Go / debugging against wdmnmkhtavqgfgcnxpdd or local Supabase)
- * - production  (public Google Play release / real salons & payments against hoalmucoxcnvoplhfdcr)
+ * FINAL SUPABASE PROJECT MAPPING:
+ * - PRODUCTION  = wdmnmkhtavqgfgcnxpdd (existing database with real/existing data — PROTECTED)
+ * - STAGING     = xqkpasezsdcjezwojpbc (new dedicated testing & pre-release database)
+ * - DEVELOPMENT = local Supabase (127.0.0.1:54321) OR explicit staging (xqkpasezsdcjezwojpbc)
  *
- * Never silently falls back to production. Fails closed on missing, obsolete, or mismatched config.
+ * Development and Staging must NEVER connect to Production.
+ * Never silently falls back to Production. Fails closed on missing/conflicting/invalid config.
  */
 
-export type AppEnvironment = 'development' | 'production';
+export type AppEnvironment = 'development' | 'staging' | 'production';
 export type PaymentMode = 'disabled' | 'simulator' | 'test' | 'live';
-export type TrimlyAppKey = 'customer' | 'staff' | 'owner' | 'admin' | 'owner-web' | 'admin-web' | 'launcher';
+export type TrimlyAppKey =
+  | 'customer'
+  | 'staff'
+  | 'owner'
+  | 'admin'
+  | 'owner-web'
+  | 'admin-web'
+  | 'launcher';
 
 export interface TrimlyEnvConfig {
   env: AppEnvironment;
@@ -20,12 +29,15 @@ export interface TrimlyEnvConfig {
   apiBaseUrl: string;
   paymentMode: PaymentMode;
   productionProjectRef: string;
+  stagingProjectRef: string;
   appVersion: string;
   debugEnabled: boolean;
   devToolsEnabled: boolean;
+  testAccountsAllowed: boolean;
+  testingCenterAllowed: boolean;
   launcherAllowed: boolean;
   monitoringIntervalMinutes: number;
-  environmentBadgeLabel: 'DEV' | null;
+  environmentBadgeLabel: 'DEV' | 'BETA' | null;
   environmentBadgeColor: string | null;
 }
 
@@ -47,6 +59,9 @@ export interface RawEnvInput {
   EXPO_PUBLIC_SUPABASE_ANON_KEY?: string;
   VITE_SUPABASE_ANON_KEY?: string;
   SUPABASE_ANON_KEY?: string;
+  EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?: string;
+  VITE_SUPABASE_PUBLISHABLE_KEY?: string;
+  SUPABASE_PUBLISHABLE_KEY?: string;
   EXPO_PUBLIC_API_BASE_URL?: string;
   VITE_API_BASE_URL?: string;
   EXPO_PUBLIC_PAYMENT_MODE?: string;
@@ -54,6 +69,9 @@ export interface RawEnvInput {
   EXPO_PUBLIC_PRODUCTION_PROJECT_REF?: string;
   VITE_PRODUCTION_PROJECT_REF?: string;
   PRODUCTION_PROJECT_REF?: string;
+  EXPO_PUBLIC_STAGING_PROJECT_REF?: string;
+  VITE_STAGING_PROJECT_REF?: string;
+  STAGING_PROJECT_REF?: string;
   EXPO_PUBLIC_APP_VERSION?: string;
   VITE_APP_VERSION?: string;
   RAZORPAY_KEY_ID?: string;
@@ -62,12 +80,16 @@ export interface RawEnvInput {
   NODE_ENV?: string;
 }
 
-const VALID_ENVS: readonly AppEnvironment[] = ['development', 'production'];
+const VALID_ENVS: readonly AppEnvironment[] = ['development', 'staging', 'production'];
 
-export const KNOWN_DEV_PROJECT_REF = 'wdmnmkhtavqgfgcnxpdd';
-export const KNOWN_PRODUCTION_PROJECT_REF = 'hoalmucoxcnvoplhfdcr';
+/**
+ * Authoritative final Supabase project assignments.
+ * DO NOT REVERSE THESE ASSIGNMENTS.
+ */
+export const KNOWN_PRODUCTION_PROJECT_REF = 'wdmnmkhtavqgfgcnxpdd';
+export const KNOWN_STAGING_PROJECT_REF = 'xqkpasezsdcjezwojpbc';
 
-function isPlaceholderValue(val: string): boolean {
+export function isPlaceholderValue(val: string): boolean {
   return /^(enter_|replace-with-|your-)/i.test(val.trim());
 }
 
@@ -91,30 +113,38 @@ export function normalizeAppEnvironment(raw?: string | null): AppEnvironment | n
   const value = (raw || '').trim().toLowerCase();
   if (!value) return null;
   if (value === 'dev' || value === 'local' || value === 'development') return 'development';
+  if (value === 'stage' || value === 'staging' || value === 'beta') return 'staging';
   if (value === 'prod' || value === 'production') return 'production';
-  // Explicitly reject obsolete staging/stage/beta values (never silently map to production or dev)
   return null;
 }
 
 export function getMonitoringIntervalMinutes(env: AppEnvironment): number {
-  return env === 'development' ? 30 : 5;
+  if (env === 'development') return 30;
+  if (env === 'staging') return 15;
+  return 5;
 }
 
 export function getEnvironmentBadgeMeta(
   env: AppEnvironment
-): { label: 'DEV' | null; color: string | null } {
+): { label: 'DEV' | 'BETA' | null; color: string | null } {
   if (env === 'development') return { label: 'DEV', color: '#D97706' };
+  if (env === 'staging') return { label: 'BETA', color: '#2563EB' };
   return { label: null, color: null };
 }
 
 /**
  * Produces an isolated storage namespace per environment AND application so sessions,
- * caches, notification tokens, and preferences never collide between Development and Production.
+ * caches, notification tokens, and preferences never collide across Dev / Staging / Prod.
  */
 export function getStorageNamespace(appKey: TrimlyAppKey, env?: AppEnvironment): string {
-  const resolved = env ?? getCurrentAppEnvironment();
-  const shortEnv = resolved === 'development' ? 'dev' : 'production';
-  return `trimly-${shortEnv}-${appKey}`;
+  const resolved = env ?? getAppEnvironment();
+  if (resolved === 'production') {
+    return `trimly-production-${appKey}`;
+  }
+  const shortEnv = resolved === 'development' ? 'dev' : 'staging';
+  // Include the active staging project prefix so old staging sessions never collide with a new staging project.
+  const refTag = resolved === 'staging' ? `-${KNOWN_STAGING_PROJECT_REF.slice(0, 6)}` : '';
+  return `trimly-${shortEnv}${refTag}-${appKey}`;
 }
 
 export function getAppDisplayName(
@@ -129,7 +159,9 @@ export function getAppDisplayName(
         : appKey === 'staff'
           ? 'Trimly Staff'
           : 'Trimly Admin';
-  return env === 'development' ? `${base} Dev` : base;
+  if (env === 'development') return `${base} Dev`;
+  if (env === 'staging') return `${base} Beta`;
+  return base;
 }
 
 export function getAndroidPackageId(
@@ -144,7 +176,9 @@ export function getAndroidPackageId(
         : appKey === 'staff'
           ? 'com.quickcut.staff'
           : 'com.quickcut.admin';
-  return env === 'development' ? `${prodId}.dev` : prodId;
+  if (env === 'development') return `${prodId}.dev`;
+  if (env === 'staging') return `${prodId}.staging`;
+  return prodId;
 }
 
 export function getAppScheme(
@@ -152,7 +186,9 @@ export function getAppScheme(
   env: AppEnvironment
 ): string {
   const prodScheme = `quickcut-${appKey}`;
-  return env === 'development' ? `${prodScheme}-dev` : prodScheme;
+  if (env === 'development') return `${prodScheme}-dev`;
+  if (env === 'staging') return `${prodScheme}-staging`;
+  return prodScheme;
 }
 
 function resolveRawProcessEnv(): RawEnvInput {
@@ -167,6 +203,9 @@ function resolveRawProcessEnv(): RawEnvInput {
     EXPO_PUBLIC_SUPABASE_ANON_KEY: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
     VITE_SUPABASE_ANON_KEY: process.env.VITE_SUPABASE_ANON_KEY,
     SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY,
+    EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    VITE_SUPABASE_PUBLISHABLE_KEY: process.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+    SUPABASE_PUBLISHABLE_KEY: process.env.SUPABASE_PUBLISHABLE_KEY,
     EXPO_PUBLIC_API_BASE_URL: process.env.EXPO_PUBLIC_API_BASE_URL,
     VITE_API_BASE_URL: process.env.VITE_API_BASE_URL,
     EXPO_PUBLIC_PAYMENT_MODE: process.env.EXPO_PUBLIC_PAYMENT_MODE,
@@ -174,6 +213,9 @@ function resolveRawProcessEnv(): RawEnvInput {
     EXPO_PUBLIC_PRODUCTION_PROJECT_REF: process.env.EXPO_PUBLIC_PRODUCTION_PROJECT_REF,
     VITE_PRODUCTION_PROJECT_REF: process.env.VITE_PRODUCTION_PROJECT_REF,
     PRODUCTION_PROJECT_REF: process.env.PRODUCTION_PROJECT_REF,
+    EXPO_PUBLIC_STAGING_PROJECT_REF: process.env.EXPO_PUBLIC_STAGING_PROJECT_REF,
+    VITE_STAGING_PROJECT_REF: process.env.VITE_STAGING_PROJECT_REF,
+    STAGING_PROJECT_REF: process.env.STAGING_PROJECT_REF,
     EXPO_PUBLIC_APP_VERSION: process.env.EXPO_PUBLIC_APP_VERSION,
     VITE_APP_VERSION: process.env.VITE_APP_VERSION,
     RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID,
@@ -185,11 +227,30 @@ function resolveRawProcessEnv(): RawEnvInput {
 
 /**
  * Pure validator usable at startup, in CLI build guards, and in unit tests.
- * Rejects obsolete staging values loudly and never silently switches to production.
+ * Never prints secrets and fails closed on cross-environment mismatches,
+ * conflicting variables, placeholders, or client-exposed secret keys.
  */
 export function validateEnvironmentConfig(raw: RawEnvInput): EnvValidationResult {
   const errors: string[] = [];
   const warnings: string[] = [];
+
+  // Detect conflicting APP_ENV declarations across APP_ENV / EXPO_PUBLIC_APP_ENV / VITE_APP_ENV
+  const declaredEnvValues = [
+    raw.APP_ENV,
+    raw.EXPO_PUBLIC_APP_ENV,
+    raw.VITE_APP_ENV
+  ]
+    .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+    .map(v => v.trim());
+
+  const normalizedDeclared = declaredEnvValues.map(v => normalizeAppEnvironment(v));
+  const distinctValidEnvs = new Set(normalizedDeclared.filter((v): v is AppEnvironment => v !== null));
+
+  if (distinctValidEnvs.size > 1) {
+    errors.push(
+      `Conflicting environment variables detected (${[...distinctValidEnvs].join(' vs ')}). Ensure APP_ENV, EXPO_PUBLIC_APP_ENV, and VITE_APP_ENV match.`
+    );
+  }
 
   const explicitRaw = raw.EXPO_PUBLIC_APP_ENV || raw.VITE_APP_ENV || raw.APP_ENV;
   const parsedEnv = normalizeAppEnvironment(explicitRaw);
@@ -197,7 +258,7 @@ export function validateEnvironmentConfig(raw: RawEnvInput): EnvValidationResult
 
   if (explicitRaw && !parsedEnv) {
     errors.push(
-      `Invalid or obsolete APP_ENV "${explicitRaw}". Allowed values: ${VALID_ENVS.join(', ')}.`
+      `Invalid APP_ENV "${explicitRaw}". Allowed values: ${VALID_ENVS.join(', ')}.`
     );
   }
   if (!explicitRaw) {
@@ -214,8 +275,11 @@ export function validateEnvironmentConfig(raw: RawEnvInput): EnvValidationResult
   ).trim();
   const supabaseAnonKey = (
     raw.EXPO_PUBLIC_SUPABASE_ANON_KEY ||
+    raw.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
     raw.VITE_SUPABASE_ANON_KEY ||
+    raw.VITE_SUPABASE_PUBLISHABLE_KEY ||
     raw.SUPABASE_ANON_KEY ||
+    raw.SUPABASE_PUBLISHABLE_KEY ||
     ''
   ).trim();
 
@@ -223,6 +287,8 @@ export function validateEnvironmentConfig(raw: RawEnvInput): EnvValidationResult
     errors.push(
       'Missing Supabase URL (EXPO_PUBLIC_SUPABASE_URL / VITE_SUPABASE_URL / SUPABASE_URL).'
     );
+  } else if (isPlaceholderValue(supabaseUrl)) {
+    errors.push('Placeholder Supabase URL detected. Configure the real project URL.');
   } else {
     try {
       const parsed = new URL(supabaseUrl);
@@ -232,6 +298,9 @@ export function validateEnvironmentConfig(raw: RawEnvInput): EnvValidationResult
       if (env === 'production' && parsed.protocol !== 'https:') {
         errors.push('Production SUPABASE_URL must use HTTPS.');
       }
+      if (env === 'staging' && parsed.protocol !== 'https:') {
+        errors.push('Staging SUPABASE_URL must use HTTPS.');
+      }
     } catch {
       errors.push('Supabase URL is not a valid URL.');
     }
@@ -239,12 +308,22 @@ export function validateEnvironmentConfig(raw: RawEnvInput): EnvValidationResult
 
   if (!supabaseAnonKey || isPlaceholderValue(supabaseAnonKey)) {
     errors.push(
-      'Missing or placeholder Supabase anon key (EXPO_PUBLIC_SUPABASE_ANON_KEY / VITE_SUPABASE_ANON_KEY / SUPABASE_ANON_KEY).'
+      'Missing or placeholder Supabase anon/publishable key (EXPO_PUBLIC_SUPABASE_ANON_KEY / VITE_SUPABASE_ANON_KEY / SUPABASE_ANON_KEY).'
     );
   }
 
-  if (supabaseAnonKey && /service_role/i.test(supabaseAnonKey)) {
-    errors.push('Refusing service_role key in client-exposed anon key variable.');
+  // Block service_role or secret keys from client-exposed env vars
+  if (supabaseAnonKey && (/service_role/i.test(supabaseAnonKey) || /^sb_secret_/i.test(supabaseAnonKey))) {
+    errors.push('SAFETY BLOCK: Secret or service_role key detected in client-exposed anon/publishable key variable.');
+  }
+  if (
+    supabaseAnonKey &&
+    !isPlaceholderValue(supabaseAnonKey) &&
+    !supabaseAnonKey.startsWith('sb_publishable_') &&
+    !supabaseAnonKey.startsWith('eyJ') &&
+    supabaseAnonKey.length < 16
+  ) {
+    errors.push('Supabase client key format looks invalid (expected sb_publishable_* or legacy anon JWT).');
   }
 
   const projectRef = extractSupabaseProjectRef(supabaseUrl);
@@ -254,20 +333,67 @@ export function validateEnvironmentConfig(raw: RawEnvInput): EnvValidationResult
     raw.PRODUCTION_PROJECT_REF ||
     KNOWN_PRODUCTION_PROJECT_REF
   ).trim();
+  const stagingProjectRef = (
+    raw.EXPO_PUBLIC_STAGING_PROJECT_REF ||
+    raw.VITE_STAGING_PROJECT_REF ||
+    raw.STAGING_PROJECT_REF ||
+    KNOWN_STAGING_PROJECT_REF
+  ).trim();
 
-  // Cross-environment isolation guards (fail closed)
-  if (env === 'development' && projectRef === productionProjectRef) {
+  // Enforce authoritative project ref assignments (prevents swapping via env overrides)
+  if (productionProjectRef !== KNOWN_PRODUCTION_PROJECT_REF) {
     errors.push(
-      `SAFETY BLOCK: "development" cannot connect to the production Supabase project (${productionProjectRef}).`
+      `SAFETY BLOCK: PRODUCTION_PROJECT_REF must be "${KNOWN_PRODUCTION_PROJECT_REF}" (got "${productionProjectRef}").`
     );
   }
-  if (env === 'production' && projectRef === KNOWN_DEV_PROJECT_REF) {
-    errors.push(
-      `SAFETY BLOCK: "production" cannot connect to the development Supabase project (${KNOWN_DEV_PROJECT_REF}).`
-    );
+  if (stagingProjectRef !== KNOWN_STAGING_PROJECT_REF) {
+    if (env === 'production') {
+      warnings.push(
+        `STAGING_PROJECT_REF metadata is outdated ("${stagingProjectRef}"); update to "${KNOWN_STAGING_PROJECT_REF}" when convenient.`
+      );
+    } else {
+      errors.push(
+        `SAFETY BLOCK: STAGING_PROJECT_REF must be "${KNOWN_STAGING_PROJECT_REF}" (got "${stagingProjectRef}").`
+      );
+    }
   }
-  if (env === 'production' && projectRef === 'local') {
-    errors.push('SAFETY BLOCK: "production" cannot use a localhost Supabase URL.');
+
+  // Strict hostname-vs-environment validation (fail closed)
+  if (env === 'production') {
+    if (projectRef === 'local') {
+      errors.push('SAFETY BLOCK: "production" cannot use a localhost Supabase URL.');
+    } else if (projectRef === KNOWN_STAGING_PROJECT_REF) {
+      errors.push(
+        `SAFETY BLOCK: "production" cannot connect to the staging Supabase project (${KNOWN_STAGING_PROJECT_REF}).`
+      );
+    } else if (projectRef && projectRef !== KNOWN_PRODUCTION_PROJECT_REF) {
+      errors.push(
+        `SAFETY BLOCK: "production" accepts only Supabase project "${KNOWN_PRODUCTION_PROJECT_REF}" (got "${projectRef}").`
+      );
+    }
+  } else if (env === 'staging') {
+    if (projectRef === 'local') {
+      errors.push('SAFETY BLOCK: "staging" cannot use a localhost Supabase URL.');
+    } else if (projectRef === KNOWN_PRODUCTION_PROJECT_REF) {
+      errors.push(
+        `SAFETY BLOCK: "staging" cannot connect to the production Supabase project (${KNOWN_PRODUCTION_PROJECT_REF}).`
+      );
+    } else if (projectRef && projectRef !== KNOWN_STAGING_PROJECT_REF) {
+      errors.push(
+        `SAFETY BLOCK: "staging" accepts only Supabase project "${KNOWN_STAGING_PROJECT_REF}" (got "${projectRef}").`
+      );
+    }
+  } else {
+    // development: local or explicit staging ONLY — NEVER production
+    if (projectRef === KNOWN_PRODUCTION_PROJECT_REF) {
+      errors.push(
+        `SAFETY BLOCK: "development" cannot connect to the production Supabase project (${KNOWN_PRODUCTION_PROJECT_REF}).`
+      );
+    } else if (projectRef && projectRef !== 'local' && projectRef !== KNOWN_STAGING_PROJECT_REF) {
+      errors.push(
+        `SAFETY BLOCK: "development" must use local Supabase or staging (${KNOWN_STAGING_PROJECT_REF}), got "${projectRef}".`
+      );
+    }
   }
 
   const rawPaymentMode = (
@@ -287,7 +413,9 @@ export function validateEnvironmentConfig(raw: RawEnvInput): EnvValidationResult
   ) {
     paymentMode = rawPaymentMode;
   } else {
-    errors.push(`Invalid PAYMENT_MODE "${rawPaymentMode}". Allowed: disabled, simulator, test, live.`);
+    errors.push(
+      `Invalid PAYMENT_MODE "${rawPaymentMode}". Allowed: disabled, simulator, test, live.`
+    );
   }
 
   const razorpayKeyId = (
@@ -297,11 +425,11 @@ export function validateEnvironmentConfig(raw: RawEnvInput): EnvValidationResult
     ''
   ).trim();
 
-  if (env === 'development' && paymentMode === 'live') {
-    errors.push('SAFETY BLOCK: "development" cannot use PAYMENT_MODE=live.');
+  if (env !== 'production' && paymentMode === 'live') {
+    errors.push(`SAFETY BLOCK: "${env}" cannot use PAYMENT_MODE=live.`);
   }
-  if (env === 'development' && razorpayKeyId.startsWith('rzp_live_')) {
-    errors.push('SAFETY BLOCK: "development" cannot include a live Razorpay key (rzp_live_*).');
+  if (env !== 'production' && razorpayKeyId.startsWith('rzp_live_')) {
+    errors.push(`SAFETY BLOCK: "${env}" cannot include a live Razorpay key (rzp_live_*).`);
   }
   if (env === 'production' && (paymentMode === 'simulator' || paymentMode === 'test')) {
     errors.push(`SAFETY BLOCK: "production" cannot use PAYMENT_MODE=${paymentMode}.`);
@@ -332,10 +460,13 @@ export function validateEnvironmentConfig(raw: RawEnvInput): EnvValidationResult
           apiBaseUrl,
           paymentMode,
           productionProjectRef,
+          stagingProjectRef,
           appVersion: (raw.EXPO_PUBLIC_APP_VERSION || raw.VITE_APP_VERSION || '1.0.0').trim(),
           debugEnabled: env === 'development',
           devToolsEnabled: env === 'development',
-          launcherAllowed: env === 'development',
+          testAccountsAllowed: env !== 'production',
+          testingCenterAllowed: env === 'staging',
+          launcherAllowed: env !== 'production',
           monitoringIntervalMinutes: getMonitoringIntervalMinutes(env),
           environmentBadgeLabel: badge.label,
           environmentBadgeColor: badge.color
@@ -351,15 +482,57 @@ export function validateEnvironmentConfig(raw: RawEnvInput): EnvValidationResult
   };
 }
 
-export function getCurrentAppEnvironment(): AppEnvironment {
+export function getAppEnvironment(): AppEnvironment {
   const raw = resolveRawProcessEnv();
   return normalizeAppEnvironment(raw.EXPO_PUBLIC_APP_ENV || raw.VITE_APP_ENV || raw.APP_ENV) ?? 'development';
+}
+
+/** Backwards-compatible alias for getAppEnvironment(). */
+export function getCurrentAppEnvironment(): AppEnvironment {
+  return getAppEnvironment();
+}
+
+export function getSupabaseProjectRef(urlOverride?: string): string | null {
+  const raw = resolveRawProcessEnv();
+  const url =
+    urlOverride ||
+    raw.EXPO_PUBLIC_SUPABASE_URL ||
+    raw.VITE_SUPABASE_URL ||
+    raw.SUPABASE_URL ||
+    '';
+  return extractSupabaseProjectRef(url);
 }
 
 export function getTrimlyEnvValidation(): EnvValidationResult {
   return validateEnvironmentConfig(resolveRawProcessEnv());
 }
 
+export function isProduction(): boolean {
+  return getAppEnvironment() === 'production';
+}
+
+/** Backwards-compatible alias for isProduction(). */
 export function isProductionEnvironment(): boolean {
-  return getCurrentAppEnvironment() === 'production';
+  return isProduction();
+}
+
+export function isStaging(): boolean {
+  return getAppEnvironment() === 'staging';
+}
+
+export function isDevelopment(): boolean {
+  return getAppEnvironment() === 'development';
+}
+
+export function isTestingAllowed(): boolean {
+  return getAppEnvironment() === 'staging';
+}
+
+export function assertNonProductionForTesting(
+  env: AppEnvironment = getAppEnvironment(),
+  actionName = 'testing operation'
+): void {
+  if (env === 'production') {
+    throw new Error(`SAFETY BLOCK: "${actionName}" is strictly forbidden in production.`);
+  }
 }

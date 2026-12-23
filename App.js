@@ -167,7 +167,7 @@ export default function RootMonorepoApp() {
           {envBadge.label ? (
             <View style={{ backgroundColor: envBadge.color || '#D97706', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, marginTop: 6 }}>
               <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800', letterSpacing: 0.8 }}>
-                DEVELOPMENT
+                {envBadge.label === 'BETA' ? 'BETA · STAGING' : 'DEVELOPMENT'}
               </Text>
             </View>
           ) : null}

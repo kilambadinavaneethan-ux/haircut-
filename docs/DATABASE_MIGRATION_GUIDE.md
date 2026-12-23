@@ -1,14 +1,20 @@
-# Trimly Database Migration Workflow
+# Trimly Database Migration Guide
 
-Never modify previously applied migrations. Every schema change follows this safe flow:
+## Authoritative Project Separation
+- **STAGING** (`xqkpasezsdcjezwojpbc`): Test all new migrations here first.
+- **PRODUCTION** (`wdmnmkhtavqgfgcnxpdd`): Existing database — **PROTECTED**. Never reset or run unverified SQL.
 
-1. Create a new versioned migration under `supabase/migrations/YYYYMMDDHHMMSS_description.sql`.
-2. Test against a disposable local database (`npm run db:start` / `npm run test:embedded`).
-3. Verify environment guard (`npm run env:verify-db`).
-4. Apply and verify on your development project (`wdmnmkhtavqgfgcnxpdd`).
-5. Confirm RLS policies, all 6 admin roles, and existing data compatibility.
-6. Take a backup snapshot of production (`hoalmucoxcnvoplhfdcr`) before deploying.
-7. Apply verified migrations to `hoalmucoxcnvoplhfdcr` after explicit approval.
-8. Run smoke checks and verify System Health monitoring.
+## Separate Migration Plans
 
-> Never run `npx supabase db reset` against either remote Supabase project.
+### A. Staging (`xqkpasezsdcjezwojpbc`)
+1. Test cleanly locally: `npm run test:embedded`
+2. Link explicitly to staging: `npx supabase link --project-ref xqkpasezsdcjezwojpbc`
+3. Dry-run: `npx supabase db push --remote --dry-run`
+4. Apply after review: `npx supabase db push --remote`
+5. Run [`../supabase/staging/01_inspect_new_staging.sql`](../supabase/staging/01_inspect_new_staging.sql) and verify RLS/RPCs.
+
+### B. Production (`wdmnmkhtavqgfgcnxpdd`)
+1. Take a verified backup outside Git first.
+2. See [`MIGRATION_RECOVERY_REPORT.md`](MIGRATION_RECOVERY_REPORT.md) for the verified `20261115092953` vs `20261115000001` alignment status (all 16/16 milestones & 5 error fixes already confirmed `PRESENT` in live read-only checks).
+3. **Require explicit approval** before executing any migration history repair or forward migration on production.
+4. Never run `supabase db reset` on either remote project.

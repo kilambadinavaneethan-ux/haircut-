@@ -1,5 +1,5 @@
 -- ============================================================================
--- TRIMLY DEVELOPMENT (wdmnmkhtavqgfgcnxpdd) — READ-ONLY VERIFICATION QUERIES
+-- TRIMLY PRODUCTION (wdmnmkhtavqgfgcnxpdd) — READ-ONLY HEALTH VERIFICATION QUERIES
 -- Safe to run in Supabase SQL Editor. Makes ZERO modifications.
 -- ============================================================================
 

@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { type AdminSubrole, hasAdminPermission } from '@quickcut/shared';
+import { type AdminSubrole, hasAdminPermission, isStaging, isTestingAllowed } from '@quickcut/shared';
 import {
   AppText,
   Button,
@@ -82,6 +82,14 @@ export function MoreScreen({
       subtitle: 'Uptime, error logs, incidents, performance & maintenance',
       icon: 'pulse-outline',
       visible: hasAdminPermission(adminScope, 'health.view')
+    },
+    {
+      key: 'testing_center',
+      title: 'Testing Center',
+      subtitle: 'Staging probes, synthetic test data & release readiness',
+      icon: 'flask-outline',
+      visible: isStaging() && isTestingAllowed() && adminScope === 'super_admin',
+      badge: 'BETA'
     },
     {
       key: 'fees',
