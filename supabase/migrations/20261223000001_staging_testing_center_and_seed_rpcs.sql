@@ -186,6 +186,9 @@ CREATE TABLE IF NOT EXISTS public.staging_seed_batches (
     reset_audit JSONB,
     locked_by TEXT,
     locked_at TIMESTAMPTZ,
+    operation_id UUID,
+    lease_expires_at TIMESTAMPTZ,
+    heartbeat_at TIMESTAMPTZ,
     started_at TIMESTAMPTZ,
     completed_at TIMESTAMPTZ,
     verified_at TIMESTAMPTZ,
@@ -922,8 +925,12 @@ BEGIN
         RAISE EXCEPTION 'Unknown staging batch ID: %', v_batch;
     END IF;
 
-    IF v_batch_row.status IN ('running', 'resetting') THEN
-        RAISE EXCEPTION 'Cannot reset batch % while status is "%".', v_batch, v_batch_row.status;
+    IF v_batch_row.status = 'resetting'
+       OR (v_batch_row.status = 'running' AND v_batch_row.lease_expires_at IS NOT NULL AND v_batch_row.lease_expires_at > timezone('utc'::text, now())) THEN
+        RAISE EXCEPTION 'Cannot reset batch % while active operation (%) holds lease until %.',
+            v_batch,
+            COALESCE(v_batch_row.operation_id::text, 'none'),
+            COALESCE(v_batch_row.lease_expires_at::text, 'unknown');
     END IF;
 
     SELECT COALESCE(array_agg(r.record_id), '{}'::uuid[]) INTO v_user_ids
@@ -1149,12 +1156,14 @@ REVOKE ALL ON FUNCTION public.staging_complete_auth_cleanup(TEXT, UUID[], UUID[]
 GRANT EXECUTE ON FUNCTION public.staging_complete_auth_cleanup(TEXT, UUID[], UUID[], TEXT) TO service_role;
 
 -- ============================================================================
--- 10. Batch Lifecycle Lock Helper (Prevents Concurrent Seed vs Seed / Reset)
+-- 10. Persistent Operation Lease Lifecycle RPCs (Blocks Stale / Concurrent Workers)
 -- ============================================================================
 CREATE OR REPLACE FUNCTION public.staging_acquire_seed_batch(
     p_batch_id TEXT,
     p_target_counts JSONB,
-    p_actor TEXT DEFAULT 'seed-staging-cli'
+    p_actor TEXT DEFAULT 'seed-staging-cli',
+    p_operation_id UUID DEFAULT NULL,
+    p_lease_seconds INTEGER DEFAULT 300
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -1163,7 +1172,12 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_batch TEXT := trim(COALESCE(p_batch_id, ''));
+    v_op_id UUID := COALESCE(p_operation_id, gen_random_uuid());
+    v_lease_sec INTEGER := GREATEST(30, LEAST(1800, COALESCE(p_lease_seconds, 300)));
+    v_now TIMESTAMPTZ := timezone('utc'::text, now());
+    v_expires TIMESTAMPTZ := v_now + make_interval(secs => v_lease_sec);
     v_existing public.staging_seed_batches%ROWTYPE;
+    v_recovered BOOLEAN := false;
 BEGIN
     PERFORM public._assert_staging_service_role('staging_acquire_seed_batch');
 
@@ -1176,38 +1190,531 @@ BEGIN
     END IF;
 
     SELECT * INTO v_existing FROM public.staging_seed_batches WHERE batch_id = v_batch FOR UPDATE;
-    IF FOUND AND v_existing.status IN ('resetting', 'reset_pending_auth_cleanup') THEN
-        RAISE EXCEPTION 'Cannot seed batch % while status is "%". Complete reset auth cleanup first.', v_batch, v_existing.status;
+    IF FOUND THEN
+        IF v_existing.status IN ('reset_pending_auth_cleanup', 'reset_failed') THEN
+            RAISE EXCEPTION 'Cannot seed batch % while status is "%". Complete reset auth cleanup first.', v_batch, v_existing.status;
+        END IF;
+        IF v_existing.status = 'resetting' THEN
+            RAISE EXCEPTION 'Cannot seed batch % while reset is in progress.', v_batch;
+        END IF;
+        IF v_existing.status = 'running'
+           AND v_existing.lease_expires_at IS NOT NULL
+           AND v_existing.lease_expires_at > v_now
+           AND v_existing.operation_id IS DISTINCT FROM v_op_id THEN
+            RAISE EXCEPTION 'Active seed operation (%) already owns batch % until %.',
+                v_existing.operation_id, v_batch, v_existing.lease_expires_at;
+        END IF;
+        IF v_existing.status = 'running'
+           AND (v_existing.lease_expires_at IS NULL OR v_existing.lease_expires_at <= v_now) THEN
+            v_recovered := true;
+            INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, payload)
+            VALUES (
+                NULL,
+                'STAGING_BATCH_LEASE_RECOVERED',
+                'staging_seed_batches',
+                v_batch,
+                jsonb_build_object(
+                    'previous_operation_id', v_existing.operation_id,
+                    'previous_lease_expires_at', v_existing.lease_expires_at,
+                    'new_operation_id', v_op_id,
+                    'project_ref', 'xqkpasezsdcjezwojpbc'
+                )
+            );
+        END IF;
     END IF;
 
     INSERT INTO public.staging_seed_batches (
-        batch_id, staging_project_ref, status, target_counts, locked_by, locked_at, started_at, last_error, updated_at
+        batch_id, staging_project_ref, status, target_counts,
+        locked_by, locked_at, operation_id, lease_expires_at, heartbeat_at,
+        started_at, last_error, updated_at
     )
     VALUES (
-        v_batch,
-        'xqkpasezsdcjezwojpbc',
-        'running',
-        COALESCE(p_target_counts, '{}'::jsonb),
-        left(COALESCE(p_actor, 'seed-staging-cli'), 120),
-        timezone('utc'::text, now()),
-        timezone('utc'::text, now()),
-        NULL,
-        timezone('utc'::text, now())
+        v_batch, 'xqkpasezsdcjezwojpbc', 'running', COALESCE(p_target_counts, '{}'::jsonb),
+        left(COALESCE(p_actor, 'seed-staging-cli'), 120), v_now, v_op_id, v_expires, v_now,
+        v_now, NULL, v_now
     )
     ON CONFLICT (batch_id) DO UPDATE SET
         status = 'running',
         target_counts = COALESCE(EXCLUDED.target_counts, public.staging_seed_batches.target_counts),
         locked_by = EXCLUDED.locked_by,
-        locked_at = timezone('utc'::text, now()),
-        started_at = timezone('utc'::text, now()),
+        locked_at = v_now,
+        operation_id = v_op_id,
+        lease_expires_at = v_expires,
+        heartbeat_at = v_now,
+        started_at = v_now,
         last_error = NULL,
-        updated_at = timezone('utc'::text, now());
+        updated_at = v_now;
 
-    RETURN jsonb_build_object('success', true, 'batch_id', v_batch, 'status', 'running');
+    RETURN jsonb_build_object(
+        'success', true,
+        'batch_id', v_batch,
+        'operation_id', v_op_id,
+        'lease_expires_at', v_expires,
+        'recovered_expired_lease', v_recovered,
+        'status', 'running'
+    );
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.staging_acquire_seed_batch(TEXT, JSONB, TEXT) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.staging_acquire_seed_batch(TEXT, JSONB, TEXT) TO service_role;
+REVOKE ALL ON FUNCTION public.staging_acquire_seed_batch(TEXT, JSONB, TEXT, UUID, INTEGER) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.staging_acquire_seed_batch(TEXT, JSONB, TEXT, UUID, INTEGER) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.staging_heartbeat_seed_batch(
+    p_batch_id TEXT,
+    p_operation_id UUID,
+    p_progress JSONB DEFAULT NULL,
+    p_lease_seconds INTEGER DEFAULT 300
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_batch TEXT := trim(COALESCE(p_batch_id, ''));
+    v_lease_sec INTEGER := GREATEST(30, LEAST(1800, COALESCE(p_lease_seconds, 300)));
+    v_now TIMESTAMPTZ := timezone('utc'::text, now());
+    v_expires TIMESTAMPTZ := v_now + make_interval(secs => v_lease_sec);
+    v_row public.staging_seed_batches%ROWTYPE;
+BEGIN
+    PERFORM public._assert_staging_service_role('staging_heartbeat_seed_batch');
+
+    SELECT * INTO v_row FROM public.staging_seed_batches WHERE batch_id = v_batch FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Unknown staging batch ID: %', v_batch;
+    END IF;
+    IF v_row.status <> 'running' OR v_row.operation_id IS DISTINCT FROM p_operation_id THEN
+        RAISE EXCEPTION 'Stale worker rejected: operation % does not own running batch % (owner=%).',
+            p_operation_id, v_batch, COALESCE(v_row.operation_id::text, 'none');
+    END IF;
+
+    UPDATE public.staging_seed_batches
+    SET lease_expires_at = v_expires,
+        heartbeat_at = v_now,
+        inserted_counts = COALESCE(p_progress, inserted_counts),
+        updated_at = v_now
+    WHERE batch_id = v_batch;
+
+    RETURN jsonb_build_object(
+        'success', true,
+        'batch_id', v_batch,
+        'operation_id', p_operation_id,
+        'lease_expires_at', v_expires
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.staging_heartbeat_seed_batch(TEXT, UUID, JSONB, INTEGER) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.staging_heartbeat_seed_batch(TEXT, UUID, JSONB, INTEGER) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.staging_finalize_seed_batch(
+    p_batch_id TEXT,
+    p_operation_id UUID,
+    p_status TEXT,
+    p_progress JSONB DEFAULT NULL,
+    p_error TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_batch TEXT := trim(COALESCE(p_batch_id, ''));
+    v_now TIMESTAMPTZ := timezone('utc'::text, now());
+    v_row public.staging_seed_batches%ROWTYPE;
+BEGIN
+    PERFORM public._assert_staging_service_role('staging_finalize_seed_batch');
+
+    IF p_status NOT IN ('completed', 'interrupted') THEN
+        RAISE EXCEPTION 'Invalid finalize status: %', COALESCE(p_status, 'NULL');
+    END IF;
+
+    SELECT * INTO v_row FROM public.staging_seed_batches WHERE batch_id = v_batch FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Unknown staging batch ID: %', v_batch;
+    END IF;
+    IF v_row.operation_id IS DISTINCT FROM p_operation_id THEN
+        RAISE EXCEPTION 'Stale worker rejected: operation % does not own batch % (owner=%).',
+            p_operation_id, v_batch, COALESCE(v_row.operation_id::text, 'none');
+    END IF;
+
+    UPDATE public.staging_seed_batches
+    SET status = p_status,
+        inserted_counts = COALESCE(p_progress, inserted_counts),
+        completed_at = CASE WHEN p_status = 'completed' THEN v_now ELSE completed_at END,
+        last_error = CASE WHEN p_status = 'interrupted' THEN left(COALESCE(p_error, 'Interrupted'), 500) ELSE NULL END,
+        operation_id = NULL,
+        lease_expires_at = NULL,
+        heartbeat_at = v_now,
+        updated_at = v_now
+    WHERE batch_id = v_batch;
+
+    RETURN jsonb_build_object('success', true, 'batch_id', v_batch, 'status', p_status);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.staging_finalize_seed_batch(TEXT, UUID, TEXT, JSONB, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.staging_finalize_seed_batch(TEXT, UUID, TEXT, JSONB, TEXT) TO service_role;
+
+-- ============================================================================
+-- 11. Staging-Only Time-Independent Queue Seeding (Zero Production Impact!)
+--     Allows synthetic historical / closed-hours / midnight queue entries
+--     ONLY via staging_insert_queue_entry() on verified staging with active lease.
+--     Real bookings, production DBs, and direct inserts remain 100% protected.
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public._is_trusted_staging_queue_seeder()
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+    IF COALESCE(current_setting('trimly.staging_queue_seed', true), '') <> 'on' THEN
+        RETURN false;
+    END IF;
+    IF COALESCE(auth.role(), '') <> 'service_role'
+       AND NOT (COALESCE(auth.role(), '') = '' AND session_user IN ('postgres', 'supabase_admin')) THEN
+        RETURN false;
+    END IF;
+    IF COALESCE(lower(trim(current_setting('app.trimly_env', true))), '') = 'production' THEN
+        RETURN false;
+    END IF;
+    RETURN EXISTS (
+        SELECT 1 FROM public.trimly_environment_config cfg
+        WHERE cfg.id = 1
+          AND cfg.environment = 'staging'
+          AND cfg.staging_tools_enabled = true
+          AND cfg.project_ref = 'xqkpasezsdcjezwojpbc'
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public._is_trusted_staging_queue_seeder() FROM PUBLIC, anon, authenticated, service_role;
+
+-- Patch fn_assign_queue_number with single fail-closed staging seeder branch
+CREATE OR REPLACE FUNCTION public.fn_assign_queue_number() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  v_next_number INTEGER;
+  v_shop_status public.shop_status;
+  v_is_paused BOOLEAN;
+  v_emergency_closed BOOLEAN;
+  v_weekly_holidays INTEGER[];
+  v_shop_tz TEXT;
+  v_open_time TIME;
+  v_close_time TIME;
+  v_local_date DATE;
+  v_is_appointment BOOLEAN := (COALESCE(NEW.booking_type, 'live_queue') = 'appointment' AND NEW.appointment_id IS NOT NULL);
+BEGIN
+  IF COALESCE(public._is_trusted_staging_queue_seeder(), false) THEN
+    NEW.qr_code_token := COALESCE(NEW.qr_code_token, gen_random_uuid());
+    NEW.updated_at := timezone('utc'::text, now());
+    RETURN NEW;
+  END IF;
+
+  SELECT
+    status,
+    is_queue_paused,
+    COALESCE(emergency_closed, false),
+    COALESCE(weekly_holidays, '{}'),
+    COALESCE(NULLIF(trim(timezone), ''), 'Asia/Kolkata'),
+    opening_time,
+    closing_time
+  INTO
+    v_shop_status,
+    v_is_paused,
+    v_emergency_closed,
+    v_weekly_holidays,
+    v_shop_tz,
+    v_open_time,
+    v_close_time
+  FROM public.shops
+  WHERE id = NEW.shop_id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Target barber shop does not exist.';
+  END IF;
+  IF v_shop_status != 'approved' THEN
+    RAISE EXCEPTION 'Cannot join queue for unapproved or suspended shop.';
+  END IF;
+
+  v_local_date := (timezone(v_shop_tz, now()))::DATE;
+
+  IF NOT NEW.is_walkin AND NOT v_is_appointment THEN
+    IF v_emergency_closed OR v_is_paused THEN
+      RAISE EXCEPTION 'Shop paused';
+    END IF;
+    IF EXTRACT(DOW FROM v_local_date)::INTEGER = ANY(v_weekly_holidays)
+       OR EXISTS (
+         SELECT 1 FROM public.shop_holidays
+         WHERE shop_id = NEW.shop_id AND holiday_date = v_local_date
+       ) THEN
+      RAISE EXCEPTION 'Shop closed for holiday';
+    END IF;
+    IF NOT public.is_shop_currently_open(v_open_time, v_close_time, v_shop_tz) THEN
+      RAISE EXCEPTION 'Shop closed';
+    END IF;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.services
+    WHERE id = NEW.service_id
+      AND shop_id = NEW.shop_id
+      AND (is_active = true OR v_is_appointment)
+  ) THEN
+    RAISE EXCEPTION 'Service unavailable';
+  END IF;
+
+  IF NEW.barber_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM public.barbers
+    WHERE id = NEW.barber_id AND shop_id = NEW.shop_id AND is_active = true
+  ) THEN
+    RAISE EXCEPTION 'Unavailable barber';
+  END IF;
+
+  IF NEW.customer_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.queue_entries
+    WHERE customer_id = NEW.customer_id
+      AND status::text IN ('waiting', 'called', 'in_service', 'skipped')
+      AND id != COALESCE(NEW.id, '00000000-0000-0000-0000-000000000000'::uuid)
+  ) THEN
+    RAISE EXCEPTION 'Already queued';
+  END IF;
+
+  NEW.queue_date := v_local_date;
+  INSERT INTO public.shop_daily_counters (shop_id, queue_date, last_number)
+    VALUES (NEW.shop_id, NEW.queue_date, 1)
+    ON CONFLICT (shop_id, queue_date) DO UPDATE
+      SET last_number = public.shop_daily_counters.last_number + 1
+    RETURNING last_number INTO v_next_number;
+
+  NEW.queue_number := v_next_number;
+  NEW.is_billable := false;
+  NEW.completed_at := NULL;
+  NEW.qr_code_token := COALESCE(NEW.qr_code_token, gen_random_uuid());
+  NEW.created_at := COALESCE(NEW.created_at, timezone('utc'::text, now()));
+  NEW.updated_at := timezone('utc'::text, now());
+
+  IF v_is_appointment THEN
+    NEW.status := COALESCE(NEW.status, 'called');
+    NEW.called_at := COALESCE(NEW.called_at, timezone('utc'::text, now()));
+    NEW.checked_in_at := COALESCE(NEW.checked_in_at, timezone('utc'::text, now()));
+  ELSIF NEW.is_walkin = true THEN
+    NEW.status := 'waiting';
+    NEW.called_at := NULL;
+    NEW.checked_in_at := COALESCE(NEW.checked_in_at, timezone('utc'::text, now()));
+  ELSE
+    NEW.status := 'waiting';
+    NEW.called_at := NULL;
+    NEW.checked_in_at := NULL;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+-- Patch guard_transaction INSERT only with single fail-closed staging seeder branch
+CREATE OR REPLACE FUNCTION public.guard_transaction() RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  cap INTEGER;
+  o public.payment_orders;
+  price INTEGER;
+  disc INTEGER;
+  v_enabled BOOLEAN;
+  v_online_enabled BOOLEAN;
+  v_walkin_enabled BOOLEAN;
+  v_online_paise INTEGER;
+  v_walkin_paise INTEGER;
+  v_is_appointment BOOLEAN := (COALESCE(NEW.booking_type, 'live_queue') = 'appointment' AND NEW.appointment_id IS NOT NULL);
+  v_appt_paid BOOLEAN := false;
+BEGIN
+  IF tg_op = 'INSERT' AND COALESCE(public._is_trusted_staging_queue_seeder(), false) THEN
+    NEW.refund_paise := 0;
+    NEW.collected_paise := 0;
+    NEW.payment_status := COALESCE(NEW.payment_status, 'unpaid');
+    NEW.fee_paise := 0;
+    NEW.fee_collected := false;
+    RETURN NEW;
+  END IF;
+
+  IF tg_op = 'INSERT' THEN
+    SELECT queue_capacity INTO cap FROM public.shops WHERE id = new.shop_id FOR UPDATE;
+    IF NOT v_is_appointment AND cap IS NOT NULL AND (
+      SELECT count(*) FROM public.queue_entries
+      WHERE shop_id = new.shop_id AND status::text IN ('waiting', 'called', 'in_service')
+    ) >= cap THEN
+      RAISE EXCEPTION 'Queue full';
+    END IF;
+
+    SELECT round(s.price * 100)::integer,
+           LEAST(round(s.price * 100)::integer, COALESCE(s.discount_paise, 0))
+      INTO STRICT price, disc
+      FROM public.services s
+      WHERE s.id = new.service_id AND s.shop_id = new.shop_id AND (s.is_active OR v_is_appointment);
+
+    IF new.total_price_paise IS NOT NULL AND new.original_price_paise IS NOT NULL THEN
+      new.discount_paise := LEAST(new.original_price_paise, COALESCE(new.discount_paise, 0));
+    ELSE
+      new.original_price_paise := price;
+      new.discount_paise := disc;
+    END IF;
+
+    new.refund_paise := 0;
+    new.collected_paise := 0;
+    new.payment_status := 'unpaid';
+    new.service_started_at := NULL;
+    new.created_at := now();
+
+    IF v_is_appointment THEN
+      SELECT (payment_status = 'paid') INTO v_appt_paid
+      FROM public.appointments
+      WHERE id = new.appointment_id;
+
+      new.fee_paise := 0;
+      new.fee_collected := COALESCE(v_appt_paid, false);
+    ELSE
+      SELECT COALESCE(fees_enabled, false), online_fee_enabled, walkin_fee_enabled, online_paise, walkin_paise
+        INTO STRICT v_enabled, v_online_enabled, v_walkin_enabled, v_online_paise, v_walkin_paise
+        FROM public.platform_settings WHERE id = 1;
+
+      IF new.is_walkin THEN
+        new.fee_paise := CASE WHEN v_enabled AND v_walkin_enabled THEN v_walkin_paise ELSE 0 END;
+      ELSE
+        new.fee_paise := CASE WHEN v_enabled AND v_online_enabled THEN v_online_paise ELSE 0 END;
+        SELECT * INTO o FROM public.payment_orders
+          WHERE payment_id IS NOT NULL AND status = 'paid' AND queue_id IS NULL
+            AND customer_id = new.customer_id AND shop_id = new.shop_id
+            AND service_id = new.service_id AND barber_id IS NOT DISTINCT FROM new.barber_id
+          FOR UPDATE;
+        IF FOUND THEN
+          new.original_price_paise := o.price_paise;
+          new.discount_paise := LEAST(o.price_paise, COALESCE(new.discount_paise, disc));
+          new.fee_paise := o.amount_paise;
+          new.fee_collected := true;
+        ELSIF new.fee_paise <> 0 THEN
+          RAISE EXCEPTION 'Verified checkout required';
+        END IF;
+      END IF;
+    END IF;
+  ELSE
+    IF old.status::text IN ('completed', 'cancelled', 'no_show') AND new.status::text <> old.status::text THEN
+      RAISE EXCEPTION 'Ticket already closed';
+    END IF;
+    IF old.status::text = 'in_service' AND (new.status::text IN ('waiting', 'called', 'skipped') OR new.barber_id IS DISTINCT FROM old.barber_id) THEN
+      RAISE EXCEPTION 'Invalid service transition';
+    END IF;
+    IF new.status::text = 'called' AND old.status::text IN ('waiting', 'skipped') THEN
+      new.called_at := COALESCE(new.called_at, now());
+    END IF;
+    IF new.status::text = 'in_service' AND old.status::text IN ('waiting', 'called') THEN
+      new.service_started_at := COALESCE(new.service_started_at, now());
+    END IF;
+    IF new.fee_collected IS DISTINCT FROM old.fee_collected AND NOT (new.fee_collected AND old.is_walkin) THEN
+      RAISE EXCEPTION 'Fee state locked';
+    END IF;
+    IF (new.original_price_paise, new.discount_paise, new.fee_paise, new.refund_paise, new.payment_status)
+       IS DISTINCT FROM (old.original_price_paise, old.discount_paise, old.fee_paise, old.refund_paise, old.payment_status)
+       AND NOT (v_is_appointment AND new.payment_status = 'paid' AND old.payment_status = 'unpaid') THEN
+      RAISE EXCEPTION 'Amounts locked';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+-- Dedicated staging-only RPC to insert/update synthetic queue entries at any hour
+CREATE OR REPLACE FUNCTION public.staging_insert_queue_entry(
+    p_batch_id TEXT,
+    p_operation_id UUID,
+    p_entry JSONB
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_batch TEXT := trim(COALESCE(p_batch_id, ''));
+    v_row public.staging_seed_batches%ROWTYPE;
+    v_id UUID := (p_entry->>'id')::uuid;
+    v_shop_id UUID := (p_entry->>'shop_id')::uuid;
+    v_customer_id UUID := NULLIF(p_entry->>'customer_id', '')::uuid;
+    v_service_id UUID := (p_entry->>'service_id')::uuid;
+    v_barber_id UUID := NULLIF(p_entry->>'barber_id', '')::uuid;
+    v_price_paise INTEGER := COALESCE((p_entry->>'total_price_paise')::integer, 0);
+BEGIN
+    PERFORM public._assert_staging_service_role('staging_insert_queue_entry');
+
+    SELECT * INTO v_row FROM public.staging_seed_batches WHERE batch_id = v_batch;
+    IF NOT FOUND OR v_row.status <> 'running' OR v_row.operation_id IS DISTINCT FROM p_operation_id THEN
+        RAISE EXCEPTION 'Active lease required for staging_insert_queue_entry (batch=%).', v_batch;
+    END IF;
+
+    -- Verify every referenced FK belongs to THIS batch manifest
+    IF NOT EXISTS (SELECT 1 FROM public.staging_seed_records WHERE batch_id = v_batch AND entity_type = 'shop' AND record_id = v_shop_id) THEN
+        RAISE EXCEPTION 'Shop % is not registered in batch % manifest.', v_shop_id, v_batch;
+    END IF;
+    IF v_customer_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.staging_seed_records WHERE batch_id = v_batch AND entity_type = 'user' AND record_id = v_customer_id) THEN
+        RAISE EXCEPTION 'Customer % is not registered in batch % manifest.', v_customer_id, v_batch;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.staging_seed_records WHERE batch_id = v_batch AND entity_type = 'service' AND record_id = v_service_id) THEN
+        RAISE EXCEPTION 'Service % is not registered in batch % manifest.', v_service_id, v_batch;
+    END IF;
+
+    PERFORM set_config('trimly.staging_queue_seed', 'on', true);
+    BEGIN
+        INSERT INTO public.queue_entries (
+            id, shop_id, customer_id, barber_id, service_id,
+            queue_number, queue_date, status,
+            checked_in_at, called_at, completed_at,
+            is_walkin, is_billable, platform_fee_inr,
+            original_price_paise, discount_paise, total_price_paise,
+            total_duration_minutes, booking_type, customer_notes,
+            created_at, updated_at
+        )
+        VALUES (
+            v_id,
+            v_shop_id,
+            v_customer_id,
+            v_barber_id,
+            v_service_id,
+            COALESCE((p_entry->>'queue_number')::integer, 1),
+            (p_entry->>'queue_date')::date,
+            (p_entry->>'status')::public.queue_status,
+            NULLIF(p_entry->>'checked_in_at', '')::timestamptz,
+            NULLIF(p_entry->>'called_at', '')::timestamptz,
+            NULLIF(p_entry->>'completed_at', '')::timestamptz,
+            COALESCE((p_entry->>'is_walkin')::boolean, false),
+            false,
+            0,
+            v_price_paise,
+            0,
+            v_price_paise,
+            NULLIF(p_entry->>'total_duration_minutes', '')::integer,
+            COALESCE(NULLIF(p_entry->>'booking_type', ''), 'live_queue'),
+            p_entry->>'customer_notes',
+            COALESCE(NULLIF(p_entry->>'created_at', '')::timestamptz, timezone('utc'::text, now())),
+            COALESCE(NULLIF(p_entry->>'updated_at', '')::timestamptz, timezone('utc'::text, now()))
+        )
+        ON CONFLICT (id) DO NOTHING;
+    EXCEPTION WHEN OTHERS THEN
+        PERFORM set_config('trimly.staging_queue_seed', 'off', true);
+        RAISE;
+    END;
+    PERFORM set_config('trimly.staging_queue_seed', 'off', true);
+
+    INSERT INTO public.staging_seed_records (batch_id, staging_project_ref, entity_type, record_id)
+    VALUES (v_batch, 'xqkpasezsdcjezwojpbc', 'queue_entry', v_id)
+    ON CONFLICT (batch_id, entity_type, record_id) DO NOTHING;
+
+    RETURN jsonb_build_object('success', true, 'id', v_id);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.staging_insert_queue_entry(TEXT, UUID, JSONB) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.staging_insert_queue_entry(TEXT, UUID, JSONB) TO service_role;
 
 NOTIFY pgrst, 'reload schema';

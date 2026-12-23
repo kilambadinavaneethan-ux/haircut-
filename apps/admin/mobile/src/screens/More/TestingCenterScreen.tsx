@@ -303,17 +303,61 @@ export function TestingCenterScreen({
     }
   };
 
-  const confirmReset = () => {
-    showConfirmDialog({
-      title: 'Reset Synthetic Batch Data?',
-      message: `Deletes ONLY records tagged [TRIMLY-TEST][BATCH:${DEFAULT_BATCH_ID}] on staging (${KNOWN_STAGING_PROJECT_REF}). Real accounts and non-test records are never touched.`,
-      confirmLabel: 'Reset Batch',
-      cancelLabel: 'Cancel',
-      destructive: true,
-      onConfirm: () => {
-        void performResetBatch();
+  const confirmReset = async () => {
+    try {
+      assertTargetNotProduction(env, validation.config?.supabaseProjectRef, 'testing_center_reset_preview');
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { getSupabaseClient } = require('@quickcut/shared') as typeof import('@quickcut/shared');
+      const sb = getSupabaseClient();
+      const rpc = sb.rpc.bind(sb) as unknown as (
+        fn: string,
+        args: Record<string, unknown>
+      ) => Promise<{ data: unknown; error: { message?: string } | null }>;
+      const { data, error } = await rpc('preview_staging_seed_batch_reset', {
+        p_batch_id: DEFAULT_BATCH_ID
+      });
+      if (error) {
+        trimlyAlert('Reset Preview Failed', error.message || 'Unable to verify reset safety.');
+        return;
       }
-    });
+      const preview = data as {
+        can_reset?: boolean;
+        conflicts?: Array<{ table?: string; count?: number }>;
+        would_remove_last_super_admin?: boolean;
+        remaining_super_admins_after_reset?: number;
+      } | null;
+
+      if (preview?.would_remove_last_super_admin) {
+        trimlyAlert(
+          'Recovery Super Admin Protected',
+          'Reset blocked: this batch contains the last active staging Super Admin. Create a separate recovery Super Admin account first before resetting.'
+        );
+        return;
+      }
+      if (!preview?.can_reset) {
+        const list = (preview?.conflicts || [])
+          .map(item => `${item.table}: ${item.count}`)
+          .join(', ');
+        trimlyAlert(
+          'Reset Blocked by Conflicts',
+          `Unrelated dependent records reference this batch (${list || 'unknown'}). Resolve conflicts before resetting.`
+        );
+        return;
+      }
+
+      showConfirmDialog({
+        title: 'Reset Synthetic Batch Data?',
+        message: `Manifest-only reset for batch ${DEFAULT_BATCH_ID} on staging (${KNOWN_STAGING_PROJECT_REF}). ${preview?.remaining_super_admins_after_reset ?? 1} active recovery Super Admin(s) will remain.`,
+        confirmLabel: 'Reset Batch',
+        cancelLabel: 'Cancel',
+        destructive: true,
+        onConfirm: () => {
+          void performResetBatch();
+        }
+      });
+    } catch (err) {
+      trimlyAlert('Reset Blocked', err instanceof Error ? err.message : 'Unable to preview reset.');
+    }
   };
 
   const verificationOk = batchSummary?.last_verification?.ok === true;
@@ -606,7 +650,7 @@ export function TestingCenterScreen({
             variant="danger"
             loading={resettingBatch}
             fullWidth
-            onPress={confirmReset}
+            onPress={() => void confirmReset()}
           />
         </View>
       ) : null}

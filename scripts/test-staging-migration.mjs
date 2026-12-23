@@ -438,5 +438,183 @@ await check('16. Mutable session setting can deny (defense-in-depth), never enab
   await db.query(`SELECT set_config('app.trimly_env', '', false)`);
 });
 
+// 17. Persistent multi-request lease blocks concurrent seed & stale workers, allows expired recovery
+await check('17. Persistent lease blocks concurrent worker & stale heartbeat/finalize, recovers expired lease', async () => {
+  await setClaims('service_role', '');
+  const op1 = '44444444-4444-4444-4444-444444444401';
+  const op2 = '44444444-4444-4444-4444-444444444402';
+  const op3 = '44444444-4444-4444-4444-444444444403';
+
+  const { rows: a1 } = await db.query(
+    `SELECT public.staging_acquire_seed_batch('BATCH-LEASE', '{}'::jsonb, 'worker-1', '${op1}'::uuid, 300) AS r`
+  );
+  assert.equal(a1[0].r.success, true);
+
+  // Second concurrent worker MUST be blocked while lease is active
+  await expectThrows(
+    () =>
+      db.query(
+        `SELECT public.staging_acquire_seed_batch('BATCH-LEASE', '{}'::jsonb, 'worker-2', '${op2}'::uuid, 300)`
+      ),
+    /Active seed operation.*already owns batch/i,
+    'concurrent lease block'
+  );
+
+  // Reset MUST be blocked while active seed lease is held
+  await expectThrows(
+    () => db.query(`SELECT public.reset_staging_seed_batch('BATCH-LEASE', 'RESET BATCH-LEASE')`),
+    /active operation.*holds lease/i,
+    'reset during lease block'
+  );
+
+  // Stale worker heartbeat & finalize rejected
+  await expectThrows(
+    () =>
+      db.query(
+        `SELECT public.staging_heartbeat_seed_batch('BATCH-LEASE', '${op2}'::uuid, '{}'::jsonb, 300)`
+      ),
+    /Stale worker rejected/i,
+    'stale heartbeat'
+  );
+  await expectThrows(
+    () =>
+      db.query(
+        `SELECT public.staging_finalize_seed_batch('BATCH-LEASE', '${op2}'::uuid, 'completed', '{}'::jsonb, NULL)`
+      ),
+    /Stale worker rejected/i,
+    'stale finalize'
+  );
+
+  // Expire lease to simulate crashed/interrupted worker -> op3 safely recovers
+  await db.query(
+    `UPDATE public.staging_seed_batches SET lease_expires_at = now() - interval '10 seconds' WHERE batch_id = 'BATCH-LEASE'`
+  );
+  const { rows: rec } = await db.query(
+    `SELECT public.staging_acquire_seed_batch('BATCH-LEASE', '{}'::jsonb, 'worker-3', '${op3}'::uuid, 300) AS r`
+  );
+  assert.equal(rec[0].r.recovered_expired_lease, true);
+
+  // Original dead op1 CANNOT finalize after recovery
+  await expectThrows(
+    () =>
+      db.query(
+        `SELECT public.staging_finalize_seed_batch('BATCH-LEASE', '${op1}'::uuid, 'completed', '{}'::jsonb, NULL)`
+      ),
+    /Stale worker rejected/i,
+    'dead worker finalize blocked'
+  );
+
+  // Recovering owner op3 finalizes cleanly
+  const { rows: fin } = await db.query(
+    `SELECT public.staging_finalize_seed_batch('BATCH-LEASE', '${op3}'::uuid, 'completed', '{}'::jsonb, NULL) AS r`
+  );
+  assert.equal(fin[0].r.status, 'completed');
+});
+
+// 18. Midnight / closed salon / holiday queue seeding succeeds while real inserts remain blocked!
+await check('18. staging_insert_queue_entry works for closed/holiday salons while real bookings stay blocked', async () => {
+  await setClaims('service_role', '');
+  const opQ = '55555555-5555-5555-5555-555555555501';
+  const closedShopId = '55555555-5555-5555-5555-555555555502';
+  const closedSvcId = '55555555-5555-5555-5555-555555555503';
+  const closedCustId = '55555555-5555-5555-5555-555555555504';
+  const closedOwnerId = '55555555-5555-5555-5555-555555555505';
+  const closedQueueId = '55555555-5555-5555-5555-555555555506';
+  const directQueueId = '55555555-5555-5555-5555-555555555507';
+
+  await db.query(`SELECT public.staging_acquire_seed_batch('BATCH-CLOSED', '{}'::jsonb, 'cli', '${opQ}'::uuid, 300)`);
+  await db.exec(`
+    INSERT INTO auth.users (id, email) VALUES
+      ('${closedOwnerId}', 'closed.owner@staging.trimly.test'),
+      ('${closedCustId}', 'closed.cust@staging.trimly.test');
+  `);
+  await db.query(`SELECT public.staging_provision_test_profile_role('BATCH-CLOSED', '${closedOwnerId}', 'owner', NULL, 'Closed Owner', NULL, 'male')`);
+  await db.query(`SELECT public.staging_provision_test_profile_role('BATCH-CLOSED', '${closedCustId}', 'customer', NULL, 'Closed Cust', NULL, 'male')`);
+  await db.exec(`
+    INSERT INTO public.shops (id, owner_id, name, address, status, opening_time, closing_time, is_queue_paused, emergency_closed)
+    VALUES ('${closedShopId}', '${closedOwnerId}', 'Always Closed Salon', 'Night Street', 'approved', '09:00:00', '09:00:00', true, true);
+    INSERT INTO public.services (id, shop_id, name, price, avg_minutes)
+    VALUES ('${closedSvcId}', '${closedShopId}', 'Midnight Cut', 300, 30);
+    INSERT INTO public.staging_seed_records (batch_id, staging_project_ref, entity_type, record_id) VALUES
+      ('BATCH-CLOSED', 'xqkpasezsdcjezwojpbc', 'shop', '${closedShopId}'),
+      ('BATCH-CLOSED', 'xqkpasezsdcjezwojpbc', 'service', '${closedSvcId}');
+  `);
+
+  // Real/direct INSERT into closed salon queue MUST still fail!
+  await setClaims('authenticated', closedCustId);
+  await expectThrows(
+    () =>
+      db.query(`
+        INSERT INTO public.queue_entries (id, shop_id, customer_id, service_id, queue_number, status)
+        VALUES ('${directQueueId}', '${closedShopId}', '${closedCustId}', '${closedSvcId}', 1, 'waiting')
+      `),
+    /Shop paused|Shop closed|permission denied/i,
+    'direct closed queue insert blocked'
+  );
+
+  // Staging-only RPC succeeds with exact historical date & completed status!
+  await setClaims('service_role', '');
+  const entry = {
+    id: closedQueueId,
+    shop_id: closedShopId,
+    customer_id: closedCustId,
+    service_id: closedSvcId,
+    queue_number: 7,
+    queue_date: '2026-12-01',
+    status: 'completed',
+    checked_in_at: '2026-12-01T18:30:00Z',
+    called_at: '2026-12-01T18:35:00Z',
+    completed_at: '2026-12-01T19:05:00Z',
+    total_price_paise: 30000,
+    total_duration_minutes: 30,
+    booking_type: 'live_queue',
+    customer_notes: '[TRIMLY-TEST][BATCH:BATCH-CLOSED] midnight test'
+  };
+  await db.query(
+    `SELECT public.staging_insert_queue_entry('BATCH-CLOSED', '${opQ}'::uuid, $1::jsonb)`,
+    [JSON.stringify(entry)]
+  );
+  const { rows: qRows } = await db.query(
+    `SELECT status::text AS status, queue_date::text AS qdate, queue_number FROM public.queue_entries WHERE id = '${closedQueueId}'`
+  );
+  assert.equal(qRows[0].status, 'completed');
+  assert.equal(qRows[0].qdate, '2026-12-01');
+  assert.equal(qRows[0].queue_number, 7);
+
+  // Verify realistic opening hours & closed flags were NOT altered
+  const { rows: shopRows } = await db.query(
+    `SELECT opening_time::text AS ot, closing_time::text AS ct, emergency_closed FROM public.shops WHERE id = '${closedShopId}'`
+  );
+  assert.equal(shopRows[0].ot, '09:00:00');
+  assert.equal(shopRows[0].emergency_closed, true);
+
+  await db.query(`SELECT public.staging_finalize_seed_batch('BATCH-CLOSED', '${opQ}'::uuid, 'completed', '{}'::jsonb, NULL)`);
+});
+
+// 19. Last usable staging Super Admin protection blocks reset!
+await check('19. Reset refuses deleting the last active staging Super Admin', async () => {
+  await setClaims('service_role', '');
+  const opAdmin = '66666666-6666-6666-6666-666666666601';
+  const batchSuperId = '66666666-6666-6666-6666-666666666602';
+  // Temporarily suspend realAdmin so batchSuperId is the only active super_admin
+  await db.query(`UPDATE public.profiles SET account_state='suspended' WHERE id='${UUID.realAdmin}'`);
+  await db.query(`SELECT public.staging_acquire_seed_batch('BATCH-ONLY-SA', '{}'::jsonb, 'cli', '${opAdmin}'::uuid, 300)`);
+  await db.query(`INSERT INTO auth.users (id, email) VALUES ('${batchSuperId}', 'only.sa@staging.trimly.test')`);
+  await db.query(`SELECT public.staging_provision_test_profile_role('BATCH-ONLY-SA', '${batchSuperId}', 'admin', 'super_admin', 'Only SA', NULL, 'female')`);
+  await db.query(`SELECT public.staging_finalize_seed_batch('BATCH-ONLY-SA', '${opAdmin}'::uuid, 'completed', '{}'::jsonb, NULL)`);
+
+  const { rows: prev } = await db.query(`SELECT public.preview_staging_seed_batch_reset('BATCH-ONLY-SA') AS p`);
+  assert.equal(prev[0].p.would_remove_last_super_admin, true);
+
+  await expectThrows(
+    () => db.query(`SELECT public.reset_staging_seed_batch('BATCH-ONLY-SA', 'RESET BATCH-ONLY-SA', false)`),
+    /last active staging Super Admin/i,
+    'last super admin block'
+  );
+
+  // Restore realAdmin
+  await db.query(`UPDATE public.profiles SET account_state='active' WHERE id='${UUID.realAdmin}'`);
+});
+
 console.log(`\nEMBEDDED POSTGRES INTEGRATION TESTS PASSED: ${passed} / ${passed}`);
 await db.close();

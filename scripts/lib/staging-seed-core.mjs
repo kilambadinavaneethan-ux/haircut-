@@ -311,6 +311,121 @@ export function validateStagingTarget(options) {
 }
 
 /**
+ * Strictly verifies that an existing Supabase Auth account belongs to the exact
+ * expected synthetic staging batch BEFORE allowing any password/metadata update.
+ * Never permits overwriting an account based only on matching email address.
+ */
+export function verifyExistingStagingAccountOwnership({
+  existingUser,
+  expectedUser,
+  manifestUserIds,
+  batchId,
+  stagingProjectRef = KNOWN_STAGING_REF
+}) {
+  if (!existingUser || !existingUser.id) {
+    return { ok: false, reason: 'Existing auth user record missing ID.' };
+  }
+  if (stagingProjectRef !== KNOWN_STAGING_REF) {
+    return { ok: false, reason: `Staging project ref mismatch (${stagingProjectRef}).` };
+  }
+  const actualEmail = String(existingUser.email || '').trim().toLowerCase();
+  const expectedEmail = String(expectedUser.email || '').trim().toLowerCase();
+  if (!actualEmail.endsWith(`@${STAGING_EMAIL_DOMAIN}`)) {
+    return {
+      ok: false,
+      reason: `Refusing to modify non-staging account "${actualEmail}".`
+    };
+  }
+  if (actualEmail !== expectedEmail) {
+    return {
+      ok: false,
+      reason: `Email mismatch for existing user ${existingUser.id}: expected ${expectedEmail}.`
+    };
+  }
+  if (existingUser.id !== expectedUser.id) {
+    return {
+      ok: false,
+      reason: `UUID mismatch for ${actualEmail}: existing=${existingUser.id}, expected deterministic=${expectedUser.id}. Refusing password overwrite.`
+    };
+  }
+  const meta = existingUser.user_metadata || {};
+  if (meta.trimly_synthetic !== true || meta.trimly_batch_id !== batchId) {
+    return {
+      ok: false,
+      reason: `Account ${actualEmail} (${existingUser.id}) lacks matching batch metadata (batch=${batchId}). Refusing password overwrite.`
+    };
+  }
+  if (!(manifestUserIds instanceof Set) || !manifestUserIds.has(existingUser.id)) {
+    return {
+      ok: false,
+      reason: `Account ${actualEmail} (${existingUser.id}) is not registered in server-managed manifest for batch ${batchId}. Refusing password overwrite.`
+    };
+  }
+  return { ok: true };
+}
+
+/**
+ * Classifies Supabase Auth API errors during cleanup strictly.
+ * Returns 'not_found' ONLY when the Auth API definitively confirms the user does not exist.
+ * All network, permission, timeout, rate-limit, server, and unknown errors return
+ * non-deleted outcomes so failed IDs remain preserved in the manifest for retry.
+ */
+export function classifyAuthDeleteOutcome(err) {
+  if (!err) return { kind: 'ok', countsAsDeleted: true, retryable: false, message: '' };
+
+  const status = Number(err.status ?? err.statusCode ?? 0);
+  const code = String(err.code || '').toLowerCase();
+  const name = String(err.name || '').toLowerCase();
+  const msg = String(err.message || err || '').trim();
+  const lower = msg.toLowerCase();
+
+  // Check transient / transport / authz failures FIRST so they are never mistaken for 404
+  if (
+    status === 401 ||
+    status === 403 ||
+    code === 'unauthorized' ||
+    code === 'forbidden' ||
+    /invalid api key|unauthorized|forbidden|permission denied|not allowed/i.test(lower)
+  ) {
+    return { kind: 'permission_error', countsAsDeleted: false, retryable: false, message: msg || 'Permission denied' };
+  }
+  if (
+    status === 429 ||
+    code === 'over_request_rate_limit' ||
+    /rate limit|too many requests/i.test(lower)
+  ) {
+    return { kind: 'rate_limited', countsAsDeleted: false, retryable: true, message: msg || 'Rate limited' };
+  }
+  if (
+    status === 408 ||
+    status === 504 ||
+    name === 'aborterror' ||
+    /timeout|timed out|etimedout|deadline exceeded/i.test(lower)
+  ) {
+    return { kind: 'timeout', countsAsDeleted: false, retryable: true, message: msg || 'Request timed out' };
+  }
+  if (
+    status >= 500 ||
+    /internal server error|bad gateway|service unavailable/i.test(lower)
+  ) {
+    return { kind: 'server_error', countsAsDeleted: false, retryable: true, message: msg || 'Auth server error' };
+  }
+  if (
+    /fetch failed|econnreset|econnrefused|enotfound|network|socket hang up|offline/i.test(lower)
+  ) {
+    return { kind: 'network_error', countsAsDeleted: false, retryable: true, message: msg || 'Network failure' };
+  }
+  if (
+    status === 404 ||
+    code === 'user_not_found' ||
+    /\buser not found\b/i.test(lower)
+  ) {
+    return { kind: 'not_found', countsAsDeleted: true, retryable: false, message: msg || 'User confirmed missing' };
+  }
+  return { kind: 'unknown_error', countsAsDeleted: false, retryable: true, message: msg || 'Unknown Auth error' };
+}
+
+/**
  * Generates an explicit strong password for a synthetic staging test account.
  */
 export function generateSyntheticPassword() {

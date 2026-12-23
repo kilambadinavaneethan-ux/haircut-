@@ -15,18 +15,21 @@
  * - Saves generated credentials ONLY to gitignored staging-test-credentials.local.json.
  * - Never sends real emails, SMS, push notifications, or payment requests.
  */
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline/promises';
 import { createClient } from '@supabase/supabase-js';
 import {
   buildSyntheticStagingDataset,
+  classifyAuthDeleteOutcome,
   DEFAULT_BATCH_ID,
   generateSyntheticPassword,
   KNOWN_STAGING_REF,
   STAGING_EMAIL_DOMAIN,
   validateStagingTarget,
-  verifyDatasetInvariants
+  verifyDatasetInvariants,
+  verifyExistingStagingAccountOwnership
 } from './lib/staging-seed-core.mjs';
 
 const args = process.argv.slice(2);
@@ -262,22 +265,50 @@ async function runApply() {
 
   const creds = loadOrSyncLocalCredentials();
   const admin = makeAdminClient();
+  const operationId = crypto.randomUUID();
 
-  console.log(`=== Applying Trimly Staging Batch ${target.batchId} on ${target.hostname} ===`);
+  console.log(`=== Applying Trimly Staging Batch ${target.batchId} on ${target.hostname} (op=${operationId.slice(0, 8)}) ===`);
 
-  // Fail-closed server-side environment & advisory lock check
-  const { error: acqErr } = await admin.rpc('staging_acquire_seed_batch', {
+  // Fail-closed server-side environment & persistent lease acquisition
+  const { data: acqData, error: acqErr } = await admin.rpc('staging_acquire_seed_batch', {
     p_batch_id: target.batchId,
     p_target_counts: dataset.counts,
-    p_actor: 'seed-staging-cli'
+    p_actor: 'seed-staging-cli',
+    p_operation_id: operationId,
+    p_lease_seconds: 300
   });
   if (acqErr) {
     throw new Error(`Batch lock / staging check failed: ${acqErr.message}`);
   }
+  if (acqData?.recovered_expired_lease) {
+    console.log('Recovered an expired previous seed lease safely.');
+  }
+
+  const heartbeat = async progressPatch => {
+    const { error: hbErr } = await admin.rpc('staging_heartbeat_seed_batch', {
+      p_batch_id: target.batchId,
+      p_operation_id: operationId,
+      p_progress: progressPatch,
+      p_lease_seconds: 300
+    });
+    if (hbErr) {
+      throw new Error(`Lease heartbeat lost (stale worker aborted): ${hbErr.message}`);
+    }
+  };
 
   const progress = {};
   try {
-    // Phase 1: Auth users (never touches non-@staging.trimly.test users)
+    // Load authoritative server-managed user manifest for ownership verification
+    const { data: existingManifestRows, error: manErr } = await admin
+      .from('staging_seed_records')
+      .select('record_id')
+      .eq('batch_id', target.batchId)
+      .eq('staging_project_ref', KNOWN_STAGING_REF)
+      .eq('entity_type', 'user');
+    if (manErr) throw new Error(`Manifest read failed: ${manErr.message}`);
+    const manifestUserIds = new Set((existingManifestRows || []).map(r => r.record_id));
+
+    // Phase 1: Auth users — strictly verify UUID, batch metadata & manifest ownership before touching ANY existing user
     const existingUsers = await listAllStagingUsers(admin);
     const resolvedUserIds = new Map();
     let createdUsers = 0;
@@ -288,6 +319,16 @@ async function runApply() {
       const cred = creds.byEmail.get(lowerEmail);
       const found = existingUsers.get(lowerEmail);
       if (found) {
+        const ownership = verifyExistingStagingAccountOwnership({
+          existingUser: found,
+          expectedUser: u,
+          manifestUserIds,
+          batchId: target.batchId,
+          stagingProjectRef: KNOWN_STAGING_REF
+        });
+        if (!ownership.ok) {
+          throw new Error(`OWNERSHIP CONFLICT: ${ownership.reason}`);
+        }
         resolvedUserIds.set(u.id, found.id);
         reusedUsers++;
         const { error: updErr } = await admin.auth.admin.updateUserById(found.id, {
@@ -337,6 +378,7 @@ async function runApply() {
       if (roleErr) throw new Error(`staging_provision_test_profile_role failed for ${u.email}: ${roleErr.message}`);
     }
     progress.auth_accounts = dataset.allUsers.length;
+    await heartbeat(progress);
     console.log(`[1/8] Auth & profiles provisioned: ${dataset.allUsers.length} (${createdUsers} created, ${reusedUsers} reused)`);
 
     // Phase 3: Shops & holidays (manifest tracks exact DB UUIDs)
@@ -417,16 +459,23 @@ async function runApply() {
     progress.services = dataset.services.length;
     console.log(`[4/8] Services synced: ${dataset.services.length}`);
 
-    // Phase 6: Appointments & Queue entries
+    // Phase 6: Appointments & Time-Independent Queue Entries (staging-only RPC works 24/7!)
     const apptRows = dataset.appointments.map(a => ({ ...a, customer_id: mapUid(a.customer_id) }));
     await upsertChunks(admin, 'appointments', apptRows, 'id');
     await recordManifest(admin, 'appointment', apptRows.map(a => a.id));
 
     const queueRows = dataset.queueEntries.map(q => ({ ...q, customer_id: mapUid(q.customer_id) }));
-    await upsertChunks(admin, 'queue_entries', queueRows, 'id');
-    await recordManifest(admin, 'queue_entry', queueRows.map(q => q.id));
+    for (const qe of queueRows) {
+      const { error: qErr } = await admin.rpc('staging_insert_queue_entry', {
+        p_batch_id: target.batchId,
+        p_operation_id: operationId,
+        p_entry: qe
+      });
+      if (qErr) throw new Error(`staging_insert_queue_entry failed for ${qe.id}: ${qErr.message}`);
+    }
     progress.appointments = apptRows.length;
     progress.queue_entries = queueRows.length;
+    await heartbeat(progress);
     console.log(`[5/8] Appointments & queues synced: ${apptRows.length} appts, ${queueRows.length} queue entries`);
 
     // Phase 7: Verified Reviews (track actual DB `id` column!)
@@ -498,29 +547,26 @@ async function runApply() {
     progress.attendance_records = attendanceRows.length;
     console.log(`[7/8] Wallet credits & attendance synced: ${grantRows.length} credits, ${attendanceRows.length} attendance`);
 
-    const { error: doneErr } = await admin
-      .from('staging_seed_batches')
-      .update({
-        status: 'completed',
-        inserted_counts: progress,
-        completed_at: new Date().toISOString(),
-        last_error: null,
-        updated_at: new Date().toISOString()
-      })
-      .eq('batch_id', target.batchId);
-    if (doneErr) throw new Error(`Batch completion update failed: ${doneErr.message}`);
+    const { error: doneErr } = await admin.rpc('staging_finalize_seed_batch', {
+      p_batch_id: target.batchId,
+      p_operation_id: operationId,
+      p_status: 'completed',
+      p_progress: progress,
+      p_error: null
+    });
+    if (doneErr) throw new Error(`Batch finalize failed: ${doneErr.message}`);
     console.log(`[8/8] Batch ${target.batchId} COMPLETED cleanly with full manifest. Run "npm run seed:staging:verify" next.`);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     await admin
-      .from('staging_seed_batches')
-      .update({
-        status: 'interrupted',
-        inserted_counts: progress,
-        last_error: msg.slice(0, 500),
-        updated_at: new Date().toISOString()
+      .rpc('staging_finalize_seed_batch', {
+        p_batch_id: target.batchId,
+        p_operation_id: operationId,
+        p_status: 'interrupted',
+        p_progress: progress,
+        p_error: msg.slice(0, 500)
       })
-      .eq('batch_id', target.batchId);
+      .catch(() => {});
     console.error(`SEED INTERRUPTED (safe to re-run to resume): ${msg}`);
     process.exit(1);
   }
@@ -683,10 +729,11 @@ async function runReset() {
   });
   if (error) throw new Error(`reset_staging_seed_batch failed: ${error.message}`);
 
-  // Step 3: Resumable Supabase Admin Auth deletion strictly for manifest user IDs
+  // Step 3: Resumable Supabase Admin Auth deletion with strict error classification
   const pendingIds = data?.auth_cleanup_pending_ids || [];
   const deletedIds = [];
   const failedIds = [];
+  const errorCounts = {};
   let lastAuthError = null;
 
   if (pendingIds.length > 0) {
@@ -695,24 +742,45 @@ async function runReset() {
 
     for (const uid of pendingIds) {
       const email = emailById.get(uid);
-      // Already deleted in a prior attempt? Count as cleaned safely.
       if (!email) {
         const { data: checkUser, error: chkErr } = await admin.auth.admin.getUserById(uid);
-        if (chkErr || !checkUser?.user) {
-          deletedIds.push(uid);
+        if (chkErr) {
+          const classified = classifyAuthDeleteOutcome(chkErr);
+          if (classified.kind === 'not_found') {
+            // Definitive Auth API 404 confirmation ONLY
+            deletedIds.push(uid);
+          } else {
+            failedIds.push(uid);
+            errorCounts[classified.kind] = (errorCounts[classified.kind] || 0) + 1;
+            lastAuthError = `${classified.kind}: ${classified.message}`;
+          }
+          continue;
+        }
+        if (!checkUser?.user) {
+          failedIds.push(uid);
+          errorCounts.unknown_error = (errorCounts.unknown_error || 0) + 1;
+          lastAuthError = `unknown_error: Empty response checking user ${uid}`;
           continue;
         }
         const actualEmail = (checkUser.user.email || '').toLowerCase();
         if (!actualEmail.endsWith(`@${STAGING_EMAIL_DOMAIN}`)) {
           failedIds.push(uid);
+          errorCounts.permission_error = (errorCounts.permission_error || 0) + 1;
           lastAuthError = `Refused deleting non-staging account UUID ${uid}`;
           continue;
         }
       }
+
       const { error: delErr } = await admin.auth.admin.deleteUser(uid);
       if (delErr) {
-        failedIds.push(uid);
-        lastAuthError = delErr.message;
+        const classified = classifyAuthDeleteOutcome(delErr);
+        if (classified.kind === 'not_found') {
+          deletedIds.push(uid);
+        } else {
+          failedIds.push(uid);
+          errorCounts[classified.kind] = (errorCounts[classified.kind] || 0) + 1;
+          lastAuthError = `${classified.kind}: ${classified.message}`;
+        }
       } else {
         deletedIds.push(uid);
       }
@@ -734,14 +802,15 @@ async function runReset() {
           status: completeRes?.status,
           deletedDbRows: data?.deleted,
           deletedAuthAccounts: deletedIds.length,
-          failedAuthAccounts: failedIds.length
+          failedAuthAccounts: failedIds.length,
+          authFailureBreakdown: errorCounts
         },
         null,
         2
       )
     );
     if (failedIds.length > 0) {
-      console.error('PARTIAL AUTH CLEANUP: Re-run "npm run seed:staging:reset" to resume remaining Auth deletions.');
+      console.error('PARTIAL AUTH CLEANUP: Failed IDs preserved in manifest. Re-run "npm run seed:staging:reset" to resume.');
       process.exit(1);
     }
     return;

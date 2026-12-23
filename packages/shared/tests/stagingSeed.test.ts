@@ -4,13 +4,15 @@ import {
   buildSyntheticStagingDataset,
   CANONICAL_ADMIN_SCOPES,
   CITIES,
+  classifyAuthDeleteOutcome,
   DEFAULT_BATCH_ID,
   deterministicUuid,
   KNOWN_PRODUCTION_REF,
   KNOWN_STAGING_REF,
   STAGING_EMAIL_DOMAIN,
   validateStagingTarget,
-  verifyDatasetInvariants
+  verifyDatasetInvariants,
+  verifyExistingStagingAccountOwnership
 } from '../../../scripts/lib/staging-seed-core.mjs';
 
 function makeFakeJwt(payload: Record<string, unknown>): string {
@@ -227,4 +229,121 @@ test('staging seed rejects invalid batch IDs', () => {
       }),
     /Invalid batch ID/i
   );
+});
+
+test('existing account ownership verification blocks password overwrites without full proof', () => {
+  const ds = buildSyntheticStagingDataset(DEFAULT_BATCH_ID);
+  const expected = ds.customers[0];
+  const validManifest = new Set([expected.id]);
+
+  // Valid ownership passes
+  assert.equal(
+    verifyExistingStagingAccountOwnership({
+      existingUser: {
+        id: expected.id,
+        email: expected.email,
+        user_metadata: { trimly_synthetic: true, trimly_batch_id: DEFAULT_BATCH_ID }
+      },
+      expectedUser: expected,
+      manifestUserIds: validManifest,
+      batchId: DEFAULT_BATCH_ID
+    }).ok,
+    true
+  );
+
+  // Wrong UUID rejected (never overwrite by email alone!)
+  const wrongUuid = verifyExistingStagingAccountOwnership({
+    existingUser: {
+      id: '99999999-9999-9999-9999-999999999999',
+      email: expected.email,
+      user_metadata: { trimly_synthetic: true, trimly_batch_id: DEFAULT_BATCH_ID }
+    },
+    expectedUser: expected,
+    manifestUserIds: new Set(['99999999-9999-9999-9999-999999999999']),
+    batchId: DEFAULT_BATCH_ID
+  });
+  assert.equal(wrongUuid.ok, false);
+  assert.match(wrongUuid.reason, /UUID mismatch/i);
+
+  // Missing manifest entry rejected
+  const noManifest = verifyExistingStagingAccountOwnership({
+    existingUser: {
+      id: expected.id,
+      email: expected.email,
+      user_metadata: { trimly_synthetic: true, trimly_batch_id: DEFAULT_BATCH_ID }
+    },
+    expectedUser: expected,
+    manifestUserIds: new Set(),
+    batchId: DEFAULT_BATCH_ID
+  });
+  assert.equal(noManifest.ok, false);
+  assert.match(noManifest.reason, /manifest/i);
+
+  // Wrong batch metadata rejected
+  const wrongBatch = verifyExistingStagingAccountOwnership({
+    existingUser: {
+      id: expected.id,
+      email: expected.email,
+      user_metadata: { trimly_synthetic: true, trimly_batch_id: 'OTHER-BATCH' }
+    },
+    expectedUser: expected,
+    manifestUserIds: validManifest,
+    batchId: DEFAULT_BATCH_ID
+  });
+  assert.equal(wrongBatch.ok, false);
+  assert.match(wrongBatch.reason, /metadata/i);
+
+  // Non-staging domain rejected
+  const nonStaging = verifyExistingStagingAccountOwnership({
+    existingUser: {
+      id: expected.id,
+      email: 'real.user@gmail.com',
+      user_metadata: { trimly_synthetic: true, trimly_batch_id: DEFAULT_BATCH_ID }
+    },
+    expectedUser: expected,
+    manifestUserIds: validManifest,
+    batchId: DEFAULT_BATCH_ID
+  });
+  assert.equal(nonStaging.ok, false);
+  assert.match(nonStaging.reason, /non-staging/i);
+});
+
+test('auth cleanup classifies errors strictly and treats only confirmed 404 as deleted', () => {
+  // Network failure -> NOT deleted
+  const netErr = classifyAuthDeleteOutcome(new Error('fetch failed: ECONNRESET'));
+  assert.equal(netErr.kind, 'network_error');
+  assert.equal(netErr.countsAsDeleted, false);
+
+  // Permission errors -> NOT deleted
+  const perm403 = classifyAuthDeleteOutcome({ status: 403, message: 'Forbidden' });
+  assert.equal(perm403.kind, 'permission_error');
+  assert.equal(perm403.countsAsDeleted, false);
+  const perm401 = classifyAuthDeleteOutcome({ status: 401, message: 'Invalid API key' });
+  assert.equal(perm401.kind, 'permission_error');
+  assert.equal(perm401.countsAsDeleted, false);
+
+  // Timeout -> NOT deleted
+  const timeout = classifyAuthDeleteOutcome({ status: 504, message: 'Request timed out' });
+  assert.equal(timeout.kind, 'timeout');
+  assert.equal(timeout.countsAsDeleted, false);
+
+  // Rate limit -> NOT deleted
+  const rl = classifyAuthDeleteOutcome({ status: 429, message: 'Too many requests' });
+  assert.equal(rl.kind, 'rate_limited');
+  assert.equal(rl.countsAsDeleted, false);
+
+  // Server error -> NOT deleted
+  const srv = classifyAuthDeleteOutcome({ status: 500, message: 'Internal server error' });
+  assert.equal(srv.kind, 'server_error');
+  assert.equal(srv.countsAsDeleted, false);
+
+  // Unknown error -> NOT deleted
+  const unk = classifyAuthDeleteOutcome({ message: 'weird unexpected glitch' });
+  assert.equal(unk.kind, 'unknown_error');
+  assert.equal(unk.countsAsDeleted, false);
+
+  // Definitive 404 / user_not_found -> confirmed missing (counts as deleted)
+  const missing404 = classifyAuthDeleteOutcome({ status: 404, code: 'user_not_found', message: 'User not found' });
+  assert.equal(missing404.kind, 'not_found');
+  assert.equal(missing404.countsAsDeleted, true);
 });
