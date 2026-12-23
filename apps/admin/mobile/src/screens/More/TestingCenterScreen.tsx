@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
@@ -11,6 +11,7 @@ import {
   isStaging,
   isTestingAllowed,
   KNOWN_PRODUCTION_PROJECT_REF,
+  KNOWN_STAGING_PROJECT_REF,
   type PaymentSimulationScenario,
   STAGING_CITIES,
   STAGING_TEST_PERSONAS,
@@ -36,6 +37,44 @@ export interface TestingCenterScreenProps {
   onBack: () => void;
 }
 
+const DEFAULT_BATCH_ID = 'TRIMLY-STAGE-BATCH-001';
+
+interface StagingSummaryCounts {
+  total_testing_accounts: number;
+  test_salons: number;
+  customers: number;
+  owners: number;
+  staff: number;
+  admins: number;
+  services: number;
+  appointments: number;
+  queue_entries: number;
+  total_bookings: number;
+  reviews: number;
+  wallet_credits: number;
+  holidays: number;
+  attendance_records: number;
+  admin_role_permissions: number;
+}
+
+interface StagingBatchSummary {
+  batch_id: string;
+  batch_status: string;
+  staging_project_ref: string | null;
+  last_started_at: string | null;
+  last_completed_at: string | null;
+  last_verified_at: string | null;
+  last_reset_at: string | null;
+  last_error: string | null;
+  last_verification: {
+    ok?: boolean;
+    checked_at?: string;
+    failures?: string[];
+  } | null;
+  counts: StagingSummaryCounts;
+  admin_role_breakdown: Record<string, number>;
+}
+
 const SIM_SCENARIOS: readonly { key: PaymentSimulationScenario; label: string }[] = [
   { key: 'success', label: 'Successful Payment' },
   { key: 'failure', label: 'Failed Payment' },
@@ -47,10 +86,18 @@ const SIM_SCENARIOS: readonly { key: PaymentSimulationScenario; label: string }[
   { key: 'duplicate_prevention', label: 'Duplicate Payment Prevention' }
 ];
 
+function formatTimestamp(ts: string | null | undefined): string {
+  if (!ts) return 'Never';
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return 'Invalid';
+  return d.toLocaleString();
+}
+
 /**
  * STAGING-ONLY Testing Center & Release Readiness Dashboard.
  * Strictly gated by `isStaging() && isTestingAllowed() && adminScope === 'super_admin'`.
- * Completely unavailable in Development and Production builds.
+ * Backend RPCs also enforce active Super Admin + non-production checks.
+ * Completely excluded from Development and Production builds.
  */
 export function TestingCenterScreen({
   adminScope,
@@ -64,6 +111,10 @@ export function TestingCenterScreen({
   const [lastSimResult, setLastSimResult] = useState<string | null>(null);
   const [tab, setTab] = useState<'status' | 'seed' | 'payments' | 'release'>('status');
   const [checkingLive, setCheckingLive] = useState(false);
+  const [loadingSummary, setLoadingSummary] = useState(false);
+  const [resettingBatch, setResettingBatch] = useState(false);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [batchSummary, setBatchSummary] = useState<StagingBatchSummary | null>(null);
   const [liveChecks, setLiveChecks] = useState<{
     database: string;
     auth: string;
@@ -73,6 +124,46 @@ export function TestingCenterScreen({
     migrationReadiness: string;
     checkedAt: string;
   } | null>(null);
+
+  const allowed =
+    isStaging() &&
+    isTestingAllowed() &&
+    validation.config?.supabaseProjectRef !== KNOWN_PRODUCTION_PROJECT_REF &&
+    adminScope === 'super_admin';
+
+  const loadStagingSummary = useCallback(async () => {
+    if (!allowed) return;
+    setLoadingSummary(true);
+    setSummaryError(null);
+    try {
+      assertTargetNotProduction(env, validation.config?.supabaseProjectRef, 'testing_center_summary');
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { getSupabaseClient } = require('@quickcut/shared') as typeof import('@quickcut/shared');
+      const sb = getSupabaseClient();
+      const rpc = sb.rpc.bind(sb) as unknown as (
+        fn: string,
+        args: Record<string, unknown>
+      ) => Promise<{ data: unknown; error: { message?: string } | null }>;
+      const { data, error } = await rpc('get_staging_testing_center_summary', {
+        p_batch_id: DEFAULT_BATCH_ID
+      });
+      if (error) {
+        setSummaryError(error.message || 'Unable to load staging summary.');
+        return;
+      }
+      setBatchSummary(data as unknown as StagingBatchSummary);
+    } catch (err) {
+      setSummaryError(err instanceof Error ? err.message : 'Unable to load staging summary.');
+    } finally {
+      setLoadingSummary(false);
+    }
+  }, [allowed, env, validation.config?.supabaseProjectRef]);
+
+  useEffect(() => {
+    if (allowed) {
+      void loadStagingSummary();
+    }
+  }, [allowed, loadStagingSummary]);
 
   // Hard staging-only gate — never renders in production or non-staging builds
   if (!isStaging() || !isTestingAllowed()) {
@@ -142,6 +233,7 @@ export function TestingCenterScreen({
         migrationReadiness,
         checkedAt: new Date().toLocaleTimeString()
       });
+      await loadStagingSummary();
     } catch {
       setLiveChecks({
         database: 'ERROR',
@@ -157,17 +249,78 @@ export function TestingCenterScreen({
     }
   };
 
-  // Honest Release Readiness — never fakes 100% without verified staging evidence
+  const handleGenerateGuidance = () => {
+    try {
+      assertTargetNotProduction(env, validation.config?.supabaseProjectRef, 'testing_center_generate');
+      trimlyAlert(
+        'Generate Testing Data (Server-Side CLI)',
+        `For security, service-role keys are never stored inside mobile apps.\n\nRun in PowerShell against ${KNOWN_STAGING_PROJECT_REF}:\n\n$env:STAGING_SERVICE_ROLE_KEY="<staging-key>"\n$env:ALLOW_STAGING_SEED="yes"\nnpm run seed:staging:apply\n\nThen tap "Refresh Live Counts" here.`
+      );
+    } catch (err) {
+      trimlyAlert('Blocked', err instanceof Error ? err.message : 'Operation blocked.');
+    }
+  };
+
+  const performResetBatch = async () => {
+    setResettingBatch(true);
+    try {
+      assertTargetNotProduction(env, validation.config?.supabaseProjectRef, 'testing_center_reset');
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { getSupabaseClient } = require('@quickcut/shared') as typeof import('@quickcut/shared');
+      const sb = getSupabaseClient();
+      const rpc = sb.rpc.bind(sb) as unknown as (
+        fn: string,
+        args: Record<string, unknown>
+      ) => Promise<{ data: unknown; error: { message?: string } | null }>;
+      const { data, error } = await rpc('reset_staging_seed_batch', {
+        p_batch_id: DEFAULT_BATCH_ID,
+        p_confirm: `RESET ${DEFAULT_BATCH_ID}`
+      });
+      if (error) {
+        trimlyAlert('Reset Failed', error.message || 'Unable to reset staging batch.');
+        return;
+      }
+      const shopCount = (data as { shop_count_targeted?: number } | null)?.shop_count_targeted ?? 0;
+      const userCount = (data as { user_count_targeted?: number } | null)?.user_count_targeted ?? 0;
+      await loadStagingSummary();
+      trimlyAlert(
+        'Synthetic Data Reset',
+        `Removed tagged data for ${shopCount} salon(s) in batch ${DEFAULT_BATCH_ID}.\n\nTo also delete the ${userCount} @staging.trimly.test auth login(s), run:\nnpm run seed:staging:reset`
+      );
+    } catch (err) {
+      trimlyAlert('Reset Error', err instanceof Error ? err.message : 'Reset failed.');
+    } finally {
+      setResettingBatch(false);
+    }
+  };
+
+  const confirmReset = () => {
+    showConfirmDialog({
+      title: 'Reset Synthetic Batch Data?',
+      message: `Deletes ONLY records tagged [TRIMLY-TEST][BATCH:${DEFAULT_BATCH_ID}] on staging (${KNOWN_STAGING_PROJECT_REF}). Real accounts and non-test records are never touched.`,
+      confirmLabel: 'Reset Batch',
+      cancelLabel: 'Cancel',
+      destructive: true,
+      onConfirm: () => {
+        void performResetBatch();
+      }
+    });
+  };
+
+  const verificationOk = batchSummary?.last_verification?.ok === true;
+  const verificationFailures = batchSummary?.last_verification?.failures?.length ?? 0;
+  const hasVerification = Boolean(batchSummary?.last_verified_at);
+
   const readiness = computeReleaseReadiness({
-    totalTests: 0,
-    passedTests: 0,
-    failedTests: 0,
+    totalTests: hasVerification ? 19 : 0,
+    passedTests: hasVerification ? Math.max(0, 19 - verificationFailures) : 0,
+    failedTests: verificationFailures,
     criticalIssues: 0,
     highPriorityIssues: 0,
     envValid: validation.valid,
-    migrationsVerified: false,
+    migrationsVerified: Boolean(batchSummary),
     paymentConfigVerified: validation.config?.paymentMode !== 'live',
-    untestedFeatures: 1
+    untestedFeatures: verificationOk ? 0 : 1
   });
 
   const readinessTone =
@@ -178,6 +331,17 @@ export function TestingCenterScreen({
         : readiness.status === 'RED'
           ? 'danger'
           : 'neutral';
+
+  const batchStatusTone =
+    batchSummary?.batch_status === 'verified'
+      ? 'success'
+      : batchSummary?.batch_status === 'completed'
+        ? 'accent'
+        : batchSummary?.batch_status === 'interrupted'
+          ? 'danger'
+          : batchSummary?.batch_status === 'running'
+            ? 'warning'
+            : 'neutral';
 
   const triggerSimulation = (scenario: PaymentSimulationScenario, label: string) => {
     try {
@@ -192,22 +356,7 @@ export function TestingCenterScreen({
     }
   };
 
-  const confirmReset = () => {
-    showConfirmDialog({
-      title: 'Remove Tagged Synthetic Data?',
-      message:
-        'Targets ONLY synthetic records tagged with a [TRIMLY-TEST] batch ID / @staging.trimly.test. Never deletes real accounts. Run `npm run seed:staging:reset` with ALLOW_STAGING_SEED=yes to execute safely against xqkpasezsdcjezwojpbc.',
-      confirmLabel: 'View Command',
-      cancelLabel: 'Cancel',
-      destructive: true,
-      onConfirm: () => {
-        trimlyAlert(
-          'Safe Reset Command',
-          'Set ALLOW_STAGING_SEED=yes and run:\nnpm run seed:staging:reset'
-        );
-      }
-    });
-  };
+  const c = batchSummary?.counts;
 
   return (
     <Screen
@@ -313,24 +462,116 @@ export function TestingCenterScreen({
       {tab === 'seed' ? (
         <View style={styles.stack}>
           <Card style={styles.card}>
-            <AppText variant="subheading" weight="800">Synthetic Test Data Targets</AppText>
-            <AppText variant="caption" color="secondary">
-              Run `npm run seed:staging` in PowerShell (dry-run by default). Every record is tagged with a batch ID and zero real notifications are sent.
-            </AppText>
-            <StatusRow label="Cities" value={STAGING_CITIES.map(c => c.name).join(', ')} />
-            <StatusRow label="Salons" value={String(DEFAULT_STAGING_SEED_TARGETS.salons)} />
-            <StatusRow label="Customers" value={String(DEFAULT_STAGING_SEED_TARGETS.customers)} />
-            <StatusRow label="Owners / Staff" value={`${DEFAULT_STAGING_SEED_TARGETS.owners} / ${DEFAULT_STAGING_SEED_TARGETS.staff}`} />
-            <StatusRow label="Test Admin Roles" value={String(DEFAULT_STAGING_SEED_TARGETS.admins)} />
-            <StatusRow label="Appointments / Queues" value={`${DEFAULT_STAGING_SEED_TARGETS.appointments} / ${DEFAULT_STAGING_SEED_TARGETS.queueRecords}`} />
-            <StatusRow label="Reviews / Holidays" value={`${DEFAULT_STAGING_SEED_TARGETS.reviews} / ${DEFAULT_STAGING_SEED_TARGETS.holidays}`} />
-            <StatusRow label="Personas" value={String(STAGING_TEST_PERSONAS.length)} />
+            <View style={styles.headerRow}>
+              <AppText variant="subheading" weight="800" style={{ flex: 1 }}>
+                Live Staging Batch
+              </AppText>
+              <StatusPill
+                label={(batchSummary?.batch_status || 'unknown').toUpperCase()}
+                tone={batchStatusTone}
+              />
+            </View>
+            <StatusRow label="Batch ID" value={batchSummary?.batch_id || DEFAULT_BATCH_ID} />
+            <StatusRow
+              label="Last Successful Generation"
+              value={formatTimestamp(batchSummary?.last_completed_at)}
+            />
+            <StatusRow
+              label="Last Verification"
+              value={
+                batchSummary?.last_verified_at
+                  ? `${verificationOk ? 'PASSED' : `FAILED (${verificationFailures})`} • ${formatTimestamp(batchSummary.last_verified_at)}`
+                  : 'Not verified yet'
+              }
+            />
+            {summaryError ? (
+              <AppText variant="caption" color="danger">
+                {summaryError}
+              </AppText>
+            ) : null}
+            {batchSummary?.last_error ? (
+              <AppText variant="caption" color="danger">
+                Last error: {batchSummary.last_error}
+              </AppText>
+            ) : null}
           </Card>
 
+          <Card style={styles.card}>
+            <AppText variant="subheading" weight="800">Actual Staging Records</AppText>
+            <StatusRow
+              label="Total Testing Accounts"
+              value={`${c?.total_testing_accounts ?? 0} / 136`}
+            />
+            <StatusRow
+              label="Total Test Salons"
+              value={`${c?.test_salons ?? 0} / ${DEFAULT_STAGING_SEED_TARGETS.salons}`}
+            />
+            <StatusRow
+              label="Total Customers"
+              value={`${c?.customers ?? 0} / ${DEFAULT_STAGING_SEED_TARGETS.customers}`}
+            />
+            <StatusRow
+              label="Total Owners / Staff"
+              value={`${c?.owners ?? 0} / ${c?.staff ?? 0} (target ${DEFAULT_STAGING_SEED_TARGETS.owners} / ${DEFAULT_STAGING_SEED_TARGETS.staff})`}
+            />
+            <StatusRow
+              label="Admin Accounts"
+              value={`${c?.admins ?? 0} / ${DEFAULT_STAGING_SEED_TARGETS.admins}`}
+            />
+            <StatusRow
+              label="Total Bookings (Appts + Queue)"
+              value={`${c?.total_bookings ?? 0} (${c?.appointments ?? 0} + ${c?.queue_entries ?? 0})`}
+            />
+            <StatusRow
+              label="Services / Reviews"
+              value={`${c?.services ?? 0} / ${c?.reviews ?? 0}`}
+            />
+            <StatusRow
+              label="Wallet Credits / Holidays / Attendance"
+              value={`${c?.wallet_credits ?? 0} / ${c?.holidays ?? 0} / ${c?.attendance_records ?? 0}`}
+            />
+            <StatusRow
+              label="Cities"
+              value={STAGING_CITIES.map(city => city.name).join(', ')}
+            />
+            <StatusRow
+              label="Personas Configured"
+              value={String(STAGING_TEST_PERSONAS.length)}
+            />
+          </Card>
+
+          {batchSummary?.admin_role_breakdown &&
+          Object.keys(batchSummary.admin_role_breakdown).length > 0 ? (
+            <Card style={styles.card}>
+              <AppText variant="subheading" weight="800">Admin Role Verification</AppText>
+              {Object.entries(batchSummary.admin_role_breakdown).map(([role, count]) => (
+                <StatusRow key={role} label={role} value={String(count)} />
+              ))}
+            </Card>
+          ) : null}
+
           <Button
-            label="Remove Only Tagged Synthetic Data"
+            label={loadingSummary ? 'Refreshing...' : 'Refresh Live Counts'}
+            icon="refresh-outline"
+            variant="outline"
+            loading={loadingSummary}
+            fullWidth
+            onPress={() => void loadStagingSummary()}
+          />
+
+          <Button
+            label="Generate Testing Data"
+            icon="construct-outline"
+            variant="primary"
+            fullWidth
+            onPress={handleGenerateGuidance}
+          />
+
+          <Button
+            label={resettingBatch ? 'Resetting Batch...' : 'Reset Synthetic Data'}
             icon="trash-outline"
             variant="danger"
+            loading={resettingBatch}
             fullWidth
             onPress={confirmReset}
           />
@@ -392,6 +633,10 @@ export function TestingCenterScreen({
             <StatusRow
               label="Environment Validation"
               value={validation.valid ? 'Passed' : 'Failed'}
+            />
+            <StatusRow
+              label="Staging Seed Verification"
+              value={verificationOk ? 'Verified' : hasVerification ? 'Failed' : 'Pending'}
             />
             {readiness.reasons.map((r, i) => (
               <AppText key={`rr-${i}`} variant="caption" color="secondary">
