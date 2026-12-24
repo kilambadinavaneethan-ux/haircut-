@@ -11,7 +11,7 @@ import {
   Input,
   Screen,
   SectionCard,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme
 } from '@quickcut/ui';
 import {
@@ -38,6 +38,7 @@ function formatInr(paise: number): string {
 }
 
 export function CustomerAnalyticsScreen({ bottomInset, onBack }: CustomerAnalyticsScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const [period, setPeriod] = useState<AnalyticsPeriodKey>('30d');
   const [customFrom, setCustomFrom] = useState('');
@@ -82,11 +83,7 @@ export function CustomerAnalyticsScreen({ bottomInset, onBack }: CustomerAnalyti
   };
 
   return (
-    <Screen
-      scroll
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + bottomInset}
-      edges={['left', 'right']}
-    >
+    <Screen scroll bottomPadding={tabBarHeight + bottomInset} edges={['left', 'right']}>
       <View style={styles.headerRow}>
         <TouchableOpacity
           onPress={onBack}
@@ -150,9 +147,7 @@ export function CustomerAnalyticsScreen({ bottomInset, onBack }: CustomerAnalyti
             label="Apply Range"
             variant="primary"
             size="sm"
-            onPress={() =>
-              void loadReport('custom', { startDate: customFrom, endDate: customTo })
-            }
+            onPress={() => void loadReport('custom', { startDate: customFrom, endDate: customTo })}
           />
         </View>
       ) : null}
@@ -223,7 +218,10 @@ export function CustomerAnalyticsScreen({ bottomInset, onBack }: CustomerAnalyti
 
           {/* Section 3: Customer Retention */}
           <SectionCard title="Customer Retention">
-            <Row label="Active Customers (Period)" value={String(report.retention.activeCustomers)} />
+            <Row
+              label="Active Customers (Period)"
+              value={String(report.retention.activeCustomers)}
+            />
             <Row label="First-Time Customers" value={String(report.retention.firstTimeCustomers)} />
             <Row label="Returning Customers" value={String(report.retention.returningCustomers)} />
             <Row
@@ -259,8 +257,8 @@ export function CustomerAnalyticsScreen({ bottomInset, onBack }: CustomerAnalyti
                   </AppText>
                 </View>
                 <AppText variant="micro" color="secondary">
-                  Men&apos;s: {row.men} ({row.menPct}%) · Women&apos;s: {row.women} ({row.womenPct}%)
-                  · Unisex: {row.unisex} ({row.unisexPct}%) · Unclassified: {row.unclassified}
+                  Men&apos;s: {row.men} ({row.menPct}%) · Women&apos;s: {row.women} ({row.womenPct}
+                  %) · Unisex: {row.unisex} ({row.unisexPct}%) · Unclassified: {row.unclassified}
                 </AppText>
               </Card>
             ))}
@@ -272,7 +270,10 @@ export function CustomerAnalyticsScreen({ bottomInset, onBack }: CustomerAnalyti
           {/* Section 5: Gender-Based Revenue Breakdown */}
           <SectionCard title="Revenue & Fee Breakdown">
             <Row label="Male Service Value" value={formatInr(report.revenue.maleServicePaise)} />
-            <Row label="Female Service Value" value={formatInr(report.revenue.femaleServicePaise)} />
+            <Row
+              label="Female Service Value"
+              value={formatInr(report.revenue.femaleServicePaise)}
+            />
             <Row
               label="Unspecified Service Value"
               value={formatInr(report.revenue.unspecifiedServicePaise)}
@@ -281,8 +282,14 @@ export function CustomerAnalyticsScreen({ bottomInset, onBack }: CustomerAnalyti
               label="Anonymous Walk-in Value"
               value={formatInr(report.revenue.guestServicePaise)}
             />
-            <Row label="Online Convenience Fees" value={formatInr(report.revenue.onlineFeesPaise)} />
-            <Row label="Walk-in Convenience Fees" value={formatInr(report.revenue.walkinFeesPaise)} />
+            <Row
+              label="Online Convenience Fees"
+              value={formatInr(report.revenue.onlineFeesPaise)}
+            />
+            <Row
+              label="Walk-in Convenience Fees"
+              value={formatInr(report.revenue.walkinFeesPaise)}
+            />
             <Row label="Refunded Fees" value={formatInr(report.revenue.refundPaise)} />
             <Row label="Net Convenience Fees" value={formatInr(report.revenue.netFeesPaise)} />
           </SectionCard>

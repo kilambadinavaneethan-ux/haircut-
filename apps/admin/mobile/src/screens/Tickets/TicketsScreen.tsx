@@ -8,7 +8,7 @@ import {
   ErrorBanner,
   FilterChips,
   Screen,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme
 } from '@quickcut/ui';
 import { TicketCard } from './TicketCard';
@@ -50,6 +50,7 @@ export function TicketsScreen({
   onRefresh,
   onResolveTicket
 }: TicketsScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const [statusFilter, setStatusFilter] = useState<'all' | TicketStatus>('all');
   const [priorityFilter, setPriorityFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all');
@@ -69,7 +70,7 @@ export function TicketsScreen({
       scroll
       refreshing={refreshing}
       onRefresh={onRefresh}
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + bottomInset}
+      bottomPadding={tabBarHeight + bottomInset}
       edges={['left', 'right']}
     >
       {onBack ? (

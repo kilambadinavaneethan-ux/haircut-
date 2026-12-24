@@ -1,11 +1,6 @@
+import { useResponsiveLayout } from '@quickcut/ui';
 import React, { useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Share,
-  StyleSheet,
-  TouchableOpacity,
-  View
-} from 'react-native';
+import { ActivityIndicator, Share, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type Language, type Shop } from '@quickcut/shared';
 import {
@@ -94,6 +89,8 @@ export function FeesSettlementsTab({
   onDecideDispute,
   onRefresh
 }: FeesSettlementsTabProps) {
+  const layout = useResponsiveLayout();
+  const tileSize = layout.tileStyle(4);
   const theme = useTheme();
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<SettlementSortKey>('highest_pending');
@@ -108,7 +105,9 @@ export function FeesSettlementsTab({
   const [detailRow, setDetailRow] = useState<SettlementShopRow | null>(null);
   const [recordOpen, setRecordOpen] = useState(false);
   const [recordAmount, setRecordAmount] = useState('');
-  const [recordMethod, setRecordMethod] = useState<'upi' | 'bank_transfer' | 'cash' | 'gateway'>('upi');
+  const [recordMethod, setRecordMethod] = useState<'upi' | 'bank_transfer' | 'cash' | 'gateway'>(
+    'upi'
+  );
   const [recordRef, setRecordRef] = useState('');
   const [recordDate, setRecordDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [recordNotes, setRecordNotes] = useState('');
@@ -257,7 +256,7 @@ export function FeesSettlementsTab({
     <View style={styles.container}>
       {/* Compact 4-Metric Summary */}
       <View style={styles.summaryGrid}>
-        <Card padding={10} style={styles.summaryCard}>
+        <Card padding={10} style={[styles.summaryCard, tileSize]}>
           <AppText variant="micro" color="secondary" weight="600">
             Total Pending
           </AppText>
@@ -269,7 +268,7 @@ export function FeesSettlementsTab({
             {formatInr(overview?.total_pending_paise ?? 0)}
           </AppText>
         </Card>
-        <Card padding={10} style={styles.summaryCard}>
+        <Card padding={10} style={[styles.summaryCard, tileSize]}>
           <AppText variant="micro" color="secondary" weight="600">
             Total Settled
           </AppText>
@@ -281,7 +280,7 @@ export function FeesSettlementsTab({
             {formatInr(overview?.total_settled_paise ?? 0)}
           </AppText>
         </Card>
-        <Card padding={10} style={styles.summaryCard}>
+        <Card padding={10} style={[styles.summaryCard, tileSize]}>
           <AppText variant="micro" color="secondary" weight="600">
             Outstanding Salons
           </AppText>
@@ -289,7 +288,7 @@ export function FeesSettlementsTab({
             {outstandingSalonsCount}
           </AppText>
         </Card>
-        <Card padding={10} style={styles.summaryCard}>
+        <Card padding={10} style={[styles.summaryCard, tileSize]}>
           <AppText variant="micro" color="secondary" weight="600">
             Open Disputes
           </AppText>
@@ -325,7 +324,13 @@ export function FeesSettlementsTab({
             { backgroundColor: theme.colors.surface, borderColor: theme.colors.borderStrong }
           ]}
         >
-          <AppText variant="caption" weight="700" color="primary" numberOfLines={1} style={styles.flexShrink}>
+          <AppText
+            variant="caption"
+            weight="700"
+            color="primary"
+            numberOfLines={1}
+            style={styles.flexShrink}
+          >
             {activeStatusLabel}
           </AppText>
           <Ionicons name="chevron-down" size={14} color={theme.colors.textSecondary} />
@@ -527,7 +532,11 @@ export function FeesSettlementsTab({
       </ModalSheet>
 
       {/* Sort Dropdown */}
-      <ModalSheet visible={sortSheetOpen} onClose={() => setSortSheetOpen(false)} title="Sort Salons">
+      <ModalSheet
+        visible={sortSheetOpen}
+        onClose={() => setSortSheetOpen(false)}
+        title="Sort Salons"
+      >
         {SORT_OPTIONS.map((opt, idx) => {
           const active = opt.key === sortBy;
           return (
@@ -681,16 +690,35 @@ export function FeesSettlementsTab({
                 {balanceError}
               </AppText>
             ) : !balance ? (
-              <ActivityIndicator size="small" color={theme.colors.accent} style={{ marginVertical: 10 }} />
+              <ActivityIndicator
+                size="small"
+                color={theme.colors.accent}
+                style={{ marginVertical: 10 }}
+              />
             ) : (
               <>
-                <DetailRow label="Eligible Walk-in Bookings" value={String(balance.eligible_count)} />
-                <DetailRow label="Convenience Fees Collected" value={formatInr(balance.collected_paise)} />
+                <DetailRow
+                  label="Eligible Walk-in Bookings"
+                  value={String(balance.eligible_count)}
+                />
+                <DetailRow
+                  label="Convenience Fees Collected"
+                  value={formatInr(balance.collected_paise)}
+                />
                 <DetailRow label="Uncollected Fees" value={formatInr(balance.uncollected_paise)} />
-                <DetailRow label="Payments Received (Settled)" value={formatInr(balance.settled_paise)} />
-                <DetailRow label="Adjustments / Reversed" value={formatInr(balance.reversed_paise)} />
+                <DetailRow
+                  label="Payments Received (Settled)"
+                  value={formatInr(balance.settled_paise)}
+                />
+                <DetailRow
+                  label="Adjustments / Reversed"
+                  value={formatInr(balance.reversed_paise)}
+                />
                 <DetailRow label="Refunds" value={formatInr(balance.refunded_paise)} />
-                <DetailRow label="Current Outstanding Balance" value={formatInr(balance.balance_paise)} />
+                <DetailRow
+                  label="Current Outstanding Balance"
+                  value={formatInr(balance.balance_paise)}
+                />
                 <DetailRow label="Next Due Date" value={balance.next_due || '—'} isLast />
               </>
             )}
@@ -703,7 +731,12 @@ export function FeesSettlementsTab({
                 {balance.disputes.map(d => (
                   <Card key={d.id} muted padding={10} style={styles.disputeCard}>
                     <View style={styles.cardTopRow}>
-                      <AppText variant="caption" weight="700" color="primary" style={styles.flexOne}>
+                      <AppText
+                        variant="caption"
+                        weight="700"
+                        color="primary"
+                        style={styles.flexOne}
+                      >
                         {d.reason}
                       </AppText>
                       <StatusPill
@@ -742,10 +775,7 @@ export function FeesSettlementsTab({
                 {balance.entries.slice(0, 20).map((e, idx) => (
                   <View
                     key={e.id || idx}
-                    style={[
-                      styles.ledgerRow,
-                      { borderBottomColor: theme.colors.borderSubtle }
-                    ]}
+                    style={[styles.ledgerRow, { borderBottomColor: theme.colors.borderSubtle }]}
                   >
                     <View style={styles.flexOne}>
                       <AppText variant="caption" weight="700" color="primary">
@@ -796,7 +826,9 @@ export function FeesSettlementsTab({
               variant="accent"
               disabled={submittingRecord}
               onPress={
-                recordConfirming ? () => void handleSubmitSettlement() : handleValidateAndPreviewSettlement
+                recordConfirming
+                  ? () => void handleSubmitSettlement()
+                  : handleValidateAndPreviewSettlement
               }
               style={styles.flexOne}
             />
@@ -809,11 +841,19 @@ export function FeesSettlementsTab({
               Confirm Settlement Receipt
             </AppText>
             <DetailRow label="Salon" value={detailRow.shop_name} />
-            <DetailRow label="Amount Received" value={formatInr(Math.round(Number(recordAmount) * 100))} />
-            <DetailRow label="Payment Method" value={recordMethod.replace('_', ' ').toUpperCase()} />
+            <DetailRow
+              label="Amount Received"
+              value={formatInr(Math.round(Number(recordAmount) * 100))}
+            />
+            <DetailRow
+              label="Payment Method"
+              value={recordMethod.replace('_', ' ').toUpperCase()}
+            />
             <DetailRow label="Transaction Ref" value={recordRef} />
             <DetailRow label="Payment Date" value={recordDate} isLast={!recordNotes.trim()} />
-            {recordNotes.trim() ? <DetailRow label="Notes" value={recordNotes.trim()} isLast /> : null}
+            {recordNotes.trim() ? (
+              <DetailRow label="Notes" value={recordNotes.trim()} isLast />
+            ) : null}
           </View>
         ) : (
           <View style={styles.detailBody}>
@@ -954,7 +994,6 @@ const styles = StyleSheet.create({
     gap: 8
   },
   summaryCard: {
-    width: '48.6%',
     gap: 2,
     borderRadius: 14
   },

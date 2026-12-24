@@ -10,7 +10,7 @@ import {
   ModalSheet,
   Screen,
   StatusPill,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme
 } from '@quickcut/ui';
 
@@ -52,6 +52,7 @@ export function MySalonsScreen({
   onOpenLocation,
   onOpenHolidays
 }: MySalonsScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [menuShop, setMenuShop] = useState<Shop | null>(null);
@@ -60,7 +61,7 @@ export function MySalonsScreen({
   return (
     <Screen
       scroll
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + Math.max(insets.bottom, 12) + 20}
+      bottomPadding={tabBarHeight + Math.max(insets.bottom, 12) + 20}
       edges={['left', 'right']}
     >
       <View style={styles.topHeader}>
@@ -70,13 +71,7 @@ export function MySalonsScreen({
         <AppText variant="heading" weight="800" style={styles.headerTitle}>
           My Salons
         </AppText>
-        <Button
-          label="Add Salon"
-          variant="primary"
-          size="sm"
-          icon="add"
-          onPress={onOpenAddShop}
-        />
+        <Button label="Add Salon" variant="primary" size="sm" icon="add" onPress={onOpenAddShop} />
       </View>
 
       <View style={styles.cardsGap}>

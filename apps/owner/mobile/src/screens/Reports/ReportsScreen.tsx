@@ -17,7 +17,7 @@ import {
   FilterChips,
   Screen,
   SectionCard,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme,
   trimlyAlert
 } from '@quickcut/ui';
@@ -42,6 +42,7 @@ export function ReportsScreen({
   barbers,
   onBack
 }: ReportsScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const [period, setPeriod] = useState<StatsPeriod>('today');
   const [perfModalOpen, setPerfModalOpen] = useState(false);
@@ -127,10 +128,7 @@ export function ReportsScreen({
       serviceCounts.set(svcName, prevSvc);
 
       if (e.barber_id) {
-        const bName =
-          e.barber?.name ||
-          barbers.find(b => b.id === e.barber_id)?.name ||
-          'Stylist';
+        const bName = e.barber?.name || barbers.find(b => b.id === e.barber_id)?.name || 'Stylist';
         const prevB = barberCounts.get(e.barber_id) ?? { name: bName, count: 0, revenueRupees: 0 };
         prevB.count += 1;
         prevB.revenueRupees += rev;
@@ -148,7 +146,9 @@ export function ReportsScreen({
       noShowCount,
       avgWaitMin: waitN > 0 ? Math.round(waitSum / waitN) : 0,
       avgDurMin: durN > 0 ? Math.round(durSum / durN) : 0,
-      topServices: Array.from(serviceCounts.values()).sort((a, b) => b.count - a.count).slice(0, 5),
+      topServices: Array.from(serviceCounts.values())
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 5),
       staffPerf: Array.from(barberCounts.values()).sort((a, b) => b.count - a.count)
     };
   }, [activeQueueEntries, barbers, periodCompleted, report.revenueToday]);
@@ -211,7 +211,7 @@ export function ReportsScreen({
       scroll
       refreshing={finance.busy}
       onRefresh={finance.refresh}
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 28}
+      bottomPadding={tabBarHeight + 28}
       edges={['left', 'right']}
     >
       {/* Back Header */}
@@ -247,21 +247,32 @@ export function ReportsScreen({
 
       {/* Revenue & P&L Summary */}
       <View style={styles.sectionGap}>
-        <SectionCard title="Financial Summary" subtitle="100% of service revenue (excludes convenience fees)">
+        <SectionCard
+          title="Financial Summary"
+          subtitle="100% of service revenue (excludes convenience fees)"
+        >
           <View style={styles.metricRow}>
-            <AppText variant="body" color="secondary">Service revenue</AppText>
+            <AppText variant="body" color="secondary">
+              Service revenue
+            </AppText>
             <AppText variant="subheading" weight="800">
               ₹{metrics.revenueRupees.toLocaleString('en-IN')}
             </AppText>
           </View>
           <View style={styles.metricRow}>
-            <AppText variant="body" color="secondary">Recorded expenses</AppText>
+            <AppText variant="body" color="secondary">
+              Recorded expenses
+            </AppText>
             <AppText variant="body" weight="700" color="danger">
               ₹{Math.round(expensesPaise / 100).toLocaleString('en-IN')}
             </AppText>
           </View>
-          <View style={[styles.metricRow, styles.totalRow, { borderTopColor: theme.colors.border }]}>
-            <AppText variant="body" weight="800">Net (Revenue − Expenses)</AppText>
+          <View
+            style={[styles.metricRow, styles.totalRow, { borderTopColor: theme.colors.border }]}
+          >
+            <AppText variant="body" weight="800">
+              Net (Revenue − Expenses)
+            </AppText>
             <AppText
               variant="subheading"
               weight="800"
@@ -277,34 +288,52 @@ export function ReportsScreen({
       <View style={styles.sectionGap}>
         <SectionCard title="Service & Customer Breakdown">
           <View style={styles.metricRow}>
-            <AppText variant="caption" color="secondary">Completed services</AppText>
-            <AppText variant="body" weight="700">{metrics.servedCount}</AppText>
+            <AppText variant="caption" color="secondary">
+              Completed services
+            </AppText>
+            <AppText variant="body" weight="700">
+              {metrics.servedCount}
+            </AppText>
           </View>
           <View style={styles.metricRow}>
-            <AppText variant="caption" color="secondary">Avg revenue per customer</AppText>
-            <AppText variant="body" weight="700">₹{metrics.avgRevenue}</AppText>
+            <AppText variant="caption" color="secondary">
+              Avg revenue per customer
+            </AppText>
+            <AppText variant="body" weight="700">
+              ₹{metrics.avgRevenue}
+            </AppText>
           </View>
           <View style={styles.metricRow}>
-            <AppText variant="caption" color="secondary">Online / Walk-in customers</AppText>
+            <AppText variant="caption" color="secondary">
+              Online / Walk-in customers
+            </AppText>
             <AppText variant="body" weight="700">
               {metrics.onlineCount} / {metrics.walkinCount}
             </AppText>
           </View>
           <View style={styles.metricRow}>
-            <AppText variant="caption" color="secondary">Cancelled / Absent (active)</AppText>
+            <AppText variant="caption" color="secondary">
+              Cancelled / Absent (active)
+            </AppText>
             <AppText variant="body" weight="700">
               {metrics.cancelledCount} / {metrics.noShowCount}
             </AppText>
           </View>
           <View style={styles.metricRow}>
-            <AppText variant="caption" color="secondary">Avg wait / Avg service duration</AppText>
+            <AppText variant="caption" color="secondary">
+              Avg wait / Avg service duration
+            </AppText>
             <AppText variant="body" weight="700">
               {metrics.avgWaitMin}m / {metrics.avgDurMin}m
             </AppText>
           </View>
           <View style={styles.metricRow}>
-            <AppText variant="caption" color="secondary">Upcoming appointments</AppText>
-            <AppText variant="body" weight="700">{appointments.length}</AppText>
+            <AppText variant="caption" color="secondary">
+              Upcoming appointments
+            </AppText>
+            <AppText variant="body" weight="700">
+              {appointments.length}
+            </AppText>
           </View>
         </SectionCard>
       </View>
@@ -313,7 +342,9 @@ export function ReportsScreen({
       <View style={styles.sectionGap}>
         <SectionCard title="Popular Services">
           {metrics.topServices.length === 0 ? (
-            <AppText variant="caption" color="muted">No completed services in this period.</AppText>
+            <AppText variant="caption" color="muted">
+              No completed services in this period.
+            </AppText>
           ) : (
             metrics.topServices.map(svc => (
               <View key={svc.name} style={styles.metricRow}>
@@ -333,7 +364,9 @@ export function ReportsScreen({
       <View style={styles.sectionGap}>
         <SectionCard title="Staff Performance">
           {metrics.staffPerf.length === 0 ? (
-            <AppText variant="caption" color="muted">No staff service records in this period.</AppText>
+            <AppText variant="caption" color="muted">
+              No staff service records in this period.
+            </AppText>
           ) : (
             metrics.staffPerf.map(st => (
               <View key={st.name} style={styles.metricRow}>

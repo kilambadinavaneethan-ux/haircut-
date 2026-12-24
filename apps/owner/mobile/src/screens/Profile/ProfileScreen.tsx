@@ -14,7 +14,7 @@ import {
   Screen,
   SectionCard,
   showConfirmDialog,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   usePreferences,
   useTheme,
   trimlyAlert
@@ -74,6 +74,7 @@ export function ProfileScreen({
   onSaveShopLocation,
   onSignOut
 }: ProfileScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { display, change } = usePreferences();
@@ -199,7 +200,7 @@ export function ProfileScreen({
   return (
     <Screen
       scroll
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + Math.max(insets.bottom, 12) + 20}
+      bottomPadding={tabBarHeight + Math.max(insets.bottom, 12) + 20}
       edges={['left', 'right']}
     >
       {/* 1. COMPACT OWNER HEADER */}
@@ -364,11 +365,7 @@ export function ProfileScreen({
             onPress={() => setNotificationsOpen(true)}
             style={[styles.menuRow, { borderBottomColor: theme.colors.borderSubtle }]}
           >
-            <Ionicons
-              name="notifications-outline"
-              size={20}
-              color={theme.colors.textSecondary}
-            />
+            <Ionicons name="notifications-outline" size={20} color={theme.colors.textSecondary} />
             <AppText variant="body" weight="600" style={styles.menuTitle}>
               Notifications
             </AppText>
@@ -504,9 +501,7 @@ export function ProfileScreen({
               <View style={styles.calendarHeader}>
                 <Pressable
                   onPress={() =>
-                    setCalendarMonth(
-                      prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1)
-                    )
+                    setCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))
                   }
                   hitSlop={8}
                 >
@@ -517,9 +512,7 @@ export function ProfileScreen({
                 </AppText>
                 <Pressable
                   onPress={() =>
-                    setCalendarMonth(
-                      prev => new Date(prev.getFullYear(), prev.getMonth() + 1, 1)
-                    )
+                    setCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))
                   }
                   hitSlop={8}
                 >
@@ -586,7 +579,9 @@ export function ProfileScreen({
             finance.holidays.map(h => (
               <View key={h.id} style={styles.holidayRow}>
                 <View style={styles.menuTitleCol}>
-                  <AppText variant="body" weight="700">{h.holiday_date}</AppText>
+                  <AppText variant="body" weight="700">
+                    {h.holiday_date}
+                  </AppText>
                   <AppText variant="caption" color="secondary">
                     {h.reason || 'Shop Holiday'}
                   </AppText>
@@ -754,8 +749,12 @@ export function ProfileScreen({
             />
           </View>
           <View style={[styles.versionRow, { borderTopColor: theme.colors.borderSubtle }]}>
-            <AppText variant="caption" color="secondary">Application version</AppText>
-            <AppText variant="caption" weight="700">1.0.0</AppText>
+            <AppText variant="caption" color="secondary">
+              Application version
+            </AppText>
+            <AppText variant="caption" weight="700">
+              1.0.0
+            </AppText>
           </View>
         </View>
       </ModalSheet>

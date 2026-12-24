@@ -9,7 +9,7 @@ import {
   ErrorBanner,
   FilterChips,
   Screen,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme
 } from '@quickcut/ui';
 import { AUDIT_ACTION_FILTERS, AUDIT_DATE_RANGES, AuditDateRange } from '../../constants/admin';
@@ -40,6 +40,7 @@ export function AuditScreen({
   onBack,
   onLoadPage
 }: AuditScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const [actionFilter, setActionFilter] = useState('all');
   const [dateRange, setDateRange] = useState<AuditDateRange>('all');
@@ -53,7 +54,7 @@ export function AuditScreen({
       scroll
       refreshing={loading}
       onRefresh={() => void onLoadPage({ actionFilter, dateRange, reset: true })}
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + bottomInset}
+      bottomPadding={tabBarHeight + bottomInset}
       edges={['left', 'right']}
     >
       {onBack ? (

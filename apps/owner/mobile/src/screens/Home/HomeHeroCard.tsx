@@ -1,3 +1,4 @@
+import { useResponsiveLayout } from '@quickcut/ui';
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -36,6 +37,8 @@ export function HomeHeroCard({
   onPressWaiting,
   onPressInService
 }: HomeHeroCardProps) {
+  const layout = useResponsiveLayout();
+  const tileSize = layout.tileStyle(4);
   const theme = useTheme();
   const paused = !!activeShop.is_queue_paused;
   const greeting = ownerT(getTimeGreetingKey(), language);
@@ -95,6 +98,7 @@ export function HomeHeroCard({
           accessibilityLabel={`Revenue today ₹${stats.revenueToday.toLocaleString()}`}
           style={({ pressed }) => [
             styles.statCell,
+            tileSize,
             {
               backgroundColor: theme.colors.accentSoft,
               borderColor: theme.colors.accentBorder,
@@ -120,6 +124,7 @@ export function HomeHeroCard({
           accessibilityLabel={`Completed services today ${stats.servedToday}`}
           style={({ pressed }) => [
             styles.statCell,
+            tileSize,
             {
               backgroundColor: theme.colors.accentSoft,
               borderColor: theme.colors.accentBorder,
@@ -145,6 +150,7 @@ export function HomeHeroCard({
           accessibilityLabel={`Waiting customers ${stats.waitingNow}`}
           style={({ pressed }) => [
             styles.statCell,
+            tileSize,
             {
               backgroundColor: theme.colors.accentSoft,
               borderColor: theme.colors.accentBorder,
@@ -170,6 +176,7 @@ export function HomeHeroCard({
           accessibilityLabel={`In service ${stats.inChairNow}`}
           style={({ pressed }) => [
             styles.statCell,
+            tileSize,
             {
               backgroundColor: theme.colors.accentSoft,
               borderColor: theme.colors.accentBorder,
@@ -200,6 +207,7 @@ const styles = StyleSheet.create({
     gap: 8
   },
   headerRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -232,7 +240,6 @@ const styles = StyleSheet.create({
     gap: 8
   },
   statCell: {
-    width: '48%',
     flexGrow: 1,
     borderWidth: 1,
     paddingHorizontal: 12,
@@ -240,6 +247,7 @@ const styles = StyleSheet.create({
     gap: 2
   },
   statTop: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

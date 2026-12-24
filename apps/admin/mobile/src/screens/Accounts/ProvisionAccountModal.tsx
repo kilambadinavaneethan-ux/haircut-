@@ -132,12 +132,9 @@ export function ProvisionAccountModal({
     [canCreateAdmin]
   );
 
-  const selectedRoleItem = newRole ? availableRoles.find(r => r.key === newRole) ?? null : null;
+  const selectedRoleItem = newRole ? (availableRoles.find(r => r.key === newRole) ?? null) : null;
 
-  const eligibleSalons = useMemo(
-    () => shops.filter(s => s.status !== 'suspended'),
-    [shops]
-  );
+  const eligibleSalons = useMemo(() => shops.filter(s => s.status !== 'suspended'), [shops]);
 
   const filteredSalons = useMemo(() => {
     const q = salonSearch.trim().toLowerCase();
@@ -148,7 +145,7 @@ export function ProvisionAccountModal({
   }, [eligibleSalons, salonSearch]);
 
   const selectedSalon = selectedShopId
-    ? eligibleSalons.find(s => s.id === selectedShopId) ?? null
+    ? (eligibleSalons.find(s => s.id === selectedShopId) ?? null)
     : null;
 
   return (
@@ -394,11 +391,7 @@ export function ProvisionAccountModal({
                         }
                       ]}
                     >
-                      <AppText
-                        variant="micro"
-                        weight="700"
-                        color={active ? 'onInk' : 'primary'}
-                      >
+                      <AppText variant="micro" weight="700" color={active ? 'onInk' : 'primary'}>
                         {item.label}
                       </AppText>
                     </TouchableOpacity>
@@ -653,7 +646,12 @@ export function ProvisionAccountModal({
             placeholder="Search salon name or city..."
           />
           {filteredSalons.length === 0 ? (
-            <AppText variant="caption" color="secondary" align="center" style={{ paddingVertical: 14 }}>
+            <AppText
+              variant="caption"
+              color="secondary"
+              align="center"
+              style={{ paddingVertical: 14 }}
+            >
               No matching salons found.
             </AppText>
           ) : (
@@ -728,10 +726,14 @@ const styles = StyleSheet.create({
   },
   genderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10
   },
   genderOption: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 154,
+    minWidth: 0,
     minHeight: 44,
     borderRadius: 12,
     borderWidth: 1.5,
@@ -765,6 +767,7 @@ const styles = StyleSheet.create({
   },
   pwHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 4
@@ -778,12 +781,10 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10
   },
-  flexBtn: {
-    flex: 1,
-    minHeight: 48
-  },
+  flexBtn: { flexGrow: 1, flexShrink: 1, flexBasis: 154, minWidth: 0, minHeight: 48 },
   sheetRow: {
     flexDirection: 'row',
     alignItems: 'center',

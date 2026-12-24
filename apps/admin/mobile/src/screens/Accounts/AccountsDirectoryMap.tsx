@@ -1,3 +1,4 @@
+import { useResponsiveLayout } from '@quickcut/ui';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -8,7 +9,6 @@ import {
   Platform,
   StyleSheet,
   TouchableOpacity,
-  useWindowDimensions,
   View
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,7 +35,7 @@ import {
   LoadingSkeleton,
   ModalSheet,
   SearchBar,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme
 } from '@quickcut/ui';
 import { type AdminBarberItem, type AdminShopStaffItem } from '../../constants/admin';
@@ -123,9 +123,10 @@ export function AccountsDirectoryMap({
   onEditRole,
   onManageAccess
 }: AccountsDirectoryMapProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { width: screenWidth } = useWindowDimensions();
+  const { usableWidth } = useResponsiveLayout();
   const mapSupported = Platform.OS !== 'web';
 
   const [fullScreen, setFullScreen] = useState(false);
@@ -147,7 +148,7 @@ export function AccountsDirectoryMap({
   const hadZeroMarkersForFilterRef = useRef(true);
   const lastSignatureRef = useRef('');
 
-  const cardWidth = Math.round(screenWidth - 32);
+  const cardWidth = Math.round(Math.min(440, usableWidth - 32));
   const snapInterval = cardWidth + CARD_GAP;
 
   const mapPins = useMemo<FreeMapShopPin[]>(
@@ -181,7 +182,7 @@ export function AccountsDirectoryMap({
     }
   }, [mappableAccounts, selectedMarkerKey]);
 
-  const tabClearance = Math.max(bottomInset, 10) + UI_FLOATING_TAB_BAR_HEIGHT + 12;
+  const tabClearance = Math.max(bottomInset, 10) + tabBarHeight + 12;
   const activeBottomBase = fullScreen ? Math.max(insets.bottom, 12) + 8 : tabClearance;
   const topOverlayHeight = (fullScreen ? Math.max(insets.top, 8) : 0) + (dataError ? 198 : 154);
   const mapBottomPadding =
@@ -307,7 +308,10 @@ export function AccountsDirectoryMap({
   const mappableSignature = useMemo(
     () =>
       mappableAccounts
-        .map(a => `${a.markerKey}:${a.gender || ''}:${a.latitude?.toFixed(4)}:${a.longitude?.toFixed(4)}`)
+        .map(
+          a =>
+            `${a.markerKey}:${a.gender || ''}:${a.latitude?.toFixed(4)}:${a.longitude?.toFixed(4)}`
+        )
         .join('|'),
     [mappableAccounts]
   );
@@ -450,7 +454,7 @@ export function AccountsDirectoryMap({
   }, [clusterPickerKeys, mappableAccounts]);
 
   const detailProfile = detailAccount
-    ? profiles.find(p => p.id === detailAccount.id) ?? null
+    ? (profiles.find(p => p.id === detailAccount.id) ?? null)
     : null;
 
   const renderMapLayer = (isExpanded: boolean) => (
@@ -599,7 +603,13 @@ export function AccountsDirectoryMap({
               }
             ]}
           >
-            <AppText variant="caption" weight="700" color="primary" numberOfLines={1} style={styles.flexShrink}>
+            <AppText
+              variant="caption"
+              weight="700"
+              color="primary"
+              numberOfLines={1}
+              style={styles.flexShrink}
+            >
               {activeRoleLabel}
             </AppText>
             <Ionicons name="chevron-down" size={14} color={theme.colors.textSecondary} />
@@ -688,11 +698,7 @@ export function AccountsDirectoryMap({
               }
             ]}
           >
-            <Ionicons
-              name="location-outline"
-              size={13}
-              color={theme.colors.status.warning.solid}
-            />
+            <Ionicons name="location-outline" size={13} color={theme.colors.status.warning.solid} />
             <AppText variant="micro" weight="700" color="primary">
               {missingLocationCount} {tAccounts('without_location', lang)}
             </AppText>
@@ -735,10 +741,15 @@ export function AccountsDirectoryMap({
       ) : null}
 
       {/* Bottom Compact Preview Card Carousel */}
-      {loading && mappableAccounts.length === 0 ? null : dataError && mappableAccounts.length === 0 ? (
+      {loading && mappableAccounts.length === 0 ? null : dataError &&
+        mappableAccounts.length === 0 ? (
         <View pointerEvents="box-none" style={[styles.emptyOverlay, { bottom: activeBottomBase }]}>
           <Card padding={14} style={styles.emptyCard}>
-            <Ionicons name="cloud-offline-outline" size={20} color={theme.colors.status.danger.solid} />
+            <Ionicons
+              name="cloud-offline-outline"
+              size={20}
+              color={theme.colors.status.danger.solid}
+            />
             <AppText variant="body" weight="700" align="center">
               Unable to load account locations
             </AppText>
@@ -776,6 +787,11 @@ export function AccountsDirectoryMap({
       ) : showPreviewStrip && mappableAccounts.length > 0 ? (
         <View pointerEvents="box-none" style={[styles.carouselWrap, { bottom: activeBottomBase }]}>
           <FlatList
+            key={cardWidth}
+            initialScrollIndex={Math.max(
+              0,
+              mappableAccounts.findIndex(item => item.markerKey === selectedMarkerKey)
+            )}
             ref={flatListRef}
             horizontal
             data={mappableAccounts}
@@ -784,7 +800,10 @@ export function AccountsDirectoryMap({
             snapToInterval={snapInterval}
             snapToAlignment="start"
             decelerationRate="fast"
-            contentContainerStyle={styles.carouselContent}
+            contentContainerStyle={[
+              styles.carouselContent,
+              { paddingRight: Math.max(16, usableWidth - cardWidth - 16) }
+            ]}
             ItemSeparatorComponent={CardGapSeparator}
             getItemLayout={(_data, index) => ({
               length: snapInterval,
@@ -858,8 +877,7 @@ export function AccountsDirectoryMap({
                   styles.sheetRow,
                   {
                     borderBottomColor: theme.colors.borderSubtle,
-                    borderBottomWidth:
-                      idx === roleOptions.length - 1 ? 0 : StyleSheet.hairlineWidth
+                    borderBottomWidth: idx === roleOptions.length - 1 ? 0 : StyleSheet.hairlineWidth
                   }
                 ]}
               >
@@ -934,9 +952,24 @@ export function AccountsDirectoryMap({
         <View style={styles.sheetList}>
           {(
             [
-              { key: 'male_customer', label: 'Male Customer', color: '#2563EB', icon: 'male' as const },
-              { key: 'female_customer', label: 'Female Customer', color: '#DB2777', icon: 'female' as const },
-              { key: 'unspec_customer', label: 'Unspecified Customer', color: '#6B7280', icon: 'person' as const },
+              {
+                key: 'male_customer',
+                label: 'Male Customer',
+                color: '#2563EB',
+                icon: 'male' as const
+              },
+              {
+                key: 'female_customer',
+                label: 'Female Customer',
+                color: '#DB2777',
+                icon: 'female' as const
+              },
+              {
+                key: 'unspec_customer',
+                label: 'Unspecified Customer',
+                color: '#6B7280',
+                icon: 'person' as const
+              },
               { key: 'owner', label: 'Salon Owner', color: '#D97706', icon: 'storefront' as const },
               { key: 'staff', label: 'Staff', color: '#7C3AED', icon: 'cut' as const },
               { key: 'admin', label: 'Administrator', color: '#DC2626', icon: 'shield' as const }

@@ -12,7 +12,7 @@ import {
   Input,
   Screen,
   SectionCard,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme,
   trimlyAlert
 } from '@quickcut/ui';
@@ -37,6 +37,7 @@ export function EditOwnerProfileScreen({
   onBack,
   onSave
 }: EditOwnerProfileScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const initialName = ownerProfile?.full_name?.trim() || ownerName || '';
@@ -107,7 +108,7 @@ export function EditOwnerProfileScreen({
     >
       <Screen
         scroll
-        bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + Math.max(insets.bottom, 12) + 20}
+        bottomPadding={tabBarHeight + Math.max(insets.bottom, 12) + 20}
         edges={['left', 'right']}
       >
         <View style={styles.topHeader}>

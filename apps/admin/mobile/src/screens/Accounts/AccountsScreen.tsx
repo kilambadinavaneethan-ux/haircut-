@@ -34,7 +34,7 @@ import {
   LoadingSkeleton,
   ModalSheet,
   SearchBar,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   usePreferences,
   useTheme,
   trimlyAlert
@@ -181,6 +181,7 @@ export function AccountsScreen({
   accountMap,
   onViewWalletDetails
 }: AccountsScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const { display } = usePreferences();
   const lang = display.language;
@@ -393,7 +394,7 @@ export function AccountsScreen({
       const normalizedPhone = newPhone.trim() ? normalizeIndianMobile(newPhone) : null;
       const assignedShop =
         targetRoleValue === 'staff' && newShopId
-          ? shops.find(s => s.id === newShopId) ?? null
+          ? (shops.find(s => s.id === newShopId) ?? null)
           : null;
       const res = await onProvisionAccount({
         role: targetRoleValue,
@@ -703,7 +704,7 @@ export function AccountsScreen({
           contentContainerStyle={[
             styles.listContent,
             {
-              paddingBottom: UI_FLOATING_TAB_BAR_HEIGHT + bottomInset + 20,
+              paddingBottom: tabBarHeight + bottomInset + 20,
               backgroundColor: theme.colors.background
             }
           ]}
@@ -877,12 +878,8 @@ export function AccountsScreen({
                   style={[
                     styles.missingChip,
                     {
-                      backgroundColor: showingMissingOnly
-                        ? theme.colors.ink
-                        : theme.colors.surface,
-                      borderColor: showingMissingOnly
-                        ? theme.colors.ink
-                        : theme.colors.borderStrong
+                      backgroundColor: showingMissingOnly ? theme.colors.ink : theme.colors.surface,
+                      borderColor: showingMissingOnly ? theme.colors.ink : theme.colors.borderStrong
                     }
                   ]}
                 >
@@ -890,9 +887,7 @@ export function AccountsScreen({
                     name="location-outline"
                     size={13}
                     color={
-                      showingMissingOnly
-                        ? theme.colors.onInk
-                        : theme.colors.status.warning.solid
+                      showingMissingOnly ? theme.colors.onInk : theme.colors.status.warning.solid
                     }
                   />
                   <AppText
@@ -1055,8 +1050,7 @@ export function AccountsScreen({
                   styles.sheetRow,
                   {
                     borderBottomColor: theme.colors.borderSubtle,
-                    borderBottomWidth:
-                      idx === roleOptions.length - 1 ? 0 : StyleSheet.hairlineWidth
+                    borderBottomWidth: idx === roleOptions.length - 1 ? 0 : StyleSheet.hairlineWidth
                   }
                 ]}
               >

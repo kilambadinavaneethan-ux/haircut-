@@ -1,3 +1,4 @@
+import { useResponsiveLayout } from '@quickcut/ui';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -130,7 +131,8 @@ const SETTING_CONTROLS: ReadonlyArray<{
   {
     key: 'auto_retry_enabled',
     label: 'Automatic Retry Backoff',
-    description: 'Schedule exponential retry timestamps [1, 5, 15, 30, 60 min] for transient failures.'
+    description:
+      'Schedule exponential retry timestamps [1, 5, 15, 30, 60 min] for transient failures.'
   },
   {
     key: 'payment_notifications_enabled',
@@ -167,7 +169,8 @@ function healthLabel(status: string): string {
 function eventStatusTone(status: string): 'success' | 'warning' | 'danger' | 'info' | 'neutral' {
   if (status === 'processed') return 'success';
   if (status === 'failed' || status === 'reconciliation_required') return 'danger';
-  if (status === 'retry_pending' || status === 'processing' || status === 'received') return 'warning';
+  if (status === 'retry_pending' || status === 'processing' || status === 'received')
+    return 'warning';
   if (status === 'duplicate') return 'info';
   return 'neutral';
 }
@@ -186,6 +189,8 @@ export function FeesWebhooksTab({
   lang: Language;
   adminScope?: string | null;
 }) {
+  const layout = useResponsiveLayout();
+  const tileSize = layout.tileStyle(3);
   const theme = useTheme();
   const canView = hasAdminPermission(adminScope, 'webhooks.view');
   const canRetry = hasAdminPermission(adminScope, 'webhooks.retry');
@@ -220,40 +225,49 @@ export function FeesWebhooksTab({
 
   const loadOverview = useCallback(async () => {
     const handleSaveRechargeLimits = () => {
-    if (!canConfigure) {
-      trimlyAlert('Super Admin Required', 'Only Super Admin can change recharge limits.');
-      return;
-    }
-    const minVal = Math.round(Number(minRechargeInr));
-    const maxVal = Math.round(Number(maxRechargeInr));
-    if (!Number.isFinite(minVal) || minVal < 10 || !Number.isFinite(maxVal) || maxVal < minVal || maxVal > 100000) {
-      trimlyAlert('Invalid Limits', 'Minimum must be >= ₹10 and Maximum must be between Minimum and ₹1,00,000.');
-      return;
-    }
-    showConfirmDialog({
-      title: 'Update Wallet Recharge Limits?',
-      message: `Set minimum recharge to ₹${minVal} and maximum to ₹${maxVal}?`,
-      confirmLabel: 'Save Limits',
-      cancelLabel: 'Cancel',
-      onConfirm: async () => {
-        setBusyAction('recharge_limits');
-        try {
-          const { error: err } = await rpc().rpc('admin_update_wallet_settings', {
-            p_min_topup_paise: minVal * 100,
-            p_max_topup_paise: maxVal * 100
-          });
-          if (err) throw new Error(err.message || 'Could not update recharge limits.');
-          trimlyAlert('Saved', `Recharge limits updated: ₹${minVal} – ₹${maxVal}.`);
-        } catch (e) {
-          trimlyAlert('Update Failed', e instanceof Error ? e.message : 'Unable to save limits.');
-        } finally {
-          setBusyAction(null);
-        }
+      if (!canConfigure) {
+        trimlyAlert('Super Admin Required', 'Only Super Admin can change recharge limits.');
+        return;
       }
-    });
-  };
+      const minVal = Math.round(Number(minRechargeInr));
+      const maxVal = Math.round(Number(maxRechargeInr));
+      if (
+        !Number.isFinite(minVal) ||
+        minVal < 10 ||
+        !Number.isFinite(maxVal) ||
+        maxVal < minVal ||
+        maxVal > 100000
+      ) {
+        trimlyAlert(
+          'Invalid Limits',
+          'Minimum must be >= ₹10 and Maximum must be between Minimum and ₹1,00,000.'
+        );
+        return;
+      }
+      showConfirmDialog({
+        title: 'Update Wallet Recharge Limits?',
+        message: `Set minimum recharge to ₹${minVal} and maximum to ₹${maxVal}?`,
+        confirmLabel: 'Save Limits',
+        cancelLabel: 'Cancel',
+        onConfirm: async () => {
+          setBusyAction('recharge_limits');
+          try {
+            const { error: err } = await rpc().rpc('admin_update_wallet_settings', {
+              p_min_topup_paise: minVal * 100,
+              p_max_topup_paise: maxVal * 100
+            });
+            if (err) throw new Error(err.message || 'Could not update recharge limits.');
+            trimlyAlert('Saved', `Recharge limits updated: ₹${minVal} – ₹${maxVal}.`);
+          } catch (e) {
+            trimlyAlert('Update Failed', e instanceof Error ? e.message : 'Unable to save limits.');
+          } finally {
+            setBusyAction(null);
+          }
+        }
+      });
+    };
 
-  if (!canView) {
+    if (!canView) {
       setLoading(false);
       return;
     }
@@ -417,7 +431,10 @@ export function FeesWebhooksTab({
           setChangeReason('');
           await loadOverview();
         } catch (e) {
-          trimlyAlert('Update Failed', e instanceof Error ? e.message : 'Could not update setting.');
+          trimlyAlert(
+            'Update Failed',
+            e instanceof Error ? e.message : 'Could not update setting.'
+          );
         } finally {
           setBusyAction(null);
         }
@@ -432,8 +449,17 @@ export function FeesWebhooksTab({
     }
     const minVal = Math.round(Number(minRechargeInr));
     const maxVal = Math.round(Number(maxRechargeInr));
-    if (!Number.isFinite(minVal) || minVal < 10 || !Number.isFinite(maxVal) || maxVal < minVal || maxVal > 100000) {
-      trimlyAlert('Invalid Limits', 'Minimum must be >= ₹10 and Maximum must be between Minimum and ₹1,00,000.');
+    if (
+      !Number.isFinite(minVal) ||
+      minVal < 10 ||
+      !Number.isFinite(maxVal) ||
+      maxVal < minVal ||
+      maxVal > 100000
+    ) {
+      trimlyAlert(
+        'Invalid Limits',
+        'Minimum must be >= ₹10 and Maximum must be between Minimum and ₹1,00,000.'
+      );
       return;
     }
     showConfirmDialog({
@@ -471,12 +497,19 @@ export function FeesWebhooksTab({
 
   return (
     <View style={styles.root}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.subTabRow}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.subTabRow}
+      >
         {(
           [
             { key: 'overview', label: lang === 'ta' ? 'மேலோட்டம்' : 'Overview' },
             { key: 'history', label: lang === 'ta' ? 'வரலாறு' : 'Event History' },
-            { key: 'failed', label: `${lang === 'ta' ? 'தோல்வி' : 'Failed'} (${overview?.failed_events ?? 0})` },
+            {
+              key: 'failed',
+              label: `${lang === 'ta' ? 'தோல்வி' : 'Failed'} (${overview?.failed_events ?? 0})`
+            },
             { key: 'reconciliation', label: lang === 'ta' ? 'ஒத்திசைவு' : 'Reconciliation' },
             { key: 'settings', label: lang === 'ta' ? 'அமைப்புகள்' : 'Settings' }
           ] as Array<{ key: WebhookSubTab; label: string }>
@@ -523,7 +556,13 @@ export function FeesWebhooksTab({
           <AppText variant="body" style={{ color: theme.colors.status.danger.text }}>
             {error}
           </AppText>
-          <Button label="Retry" size="sm" variant="outline" onPress={() => void loadAll()} style={styles.mt8} />
+          <Button
+            label="Retry"
+            size="sm"
+            variant="outline"
+            onPress={() => void loadAll()}
+            style={styles.mt8}
+          />
         </Card>
       ) : null}
 
@@ -550,18 +589,30 @@ export function FeesWebhooksTab({
                   {healthLabel(overview.health_status)}
                 </AppText>
               </View>
-              <StatusPill label={overview.health_status} tone={healthTone(overview.health_status)} />
+              <StatusPill
+                label={overview.health_status}
+                tone={healthTone(overview.health_status)}
+              />
             </View>
             {gatewayHealth ? (
               <View style={{ marginTop: 8, gap: 2 }}>
                 <AppText variant="micro" color="secondary">
-                  Mode: {gatewayHealth.checkoutTestMode ? 'TEST MODE (rzp_test_*)' : gatewayHealth.checkoutApiReady ? 'CONFIGURED' : 'NOT CONFIGURED'}
+                  Mode:{' '}
+                  {gatewayHealth.checkoutTestMode
+                    ? 'TEST MODE (rzp_test_*)'
+                    : gatewayHealth.checkoutApiReady
+                      ? 'CONFIGURED'
+                      : 'NOT CONFIGURED'}
                 </AppText>
                 <AppText variant="micro" color="secondary">
-                  Checkout Edge: {gatewayHealth.checkoutOk ? 'Online' : 'Offline'} · API: {gatewayHealth.checkoutApiReady ? 'Ready' : 'Missing'} · Webhook Secret: {gatewayHealth.checkoutWebhookReady ? 'Ready' : 'Missing'}
+                  Checkout Edge: {gatewayHealth.checkoutOk ? 'Online' : 'Offline'} · API:{' '}
+                  {gatewayHealth.checkoutApiReady ? 'Ready' : 'Missing'} · Webhook Secret:{' '}
+                  {gatewayHealth.checkoutWebhookReady ? 'Ready' : 'Missing'}
                 </AppText>
                 <AppText variant="micro" color="secondary">
-                  Wallet Edge: {gatewayHealth.walletOk ? 'Online' : 'Offline'} · API: {gatewayHealth.walletApiReady ? 'Ready' : 'Missing'} · Webhook Secret: {gatewayHealth.walletWebhookReady ? 'Ready' : 'Missing'}
+                  Wallet Edge: {gatewayHealth.walletOk ? 'Online' : 'Offline'} · API:{' '}
+                  {gatewayHealth.walletApiReady ? 'Ready' : 'Missing'} · Webhook Secret:{' '}
+                  {gatewayHealth.walletWebhookReady ? 'Ready' : 'Missing'}
                 </AppText>
               </View>
             ) : null}
@@ -571,40 +622,64 @@ export function FeesWebhooksTab({
           </Card>
 
           <View style={styles.grid}>
-            <Card style={styles.kpiCard}>
-              <AppText variant="micro" color="secondary">Total Events</AppText>
-              <AppText variant="title" weight="800">{overview.total_events}</AppText>
+            <Card style={[styles.kpiCard, tileSize]}>
+              <AppText variant="micro" color="secondary">
+                Total Events
+              </AppText>
+              <AppText variant="title" weight="800">
+                {overview.total_events}
+              </AppText>
             </Card>
-            <Card style={styles.kpiCard}>
-              <AppText variant="micro" color="secondary">Processed</AppText>
+            <Card style={[styles.kpiCard, tileSize]}>
+              <AppText variant="micro" color="secondary">
+                Processed
+              </AppText>
               <AppText variant="title" weight="800" style={{ color: '#16A34A' }}>
                 {overview.processed_events}
               </AppText>
             </Card>
-            <Card style={styles.kpiCard}>
-              <AppText variant="micro" color="secondary">Failed</AppText>
-              <AppText variant="title" weight="800" style={{ color: overview.failed_events > 0 ? '#DC2626' : theme.colors.text }}>
+            <Card style={[styles.kpiCard, tileSize]}>
+              <AppText variant="micro" color="secondary">
+                Failed
+              </AppText>
+              <AppText
+                variant="title"
+                weight="800"
+                style={{ color: overview.failed_events > 0 ? '#DC2626' : theme.colors.text }}
+              >
                 {overview.failed_events}
               </AppText>
             </Card>
-            <Card style={styles.kpiCard}>
-              <AppText variant="micro" color="secondary">Duplicates Blocked</AppText>
-              <AppText variant="title" weight="800">{overview.duplicate_events}</AppText>
+            <Card style={[styles.kpiCard, tileSize]}>
+              <AppText variant="micro" color="secondary">
+                Duplicates Blocked
+              </AppText>
+              <AppText variant="title" weight="800">
+                {overview.duplicate_events}
+              </AppText>
             </Card>
-            <Card style={styles.kpiCard}>
-              <AppText variant="micro" color="secondary">Success Rate</AppText>
+            <Card style={[styles.kpiCard, tileSize]}>
+              <AppText variant="micro" color="secondary">
+                Success Rate
+              </AppText>
               <AppText variant="title" weight="800">
                 {overview.success_rate_percent !== null ? `${overview.success_rate_percent}%` : '—'}
               </AppText>
             </Card>
-            <Card style={styles.kpiCard}>
-              <AppText variant="micro" color="secondary">Open Disputes</AppText>
-              <AppText variant="title" weight="800">{overview.open_disputes}</AppText>
+            <Card style={[styles.kpiCard, tileSize]}>
+              <AppText variant="micro" color="secondary">
+                Open Disputes
+              </AppText>
+              <AppText variant="title" weight="800">
+                {overview.open_disputes}
+              </AppText>
             </Card>
           </View>
 
           <Card style={styles.card}>
-            <AppText variant="caption" weight="700">Live Timestamps & Security</AppText>
+            <AppText variant="caption" weight="700">
+              Live Timestamps & Security
+            </AppText>
             <AppText variant="micro" color="secondary" style={styles.mt4}>
               Last received: {formatTs(overview.last_received_at)}
             </AppText>
@@ -626,14 +701,17 @@ export function FeesWebhooksTab({
           </Card>
 
           <Card style={styles.card}>
-            <AppText variant="caption" weight="700">Estimated Supabase Capacity</AppText>
+            <AppText variant="caption" weight="700">
+              Estimated Supabase Capacity
+            </AppText>
             {WEBHOOK_INFRA_ESTIMATES.map(est => (
               <View key={est.dailyTransactions} style={styles.estimateRow}>
                 <AppText variant="micro" weight="700">
                   {est.dailyTransactions.toLocaleString('en-IN')}/day
                 </AppText>
                 <AppText variant="micro" color="secondary">
-                  {est.estWebhooksPerMonth.toLocaleString('en-IN')} events · {est.estStorageMbPerMonth} MB/mo ·{' '}
+                  {est.estWebhooksPerMonth.toLocaleString('en-IN')} events ·{' '}
+                  {est.estStorageMbPerMonth} MB/mo ·{' '}
                   {est.fitsSupabaseFreeTier ? 'Free OK' : 'Pro Recommended'}
                 </AppText>
               </View>
@@ -668,8 +746,13 @@ export function FeesWebhooksTab({
             events.map(ev => (
               <Card key={`${ev.source}:${ev.event_id}`} style={styles.card}>
                 <View style={styles.rowBetween}>
-                  <AppText variant="caption" weight="700">{ev.event_type}</AppText>
-                  <StatusPill label={ev.processing_status} tone={eventStatusTone(ev.processing_status)} />
+                  <AppText variant="caption" weight="700">
+                    {ev.event_type}
+                  </AppText>
+                  <StatusPill
+                    label={ev.processing_status}
+                    tone={eventStatusTone(ev.processing_status)}
+                  />
                 </View>
                 <AppText variant="micro" color="secondary" selectable>
                   {ev.source} · {ev.event_id}
@@ -678,7 +761,9 @@ export function FeesWebhooksTab({
                   Payment: {ev.payment_id || '—'} · Order: {ev.razorpay_order_id || '—'}
                 </AppText>
                 <AppText variant="micro" color="secondary">
-                  Amount: {ev.amount_paise !== null ? `₹${(ev.amount_paise / 100).toFixed(2)}` : '—'} · Retries: {ev.retry_count} · {formatTs(ev.received_at)}
+                  Amount:{' '}
+                  {ev.amount_paise !== null ? `₹${(ev.amount_paise / 100).toFixed(2)}` : '—'} ·
+                  Retries: {ev.retry_count} · {formatTs(ev.received_at)}
                 </AppText>
                 {ev.error_message ? (
                   <AppText variant="micro" style={{ color: '#DC2626', marginTop: 4 }}>
@@ -703,7 +788,9 @@ export function FeesWebhooksTab({
             failedEvents.map(ev => (
               <Card key={`fail:${ev.source}:${ev.event_id}`} style={styles.card}>
                 <View style={styles.rowBetween}>
-                  <AppText variant="caption" weight="700">{ev.event_type}</AppText>
+                  <AppText variant="caption" weight="700">
+                    {ev.event_type}
+                  </AppText>
                   <StatusPill label={`Retry #${ev.retry_count}`} tone="danger" />
                 </View>
                 <AppText variant="micro" color="secondary" selectable>
@@ -734,9 +821,12 @@ export function FeesWebhooksTab({
       {subTab === 'reconciliation' ? (
         <View style={styles.stack}>
           <Card style={styles.card}>
-            <AppText variant="caption" weight="700">Payment & Ledger Reconciliation Audit</AppText>
+            <AppText variant="caption" weight="700">
+              Payment & Ledger Reconciliation Audit
+            </AppText>
             <AppText variant="micro" color="secondary" style={styles.mt4}>
-              Checks captured top-ups missing ledger entries, stale pending orders (&gt;15 min), failed/exhausted webhooks, duplicate credits, and open disputes.
+              Checks captured top-ups missing ledger entries, stale pending orders (&gt;15 min),
+              failed/exhausted webhooks, duplicate credits, and open disputes.
             </AppText>
             <Button
               label="Run Reconciliation Audit"
@@ -757,9 +847,15 @@ export function FeesWebhooksTab({
           {reconResult ? (
             <Card style={styles.card}>
               <View style={styles.rowBetween}>
-                <AppText variant="caption" weight="700">Latest Audit Result</AppText>
+                <AppText variant="caption" weight="700">
+                  Latest Audit Result
+                </AppText>
                 <StatusPill
-                  label={reconResult.status === 'healthy' ? 'Healthy' : `${reconResult.discrepancy_count} Issue(s)`}
+                  label={
+                    reconResult.status === 'healthy'
+                      ? 'Healthy'
+                      : `${reconResult.discrepancy_count} Issue(s)`
+                  }
                   tone={reconResult.status === 'healthy' ? 'success' : 'danger'}
                 />
               </View>
@@ -769,7 +865,11 @@ export function FeesWebhooksTab({
                 </AppText>
               ) : (
                 reconResult.discrepancies.map((d, idx) => (
-                  <AppText key={`${d.type}-${idx}`} variant="micro" style={{ color: '#DC2626', marginTop: 4 }}>
+                  <AppText
+                    key={`${d.type}-${idx}`}
+                    variant="micro"
+                    style={{ color: '#DC2626', marginTop: 4 }}
+                  >
                     • {d.type.replaceAll('_', ' ')}: {d.count} ({d.severity})
                   </AppText>
                 ))
@@ -789,7 +889,8 @@ export function FeesWebhooksTab({
               </AppText>
             </View>
             <AppText variant="micro" color="secondary" style={styles.mt4}>
-              Raw-body HMAC-SHA256 verification and environment key isolation remain permanently enforced server-side.
+              Raw-body HMAC-SHA256 verification and environment key isolation remain permanently
+              enforced server-side.
             </AppText>
           </Card>
 
@@ -820,8 +921,12 @@ export function FeesWebhooksTab({
               <Card key={ctrl.key} style={styles.card}>
                 <View style={styles.rowBetween}>
                   <View style={styles.ctrlCopy}>
-                    <AppText variant="caption" weight="700">{ctrl.label}</AppText>
-                    <AppText variant="micro" color="secondary">{ctrl.description}</AppText>
+                    <AppText variant="caption" weight="700">
+                      {ctrl.label}
+                    </AppText>
+                    <AppText variant="micro" color="secondary">
+                      {ctrl.description}
+                    </AppText>
                   </View>
                   <Switch
                     value={val}
@@ -834,7 +939,9 @@ export function FeesWebhooksTab({
           })}
 
           <Card style={styles.card}>
-            <AppText variant="caption" weight="700">Wallet Recharge Limits (INR)</AppText>
+            <AppText variant="caption" weight="700">
+              Wallet Recharge Limits (INR)
+            </AppText>
             <AppText variant="micro" color="secondary" style={styles.mt4}>
               Server-enforced minimum and maximum customer top-up amounts.
             </AppText>
@@ -903,8 +1010,14 @@ const styles = StyleSheet.create({
   stack: { gap: 10 },
   card: { padding: 14, borderRadius: 16 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  kpiCard: { width: '48%', padding: 12, borderRadius: 14 },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  kpiCard: { padding: 12, borderRadius: 14 },
+  rowBetween: {
+    flexWrap: 'wrap',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8
+  },
   ctrlCopy: { flex: 1, paddingRight: 10 },
   lockRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
   estimateRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6, gap: 8 },

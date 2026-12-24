@@ -11,7 +11,7 @@ import {
   ModalSheet,
   Screen,
   StatusPill,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme
 } from '@quickcut/ui';
 import {
@@ -48,6 +48,7 @@ export function ServicesScreen({
   onDeleteService,
   onManageStylists
 }: ServicesScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [searchQuery, setSearchQuery] = useState('');
@@ -86,9 +87,7 @@ export function ServicesScreen({
         if (filterState.bookingType === 'both' && (!qOk || !aOk)) return false;
       }
       if (!q) return true;
-      return (
-        svc.name.toLowerCase().includes(q) || (svc.category || '').toLowerCase().includes(q)
-      );
+      return svc.name.toLowerCase().includes(q) || (svc.category || '').toLowerCase().includes(q);
     });
 
     return [...filtered].sort((a, b) => {
@@ -118,7 +117,7 @@ export function ServicesScreen({
       scroll
       refreshing={refreshing}
       onRefresh={onRefresh}
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + Math.max(insets.bottom, 12) + 20}
+      bottomPadding={tabBarHeight + Math.max(insets.bottom, 12) + 20}
       edges={['left', 'right']}
     >
       {/* Header */}
@@ -198,7 +197,11 @@ export function ServicesScreen({
         </View>
       ) : dataError ? (
         <Card style={styles.stateCard}>
-          <Ionicons name="cloud-offline-outline" size={28} color={theme.colors.status.danger.solid} />
+          <Ionicons
+            name="cloud-offline-outline"
+            size={28}
+            color={theme.colors.status.danger.solid}
+          />
           <AppText variant="body" weight="700">
             Unable to load services.
           </AppText>
@@ -216,12 +219,7 @@ export function ServicesScreen({
           <AppText variant="caption" color="secondary" style={styles.stateSubtitle}>
             Add your first salon service to start accepting customers.
           </AppText>
-          <Button
-            label="Add Service"
-            variant="primary"
-            icon="add"
-            onPress={onOpenAddService}
-          />
+          <Button label="Add Service" variant="primary" icon="add" onPress={onOpenAddService} />
         </Card>
       ) : filteredAndSortedServices.length === 0 ? (
         <Card style={styles.stateCard}>
@@ -386,11 +384,7 @@ export function ServicesScreen({
                 onDeleteService(target);
               }}
             >
-              <Ionicons
-                name="trash-outline"
-                size={20}
-                color={theme.colors.status.danger.solid}
-              />
+              <Ionicons name="trash-outline" size={20} color={theme.colors.status.danger.solid} />
               <AppText variant="body" weight="600" color="danger" style={styles.flexText}>
                 Archive service
               </AppText>

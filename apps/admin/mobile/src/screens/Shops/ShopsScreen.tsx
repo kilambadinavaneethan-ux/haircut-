@@ -28,7 +28,7 @@ import {
   IconButton,
   LoadingSkeleton,
   openDeviceLocationSettings,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   usePreferences,
   useTheme,
   trimlyAlert
@@ -69,7 +69,10 @@ export interface ShopsScreenProps {
   onRefresh: () => void;
   onLoadShopDetail: (shop: Shop, ownedSalonsCount?: number) => Promise<ShopDetailStats>;
   onApproveShop: (shop: Shop) => Promise<boolean>;
-  onSuspendShop: (shop: Shop, options?: { reason?: string; isReject?: boolean }) => Promise<boolean>;
+  onSuspendShop: (
+    shop: Shop,
+    options?: { reason?: string; isReject?: boolean }
+  ) => Promise<boolean>;
   onToggleEmergencyPause: (shop: Shop) => Promise<boolean>;
 }
 
@@ -90,6 +93,7 @@ export function ShopsScreen({
   onSuspendShop,
   onToggleEmergencyPause
 }: ShopsScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const { display } = usePreferences();
   const lang = display.language;
@@ -378,7 +382,7 @@ export function ShopsScreen({
     : null;
 
   const topOverlayHeight = dataError ? 156 : 108;
-  const bottomBarOffset = Math.max(bottomInset, 10) + UI_FLOATING_TAB_BAR_HEIGHT + 12;
+  const bottomBarOffset = Math.max(bottomInset, 10) + tabBarHeight + 12;
   const mapControlsBottom =
     mappableFilteredCount > 0 ? bottomBarOffset + 158 : bottomBarOffset + 16;
 

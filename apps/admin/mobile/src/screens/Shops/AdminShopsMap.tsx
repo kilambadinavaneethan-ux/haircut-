@@ -1,3 +1,4 @@
+import { useResponsiveLayout } from '@quickcut/ui';
 import React, {
   useCallback,
   useEffect,
@@ -14,7 +15,6 @@ import {
   Platform,
   StyleSheet,
   TouchableOpacity,
-  useWindowDimensions,
   View
 } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
@@ -37,7 +37,7 @@ import {
   ModalSheet,
   SalonTypeBadge,
   StatusPill,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme
 } from '@quickcut/ui';
 import { ShopCard } from './ShopCard';
@@ -97,9 +97,10 @@ export function AdminShopsMap({
   onClearFilters,
   onSwitchToList
 }: AdminShopsMapProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const mapSupported = Platform.OS !== 'web';
-  const { width: screenWidth } = useWindowDimensions();
+  const { usableWidth } = useResponsiveLayout();
   const flatListRef = useRef<FlatList<Shop> | null>(null);
   const lastSwipedIdRef = useRef<string | null>(null);
 
@@ -110,12 +111,12 @@ export function AdminShopsMap({
   const [mapError, setMapError] = useState<string | null>(null);
   const [clusterPickerIds, setClusterPickerIds] = useState<string[] | null>(null);
 
-  const cardWidth = Math.round(screenWidth * 0.86);
+  const cardWidth = Math.round(Math.min(440, usableWidth - 32));
   const snapInterval = cardWidth + CARD_GAP;
 
   const mappableShops = useMemo(() => shops.filter(hasValidShopCoordinates), [shops]);
 
-  const bottomBarOffset = Math.max(bottomInset, 10) + UI_FLOATING_TAB_BAR_HEIGHT + 12;
+  const bottomBarOffset = Math.max(bottomInset, 10) + tabBarHeight + 12;
   const mapBottomPadding = mappableShops.length > 0 ? bottomBarOffset + 156 : bottomBarOffset + 24;
 
   const discoveryState = useMemo<FreeMapDiscoveryState>(
@@ -144,14 +145,7 @@ export function AdminShopsMap({
       attributionBottomOffset:
         mappableShops.length > 0 ? bottomBarOffset + 154 : bottomBarOffset + 96
     }),
-    [
-      mappableShops,
-      selectedShopId,
-      userLocation,
-      topPadding,
-      mapBottomPadding,
-      bottomBarOffset
-    ]
+    [mappableShops, selectedShopId, userLocation, topPadding, mapBottomPadding, bottomBarOffset]
   );
 
   const latestDiscoveryStateRef = useRef<FreeMapDiscoveryState>(discoveryState);
@@ -436,7 +430,11 @@ export function AdminShopsMap({
             }
           ]}
         >
-          <EmptyState icon="cloud-offline-outline" title={tShops('map_unavailable', lang)} subtitle={mapError} />
+          <EmptyState
+            icon="cloud-offline-outline"
+            title={tShops('map_unavailable', lang)}
+            subtitle={mapError}
+          />
           <View style={styles.errorActions}>
             <Button
               label={tShops('retry_map', lang)}
@@ -481,6 +479,11 @@ export function AdminShopsMap({
           style={[styles.carouselContainer, { bottom: bottomBarOffset }]}
         >
           <FlatList
+            key={cardWidth}
+            initialScrollIndex={Math.max(
+              0,
+              mappableShops.findIndex(item => item.id === selectedShopId)
+            )}
             ref={flatListRef}
             horizontal
             data={mappableShops}
@@ -489,7 +492,10 @@ export function AdminShopsMap({
             snapToInterval={snapInterval}
             snapToAlignment="start"
             decelerationRate="fast"
-            contentContainerStyle={styles.carouselContent}
+            contentContainerStyle={[
+              styles.carouselContent,
+              { paddingRight: Math.max(16, usableWidth - cardWidth - 16) }
+            ]}
             ItemSeparatorComponent={() => <View style={styles.cardGap} />}
             getItemLayout={(_data, index) => ({
               length: snapInterval,

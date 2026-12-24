@@ -18,7 +18,7 @@ import {
   Screen,
   showConfirmDialog,
   StatusPill,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme,
   trimlyAlert
 } from '@quickcut/ui';
@@ -84,6 +84,7 @@ export function InvitationHistoryScreen({
   onOpenGenerateCode,
   refreshSignal = 0
 }: InvitationHistoryScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [filter, setFilter] = useState<InvitationFilter>('all');
@@ -213,7 +214,7 @@ export function InvitationHistoryScreen({
       scroll
       refreshing={refreshing}
       onRefresh={() => void loadAll(true)}
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + Math.max(insets.bottom, 12) + 20}
+      bottomPadding={tabBarHeight + Math.max(insets.bottom, 12) + 20}
       edges={['left', 'right']}
     >
       <View style={styles.topHeader}>

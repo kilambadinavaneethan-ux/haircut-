@@ -42,7 +42,7 @@ export function AccountCard({
   const ownerSalonsCount =
     profile.role === 'owner' ? shops.filter(s => s.owner_id === profile.id).length : 0;
 
-  let subtitleRight = '';
+  let subtitleRight: string;
   if (profile.role === 'customer') {
     subtitleRight = profile.customer_code?.trim() || `QC-${profile.id.slice(0, 6).toUpperCase()}`;
   } else if (profile.role === 'owner') {

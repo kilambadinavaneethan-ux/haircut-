@@ -18,7 +18,7 @@ import {
   ModalSheet,
   Screen,
   StatusPill,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme
 } from '@quickcut/ui';
 import { queuePrice } from '../../../../src/utils/report';
@@ -77,6 +77,7 @@ export function QueueScreen({
   onUpdateAppointmentStatus,
   onOpenAddWalkin
 }: QueueScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const [segment, setSegment] = useState<QueueSegment>('waiting');
   const [menuEntry, setMenuEntry] = useState<QueueEntryWithDetails | null>(null);
@@ -204,7 +205,7 @@ export function QueueScreen({
       scroll
       refreshing={refreshing}
       onRefresh={onRefresh}
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 28}
+      bottomPadding={tabBarHeight + 28}
       edges={['left', 'right']}
     >
       {dataError ? (
@@ -424,20 +425,22 @@ export function QueueScreen({
         visible={!!menuEntry}
         onClose={() => setMenuEntry(null)}
         title={menuEntry ? `Ticket #${menuEntry.queue_number}` : ''}
-        subtitle={
-          menuEntry ? getQueueEntryCustomerDisplayName(menuEntry, 'Customer') : undefined
-        }
+        subtitle={menuEntry ? getQueueEntryCustomerDisplayName(menuEntry, 'Customer') : undefined}
       >
         {menuEntry ? (
           <View style={styles.menuList}>
             <View style={styles.detailRow}>
-              <AppText variant="caption" color="secondary">Service</AppText>
+              <AppText variant="caption" color="secondary">
+                Service
+              </AppText>
               <AppText variant="body" weight="700">
                 {menuEntry.service?.name || 'Standard Service'} · {queuePrice(menuEntry)}
               </AppText>
             </View>
             <View style={styles.detailRow}>
-              <AppText variant="caption" color="secondary">Payment status</AppText>
+              <AppText variant="caption" color="secondary">
+                Payment status
+              </AppText>
               <AppText variant="body" weight="600">
                 {menuEntry.payment_status ?? 'unpaid'}
               </AppText>
@@ -465,6 +468,7 @@ const styles = StyleSheet.create({
     marginBottom: 12
   },
   headerRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -497,6 +501,7 @@ const styles = StyleSheet.create({
     flex: 1
   },
   cardBottom: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -509,17 +514,11 @@ const styles = StyleSheet.create({
     gap: 6,
     flex: 1
   },
-  actionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6
-  },
-  flexBtn: {
-    flex: 1
-  },
+  actionsRow: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', gap: 6 },
+  flexBtn: { flexBasis: 140, flexGrow: 1, flexShrink: 1 },
   moreBtn: {
-    width: 40,
-    height: 40,
+    width: 48,
+    height: 48,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center'

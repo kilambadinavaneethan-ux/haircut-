@@ -8,7 +8,15 @@ import {
   type ServiceAudience,
   type ServiceTemplateItem
 } from '@quickcut/shared';
-import { AppText, Button, ErrorBanner, Input, ModalSheet, useTheme, trimlyAlert } from '@quickcut/ui';
+import {
+  AppText,
+  Button,
+  ErrorBanner,
+  Input,
+  ModalSheet,
+  useTheme,
+  trimlyAlert
+} from '@quickcut/ui';
 
 export interface ServiceModalProps {
   visible: boolean;
@@ -104,8 +112,7 @@ export function ServiceModal({
     const initDuration = editingService ? String(editingService.avg_minutes) : '25';
     const qOk = editingService?.supports_live_queue ?? true;
     const aOk = editingService?.supports_appointments ?? true;
-    const initBooking: BookingMode =
-      qOk && aOk ? 'both' : qOk ? 'live_queue' : 'appointment';
+    const initBooking: BookingMode = qOk && aOk ? 'both' : qOk ? 'live_queue' : 'appointment';
     const initPrivate =
       editingService?.required_resource === 'private_room' ||
       editingService?.required_resource === 'bridal_room';
@@ -155,7 +162,17 @@ export function ServiceModal({
         initActive: isActive
       }) !== initialSnapshotRef.current
     );
-  }, [audience, bookingMode, category, durationStr, isActive, name, priceStr, requiresPrivateRoom, visible]);
+  }, [
+    audience,
+    bookingMode,
+    category,
+    durationStr,
+    isActive,
+    name,
+    priceStr,
+    requiresPrivateRoom,
+    visible
+  ]);
 
   const prioritizedTemplates = useMemo(() => {
     const compat =
@@ -212,11 +229,7 @@ export function ServiceModal({
     onClose();
   };
 
-  const performSave = async (
-    trimmedName: string,
-    parsedPrice: number,
-    parsedMinutes: number
-  ) => {
+  const performSave = async (trimmedName: string, parsedPrice: number, parsedMinutes: number) => {
     setSaving(true);
     setErrorMsg(null);
     const res = await onSave({
@@ -376,10 +389,7 @@ export function ServiceModal({
                     <Pressable
                       key={tpl.name}
                       onPress={() => handleSelectTemplate(tpl)}
-                      style={[
-                        styles.suggestRow,
-                        { borderBottomColor: theme.colors.borderSubtle }
-                      ]}
+                      style={[styles.suggestRow, { borderBottomColor: theme.colors.borderSubtle }]}
                     >
                       <AppText variant="body" weight="600" style={styles.flexOne}>
                         {tpl.name}
@@ -617,10 +627,7 @@ export function ServiceModal({
 
         {/* 6. Advanced Settings (Collapsed by Default) */}
         <View style={[styles.advancedWrap, { borderColor: theme.colors.border }]}>
-          <Pressable
-            onPress={() => setAdvancedOpen(prev => !prev)}
-            style={styles.advancedHeader}
-          >
+          <Pressable onPress={() => setAdvancedOpen(prev => !prev)} style={styles.advancedHeader}>
             <AppText variant="body" weight="700" style={styles.flexOne}>
               Advanced Settings
             </AppText>
@@ -737,11 +744,10 @@ const styles = StyleSheet.create({
   },
   sideBySideRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10
   },
-  halfCol: {
-    flex: 1
-  },
+  halfCol: { flexGrow: 1, flexShrink: 1, flexBasis: 154, minWidth: 0 },
   advancedWrap: {
     borderWidth: 1,
     borderRadius: 12,

@@ -1,10 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View
-} from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
@@ -27,7 +22,7 @@ import {
   ModalSheet,
   Screen,
   StatusPill,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme,
   trimlyAlert
 } from '@quickcut/ui';
@@ -107,6 +102,7 @@ export function StaffScreen({
   onLeaveBarber,
   onSaveBarberSkills
 }: StaffScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [searchQuery, setSearchQuery] = useState('');
@@ -225,7 +221,7 @@ export function StaffScreen({
       scroll
       refreshing={refreshing}
       onRefresh={onRefresh}
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + Math.max(insets.bottom, 12) + 20}
+      bottomPadding={tabBarHeight + Math.max(insets.bottom, 12) + 20}
       edges={['left', 'right']}
     >
       {dataError ? (
@@ -512,35 +508,51 @@ export function StaffScreen({
             {/* Personal & Salon Details */}
             <View style={[styles.detailCard, { borderColor: theme.colors.border }]}>
               <View style={styles.detailStatRow}>
-                <AppText variant="caption" color="secondary">Staff ID</AppText>
+                <AppText variant="caption" color="secondary">
+                  Staff ID
+                </AppText>
                 <AppText variant="caption" weight="700">
                   {(selectedBarber.user_id || selectedBarber.id).slice(0, 8).toUpperCase()}
                 </AppText>
               </View>
               {selectedLinkedStaff?.profile?.phone ? (
                 <View style={styles.detailStatRow}>
-                  <AppText variant="caption" color="secondary">Phone</AppText>
+                  <AppText variant="caption" color="secondary">
+                    Phone
+                  </AppText>
                   <AppText variant="caption" weight="700">
                     {selectedLinkedStaff.profile.phone}
                   </AppText>
                 </View>
               ) : null}
               <View style={styles.detailStatRow}>
-                <AppText variant="caption" color="secondary">Specialization</AppText>
+                <AppText variant="caption" color="secondary">
+                  Specialization
+                </AppText>
                 <AppText variant="caption" weight="700">
                   {selectedBarber.specialization || 'General'}
                 </AppText>
               </View>
               <View style={styles.detailStatRow}>
-                <AppText variant="caption" color="secondary">Assigned chair</AppText>
-                <AppText variant="caption" weight="700">{selectedBarber.name}</AppText>
+                <AppText variant="caption" color="secondary">
+                  Assigned chair
+                </AppText>
+                <AppText variant="caption" weight="700">
+                  {selectedBarber.name}
+                </AppText>
               </View>
               <View style={styles.detailStatRow}>
-                <AppText variant="caption" color="secondary">Working hours</AppText>
-                <AppText variant="caption" weight="700">{hoursLabel}</AppText>
+                <AppText variant="caption" color="secondary">
+                  Working hours
+                </AppText>
+                <AppText variant="caption" weight="700">
+                  {hoursLabel}
+                </AppText>
               </View>
               <View style={styles.detailStatRow}>
-                <AppText variant="caption" color="secondary">Performance</AppText>
+                <AppText variant="caption" color="secondary">
+                  Performance
+                </AppText>
                 <AppText variant="caption" weight="700">
                   {servedTodayByBarber.get(selectedBarber.id) ?? 0} today ·{' '}
                   {served30dByBarber.get(selectedBarber.id) ?? 0} (30d)
@@ -558,7 +570,8 @@ export function StaffScreen({
             >
               <Ionicons name="sparkles-outline" size={20} color={theme.colors.text} />
               <AppText variant="body" weight="600" style={styles.flexText}>
-                Assigned services ({staffServices.filter(s => s.barber_id === selectedBarber.id).length})
+                Assigned services (
+                {staffServices.filter(s => s.barber_id === selectedBarber.id).length})
               </AppText>
               <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
             </Pressable>
@@ -621,11 +634,7 @@ export function StaffScreen({
                   setRemoveTarget({ barber: target, linkedStaff: linked });
                 }}
               >
-                <Ionicons
-                  name="exit-outline"
-                  size={20}
-                  color={theme.colors.status.danger.solid}
-                />
+                <Ionicons name="exit-outline" size={20} color={theme.colors.status.danger.solid} />
                 <AppText variant="body" weight="600" color="danger" style={styles.flexText}>
                   Remove from Salon
                 </AppText>
@@ -658,7 +667,7 @@ export function StaffScreen({
         barber={removeTarget?.barber ?? null}
         fallbackJoinedAt={removeTarget?.linkedStaff?.created_at ?? removeTarget?.barber.created_at}
         fallbackCompletedCount={
-          removeTarget ? served30dByBarber.get(removeTarget.barber.id) ?? 0 : 0
+          removeTarget ? (served30dByBarber.get(removeTarget.barber.id) ?? 0) : 0
         }
         removing={removing}
         errorMsg={removeError}

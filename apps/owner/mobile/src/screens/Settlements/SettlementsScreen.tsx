@@ -12,7 +12,7 @@ import {
   Screen,
   SectionCard,
   StatusPill,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme
 } from '@quickcut/ui';
 import { money, useFinance } from '../../../../src/utils/finance';
@@ -23,6 +23,7 @@ interface SettlementsScreenProps {
 }
 
 export function SettlementsScreen({ activeShop, onBack }: SettlementsScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const finance = useFinance(activeShop.id, url => Linking.openURL(url));
   const shopTz = activeShop.timezone || 'Asia/Kolkata';
@@ -61,7 +62,7 @@ export function SettlementsScreen({ activeShop, onBack }: SettlementsScreenProps
       scroll
       refreshing={finance.busy}
       onRefresh={finance.refresh}
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 28}
+      bottomPadding={tabBarHeight + 28}
       edges={['left', 'right']}
     >
       <View style={styles.topHeader}>
@@ -119,20 +120,36 @@ export function SettlementsScreen({ activeShop, onBack }: SettlementsScreenProps
 
             <View style={[styles.metaGrid, { borderTopColor: theme.colors.borderSubtle }]}>
               <View style={styles.metaRow}>
-                <AppText variant="caption" color="secondary">Next due date</AppText>
-                <AppText variant="caption" weight="700">{s.next_due || '—'}</AppText>
+                <AppText variant="caption" color="secondary">
+                  Next due date
+                </AppText>
+                <AppText variant="caption" weight="700">
+                  {s.next_due || '—'}
+                </AppText>
               </View>
               <View style={styles.metaRow}>
-                <AppText variant="caption" color="secondary">Collected fees</AppText>
-                <AppText variant="caption" weight="700">{money(s.collected_paise)}</AppText>
+                <AppText variant="caption" color="secondary">
+                  Collected fees
+                </AppText>
+                <AppText variant="caption" weight="700">
+                  {money(s.collected_paise)}
+                </AppText>
               </View>
               <View style={styles.metaRow}>
-                <AppText variant="caption" color="secondary">Settled fees</AppText>
-                <AppText variant="caption" weight="700">{money(s.settled_paise)}</AppText>
+                <AppText variant="caption" color="secondary">
+                  Settled fees
+                </AppText>
+                <AppText variant="caption" weight="700">
+                  {money(s.settled_paise)}
+                </AppText>
               </View>
               <View style={styles.metaRow}>
-                <AppText variant="caption" color="secondary">Uncollected fees</AppText>
-                <AppText variant="caption" weight="700">{money(s.uncollected_paise)}</AppText>
+                <AppText variant="caption" color="secondary">
+                  Uncollected fees
+                </AppText>
+                <AppText variant="caption" weight="700">
+                  {money(s.uncollected_paise)}
+                </AppText>
               </View>
             </View>
 
@@ -218,20 +235,36 @@ export function SettlementsScreen({ activeShop, onBack }: SettlementsScreenProps
         >
           <View style={styles.sheetGap}>
             <View style={styles.metaRow}>
-              <AppText variant="caption" color="secondary">Eligible walk-ins</AppText>
-              <AppText variant="body" weight="700">{s.eligible_count}</AppText>
+              <AppText variant="caption" color="secondary">
+                Eligible walk-ins
+              </AppText>
+              <AppText variant="body" weight="700">
+                {s.eligible_count}
+              </AppText>
             </View>
             <View style={styles.metaRow}>
-              <AppText variant="caption" color="secondary">Amount collected</AppText>
-              <AppText variant="body" weight="700">{money(s.collected_paise)}</AppText>
+              <AppText variant="caption" color="secondary">
+                Amount collected
+              </AppText>
+              <AppText variant="body" weight="700">
+                {money(s.collected_paise)}
+              </AppText>
             </View>
             <View style={styles.metaRow}>
-              <AppText variant="caption" color="secondary">Amount settled</AppText>
-              <AppText variant="body" weight="700">{money(s.settled_paise)}</AppText>
+              <AppText variant="caption" color="secondary">
+                Amount settled
+              </AppText>
+              <AppText variant="body" weight="700">
+                {money(s.settled_paise)}
+              </AppText>
             </View>
             <View style={styles.metaRow}>
-              <AppText variant="caption" color="secondary">Outstanding balance</AppText>
-              <AppText variant="body" weight="800">{money(s.balance_paise)}</AppText>
+              <AppText variant="caption" color="secondary">
+                Outstanding balance
+              </AppText>
+              <AppText variant="body" weight="800">
+                {money(s.balance_paise)}
+              </AppText>
             </View>
 
             <Button

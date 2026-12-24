@@ -1,7 +1,12 @@
 import React from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { type AdminSubrole, hasAdminPermission, isStaging, isTestingAllowed } from '@quickcut/shared';
+import {
+  type AdminSubrole,
+  hasAdminPermission,
+  isStaging,
+  isTestingAllowed
+} from '@quickcut/shared';
 import {
   AppText,
   Button,
@@ -9,7 +14,7 @@ import {
   IoniconName,
   Screen,
   StatusPill,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme
 } from '@quickcut/ui';
 import { MoreSubScreenKey } from '../../constants/admin';
@@ -35,6 +40,7 @@ export function MoreScreen({
   onNavigateSubScreen,
   onSignOut
 }: MoreScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
 
   const allItems: {
@@ -112,7 +118,9 @@ export function MoreScreen({
       title: 'Staff Barbers',
       subtitle: `${barbersCount} barbers & chairs across shops`,
       icon: 'cut-outline',
-      visible: hasAdminPermission(adminScope, 'shops.view') || hasAdminPermission(adminScope, 'accounts.view')
+      visible:
+        hasAdminPermission(adminScope, 'shops.view') ||
+        hasAdminPermission(adminScope, 'accounts.view')
     },
     {
       key: 'audit',
@@ -142,11 +150,7 @@ export function MoreScreen({
   const items = allItems.filter(i => i.visible);
 
   return (
-    <Screen
-      scroll
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + bottomInset}
-      edges={['left', 'right']}
-    >
+    <Screen scroll bottomPadding={tabBarHeight + bottomInset} edges={['left', 'right']}>
       <AppText variant="title" weight="800" color="primary">
         More
       </AppText>

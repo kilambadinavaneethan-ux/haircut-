@@ -27,7 +27,7 @@ import {
   showConfirmDialog,
   StatusPill,
   trimlyAlert,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme
 } from '@quickcut/ui';
 
@@ -115,6 +115,7 @@ export function TestingCenterScreen({
   onOpenSystemHealth,
   onBack
 }: TestingCenterScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const env = getAppEnvironment();
   const validation = useMemo(() => getTrimlyEnvValidation(), []);
@@ -146,9 +147,14 @@ export function TestingCenterScreen({
     setLoadingSummary(true);
     setSummaryError(null);
     try {
-      assertTargetNotProduction(env, validation.config?.supabaseProjectRef, 'testing_center_summary');
+      assertTargetNotProduction(
+        env,
+        validation.config?.supabaseProjectRef,
+        'testing_center_summary'
+      );
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { getSupabaseClient } = require('@quickcut/shared') as typeof import('@quickcut/shared');
+      const { getSupabaseClient } =
+        require('@quickcut/shared') as typeof import('@quickcut/shared');
       const sb = getSupabaseClient();
       const rpc = sb.rpc.bind(sb) as unknown as (
         fn: string,
@@ -186,10 +192,12 @@ export function TestingCenterScreen({
 
   if (adminScope !== 'super_admin') {
     return (
-      <Screen scroll contentContainerStyle={{ paddingBottom: UI_FLOATING_TAB_BAR_HEIGHT + bottomInset + 24 }}>
+      <Screen scroll contentContainerStyle={{ paddingBottom: tabBarHeight + bottomInset + 24 }}>
         <View style={styles.headerRow}>
           <IconButton icon="arrow-back" accessibilityLabel="Back" onPress={onBack} />
-          <AppText variant="title" weight="800">Testing Center</AppText>
+          <AppText variant="title" weight="800">
+            Testing Center
+          </AppText>
         </View>
         <Card style={styles.card}>
           <AppText variant="body" color="secondary">
@@ -203,9 +211,14 @@ export function TestingCenterScreen({
   const runLiveChecks = async () => {
     setCheckingLive(true);
     try {
-      assertTargetNotProduction(env, validation.config?.supabaseProjectRef, 'testing_center_probes');
+      assertTargetNotProduction(
+        env,
+        validation.config?.supabaseProjectRef,
+        'testing_center_probes'
+      );
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { getSupabaseClient } = require('@quickcut/shared') as typeof import('@quickcut/shared');
+      const { getSupabaseClient } =
+        require('@quickcut/shared') as typeof import('@quickcut/shared');
       const sb = getSupabaseClient();
       const [dbRes, authRes, storageRes, fnRes] = await Promise.allSettled([
         sb.from('platform_settings').select('id').eq('id', 1).maybeSingle(),
@@ -214,8 +227,7 @@ export function TestingCenterScreen({
         sb.functions.invoke('system-health', { method: 'POST' })
       ]);
 
-      const database =
-        dbRes.status === 'fulfilled' && !dbRes.value.error ? 'REACHABLE' : 'ERROR';
+      const database = dbRes.status === 'fulfilled' && !dbRes.value.error ? 'REACHABLE' : 'ERROR';
       const auth =
         authRes.status === 'fulfilled' && !authRes.value.error && authRes.value.data.session
           ? 'AUTHENTICATED'
@@ -261,7 +273,11 @@ export function TestingCenterScreen({
 
   const handleGenerateGuidance = () => {
     try {
-      assertTargetNotProduction(env, validation.config?.supabaseProjectRef, 'testing_center_generate');
+      assertTargetNotProduction(
+        env,
+        validation.config?.supabaseProjectRef,
+        'testing_center_generate'
+      );
       trimlyAlert(
         'Generate Testing Data (Server-Side CLI)',
         `For security, service-role keys are never stored inside mobile apps.\n\nRun in PowerShell against ${KNOWN_STAGING_PROJECT_REF}:\n\n$env:STAGING_SERVICE_ROLE_KEY="<staging-key>"\n$env:ALLOW_STAGING_SEED="yes"\nnpm run seed:staging:apply\n\nThen tap "Refresh Live Counts" here.`
@@ -276,7 +292,8 @@ export function TestingCenterScreen({
     try {
       assertTargetNotProduction(env, validation.config?.supabaseProjectRef, 'testing_center_reset');
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { getSupabaseClient } = require('@quickcut/shared') as typeof import('@quickcut/shared');
+      const { getSupabaseClient } =
+        require('@quickcut/shared') as typeof import('@quickcut/shared');
       const sb = getSupabaseClient();
       const rpc = sb.rpc.bind(sb) as unknown as (
         fn: string,
@@ -306,9 +323,14 @@ export function TestingCenterScreen({
 
   const confirmReset = async () => {
     try {
-      assertTargetNotProduction(env, validation.config?.supabaseProjectRef, 'testing_center_reset_preview');
+      assertTargetNotProduction(
+        env,
+        validation.config?.supabaseProjectRef,
+        'testing_center_reset_preview'
+      );
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { getSupabaseClient } = require('@quickcut/shared') as typeof import('@quickcut/shared');
+      const { getSupabaseClient } =
+        require('@quickcut/shared') as typeof import('@quickcut/shared');
       const sb = getSupabaseClient();
       const rpc = sb.rpc.bind(sb) as unknown as (
         fn: string,
@@ -416,7 +438,7 @@ export function TestingCenterScreen({
     <Screen
       scroll
       contentContainerStyle={{
-        paddingBottom: UI_FLOATING_TAB_BAR_HEIGHT + Math.max(bottomInset, 8) + 28
+        paddingBottom: tabBarHeight + Math.max(bottomInset, 8) + 28
       }}
     >
       <View style={styles.headerRow}>
@@ -453,7 +475,9 @@ export function TestingCenterScreen({
       {tab === 'status' ? (
         <View style={styles.stack}>
           <Card style={styles.card}>
-            <AppText variant="subheading" weight="800">Environment Status</AppText>
+            <AppText variant="subheading" weight="800">
+              Environment Status
+            </AppText>
             <StatusRow label="Current Environment" value={env.toUpperCase()} />
             <StatusRow
               label="Connected Project Ref"
@@ -551,7 +575,9 @@ export function TestingCenterScreen({
           </Card>
 
           <Card style={styles.card}>
-            <AppText variant="subheading" weight="800">Actual Staging Records</AppText>
+            <AppText variant="subheading" weight="800">
+              Actual Staging Records
+            </AppText>
             <AppText variant="caption" color="secondary">
               Authoritative counts for batch {batchSummary?.batch_id || DEFAULT_BATCH_ID} only
               {batchSummary?.auth_cleanup_pending_count
@@ -590,19 +616,15 @@ export function TestingCenterScreen({
               label="Wallet Credits / Holidays / Attendance"
               value={`${c?.wallet_credits ?? 0} / ${c?.holidays ?? 0} / ${c?.attendance_records ?? 0}`}
             />
-            <StatusRow
-              label="Cities"
-              value={STAGING_CITIES.map(city => city.name).join(', ')}
-            />
-            <StatusRow
-              label="Personas Configured"
-              value={String(STAGING_TEST_PERSONAS.length)}
-            />
+            <StatusRow label="Cities" value={STAGING_CITIES.map(city => city.name).join(', ')} />
+            <StatusRow label="Personas Configured" value={String(STAGING_TEST_PERSONAS.length)} />
           </Card>
 
           {batchSummary?.platform_totals ? (
             <Card style={styles.card}>
-              <AppText variant="subheading" weight="800">Platform-Wide Totals (All Records)</AppText>
+              <AppText variant="subheading" weight="800">
+                Platform-Wide Totals (All Records)
+              </AppText>
               <StatusRow
                 label="All Profiles / Shops"
                 value={`${batchSummary.platform_totals.all_profiles ?? 0} / ${batchSummary.platform_totals.all_shops ?? 0}`}
@@ -621,7 +643,9 @@ export function TestingCenterScreen({
           {batchSummary?.admin_role_breakdown &&
           Object.keys(batchSummary.admin_role_breakdown).length > 0 ? (
             <Card style={styles.card}>
-              <AppText variant="subheading" weight="800">Admin Role Verification</AppText>
+              <AppText variant="subheading" weight="800">
+                Admin Role Verification
+              </AppText>
               {Object.entries(batchSummary.admin_role_breakdown).map(([role, count]) => (
                 <StatusRow key={role} label={role} value={String(count)} />
               ))}
@@ -661,14 +685,20 @@ export function TestingCenterScreen({
           <Card style={[styles.card, { borderColor: theme.colors.status.warning.border }]}>
             <View style={styles.bannerRow}>
               <Ionicons name="flask-outline" size={18} color={theme.colors.status.warning.text} />
-              <AppText variant="caption" weight="800" style={{ color: theme.colors.status.warning.text, flex: 1 }}>
+              <AppText
+                variant="caption"
+                weight="800"
+                style={{ color: theme.colors.status.warning.text, flex: 1 }}
+              >
                 {TEST_PAYMENT_BANNER}
               </AppText>
             </View>
           </Card>
 
           <Card style={styles.card}>
-            <AppText variant="subheading" weight="800">Payment Test Scenarios</AppText>
+            <AppText variant="subheading" weight="800">
+              Payment Test Scenarios
+            </AppText>
             {SIM_SCENARIOS.map(s => (
               <Button
                 key={s.key}
@@ -724,9 +754,7 @@ export function TestingCenterScreen({
             <StatusRow
               label="Recorded Test Pass Rate"
               value={
-                readiness.passRatePercent === null
-                  ? 'Not tested'
-                  : `${readiness.passRatePercent}%`
+                readiness.passRatePercent === null ? 'Not tested' : `${readiness.passRatePercent}%`
               }
             />
             <StatusRow
@@ -752,8 +780,15 @@ export function TestingCenterScreen({
 function StatusRow({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.statusRow}>
-      <AppText variant="caption" color="secondary">{label}</AppText>
-      <AppText variant="caption" weight="700" color="primary" style={{ flexShrink: 1, textAlign: 'right' }}>
+      <AppText variant="caption" color="secondary">
+        {label}
+      </AppText>
+      <AppText
+        variant="caption"
+        weight="700"
+        color="primary"
+        style={{ flexShrink: 1, textAlign: 'right' }}
+      >
         {value}
       </AppText>
     </View>

@@ -1,5 +1,13 @@
+import { useResponsiveLayout } from '@quickcut/ui';
 import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, Share, StyleSheet, TouchableOpacity, View } from 'react-native';
+import {
+  ActivityIndicator,
+  ScrollView,
+  Share,
+  StyleSheet,
+  TouchableOpacity,
+  View
+} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type Language } from '@quickcut/shared';
 import {
@@ -74,12 +82,16 @@ export function FeesOverviewTab({
   onApplyCustomRange,
   onNavigateSettlements
 }: FeesOverviewTabProps) {
+  const layout = useResponsiveLayout();
+  const tileSize = layout.tileStyle(4);
   const theme = useTheme();
   const [dateSheetOpen, setDateSheetOpen] = useState(false);
   const [trendGranularity, setTrendGranularity] = useState<TrendGranularity>('daily');
   const [allTxOpen, setAllTxOpen] = useState(false);
   const [txSearch, setTxSearch] = useState('');
-  const [txStatusFilter, setTxStatusFilter] = useState<'all' | UnifiedTransactionItem['status']>('all');
+  const [txStatusFilter, setTxStatusFilter] = useState<'all' | UnifiedTransactionItem['status']>(
+    'all'
+  );
   const [selectedTx, setSelectedTx] = useState<UnifiedTransactionItem | null>(null);
 
   const rangeInfo = useMemo(
@@ -87,10 +99,7 @@ export function FeesOverviewTab({
     [customFrom, customTo, dateRange]
   );
 
-  const periodRev = useMemo(
-    () => computeQuickCutPeriodRevenue(ledger, orders),
-    [ledger, orders]
-  );
+  const periodRev = useMemo(() => computeQuickCutPeriodRevenue(ledger, orders), [ledger, orders]);
 
   const trendBuckets = useMemo(
     () => computeRevenueTrend(ledger, trendGranularity),
@@ -111,10 +120,7 @@ export function FeesOverviewTab({
     [periodRev.onlineReceivedPaise, periodRev.walkinSettlementsReceivedPaise]
   );
 
-  const allTransactions = useMemo(
-    () => buildUnifiedTransactions(ledger, orders),
-    [ledger, orders]
-  );
+  const allTransactions = useMemo(() => buildUnifiedTransactions(ledger, orders), [ledger, orders]);
 
   const filteredTransactions = useMemo(() => {
     const q = txSearch.trim().toLowerCase();
@@ -307,8 +313,17 @@ export function FeesOverviewTab({
           Net fees received (excludes salon service revenue &amp; pending balances)
         </AppText>
 
-        <View style={styles.primaryBreakdown}>
-          <View style={styles.breakdownCell}>
+        <View
+          style={[
+            styles.primaryBreakdown,
+            layout.columns(135, 8, 3) < 3 && {
+              flexDirection: 'column',
+              alignItems: 'stretch',
+              gap: 10
+            }
+          ]}
+        >
+          <View style={[styles.breakdownCell, layout.columns(135, 8, 3) < 3 && { flex: 0 }]}>
             <AppText variant="micro" style={styles.breakdownLabel}>
               Online Verified
             </AppText>
@@ -316,8 +331,10 @@ export function FeesOverviewTab({
               {formatInr(periodRev.onlineReceivedPaise)}
             </AppText>
           </View>
-          <View style={styles.breakdownDivider} />
-          <View style={styles.breakdownCell}>
+          <View
+            style={[styles.breakdownDivider, layout.columns(135, 8, 3) < 3 && { display: 'none' }]}
+          />
+          <View style={[styles.breakdownCell, layout.columns(135, 8, 3) < 3 && { flex: 0 }]}>
             <AppText variant="micro" style={styles.breakdownLabel}>
               Walk-in Settled
             </AppText>
@@ -325,8 +342,10 @@ export function FeesOverviewTab({
               {formatInr(periodRev.walkinSettlementsReceivedPaise)}
             </AppText>
           </View>
-          <View style={styles.breakdownDivider} />
-          <View style={styles.breakdownCell}>
+          <View
+            style={[styles.breakdownDivider, layout.columns(135, 8, 3) < 3 && { display: 'none' }]}
+          />
+          <View style={[styles.breakdownCell, layout.columns(135, 8, 3) < 3 && { flex: 0 }]}>
             <AppText variant="micro" style={styles.breakdownLabel}>
               Refunds
             </AppText>
@@ -353,12 +372,17 @@ export function FeesOverviewTab({
               key={item.key}
               onPress={item.onPress}
               padding={12}
-              style={styles.gridCard}
+              style={[styles.gridCard, tileSize]}
             >
               <AppText variant="micro" color="secondary" weight="600" numberOfLines={1}>
                 {item.label}
               </AppText>
-              <AppText variant="subheading" weight="800" style={{ color: valColor }} numberOfLines={1}>
+              <AppText
+                variant="subheading"
+                weight="800"
+                style={{ color: valColor }}
+                numberOfLines={1}
+              >
                 {item.value}
               </AppText>
             </Card>
@@ -384,11 +408,7 @@ export function FeesOverviewTab({
                     }
                   ]}
                 >
-                  <AppText
-                    variant="micro"
-                    weight="700"
-                    color={active ? 'onInk' : 'secondary'}
-                  >
+                  <AppText variant="micro" weight="700" color={active ? 'onInk' : 'secondary'}>
                     {g === 'daily' ? 'D' : g === 'weekly' ? 'W' : 'M'}
                   </AppText>
                 </TouchableOpacity>
@@ -403,9 +423,21 @@ export function FeesOverviewTab({
           </AppText>
         ) : (
           <>
-            <View style={styles.trendBarsRow}>
+            <ScrollView
+              horizontal
+              contentContainerStyle={[
+                styles.trendBarsRow,
+                { flexGrow: 1, height: 70 + Math.ceil(36 * layout.fontScale) }
+              ]}
+            >
               {trendBuckets.map((b, idx) => (
-                <View key={`${b.label}-${idx}`} style={styles.trendBarCol}>
+                <View
+                  key={`${b.label}-${idx}`}
+                  style={[
+                    styles.trendBarCol,
+                    { minWidth: Math.ceil(Math.max(44, b.label.length * 8) * layout.fontScale) }
+                  ]}
+                >
                   <View style={styles.trendTrack}>
                     <View
                       style={[
@@ -422,7 +454,7 @@ export function FeesOverviewTab({
                   </AppText>
                 </View>
               ))}
-            </View>
+            </ScrollView>
 
             <View style={styles.distSection}>
               <View style={styles.distLabels}>
@@ -464,14 +496,16 @@ export function FeesOverviewTab({
             {tFees('no_payment_activity', lang)}
           </AppText>
         ) : (
-          allTransactions.slice(0, 5).map((tx, idx) => (
-            <TransactionRow
-              key={tx.id}
-              tx={tx}
-              isLast={idx === Math.min(4, allTransactions.length - 1)}
-              onPress={() => setSelectedTx(tx)}
-            />
-          ))
+          allTransactions
+            .slice(0, 5)
+            .map((tx, idx) => (
+              <TransactionRow
+                key={tx.id}
+                tx={tx}
+                isLast={idx === Math.min(4, allTransactions.length - 1)}
+                onPress={() => setSelectedTx(tx)}
+              />
+            ))
         )}
       </SectionCard>
 
@@ -628,11 +662,7 @@ function TransactionRow({
 }) {
   const theme = useTheme();
   const tone =
-    tx.status === 'Succeeded'
-      ? 'success'
-      : tx.status === 'Pending'
-        ? 'warning'
-        : 'danger';
+    tx.status === 'Succeeded' ? 'success' : tx.status === 'Pending' ? 'warning' : 'danger';
   return (
     <TouchableOpacity
       onPress={onPress}
@@ -650,7 +680,8 @@ function TransactionRow({
           {tx.salonName} · {tx.type}
         </AppText>
         <AppText variant="micro" color="muted" numberOfLines={1}>
-          {tx.reference} · {new Date(tx.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+          {tx.reference} ·{' '}
+          {new Date(tx.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
         </AppText>
       </View>
       <View style={styles.txRight}>
@@ -769,7 +800,6 @@ const styles = StyleSheet.create({
     gap: 10
   },
   gridCard: {
-    width: '48.3%',
     gap: 4,
     borderRadius: 14
   },
@@ -778,8 +808,8 @@ const styles = StyleSheet.create({
     gap: 4
   },
   granularityChip: {
-    width: 26,
-    height: 26,
+    minWidth: 44,
+    minHeight: 44,
     borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center'
@@ -815,11 +845,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     gap: 6
   },
-  distLabels: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 8
-  },
+  distLabels: { flexWrap: 'wrap', flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   distTrack: {
     height: 8,
     borderRadius: 4,

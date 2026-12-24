@@ -1,11 +1,6 @@
+import { useResponsiveLayout } from '@quickcut/ui';
 import React, { useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  View
-} from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, ScrollView, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type AdminSubrole, type SalonType, UserRole } from '@quickcut/shared';
 import {
@@ -16,7 +11,7 @@ import {
   Screen,
   SectionCard,
   StatusPill,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme
 } from '@quickcut/ui';
 import { AdminRoleBadge } from '../../components/AdminRoleBadge';
@@ -72,9 +67,12 @@ export function DashboardScreen({
   onOpenSystemHealth,
   pendingLogoApprovalsCount = 0
 }: DashboardScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
-  const { width: screenWidth } = useWindowDimensions();
-  const isNarrow = screenWidth < 360;
+  const { stack, columns, fontScale, contentWidth } = useResponsiveLayout();
+  const isNarrow = stack || columns(118, 8, 4) < 4;
+  const tileStyle = [styles.metricTile, isNarrow && styles.halfTile, stack && styles.fullTile];
+  const verticalDonut = stack || contentWidth < 400 * fontScale;
 
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
 
@@ -116,7 +114,7 @@ export function DashboardScreen({
       scroll
       refreshing={refreshing}
       onRefresh={onRefresh}
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + Math.max(bottomInset, 12) + 20}
+      bottomPadding={tabBarHeight + Math.max(bottomInset, 12) + 20}
       edges={['left', 'right']}
     >
       {dataError ? (
@@ -134,10 +132,7 @@ export function DashboardScreen({
           </View>
         </View>
         <View style={styles.syncCol}>
-          <StatusPill
-            label={isLive ? 'Live' : 'Sync'}
-            tone={isLive ? 'success' : 'neutral'}
-          />
+          <StatusPill label={isLive ? 'Live' : 'Sync'} tone={isLive ? 'success' : 'neutral'} />
           {lastSyncedStr ? (
             <AppText variant="micro" color="muted">
               {lastSyncedStr}
@@ -168,10 +163,7 @@ export function DashboardScreen({
           <AppText variant="caption" weight="700" color="primary" style={styles.flexOne}>
             System Health &amp; Diagnostics
           </AppText>
-          <StatusPill
-            label={isLive ? 'Check' : 'Unknown'}
-            tone={isLive ? 'success' : 'neutral'}
-          />
+          <StatusPill label={isLive ? 'Check' : 'Unknown'} tone={isLive ? 'success' : 'neutral'} />
           <Ionicons name="chevron-forward" size={14} color={theme.colors.textMuted} />
         </Pressable>
       ) : null}
@@ -193,85 +185,153 @@ export function DashboardScreen({
           >
             {adminScope === 'operations_admin' ? (
               <View style={styles.fourColGrid}>
-                <Pressable onPress={() => onOpenShopsByType('all')} style={styles.metricTile}>
-                  <AppText variant="heading" weight="800">{metrics.shopsApproved}</AppText>
-                  <AppText variant="micro" color="secondary">Active Salons</AppText>
+                <Pressable onPress={() => onOpenShopsByType('all')} style={tileStyle}>
+                  <AppText variant="heading" weight="800">
+                    {metrics.shopsApproved}
+                  </AppText>
+                  <AppText variant="micro" color="secondary">
+                    Active Salons
+                  </AppText>
                 </Pressable>
-                <Pressable onPress={onOpenPendingShops} style={styles.metricTile}>
-                  <AppText variant="heading" weight="800" color="warning">{metrics.shopsPending}</AppText>
-                  <AppText variant="micro" color="secondary">Pending</AppText>
+                <Pressable onPress={onOpenPendingShops} style={tileStyle}>
+                  <AppText variant="heading" weight="800" color="warning">
+                    {metrics.shopsPending}
+                  </AppText>
+                  <AppText variant="micro" color="secondary">
+                    Pending
+                  </AppText>
                 </Pressable>
-                <View style={styles.metricTile}>
-                  <AppText variant="heading" weight="800">{metrics.waitingNow}</AppText>
-                  <AppText variant="micro" color="secondary">Waiting</AppText>
+                <View style={tileStyle}>
+                  <AppText variant="heading" weight="800">
+                    {metrics.waitingNow}
+                  </AppText>
+                  <AppText variant="micro" color="secondary">
+                    Waiting
+                  </AppText>
                 </View>
-                <View style={styles.metricTile}>
-                  <AppText variant="heading" weight="800" color="success">{metrics.completedToday}</AppText>
-                  <AppText variant="micro" color="secondary">Done Today</AppText>
+                <View style={tileStyle}>
+                  <AppText variant="heading" weight="800" color="success">
+                    {metrics.completedToday}
+                  </AppText>
+                  <AppText variant="micro" color="secondary">
+                    Done Today
+                  </AppText>
                 </View>
               </View>
             ) : adminScope === 'finance_admin' ? (
               <View style={styles.fourColGrid}>
-                <Pressable onPress={onOpenFees} style={styles.metricTile}>
-                  <AppText variant="subheading" weight="800">{formatRupeesFromPaise(metrics.onlineFeesPaise)}</AppText>
-                  <AppText variant="micro" color="secondary">Online Fees</AppText>
+                <Pressable onPress={onOpenFees} style={tileStyle}>
+                  <AppText variant="subheading" weight="800">
+                    {formatRupeesFromPaise(metrics.onlineFeesPaise)}
+                  </AppText>
+                  <AppText variant="micro" color="secondary">
+                    Online Fees
+                  </AppText>
                 </Pressable>
-                <Pressable onPress={onOpenFees} style={styles.metricTile}>
-                  <AppText variant="subheading" weight="800" color="warning">{formatRupeesFromPaise(metrics.pendingSettlementPaise)}</AppText>
-                  <AppText variant="micro" color="secondary">Pending</AppText>
+                <Pressable onPress={onOpenFees} style={tileStyle}>
+                  <AppText variant="subheading" weight="800" color="warning">
+                    {formatRupeesFromPaise(metrics.pendingSettlementPaise)}
+                  </AppText>
+                  <AppText variant="micro" color="secondary">
+                    Pending
+                  </AppText>
                 </Pressable>
-                <Pressable onPress={onOpenFees} style={styles.metricTile}>
-                  <AppText variant="subheading" weight="800" color="success">{formatRupeesFromPaise(metrics.settledPaise)}</AppText>
-                  <AppText variant="micro" color="secondary">Settled</AppText>
+                <Pressable onPress={onOpenFees} style={tileStyle}>
+                  <AppText variant="subheading" weight="800" color="success">
+                    {formatRupeesFromPaise(metrics.settledPaise)}
+                  </AppText>
+                  <AppText variant="micro" color="secondary">
+                    Settled
+                  </AppText>
                 </Pressable>
-                <Pressable onPress={onOpenFees} style={styles.metricTile}>
-                  <AppText variant="subheading" weight="800" color="danger">{metrics.openDisputesCount}</AppText>
-                  <AppText variant="micro" color="secondary">Disputes</AppText>
+                <Pressable onPress={onOpenFees} style={tileStyle}>
+                  <AppText variant="subheading" weight="800" color="danger">
+                    {metrics.openDisputesCount}
+                  </AppText>
+                  <AppText variant="micro" color="secondary">
+                    Disputes
+                  </AppText>
                 </Pressable>
               </View>
             ) : adminScope === 'support_admin' ? (
               <View style={styles.fourColGrid}>
-                <Pressable onPress={onOpenSupportDesk} style={styles.metricTile}>
-                  <AppText variant="heading" weight="800" color="danger">{metrics.openTicketsCount}</AppText>
-                  <AppText variant="micro" color="secondary">Open Tickets</AppText>
+                <Pressable onPress={onOpenSupportDesk} style={tileStyle}>
+                  <AppText variant="heading" weight="800" color="danger">
+                    {metrics.openTicketsCount}
+                  </AppText>
+                  <AppText variant="micro" color="secondary">
+                    Open Tickets
+                  </AppText>
                 </Pressable>
-                <Pressable onPress={onOpenSupportDesk} style={styles.metricTile}>
-                  <AppText variant="heading" weight="800">{metrics.openDisputesCount}</AppText>
-                  <AppText variant="micro" color="secondary">Disputes</AppText>
+                <Pressable onPress={onOpenSupportDesk} style={tileStyle}>
+                  <AppText variant="heading" weight="800">
+                    {metrics.openDisputesCount}
+                  </AppText>
+                  <AppText variant="micro" color="secondary">
+                    Disputes
+                  </AppText>
                 </Pressable>
               </View>
             ) : adminScope === 'account_admin' ? (
               <View style={styles.fourColGrid}>
-                <Pressable onPress={() => onOpenAccountsByRole('customer')} style={styles.metricTile}>
-                  <AppText variant="heading" weight="800">{metrics.customersCount}</AppText>
-                  <AppText variant="micro" color="secondary">Customers</AppText>
+                <Pressable onPress={() => onOpenAccountsByRole('customer')} style={tileStyle}>
+                  <AppText variant="heading" weight="800">
+                    {metrics.customersCount}
+                  </AppText>
+                  <AppText variant="micro" color="secondary">
+                    Customers
+                  </AppText>
                 </Pressable>
-                <Pressable onPress={() => onOpenAccountsByRole('owner')} style={styles.metricTile}>
-                  <AppText variant="heading" weight="800">{metrics.ownersCount}</AppText>
-                  <AppText variant="micro" color="secondary">Owners</AppText>
+                <Pressable onPress={() => onOpenAccountsByRole('owner')} style={tileStyle}>
+                  <AppText variant="heading" weight="800">
+                    {metrics.ownersCount}
+                  </AppText>
+                  <AppText variant="micro" color="secondary">
+                    Owners
+                  </AppText>
                 </Pressable>
-                <Pressable onPress={() => onOpenAccountsByRole('staff')} style={styles.metricTile}>
-                  <AppText variant="heading" weight="800">{metrics.staffCount}</AppText>
-                  <AppText variant="micro" color="secondary">Staff</AppText>
+                <Pressable onPress={() => onOpenAccountsByRole('staff')} style={tileStyle}>
+                  <AppText variant="heading" weight="800">
+                    {metrics.staffCount}
+                  </AppText>
+                  <AppText variant="micro" color="secondary">
+                    Staff
+                  </AppText>
                 </Pressable>
-                <View style={styles.metricTile}>
-                  <AppText variant="heading" weight="800" color="success">{metrics.newSignupsToday}</AppText>
-                  <AppText variant="micro" color="secondary">New Today</AppText>
+                <View style={tileStyle}>
+                  <AppText variant="heading" weight="800" color="success">
+                    {metrics.newSignupsToday}
+                  </AppText>
+                  <AppText variant="micro" color="secondary">
+                    New Today
+                  </AppText>
                 </View>
               </View>
             ) : (
               <View style={styles.fourColGrid}>
-                <Pressable onPress={onOpenCustomerAnalytics} style={styles.metricTile}>
-                  <AppText variant="heading" weight="800">{metrics.customersCount}</AppText>
-                  <AppText variant="micro" color="secondary">Customers</AppText>
+                <Pressable onPress={onOpenCustomerAnalytics} style={tileStyle}>
+                  <AppText variant="heading" weight="800">
+                    {metrics.customersCount}
+                  </AppText>
+                  <AppText variant="micro" color="secondary">
+                    Customers
+                  </AppText>
                 </Pressable>
-                <Pressable onPress={onOpenCustomerAnalytics} style={styles.metricTile}>
-                  <AppText variant="heading" weight="800">{metrics.shopsTotal}</AppText>
-                  <AppText variant="micro" color="secondary">Salons</AppText>
+                <Pressable onPress={onOpenCustomerAnalytics} style={tileStyle}>
+                  <AppText variant="heading" weight="800">
+                    {metrics.shopsTotal}
+                  </AppText>
+                  <AppText variant="micro" color="secondary">
+                    Salons
+                  </AppText>
                 </Pressable>
-                <Pressable onPress={onOpenCustomerAnalytics} style={styles.metricTile}>
-                  <AppText variant="heading" weight="800">{metrics.completed30d}</AppText>
-                  <AppText variant="micro" color="secondary">30d Services</AppText>
+                <Pressable onPress={onOpenCustomerAnalytics} style={tileStyle}>
+                  <AppText variant="heading" weight="800">
+                    {metrics.completed30d}
+                  </AppText>
+                  <AppText variant="micro" color="secondary">
+                    30d Services
+                  </AppText>
                 </Pressable>
               </View>
             )}
@@ -336,7 +396,7 @@ export function DashboardScreen({
                       : theme.colors.textMuted
                   }
                 />
-                <AppText variant="caption" weight="700" style={styles.flexOne} numberOfLines={1}>
+                <AppText variant="caption" weight="700" style={styles.flexOne}>
                   Pending Salons: {metrics.shopsPending}
                 </AppText>
                 <Ionicons name="chevron-forward" size={14} color={theme.colors.textMuted} />
@@ -370,7 +430,7 @@ export function DashboardScreen({
                       : theme.colors.textMuted
                   }
                 />
-                <AppText variant="caption" weight="700" style={styles.flexOne} numberOfLines={1}>
+                <AppText variant="caption" weight="700" style={styles.flexOne}>
                   Open Tickets: {metrics.openTicketsCount}
                 </AppText>
                 <Ionicons name="chevron-forward" size={14} color={theme.colors.textMuted} />
@@ -413,11 +473,7 @@ export function DashboardScreen({
                   }
                 ]}
               >
-                <Ionicons
-                  name="flag-outline"
-                  size={16}
-                  color={theme.colors.status.warning.solid}
-                />
+                <Ionicons name="flag-outline" size={16} color={theme.colors.status.warning.solid} />
                 <AppText variant="caption" color="warning" weight="700" style={styles.flexOne}>
                   {metrics.openDisputesCount} open settlement dispute
                   {metrics.openDisputesCount > 1 ? 's' : ''}
@@ -437,10 +493,7 @@ export function DashboardScreen({
       <View style={styles.sectionGap}>
         <SectionCard title="Platform Overview">
           <View style={[styles.fourColGrid, isNarrow && styles.twoByTwoGrid]}>
-            <Pressable
-              onPress={() => onOpenShopsByType('all')}
-              style={[styles.metricTile, isNarrow && styles.halfTile]}
-            >
+            <Pressable onPress={() => onOpenShopsByType('all')} style={tileStyle}>
               <Ionicons name="storefront-outline" size={18} color={theme.colors.accent} />
               <AppText variant="heading" weight="800">
                 {metrics.shopsTotal}
@@ -450,10 +503,7 @@ export function DashboardScreen({
               </AppText>
             </Pressable>
 
-            <Pressable
-              onPress={() => onOpenAccountsByRole('customer')}
-              style={[styles.metricTile, isNarrow && styles.halfTile]}
-            >
+            <Pressable onPress={() => onOpenAccountsByRole('customer')} style={tileStyle}>
               <Ionicons name="people-outline" size={18} color={theme.colors.status.info.solid} />
               <AppText variant="heading" weight="800">
                 {metrics.customersCount}
@@ -463,10 +513,7 @@ export function DashboardScreen({
               </AppText>
             </Pressable>
 
-            <Pressable
-              onPress={() => onOpenAccountsByRole('owner')}
-              style={[styles.metricTile, isNarrow && styles.halfTile]}
-            >
+            <Pressable onPress={() => onOpenAccountsByRole('owner')} style={tileStyle}>
               <Ionicons name="briefcase-outline" size={18} color={theme.colors.ink} />
               <AppText variant="heading" weight="800">
                 {metrics.ownersCount}
@@ -476,10 +523,7 @@ export function DashboardScreen({
               </AppText>
             </Pressable>
 
-            <Pressable
-              onPress={() => onOpenAccountsByRole('staff')}
-              style={[styles.metricTile, isNarrow && styles.halfTile]}
-            >
+            <Pressable onPress={() => onOpenAccountsByRole('staff')} style={tileStyle}>
               <Ionicons name="cut-outline" size={18} color={theme.colors.status.success.solid} />
               <AppText variant="heading" weight="800">
                 {metrics.staffCount}
@@ -496,10 +540,7 @@ export function DashboardScreen({
       <View style={styles.sectionGap}>
         <SectionCard title="Salon Categories">
           <View style={styles.fourColGrid}>
-            <Pressable
-              onPress={() => onOpenShopsByType('men')}
-              style={styles.metricTile}
-            >
+            <Pressable onPress={() => onOpenShopsByType('men')} style={tileStyle}>
               <View style={[styles.catDot, { backgroundColor: categoryColors.men }]} />
               <AppText variant="heading" weight="800">
                 {metrics.shopsMen}
@@ -509,10 +550,7 @@ export function DashboardScreen({
               </AppText>
             </Pressable>
 
-            <Pressable
-              onPress={() => onOpenShopsByType('women')}
-              style={styles.metricTile}
-            >
+            <Pressable onPress={() => onOpenShopsByType('women')} style={tileStyle}>
               <View style={[styles.catDot, { backgroundColor: categoryColors.women }]} />
               <AppText variant="heading" weight="800">
                 {metrics.shopsWomen}
@@ -522,10 +560,7 @@ export function DashboardScreen({
               </AppText>
             </Pressable>
 
-            <Pressable
-              onPress={() => onOpenShopsByType('unisex')}
-              style={styles.metricTile}
-            >
+            <Pressable onPress={() => onOpenShopsByType('unisex')} style={tileStyle}>
               <View style={[styles.catDot, { backgroundColor: categoryColors.unisex }]} />
               <AppText variant="heading" weight="800">
                 {metrics.shopsUnisex}
@@ -535,10 +570,7 @@ export function DashboardScreen({
               </AppText>
             </Pressable>
 
-            <Pressable
-              onPress={() => onOpenShopsByType('unclassified')}
-              style={styles.metricTile}
-            >
+            <Pressable onPress={() => onOpenShopsByType('unclassified')} style={tileStyle}>
               <View style={[styles.catDot, { backgroundColor: categoryColors.unclassified }]} />
               <AppText variant="heading" weight="800">
                 {metrics.shopsUnclassified}
@@ -593,11 +625,7 @@ export function DashboardScreen({
         <SectionCard
           title="Customer Demographics"
           rightAction={
-            <Pressable
-              onPress={onOpenCustomerAnalytics}
-              hitSlop={8}
-              style={styles.analyticsLink}
-            >
+            <Pressable onPress={onOpenCustomerAnalytics} hitSlop={8} style={styles.analyticsLink}>
               <AppText variant="caption" weight="700" color="accent">
                 View Analytics
               </AppText>
@@ -606,12 +634,17 @@ export function DashboardScreen({
           }
         >
           {metrics.customerDemographics.total === 0 ? (
-            <AppText variant="caption" color="secondary" align="center" style={{ paddingVertical: 8 }}>
+            <AppText
+              variant="caption"
+              color="secondary"
+              align="center"
+              style={{ paddingVertical: 8 }}
+            >
               No customer registrations yet.
             </AppText>
           ) : (
             <>
-              <View style={styles.donutRow}>
+              <View style={[styles.donutRow, verticalDonut && { flexDirection: 'column' }]}>
                 <DemographicsDonut
                   total={metrics.customerDemographics.total}
                   male={metrics.customerDemographics.male}
@@ -620,7 +653,7 @@ export function DashboardScreen({
                   centerBg={theme.colors.surface}
                 />
 
-                <View style={styles.donutStatsCol}>
+                <View style={[styles.donutStatsCol, verticalDonut && { flex: 0, width: '100%' }]}>
                   <Pressable
                     onPress={() => onOpenAccountsByGender?.('male')}
                     accessibilityRole="button"
@@ -648,7 +681,8 @@ export function DashboardScreen({
                       Female
                     </AppText>
                     <AppText variant="caption" weight="800" color="primary">
-                      {metrics.customerDemographics.female} ({metrics.customerDemographics.femalePct}%)
+                      {metrics.customerDemographics.female} (
+                      {metrics.customerDemographics.femalePct}%)
                     </AppText>
                     <Ionicons name="chevron-forward" size={14} color={theme.colors.textMuted} />
                   </Pressable>
@@ -699,7 +733,7 @@ export function DashboardScreen({
           }
         >
           <View style={styles.fourColGrid}>
-            <View style={styles.metricTile}>
+            <View style={tileStyle}>
               <AppText variant="heading" weight="800">
                 {metrics.waitingNow}
               </AppText>
@@ -707,7 +741,7 @@ export function DashboardScreen({
                 Waiting
               </AppText>
             </View>
-            <View style={styles.metricTile}>
+            <View style={tileStyle}>
               <AppText variant="heading" weight="800">
                 {metrics.inServiceNow}
               </AppText>
@@ -715,7 +749,7 @@ export function DashboardScreen({
                 In Service
               </AppText>
             </View>
-            <View style={styles.metricTile}>
+            <View style={tileStyle}>
               <AppText variant="heading" weight="800" color="success">
                 {metrics.completedToday}
               </AppText>
@@ -723,7 +757,7 @@ export function DashboardScreen({
                 Completed
               </AppText>
             </View>
-            <View style={styles.metricTile}>
+            <View style={tileStyle}>
               <AppText variant="heading" weight="800">
                 {metrics.newSignupsToday}
               </AppText>
@@ -771,8 +805,14 @@ export function DashboardScreen({
                 </AppText>
               </View>
 
-              <View style={[styles.financeSplit, { borderColor: theme.colors.accentBorder }]}>
-                <View style={styles.financeSplitCol}>
+              <View
+                style={[
+                  styles.financeSplit,
+                  stack && { flexDirection: 'column', gap: 8 },
+                  { borderColor: theme.colors.accentBorder }
+                ]}
+              >
+                <View style={[styles.financeSplitCol, stack && { flex: 0 }]}>
                   <AppText variant="micro" color="onInk" style={styles.onInkMuted}>
                     Online
                   </AppText>
@@ -780,8 +820,14 @@ export function DashboardScreen({
                     {formatRupeesFromPaise(metrics.onlineFeesPaise)}
                   </AppText>
                 </View>
-                <View style={[styles.splitDivider, { backgroundColor: theme.colors.accentBorder }]} />
-                <View style={styles.financeSplitCol}>
+                <View
+                  style={[
+                    styles.splitDivider,
+                    stack && { display: 'none' },
+                    { backgroundColor: theme.colors.accentBorder }
+                  ]}
+                />
+                <View style={[styles.financeSplitCol, stack && { flex: 0 }]}>
                   <AppText variant="micro" color="onInk" style={styles.onInkMuted}>
                     Walk-in
                   </AppText>
@@ -832,8 +878,14 @@ export function DashboardScreen({
             </Pressable>
           }
         >
-          <View style={[styles.periodRow, { borderBottomColor: theme.colors.borderSubtle }]}>
-            <View style={styles.periodCell}>
+          <View
+            style={[
+              styles.periodRow,
+              stack && { flexDirection: 'column', gap: 8 },
+              { borderBottomColor: theme.colors.borderSubtle }
+            ]}
+          >
+            <View style={[styles.periodCell, stack && { flex: 0 }]}>
               <AppText variant="heading" weight="800" color="ink">
                 {metrics.completedToday}
               </AppText>
@@ -841,8 +893,14 @@ export function DashboardScreen({
                 Today
               </AppText>
             </View>
-            <View style={[styles.periodDivider, { backgroundColor: theme.colors.border }]} />
-            <View style={styles.periodCell}>
+            <View
+              style={[
+                styles.periodDivider,
+                stack && { display: 'none' },
+                { backgroundColor: theme.colors.border }
+              ]}
+            />
+            <View style={[styles.periodCell, stack && { flex: 0 }]}>
               <AppText variant="heading" weight="800" color="ink">
                 {metrics.completed7d}
               </AppText>
@@ -850,8 +908,14 @@ export function DashboardScreen({
                 Last 7 days
               </AppText>
             </View>
-            <View style={[styles.periodDivider, { backgroundColor: theme.colors.border }]} />
-            <View style={styles.periodCell}>
+            <View
+              style={[
+                styles.periodDivider,
+                stack && { display: 'none' },
+                { backgroundColor: theme.colors.border }
+              ]}
+            />
+            <View style={[styles.periodCell, stack && { flex: 0 }]}>
               <AppText variant="heading" weight="800" color="ink">
                 {metrics.completed30d}
               </AppText>
@@ -866,11 +930,20 @@ export function DashboardScreen({
               No completed bookings in the last 7 days.
             </AppText>
           ) : (
-            <View style={styles.miniBarsRow}>
+            <ScrollView
+              horizontal
+              contentContainerStyle={[
+                styles.miniBarsRow,
+                { flexGrow: 1, height: 62 + Math.ceil(36 * fontScale) }
+              ]}
+            >
               {metrics.dailyCompleted7d.map((day, idx) => {
                 const pct = Math.max(10, Math.round((day.count / max7dDay) * 100));
                 return (
-                  <View key={`${day.label}-${idx}`} style={styles.miniBarCol}>
+                  <View
+                    key={`${day.label}-${idx}`}
+                    style={[styles.miniBarCol, { minWidth: Math.ceil(42 * fontScale) }]}
+                  >
                     <AppText variant="micro" color="secondary">
                       {day.count > 0 ? day.count : ''}
                     </AppText>
@@ -892,7 +965,7 @@ export function DashboardScreen({
                   </View>
                 );
               })}
-            </View>
+            </ScrollView>
           )}
         </SectionCard>
       </View>
@@ -906,36 +979,54 @@ export function DashboardScreen({
       >
         <View style={styles.analyticsList}>
           <View style={styles.analyticsRow}>
-            <AppText variant="caption" color="secondary">Total Salons</AppText>
-            <AppText variant="body" weight="700">{metrics.shopsTotal}</AppText>
+            <AppText variant="caption" color="secondary">
+              Total Salons
+            </AppText>
+            <AppText variant="body" weight="700">
+              {metrics.shopsTotal}
+            </AppText>
           </View>
           <View style={styles.analyticsRow}>
-            <AppText variant="caption" color="secondary">Approved / Pending / Suspended</AppText>
+            <AppText variant="caption" color="secondary">
+              Approved / Pending / Suspended
+            </AppText>
             <AppText variant="body" weight="700">
               {metrics.shopsApproved} / {metrics.shopsPending} / {metrics.shopsSuspended}
             </AppText>
           </View>
           <View style={styles.analyticsRow}>
-            <AppText variant="caption" color="secondary">Men / Women / Unisex / Unclassified</AppText>
+            <AppText variant="caption" color="secondary">
+              Men / Women / Unisex / Unclassified
+            </AppText>
             <AppText variant="body" weight="700">
               {metrics.shopsMen} / {metrics.shopsWomen} / {metrics.shopsUnisex} /{' '}
               {metrics.shopsUnclassified}
             </AppText>
           </View>
           <View style={styles.analyticsRow}>
-            <AppText variant="caption" color="secondary">Completed (Today / 7d / 30d)</AppText>
+            <AppText variant="caption" color="secondary">
+              Completed (Today / 7d / 30d)
+            </AppText>
             <AppText variant="body" weight="700">
               {metrics.completedToday} / {metrics.completed7d} / {metrics.completed30d}
             </AppText>
           </View>
           <View style={styles.analyticsRow}>
-            <AppText variant="caption" color="secondary">New Signups Today</AppText>
-            <AppText variant="body" weight="700">{metrics.newSignupsToday}</AppText>
+            <AppText variant="caption" color="secondary">
+              New Signups Today
+            </AppText>
+            <AppText variant="body" weight="700">
+              {metrics.newSignupsToday}
+            </AppText>
           </View>
           <View style={styles.analyticsRow}>
-            <AppText variant="caption" color="secondary">Platform Convenience Fees</AppText>
+            <AppText variant="caption" color="secondary">
+              Platform Convenience Fees
+            </AppText>
             <AppText variant="body" weight="700">
-              {metrics.feesAvailable ? formatRupeesFromPaise(totalPlatformFeesPaise) : 'Unavailable'}
+              {metrics.feesAvailable
+                ? formatRupeesFromPaise(totalPlatformFeesPaise)
+                : 'Unavailable'}
             </AppText>
           </View>
         </View>
@@ -952,6 +1043,7 @@ const styles = StyleSheet.create({
     flex: 1
   },
   greetingRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -973,12 +1065,11 @@ const styles = StyleSheet.create({
   attentionCol: {
     gap: 8
   },
-  attentionRow: {
-    flexDirection: 'row',
-    gap: 8
-  },
+  attentionRow: { flexWrap: 'wrap', flexDirection: 'row', gap: 8 },
   attentionTile: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 155,
+    flexShrink: 1,
     minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1010,6 +1101,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     gap: 2
   },
+  fullTile: { minWidth: '100%' },
   halfTile: {
     minWidth: '46%'
   },
@@ -1050,6 +1142,7 @@ const styles = StyleSheet.create({
     opacity: 0.85
   },
   financeTopRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between'
@@ -1141,6 +1234,7 @@ const styles = StyleSheet.create({
     gap: 10
   },
   analyticsRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1200,7 +1294,15 @@ function DonutArc({
           transform: [{ rotate: `${startDeg}deg` }]
         }}
       >
-        <View style={{ width: half, height: size, overflow: 'hidden', position: 'absolute', left: half }}>
+        <View
+          style={{
+            width: half,
+            height: size,
+            overflow: 'hidden',
+            position: 'absolute',
+            left: half
+          }}
+        >
           <View
             style={{
               width: size,
@@ -1223,7 +1325,15 @@ function DonutArc({
             transform: [{ rotate: `${startDeg + 180}deg` }]
           }}
         >
-          <View style={{ width: half, height: size, overflow: 'hidden', position: 'absolute', left: half }}>
+          <View
+            style={{
+              width: half,
+              height: size,
+              overflow: 'hidden',
+              position: 'absolute',
+              left: half
+            }}
+          >
             <View
               style={{
                 width: size,
@@ -1255,8 +1365,12 @@ function DemographicsDonut({
   unspecified: number;
   centerBg: string;
 }) {
-  const size = 96;
-  const innerSize = 62;
+  const { fontScale, contentWidth } = useResponsiveLayout();
+  const innerSize = Math.max(
+    50,
+    Math.min(contentWidth - 72, Math.round(62 * Math.max(1, fontScale)))
+  );
+  const size = innerSize + 34;
   const safeTotal = Math.max(1, total);
   const maleDeg = (male / safeTotal) * 360;
   const femaleDeg = (female / safeTotal) * 360;
@@ -1288,7 +1402,13 @@ function DemographicsDonut({
           justifyContent: 'center'
         }}
       >
-        <AppText variant="subheading" weight="800" color="primary">
+        <AppText
+          variant="subheading"
+          weight="800"
+          color="primary"
+          adjustsFontSizeToFit
+          numberOfLines={1}
+        >
           {total}
         </AppText>
         <AppText variant="micro" color="muted">

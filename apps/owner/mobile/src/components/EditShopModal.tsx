@@ -375,11 +375,10 @@ const styles = StyleSheet.create({
   },
   footerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10
   },
-  footerBtn: {
-    flex: 1
-  },
+  footerBtn: { flexGrow: 1, flexShrink: 1, flexBasis: 154, minWidth: 0 },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',

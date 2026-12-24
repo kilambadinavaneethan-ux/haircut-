@@ -1,3 +1,5 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useResponsiveLayout } from '@quickcut/ui';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -46,8 +48,7 @@ type ReportRange = 'today' | 'yesterday' | '7d' | '30d' | 'month';
 type QrStatus = 'idle' | 'generating' | 'active' | 'expired' | 'failed' | 'disabled';
 
 const QR_REQUEST_TIMEOUT_MS = 12_000;
-const QR_DISABLED_MESSAGE =
-  'QR attendance verification has been disabled by the administrator.';
+const QR_DISABLED_MESSAGE = 'QR attendance verification has been disabled by the administrator.';
 
 interface RpcCaller {
   rpc: (
@@ -210,6 +211,14 @@ export function LocationAttendanceModal({
   activeShop,
   onClose
 }: LocationAttendanceModalProps) {
+  const layout = useResponsiveLayout();
+  const tileSize = layout.tileStyle(3);
+  const qrSide = Math.max(64, Math.min(240, layout.contentWidth - 88));
+  const largeQrSide = Math.min(
+    400,
+    layout.usableWidth - 84,
+    Math.max(180, layout.usableHeight - 265)
+  );
   const theme = useTheme();
   const [tab, setTab] = useState<OwnerTab>('live');
   const [range, setRange] = useState<ReportRange>('7d');
@@ -437,7 +446,12 @@ export function LocationAttendanceModal({
   // Auto-refresh ONCE when an active QR reaches expiration
   useEffect(() => {
     if (!visible || (tab !== 'qr' && !qrFullScreen)) return;
-    if (qrState === 'active' && qrExpiresAt && nowMs >= qrExpiresAt && !qrAutoRefreshFiredRef.current) {
+    if (
+      qrState === 'active' &&
+      qrExpiresAt &&
+      nowMs >= qrExpiresAt &&
+      !qrAutoRefreshFiredRef.current
+    ) {
       qrAutoRefreshFiredRef.current = true;
       setQrState('expired');
       setQrToken(null);
@@ -462,7 +476,13 @@ export function LocationAttendanceModal({
 
   // Stop QR immediately if Admin disables Master Switch or QR Verification via Realtime
   useEffect(() => {
-    const eff = (data as (DashboardPayload & { effective?: { global_master_enabled?: boolean; qr_verification_enabled?: boolean } }) | null)?.effective;
+    const eff = (
+      data as
+        | (DashboardPayload & {
+            effective?: { global_master_enabled?: boolean; qr_verification_enabled?: boolean };
+          })
+        | null
+    )?.effective;
     if (!eff) return;
     if (eff.global_master_enabled === false || eff.qr_verification_enabled === false) {
       qrRequestIdRef.current += 1;
@@ -552,7 +572,10 @@ export function LocationAttendanceModal({
       return;
     }
     if (!Number.isFinite(acc) || acc < 5 || acc > 200) {
-      trimlyAlert('Invalid GPS Accuracy', 'GPS accuracy threshold must be between 5 and 200 metres.');
+      trimlyAlert(
+        'Invalid GPS Accuracy',
+        'GPS accuracy threshold must be between 5 and 200 metres.'
+      );
       return;
     }
 
@@ -595,9 +618,7 @@ export function LocationAttendanceModal({
 
   const live = data?.live;
   const globalMasterOff = data?.limits.global_master_enabled === false;
-  const settingsLocked = data
-    ? !data.limits.allow_owner_configuration || globalMasterOff
-    : false;
+  const settingsLocked = data ? !data.limits.allow_owner_configuration || globalMasterOff : false;
 
   return (
     <>
@@ -611,7 +632,10 @@ export function LocationAttendanceModal({
           <FilterChips
             scrollable
             options={[
-              { key: 'live', label: `Live${live?.pending_approvals ? ` (${live.pending_approvals})` : ''}` },
+              {
+                key: 'live',
+                label: `Live${live?.pending_approvals ? ` (${live.pending_approvals})` : ''}`
+              },
               { key: 'qr', label: 'QR Code' },
               { key: 'settings', label: 'Settings' },
               { key: 'reports', label: 'Reports' }
@@ -625,30 +649,41 @@ export function LocationAttendanceModal({
           {loading && !data ? (
             <LoadingState message="Loading attendance..." size="small" />
           ) : (
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.scroll}
-            >
+            <View style={styles.scroll}>
               {tab === 'live' ? (
                 <View style={styles.stack}>
                   <View style={styles.grid}>
-                    <View style={styles.gridCell}>
+                    <View style={tileSize}>
                       <StatCard label="Total Staff" value={live?.total_staff ?? 0} compact />
                     </View>
-                    <View style={styles.gridCell}>
-                      <StatCard label="Checked In" value={live?.checked_in ?? 0} tone="success" compact />
+                    <View style={tileSize}>
+                      <StatCard
+                        label="Checked In"
+                        value={live?.checked_in ?? 0}
+                        tone="success"
+                        compact
+                      />
                     </View>
-                    <View style={styles.gridCell}>
-                      <StatCard label="Available" value={live?.available ?? 0} tone="accent" compact />
+                    <View style={tileSize}>
+                      <StatCard
+                        label="Available"
+                        value={live?.available ?? 0}
+                        tone="accent"
+                        compact
+                      />
                     </View>
-                    <View style={styles.gridCell}>
+                    <View style={tileSize}>
                       <StatCard label="On Break" value={live?.on_break ?? 0} compact />
                     </View>
-                    <View style={styles.gridCell}>
+                    <View style={tileSize}>
                       <StatCard label="Outside" value={live?.outside_salon ?? 0} compact />
                     </View>
-                    <View style={styles.gridCell}>
-                      <StatCard label="Checked Out Today" value={live?.checked_out_today ?? 0} compact />
+                    <View style={tileSize}>
+                      <StatCard
+                        label="Checked Out Today"
+                        value={live?.checked_out_today ?? 0}
+                        compact
+                      />
                     </View>
                   </View>
 
@@ -670,8 +705,11 @@ export function LocationAttendanceModal({
                               {req.worker_name}
                             </AppText>
                             <AppText variant="micro" color="secondary">
-                              {req.worker_id || 'Staff'} · {formatTempAccessReason(req.reason_category)}
-                              {req.approx_distance_m != null ? ` · ~${req.approx_distance_m} m` : ''}
+                              {req.worker_id || 'Staff'} ·{' '}
+                              {formatTempAccessReason(req.reason_category)}
+                              {req.approx_distance_m != null
+                                ? ` · ~${req.approx_distance_m} m`
+                                : ''}
                             </AppText>
                           </View>
                           <StatusPill
@@ -788,12 +826,12 @@ export function LocationAttendanceModal({
                     {qrState === 'active' && qrDataUri ? (
                       <Image
                         source={{ uri: qrDataUri }}
-                        style={{ width: 200, height: 200 }}
+                        style={{ width: qrSide, height: qrSide }}
                         resizeMode="contain"
                         fadeDuration={0}
                       />
                     ) : qrState === 'generating' || qrState === 'expired' || qrState === 'idle' ? (
-                      <View style={styles.qrPlaceholder}>
+                      <View style={[styles.qrPlaceholder, { width: qrSide, minHeight: qrSide }]}>
                         <ActivityIndicator size="large" color={theme.colors.accent} />
                         <AppText variant="caption" weight="700" color="secondary" align="center">
                           {qrState === 'expired'
@@ -802,14 +840,14 @@ export function LocationAttendanceModal({
                         </AppText>
                       </View>
                     ) : qrState === 'disabled' ? (
-                      <View style={styles.qrPlaceholder}>
+                      <View style={[styles.qrPlaceholder, { width: qrSide, minHeight: qrSide }]}>
                         <Ionicons name="ban-outline" size={40} color={theme.colors.textMuted} />
                         <AppText variant="caption" color="secondary" align="center">
                           {QR_DISABLED_MESSAGE}
                         </AppText>
                       </View>
                     ) : (
-                      <View style={styles.qrPlaceholder}>
+                      <View style={[styles.qrPlaceholder, { width: qrSide, minHeight: qrSide }]}>
                         <Ionicons
                           name="alert-circle-outline"
                           size={40}
@@ -889,7 +927,9 @@ export function LocationAttendanceModal({
                   ) : null}
                   <View style={styles.switchRow}>
                     <View style={styles.flex}>
-                      <AppText variant="body" weight="700">GPS Location Restriction</AppText>
+                      <AppText variant="body" weight="700">
+                        GPS Location Restriction
+                      </AppText>
                       <AppText variant="micro" color="secondary">
                         Require staff to verify near {activeShop.name}
                       </AppText>
@@ -897,8 +937,8 @@ export function LocationAttendanceModal({
                     <Switch value={enabled} onValueChange={setEnabled} disabled={settingsLocked} />
                   </View>
 
-                  <View style={styles.twoCol}>
-                    <View style={styles.flex}>
+                  <View style={[styles.twoCol, layout.stack && { flexDirection: 'column' }]}>
+                    <View style={layout.stack ? undefined : styles.flex}>
                       <AppText variant="caption" weight="700" color="secondary">
                         Allowed Radius (m)
                       </AppText>
@@ -907,10 +947,13 @@ export function LocationAttendanceModal({
                         onChangeText={setAllowedRadius}
                         keyboardType="numeric"
                         editable={!settingsLocked}
-                        style={[styles.input, { borderColor: theme.colors.border, color: theme.colors.text }]}
+                        style={[
+                          styles.input,
+                          { borderColor: theme.colors.border, color: theme.colors.text }
+                        ]}
                       />
                     </View>
-                    <View style={styles.flex}>
+                    <View style={layout.stack ? undefined : styles.flex}>
                       <AppText variant="caption" weight="700" color="secondary">
                         Warning Radius (m)
                       </AppText>
@@ -919,13 +962,16 @@ export function LocationAttendanceModal({
                         onChangeText={setWarningRadius}
                         keyboardType="numeric"
                         editable={!settingsLocked}
-                        style={[styles.input, { borderColor: theme.colors.border, color: theme.colors.text }]}
+                        style={[
+                          styles.input,
+                          { borderColor: theme.colors.border, color: theme.colors.text }
+                        ]}
                       />
                     </View>
                   </View>
 
-                  <View style={styles.twoCol}>
-                    <View style={styles.flex}>
+                  <View style={[styles.twoCol, layout.stack && { flexDirection: 'column' }]}>
+                    <View style={layout.stack ? undefined : styles.flex}>
                       <AppText variant="caption" weight="700" color="secondary">
                         Grace Period (min)
                       </AppText>
@@ -934,10 +980,13 @@ export function LocationAttendanceModal({
                         onChangeText={setGraceMinutes}
                         keyboardType="numeric"
                         editable={!settingsLocked}
-                        style={[styles.input, { borderColor: theme.colors.border, color: theme.colors.text }]}
+                        style={[
+                          styles.input,
+                          { borderColor: theme.colors.border, color: theme.colors.text }
+                        ]}
                       />
                     </View>
-                    <View style={styles.flex}>
+                    <View style={layout.stack ? undefined : styles.flex}>
                       <AppText variant="caption" weight="700" color="secondary">
                         Max GPS Accuracy (m)
                       </AppText>
@@ -946,29 +995,44 @@ export function LocationAttendanceModal({
                         onChangeText={setMaxAccuracy}
                         keyboardType="numeric"
                         editable={!settingsLocked}
-                        style={[styles.input, { borderColor: theme.colors.border, color: theme.colors.text }]}
+                        style={[
+                          styles.input,
+                          { borderColor: theme.colors.border, color: theme.colors.text }
+                        ]}
                       />
                     </View>
                   </View>
 
                   <View style={styles.switchRow}>
                     <View style={styles.flex}>
-                      <AppText variant="body" weight="700">Dynamic Salon QR</AppText>
+                      <AppText variant="body" weight="700">
+                        Dynamic Salon QR
+                      </AppText>
                       <AppText variant="micro" color="secondary">
                         Allow supplementary 60-second QR verification
                       </AppText>
                     </View>
-                    <Switch value={qrEnabled} onValueChange={setQrEnabled} disabled={settingsLocked} />
+                    <Switch
+                      value={qrEnabled}
+                      onValueChange={setQrEnabled}
+                      disabled={settingsLocked}
+                    />
                   </View>
 
                   <View style={styles.switchRow}>
                     <View style={styles.flex}>
-                      <AppText variant="body" weight="700">QR Fallback Mode</AppText>
+                      <AppText variant="body" weight="700">
+                        QR Fallback Mode
+                      </AppText>
                       <AppText variant="micro" color="secondary">
                         Allow QR when indoor GPS signal is weak
                       </AppText>
                     </View>
-                    <Switch value={qrFallback} onValueChange={setQrFallback} disabled={settingsLocked} />
+                    <Switch
+                      value={qrFallback}
+                      onValueChange={setQrFallback}
+                      disabled={settingsLocked}
+                    />
                   </View>
 
                   <Button
@@ -1037,7 +1101,7 @@ export function LocationAttendanceModal({
                   )}
                 </View>
               ) : null}
-            </ScrollView>
+            </View>
           )}
         </View>
       </ModalSheet>
@@ -1049,69 +1113,70 @@ export function LocationAttendanceModal({
         transparent={false}
         onRequestClose={() => setQrFullScreen(false)}
       >
-        <View style={[styles.fullScreen, { backgroundColor: theme.colors.ink }]}>
-          <TrimlyLogo variant="transparent" size={56} accessibilityLabel="Trimly" />
-          <AppText variant="heading" weight="800" style={{ color: theme.colors.background }}>
-            {activeShop.name}
-          </AppText>
-          <AppText variant="caption" style={{ color: theme.colors.accent }}>
-            {qrState === 'active'
-              ? `Active · Expires in ${qrSecondsLeft}s`
-              : qrState === 'disabled'
-                ? QR_DISABLED_MESSAGE
-                : qrState === 'failed'
-                  ? 'Unable to generate QR code.'
-                  : 'Generating fresh QR code...'}
-          </AppText>
-          <View style={[styles.fullQrBox, { backgroundColor: lightTheme.colors.surface }]}>
-            {qrState === 'active' && qrDataUri ? (
-              <Image
-                source={{ uri: qrDataUri }}
-                style={{ width: 260, height: 260 }}
-                resizeMode="contain"
-                fadeDuration={0}
-              />
-            ) : qrState === 'generating' || qrState === 'expired' ? (
-              <ActivityIndicator size="large" color={theme.colors.accent} />
-            ) : qrState === 'disabled' ? (
-              <AppText variant="caption" color="secondary" align="center">
-                {QR_DISABLED_MESSAGE}
-              </AppText>
-            ) : (
-              <AppText variant="caption" color="danger" align="center">
-                {qrError || 'Unable to generate QR code.'}
-              </AppText>
-            )}
-          </View>
-          <View style={styles.btnWrap}>
-            {qrState !== 'disabled' ? (
-              <Button
-                label={qrState === 'failed' ? 'Retry' : 'Regenerate'}
-                variant="accent"
-                disabled={qrState === 'generating'}
-                onPress={() => void generateQr({ force: true })}
-              />
-            ) : null}
-            <Button label="Close" variant="outline" onPress={() => setQrFullScreen(false)} />
-          </View>
-        </View>
+        <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.ink }}>
+          <ScrollView contentContainerStyle={styles.fullScreen}>
+            <TrimlyLogo variant="transparent" size={56} accessibilityLabel="Trimly" />
+            <AppText variant="heading" weight="800" style={{ color: theme.colors.background }}>
+              {activeShop.name}
+            </AppText>
+            <AppText variant="caption" style={{ color: theme.colors.accent }}>
+              {qrState === 'active'
+                ? `Active · Expires in ${qrSecondsLeft}s`
+                : qrState === 'disabled'
+                  ? QR_DISABLED_MESSAGE
+                  : qrState === 'failed'
+                    ? 'Unable to generate QR code.'
+                    : 'Generating fresh QR code...'}
+            </AppText>
+            <View style={[styles.fullQrBox, { backgroundColor: lightTheme.colors.surface }]}>
+              {qrState === 'active' && qrDataUri ? (
+                <Image
+                  source={{ uri: qrDataUri }}
+                  style={{ width: largeQrSide, height: largeQrSide }}
+                  resizeMode="contain"
+                  fadeDuration={0}
+                />
+              ) : qrState === 'generating' || qrState === 'expired' ? (
+                <ActivityIndicator size="large" color={theme.colors.accent} />
+              ) : qrState === 'disabled' ? (
+                <AppText variant="caption" color="secondary" align="center">
+                  {QR_DISABLED_MESSAGE}
+                </AppText>
+              ) : (
+                <AppText variant="caption" color="danger" align="center">
+                  {qrError || 'Unable to generate QR code.'}
+                </AppText>
+              )}
+            </View>
+            <View style={styles.btnWrap}>
+              {qrState !== 'disabled' ? (
+                <Button
+                  label={qrState === 'failed' ? 'Retry' : 'Regenerate'}
+                  variant="accent"
+                  disabled={qrState === 'generating'}
+                  onPress={() => void generateQr({ force: true })}
+                />
+              ) : null}
+              <Button label="Close" variant="outline" onPress={() => setQrFullScreen(false)} />
+            </View>
+          </ScrollView>
+        </SafeAreaView>
       </Modal>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { gap: 12, maxHeight: 540 },
+  root: { gap: 12 },
   scroll: { gap: 10, paddingBottom: 20 },
   stack: { gap: 10 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  gridCell: { width: '48%' },
   itemCard: { gap: 8, padding: 12 },
   itemHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   btnWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   qrCard: { alignItems: 'center', gap: 12, padding: 16 },
   qrHeader: { alignItems: 'center', gap: 2 },
-  qrBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  qrBadgeRow: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', gap: 8 },
   qrFrame: {
     borderWidth: 2,
     borderRadius: 16,
@@ -1120,8 +1185,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   qrPlaceholder: {
-    width: 200,
-    height: 200,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
@@ -1140,7 +1203,7 @@ const styles = StyleSheet.create({
   reportHeader: { gap: 8 },
   flex: { flex: 1, minWidth: 0 },
   fullScreen: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 16,
@@ -1149,8 +1212,8 @@ const styles = StyleSheet.create({
   fullQrBox: {
     padding: 18,
     borderRadius: 20,
-    minWidth: 280,
-    minHeight: 280,
+    minHeight: 160,
+    maxWidth: '100%',
     alignItems: 'center',
     justifyContent: 'center'
   }

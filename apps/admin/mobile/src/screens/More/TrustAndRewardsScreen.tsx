@@ -16,7 +16,7 @@ import {
   Card,
   Screen,
   StatusPill,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme,
   trimlyAlert
 } from '@quickcut/ui';
@@ -34,6 +34,7 @@ export function TrustAndRewardsScreen({
   bottomInset,
   onBack
 }: TrustAndRewardsScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const [tab, setTab] = useState<TrustSectionTab>('overview');
   const [loading, setLoading] = useState(true);
@@ -76,11 +77,16 @@ export function TrustAndRewardsScreen({
         supabase.from('salon_quality_scores').select('trimly_score'),
         supabase
           .from('shop_reviews')
-          .select('id, rating, comment, moderation_status, fraud_risk, created_at, shop:shops(name)')
+          .select(
+            'id, rating, comment, moderation_status, fraud_risk, created_at, shop:shops(name)'
+          )
           .order('created_at', { ascending: false })
           .limit(30),
         supabase.from('review_reward_claims').select('status, credits_awarded'),
-        supabase.from('reward_earning_rules').select('rule_key, label, enabled, reward_credits').order('rule_key'),
+        supabase
+          .from('reward_earning_rules')
+          .select('rule_key, label, enabled, reward_credits')
+          .order('rule_key'),
         supabase
           .from('scoring_configuration_versions')
           .select('version_number, bayesian_confidence_m, analysis_period_days, salon_weights')
@@ -109,7 +115,9 @@ export function TrustAndRewardsScreen({
       const claimList = Array.isArray(claimsRes.data)
         ? (claimsRes.data as { status: string; credits_awarded: number }[])
         : [];
-      setPendingClaimsCount(claimList.filter(c => c.status === 'pending_verification' || c.status === 'held').length);
+      setPendingClaimsCount(
+        claimList.filter(c => c.status === 'pending_verification' || c.status === 'held').length
+      );
       setIssuedCreditsTotal(
         claimList
           .filter(c => c.status === 'issued')
@@ -158,7 +166,9 @@ export function TrustAndRewardsScreen({
       trimlyAlert('Permission Denied', 'Super Admin scoring configuration permission required.');
       return;
     }
-    const weights = scoringVersion?.salon_weights ?? (DEFAULT_SALON_SCORE_WEIGHTS as unknown as Record<string, number>);
+    const weights =
+      scoringVersion?.salon_weights ??
+      (DEFAULT_SALON_SCORE_WEIGHTS as unknown as Record<string, number>);
     if (!validateWeightsTotal100(weights)) {
       trimlyAlert('Invalid Weights', 'All salon scoring weights must total exactly 100%.');
       return;
@@ -180,11 +190,7 @@ export function TrustAndRewardsScreen({
   };
 
   return (
-    <Screen
-      scroll
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + bottomInset + 24}
-      edges={['left', 'right']}
-    >
+    <Screen scroll bottomPadding={tabBarHeight + bottomInset + 24} edges={['left', 'right']}>
       <View style={styles.topHeader}>
         <Pressable onPress={onBack} hitSlop={8} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color={theme.colors.text} />
@@ -217,7 +223,11 @@ export function TrustAndRewardsScreen({
                 }
               ]}
             >
-              <AppText variant="caption" weight="700" style={{ color: active ? '#FFFFFF' : theme.colors.text }}>
+              <AppText
+                variant="caption"
+                weight="700"
+                style={{ color: active ? '#FFFFFF' : theme.colors.text }}
+              >
                 {item.label}
               </AppText>
             </Pressable>
@@ -242,8 +252,12 @@ export function TrustAndRewardsScreen({
               { label: 'Credits Issued', val: `${issuedCreditsTotal} Cr` }
             ].map(m => (
               <Card key={m.label} style={{ width: '48%' }}>
-                <AppText variant="heading" weight="800">{m.val}</AppText>
-                <AppText variant="micro" color="secondary">{m.label}</AppText>
+                <AppText variant="heading" weight="800">
+                  {m.val}
+                </AppText>
+                <AppText variant="micro" color="secondary">
+                  {m.label}
+                </AppText>
               </Card>
             ))}
           </View>
@@ -254,7 +268,9 @@ export function TrustAndRewardsScreen({
         <View style={{ gap: 10 }}>
           {reviews.length === 0 ? (
             <Card>
-              <AppText variant="caption" color="secondary">No customer reviews found.</AppText>
+              <AppText variant="caption" color="secondary">
+                No customer reviews found.
+              </AppText>
             </Card>
           ) : (
             reviews.map(r => (
@@ -280,7 +296,8 @@ export function TrustAndRewardsScreen({
                   </AppText>
                 ) : null}
                 <AppText variant="micro" color="muted" style={{ marginTop: 4 }}>
-                  Fraud Risk: {r.fraud_risk.toUpperCase()} • {new Date(r.created_at).toLocaleDateString()}
+                  Fraud Risk: {r.fraud_risk.toUpperCase()} •{' '}
+                  {new Date(r.created_at).toLocaleDateString()}
                 </AppText>
                 {canModerate ? (
                   <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
@@ -310,9 +327,14 @@ export function TrustAndRewardsScreen({
               Credit Earning Rules
             </AppText>
             {rules.map(rule => (
-              <View key={rule.rule_key} style={[styles.ruleRow, { borderColor: theme.colors.border }]}>
+              <View
+                key={rule.rule_key}
+                style={[styles.ruleRow, { borderColor: theme.colors.border }]}
+              >
                 <View style={{ flex: 1 }}>
-                  <AppText variant="body" weight="600">{rule.label}</AppText>
+                  <AppText variant="body" weight="600">
+                    {rule.label}
+                  </AppText>
                   <AppText variant="micro" color="secondary">
                     {rule.reward_credits} Credits
                   </AppText>
@@ -334,11 +356,14 @@ export function TrustAndRewardsScreen({
             {scoringVersion?.bayesian_confidence_m ?? 20}
           </AppText>
           {Object.entries(
-            scoringVersion?.salon_weights ?? (DEFAULT_SALON_SCORE_WEIGHTS as unknown as Record<string, number>)
+            scoringVersion?.salon_weights ??
+              (DEFAULT_SALON_SCORE_WEIGHTS as unknown as Record<string, number>)
           ).map(([k, v]) => (
             <View key={k} style={styles.rowBetween}>
               <AppText variant="caption">{k.replace(/_/g, ' ')}</AppText>
-              <AppText variant="caption" weight="700">{v}%</AppText>
+              <AppText variant="caption" weight="700">
+                {v}%
+              </AppText>
             </View>
           ))}
           {canConfigureScoring ? (
@@ -360,6 +385,11 @@ const styles = StyleSheet.create({
   tabsRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   tabChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 3 },
+  rowBetween: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 3
+  },
   ruleRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: 1 }
 });

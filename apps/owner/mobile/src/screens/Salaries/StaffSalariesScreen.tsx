@@ -12,7 +12,7 @@ import {
   Screen,
   SectionCard,
   StatusPill,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme
 } from '@quickcut/ui';
 import { money, useFinance } from '../../../../src/utils/finance';
@@ -31,6 +31,7 @@ export function StaffSalariesScreen({
   staffList,
   onBack
 }: StaffSalariesScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const finance = useFinance(activeShop.id, url => Linking.openURL(url));
 
@@ -103,7 +104,7 @@ export function StaffSalariesScreen({
       scroll
       refreshing={finance.busy}
       onRefresh={finance.refresh}
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 28}
+      bottomPadding={tabBarHeight + 28}
       edges={['left', 'right']}
     >
       <View style={styles.topHeader}>
@@ -126,13 +127,17 @@ export function StaffSalariesScreen({
 
       <View style={[styles.summaryGrid, styles.sectionGap]}>
         <Card style={styles.summaryCard}>
-          <AppText variant="caption" color="secondary">Paid</AppText>
+          <AppText variant="caption" color="secondary">
+            Paid
+          </AppText>
           <AppText variant="heading" weight="800" color="success">
             {money(totalPaidPaise)}
           </AppText>
         </Card>
         <Card style={styles.summaryCard}>
-          <AppText variant="caption" color="secondary">Pending</AppText>
+          <AppText variant="caption" color="secondary">
+            Pending
+          </AppText>
           <AppText variant="heading" weight="800" color="warning">
             {money(totalPendingPaise)}
           </AppText>
@@ -141,7 +146,9 @@ export function StaffSalariesScreen({
 
       {finance.message ? (
         <View style={styles.sectionGap}>
-          <AppText variant="caption" color="secondary">{finance.message}</AppText>
+          <AppText variant="caption" color="secondary">
+            {finance.message}
+          </AppText>
         </View>
       ) : null}
 
@@ -152,12 +159,7 @@ export function StaffSalariesScreen({
             No salary records yet.
           </AppText>
           {staffOptions.length > 0 ? (
-            <Button
-              label="Record Salary"
-              variant="primary"
-              icon="add"
-              onPress={openRecordModal}
-            />
+            <Button label="Record Salary" variant="primary" icon="add" onPress={openRecordModal} />
           ) : null}
         </Card>
       ) : (
@@ -176,7 +178,9 @@ export function StaffSalariesScreen({
                 ]}
               >
                 <View style={styles.salaryInfo}>
-                  <AppText variant="body" weight="700">{sal.staff_name}</AppText>
+                  <AppText variant="body" weight="700">
+                    {sal.staff_name}
+                  </AppText>
                   <AppText variant="caption" color="secondary">
                     {sal.pay_month} · {money(sal.amount_paise)}
                     {sal.notes ? ` · ${sal.notes}` : ''}
@@ -231,11 +235,7 @@ export function StaffSalariesScreen({
                     }
                   ]}
                 >
-                  <AppText
-                    variant="caption"
-                    weight="700"
-                    color={selected ? 'onInk' : 'primary'}
-                  >
+                  <AppText variant="caption" weight="700" color={selected ? 'onInk' : 'primary'}>
                     {opt.name}
                   </AppText>
                 </Pressable>

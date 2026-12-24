@@ -1,3 +1,4 @@
+import { useResponsiveLayout } from '@quickcut/ui';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
@@ -44,6 +45,7 @@ export function LocationPicker({
   onSkip,
   mapHeight = 200
 }: LocationPickerProps) {
+  const { usableHeight, tablet } = useResponsiveLayout();
   const theme = useTheme();
   const webViewRef = useRef<WebView<unknown> | null>(null);
   const webReadyRef = useRef(false);
@@ -273,7 +275,9 @@ export function LocationPicker({
         style={[
           styles.mapWrap,
           {
-            height: mapHeight,
+            height: Math.round(
+              Math.max(150, Math.min(usableHeight * 0.46, tablet ? mapHeight * 1.35 : mapHeight))
+            ),
             borderColor: theme.colors.border,
             borderRadius: theme.radius.lg,
             backgroundColor: theme.colors.background

@@ -9,7 +9,7 @@ import {
   DisplaySettings,
   Screen,
   SectionCard,
-  UI_FLOATING_TAB_BAR_HEIGHT
+  useTabBarHeight
 } from '@quickcut/ui';
 import { AdminRoleBadge } from '../../components/AdminRoleBadge';
 import { AdminUser } from '../../constants/admin';
@@ -22,12 +22,9 @@ export interface ProfileScreenProps {
 }
 
 export function ProfileScreen({ adminUser, bottomInset, onBack, onSignOut }: ProfileScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   return (
-    <Screen
-      scroll
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + bottomInset + 12}
-      edges={['left', 'right']}
-    >
+    <Screen scroll bottomPadding={tabBarHeight + bottomInset + 12} edges={['left', 'right']}>
       {onBack ? (
         <Button
           label="Back to More"

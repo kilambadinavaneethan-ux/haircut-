@@ -3,13 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { formatShopTime12h, Shop } from '@quickcut/shared';
-import {
-  AppText,
-  Screen,
-  SectionCard,
-  UI_FLOATING_TAB_BAR_HEIGHT,
-  useTheme
-} from '@quickcut/ui';
+import { AppText, Screen, SectionCard, useTabBarHeight, useTheme } from '@quickcut/ui';
 
 interface SalonSettingsScreenProps {
   activeShop: Shop;
@@ -37,6 +31,7 @@ export function SalonSettingsScreen({
   onOpenLocation,
   onOpenHolidays
 }: SalonSettingsScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
 
@@ -50,7 +45,7 @@ export function SalonSettingsScreen({
   return (
     <Screen
       scroll
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + Math.max(insets.bottom, 12) + 20}
+      bottomPadding={tabBarHeight + Math.max(insets.bottom, 12) + 20}
       edges={['left', 'right']}
     >
       <View style={styles.topHeader}>

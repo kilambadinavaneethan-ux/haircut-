@@ -1,5 +1,6 @@
+import { useResponsiveLayout } from '@quickcut/ui';
 import React, { useMemo } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, ScrollView, Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   type Appointment,
@@ -17,7 +18,7 @@ import {
   ErrorBanner,
   LoadingState,
   Screen,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme
 } from '@quickcut/ui';
 import { useFinance } from '../../../../src/utils/finance';
@@ -72,6 +73,9 @@ export function HomeScreen({
   onOpenStaff,
   onOpenSalonSettings
 }: HomeScreenProps) {
+  const tabBarHeight = useTabBarHeight();
+  const layout = useResponsiveLayout();
+  const tileSize = layout.tileStyle(4);
   const theme = useTheme();
   const finance = useFinance(activeShop.id, url => Linking.openURL(url));
   const shopTz = activeShop.timezone || 'Asia/Kolkata';
@@ -131,7 +135,8 @@ export function HomeScreen({
       const dStr = formatShopLocalDate(entry.completed_at || entry.created_at, shopTz);
       const bucket = dayMap.get(dStr);
       if (bucket) {
-        const paise = entry.final_price_paise ?? (entry.service?.price ? entry.service.price * 100 : 0);
+        const paise =
+          entry.final_price_paise ?? (entry.service?.price ? entry.service.price * 100 : 0);
         bucket.revenueRupees += Math.round(paise / 100);
       }
     }
@@ -152,7 +157,7 @@ export function HomeScreen({
         onRefresh();
         finance.refresh();
       }}
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 28}
+      bottomPadding={tabBarHeight + 28}
       edges={['left', 'right']}
     >
       {dataError ? (
@@ -211,7 +216,7 @@ export function HomeScreen({
           {ownerT('business_management', language)}
         </AppText>
         <View style={styles.shortcutGrid}>
-          <Card onPress={onOpenReports} style={styles.shortcutCard}>
+          <Card onPress={onOpenReports} style={[styles.shortcutCard, tileSize]}>
             <View style={styles.shortcutTop}>
               <View style={[styles.shortcutIcon, { backgroundColor: theme.colors.accentSoft }]}>
                 <Ionicons name="bar-chart-outline" size={18} color={theme.colors.ink} />
@@ -221,12 +226,12 @@ export function HomeScreen({
             <AppText variant="body" weight="700">
               {ownerT('reports', language)}
             </AppText>
-            <AppText variant="caption" color="secondary" numberOfLines={1}>
+            <AppText variant="caption" color="secondary">
               ₹{stats.revenueToday.toLocaleString('en-IN')} today
             </AppText>
           </Card>
 
-          <Card onPress={onOpenExpenses} style={styles.shortcutCard}>
+          <Card onPress={onOpenExpenses} style={[styles.shortcutCard, tileSize]}>
             <View style={styles.shortcutTop}>
               <View style={[styles.shortcutIcon, { backgroundColor: theme.colors.accentSoft }]}>
                 <Ionicons name="receipt-outline" size={18} color={theme.colors.ink} />
@@ -236,14 +241,14 @@ export function HomeScreen({
             <AppText variant="body" weight="700">
               {ownerT('expenses', language)}
             </AppText>
-            <AppText variant="caption" color="secondary" numberOfLines={1}>
+            <AppText variant="caption" color="secondary">
               {todayExpensesPaise == null
                 ? 'View history'
                 : `₹${Math.round(todayExpensesPaise / 100).toLocaleString('en-IN')} today`}
             </AppText>
           </Card>
 
-          <Card onPress={onOpenSettlements} style={styles.shortcutCard}>
+          <Card onPress={onOpenSettlements} style={[styles.shortcutCard, tileSize]}>
             <View style={styles.shortcutTop}>
               <View style={[styles.shortcutIcon, { backgroundColor: theme.colors.accentSoft }]}>
                 <Ionicons name="wallet-outline" size={18} color={theme.colors.ink} />
@@ -253,7 +258,7 @@ export function HomeScreen({
             <AppText variant="body" weight="700">
               {ownerT('settlements', language)}
             </AppText>
-            <AppText variant="caption" color="secondary" numberOfLines={1}>
+            <AppText variant="caption" color="secondary">
               {pendingSettlementPaise == null
                 ? 'View balance'
                 : pendingSettlementPaise > 0
@@ -262,7 +267,7 @@ export function HomeScreen({
             </AppText>
           </Card>
 
-          <Card onPress={onOpenSalaries} style={styles.shortcutCard}>
+          <Card onPress={onOpenSalaries} style={[styles.shortcutCard, tileSize]}>
             <View style={styles.shortcutTop}>
               <View style={[styles.shortcutIcon, { backgroundColor: theme.colors.accentSoft }]}>
                 <Ionicons name="cash-outline" size={18} color={theme.colors.ink} />
@@ -272,7 +277,7 @@ export function HomeScreen({
             <AppText variant="body" weight="700">
               {ownerT('salaries', language)}
             </AppText>
-            <AppText variant="caption" color="secondary" numberOfLines={1}>
+            <AppText variant="caption" color="secondary">
               {finance.salaries.length > 0 ? `${finance.salaries.length} records` : 'View records'}
             </AppText>
           </Card>
@@ -355,11 +360,28 @@ export function HomeScreen({
             </View>
           ) : (
             <View style={styles.chartWrap}>
-              <View style={styles.chartBarsRow}>
+              <ScrollView
+                horizontal
+                contentContainerStyle={[
+                  styles.chartBarsRow,
+                  { flexGrow: 1, height: 78 + Math.ceil(36 * layout.fontScale) }
+                ]}
+              >
                 {sevenDayBars.map(bar => {
                   const pct = Math.max(8, Math.round((bar.revenueRupees / max7dBar) * 100));
                   return (
-                    <View key={bar.dateStr} style={styles.barCol}>
+                    <View
+                      key={bar.dateStr}
+                      style={[
+                        styles.barCol,
+                        {
+                          minWidth: Math.ceil(
+                            Math.max(54, String(bar.revenueRupees).length * 8 + 14) *
+                              layout.fontScale
+                          )
+                        }
+                      ]}
+                    >
                       <AppText variant="micro" color="secondary" numberOfLines={1}>
                         {bar.revenueRupees > 0 ? `₹${bar.revenueRupees}` : ''}
                       </AppText>
@@ -381,7 +403,7 @@ export function HomeScreen({
                     </View>
                   );
                 })}
-              </View>
+              </ScrollView>
             </View>
           )}
         </Card>
@@ -415,7 +437,6 @@ const styles = StyleSheet.create({
     gap: 10
   },
   shortcutCard: {
-    width: '48%',
     flexGrow: 1,
     gap: 4,
     padding: 14
@@ -457,6 +478,8 @@ const styles = StyleSheet.create({
     flex: 1
   },
   revenueHeader: {
+    flexWrap: 'wrap',
+    gap: 6,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

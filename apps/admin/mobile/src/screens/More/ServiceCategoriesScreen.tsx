@@ -16,7 +16,7 @@ import {
   ModalSheet,
   Screen,
   StatusPill,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme,
   trimlyAlert
 } from '@quickcut/ui';
@@ -67,6 +67,7 @@ export interface ServiceCategoriesScreenProps {
 }
 
 export function ServiceCategoriesScreen({ bottomInset, onBack }: ServiceCategoriesScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const [categories, setCategories] = useState<ServiceCategory[]>([]);
   const [loading, setLoading] = useState(true);
@@ -157,11 +158,7 @@ export function ServiceCategoriesScreen({ bottomInset, onBack }: ServiceCategori
   };
 
   return (
-    <Screen
-      scroll
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + bottomInset}
-      edges={['left', 'right']}
-    >
+    <Screen scroll bottomPadding={tabBarHeight + bottomInset} edges={['left', 'right']}>
       <Button
         label="Back to More"
         icon="arrow-back"
@@ -233,23 +230,23 @@ export function ServiceCategoriesScreen({ bottomInset, onBack }: ServiceCategori
                       {displayTamil}
                     </AppText>
                   ) : null}
-                <View style={styles.badges}>
-                  <StatusPill
-                    label={category.audience.toUpperCase()}
-                    tone={
-                      category.audience === 'women'
-                        ? 'warning'
-                        : category.audience === 'men'
-                          ? 'accent'
-                          : 'neutral'
-                    }
-                  />
-                  <StatusPill
-                    label={category.is_active ? 'ACTIVE' : 'DISABLED'}
-                    tone={category.is_active ? 'success' : 'neutral'}
-                  />
+                  <View style={styles.badges}>
+                    <StatusPill
+                      label={category.audience.toUpperCase()}
+                      tone={
+                        category.audience === 'women'
+                          ? 'warning'
+                          : category.audience === 'men'
+                            ? 'accent'
+                            : 'neutral'
+                      }
+                    />
+                    <StatusPill
+                      label={category.is_active ? 'ACTIVE' : 'DISABLED'}
+                      tone={category.is_active ? 'success' : 'neutral'}
+                    />
+                  </View>
                 </View>
-              </View>
                 <Button
                   label={category.is_active ? 'Disable' : 'Enable'}
                   variant="outline"

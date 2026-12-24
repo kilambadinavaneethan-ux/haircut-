@@ -1,12 +1,6 @@
+import { useResponsiveLayout } from '@quickcut/ui';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  Switch,
-  TextInput,
-  TouchableOpacity,
-  View
-} from 'react-native';
+import { ScrollView, StyleSheet, Switch, TextInput, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   type AdminWalletSummary,
@@ -67,6 +61,8 @@ interface FeesWalletsTabProps {
 }
 
 export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWalletsTabProps) {
+  const layout = useResponsiveLayout();
+  const tileSize = layout.tileStyle(3);
   const capabilities = useMemo(() => getAdminWalletCapabilities(adminScope), [adminScope]);
 
   const [section, setSection] = useState<WalletSectionKey>('overview');
@@ -82,7 +78,9 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
 
   // Directory state
   const [dirQuery, setDirQuery] = useState('');
-  const [dirFilter, setDirFilter] = useState<'all' | 'active' | 'frozen' | 'zero' | 'positive'>('all');
+  const [dirFilter, setDirFilter] = useState<'all' | 'active' | 'frozen' | 'zero' | 'positive'>(
+    'all'
+  );
   const [dirSort, setDirSort] = useState<'highest' | 'lowest' | 'recent'>('recent');
   const [wallets, setWallets] = useState<CustomerWalletDirectoryItem[]>([]);
   const [selectedWallet, setSelectedWallet] = useState<CustomerWalletDirectoryItem | null>(null);
@@ -281,7 +279,10 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
     });
   };
 
-  const handleAdjustmentDecision = (adj: WalletAdjustmentRow, decision: 'approved' | 'rejected') => {
+  const handleAdjustmentDecision = (
+    adj: WalletAdjustmentRow,
+    decision: 'approved' | 'rejected'
+  ) => {
     showConfirmDialog({
       title: decision === 'approved' ? 'Approve Adjustment' : 'Reject Adjustment',
       message: `${decision === 'approved' ? 'Approve' : 'Reject'} ${adj.direction.toUpperCase()} adjustment of ${formatCurrencyINR(adj.amount_paise, 2)}?`,
@@ -292,7 +293,10 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
           await decideWalletAdjustmentRpc(adj.id, decision);
           void loadAll();
         } catch (err) {
-          trimlyAlert('Blocked', err instanceof Error ? err.message : 'Could not process decision.');
+          trimlyAlert(
+            'Blocked',
+            err instanceof Error ? err.message : 'Could not process decision.'
+          );
         }
       }
     });
@@ -423,7 +427,7 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
           {summary ? (
             <View style={styles.metricsGrid}>
               <TouchableOpacity
-                style={styles.metricTile}
+                style={[styles.metricTile, tileSize]}
                 onPress={() => capabilities.canViewDirectory && setSection('directory')}
               >
                 <AppText variant="micro" color="secondary">
@@ -434,7 +438,7 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
                 </AppText>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.metricTile}
+                style={[styles.metricTile, tileSize]}
                 onPress={() => capabilities.canViewTransactions && setSection('transactions')}
               >
                 <AppText variant="micro" color="secondary">
@@ -445,7 +449,7 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
                 </AppText>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.metricTile}
+                style={[styles.metricTile, tileSize]}
                 onPress={() => capabilities.canViewTransactions && setSection('transactions')}
               >
                 <AppText variant="micro" color="secondary">
@@ -456,7 +460,7 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
                 </AppText>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.metricTile}
+                style={[styles.metricTile, tileSize]}
                 onPress={() => capabilities.canReviewRefunds && setSection('refunds')}
               >
                 <AppText variant="micro" color="secondary">
@@ -466,7 +470,7 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
                   {formatCurrencyINR(summary.wallet_refunds_paise, 2)}
                 </AppText>
               </TouchableOpacity>
-              <View style={styles.metricTile}>
+              <View style={[styles.metricTile, tileSize]}>
                 <AppText variant="micro" color="secondary">
                   Pending Top-ups
                 </AppText>
@@ -474,7 +478,7 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
                   {summary.pending_topups_count}
                 </AppText>
               </View>
-              <View style={styles.metricTile}>
+              <View style={[styles.metricTile, tileSize]}>
                 <AppText variant="micro" color="secondary">
                   Failed Top-ups
                 </AppText>
@@ -578,7 +582,11 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
             </TouchableOpacity>
           </View>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterRow}
+          >
             {(['all', 'active', 'frozen', 'zero', 'positive'] as const).map(f => (
               <TouchableOpacity
                 key={f}
@@ -899,7 +907,10 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
           </SectionCard>
 
           {capabilities.canViewAudit ? (
-            <SectionCard title="Recent Financial Audit Logs" subtitle="Immutable admin wallet actions">
+            <SectionCard
+              title="Recent Financial Audit Logs"
+              subtitle="Immutable admin wallet actions"
+            >
               {audits.length === 0 ? (
                 <AppText variant="caption" color="secondary">
                   No wallet audit entries recorded yet.
@@ -995,7 +1006,6 @@ const styles = StyleSheet.create({
     gap: 8
   },
   metricTile: {
-    width: '48.5%',
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
     borderWidth: 1,

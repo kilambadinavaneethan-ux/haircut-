@@ -1,10 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  StyleSheet,
-  TouchableOpacity,
-  View
-} from 'react-native';
+import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   ADMIN_ROLE_META,
@@ -27,7 +22,7 @@ import {
   Screen,
   SearchBar,
   StatusPill,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   usePreferences,
   useTheme,
   trimlyAlert
@@ -51,6 +46,7 @@ export function AdminManagementScreen({
   onCreateAdmin,
   onViewAuditForAdmin
 }: AdminManagementScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const { display } = usePreferences();
   const lang = display.language;
@@ -124,7 +120,7 @@ export function AdminManagementScreen({
 
   if (!canManageAdmins) {
     return (
-      <Screen scroll bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + bottomInset} edges={['left', 'right']}>
+      <Screen scroll bottomPadding={tabBarHeight + bottomInset} edges={['left', 'right']}>
         <Button label="Back" variant="ghost" size="sm" icon="arrow-back" onPress={onBack} />
         <EmptyState
           icon="lock-closed-outline"
@@ -219,7 +215,7 @@ export function AdminManagementScreen({
       scroll
       refreshing={loading}
       onRefresh={() => void loadAdmins()}
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + bottomInset + 16}
+      bottomPadding={tabBarHeight + bottomInset + 16}
       edges={['left', 'right']}
     >
       <View style={styles.headerRow}>
@@ -257,7 +253,11 @@ export function AdminManagementScreen({
           <AppText variant="micro" color="secondary">
             Active
           </AppText>
-          <AppText variant="heading" weight="800" style={{ color: theme.colors.status.success.solid }}>
+          <AppText
+            variant="heading"
+            weight="800"
+            style={{ color: theme.colors.status.success.solid }}
+          >
             {stats.active}
           </AppText>
         </Card>
@@ -265,7 +265,11 @@ export function AdminManagementScreen({
           <AppText variant="micro" color="secondary">
             Suspended
           </AppText>
-          <AppText variant="heading" weight="800" style={{ color: theme.colors.status.danger.solid }}>
+          <AppText
+            variant="heading"
+            weight="800"
+            style={{ color: theme.colors.status.danger.solid }}
+          >
             {stats.suspended}
           </AppText>
         </Card>
@@ -279,7 +283,11 @@ export function AdminManagementScreen({
       />
 
       {loading && admins.length === 0 ? (
-        <ActivityIndicator size="small" color={theme.colors.accent} style={{ marginVertical: 20 }} />
+        <ActivityIndicator
+          size="small"
+          color={theme.colors.accent}
+          style={{ marginVertical: 20 }}
+        />
       ) : filteredAdmins.length === 0 ? (
         <EmptyState
           icon="shield-outline"
@@ -473,7 +481,10 @@ export function AdminManagementScreen({
             <DetailRow label="Admin ID" value={detailTarget.id} />
             <DetailRow
               label="Assigned Role"
-              value={ADMIN_ROLE_META[normalizeAdminSubrole(detailTarget.admin_scope) ?? 'support_admin'].label}
+              value={
+                ADMIN_ROLE_META[normalizeAdminSubrole(detailTarget.admin_scope) ?? 'support_admin']
+                  .label
+              }
             />
             <DetailRow
               label="Status"

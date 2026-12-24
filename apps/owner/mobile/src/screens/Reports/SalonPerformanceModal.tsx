@@ -1,3 +1,4 @@
+import { useResponsiveLayout } from '@quickcut/ui';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { getSupabaseClient, sanitizeDiagnosticText } from '@quickcut/shared';
@@ -26,6 +27,8 @@ export function SalonPerformanceModal({
   shopName,
   onClose
 }: SalonPerformanceModalProps) {
+  const layout = useResponsiveLayout();
+  const tileSize = layout.tileStyle(4);
   const theme = useTheme();
   const [loading, setLoading] = useState(true);
   const [scoreRow, setScoreRow] = useState<Record<string, unknown> | null>(null);
@@ -110,7 +113,9 @@ export function SalonPerformanceModal({
                 TRIMLY SCORE
               </AppText>
               <AppText variant="heading" weight="800" style={{ color: '#FFFFFF' }}>
-                {scoreRow?.trimly_score != null ? `${Math.round(Number(scoreRow.trimly_score))}%` : '—'}
+                {scoreRow?.trimly_score != null
+                  ? `${Math.round(Number(scoreRow.trimly_score))}%`
+                  : '—'}
               </AppText>
               <AppText variant="caption" style={{ color: '#FAF8F3' }}>
                 {String(scoreRow?.classification ?? 'New Salon')} •{' '}
@@ -156,9 +161,16 @@ export function SalonPerformanceModal({
                       : '—'
                 }
               ].map(m => (
-                <View key={m.label} style={[styles.cell, { backgroundColor: theme.colors.surfaceMuted }]}>
-                  <AppText variant="subheading" weight="800">{m.val}</AppText>
-                  <AppText variant="micro" color="secondary">{m.label}</AppText>
+                <View
+                  key={m.label}
+                  style={[styles.cell, tileSize, { backgroundColor: theme.colors.surfaceMuted }]}
+                >
+                  <AppText variant="subheading" weight="800">
+                    {m.val}
+                  </AppText>
+                  <AppText variant="micro" color="secondary">
+                    {m.label}
+                  </AppText>
                 </View>
               ))}
             </View>
@@ -178,7 +190,8 @@ export function SalonPerformanceModal({
                   <View key={rev.id} style={[styles.revCard, { borderColor: theme.colors.border }]}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                       <AppText variant="body" weight="700">
-                        {'★'.repeat(rev.rating)}{'☆'.repeat(5 - rev.rating)}
+                        {'★'.repeat(rev.rating)}
+                        {'☆'.repeat(5 - rev.rating)}
                       </AppText>
                       <AppText variant="micro" color="secondary">
                         {new Date(rev.created_at).toLocaleDateString()}
@@ -190,8 +203,12 @@ export function SalonPerformanceModal({
                       </AppText>
                     ) : null}
                     {rev.owner_reply ? (
-                      <View style={[styles.replyBox, { backgroundColor: theme.colors.surfaceMuted }]}>
-                        <AppText variant="micro" weight="700">Your reply:</AppText>
+                      <View
+                        style={[styles.replyBox, { backgroundColor: theme.colors.surfaceMuted }]}
+                      >
+                        <AppText variant="micro" weight="700">
+                          Your reply:
+                        </AppText>
                         <AppText variant="caption">{rev.owner_reply}</AppText>
                       </View>
                     ) : (
@@ -237,7 +254,7 @@ const styles = StyleSheet.create({
     borderColor: '#C9A968'
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  cell: { width: '48%', padding: 10, borderRadius: 10, gap: 2 },
+  cell: { padding: 10, borderRadius: 10, gap: 2 },
   revCard: { paddingTop: 8, borderTopWidth: 1 },
   replyBox: { marginTop: 6, padding: 8, borderRadius: 8 }
 });

@@ -1,13 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Shop } from '@quickcut/shared';
-import {
-  Button,
-  Screen,
-  SegmentedControl,
-  UI_FLOATING_TAB_BAR_HEIGHT,
-  usePreferences
-} from '@quickcut/ui';
+import { Button, Screen, SegmentedControl, useTabBarHeight, usePreferences } from '@quickcut/ui';
 import { useFinance, usePlatformOps } from '../../../../governance';
 import { fetchFeesActivityBundle } from '../../services/adminFeesService';
 import { FeesOverviewTab } from './FeesOverviewTab';
@@ -30,7 +24,7 @@ export function FeesScreen({
   bottomInset,
   initialTab = 'overview',
   onBack,
-  adminScope,
+  adminScope
 }: {
   shops: Shop[];
   bottomInset: number;
@@ -38,6 +32,7 @@ export function FeesScreen({
   onBack?: () => void;
   adminScope?: string | null;
 }) {
+  const tabBarHeight = useTabBarHeight();
   const { display } = usePreferences();
   const lang = display.language;
 
@@ -102,7 +97,7 @@ export function FeesScreen({
       scroll
       refreshing={f.busy || loadingActivity}
       onRefresh={handleRefreshAll}
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + Math.max(bottomInset, 12) + 20}
+      bottomPadding={tabBarHeight + Math.max(bottomInset, 12) + 20}
       edges={['left', 'right']}
     >
       {onBack ? (
@@ -117,11 +112,7 @@ export function FeesScreen({
       ) : null}
 
       <View style={styles.tabWrap}>
-        <SegmentedControl
-          options={tabOptions}
-          value={activeTab}
-          onChange={setActiveTab}
-        />
+        <SegmentedControl options={tabOptions} value={activeTab} onChange={setActiveTab} />
       </View>
 
       {activeTab === 'overview' ? (

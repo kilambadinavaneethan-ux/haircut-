@@ -1,13 +1,6 @@
+import { useResponsiveLayout } from '@quickcut/ui';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  TextInput,
-  View
-} from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   type AdminSubrole,
@@ -37,7 +30,7 @@ import {
   Screen,
   StatCard,
   StatusPill,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme,
   trimlyAlert
 } from '@quickcut/ui';
@@ -164,6 +157,9 @@ export function WorkforceControlScreen({
   bottomInset,
   onBack
 }: WorkforceControlScreenProps) {
+  const tabBarHeight = useTabBarHeight();
+  const layout = useResponsiveLayout();
+  const tileSize = layout.tileStyle(4);
   const theme = useTheme();
   const [tab, setTab] = useState<ControlTab>('settings');
   const [loading, setLoading] = useState(true);
@@ -294,15 +290,11 @@ export function WorkforceControlScreen({
     setSavingMaster(true);
     try {
       // Independent RPC: disabling Master Switch is NEVER blocked by unsaved draft radii
-      const { data, error: rpcErr } = await getRpc().rpc(
-        'admin_set_master_location_switch',
-        {
-          p_enabled: nextValue,
-          p_reason:
-            changeReason.trim() ||
-            (nextValue ? 'Master switch enabled' : 'Master switch disabled')
-        }
-      );
+      const { data, error: rpcErr } = await getRpc().rpc('admin_set_master_location_switch', {
+        p_enabled: nextValue,
+        p_reason:
+          changeReason.trim() || (nextValue ? 'Master switch enabled' : 'Master switch disabled')
+      });
       if (rpcErr) throw new Error(rpcErr.message);
       const out = data as { success?: boolean; message?: string };
       if (!out?.success) throw new Error(out?.message || 'Unable to update master switch.');
@@ -355,13 +347,10 @@ export function WorkforceControlScreen({
   const commitSaveSettings = async (candidate: WorkforceMasterSettings) => {
     setSaving(true);
     try {
-      const { data, error: rpcErr } = await getRpc().rpc(
-        'admin_update_workforce_global_settings',
-        {
-          p_settings: candidate,
-          p_reason: changeReason.trim() || null
-        }
-      );
+      const { data, error: rpcErr } = await getRpc().rpc('admin_update_workforce_global_settings', {
+        p_settings: candidate,
+        p_reason: changeReason.trim() || null
+      });
       if (rpcErr) throw new Error(rpcErr.message);
       const out = data as { success?: boolean; message?: string };
       if (!out?.success) throw new Error(out?.message || 'Could not update settings.');
@@ -467,20 +456,15 @@ export function WorkforceControlScreen({
     if (!canConfigure) return;
     setSavingSalonId(shopId);
     try {
-      const { data, error: rpcErr } = await getRpc().rpc(
-        'admin_set_salon_location_override',
-        {
-          p_shop_id: shopId,
-          p_override_mode: mode,
-          p_reason: changeReason.trim() || null
-        }
-      );
+      const { data, error: rpcErr } = await getRpc().rpc('admin_set_salon_location_override', {
+        p_shop_id: shopId,
+        p_override_mode: mode,
+        p_reason: changeReason.trim() || null
+      });
       if (rpcErr) throw new Error(rpcErr.message);
       const out = data as { success?: boolean; message?: string };
       if (!out?.success) throw new Error(out?.message || 'Could not update salon setting.');
-      setSalons(prev =>
-        prev.map(s => (s.id === shopId ? { ...s, override_mode: mode } : s))
-      );
+      setSalons(prev => prev.map(s => (s.id === shopId ? { ...s, override_mode: mode } : s)));
       await load();
     } catch (err) {
       trimlyAlert('Update Failed', sanitizeLocationError(err));
@@ -494,9 +478,7 @@ export function WorkforceControlScreen({
     return salons.filter(s => {
       if (salonFilter !== 'all' && s.override_mode !== salonFilter) return false;
       if (!q) return true;
-      return (
-        s.name.toLowerCase().includes(q) || (s.address || '').toLowerCase().includes(q)
-      );
+      return s.name.toLowerCase().includes(q) || (s.address || '').toLowerCase().includes(q);
     });
   }, [salonFilter, salonQuery, salons]);
 
@@ -508,10 +490,7 @@ export function WorkforceControlScreen({
   const dependentDisabled = !canConfigure || !masterEnabled;
 
   return (
-    <Screen
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + bottomInset}
-      edges={['left', 'right']}
-    >
+    <Screen bottomPadding={tabBarHeight + bottomInset} edges={['left', 'right']}>
       <View style={styles.headerRow}>
         <IconButton
           icon="arrow-back"
@@ -554,7 +533,11 @@ export function WorkforceControlScreen({
       {loading && !settings ? (
         <LoadingState message="Loading location & attendance settings..." />
       ) : (
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scroll}
+        >
           {/* Prominent Master Control Card (visible on Settings tab & summary banner on Salons) */}
           {settings && (tab === 'settings' || tab === 'salons') ? (
             <Card
@@ -611,7 +594,10 @@ export function WorkforceControlScreen({
                 <View
                   style={[
                     styles.masterOffNote,
-                    { backgroundColor: theme.colors.accentSoft, borderColor: theme.colors.accentBorder }
+                    {
+                      backgroundColor: theme.colors.accentSoft,
+                      borderColor: theme.colors.accentBorder
+                    }
                   ]}
                 >
                   <Ionicons name="information-circle-outline" size={16} color={theme.colors.ink} />
@@ -750,8 +736,8 @@ export function WorkforceControlScreen({
                   })}
                 </View>
 
-                <View style={styles.twoCol}>
-                  <View style={styles.flex}>
+                <View style={[styles.twoCol, layout.stack && { flexDirection: 'column' }]}>
+                  <View style={layout.stack ? undefined : styles.flex}>
                     <AppText variant="caption" weight="700" color="secondary">
                       Allowed Radius ({unit})
                     </AppText>
@@ -769,7 +755,7 @@ export function WorkforceControlScreen({
                       {formatDistanceEquivalent(unitInputToMetres(allowedRadius, unit))}
                     </AppText>
                   </View>
-                  <View style={styles.flex}>
+                  <View style={layout.stack ? undefined : styles.flex}>
                     <AppText variant="caption" weight="700" color="secondary">
                       Warning Radius ({unit})
                     </AppText>
@@ -789,8 +775,8 @@ export function WorkforceControlScreen({
                   </View>
                 </View>
 
-                <View style={styles.twoCol}>
-                  <View style={styles.flex}>
+                <View style={[styles.twoCol, layout.stack && { flexDirection: 'column' }]}>
+                  <View style={layout.stack ? undefined : styles.flex}>
                     <AppText variant="caption" weight="700" color="secondary">
                       Owner Min Limit ({unit})
                     </AppText>
@@ -808,7 +794,7 @@ export function WorkforceControlScreen({
                       {formatDistanceEquivalent(unitInputToMetres(ownerMinRadius, unit))}
                     </AppText>
                   </View>
-                  <View style={styles.flex}>
+                  <View style={layout.stack ? undefined : styles.flex}>
                     <AppText variant="caption" weight="700" color="secondary">
                       Owner Max Limit ({unit})
                     </AppText>
@@ -828,8 +814,8 @@ export function WorkforceControlScreen({
                   </View>
                 </View>
 
-                <View style={styles.twoCol}>
-                  <View style={styles.flex}>
+                <View style={[styles.twoCol, layout.stack && { flexDirection: 'column' }]}>
+                  <View style={layout.stack ? undefined : styles.flex}>
                     <AppText variant="caption" weight="700" color="secondary">
                       Grace Period (0–60 min)
                     </AppText>
@@ -844,7 +830,7 @@ export function WorkforceControlScreen({
                       ]}
                     />
                   </View>
-                  <View style={styles.flex}>
+                  <View style={layout.stack ? undefined : styles.flex}>
                     <AppText variant="caption" weight="700" color="secondary">
                       GPS Accuracy (5–200 m)
                     </AppText>
@@ -861,8 +847,8 @@ export function WorkforceControlScreen({
                   </View>
                 </View>
 
-                <View style={styles.twoCol}>
-                  <View style={styles.flex}>
+                <View style={[styles.twoCol, layout.stack && { flexDirection: 'column' }]}>
+                  <View style={layout.stack ? undefined : styles.flex}>
                     <AppText variant="caption" weight="700" color="secondary">
                       Reverification (1–120 min)
                     </AppText>
@@ -877,7 +863,7 @@ export function WorkforceControlScreen({
                       ]}
                     />
                   </View>
-                  <View style={styles.flex}>
+                  <View style={layout.stack ? undefined : styles.flex}>
                     <AppText variant="caption" weight="700" color="secondary">
                       Temp Approval (min)
                     </AppText>
@@ -894,8 +880,8 @@ export function WorkforceControlScreen({
                   </View>
                 </View>
 
-                <View style={styles.twoCol}>
-                  <View style={styles.flex}>
+                <View style={[styles.twoCol, layout.stack && { flexDirection: 'column' }]}>
+                  <View style={layout.stack ? undefined : styles.flex}>
                     <AppText variant="caption" weight="700" color="secondary">
                       QR Expiration (15–600 sec)
                     </AppText>
@@ -910,7 +896,7 @@ export function WorkforceControlScreen({
                       ]}
                     />
                   </View>
-                  <View style={styles.flex} />
+                  <View style={layout.stack ? undefined : styles.flex} />
                 </View>
               </Card>
 
@@ -1044,9 +1030,7 @@ export function WorkforceControlScreen({
                                   backgroundColor: selected
                                     ? theme.colors.ink
                                     : theme.colors.background,
-                                  borderColor: selected
-                                    ? theme.colors.accent
-                                    : theme.colors.border
+                                  borderColor: selected ? theme.colors.accent : theme.colors.border
                                 }
                               ]}
                             >
@@ -1141,7 +1125,7 @@ export function WorkforceControlScreen({
               </Card>
 
               <View style={styles.grid}>
-                <View style={styles.cell}>
+                <View style={tileSize}>
                   <StatCard
                     label="Salons Using Geofencing"
                     value={analytics?.salons_with_geofencing ?? 0}
@@ -1149,7 +1133,7 @@ export function WorkforceControlScreen({
                     compact
                   />
                 </View>
-                <View style={styles.cell}>
+                <View style={tileSize}>
                   <StatCard
                     label="Checked-in Staff"
                     value={analytics?.checked_in_staff ?? 0}
@@ -1157,7 +1141,7 @@ export function WorkforceControlScreen({
                     compact
                   />
                 </View>
-                <View style={styles.cell}>
+                <View style={tileSize}>
                   <StatCard
                     label="GPS Passed (30d)"
                     value={analytics?.gps_passed ?? 0}
@@ -1165,14 +1149,10 @@ export function WorkforceControlScreen({
                     compact
                   />
                 </View>
-                <View style={styles.cell}>
-                  <StatCard
-                    label="GPS Failed (30d)"
-                    value={analytics?.gps_failed ?? 0}
-                    compact
-                  />
+                <View style={tileSize}>
+                  <StatCard label="GPS Failed (30d)" value={analytics?.gps_failed ?? 0} compact />
                 </View>
-                <View style={styles.cell}>
+                <View style={tileSize}>
                   <StatCard
                     label="QR Verifications (30d)"
                     value={analytics?.qr_verifications ?? 0}
@@ -1180,21 +1160,21 @@ export function WorkforceControlScreen({
                     compact
                   />
                 </View>
-                <View style={styles.cell}>
+                <View style={tileSize}>
                   <StatCard
                     label="Temp Approvals (30d)"
                     value={analytics?.temp_approvals ?? 0}
                     compact
                   />
                 </View>
-                <View style={styles.cell}>
+                <View style={tileSize}>
                   <StatCard
                     label="Suspicious Events (30d)"
                     value={analytics?.suspicious_events ?? 0}
                     compact
                   />
                 </View>
-                <View style={styles.cell}>
+                <View style={tileSize}>
                   <StatCard
                     label="Salons Missing GPS"
                     value={analytics?.salons_missing_gps ?? 0}
@@ -1212,6 +1192,7 @@ export function WorkforceControlScreen({
 
 const styles = StyleSheet.create({
   headerRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -1240,7 +1221,7 @@ const styles = StyleSheet.create({
     gap: 8
   },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  twoCol: { flexDirection: 'row', gap: 10 },
+  twoCol: { flexWrap: 'wrap', flexDirection: 'row', gap: 10 },
   input: {
     borderWidth: 1,
     borderRadius: 10,
@@ -1289,6 +1270,5 @@ const styles = StyleSheet.create({
   privacyBanner: { gap: 4, padding: 12 },
   histCard: { gap: 4, padding: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  cell: { width: '48%' },
   flex: { flex: 1, minWidth: 0 }
 });

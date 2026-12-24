@@ -4,31 +4,15 @@ import type { SettlementShopRow } from '../../../../governance';
 export type FeesTabKey = 'overview' | 'settlements' | 'wallets' | 'webhooks' | 'settings';
 
 export type FeesDateRangeKey =
-  | 'today'
-  | 'yesterday'
-  | '7d'
-  | '30d'
-  | 'this_month'
-  | 'last_month'
-  | 'this_year'
-  | 'custom';
+  'today' | 'yesterday' | '7d' | '30d' | 'this_month' | 'last_month' | 'this_year' | 'custom';
 
 export type TrendGranularity = 'daily' | 'weekly' | 'monthly';
 
 export type SettlementStatusFilter =
-  | 'all'
-  | 'pending'
-  | 'partially_paid'
-  | 'paid'
-  | 'disputed'
-  | 'overdue'
-  | 'no_balance';
+  'all' | 'pending' | 'partially_paid' | 'paid' | 'disputed' | 'overdue' | 'no_balance';
 
 export type SettlementSortKey =
-  | 'highest_pending'
-  | 'lowest_pending'
-  | 'oldest_balance'
-  | 'salon_name';
+  'highest_pending' | 'lowest_pending' | 'oldest_balance' | 'salon_name';
 
 export interface FinancialOrderItem {
   id: string;
@@ -195,8 +179,8 @@ export function computeRevenueTrend(
     const d = new Date(entry.created_at);
     if (Number.isNaN(d.getTime())) continue;
 
-    let key = '';
-    let label = '';
+    let key: string;
+    let label: string;
     if (granularity === 'daily') {
       key = d.toISOString().slice(0, 10);
       label = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
@@ -287,7 +271,14 @@ export function filterAndSortSettlements(
       return false;
     }
     if (!q) return true;
-    return [row.shop_name, row.owner_name ?? '', row.address, row.city ?? '', row.district ?? '', row.shop_id]
+    return [
+      row.shop_name,
+      row.owner_name ?? '',
+      row.address,
+      row.city ?? '',
+      row.district ?? '',
+      row.shop_id
+    ]
       .join(' ')
       .toLowerCase()
       .includes(q);
@@ -376,7 +367,9 @@ export function buildUnifiedTransactions(
       verifiedAt: entry.verified_at ?? linkedOrder?.last_checked ?? null,
       razorpayPaymentId: linkedOrder?.payment_id ?? null,
       bookingId: entry.queue_id ?? linkedOrder?.queue_id ?? null,
-      customerRef: linkedOrder?.customer_id ? `CUS-${linkedOrder.customer_id.slice(0, 6).toUpperCase()}` : null,
+      customerRef: linkedOrder?.customer_id
+        ? `CUS-${linkedOrder.customer_id.slice(0, 6).toUpperCase()}`
+        : null,
       paymentMethod: entry.payment_method ?? (entry.kind === 'online' ? 'Razorpay' : null),
       refundStatus: linkedOrder?.refund_id ? 'Refunded' : null
     });

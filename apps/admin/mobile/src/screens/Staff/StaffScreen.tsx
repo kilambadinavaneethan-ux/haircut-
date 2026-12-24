@@ -9,7 +9,7 @@ import {
   FilterChips,
   Screen,
   SearchBar,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme
 } from '@quickcut/ui';
 import { AdminBarberItem, AdminShopStaffItem } from '../../constants/admin';
@@ -44,6 +44,7 @@ export function StaffScreen({
   onRefresh,
   onToggleBarberActive
 }: StaffScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const [filter, setFilter] = useState<'all' | 'serving' | 'break'>('all');
   const [search, setSearch] = useState('');
@@ -77,7 +78,7 @@ export function StaffScreen({
       scroll
       refreshing={refreshing}
       onRefresh={onRefresh}
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + bottomInset}
+      bottomPadding={tabBarHeight + bottomInset}
       edges={['left', 'right']}
     >
       {onBack ? (

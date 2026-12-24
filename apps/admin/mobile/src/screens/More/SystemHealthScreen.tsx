@@ -1,13 +1,6 @@
+import { useResponsiveLayout } from '@quickcut/ui';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Switch,
-  TextInput,
-  View
-} from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, Switch, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   type AdminSubrole,
@@ -32,7 +25,7 @@ import {
   Screen,
   StatCard,
   StatusPill,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme,
   trimlyAlert
 } from '@quickcut/ui';
@@ -191,7 +184,9 @@ interface DashboardBundle {
   };
 }
 
-function getStatusTone(status: SystemHealthStatus): 'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'accent' {
+function getStatusTone(
+  status: SystemHealthStatus
+): 'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'accent' {
   switch (status) {
     case 'healthy':
       return 'success';
@@ -264,10 +259,10 @@ export interface SystemHealthScreenProps {
   onBack: () => void;
 }
 
-export function SystemHealthScreen({
-  bottomInset,
-  onBack
-}: SystemHealthScreenProps) {
+export function SystemHealthScreen({ bottomInset, onBack }: SystemHealthScreenProps) {
+  const tabBarHeight = useTabBarHeight();
+  const layout = useResponsiveLayout();
+  const tileSize = layout.tileStyle(3);
   const theme = useTheme();
   const [tab, setTab] = useState<HealthTab>('overview');
   const [range, setRange] = useState<PerfRange>('7d');
@@ -289,46 +284,49 @@ export function SystemHealthScreen({
     last_received_at: string | null;
   } | null>(null);
 
-  const load = useCallback(async (selectedRange: PerfRange = range) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const bounds = getRangeBounds(selectedRange);
-      const { data, error: rpcErr } = await getRpc().rpc('admin_get_system_health_dashboard', {
-        p_date_from: bounds.from,
-        p_date_to: bounds.to
-      });
-      if (rpcErr) throw new Error(rpcErr.message);
-      const res = data as DashboardBundle | null;
-      if (!res || res.success !== true) {
-        throw new Error('Unable to load system health dashboard.');
+  const load = useCallback(
+    async (selectedRange: PerfRange = range) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const bounds = getRangeBounds(selectedRange);
+        const { data, error: rpcErr } = await getRpc().rpc('admin_get_system_health_dashboard', {
+          p_date_from: bounds.from,
+          p_date_to: bounds.to
+        });
+        if (rpcErr) throw new Error(rpcErr.message);
+        const res = data as DashboardBundle | null;
+        if (!res || res.success !== true) {
+          throw new Error('Unable to load system health dashboard.');
+        }
+        setBundle(res);
+        setDraft({ ...DEFAULT_SYSTEM_HEALTH_SETTINGS, ...res.settings });
+        setLastSyncedAt(new Date().toISOString());
+        void getRpc()
+          .rpc('get_admin_webhook_overview', { p_days: 7 })
+          .then(whRes => {
+            if (!whRes.error && whRes.data) {
+              setWebhookHealth(
+                whRes.data as {
+                  health_status: 'GREEN' | 'YELLOW' | 'RED' | 'GREY';
+                  total_events: number;
+                  processed_events: number;
+                  failed_events: number;
+                  open_disputes: number;
+                  last_received_at: string | null;
+                }
+              );
+            }
+          })
+          .catch(() => {});
+      } catch (err) {
+        setError(sanitizeLocationError(err) || 'Unable to connect to Trimly servers.');
+      } finally {
+        setLoading(false);
       }
-      setBundle(res);
-      setDraft({ ...DEFAULT_SYSTEM_HEALTH_SETTINGS, ...res.settings });
-      setLastSyncedAt(new Date().toISOString());
-      void getRpc()
-        .rpc('get_admin_webhook_overview', { p_days: 7 })
-        .then(whRes => {
-          if (!whRes.error && whRes.data) {
-            setWebhookHealth(
-              whRes.data as {
-                health_status: 'GREEN' | 'YELLOW' | 'RED' | 'GREY';
-                total_events: number;
-                processed_events: number;
-                failed_events: number;
-                open_disputes: number;
-                last_received_at: string | null;
-              }
-            );
-          }
-        })
-        .catch(() => {});
-    } catch (err) {
-      setError(sanitizeLocationError(err) || 'Unable to connect to Trimly servers.');
-    } finally {
-      setLoading(false);
-    }
-  }, [range]);
+    },
+    [range]
+  );
 
   useEffect(() => {
     void load(range);
@@ -339,15 +337,23 @@ export function SystemHealthScreen({
     const client = getSupabaseClient();
     const channel = client
       .channel('admin-system-health-sync')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'system_service_status' }, () => {
-        void load(range);
-      })
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'system_service_status' },
+        () => {
+          void load(range);
+        }
+      )
       .on('postgres_changes', { event: '*', schema: 'public', table: 'system_incidents' }, () => {
         void load(range);
       })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'system_monitoring_alerts' }, () => {
-        void load(range);
-      })
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'system_monitoring_alerts' },
+        () => {
+          void load(range);
+        }
+      )
       .subscribe();
     return () => {
       void client.removeChannel(channel);
@@ -361,7 +367,11 @@ export function SystemHealthScreen({
         p_trigger_type: 'manual'
       });
       if (rpcErr) throw new Error(rpcErr.message);
-      const res = data as { success?: boolean; overall_status?: string; health_score?: number | null };
+      const res = data as {
+        success?: boolean;
+        overall_status?: string;
+        health_score?: number | null;
+      };
       if (!res?.success) throw new Error('Health check failed.');
       await load(range);
       trimlyAlert(
@@ -458,14 +468,18 @@ export function SystemHealthScreen({
   };
 
   const handleResetDefaults = () => {
-    trimlyAlert('Reset Monitoring Settings?', 'Restore all monitoring toggles and thresholds to defaults?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Reset',
-        style: 'destructive',
-        onPress: () => setDraft(DEFAULT_SYSTEM_HEALTH_SETTINGS)
-      }
-    ]);
+    trimlyAlert(
+      'Reset Monitoring Settings?',
+      'Restore all monitoring toggles and thresholds to defaults?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Reset',
+          style: 'destructive',
+          onPress: () => setDraft(DEFAULT_SYSTEM_HEALTH_SETTINGS)
+        }
+      ]
+    );
   };
 
   const handleShareDiagnosticReport = async () => {
@@ -500,7 +514,7 @@ export function SystemHealthScreen({
   const maxCheckCount = Math.max(1, ...(bundle?.daily_aggregates ?? []).map(a => a.total_checks));
 
   return (
-    <Screen bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + bottomInset} edges={['left', 'right']}>
+    <Screen bottomPadding={tabBarHeight + bottomInset} edges={['left', 'right']}>
       <View style={styles.headerRow}>
         <IconButton icon="arrow-back" variant="subtle" onPress={onBack} accessibilityLabel="Back" />
         <View style={styles.flex}>
@@ -545,7 +559,9 @@ export function SystemHealthScreen({
           </AppText>
           <AppText variant="caption" color="secondary">
             {error}
-            {lastSyncedAt ? ` · Last cached: ${new Date(lastSyncedAt).toLocaleTimeString('en-IN')}` : ''}
+            {lastSyncedAt
+              ? ` · Last cached: ${new Date(lastSyncedAt).toLocaleTimeString('en-IN')}`
+              : ''}
           </AppText>
           <Button label="Retry" variant="primary" size="sm" onPress={() => void load(range)} />
         </Card>
@@ -633,7 +649,8 @@ export function SystemHealthScreen({
                   </View>
                   <AppText variant="caption" color="secondary">
                     {webhookHealth.processed_events}/{webhookHealth.total_events} processed ·{' '}
-                    {webhookHealth.failed_events} failed · {webhookHealth.open_disputes} open dispute(s)
+                    {webhookHealth.failed_events} failed · {webhookHealth.open_disputes} open
+                    dispute(s)
                     {webhookHealth.last_received_at
                       ? ` · Last: ${new Date(webhookHealth.last_received_at).toLocaleString('en-IN')}`
                       : ' · Quiet period (not an outage)'}
@@ -643,38 +660,57 @@ export function SystemHealthScreen({
 
               {/* Active Alerts */}
               {(bundle?.alerts ?? []).map(a => (
-                <Card key={a.id} style={[styles.itemCard, { borderColor: theme.colors.status.danger.border }]}>
+                <Card
+                  key={a.id}
+                  style={[styles.itemCard, { borderColor: theme.colors.status.danger.border }]}
+                >
                   <View style={styles.cardHead}>
                     <AppText variant="body" weight="800" color="danger" style={styles.flex}>
                       {a.title}
                     </AppText>
-                    <StatusPill label={a.severity.toUpperCase()} tone={getSeverityTone(a.severity)} />
+                    <StatusPill
+                      label={a.severity.toUpperCase()}
+                      tone={getSeverityTone(a.severity)}
+                    />
                   </View>
-                  <AppText variant="caption" color="secondary">{a.message}</AppText>
-                  <Button label="Acknowledge" variant="outline" size="sm" onPress={() => void handleAckAlert(a.id)} />
+                  <AppText variant="caption" color="secondary">
+                    {a.message}
+                  </AppText>
+                  <Button
+                    label="Acknowledge"
+                    variant="outline"
+                    size="sm"
+                    onPress={() => void handleAckAlert(a.id)}
+                  />
                 </Card>
               ))}
 
               <View style={styles.grid}>
-                <View style={styles.cell}>
+                <View style={tileSize}>
                   <StatCard
                     label="Measured Uptime"
-                    value={bundle?.kpi.measured_uptime_pct != null ? `${bundle.kpi.measured_uptime_pct}%` : '—'}
+                    value={
+                      bundle?.kpi.measured_uptime_pct != null
+                        ? `${bundle.kpi.measured_uptime_pct}%`
+                        : '—'
+                    }
                     tone="success"
                     compact
                   />
                 </View>
-                <View style={styles.cell}>
+                <View style={tileSize}>
                   <StatCard
                     label="Avg Response"
-                    value={bundle?.perf_summary.avg_ms != null ? `${bundle.perf_summary.avg_ms} ms` : '—'}
+                    value={
+                      bundle?.perf_summary.avg_ms != null ? `${bundle.perf_summary.avg_ms} ms` : '—'
+                    }
                     compact
                   />
                 </View>
-                <View style={styles.cell}>
+                <View style={tileSize}>
                   <StatCard label="Errors Today" value={bundle?.kpi.errors_today ?? 0} compact />
                 </View>
-                <View style={styles.cell}>
+                <View style={tileSize}>
                   <StatCard
                     label="Critical Errors"
                     value={bundle?.kpi.critical_errors ?? 0}
@@ -682,11 +718,20 @@ export function SystemHealthScreen({
                     compact
                   />
                 </View>
-                <View style={styles.cell}>
-                  <StatCard label="Active Incidents" value={bundle?.kpi.active_incidents ?? 0} compact />
+                <View style={tileSize}>
+                  <StatCard
+                    label="Active Incidents"
+                    value={bundle?.kpi.active_incidents ?? 0}
+                    compact
+                  />
                 </View>
-                <View style={styles.cell}>
-                  <StatCard label="Resolved Incidents" value={bundle?.kpi.resolved_incidents ?? 0} tone="success" compact />
+                <View style={tileSize}>
+                  <StatCard
+                    label="Resolved Incidents"
+                    value={bundle?.kpi.resolved_incidents ?? 0}
+                    tone="success"
+                    compact
+                  />
                 </View>
               </View>
 
@@ -697,8 +742,13 @@ export function SystemHealthScreen({
                 </AppText>
                 {(bundle?.heartbeats ?? []).map(h => (
                   <View key={h.scheduler_name} style={styles.rowBetween}>
-                    <AppText variant="caption" weight="700">{h.scheduler_name}</AppText>
-                    <StatusPill label={h.last_status} tone={h.last_status === 'healthy' ? 'success' : 'neutral'} />
+                    <AppText variant="caption" weight="700">
+                      {h.scheduler_name}
+                    </AppText>
+                    <StatusPill
+                      label={h.last_status}
+                      tone={h.last_status === 'healthy' ? 'success' : 'neutral'}
+                    />
                   </View>
                 ))}
               </Card>
@@ -708,19 +758,29 @@ export function SystemHealthScreen({
           {tab === 'applications' ? (
             <View style={styles.stack}>
               {apps.map(app => {
-                const appErrors = (bundle?.error_groups ?? []).filter(e => e.app_name === app && e.status === 'unresolved');
+                const appErrors = (bundle?.error_groups ?? []).filter(
+                  e => e.app_name === app && e.status === 'unresolved'
+                );
                 const crit = appErrors.some(e => e.severity === 'critical');
-                const status: SystemHealthStatus = crit ? 'critical' : appErrors.length > 0 ? 'warning' : 'unknown';
+                const status: SystemHealthStatus = crit
+                  ? 'critical'
+                  : appErrors.length > 0
+                    ? 'warning'
+                    : 'unknown';
                 return (
                   <Card key={app} style={styles.itemCard}>
                     <View style={styles.cardHead}>
                       <AppText variant="subheading" weight="800" style={styles.flex}>
                         {app.toUpperCase()} APP
                       </AppText>
-                      <StatusPill label={status === 'unknown' ? 'No Errors' : status} tone={getStatusTone(status)} />
+                      <StatusPill
+                        label={status === 'unknown' ? 'No Errors' : status}
+                        tone={getStatusTone(status)}
+                      />
                     </View>
                     <AppText variant="caption" color="secondary">
-                      Unresolved issues: {appErrors.length} · Monitored modules: {APP_MONITORED_MODULES[app].length}
+                      Unresolved issues: {appErrors.length} · Monitored modules:{' '}
+                      {APP_MONITORED_MODULES[app].length}
                     </AppText>
                     <AppText variant="micro" color="muted">
                       {APP_MONITORED_MODULES[app].join(' · ')}
@@ -737,17 +797,24 @@ export function SystemHealthScreen({
                 <Card key={svc.service_key} style={styles.itemCard}>
                   <View style={styles.cardHead}>
                     <View style={styles.flex}>
-                      <AppText variant="body" weight="700">{svc.display_name}</AppText>
+                      <AppText variant="body" weight="700">
+                        {svc.display_name}
+                      </AppText>
                       <AppText variant="micro" color="secondary">
                         Weight {svc.weight_pct}% ·{' '}
-                        {svc.last_response_ms != null ? `${svc.last_response_ms} ms` : 'No timing'} ·{' '}
-                        {svc.last_checked_at ? new Date(svc.last_checked_at).toLocaleTimeString('en-IN') : 'Never checked'}
+                        {svc.last_response_ms != null ? `${svc.last_response_ms} ms` : 'No timing'}{' '}
+                        ·{' '}
+                        {svc.last_checked_at
+                          ? new Date(svc.last_checked_at).toLocaleTimeString('en-IN')
+                          : 'Never checked'}
                       </AppText>
                     </View>
                     <StatusPill label={svc.status.toUpperCase()} tone={getStatusTone(svc.status)} />
                   </View>
                   {svc.last_error_summary ? (
-                    <AppText variant="caption" color="danger">{svc.last_error_summary}</AppText>
+                    <AppText variant="caption" color="danger">
+                      {svc.last_error_summary}
+                    </AppText>
                   ) : null}
                 </Card>
               ))}
@@ -772,9 +839,14 @@ export function SystemHealthScreen({
                           <AppText variant="body" weight="700" style={styles.flex}>
                             {eg.app_name.toUpperCase()} · {eg.module_name}
                           </AppText>
-                          <StatusPill label={eg.severity.toUpperCase()} tone={getSeverityTone(eg.severity)} />
+                          <StatusPill
+                            label={eg.severity.toUpperCase()}
+                            tone={getSeverityTone(eg.severity)}
+                          />
                         </View>
-                        <AppText variant="caption" color="secondary">{eg.sanitized_message}</AppText>
+                        <AppText variant="caption" color="secondary">
+                          {eg.sanitized_message}
+                        </AppText>
                         <AppText variant="micro" color="muted">
                           {eg.occurrence_count}x · {eg.affected_sessions} session(s) · {eg.status}
                         </AppText>
@@ -782,7 +854,9 @@ export function SystemHealthScreen({
                       {expanded ? (
                         <View style={styles.expandBox}>
                           {eg.sanitized_code ? (
-                            <AppText variant="micro" color="secondary">Code: {eg.sanitized_code}</AppText>
+                            <AppText variant="micro" color="secondary">
+                              Code: {eg.sanitized_code}
+                            </AppText>
                           ) : null}
                           {eg.latest_stack ? (
                             <AppText variant="micro" color="muted" numberOfLines={6}>
@@ -791,8 +865,18 @@ export function SystemHealthScreen({
                           ) : null}
                           {bundle?.can_manage_incidents ? (
                             <View style={styles.btnWrap}>
-                              <Button label="Acknowledge" size="sm" variant="outline" onPress={() => void handleErrorStatus(eg.id, 'acknowledged')} />
-                              <Button label="Resolve" size="sm" variant="primary" onPress={() => void handleErrorStatus(eg.id, 'resolved')} />
+                              <Button
+                                label="Acknowledge"
+                                size="sm"
+                                variant="outline"
+                                onPress={() => void handleErrorStatus(eg.id, 'acknowledged')}
+                              />
+                              <Button
+                                label="Resolve"
+                                size="sm"
+                                variant="primary"
+                                onPress={() => void handleErrorStatus(eg.id, 'resolved')}
+                              />
                             </View>
                           ) : null}
                         </View>
@@ -816,22 +900,46 @@ export function SystemHealthScreen({
                 (bundle?.incidents ?? []).map(inc => (
                   <Card key={inc.id} style={styles.itemCard}>
                     <View style={styles.cardHead}>
-                      <AppText variant="body" weight="700" style={styles.flex}>{inc.title}</AppText>
-                      <StatusPill label={inc.status.replace(/_/g, ' ').toUpperCase()} tone={inc.status === 'resolved' ? 'success' : 'danger'} />
+                      <AppText variant="body" weight="700" style={styles.flex}>
+                        {inc.title}
+                      </AppText>
+                      <StatusPill
+                        label={inc.status.replace(/_/g, ' ').toUpperCase()}
+                        tone={inc.status === 'resolved' ? 'success' : 'danger'}
+                      />
                     </View>
-                    <AppText variant="caption" color="secondary">{inc.summary || 'Investigating issue.'}</AppText>
+                    <AppText variant="caption" color="secondary">
+                      {inc.summary || 'Investigating issue.'}
+                    </AppText>
                     {inc.recommended_action ? (
-                      <AppText variant="micro" color="muted">Action: {inc.recommended_action}</AppText>
+                      <AppText variant="micro" color="muted">
+                        Action: {inc.recommended_action}
+                      </AppText>
                     ) : null}
                     {bundle?.can_manage_incidents ? (
                       <View style={styles.btnWrap}>
                         {inc.status !== 'acknowledged' && inc.status !== 'resolved' ? (
-                          <Button label="Acknowledge" size="sm" variant="outline" onPress={() => void handleIncidentStatus(inc.id, 'acknowledged')} />
+                          <Button
+                            label="Acknowledge"
+                            size="sm"
+                            variant="outline"
+                            onPress={() => void handleIncidentStatus(inc.id, 'acknowledged')}
+                          />
                         ) : null}
                         {inc.status !== 'resolved' ? (
-                          <Button label="Mark Resolved" size="sm" variant="primary" onPress={() => void handleIncidentStatus(inc.id, 'resolved')} />
+                          <Button
+                            label="Mark Resolved"
+                            size="sm"
+                            variant="primary"
+                            onPress={() => void handleIncidentStatus(inc.id, 'resolved')}
+                          />
                         ) : (
-                          <Button label="Reopen" size="sm" variant="outline" onPress={() => void handleIncidentStatus(inc.id, 'reopened')} />
+                          <Button
+                            label="Reopen"
+                            size="sm"
+                            variant="outline"
+                            onPress={() => void handleIncidentStatus(inc.id, 'reopened')}
+                          />
                         )}
                       </View>
                     ) : null}
@@ -857,17 +965,43 @@ export function SystemHealthScreen({
                 onChange={v => setRange(v as PerfRange)}
               />
               <View style={styles.grid}>
-                <View style={styles.cell}>
-                  <StatCard label="Average" value={bundle?.perf_summary.avg_ms != null ? `${bundle.perf_summary.avg_ms} ms` : '—'} compact />
+                <View style={tileSize}>
+                  <StatCard
+                    label="Average"
+                    value={
+                      bundle?.perf_summary.avg_ms != null ? `${bundle.perf_summary.avg_ms} ms` : '—'
+                    }
+                    compact
+                  />
                 </View>
-                <View style={styles.cell}>
-                  <StatCard label="Median" value={bundle?.perf_summary.median_ms != null ? `${bundle.perf_summary.median_ms} ms` : '—'} compact />
+                <View style={tileSize}>
+                  <StatCard
+                    label="Median"
+                    value={
+                      bundle?.perf_summary.median_ms != null
+                        ? `${bundle.perf_summary.median_ms} ms`
+                        : '—'
+                    }
+                    compact
+                  />
                 </View>
-                <View style={styles.cell}>
-                  <StatCard label="P95" value={bundle?.perf_summary.p95_ms != null ? `${bundle.perf_summary.p95_ms} ms` : '—'} compact />
+                <View style={tileSize}>
+                  <StatCard
+                    label="P95"
+                    value={
+                      bundle?.perf_summary.p95_ms != null ? `${bundle.perf_summary.p95_ms} ms` : '—'
+                    }
+                    compact
+                  />
                 </View>
-                <View style={styles.cell}>
-                  <StatCard label="Max" value={bundle?.perf_summary.max_ms != null ? `${bundle.perf_summary.max_ms} ms` : '—'} compact />
+                <View style={tileSize}>
+                  <StatCard
+                    label="Max"
+                    value={
+                      bundle?.perf_summary.max_ms != null ? `${bundle.perf_summary.max_ms} ms` : '—'
+                    }
+                    compact
+                  />
                 </View>
               </View>
               <Card style={styles.itemCard}>
@@ -875,23 +1009,36 @@ export function SystemHealthScreen({
                   DAILY HEALTH CHECK TREND
                 </AppText>
                 {(bundle?.daily_aggregates ?? []).length === 0 ? (
-                  <AppText variant="caption" color="secondary">Insufficient data for selected range.</AppText>
+                  <AppText variant="caption" color="secondary">
+                    Insufficient data for selected range.
+                  </AppText>
                 ) : (
                   (bundle?.daily_aggregates ?? []).map(row => (
                     <View key={row.metric_date} style={styles.barRow}>
-                      <AppText variant="micro" color="secondary" style={{ width: 78 }}>{row.metric_date}</AppText>
-                      <View style={[styles.barTrack, { backgroundColor: theme.colors.borderSubtle }]}>
+                      <AppText variant="micro" color="secondary" style={{ width: 78 }}>
+                        {row.metric_date}
+                      </AppText>
+                      <View
+                        style={[styles.barTrack, { backgroundColor: theme.colors.borderSubtle }]}
+                      >
                         <View
                           style={[
                             styles.barFill,
                             {
                               width: `${Math.max(4, Math.round((row.total_checks / maxCheckCount) * 100))}%`,
-                              backgroundColor: (row.uptime_pct ?? 0) >= 95 ? theme.colors.status.success.solid : theme.colors.accent
+                              backgroundColor:
+                                (row.uptime_pct ?? 0) >= 95
+                                  ? theme.colors.status.success.solid
+                                  : theme.colors.accent
                             }
                           ]}
                         />
                       </View>
-                      <AppText variant="micro" weight="700" style={{ width: 46, textAlign: 'right' }}>
+                      <AppText
+                        variant="micro"
+                        weight="700"
+                        style={{ width: 46, textAlign: 'right' }}
+                      >
                         {row.uptime_pct != null ? `${Math.round(row.uptime_pct)}%` : '—'}
                       </AppText>
                     </View>
@@ -904,9 +1051,12 @@ export function SystemHealthScreen({
           {tab === 'reports' ? (
             <View style={styles.stack}>
               <Card style={styles.itemCard}>
-                <AppText variant="subheading" weight="800">Diagnostic Report Export</AppText>
+                <AppText variant="subheading" weight="800">
+                  Diagnostic Report Export
+                </AppText>
                 <AppText variant="caption" color="secondary">
-                  Generates a sanitized summary (no passwords, tokens, phones, emails, or GPS) ready to paste into Antigravity.
+                  Generates a sanitized summary (no passwords, tokens, phones, emails, or GPS) ready
+                  to paste into Antigravity.
                 </AppText>
                 <Button
                   label="Copy Diagnostic Report"
@@ -916,23 +1066,58 @@ export function SystemHealthScreen({
                 />
               </Card>
               <Card style={styles.itemCard}>
-                <AppText variant="subheading" weight="800">Estimated Monthly Usage</AppText>
-                <AppText variant="caption" color="secondary">Database Storage: {ESTIMATED_MONTHLY_USAGE.dbStorageMb}</AppText>
-                <AppText variant="caption" color="secondary">Edge Function Calls: {ESTIMATED_MONTHLY_USAGE.edgeInvocations}</AppText>
-                <AppText variant="caption" color="secondary">Bandwidth: {ESTIMATED_MONTHLY_USAGE.bandwidthMb}</AppText>
+                <AppText variant="subheading" weight="800">
+                  Estimated Monthly Usage
+                </AppText>
+                <AppText variant="caption" color="secondary">
+                  Database Storage: {ESTIMATED_MONTHLY_USAGE.dbStorageMb}
+                </AppText>
+                <AppText variant="caption" color="secondary">
+                  Edge Function Calls: {ESTIMATED_MONTHLY_USAGE.edgeInvocations}
+                </AppText>
+                <AppText variant="caption" color="secondary">
+                  Bandwidth: {ESTIMATED_MONTHLY_USAGE.bandwidthMb}
+                </AppText>
               </Card>
             </View>
           ) : null}
 
           {tab === 'settings' ? (
             <View style={styles.stack}>
-              <Card style={[styles.heroCard, { backgroundColor: draft.monitoring_enabled ? theme.colors.ink : theme.colors.surface, borderColor: draft.monitoring_enabled ? theme.colors.accent : theme.colors.border }]}>
+              <Card
+                style={[
+                  styles.heroCard,
+                  {
+                    backgroundColor: draft.monitoring_enabled
+                      ? theme.colors.ink
+                      : theme.colors.surface,
+                    borderColor: draft.monitoring_enabled
+                      ? theme.colors.accent
+                      : theme.colors.border
+                  }
+                ]}
+              >
                 <View style={styles.rowBetween}>
                   <View style={styles.flex}>
-                    <AppText variant="subheading" weight="800" style={{ color: draft.monitoring_enabled ? theme.colors.background : theme.colors.text }}>
+                    <AppText
+                      variant="subheading"
+                      weight="800"
+                      style={{
+                        color: draft.monitoring_enabled
+                          ? theme.colors.background
+                          : theme.colors.text
+                      }}
+                    >
                       Enable System Monitoring
                     </AppText>
-                    <AppText variant="caption" style={{ color: draft.monitoring_enabled ? theme.colors.accent : theme.colors.textSecondary }}>
+                    <AppText
+                      variant="caption"
+                      style={{
+                        color: draft.monitoring_enabled
+                          ? theme.colors.accent
+                          : theme.colors.textSecondary
+                      }}
+                    >
                       Master switch for scheduled checks &amp; optional telemetry
                     </AppText>
                   </View>
@@ -940,25 +1125,37 @@ export function SystemHealthScreen({
                     value={draft.monitoring_enabled}
                     disabled={!bundle?.can_configure}
                     onValueChange={v => setDraft({ ...draft, monitoring_enabled: v })}
-                    trackColor={{ false: theme.colors.borderStrong, true: theme.colors.status.success.solid }}
+                    trackColor={{
+                      false: theme.colors.borderStrong,
+                      true: theme.colors.status.success.solid
+                    }}
                     thumbColor={theme.colors.surface}
                   />
                 </View>
               </Card>
 
               <Card style={styles.itemCard}>
-                <AppText variant="subheading" weight="800">Smart Maintenance Mode</AppText>
+                <AppText variant="subheading" weight="800">
+                  Smart Maintenance Mode
+                </AppText>
                 {(bundle?.maintenance ?? []).map(m => (
                   <View key={m.module_key} style={styles.rowBetween}>
                     <View style={styles.flex}>
-                      <AppText variant="body" weight="700">{m.display_name}</AppText>
-                      <AppText variant="micro" color="secondary">{m.affected_apps.join(', ')}</AppText>
+                      <AppText variant="body" weight="700">
+                        {m.display_name}
+                      </AppText>
+                      <AppText variant="micro" color="secondary">
+                        {m.affected_apps.join(', ')}
+                      </AppText>
                     </View>
                     <Switch
                       value={m.is_enabled}
                       disabled={!bundle?.can_manage_maintenance}
                       onValueChange={v => handleToggleMaintenance(m, v)}
-                      trackColor={{ false: theme.colors.borderStrong, true: theme.colors.status.info.solid }}
+                      trackColor={{
+                        false: theme.colors.borderStrong,
+                        true: theme.colors.status.info.solid
+                      }}
                       thumbColor={theme.colors.surface}
                     />
                   </View>
@@ -966,25 +1163,43 @@ export function SystemHealthScreen({
               </Card>
 
               <Card style={styles.itemCard}>
-                <AppText variant="subheading" weight="800">Check Interval (minutes)</AppText>
+                <AppText variant="subheading" weight="800">
+                  Check Interval (minutes)
+                </AppText>
                 <FilterChips
                   scrollable
                   options={INTERVAL_OPTIONS.map(m => ({ key: String(m), label: `${m}m` }))}
                   value={String(draft.check_interval_minutes)}
-                  onChange={v => setDraft({ ...draft, check_interval_minutes: Number(v) as SystemHealthSettings['check_interval_minutes'] })}
+                  onChange={v =>
+                    setDraft({
+                      ...draft,
+                      check_interval_minutes: Number(
+                        v
+                      ) as SystemHealthSettings['check_interval_minutes']
+                    })
+                  }
                 />
               </Card>
 
               <Card style={[styles.itemCard, !draft.monitoring_enabled && { opacity: 0.6 }]}>
-                <AppText variant="subheading" weight="800">Individual Controls</AppText>
+                <AppText variant="subheading" weight="800">
+                  Individual Controls
+                </AppText>
                 {SETTING_SWITCHES.map(sw => (
                   <View key={sw.key} style={styles.rowBetween}>
-                    <AppText variant="caption" weight="600" style={styles.flex}>{sw.label}</AppText>
+                    <AppText variant="caption" weight="600" style={styles.flex}>
+                      {sw.label}
+                    </AppText>
                     <Switch
                       value={Boolean(draft[sw.key])}
                       disabled={!bundle?.can_configure || !draft.monitoring_enabled}
-                      onValueChange={v => setDraft({ ...draft, [sw.key]: v } as SystemHealthSettings)}
-                      trackColor={{ false: theme.colors.borderStrong, true: theme.colors.status.success.solid }}
+                      onValueChange={v =>
+                        setDraft({ ...draft, [sw.key]: v } as SystemHealthSettings)
+                      }
+                      trackColor={{
+                        false: theme.colors.borderStrong,
+                        true: theme.colors.status.success.solid
+                      }}
                       thumbColor={theme.colors.surface}
                     />
                   </View>
@@ -998,12 +1213,29 @@ export function SystemHealthScreen({
                     onChangeText={setChangeReason}
                     placeholder="Reason for change (optional)"
                     placeholderTextColor={theme.colors.textMuted}
-                    style={[styles.input, { borderColor: theme.colors.border, color: theme.colors.text }]}
+                    style={[
+                      styles.input,
+                      { borderColor: theme.colors.border, color: theme.colors.text }
+                    ]}
                   />
                   <View style={styles.btnWrap}>
-                    <Button label="Save Settings" variant="primary" loading={savingSettings} onPress={() => void handleSaveSettings()} />
-                    <Button label="Reset to Defaults" variant="outline" onPress={handleResetDefaults} />
-                    <Button label="Run Test Check" variant="outline" loading={runningCheck} onPress={() => void handleRunFullCheck()} />
+                    <Button
+                      label="Save Settings"
+                      variant="primary"
+                      loading={savingSettings}
+                      onPress={() => void handleSaveSettings()}
+                    />
+                    <Button
+                      label="Reset to Defaults"
+                      variant="outline"
+                      onPress={handleResetDefaults}
+                    />
+                    <Button
+                      label="Run Test Check"
+                      variant="outline"
+                      loading={runningCheck}
+                      onPress={() => void handleRunFullCheck()}
+                    />
                   </View>
                 </Card>
               ) : null}
@@ -1015,7 +1247,9 @@ export function SystemHealthScreen({
                 {(bundle?.audit_logs ?? []).map(a => (
                   <View key={a.id} style={styles.rowBetween}>
                     <View style={styles.flex}>
-                      <AppText variant="micro" weight="700">{a.action} · {a.setting_name || 'system'}</AppText>
+                      <AppText variant="micro" weight="700">
+                        {a.action} · {a.setting_name || 'system'}
+                      </AppText>
                       <AppText variant="micro" color="muted">
                         {a.admin_name} · {a.previous_value ?? '—'} → {a.new_value ?? '—'}
                       </AppText>
@@ -1033,7 +1267,13 @@ export function SystemHealthScreen({
 }
 
 const styles = StyleSheet.create({
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
+  headerRow: {
+    flexWrap: 'wrap',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 10
+  },
   tabsWrap: { marginBottom: 10 },
   scroll: { gap: 12, paddingBottom: 24 },
   stack: { gap: 10 },
@@ -1041,14 +1281,25 @@ const styles = StyleSheet.create({
   unreachableCard: { gap: 8, padding: 12, borderWidth: 1, marginBottom: 10 },
   itemCard: { gap: 8, padding: 12 },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  rowBetween: {
+    flexWrap: 'wrap',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8
+  },
   btnWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  cell: { width: '48%' },
   expandBox: { gap: 6, marginTop: 6, paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   barTrack: { flex: 1, height: 8, borderRadius: 4, overflow: 'hidden' },
   barFill: { height: 8, borderRadius: 4 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14 },
+  input: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 14
+  },
   flex: { flex: 1, minWidth: 0 }
 });

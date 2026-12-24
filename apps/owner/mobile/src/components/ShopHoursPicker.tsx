@@ -301,10 +301,14 @@ const styles = StyleSheet.create({
   },
   tilesRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10
   },
   timeTile: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 154,
+    minWidth: 0,
     borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -324,6 +328,7 @@ const styles = StyleSheet.create({
   },
   pickerHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between'
   },
@@ -334,12 +339,10 @@ const styles = StyleSheet.create({
   },
   controlsGrid: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10
   },
-  controlBlock: {
-    flex: 1,
-    gap: 6
-  },
+  controlBlock: { flexGrow: 1, flexShrink: 1, flexBasis: 154, minWidth: 0, gap: 6 },
   stepperRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -361,10 +364,9 @@ const styles = StyleSheet.create({
   },
   pickerFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     marginTop: 2
   },
-  footerActionBtn: {
-    flex: 1
-  }
+  footerActionBtn: { flexGrow: 1, flexShrink: 1, flexBasis: 154, minWidth: 0 }
 });

@@ -12,7 +12,7 @@ import {
   Screen,
   SearchBar,
   SectionCard,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme
 } from '@quickcut/ui';
 import { money, useFinance } from '../../../../src/utils/finance';
@@ -35,6 +35,7 @@ interface ExpensesScreenProps {
 }
 
 export function ExpensesScreen({ activeShop, onBack }: ExpensesScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const finance = useFinance(activeShop.id, url => Linking.openURL(url));
   const shopTz = activeShop.timezone || 'Asia/Kolkata';
@@ -130,8 +131,7 @@ export function ExpensesScreen({ activeShop, onBack }: ExpensesScreenProps) {
       setFormError('Enter a valid positive amount.');
       return;
     }
-    const finalCategory =
-      selectedCategory === 'Other' ? customCategory.trim() : selectedCategory;
+    const finalCategory = selectedCategory === 'Other' ? customCategory.trim() : selectedCategory;
     if (!finalCategory) {
       setFormError('Please specify an expense category.');
       return;
@@ -157,7 +157,7 @@ export function ExpensesScreen({ activeShop, onBack }: ExpensesScreenProps) {
       scroll
       refreshing={finance.busy}
       onRefresh={finance.refresh}
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 28}
+      bottomPadding={tabBarHeight + 28}
       edges={['left', 'right']}
     >
       {/* Header */}
@@ -168,13 +168,7 @@ export function ExpensesScreen({ activeShop, onBack }: ExpensesScreenProps) {
         <AppText variant="heading" weight="800" style={styles.headerTitle}>
           Expenses
         </AppText>
-        <Button
-          label="Add Expense"
-          variant="primary"
-          size="sm"
-          icon="add"
-          onPress={openAddModal}
-        />
+        <Button label="Add Expense" variant="primary" size="sm" icon="add" onPress={openAddModal} />
       </View>
 
       {/* Summary Totals */}
@@ -221,12 +215,7 @@ export function ExpensesScreen({ activeShop, onBack }: ExpensesScreenProps) {
           <AppText variant="body" weight="700">
             No expenses recorded yet.
           </AppText>
-          <Button
-            label="Add Expense"
-            variant="primary"
-            icon="add"
-            onPress={openAddModal}
-          />
+          <Button label="Add Expense" variant="primary" icon="add" onPress={openAddModal} />
         </Card>
       ) : (
         <SectionCard
@@ -352,10 +341,7 @@ export function ExpensesScreen({ activeShop, onBack }: ExpensesScreenProps) {
                     }}
                     style={[styles.dropdownItem, { borderBottomColor: theme.colors.borderSubtle }]}
                   >
-                    <AppText
-                      variant="body"
-                      weight={selectedCategory === cat ? '700' : '500'}
-                    >
+                    <AppText variant="body" weight={selectedCategory === cat ? '700' : '500'}>
                       {cat}
                     </AppText>
                     {selectedCategory === cat ? (
@@ -417,9 +403,7 @@ export function ExpensesScreen({ activeShop, onBack }: ExpensesScreenProps) {
                 <View style={styles.calendarHeader}>
                   <Pressable
                     onPress={() =>
-                      setCalendarMonth(
-                        prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1)
-                      )
+                      setCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))
                     }
                     hitSlop={8}
                   >
@@ -433,9 +417,7 @@ export function ExpensesScreen({ activeShop, onBack }: ExpensesScreenProps) {
                   </AppText>
                   <Pressable
                     onPress={() =>
-                      setCalendarMonth(
-                        prev => new Date(prev.getFullYear(), prev.getMonth() + 1, 1)
-                      )
+                      setCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))
                     }
                     hitSlop={8}
                   >
