@@ -21,6 +21,7 @@ import {
 } from '@quickcut/shared';
 import { AppText, ErrorBanner, TrimlyLogo, usePreferences } from '@quickcut/ui';
 import { TrimlyLoader } from '../../components/loading';
+import { useTrimlyAnimationsOptional } from '../../components/animations';
 import { AddMoneyModal } from './AddMoneyModal';
 import { GiftCardsModal } from './GiftCardsModal';
 import { TransactionDetailModal } from './TransactionDetailModal';
@@ -109,6 +110,36 @@ export function WalletScreen({
   const [selectedTxn, setSelectedTxn] = useState<WalletLedgerEntry | null>(null);
   const [expandedFaq, setExpandedFaq] = useState<number | null>(0);
   const [refreshing, setRefreshing] = useState(false);
+  const anim = useTrimlyAnimationsOptional();
+
+  // Trigger Golden Coin Wallet animation for newly confirmed reward/referral/refund ledger credits
+  React.useEffect(() => {
+    if (!anim || transactions.length === 0) return;
+    const latest = transactions[0];
+    if (latest.direction !== 'credit' || latest.status !== 'completed') return;
+    if (
+      latest.entry_type !== 'promo_credit' &&
+      latest.entry_type !== 'referral_reward_credit' &&
+      latest.entry_type !== 'booking_refund_credit' &&
+      latest.entry_type !== 'gift_card_redeem'
+    ) {
+      return;
+    }
+    const kind =
+      latest.entry_type === 'booking_refund_credit'
+        ? 'refund'
+        : latest.entry_type === 'referral_reward_credit'
+          ? 'referral'
+          : 'reward';
+    void anim.enqueueWalletCoin({
+      eventId: latest.id,
+      kind,
+      previousBalancePaise: latest.balance_before_paise,
+      addedPaise: latest.amount_paise,
+      newBalancePaise: latest.balance_after_paise,
+      componentLabel: latest.credits_component_paise > 0 ? 'Promotional Credits' : 'Trimly Cash'
+    });
+  }, [anim, transactions]);
 
   const availablePaise = getAvailableWalletBalancePaise(wallet);
 

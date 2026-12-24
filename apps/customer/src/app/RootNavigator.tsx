@@ -12,7 +12,7 @@ import {
 import * as Location from 'expo-location';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getSupabaseClient, resolveDeviceCoordinates } from '@quickcut/shared';
+import { generateQueueQRPayload, getSupabaseClient, resolveDeviceCoordinates } from '@quickcut/shared';
 import {
   AppText,
   FloatingTabBar,
@@ -23,6 +23,7 @@ import {
   trimlyAlert
 } from '@quickcut/ui';
 import { LocationPickerSheet } from '../components/LocationPickerSheet';
+import { LiveQueueTracker, useTrimlyAnimationsOptional } from '../components/animations';
 import {
   LocationDetectionScreen,
   type LocationDetectionPhase
@@ -156,6 +157,79 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   }, [sessionUser, preferencesLoaded, settings.queueTurnAlerts, settings.silentHoursEnabled]);
 
   const customerWallet = useCustomerWallet(sessionUser?.id);
+  const anim = useTrimlyAnimationsOptional();
+  const prevActiveIdRef = useRef<string | null>(null);
+
+  // Feature 1: Queue Ticket Dispenser Animation — ONLY on newly confirmed active queue entry
+  useEffect(() => {
+    const id = activeQueueEntry?.id ?? null;
+    if (!id || !activeQueueEntry) {
+      prevActiveIdRef.current = null;
+      return;
+    }
+    if (prevActiveIdRef.current === id) return;
+    prevActiveIdRef.current = id;
+
+    if (!anim) return;
+    const servicesLabel =
+      activeQueueEntry.service?.name || 'Salon Service';
+    const stylistName =
+      activeQueueEntry.barber?.display_name || activeQueueEntry.barber?.name || 'First Available Stylist';
+    const createdMs = activeQueueEntry.created_at ? Date.parse(activeQueueEntry.created_at) : 0;
+    const qrPayload =
+      activeQueueEntry.qr_code_token
+        ? generateQueueQRPayload(
+            activeQueueEntry.id,
+            activeQueueEntry.shop_id,
+            activeQueueEntry.qr_code_token,
+            Number.isFinite(createdMs) ? createdMs : 0
+          )
+        : undefined;
+
+    void anim.enqueueQueueTicket(
+      {
+        eventId: activeQueueEntry.id,
+        salonName: activeQueueEntry.shop?.name || 'Trimly Salon',
+        queueNumber: activeQueueEntry.queue_number,
+        servicesLabel,
+        stylistName,
+        peopleAhead: Math.max(0, activeQueueEntry.people_ahead ?? 0),
+        estimatedMinutes: Math.max(
+          0,
+          activeQueueEntry.estimated_minutes_ahead ?? activeQueueEntry.service?.avg_minutes ?? 15
+        ),
+        dateTimeLabel: new Date(activeQueueEntry.created_at || Date.now()).toLocaleString('en-IN'),
+        qrPayload
+      },
+      {
+        onTrack: () => setCurrentTab('live_queue'),
+        onDetails: () => setCurrentTab('live_queue')
+      }
+    );
+  }, [activeQueueEntry, anim]);
+
+  // Feature 2: Signature Scissors Cut Animation — ONLY on backend-confirmed `completed` status
+  useEffect(() => {
+    if (!recentTerminalEntry || recentTerminalEntry.status !== 'completed' || !anim) return;
+    void anim.enqueueScissorCut(
+      {
+        eventId: recentTerminalEntry.id,
+        salonName: recentTerminalEntry.shop?.name || 'Trimly Salon',
+        queueNumber: recentTerminalEntry.queue_number,
+        servicesLabel: recentTerminalEntry.service?.name || 'Service Complete'
+      },
+      {
+        onRate: () => {
+          dismissTerminalEntry();
+          setCurrentTab('history');
+        },
+        onReceipt: () => {
+          dismissTerminalEntry();
+          setCurrentTab('history');
+        }
+      }
+    );
+  }, [anim, dismissTerminalEntry, recentTerminalEntry]);
   const localProfilePhoto = useLocalProfilePhoto(
     sessionUser?.id,
     sessionUser?.googleAvatarUrl
@@ -942,6 +1016,16 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         onJoinedQueueSuccess={handleQueueJoined}
         onNavigateToLiveQueue={() => setCurrentTab('live_queue')}
         onNavigateToHistory={() => setCurrentTab('history')}
+      />
+
+      <LiveQueueTracker
+        entry={activeQueueEntry}
+        peopleAhead={Math.max(0, activeQueueEntry?.people_ahead ?? 0)}
+        estimatedMinutes={
+          activeQueueEntry?.estimated_minutes_ahead ?? activeQueueEntry?.service?.avg_minutes ?? 15
+        }
+        enabled={Boolean(anim?.preferences.liveQueueNotifications && settings.queueTurnAlerts)}
+        isAuthenticated={Boolean(sessionUser)}
       />
     </View>
   );

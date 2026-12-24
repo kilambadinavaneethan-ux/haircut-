@@ -696,10 +696,10 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
             transactions.map(t => (
               <View key={t.id} style={styles.listRow}>
                 <View style={styles.rowHeader}>
-                  <AppText variant="caption" weight="700">
+                  <AppText variant="caption" weight="700" style={styles.rowTitle}>
                     {t.description} • {t.customer_code || t.full_name || t.customer_id.slice(0, 8)}
                   </AppText>
-                  <AppText variant="caption" weight="800">
+                  <AppText variant="caption" weight="800" style={styles.rowAmount}>
                     {t.direction === 'credit' ? '+' : '-'}
                     {formatCurrencyINR(t.amount_paise, 2)}
                   </AppText>
@@ -726,10 +726,10 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
             refunds.map(r => (
               <View key={r.id} style={styles.listRow}>
                 <View style={styles.rowHeader}>
-                  <AppText variant="caption" weight="700">
+                  <AppText variant="caption" weight="700" style={styles.rowTitle}>
                     {r.booking_type} • {r.reason}
                   </AppText>
-                  <AppText variant="caption" weight="800">
+                  <AppText variant="caption" weight="800" style={styles.rowAmount}>
                     {formatCurrencyINR(r.amount_paise, 2)}
                   </AppText>
                 </View>
@@ -757,10 +757,10 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
             adjustments.map(adj => (
               <View key={adj.id} style={styles.listRow}>
                 <View style={styles.rowHeader}>
-                  <AppText variant="caption" weight="700">
+                  <AppText variant="caption" weight="700" style={styles.rowTitle}>
                     {adj.direction.toUpperCase()} {formatCurrencyINR(adj.amount_paise, 2)}
                   </AppText>
-                  <AppText variant="micro" weight="800">
+                  <AppText variant="micro" weight="800" style={styles.rowAmount}>
                     {adj.status.toUpperCase()}
                   </AppText>
                 </View>
@@ -1093,8 +1093,17 @@ const styles = StyleSheet.create({
   rowHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8
+    alignItems: 'flex-start',
+    gap: 10
+  },
+  rowTitle: {
+    flex: 1,
+    flexShrink: 1,
+    minWidth: 0
+  },
+  rowAmount: {
+    flexShrink: 0,
+    textAlign: 'right'
   },
   adjBtnRow: { flexDirection: 'row', gap: 8, marginTop: 6 },
   switchRow: {

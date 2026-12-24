@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppText, Button, Card, ThemeProvider, useTheme } from '@quickcut/ui';
+import { AnimationProvider } from '../components/animations';
 
 interface AppProvidersProps {
   children: React.ReactNode;
@@ -61,7 +62,9 @@ export function AppProviders({ children }: AppProvidersProps) {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <CustomerErrorBoundary>{children}</CustomerErrorBoundary>
+        <CustomerErrorBoundary>
+          <AnimationProvider>{children}</AnimationProvider>
+        </CustomerErrorBoundary>
       </ThemeProvider>
     </SafeAreaProvider>
   );

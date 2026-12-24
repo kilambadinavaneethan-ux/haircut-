@@ -12,6 +12,7 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BRAND, getSupabaseClient } from '@quickcut/shared';
 import { AppText, SegmentedControl, showConfirmDialog, TrimlyLogo, useTheme, trimlyAlert } from '@quickcut/ui';
+import { useTrimlyAnimationsOptional } from '../../components/animations';
 import { TrimlyButtonLoader } from '../../components/loading';
 import type { ShopViewMode } from '../../constants/customer';
 import { LocalProfilePhotoService } from '../../services/localProfilePhotoService';
@@ -270,6 +271,7 @@ export function AppPreferencesView({
 }: AppPreferencesViewProps) {
   const theme = useTheme();
   const trackColor = useSwitchTrackColors();
+  const anim = useTrimlyAnimationsOptional();
 
   return (
     <>
@@ -373,6 +375,88 @@ export function AppPreferencesView({
           isLast
         />
       </SettingsSection>
+
+      {anim ? (
+        <SettingsSection>
+          <SettingsRow
+            icon="sparkles-outline"
+            title="Premium Animations"
+            subtitle="Ticket dispenser, scissors cut, coins & receipt printing"
+            trailing={
+              <Switch
+                value={anim.preferences.premiumAnimations}
+                onValueChange={val => anim.updatePreferences({ premiumAnimations: val })}
+                accessibilityLabel="Premium Animations"
+                trackColor={trackColor}
+                thumbColor={theme.colors.surface}
+              />
+            }
+          />
+          <SettingsRow
+            icon="hand-left-outline"
+            title="Haptic Feedback"
+            subtitle="Subtle vibration cues on key moments"
+            trailing={
+              <Switch
+                value={anim.preferences.hapticsEnabled}
+                onValueChange={val => anim.updatePreferences({ hapticsEnabled: val })}
+                accessibilityLabel="Haptic Feedback"
+                trackColor={trackColor}
+                thumbColor={theme.colors.surface}
+              />
+            }
+          />
+          <SettingsRow
+            icon="star-outline"
+            title="Golden Sparkle Effects"
+            subtitle="Subtle particle bursts on celebrations"
+            trailing={
+              <Switch
+                value={anim.preferences.goldenSparkles}
+                onValueChange={val => anim.updatePreferences({ goldenSparkles: val })}
+                accessibilityLabel="Golden Sparkle Effects"
+                trackColor={trackColor}
+                thumbColor={theme.colors.surface}
+              />
+            }
+          />
+          <SettingsRow
+            icon="accessibility-outline"
+            title="Reduced Motion"
+            subtitle={
+              anim.preferences.reducedMotionOverride === 'system'
+                ? `Following device (${anim.systemReducedMotion ? 'On' : 'Off'})`
+                : 'Manual override active'
+            }
+            trailing={
+              <Switch
+                value={anim.effectiveReducedMotion}
+                onValueChange={val =>
+                  anim.updatePreferences({ reducedMotionOverride: val ? 'on' : 'off' })
+                }
+                accessibilityLabel="Reduced Motion"
+                trackColor={trackColor}
+                thumbColor={theme.colors.surface}
+              />
+            }
+          />
+          <SettingsRow
+            icon="notifications-circle-outline"
+            title="Live Queue Notifications"
+            subtitle="Ongoing token status updates while waiting"
+            isLast
+            trailing={
+              <Switch
+                value={anim.preferences.liveQueueNotifications}
+                onValueChange={val => anim.updatePreferences({ liveQueueNotifications: val })}
+                accessibilityLabel="Live Queue Notifications"
+                trackColor={trackColor}
+                thumbColor={theme.colors.surface}
+              />
+            }
+          />
+        </SettingsSection>
+      ) : null}
     </>
   );
 }

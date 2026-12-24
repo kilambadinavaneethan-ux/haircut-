@@ -19,6 +19,7 @@ import {
 } from '@quickcut/shared';
 import { AppText, Button, ErrorBanner } from '@quickcut/ui';
 import { TrimlyLoader } from '../../components/loading';
+import { useTrimlyAnimationsOptional } from '../../components/animations';
 import {
   RazorpayCheckoutModal,
   type RazorpaySuccessPayload
@@ -64,6 +65,7 @@ export function AddMoneyModal({
 }: AddMoneyModalProps) {
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const staging = isStaging();
+  const anim = useTrimlyAnimationsOptional();
 
   const [amountInput, setAmountInput] = useState('100');
   const [customSelected, setCustomSelected] = useState(false);
@@ -144,15 +146,46 @@ export function AddMoneyModal({
     setErrorMsg(null);
     setStatusMsg('Confirming your payment. You can safely close this screen.');
     try {
-      await verifyWalletTopupPayment(
+      const verifyRes = await verifyWalletTopupPayment(
         active.topupId,
         payload.razorpay_payment_id,
         payload.razorpay_signature
       );
+      const serverNewBalance =
+        verifyRes && typeof verifyRes === 'object' && 'balance_after_paise' in verifyRes
+          ? Number((verifyRes as { balance_after_paise?: unknown }).balance_after_paise)
+          : availableBalancePaise + active.amountPaise;
+      const serverPrevBalance = Math.max(0, serverNewBalance - active.amountPaise);
+
       setStatusMsg(
         `Payment successful! ${formatCurrencyINR(active.amountPaise, 2)} added to your Trimly Wallet.`
       );
       onOrderCreated?.();
+
+      // Queue Wallet Coin drop followed by Verified Thermal Receipt (never overlap!)
+      if (anim) {
+        void anim.enqueueWalletCoin({
+          eventId: `topup:${active.topupId}`,
+          kind: 'recharge',
+          previousBalancePaise: serverPrevBalance,
+          addedPaise: active.amountPaise,
+          newBalancePaise: serverNewBalance,
+          componentLabel: 'Trimly Cash'
+        });
+        void anim.enqueueReceiptPrint({
+          eventId: `topup_receipt:${payload.razorpay_payment_id}`,
+          salonName: 'Trimly Wallet Recharge',
+          transactionRef: payload.razorpay_payment_id,
+          dateTimeLabel: new Date().toLocaleString('en-IN'),
+          serviceDetails: 'Deposited Trimly Cash (Not platform revenue)',
+          serviceAmountPaise: active.amountPaise,
+          convenienceFeePaise: 0,
+          totalAmountPaise: active.amountPaise,
+          amountPaidPaise: active.amountPaise,
+          paymentMethod: `Razorpay (${selectedMethod.replace('_', ' ')})`,
+          status: 'verified'
+        });
+      }
     } catch (err) {
       setErrorMsg(
         err instanceof Error
