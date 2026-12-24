@@ -90,7 +90,7 @@ export function ShopServicesSection({
               }
             ]}
           >
-            <AppText variant="caption" weight="600" color="secondary">
+            <AppText variant="caption" weight="600" color="secondary" style={{ flexShrink: 1 }}>
               {activeAudienceLabel}
             </AppText>
             <Ionicons name="chevron-down" size={14} color={theme.colors.textSecondary} />
@@ -215,6 +215,7 @@ const styles = StyleSheet.create({
     gap: 8
   },
   headerRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -228,7 +229,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 999,
     borderWidth: 1,
-    minHeight: 34
+    minHeight: 44
   },
   listContainer: {
     borderRadius: 14,

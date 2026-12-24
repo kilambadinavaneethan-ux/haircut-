@@ -84,13 +84,14 @@ export function RazorpayCheckoutModal({
     return `<!DOCTYPE html>
 <html>
 <head>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trimly Payment</title>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <style>
+    body, .card, .btn { box-sizing:border-box; overflow-wrap:anywhere; }
     body {
       margin: 0;
-      padding: 24px;
+      padding: clamp(12px, 4vw, 24px);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: #FAF8F3;
       color: #371A14;
@@ -105,7 +106,7 @@ export function RazorpayCheckoutModal({
       background: #FFFFFF;
       border: 1px solid #EAE2D6;
       border-radius: 20px;
-      padding: 24px;
+      padding: clamp(12px, 4vw, 24px);
       max-width: 320px;
       width: 100%;
     }
@@ -170,7 +171,16 @@ export function RazorpayCheckoutModal({
   </script>
 </body>
 </html>`;
-  }, [amountPaise, description, keyId, orderId, prefillEmail, prefillName, prefillPhone, preferredMethod]);
+  }, [
+    amountPaise,
+    description,
+    keyId,
+    orderId,
+    prefillEmail,
+    prefillName,
+    prefillPhone,
+    preferredMethod
+  ]);
 
   const handleMessage = (event: WebViewMessageEvent) => {
     try {
@@ -179,7 +189,11 @@ export function RazorpayCheckoutModal({
         payload?: RazorpaySuccessPayload;
         message?: string;
       };
-      if (msg.type === 'success' && msg.payload?.razorpay_payment_id && msg.payload?.razorpay_signature) {
+      if (
+        msg.type === 'success' &&
+        msg.payload?.razorpay_payment_id &&
+        msg.payload?.razorpay_signature
+      ) {
         onSuccess(msg.payload);
       } else if (msg.type === 'failure') {
         onFailure(msg.message || 'Payment could not be completed.');
@@ -197,7 +211,7 @@ export function RazorpayCheckoutModal({
         <View style={styles.header}>
           <View style={styles.brandRow}>
             <TrimlyLogo variant="transparent" size={24} accessibilityLabel="Trimly Checkout" />
-            <View>
+            <View style={{ flex: 1 }}>
               <View style={styles.titleRow}>
                 <AppText variant="subheading" weight="800" style={{ color: '#FFFDF8' }}>
                   Trimly Pay
@@ -215,7 +229,13 @@ export function RazorpayCheckoutModal({
               </AppText>
             </View>
           </View>
-          <TouchableOpacity onPress={onDismiss} style={styles.closeBtn} hitSlop={8}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Close checkout"
+            onPress={onDismiss}
+            style={styles.closeBtn}
+            hitSlop={8}
+          >
             <Ionicons name="close" size={20} color="#FFFDF8" />
           </TouchableOpacity>
         </View>
@@ -265,8 +285,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between'
   },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  brandRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  titleRow: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', gap: 6 },
   betaBadge: {
     backgroundColor: '#2563EB',
     borderRadius: 6,
@@ -274,9 +294,9 @@ const styles = StyleSheet.create({
     paddingVertical: 2
   },
   closeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: 'rgba(255,255,255,0.14)',
     alignItems: 'center',
     justifyContent: 'center'

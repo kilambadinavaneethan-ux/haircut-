@@ -1,3 +1,4 @@
+import { useResponsiveLayout } from '@quickcut/ui';
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -15,6 +16,7 @@ export function AttendanceQRScannerModal({
   onScannedToken
 }: AttendanceQRScannerModalProps) {
   const theme = useTheme();
+  const layout = useResponsiveLayout();
   const [permission, requestPermission] = useCameraPermissions();
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -77,7 +79,13 @@ export function AttendanceQRScannerModal({
             />
           </View>
         ) : (
-          <View style={[styles.cameraFrame, { borderColor: theme.colors.accent }]}>
+          <View
+            style={[
+              styles.cameraFrame,
+              { height: Math.max(180, Math.min(320, layout.usableHeight * 0.42)) },
+              { borderColor: theme.colors.accent }
+            ]}
+          >
             <CameraView
               style={styles.camera}
               barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
@@ -100,7 +108,6 @@ const styles = StyleSheet.create({
   container: { gap: 12 },
   permBox: { gap: 10, alignItems: 'center', paddingVertical: 16 },
   cameraFrame: {
-    height: 260,
     borderRadius: 16,
     overflow: 'hidden',
     borderWidth: 2

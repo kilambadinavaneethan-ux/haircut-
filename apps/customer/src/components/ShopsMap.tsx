@@ -7,12 +7,12 @@ import React, {
   useState
 } from 'react';
 import {
+  ScrollView,
   FlatList,
   Linking,
   NativeScrollEvent,
   NativeSyntheticEvent,
   StyleSheet,
-  useWindowDimensions,
   View
 } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
@@ -26,7 +26,14 @@ import {
   type FreeMapShopPin,
   SALON_TYPE_COLORS
 } from '@quickcut/shared';
-import { AppText, Card, EmptyState, useTheme } from '@quickcut/ui';
+import {
+  useTabBarHeight,
+  useResponsiveLayout,
+  AppText,
+  Card,
+  EmptyState,
+  useTheme
+} from '@quickcut/ui';
 import {
   Coordinates,
   hasValidCoordinates,
@@ -61,6 +68,7 @@ interface ShopsMapProps {
   distanceUnit?: 'km' | 'mi';
   hasActiveTicket?: boolean;
   activeTicketShopId?: string | null;
+  onCarouselHeight?: (height: number) => void;
   topPadding: number;
   bottomInset: number;
   onMapReady: () => void;
@@ -91,6 +99,7 @@ export function ShopsMap({
   distanceUnit = 'km',
   hasActiveTicket = false,
   activeTicketShopId = null,
+  onCarouselHeight,
   topPadding,
   bottomInset,
   onMapReady,
@@ -103,7 +112,7 @@ export function ShopsMap({
 }: ShopsMapProps) {
   const theme = useTheme();
   const mapSupported = isMapViewSupported();
-  const { width: screenWidth } = useWindowDimensions();
+  const { usableWidth: screenWidth, height, stack } = useResponsiveLayout();
   const flatListRef = useRef<FlatList<ShopWithQueueInfo> | null>(null);
   const lastSwipedIdRef = useRef<string | null>(null);
 
@@ -112,13 +121,23 @@ export function ShopsMap({
   const pendingCameraScriptsRef = useRef<string[]>([]);
   const [mapError, setMapError] = useState<string | null>(null);
 
-  const cardWidth = Math.round(screenWidth * 0.85);
+  const cardWidth = Math.min(430, Math.max(1, screenWidth - CAROUSEL_SIDE_PADDING * 2));
   const snapInterval = cardWidth + CARD_GAP;
 
   const mappableShops = useMemo(() => shops.filter(shop => hasValidCoordinates(shop)), [shops]);
 
-  const bottomBarOffset = Math.max(bottomInset, 8) + 64;
-  const mapBottomPadding = mappableShops.length > 0 ? bottomBarOffset + 158 : bottomBarOffset + 20;
+  const bottomBarOffset = Math.max(bottomInset, 8) + useTabBarHeight();
+  const [carouselHeight, setCarouselHeight] = useState(158);
+  const maxCardHeight = Math.max(
+    44,
+    Math.min(height * 0.44, height - topPadding - bottomBarOffset - 78)
+  );
+  const mapBottomPadding = Math.min(
+    Math.max(0, height - topPadding - 44),
+    mappableShops.length > 0
+      ? bottomBarOffset + Math.min(maxCardHeight, carouselHeight)
+      : bottomBarOffset + 20
+  );
 
   function resolveShopPinVisual(
     shop: ShopWithQueueInfo,
@@ -163,7 +182,7 @@ export function ShopsMap({
         left: 16
       },
       attributionBottomOffset:
-        mappableShops.length > 0 ? bottomBarOffset + 162 : bottomBarOffset + 84
+        mappableShops.length > 0 ? mapBottomPadding + 4 : bottomBarOffset + 84
     }),
     [mappableShops, selectedShopId, userLocation, topPadding, mapBottomPadding, bottomBarOffset]
   );
@@ -295,7 +314,7 @@ export function ShopsMap({
         viewPosition: 0
       });
     }
-  }, [selectedShopId, mappableShops]);
+  }, [selectedShopId, mappableShops, snapInterval]);
 
   const handleMarkerPress = (shop: ShopWithQueueInfo, index: number) => {
     lastSwipedIdRef.current = shop.id;
@@ -439,10 +458,15 @@ export function ShopsMap({
         />
       )}
 
-      {mappableShops.length > 0 ? (
+      {mapError ? null : mappableShops.length > 0 ? (
         <View
           pointerEvents="box-none"
-          style={[styles.carouselContainer, { bottom: bottomBarOffset }]}
+          onLayout={e => {
+            const h = Math.ceil(e.nativeEvent.layout.height);
+            setCarouselHeight(h);
+            onCarouselHeight?.(h);
+          }}
+          style={[styles.carouselContainer, { maxHeight: maxCardHeight, bottom: bottomBarOffset }]}
         >
           <FlatList
             ref={flatListRef}
@@ -463,22 +487,28 @@ export function ShopsMap({
             onMomentumScrollEnd={handleMomentumScrollEnd}
             onScrollToIndexFailed={() => undefined}
             renderItem={({ item }) => (
-              <ShopCard
-                shop={item}
-                distanceKm={distancesMap[item.id] ?? null}
-                distanceUnit={distanceUnit}
-                isSelected={item.id === selectedShopId}
-                cardWidth={cardWidth}
-                hasActiveTicket={hasActiveTicket}
-                activeTicketShopId={activeTicketShopId}
-                onPressCard={pressed => {
-                  onSelectShop(pressed.id);
-                  animateToShop(pressed);
-                  onPressCard?.(pressed);
-                }}
-                onPressDirections={onPressDirections}
-                onPressJoinQueue={onPressJoinQueue}
-              />
+              <ScrollView
+                nestedScrollEnabled
+                style={{ width: cardWidth, maxHeight: maxCardHeight }}
+                showsVerticalScrollIndicator={stack}
+              >
+                <ShopCard
+                  shop={item}
+                  distanceKm={distancesMap[item.id] ?? null}
+                  distanceUnit={distanceUnit}
+                  isSelected={item.id === selectedShopId}
+                  cardWidth={cardWidth}
+                  hasActiveTicket={hasActiveTicket}
+                  activeTicketShopId={activeTicketShopId}
+                  onPressCard={pressed => {
+                    onSelectShop(pressed.id);
+                    animateToShop(pressed);
+                    onPressCard?.(pressed);
+                  }}
+                  onPressDirections={onPressDirections}
+                  onPressJoinQueue={onPressJoinQueue}
+                />
+              </ScrollView>
             )}
           />
         </View>

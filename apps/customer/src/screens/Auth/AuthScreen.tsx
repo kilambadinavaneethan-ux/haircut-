@@ -1,3 +1,4 @@
+import { useResponsiveLayout } from '@quickcut/ui';
 import React, { ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -11,7 +12,6 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
-  useWindowDimensions,
   View
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -60,13 +60,7 @@ import { ForgotPasswordSheet } from './ForgotPasswordSheet';
 
 declare const __DEV__: boolean | undefined;
 
-type CustomerAuthField =
-  | 'fullName'
-  | 'email'
-  | 'phone'
-  | 'password'
-  | 'confirmPassword'
-  | 'terms';
+type CustomerAuthField = 'fullName' | 'email' | 'phone' | 'password' | 'confirmPassword' | 'terms';
 
 export interface AuthSuccessMeta {
   isNewRegistration?: boolean;
@@ -94,17 +88,17 @@ export function AuthScreen({
   onIntroFinished
 }: AuthScreenProps) {
   const insets = useSafeAreaInsets();
-  const { height: screenHeight } = useWindowDimensions();
+  const { height: screenHeight, short, stack, gutter, fontScale } = useResponsiveLayout();
   const appEnv = getCurrentAppEnvironment();
   const isProd = appEnv === 'production';
   const envBadge = getEnvironmentBadgeMeta(appEnv);
   const lang = 'en' as const;
 
   const isCompactDevice = screenHeight < 700;
-  const heroExpandedHeight = Math.round(
-    Math.max(198, Math.min(280, screenHeight * (isCompactDevice ? 0.27 : 0.31)))
-  );
-  const heroCompactHeight = Math.round(Math.max(108, insets.top + 86));
+  const heroExpandedHeight = short
+    ? insets.top + 78
+    : Math.round(Math.max(198, Math.min(280, screenHeight * (isCompactDevice ? 0.27 : 0.31))));
+  const heroCompactHeight = Math.round(insets.top + 70);
 
   // Reduced motion preference
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -644,9 +638,8 @@ export function AuthScreen({
     inputRange: [0, 1],
     outputRange: [heroExpandedHeight, heroCompactHeight]
   });
-  const heroLogoSize = isCompactDevice ? 82 : keyboardOpen ? 54 : 98;
-  const passwordsMatch =
-    isSignUp && confirmPassword.length > 0 && password === confirmPassword;
+  const heroLogoSize = keyboardOpen || short ? 48 : isCompactDevice || stack ? 68 : 98;
+  const passwordsMatch = isSignUp && confirmPassword.length > 0 && password === confirmPassword;
 
   return (
     <Animated.View style={[styles.root, { opacity: rootOpacity }]}>
@@ -689,15 +682,13 @@ export function AuthScreen({
               }
             ]}
           >
-            <Text style={styles.envBadgeText}>
-              {envBadge.label === 'BETA' ? 'BETA' : 'DEV'}
-            </Text>
+            <Text style={styles.envBadgeText}>{envBadge.label === 'BETA' ? 'BETA' : 'DEV'}</Text>
           </View>
         ) : null}
 
         <View style={styles.heroCenter}>
           <CustomerBrandMark size={heroLogoSize} reducedMotion={reducedMotion} />
-          {!keyboardOpen ? (
+          {!keyboardOpen && !short && fontScale < 1.5 ? (
             <>
               <Text style={styles.heroBrandName}>{AUTH_COPY.brandName}</Text>
               <Text style={styles.heroTagline}>{AUTH_COPY.splashTagline}</Text>
@@ -724,6 +715,7 @@ export function AuthScreen({
             style={styles.flex}
             contentContainerStyle={[
               styles.scrollContent,
+              { paddingHorizontal: stack ? gutter : 24 },
               { paddingBottom: Math.max(insets.bottom, 16) + 28 }
             ]}
             keyboardShouldPersistTaps="handled"
@@ -753,16 +745,10 @@ export function AuthScreen({
                 ]}
               >
                 <Ionicons
-                  name={
-                    formBanner.type === 'success'
-                      ? 'checkmark-circle'
-                      : 'alert-circle'
-                  }
+                  name={formBanner.type === 'success' ? 'checkmark-circle' : 'alert-circle'}
                   size={19}
                   color={
-                    formBanner.type === 'success'
-                      ? AUTH_COLORS.successGreen
-                      : AUTH_COLORS.errorRed
+                    formBanner.type === 'success' ? AUTH_COLORS.successGreen : AUTH_COLORS.errorRed
                   }
                 />
                 <Text
@@ -875,7 +861,9 @@ export function AuthScreen({
                             activeOpacity={0.82}
                             accessibilityRole="radio"
                             accessibilityState={{ selected }}
-                            onPress={() => setGender(prev => (prev === opt.value ? null : opt.value))}
+                            onPress={() =>
+                              setGender(prev => (prev === opt.value ? null : opt.value))
+                            }
                             style={[
                               styles.genderChip,
                               selected ? styles.genderChipActive : styles.genderChipIdle
@@ -884,17 +872,12 @@ export function AuthScreen({
                             <Ionicons
                               name={opt.icon}
                               size={14}
-                              color={
-                                selected ? AUTH_COLORS.softGold : AUTH_COLORS.darkChocolate
-                              }
+                              color={selected ? AUTH_COLORS.softGold : AUTH_COLORS.darkChocolate}
                             />
                             <Text
-                              numberOfLines={1}
                               style={[
                                 styles.genderChipText,
-                                selected
-                                  ? styles.genderChipTextActive
-                                  : styles.genderChipTextIdle
+                                selected ? styles.genderChipTextActive : styles.genderChipTextIdle
                               ]}
                             >
                               {opt.label}
@@ -1008,10 +991,7 @@ export function AuthScreen({
                       activeOpacity={0.82}
                       accessibilityRole="checkbox"
                       accessibilityState={{ checked: termsAccepted }}
-                      style={[
-                        styles.termsRow,
-                        fieldErrors.terms ? styles.termsRowError : null
-                      ]}
+                      style={[styles.termsRow, fieldErrors.terms ? styles.termsRowError : null]}
                     >
                       <Ionicons
                         name={termsAccepted ? 'checkbox' : 'square-outline'}
@@ -1025,9 +1005,8 @@ export function AuthScreen({
                         }
                       />
                       <Text style={styles.termsText}>
-                        I agree to Trimly’s{' '}
-                        <Text style={styles.legalLink}>Terms of Service</Text> and{' '}
-                        <Text style={styles.legalLink}>Privacy Policy</Text>.
+                        I agree to Trimly’s <Text style={styles.legalLink}>Terms of Service</Text>{' '}
+                        and <Text style={styles.legalLink}>Privacy Policy</Text>.
                       </Text>
                     </TouchableOpacity>
                     {fieldErrors.terms ? (
@@ -1054,10 +1033,7 @@ export function AuthScreen({
                 onPress={() => void handleSubmit()}
               />
 
-              <SocialAuthButtons
-                onGooglePress={() => void handleGoogleSignIn()}
-                disabled={busy}
-              />
+              <SocialAuthButtons onGooglePress={() => void handleGoogleSignIn()} disabled={busy} />
 
               <Text style={styles.legalFooter}>
                 By continuing, you agree to our{' '}
@@ -1091,10 +1067,7 @@ export function AuthScreen({
             style={[
               styles.splashContent,
               {
-                transform: [
-                  { translateY: splashBrandTranslateY },
-                  { scale: splashBrandScale }
-                ]
+                transform: [{ translateY: splashBrandTranslateY }, { scale: splashBrandScale }]
               }
             ]}
           >
@@ -1221,6 +1194,7 @@ const styles = StyleSheet.create({
     marginTop: 6
   },
   heroTagline: {
+    textAlign: 'center',
     fontSize: 12.5,
     fontWeight: '600',
     color: AUTH_COLORS.softGold,
@@ -1240,6 +1214,9 @@ const styles = StyleSheet.create({
     elevation: 10
   },
   scrollContent: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 560,
     paddingHorizontal: 24,
     paddingTop: 24
   },
@@ -1312,10 +1289,7 @@ const styles = StyleSheet.create({
     backgroundColor: AUTH_COLORS.white,
     borderColor: AUTH_COLORS.borderNeutral
   },
-  genderChipText: {
-    fontSize: 12.5,
-    fontWeight: '600'
-  },
+  genderChipText: { flexShrink: 1, fontSize: 12.5, fontWeight: '600' },
   genderChipTextActive: {
     color: AUTH_COLORS.creamBg
   },

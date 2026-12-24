@@ -20,6 +20,8 @@ import {
   SHADOWS
 } from '@quickcut/shared';
 import {
+  useTabBarHeight,
+  useResponsiveLayout,
   AppText,
   EmptyState,
   ErrorBanner,
@@ -112,7 +114,6 @@ interface DiscoverScreenProps {
   onNavigateToProfile: () => void;
 }
 
-const COMPACT_TAB_BAR_HEIGHT = 58;
 const COMPACT_CARD_HEIGHT_ALLOWANCE = 166;
 
 function extractInitials(name?: string): string {
@@ -171,6 +172,10 @@ export function DiscoverScreen({
   const { display } = usePreferences();
   const language = display.language;
   const insets = useSafeAreaInsets();
+  const tabHeight = useTabBarHeight();
+  const { height, stack, short } = useResponsiveLayout();
+  const [overlayHeight, setOverlayHeight] = useState(0);
+  const [carouselHeight, setCarouselHeight] = useState(COMPACT_CARD_HEIGHT_ALLOWANCE);
   const [filterSheetVisible, setFilterSheetVisible] = useState(false);
   const [locationSheetVisible, setLocationSheetVisible] = useState(false);
   const [bookingChoiceShop, setBookingChoiceShop] = useState<ShopWithQueueInfo | null>(null);
@@ -216,12 +221,13 @@ export function DiscoverScreen({
 
   const topOverlayOffset = insets.top + (onBack ? 38 : 8);
   const topMapPadding =
-    topOverlayOffset + (errorMessage && (shopViewMode === 'map' || shops.length > 0) ? 168 : 114);
+    topOverlayOffset +
+    (overlayHeight || (errorMessage && (shopViewMode === 'map' || shops.length > 0) ? 168 : 114));
   const hasMappableShops = filteredShops.some(hasValidCoordinates);
   const rightControlsBottom =
     Math.max(insets.bottom, 8) +
-    COMPACT_TAB_BAR_HEIGHT +
-    (shopViewMode === 'map' && hasMappableShops ? COMPACT_CARD_HEIGHT_ALLOWANCE + 16 : 16);
+    tabHeight +
+    (shopViewMode === 'map' && hasMappableShops ? carouselHeight + 16 : 16);
 
   const handlePrimaryActionPress = (shop: ShopWithQueueInfo) => {
     const openEval = evaluateShopBookingAvailability(shop, { queueLength: shop.queueLength });
@@ -383,6 +389,7 @@ export function DiscoverScreen({
           distanceUnit={distanceUnit}
           hasActiveTicket={Boolean(activeQueueEntry)}
           activeTicketShopId={activeQueueEntry?.shop_id ?? null}
+          onCarouselHeight={setCarouselHeight}
           topPadding={topMapPadding}
           bottomInset={insets.bottom}
           onMapReady={onMapReady}
@@ -394,7 +401,14 @@ export function DiscoverScreen({
           onSwitchToList={() => onChangeViewMode('list')}
         />
 
-        <View pointerEvents="box-none" style={[styles.topOverlay, { top: topOverlayOffset }]}>
+        <View
+          pointerEvents="box-none"
+          onLayout={e => setOverlayHeight(Math.ceil(e.nativeEvent.layout.height))}
+          style={[
+            styles.topOverlay,
+            { top: topOverlayOffset, left: 16 + insets.left, right: 16 + insets.right }
+          ]}
+        >
           <View style={styles.searchRow}>
             <SearchBar
               value={searchQuery}
@@ -473,7 +487,17 @@ export function DiscoverScreen({
 
         <View
           pointerEvents="box-none"
-          style={[styles.rightControls, { bottom: rightControlsBottom }]}
+          style={[
+            styles.rightControls,
+            (short || stack) && { flexDirection: 'row' },
+            {
+              right: 16 + insets.right,
+              bottom: Math.min(
+                rightControlsBottom,
+                Math.max(0, height - topMapPadding - (short || stack ? 52 : 110))
+              )
+            }
+          ]}
         >
           <TouchableOpacity
             onPress={() => onChangeViewMode('list')}
@@ -564,7 +588,7 @@ export function DiscoverScreen({
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{
-            paddingBottom: Math.max(insets.bottom, 8) + COMPACT_TAB_BAR_HEIGHT + 36
+            paddingBottom: Math.max(insets.bottom, 8) + tabHeight + 36
           }}
         >
           <HomeSkeletonLoader />
@@ -581,7 +605,7 @@ export function DiscoverScreen({
           }
           contentContainerStyle={[
             styles.homeScrollContent,
-            { paddingBottom: Math.max(insets.bottom, 8) + COMPACT_TAB_BAR_HEIGHT + 44 }
+            { paddingBottom: Math.max(insets.bottom, 8) + tabHeight + 44 }
           ]}
         >
           {errorMessage ? (
@@ -615,11 +639,19 @@ export function DiscoverScreen({
               {nearbySalons.length > 0 ? (
                 <View style={styles.section}>
                   <View style={styles.sectionHeader}>
-                    <AppText variant="subheading" weight="800" style={{ color: TRIMLY_COLORS.textPrimary }}>
+                    <AppText
+                      variant="subheading"
+                      weight="800"
+                      style={{ color: TRIMLY_COLORS.textPrimary }}
+                    >
                       {customerHomeT('nearby_salons', language)}
                     </AppText>
                     <TouchableOpacity onPress={() => setShowAllMode('nearby')} hitSlop={8}>
-                      <AppText variant="caption" weight="700" style={{ color: TRIMLY_COLORS.darkBrown }}>
+                      <AppText
+                        variant="caption"
+                        weight="700"
+                        style={{ color: TRIMLY_COLORS.darkBrown }}
+                      >
                         {customerHomeT('see_all', language)}
                       </AppText>
                     </TouchableOpacity>
@@ -653,11 +685,19 @@ export function DiscoverScreen({
               {fastestSalons.length > 0 ? (
                 <View style={styles.section}>
                   <View style={styles.sectionHeader}>
-                    <AppText variant="subheading" weight="800" style={{ color: TRIMLY_COLORS.textPrimary }}>
+                    <AppText
+                      variant="subheading"
+                      weight="800"
+                      style={{ color: TRIMLY_COLORS.textPrimary }}
+                    >
                       {customerHomeT('fastest_available_salons', language)}
                     </AppText>
                     <TouchableOpacity onPress={() => setShowAllMode('fastest')} hitSlop={8}>
-                      <AppText variant="caption" weight="700" style={{ color: TRIMLY_COLORS.darkBrown }}>
+                      <AppText
+                        variant="caption"
+                        weight="700"
+                        style={{ color: TRIMLY_COLORS.darkBrown }}
+                      >
                         {customerHomeT('see_all', language)}
                       </AppText>
                     </TouchableOpacity>
@@ -693,7 +733,11 @@ export function DiscoverScreen({
               {favouriteSalons.length > 0 ? (
                 <View style={styles.section}>
                   <View style={styles.sectionHeader}>
-                    <AppText variant="subheading" weight="800" style={{ color: TRIMLY_COLORS.textPrimary }}>
+                    <AppText
+                      variant="subheading"
+                      weight="800"
+                      style={{ color: TRIMLY_COLORS.textPrimary }}
+                    >
                       {customerHomeT('favourite_salons', language)}
                     </AppText>
                   </View>
@@ -748,7 +792,11 @@ export function DiscoverScreen({
 
               <View style={styles.section}>
                 <View style={styles.sectionHeader}>
-                  <AppText variant="subheading" weight="800" style={{ color: TRIMLY_COLORS.textPrimary }}>
+                  <AppText
+                    variant="subheading"
+                    weight="800"
+                    style={{ color: TRIMLY_COLORS.textPrimary }}
+                  >
                     {selectedServiceCategory
                       ? `${language === 'ta' ? selectedServiceCategory.labelTa : selectedServiceCategory.labelEn} (${expandedList.length})`
                       : showAllMode === 'fastest'
@@ -756,7 +804,11 @@ export function DiscoverScreen({
                         : `${customerHomeT('nearby_salons', language)} (${expandedList.length})`}
                   </AppText>
                   <TouchableOpacity onPress={clearExpandedState} hitSlop={8}>
-                    <AppText variant="caption" weight="700" style={{ color: TRIMLY_COLORS.darkBrown }}>
+                    <AppText
+                      variant="caption"
+                      weight="700"
+                      style={{ color: TRIMLY_COLORS.darkBrown }}
+                    >
                       {language === 'ta' ? 'முகப்பு' : 'Back to Overview'}
                     </AppText>
                   </TouchableOpacity>
@@ -816,6 +868,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16
   },
   sectionHeader: {
+    flexWrap: 'wrap',
+    gap: 6,
     paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',

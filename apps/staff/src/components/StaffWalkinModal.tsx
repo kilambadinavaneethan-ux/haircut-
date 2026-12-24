@@ -1,3 +1,4 @@
+import { useResponsiveLayout } from '@quickcut/ui';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -11,7 +12,15 @@ import {
   searchShopCustomersByCode,
   type Service
 } from '@quickcut/shared';
-import { AppText, Button, ErrorBanner, Input, ModalSheet, StatusPill, useTheme } from '@quickcut/ui';
+import {
+  AppText,
+  Button,
+  ErrorBanner,
+  Input,
+  ModalSheet,
+  StatusPill,
+  useTheme
+} from '@quickcut/ui';
 
 export interface StaffWalkinSubmission {
   guestName: string;
@@ -41,6 +50,7 @@ export function StaffWalkinModal({
   onAddWalkin
 }: StaffWalkinModalProps) {
   const theme = useTheme();
+  const layout = useResponsiveLayout();
   const activeServices = services.filter(s => s.is_active !== false);
   const serviceOptions = activeServices.length > 0 ? activeServices : services;
 
@@ -264,7 +274,11 @@ export function StaffWalkinModal({
                 </AppText>
               </View>
             ) : null}
-            {lookupError ? <AppText variant="caption" color="danger">{lookupError}</AppText> : null}
+            {lookupError ? (
+              <AppText variant="caption" color="danger">
+                {lookupError}
+              </AppText>
+            ) : null}
             {matches.length > 0 ? (
               <View style={styles.matchList}>
                 {matches.slice(0, 4).map(match => (
@@ -331,6 +345,7 @@ export function StaffWalkinModal({
                 onPress={() => toggleService(svc.id)}
                 style={[
                   styles.serviceChip,
+                  layout.stack && { width: '100%' },
                   {
                     backgroundColor: selected ? theme.colors.ink : theme.colors.surfaceMuted,
                     borderColor: selected ? theme.colors.ink : theme.colors.border,
@@ -338,19 +353,10 @@ export function StaffWalkinModal({
                   }
                 ]}
               >
-                <AppText
-                  variant="caption"
-                  weight="700"
-                  color={selected ? 'onInk' : 'primary'}
-                  numberOfLines={1}
-                >
+                <AppText variant="caption" weight="700" color={selected ? 'onInk' : 'primary'}>
                   {svc.name}
                 </AppText>
-                <AppText
-                  variant="micro"
-                  color={selected ? 'accent' : 'secondary'}
-                  weight="600"
-                >
+                <AppText variant="micro" color={selected ? 'accent' : 'secondary'} weight="600">
                   {formatCurrencyINR(Math.round((svc.price ?? 0) * 100))} · {svc.avg_minutes}m
                 </AppText>
               </Pressable>
@@ -421,10 +427,7 @@ export function StaffWalkinModal({
                   }}
                   style={[styles.dropdownOption, { borderBottomColor: theme.colors.borderSubtle }]}
                 >
-                  <AppText
-                    variant="body"
-                    weight={selectedBarberId === stylist.id ? '700' : '500'}
-                  >
+                  <AppText variant="body" weight={selectedBarberId === stylist.id ? '700' : '500'}>
                     {stylist.display_name || stylist.name}
                   </AppText>
                   {selectedBarberId === stylist.id ? (
@@ -460,15 +463,17 @@ export function StaffWalkinModal({
           <AppText variant="caption" color="secondary">
             Convenience fee
           </AppText>
-          <AppText
-            variant="caption"
-            weight="700"
-            color={fee === 0 ? 'success' : 'primary'}
-          >
+          <AppText variant="caption" weight="700" color={fee === 0 ? 'success' : 'primary'}>
             {fee === null ? 'Loading...' : fee === 0 ? 'FREE' : formatCurrencyINR(feePaise)}
           </AppText>
         </View>
-        <View style={[styles.summaryRow, styles.summaryTotalRow, { borderTopColor: theme.colors.border }]}>
+        <View
+          style={[
+            styles.summaryRow,
+            styles.summaryTotalRow,
+            { borderTopColor: theme.colors.border }
+          ]}
+        >
           <AppText variant="body" weight="800">
             Total
           </AppText>
@@ -540,6 +545,8 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     gap: 2,
     minWidth: '46%',
+    maxWidth: '100%',
+    minHeight: 48,
     flexGrow: 1
   },
   dropdownTrigger: {
@@ -556,6 +563,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden'
   },
   dropdownOption: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -570,6 +578,7 @@ const styles = StyleSheet.create({
     marginBottom: 14
   },
   summaryRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between'

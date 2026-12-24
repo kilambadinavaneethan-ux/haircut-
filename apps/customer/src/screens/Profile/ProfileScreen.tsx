@@ -26,7 +26,7 @@ import {
   ErrorBanner,
   showConfirmDialog,
   TrimlyLogo,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   usePreferences,
   useTheme,
   trimlyAlert
@@ -119,6 +119,7 @@ export function ProfileScreen({
   onBack,
   onSignOut
 }: ProfileScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { display, change } = usePreferences();
@@ -367,7 +368,7 @@ export function ProfileScreen({
             <Ionicons name="arrow-back" size={22} color={theme.colors.text} />
           </TouchableOpacity>
         ) : null}
-        <AppText variant="subheading" weight="800" color="primary" numberOfLines={1}>
+        <AppText variant="subheading" weight="800" color="primary">
           {getSettingsRouteTitle(route, language)}
         </AppText>
       </View>
@@ -376,7 +377,7 @@ export function ProfileScreen({
         style={styles.scroll}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: UI_FLOATING_TAB_BAR_HEIGHT + Math.max(insets.bottom, 16) + 28 }
+          { paddingBottom: tabBarHeight + Math.max(insets.bottom, 16) + 28 }
         ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -414,10 +415,7 @@ export function ProfileScreen({
           </View>
         ) : null}
 
-        {route === 'main' &&
-        profile &&
-        profile.gender !== 'male' &&
-        profile.gender !== 'female' ? (
+        {route === 'main' && profile && profile.gender !== 'male' && profile.gender !== 'female' ? (
           <View
             style={[
               styles.successBanner,
@@ -444,11 +442,11 @@ export function ProfileScreen({
             {/* 1. Fresha-Inspired Minimal Profile Header */}
             <View style={styles.freshaHeader}>
               <View style={styles.profileMeta}>
-                <AppText variant="title" weight="800" color="primary" numberOfLines={1}>
+                <AppText variant="title" weight="800" color="primary">
                   {displayName}
                 </AppText>
                 <View style={styles.idRow}>
-                  <AppText variant="caption" color="secondary" numberOfLines={1}>
+                  <AppText variant="caption" color="secondary">
                     {customerCode ? `Personal profile • ${customerCode}` : accountEmail}
                   </AppText>
                   {customerCode ? (
@@ -464,7 +462,9 @@ export function ProfileScreen({
                       <Ionicons
                         name={copiedId ? 'checkmark-outline' : 'copy-outline'}
                         size={14}
-                        color={copiedId ? theme.colors.status.success.text : theme.colors.textSecondary}
+                        color={
+                          copiedId ? theme.colors.status.success.text : theme.colors.textSecondary
+                        }
                       />
                     </TouchableOpacity>
                   ) : null}
@@ -518,11 +518,7 @@ export function ProfileScreen({
               />
               <View style={styles.walletTopRow}>
                 <View style={styles.walletTitleRow}>
-                  <TrimlyLogo
-                    variant="transparent"
-                    size={22}
-                    accessibilityLabel="Trimly Wallet"
-                  />
+                  <TrimlyLogo variant="transparent" size={22} accessibilityLabel="Trimly Wallet" />
                   <AppText variant="subheading" weight="800" style={{ color: '#FFFFFF' }}>
                     {translate('wallet.title', language)}
                   </AppText>
@@ -549,7 +545,14 @@ export function ProfileScreen({
 
               {loadingWallet && !wallet ? (
                 <View style={styles.walletLoadingRow}>
-                  <TrimlyLoader type="inline" context="wallet" size={22} showMessage={false} colorOverride="#C9A968" darkModeOverride />
+                  <TrimlyLoader
+                    type="inline"
+                    context="wallet"
+                    size={22}
+                    showMessage={false}
+                    colorOverride="#C9A968"
+                    darkModeOverride
+                  />
                   <AppText variant="caption" style={{ color: '#DCCCB8' }}>
                     Loading wallet balance...
                   </AppText>
@@ -578,8 +581,11 @@ export function ProfileScreen({
                     {translate('wallet.available_balance', language)}
                   </AppText>
                   <AppText variant="caption" weight="600" style={styles.walletSplitLine}>
-                    Cash {formatCurrencyINR(cashPaise, 2)}  |  Credits {formatCurrencyINR(creditsPaise, 2)}
-                    {wallet?.frozen_paise ? `  |  Reserved ${formatCurrencyINR(wallet.frozen_paise, 2)}` : ''}
+                    Cash {formatCurrencyINR(cashPaise, 2)} | Credits{' '}
+                    {formatCurrencyINR(creditsPaise, 2)}
+                    {wallet?.frozen_paise
+                      ? `  |  Reserved ${formatCurrencyINR(wallet.frozen_paise, 2)}`
+                      : ''}
                   </AppText>
                   {isWalletRestricted ? (
                     <View style={styles.walletRestrictionBanner}>
@@ -637,9 +643,7 @@ export function ProfileScreen({
                     : undefined
                 }
                 badge={
-                  availableGiftCardsCount > 0
-                    ? `${availableGiftCardsCount} Available`
-                    : undefined
+                  availableGiftCardsCount > 0 ? `${availableGiftCardsCount} Available` : undefined
                 }
                 onPress={() => onOpenGiftCards?.()}
               />
@@ -866,10 +870,7 @@ export function ProfileScreen({
               if (res.status === 'saved') {
                 showNotice('success', translate('profile_photo.updated', language));
               } else if (res.status === 'permission_denied') {
-                showNotice(
-                  'error',
-                  'Camera permission is required to take a profile photo.'
-                );
+                showNotice('error', 'Camera permission is required to take a profile photo.');
               }
             })
             .catch(err => {
@@ -952,6 +953,9 @@ const styles = StyleSheet.create({
     flex: 1
   },
   scrollContent: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 760,
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 24
@@ -990,14 +994,10 @@ const styles = StyleSheet.create({
     minWidth: 0,
     gap: 2
   },
-  idRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6
-  },
+  idRow: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', gap: 6 },
   copyIconBtn: {
-    width: 28,
-    height: 28,
+    width: 44,
+    height: 44,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center'
@@ -1076,6 +1076,7 @@ const styles = StyleSheet.create({
     bottom: -14
   },
   walletTopRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1085,7 +1086,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 185,
     flexWrap: 'wrap'
   },
   walletRestrictedBadge: {
@@ -1132,6 +1134,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8
   },
   walletErrorRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,

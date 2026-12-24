@@ -1,3 +1,4 @@
+import { useResponsiveLayout } from '@quickcut/ui';
 import React, { ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -7,17 +8,12 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
-  useWindowDimensions,
   View
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  AUTH_COLORS,
-  AUTH_TIMINGS,
-  TRIMLY_AUTH_LOGO_TRANSPARENT
-} from './authTheme';
+import { AUTH_COLORS, AUTH_TIMINGS, TRIMLY_AUTH_LOGO_TRANSPARENT } from './authTheme';
 import { triggerLightHaptic } from './AuthMotionPrimitives';
 
 interface CustomerOnboardingProps {
@@ -29,28 +25,22 @@ const SLIDES = [
   {
     key: 'discover',
     title: 'Your perfect salon, nearby.',
-    description:
-      'Explore nearby salons, compare services and find the right stylist for you.'
+    description: 'Explore nearby salons, compare services and find the right stylist for you.'
   },
   {
     key: 'queue',
     title: 'Your time matters.',
-    description:
-      'Join a live queue or book an appointment before you arrive.'
+    description: 'Join a live queue or book an appointment before you arrive.'
   },
   {
     key: 'rewards',
     title: 'Every visit can be rewarding.',
-    description:
-      'Share your experience and earn eligible Trimly rewards for future visits.'
+    description: 'Share your experience and earn eligible Trimly rewards for future visits.'
   }
 ] as const;
 
-export function CustomerOnboarding({
-  reducedMotion = false,
-  onComplete
-}: CustomerOnboardingProps) {
-  const { width } = useWindowDimensions();
+export function CustomerOnboarding({ reducedMotion = false, onComplete }: CustomerOnboardingProps) {
+  const { usableWidth: width, short, gutter } = useResponsiveLayout();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const scrollX = useRef(new Animated.Value(0)).current;
   const floatAnim = useRef(new Animated.Value(0)).current;
@@ -83,6 +73,13 @@ export function CustomerOnboarding({
     outputRange: [0, -8]
   });
 
+  const previousWidth = useRef(width);
+  useEffect(() => {
+    if (previousWidth.current !== width) {
+      previousWidth.current = width;
+      scrollRef.current?.scrollTo({ x: pageIndex * width, animated: false });
+    }
+  }, [width, pageIndex]);
   const isLast = pageIndex === SLIDES.length - 1;
 
   const goToNext = () => {
@@ -127,24 +124,31 @@ export function CustomerOnboarding({
 
       <Animated.ScrollView
         ref={scrollRef}
+        style={{ flex: 1 }}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         scrollEventThrottle={16}
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { x: scrollX } } }],
-          { useNativeDriver: false }
-        )}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
+          useNativeDriver: false
+        })}
         onMomentumScrollEnd={e => {
           const nextIdx = Math.round(e.nativeEvent.contentOffset.x / Math.max(1, width));
           setPageIndex(Math.max(0, Math.min(SLIDES.length - 1, nextIdx)));
         }}
       >
         {SLIDES.map((slide, idx) => (
-          <View key={slide.key} style={[styles.slide, { width }]}>
+          <ScrollView
+            key={slide.key}
+            style={{ width, flexGrow: 0, flexShrink: 0 }}
+            contentContainerStyle={[styles.slide, { paddingHorizontal: gutter }]}
+            nestedScrollEnabled
+          >
             <View style={styles.illustrationZone}>
               <View style={styles.outerHalo} />
-              <Animated.View style={{ transform: [{ translateY: floatY }], width: '100%', alignItems: 'center' }}>
+              <Animated.View
+                style={{ transform: [{ translateY: floatY }], width: '100%', alignItems: 'center' }}
+              >
                 {idx === 0 ? <DiscoverIllustration /> : null}
                 {idx === 1 ? <QueueIllustration /> : null}
                 {idx === 2 ? <RewardsIllustration /> : null}
@@ -155,11 +159,11 @@ export function CustomerOnboarding({
               <Text style={styles.title}>{slide.title}</Text>
               <Text style={styles.description}>{slide.description}</Text>
             </View>
-          </View>
+          </ScrollView>
         ))}
       </Animated.ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, short && { paddingVertical: 6 }]}>
         <View style={styles.dotsRow}>
           {SLIDES.map((slide, idx) => {
             const inputRange = [(idx - 1) * width, idx * width, (idx + 1) * width];
@@ -214,9 +218,15 @@ function DiscoverIllustration() {
           </View>
         </View>
         <View style={styles.chipRow}>
-          <View style={styles.miniChip}><Text style={styles.miniChipText}>Haircut</Text></View>
-          <View style={styles.miniChip}><Text style={styles.miniChipText}>Beard Care</Text></View>
-          <View style={styles.miniChip}><Text style={styles.miniChipText}>Styling</Text></View>
+          <View style={styles.miniChip}>
+            <Text style={styles.miniChipText}>Haircut</Text>
+          </View>
+          <View style={styles.miniChip}>
+            <Text style={styles.miniChipText}>Beard Care</Text>
+          </View>
+          <View style={styles.miniChip}>
+            <Text style={styles.miniChipText}>Styling</Text>
+          </View>
         </View>
       </View>
 
@@ -325,14 +335,18 @@ const styles = StyleSheet.create({
     color: AUTH_COLORS.secondaryText
   },
   slide: {
-    flex: 1,
+    flexGrow: 1,
+    paddingVertical: 16,
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
     paddingHorizontal: 24,
     justifyContent: 'center'
   },
   illustrationZone: {
     alignItems: 'center',
     justifyContent: 'center',
-    height: 270,
+    minHeight: 270,
     marginBottom: 24,
     position: 'relative'
   },
@@ -592,7 +606,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    height: 56,
+    minHeight: 56,
     borderRadius: 16,
     backgroundColor: AUTH_COLORS.darkChocolate,
     shadowColor: '#28130F',
@@ -602,6 +616,8 @@ const styles = StyleSheet.create({
     elevation: 4
   },
   primaryBtnText: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontSize: 16,
     fontWeight: '700',
     color: AUTH_COLORS.creamBg

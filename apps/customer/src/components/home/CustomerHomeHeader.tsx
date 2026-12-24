@@ -5,11 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import type { Language } from '@quickcut/shared';
 import { AppText } from '@quickcut/ui';
-import {
-  customerHomeT,
-  SEARCH_PLACEHOLDERS,
-  TRIMLY_COLORS
-} from '../../constants/homeRedesign';
+import { customerHomeT, SEARCH_PLACEHOLDERS, TRIMLY_COLORS } from '../../constants/homeRedesign';
 import { CustomerAvatar } from '../CustomerAvatar';
 
 interface CustomerHomeHeaderProps {
@@ -127,11 +123,7 @@ export function CustomerHomeHeader({
             activeOpacity={0.8}
             accessibilityLabel="Profile"
           >
-            <CustomerAvatar
-              name={customerName || initials}
-              photoUri={photoUri}
-              size="sm"
-            />
+            <CustomerAvatar name={customerName || initials} photoUri={photoUri} size="sm" />
           </TouchableOpacity>
         </View>
       </View>
@@ -290,7 +282,7 @@ const styles = StyleSheet.create({
     backgroundColor: TRIMLY_COLORS.white,
     borderRadius: 14,
     paddingHorizontal: 12,
-    height: 46
+    minHeight: 46
   },
   searchInput: {
     flex: 1,
@@ -319,7 +311,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3
   },
   mapToggleBtn: {
-    height: 46,
+    minHeight: 46,
     paddingHorizontal: 12,
     borderRadius: 14,
     backgroundColor: TRIMLY_COLORS.darkBrownCard,

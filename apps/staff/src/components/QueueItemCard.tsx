@@ -1,3 +1,4 @@
+import { useResponsiveLayout } from '@quickcut/ui';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -52,6 +53,7 @@ export function QueueItemCard({
   shopStylists = []
 }: QueueItemCardProps) {
   const theme = useTheme();
+  const layout = useResponsiveLayout();
   const [menuVisible, setMenuVisible] = useState(false);
   const [sheetView, setSheetView] = useState<'menu' | 'details' | 'reassign'>('menu');
 
@@ -115,8 +117,8 @@ export function QueueItemCard({
         ]}
       >
         {/* Top Line: #Ticket   Name   Wait Duration */}
-        <View style={styles.topRow}>
-          <View style={styles.ticketNameWrap}>
+        <View style={[styles.topRow, layout.stack && styles.stacked]}>
+          <View style={[styles.ticketNameWrap, layout.stack && { flex: 0 }]}>
             <AppText
               variant="body"
               weight="800"
@@ -125,7 +127,7 @@ export function QueueItemCard({
             >
               #{entry.queue_number}
             </AppText>
-            <AppText variant="body" weight="700" numberOfLines={1} style={styles.customerName}>
+            <AppText variant="body" weight="700" style={styles.customerName}>
               {customerName}
             </AppText>
           </View>
@@ -135,13 +137,13 @@ export function QueueItemCard({
         </View>
 
         {/* Service + Price + Meta */}
-        <AppText variant="caption" color="secondary" numberOfLines={1}>
+        <AppText variant="caption" color="secondary">
           {serviceSummary} · {priceLabel} · ~{durationMins}m
         </AppText>
 
         {/* Bottom Row: Compact status tags + Primary Action + Three-dot Menu */}
-        <View style={styles.bottomRow}>
-          <View style={styles.metaWrap}>
+        <View style={[styles.bottomRow, layout.stack && styles.stacked]}>
+          <View style={[styles.metaWrap, layout.stack && { flex: 0 }]}>
             <StatusPill label={channelLabel} tone={entry.is_walkin ? 'info' : 'neutral'} />
             <StatusPill
               label={isCalled ? 'Called' : checkInLabel}
@@ -155,7 +157,7 @@ export function QueueItemCard({
               variant={primaryVariant}
               size="sm"
               onPress={primaryPress}
-              style={styles.primaryBtn}
+              style={[styles.primaryBtn, layout.stack && { flex: 1 }]}
             />
             <Pressable
               onPress={openMenu}
@@ -298,8 +300,7 @@ export function QueueItemCard({
               Duration: ~{durationMins} min · Service: {priceLabel}
             </AppText>
             <AppText variant="caption" color="secondary">
-              Convenience fee:{' '}
-              {feePaise === 0 ? 'FREE' : formatCurrencyINR(feePaise)} · Status:{' '}
+              Convenience fee: {feePaise === 0 ? 'FREE' : formatCurrencyINR(feePaise)} · Status:{' '}
               {entry.payment_status ?? 'unpaid'}
             </AppText>
             <AppText variant="caption" color="secondary">
@@ -348,6 +349,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     gap: 6
   },
+  stacked: { flexDirection: 'column', alignItems: 'stretch' },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -386,11 +388,11 @@ const styles = StyleSheet.create({
     gap: 6
   },
   primaryBtn: {
-    minHeight: 40,
+    minHeight: 48,
     paddingHorizontal: 14
   },
   moreBtn: {
-    width: 40,
+    width: 48,
     height: 48,
     borderWidth: 1,
     alignItems: 'center',

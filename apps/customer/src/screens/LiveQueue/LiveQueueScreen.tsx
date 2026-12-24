@@ -27,7 +27,7 @@ import {
   ModalSheet,
   showConfirmDialog,
   StatusPill,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   usePreferences,
   useTheme,
   trimlyAlert
@@ -93,6 +93,7 @@ export function LiveQueueScreen({
   onNavigateToHistory,
   onSignOut
 }: LiveQueueScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const { display } = usePreferences();
   const lang = display.language;
@@ -232,7 +233,7 @@ export function LiveQueueScreen({
   };
 
   const effectiveSyncedAt = lastUpdatedAt ?? lastSyncedAt;
-  const bottomScrollPadding = UI_FLOATING_TAB_BAR_HEIGHT + Math.max(insets.bottom, 8) + 20;
+  const bottomScrollPadding = tabBarHeight + Math.max(insets.bottom, 8) + 20;
 
   const handleManualRefresh = () => {
     if (activeEntry) {
@@ -734,8 +735,7 @@ export function LiveQueueScreen({
                       {
                         backgroundColor:
                           theme.mode === 'dark' ? theme.colors.surfaceMuted : '#FBF4E6',
-                        borderColor:
-                          theme.mode === 'dark' ? theme.colors.border : '#E9D9B8'
+                        borderColor: theme.mode === 'dark' ? theme.colors.border : '#E9D9B8'
                       }
                     ]}
                   >
@@ -745,10 +745,7 @@ export function LiveQueueScreen({
                   </View>
                 </>
               ) : (
-                <DetailRow
-                  label="Convenience fee"
-                  value={lang === 'ta' ? 'இலவசம்' : 'FREE'}
-                />
+                <DetailRow label="Convenience fee" value={lang === 'ta' ? 'இலவசம்' : 'FREE'} />
               )}
 
               {serviceSummary.totalAmountLabel ? (
@@ -901,15 +898,16 @@ export function LiveQueueScreen({
           <DetailRow label="Check-in Status" value={qrPassState.badgeLabel} />
           {serviceSummary.hasConvenienceFee ? (
             <>
-              <DetailRow label="Convenience fee" value={formatCurrencyINR(serviceSummary.feePaise)} />
+              <DetailRow
+                label="Convenience fee"
+                value={formatCurrencyINR(serviceSummary.feePaise)}
+              />
               <View
                 style={[
                   styles.feeNoteBox,
                   {
-                    backgroundColor:
-                      theme.mode === 'dark' ? theme.colors.surfaceMuted : '#FBF4E6',
-                    borderColor:
-                      theme.mode === 'dark' ? theme.colors.border : '#E9D9B8'
+                    backgroundColor: theme.mode === 'dark' ? theme.colors.surfaceMuted : '#FBF4E6',
+                    borderColor: theme.mode === 'dark' ? theme.colors.border : '#E9D9B8'
                   }
                 ]}
               >

@@ -22,7 +22,7 @@ import {
   ErrorBanner,
   Screen,
   StatusPill,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme,
   trimlyAlert
 } from '@quickcut/ui';
@@ -113,6 +113,7 @@ export function MyPerformanceScreen({
   currentShopName,
   currentRole
 }: MyPerformanceScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const [period, setPeriod] = useState<PeriodKey>('lifetime');
   const [loading, setLoading] = useState(true);
@@ -279,7 +280,9 @@ export function MyPerformanceScreen({
   };
 
   const scorePct =
-    data?.score?.professional_score != null ? Math.round(Number(data.score.professional_score)) : null;
+    data?.score?.professional_score != null
+      ? Math.round(Number(data.score.professional_score))
+      : null;
   const zeroVisits = (data?.score?.completed_visits ?? 0) === 0;
   const noRatings = (data?.score?.verified_review_count ?? 0) === 0;
 
@@ -288,7 +291,7 @@ export function MyPerformanceScreen({
       scroll
       refreshing={refreshing}
       onRefresh={() => void loadPerformance(period, true)}
-      contentContainerStyle={{ paddingBottom: UI_FLOATING_TAB_BAR_HEIGHT + 28, gap: 12 }}
+      contentContainerStyle={{ paddingBottom: tabBarHeight + 28, gap: 12 }}
     >
       {/* Identity Header with full permanent Worker ID + Copy button */}
       <View style={styles.heroCard}>
@@ -298,11 +301,7 @@ export function MyPerformanceScreen({
             {staffName}
           </AppText>
           <View style={styles.workerIdRow}>
-            <AppText
-              variant="caption"
-              selectable
-              style={{ color: '#C9A968', fontWeight: '800' }}
-            >
+            <AppText variant="caption" selectable style={{ color: '#C9A968', fontWeight: '800' }}>
               {data?.professional_code || (loading ? 'Loading ID...' : 'Unavailable')}
             </AppText>
             {data?.professional_code ? (
@@ -368,10 +367,7 @@ export function MyPerformanceScreen({
           <ActivityIndicator size="small" color="#C9A968" />
         </View>
       ) : errorMsg ? (
-        <ErrorBanner
-          message={errorMsg}
-          onRetry={() => void loadPerformance(period)}
-        />
+        <ErrorBanner message={errorMsg} onRetry={() => void loadPerformance(period)} />
       ) : (
         <>
           {/* Empty/Insufficient data notice */}
@@ -387,7 +383,8 @@ export function MyPerformanceScreen({
           ) : noRatings ? (
             <Card muted style={{ gap: 2 }}>
               <AppText variant="micro" color="secondary">
-                No ratings yet for this period — professional score appears once verified feedback is submitted.
+                No ratings yet for this period — professional score appears once verified feedback
+                is submitted.
               </AppText>
             </Card>
           ) : null}
@@ -426,7 +423,10 @@ export function MyPerformanceScreen({
                   val: String(data?.shops_worked ?? data?.history.length ?? 0)
                 }
               ].map(m => (
-                <View key={m.label} style={[styles.cell, { backgroundColor: theme.colors.surfaceMuted }]}>
+                <View
+                  key={m.label}
+                  style={[styles.cell, { backgroundColor: theme.colors.surfaceMuted }]}
+                >
                   <AppText variant="subheading" weight="800" numberOfLines={1}>
                     {m.val}
                   </AppText>
@@ -461,7 +461,9 @@ export function MyPerformanceScreen({
                 {data.access_requests.map(req => (
                   <View key={req.id} style={[styles.reqRow, { borderColor: theme.colors.border }]}>
                     <View style={{ flex: 1 }}>
-                      <AppText variant="body" weight="700">{req.owner_name}</AppText>
+                      <AppText variant="body" weight="700">
+                        {req.owner_name}
+                      </AppText>
                       <AppText variant="caption" color="secondary">
                         {req.shop_name ?? 'Prospective Salon'} • {req.status.toUpperCase()}
                       </AppText>
@@ -502,9 +504,14 @@ export function MyPerformanceScreen({
             {data && data.history.length > 0 ? (
               <View style={{ gap: 8 }}>
                 {data.history.map(item => (
-                  <View key={item.id} style={[styles.histRow, { borderColor: theme.colors.border }]}>
+                  <View
+                    key={item.id}
+                    style={[styles.histRow, { borderColor: theme.colors.border }]}
+                  >
                     <View style={{ flex: 1 }}>
-                      <AppText variant="body" weight="700">{item.shop_name}</AppText>
+                      <AppText variant="body" weight="700">
+                        {item.shop_name}
+                      </AppText>
                       <AppText variant="caption" color="secondary">
                         {formatWorkerRoleLabel(item.role)} • Joined{' '}
                         {new Date(item.joined_at).toLocaleDateString('en-IN')}

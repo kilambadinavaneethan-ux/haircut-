@@ -1,3 +1,4 @@
+import { useResponsiveLayout } from '@quickcut/ui';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -19,7 +20,7 @@ import {
   ModalSheet,
   Screen,
   StatusPill,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   useTheme,
   trimlyAlert
 } from '@quickcut/ui';
@@ -120,7 +121,9 @@ export function HomeScreen({
   onMarkNoShow,
   onUpdateAppointmentStatus
 }: HomeScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
+  const layout = useResponsiveLayout();
   const [availabilityOpen, setAvailabilityOpen] = useState(false);
   const [availabilityBusy, setAvailabilityBusy] = useState(false);
   const [appointmentsModalOpen, setAppointmentsModalOpen] = useState(false);
@@ -189,8 +192,7 @@ export function HomeScreen({
   };
 
   const shopTz = assignedShop.timezone || 'Asia/Kolkata';
-  const appointmentsEnabled =
-    todayAppointments.length > 0 || overdueAppointments.length > 0;
+  const appointmentsEnabled = todayAppointments.length > 0 || overdueAppointments.length > 0;
   const previewAppointments = todayAppointments.slice(0, 3);
 
   return (
@@ -198,7 +200,7 @@ export function HomeScreen({
       scroll
       refreshing={refreshing}
       onRefresh={onRefresh}
-      bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 24}
+      bottomPadding={tabBarHeight + 24}
       edges={['left', 'right']}
     >
       {/* 1. Compact Salon Header + 2. Staff Availability + 3. Compact Stats */}
@@ -233,14 +235,20 @@ export function HomeScreen({
       </View>
 
       {/* 4. Two Primary Quick Action Buttons */}
-      <View style={[styles.quickActionsRow, styles.sectionGap]}>
+      <View
+        style={[
+          styles.quickActionsRow,
+          layout.stack && { flexDirection: 'column' },
+          styles.sectionGap
+        ]}
+      >
         <Button
           label={staffT('scan_qr', language, 'Scan QR')}
           variant="primary"
           icon="qr-code-outline"
           disabled={!workplaceState.operationalAllowed}
           onPress={() => onOpenQRScanner(null)}
-          style={styles.quickActionBtn}
+          style={layout.stack ? { minHeight: 50 } : styles.quickActionBtn}
         />
         <Button
           label={staffT('add_walkin', language, 'Add Walk-in')}
@@ -248,7 +256,7 @@ export function HomeScreen({
           icon="person-add-outline"
           disabled={!workplaceState.operationalAllowed}
           onPress={onOpenWalkinModal}
-          style={styles.quickActionBtn}
+          style={layout.stack ? { minHeight: 50 } : styles.quickActionBtn}
         />
       </View>
 
@@ -285,11 +293,7 @@ export function HomeScreen({
                 }
               ]}
             />
-            <AppText
-              variant="caption"
-              weight="700"
-              color={queueError ? 'danger' : 'success'}
-            >
+            <AppText variant="caption" weight="700" color={queueError ? 'danger' : 'success'}>
               {queueError ? 'Offline' : staffT('live', language, 'Live')}
             </AppText>
           </View>
@@ -315,11 +319,7 @@ export function HomeScreen({
               {staffT('no_customers_waiting', language, 'No customers waiting')}
             </AppText>
             <AppText variant="caption" color="secondary" style={styles.emptyHint}>
-              {staffT(
-                'empty_queue_hint',
-                language,
-                'Scan QR or add a walk-in to get started.'
-              )}
+              {staffT('empty_queue_hint', language, 'Scan QR or add a walk-in to get started.')}
             </AppText>
           </View>
         ) : (
@@ -431,10 +431,10 @@ export function HomeScreen({
                     {timeStr}
                   </AppText>
                   <View style={styles.apptInfoCol}>
-                    <AppText variant="body" weight="700" numberOfLines={1}>
+                    <AppText variant="body" weight="700">
                       {customerDisplay}
                     </AppText>
-                    <AppText variant="caption" color="secondary" numberOfLines={1}>
+                    <AppText variant="caption" color="secondary">
                       {serviceSummary} · {appt.total_duration_minutes} min
                     </AppText>
                   </View>
@@ -505,8 +505,7 @@ export function HomeScreen({
                 : 'Scheduled Appointment';
             const stylistDisplay =
               appt.barber?.display_name || appt.barber?.name || 'Any qualified stylist';
-            const totalPaise =
-              appt.total_service_amount_paise + (appt.convenience_fee_paise ?? 0);
+            const totalPaise = appt.total_service_amount_paise + (appt.convenience_fee_paise ?? 0);
             const tone = isOverdue
               ? ('danger' as const)
               : appt.appointment_status === 'in_service'
@@ -640,6 +639,7 @@ const styles = StyleSheet.create({
     minHeight: 50
   },
   sectionHeader: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -670,6 +670,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden'
   },
   apptCompactRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
@@ -678,12 +679,10 @@ const styles = StyleSheet.create({
     minHeight: 52
   },
   apptTime: {
-    width: 72
+    minWidth: 72,
+    flexShrink: 1
   },
-  apptInfoCol: {
-    flex: 1,
-    gap: 2
-  },
+  apptInfoCol: { minWidth: 100, flex: 1, gap: 2 },
   apptModalList: {
     gap: 10
   },
@@ -692,6 +691,7 @@ const styles = StyleSheet.create({
     marginBottom: 8
   },
   apptModalRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

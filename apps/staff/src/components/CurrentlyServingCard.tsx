@@ -1,3 +1,4 @@
+import { useResponsiveLayout } from '@quickcut/ui';
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -8,7 +9,16 @@ import {
   type Language,
   QueueEntryWithDetails
 } from '@quickcut/shared';
-import { AppText, Button, Card, Chip, ModalSheet, StatusPill, useTheme, trimlyAlert } from '@quickcut/ui';
+import {
+  AppText,
+  Button,
+  Card,
+  Chip,
+  ModalSheet,
+  StatusPill,
+  useTheme,
+  trimlyAlert
+} from '@quickcut/ui';
 import { formatElapsedMmSs } from '../utils/staffFormat';
 import { staffT } from '../utils/staffI18n';
 
@@ -38,6 +48,7 @@ export function CurrentlyServingCard({
   onMarkCancelled
 }: CurrentlyServingCardProps) {
   const theme = useTheme();
+  const layout = useResponsiveLayout();
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [menuVisible, setMenuVisible] = useState(false);
   const [detailsMode, setDetailsMode] = useState<'menu' | 'customer' | 'services' | 'transfer'>(
@@ -152,7 +163,12 @@ export function CurrentlyServingCard({
         </View>
 
         {/* Ticket & Elapsed */}
-        <View style={styles.ticketRow}>
+        <View
+          style={[
+            styles.ticketRow,
+            layout.stack && { alignItems: 'flex-start', flexDirection: 'column' }
+          ]}
+        >
           <AppText variant="heading" weight="800">
             #{entry.queue_number}
           </AppText>
@@ -163,10 +179,10 @@ export function CurrentlyServingCard({
 
         {/* Details */}
         <View style={styles.detailsCol}>
-          <AppText variant="body" weight="700" numberOfLines={1}>
+          <AppText variant="body" weight="700">
             Customer: {customerName}
           </AppText>
-          <AppText variant="caption" color="secondary" numberOfLines={2}>
+          <AppText variant="caption" color="secondary">
             Service: {serviceSummary}
           </AppText>
           <AppText variant="caption" color="secondary">
@@ -345,7 +361,10 @@ export function CurrentlyServingCard({
           <View style={styles.detailBlock}>
             {servicesList.length > 0 ? (
               servicesList.map(svc => (
-                <View key={svc.id} style={[styles.serviceRow, { borderColor: theme.colors.border }]}>
+                <View
+                  key={svc.id}
+                  style={[styles.serviceRow, { borderColor: theme.colors.border }]}
+                >
                   <AppText variant="body" weight="600" style={styles.menuItemText}>
                     {svc.sequence_number}. {svc.service_name_snapshot}
                   </AppText>
@@ -401,22 +420,20 @@ const styles = StyleSheet.create({
     padding: 14
   },
   headerRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8
   },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6
-  },
+  headerLeft: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
   liveDot: {
     width: 8,
     height: 8,
     borderRadius: 4
   },
   ticketRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
@@ -472,6 +489,7 @@ const styles = StyleSheet.create({
     gap: 10
   },
   serviceRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

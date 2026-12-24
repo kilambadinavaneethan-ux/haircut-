@@ -2,7 +2,7 @@ import React, { useMemo, useRef } from 'react';
 import { PanResponder, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { evaluateShopBookingAvailability, getApprovedSalonLogoUrl } from '@quickcut/shared';
-import { AppText, Button, Card, SalonLogo, useTheme } from '@quickcut/ui';
+import { useResponsiveLayout, AppText, Button, Card, SalonLogo, useTheme } from '@quickcut/ui';
 import {
   buildCompactPreviewSummary,
   formatCompactDistance,
@@ -38,6 +38,7 @@ export function ShopCard({
   onPressJoinQueue
 }: ShopCardProps) {
   const theme = useTheme();
+  const { stack } = useResponsiveLayout();
   const openEval = evaluateShopBookingAvailability(shop, { queueLength: shop.queueLength });
   const summary = buildCompactPreviewSummary(shop, openEval);
   const primaryAction = resolveSalonPrimaryAction({
@@ -78,7 +79,7 @@ export function ShopCard({
           : theme.colors.textMuted;
 
   return (
-    <View {...panResponder.panHandlers}>
+    <View {...(stack && cardWidth ? {} : panResponder.panHandlers)}>
       <Card
         onPress={onPressCard ? () => onPressCard(shop) : undefined}
         highlighted={isSelected}
@@ -92,23 +93,23 @@ export function ShopCard({
           cardWidth !== undefined && { width: cardWidth }
         ]}
       >
-        <View style={styles.handleRow}>
+        <View {...(stack && cardWidth ? panResponder.panHandlers : {})} style={styles.handleRow}>
           <View style={[styles.dragHandle, { backgroundColor: theme.colors.borderStrong }]} />
         </View>
 
         {/* Row 1: Salon Logo + Name + Distance */}
         <View style={styles.row1}>
           <SalonLogo name={shop.name} uri={getApprovedSalonLogoUrl(shop)} size={50} />
-          <AppText variant="subheading" weight="700" numberOfLines={1} style={styles.shopName}>
+          <AppText variant="subheading" weight="700" style={styles.shopName}>
             {shop.name}
           </AppText>
 
           {compactDist ? (
-            <AppText variant="caption" color="accent" weight="700" numberOfLines={1}>
+            <AppText variant="caption" color="accent" weight="700">
               {compactDist}
             </AppText>
           ) : showMissingCoordsTag && missingCoords ? (
-            <AppText variant="micro" color="muted" numberOfLines={1}>
+            <AppText variant="micro" color="muted">
               Location not set
             </AppText>
           ) : null}
@@ -117,7 +118,7 @@ export function ShopCard({
         {/* Row 2: Salon Type + Open/Closed Status */}
         <View style={styles.row2}>
           <View style={[styles.statusDot, { backgroundColor: dotColor }]} />
-          <AppText variant="caption" color="secondary" numberOfLines={1} style={styles.metaText}>
+          <AppText variant="caption" color="secondary" style={styles.metaText}>
             {summary.metaLine}
           </AppText>
           {shop.stale ? (
@@ -141,36 +142,47 @@ export function ShopCard({
         <View
           style={[
             styles.metricsRow,
+            stack && { flexWrap: 'wrap', rowGap: 4 },
             {
               backgroundColor: theme.colors.surfaceMuted,
               borderRadius: theme.radius.sm
             }
           ]}
         >
-          <View style={styles.metricCol}>
+          <View style={[styles.metricCol, stack && { flexBasis: 96, flexGrow: 1 }]}>
             <AppText
               variant="caption"
               weight="700"
               color={summary.isQueueUnavailable ? 'warning' : 'primary'}
-              numberOfLines={1}
             >
               {summary.waitingText}
             </AppText>
           </View>
-          <View style={[styles.metricDivider, { backgroundColor: theme.colors.border }]} />
-          <View style={styles.metricCol}>
+          <View
+            style={[
+              styles.metricDivider,
+              stack && { display: 'none' },
+              { backgroundColor: theme.colors.border }
+            ]}
+          />
+          <View style={[styles.metricCol, stack && { flexBasis: 96, flexGrow: 1 }]}>
             <AppText
               variant="caption"
               weight="600"
               color={summary.isQueueUnavailable ? 'warning' : 'secondary'}
-              numberOfLines={1}
             >
               {summary.waitTimeText}
             </AppText>
           </View>
-          <View style={[styles.metricDivider, { backgroundColor: theme.colors.border }]} />
-          <View style={styles.metricCol}>
-            <AppText variant="caption" weight="700" color="primary" numberOfLines={1}>
+          <View
+            style={[
+              styles.metricDivider,
+              stack && { display: 'none' },
+              { backgroundColor: theme.colors.border }
+            ]}
+          />
+          <View style={[styles.metricCol, stack && { flexBasis: 96, flexGrow: 1 }]}>
+            <AppText variant="caption" weight="700" color="primary">
               {summary.priceText}
             </AppText>
           </View>
@@ -228,14 +240,13 @@ const styles = StyleSheet.create({
     borderRadius: 2
   },
   row1: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8
   },
-  shopName: {
-    flex: 1
-  },
+  shopName: { flexGrow: 1, flexBasis: 106 },
   row2: {
     flexDirection: 'row',
     alignItems: 'center',

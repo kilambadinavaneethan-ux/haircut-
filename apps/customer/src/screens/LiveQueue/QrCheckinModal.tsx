@@ -1,9 +1,9 @@
 import React from 'react';
-import { Modal, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type QueueEntryWithDetails } from '@quickcut/shared';
-import { AppText, Button, StatusPill, useTheme } from '@quickcut/ui';
+import { useResponsiveLayout, AppText, Button, StatusPill, useTheme } from '@quickcut/ui';
 import { QRCodeDisplay } from '../../components/QRCodeDisplay';
 import type { CustomerAppointmentItem } from '../../services/queueService';
 import { formatHistoryDateTime } from '../../utils/historyUi';
@@ -29,6 +29,8 @@ export function QrCheckinModal({
   onClose
 }: QrCheckinModalProps) {
   const theme = useTheme();
+  const { usableWidth } = useResponsiveLayout();
+  const qrSize = Math.min(230, Math.max(1, Math.floor(usableWidth - 44 - 4 * theme.spacing.md)));
 
   if (!entry && !appointment) return null;
 
@@ -111,68 +113,70 @@ export function QrCheckinModal({
           </TouchableOpacity>
         </View>
 
-        <View style={styles.centerBody}>
-          <StatusPill
-            label={qrState.badgeLabel}
-            tone={statusTone}
-            icon={
-              qrState.status === 'verified'
-                ? 'checkmark-circle-outline'
-                : qrState.status === 'expired'
-                  ? 'time-outline'
-                  : 'qr-code-outline'
-            }
-          />
-
-          {qrState.status === 'verified' ? (
-            <View
-              style={[
-                styles.verifiedCard,
-                {
-                  backgroundColor: theme.colors.status.success.bg,
-                  borderColor: theme.colors.status.success.border
-                }
-              ]}
-            >
-              <Ionicons
-                name="checkmark-circle"
-                size={48}
-                color={theme.colors.status.success.text}
-              />
-              <AppText variant="heading" weight="800" color="success" align="center">
-                Checked In Successfully
-              </AppText>
-              <AppText variant="body" color="secondary" align="center">
-                {qrState.description}
-              </AppText>
-            </View>
-          ) : (
-            <QRCodeDisplay value={qrPayload} size={230} label="Scan at Salon Desk" />
-          )}
-
-          <AppText variant="body" weight="600" color="secondary" align="center">
-            {qrState.status === 'verified'
-              ? 'No further scan needed — your barber has your booking.'
-              : qrState.status === 'expired'
-                ? qrState.description
-                : 'Show this QR code to your barber'}
-          </AppText>
-        </View>
-
-        <View style={styles.footer}>
-          {qrState.status !== 'verified' ? (
-            <Button
-              label="Refresh Check-in Status"
-              variant="outline"
-              icon="refresh-outline"
-              loading={refreshing}
-              fullWidth
-              onPress={onRefresh}
+        <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
+          <View style={styles.centerBody}>
+            <StatusPill
+              label={qrState.badgeLabel}
+              tone={statusTone}
+              icon={
+                qrState.status === 'verified'
+                  ? 'checkmark-circle-outline'
+                  : qrState.status === 'expired'
+                    ? 'time-outline'
+                    : 'qr-code-outline'
+              }
             />
-          ) : null}
 
-          <Button label="Close" variant="primary" fullWidth onPress={onClose} />
-        </View>
+            {qrState.status === 'verified' ? (
+              <View
+                style={[
+                  styles.verifiedCard,
+                  {
+                    backgroundColor: theme.colors.status.success.bg,
+                    borderColor: theme.colors.status.success.border
+                  }
+                ]}
+              >
+                <Ionicons
+                  name="checkmark-circle"
+                  size={48}
+                  color={theme.colors.status.success.text}
+                />
+                <AppText variant="heading" weight="800" color="success" align="center">
+                  Checked In Successfully
+                </AppText>
+                <AppText variant="body" color="secondary" align="center">
+                  {qrState.description}
+                </AppText>
+              </View>
+            ) : (
+              <QRCodeDisplay value={qrPayload} size={qrSize} label="Scan at Salon Desk" />
+            )}
+
+            <AppText variant="body" weight="600" color="secondary" align="center">
+              {qrState.status === 'verified'
+                ? 'No further scan needed — your barber has your booking.'
+                : qrState.status === 'expired'
+                  ? qrState.description
+                  : 'Show this QR code to your barber'}
+            </AppText>
+          </View>
+
+          <View style={styles.footer}>
+            {qrState.status !== 'verified' ? (
+              <Button
+                label="Refresh Check-in Status"
+                variant="outline"
+                icon="refresh-outline"
+                loading={refreshing}
+                fullWidth
+                onPress={onRefresh}
+              />
+            ) : null}
+
+            <Button label="Close" variant="primary" fullWidth onPress={onClose} />
+          </View>
+        </ScrollView>
       </SafeAreaView>
     </Modal>
   );
@@ -205,7 +209,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   centerBody: {
-    flex: 1,
+    flexGrow: 1,
+    paddingVertical: 16,
     paddingHorizontal: 20,
     alignItems: 'center',
     justifyContent: 'center',

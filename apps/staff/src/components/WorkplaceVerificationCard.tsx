@@ -1,11 +1,6 @@
+import { useResponsiveLayout } from '@quickcut/ui';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  AppState,
-  Linking,
-  Platform,
-  StyleSheet,
-  View
-} from 'react-native';
+import { AppState, Linking, Platform, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   calculateShiftDurationMinutes,
@@ -17,7 +12,15 @@ import {
   type Language,
   type Shop
 } from '@quickcut/shared';
-import { AppText, Button, Card, ErrorBanner, StatusPill, useTheme, trimlyAlert } from '@quickcut/ui';
+import {
+  AppText,
+  Button,
+  Card,
+  ErrorBanner,
+  StatusPill,
+  useTheme,
+  trimlyAlert
+} from '@quickcut/ui';
 import { AttendanceQRScannerModal } from './AttendanceQRScannerModal';
 import { TempAccessRequestSheet } from './TempAccessRequestSheet';
 import {
@@ -56,6 +59,7 @@ export function WorkplaceVerificationCard({
   onVerificationStateChange
 }: WorkplaceVerificationCardProps) {
   const theme = useTheme();
+  const layout = useResponsiveLayout();
   const [busy, setBusy] = useState(false);
   const [initializing, setInitializing] = useState(true);
   const [policy, setPolicy] = useState<EffectiveWorkforcePolicy | null>(null);
@@ -457,10 +461,7 @@ export function WorkplaceVerificationCard({
   if (policyError) {
     return (
       <Card style={[styles.card, { borderColor: theme.colors.status.danger.border }]}>
-        <ErrorBanner
-          message={policyError}
-          onRetry={() => void refreshPolicyAndState()}
-        />
+        <ErrorBanner message={policyError} onRetry={() => void refreshPolicyAndState()} />
         {activeSession ? (
           <Button
             label={staffT('attendance.check_out', language, 'Check Out')}
@@ -500,7 +501,7 @@ export function WorkplaceVerificationCard({
             tone={activeSession ? (isOnBreak ? 'warning' : 'success') : 'neutral'}
           />
         </View>
-        <View style={styles.btnRow}>
+        <View style={[styles.btnRow, layout.stack && { flexDirection: 'column' }]}>
           {!activeSession ? (
             <Button
               label="Manual Check In"
@@ -509,7 +510,7 @@ export function WorkplaceVerificationCard({
               icon="log-in-outline"
               loading={busy}
               onPress={() => void handleManualCheckIn()}
-              style={styles.flex}
+              style={layout.stack ? undefined : styles.flex}
             />
           ) : (
             <>
@@ -520,7 +521,7 @@ export function WorkplaceVerificationCard({
                   size="sm"
                   icon="play-outline"
                   onPress={onResumeWork}
-                  style={styles.flex}
+                  style={layout.stack ? undefined : styles.flex}
                 />
               ) : onStartBreak ? (
                 <Button
@@ -529,7 +530,7 @@ export function WorkplaceVerificationCard({
                   size="sm"
                   icon="cafe-outline"
                   onPress={onStartBreak}
-                  style={styles.flex}
+                  style={layout.stack ? undefined : styles.flex}
                 />
               ) : null}
               <Button
@@ -539,7 +540,7 @@ export function WorkplaceVerificationCard({
                 icon="log-out-outline"
                 loading={busy}
                 onPress={handleCheckOut}
-                style={styles.flex}
+                style={layout.stack ? undefined : styles.flex}
               />
             </>
           )}
@@ -580,7 +581,7 @@ export function WorkplaceVerificationCard({
         <AppText variant="micro" color="muted">
           Foreground only — Trimly never tracks your location when off duty or logged out.
         </AppText>
-        <View style={styles.btnRow}>
+        <View style={[styles.btnRow, layout.stack && { flexDirection: 'column' }]}>
           <Button
             label="Not Now"
             variant="outline"
@@ -593,7 +594,7 @@ export function WorkplaceVerificationCard({
             size="sm"
             loading={busy}
             onPress={() => void handleEnableLocation()}
-            style={styles.flex}
+            style={layout.stack ? undefined : styles.flex}
           />
         </View>
       </Card>
@@ -618,11 +619,7 @@ export function WorkplaceVerificationCard({
           ]}
         >
           <View style={styles.headerRow}>
-            <Ionicons
-              name="checkmark-circle"
-              size={20}
-              color={theme.colors.status.success.solid}
-            />
+            <Ionicons name="checkmark-circle" size={20} color={theme.colors.status.success.solid} />
             <View style={styles.flex}>
               <AppText variant="body" weight="800">
                 {effectiveStatus === 'temp_approved'
@@ -642,14 +639,20 @@ export function WorkplaceVerificationCard({
 
           <View style={styles.metaRow}>
             <AppText variant="caption" color="secondary">
-              Check-in: <AppText variant="caption" weight="700">{checkInLabel}</AppText>
+              Check-in:{' '}
+              <AppText variant="caption" weight="700">
+                {checkInLabel}
+              </AppText>
             </AppText>
             <AppText variant="caption" color="secondary">
-              Working: <AppText variant="caption" weight="700">{formatDurationHM(liveWorkMinutes)}</AppText>
+              Working:{' '}
+              <AppText variant="caption" weight="700">
+                {formatDurationHM(liveWorkMinutes)}
+              </AppText>
             </AppText>
           </View>
 
-          <View style={styles.btnRow}>
+          <View style={[styles.btnRow, layout.stack && { flexDirection: 'column' }]}>
             {isOnBreak && onResumeWork ? (
               <Button
                 label="Resume"
@@ -657,7 +660,7 @@ export function WorkplaceVerificationCard({
                 size="sm"
                 icon="play-outline"
                 onPress={onResumeWork}
-                style={styles.flex}
+                style={layout.stack ? undefined : styles.flex}
               />
             ) : onStartBreak ? (
               <Button
@@ -666,7 +669,7 @@ export function WorkplaceVerificationCard({
                 size="sm"
                 icon="cafe-outline"
                 onPress={onStartBreak}
-                style={styles.flex}
+                style={layout.stack ? undefined : styles.flex}
               />
             ) : null}
             <Button
@@ -676,7 +679,7 @@ export function WorkplaceVerificationCard({
               icon="log-out-outline"
               loading={busy}
               onPress={handleCheckOut}
-              style={styles.flex}
+              style={layout.stack ? undefined : styles.flex}
             />
           </View>
         </Card>
@@ -699,7 +702,7 @@ export function WorkplaceVerificationCard({
   }
 
   // Case B: Missing salon coords or GPS / permission issue
-  if ((gpsEnabled && (!hasShopCoords || gpsIssue !== 'none'))) {
+  if (gpsEnabled && (!hasShopCoords || gpsIssue !== 'none')) {
     const title = !hasShopCoords
       ? staffT('attendance.missing_coords_title', language, 'Salon Location Missing')
       : gpsIssue === 'services_disabled'
@@ -860,7 +863,9 @@ export function WorkplaceVerificationCard({
                 : verification?.message || 'Check in to unlock salon queue operations.'}
             </AppText>
           </View>
-          {activeSession ? <StatusPill label="Checked In" tone={isWarning ? 'warning' : 'danger'} /> : null}
+          {activeSession ? (
+            <StatusPill label="Checked In" tone={isWarning ? 'warning' : 'danger'} />
+          ) : null}
         </View>
 
         <View style={styles.wrapRow}>
@@ -948,11 +953,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 10
   },
-  metaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 8
-  },
+  metaRow: { flexWrap: 'wrap', flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   btnRow: {
     flexDirection: 'row',
     gap: 8

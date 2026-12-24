@@ -1,8 +1,8 @@
 import React from 'react';
-import { StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { Language } from '@quickcut/shared';
-import { AppText } from '@quickcut/ui';
+import { useResponsiveLayout, AppText } from '@quickcut/ui';
 import {
   customerHomeT,
   HOME_SERVICE_CATEGORIES,
@@ -24,9 +24,9 @@ export function ServiceCategoryGrid({
   language = 'en',
   onSelectCategory
 }: ServiceCategoryGridProps) {
-  const { width } = useWindowDimensions();
-  const columns = width < 340 ? 3 : 4;
-  const itemWidthPct = columns === 3 ? '31.5%' : '23.5%';
+  const { columns, tablet, gutter } = useResponsiveLayout();
+  const count = columns(language === 'ta' ? 94 : 76, 6, tablet ? 6 : 4);
+  const itemWidthPct = (100 / count + '%') as `${number}%`;
 
   // Show categories that match real salon services when catalog is loaded;
   // always keep Haircut, Beard, Hair Styling, Facial, and More visible as core anchors.
@@ -46,7 +46,7 @@ export function ServiceCategoryGrid({
   if (visibleCategories.length === 0) return null;
 
   return (
-    <View style={styles.section}>
+    <View style={[styles.section, { paddingHorizontal: gutter }]}>
       <View style={styles.headerRow}>
         <AppText variant="subheading" weight="800" style={{ color: TRIMLY_COLORS.textPrimary }}>
           {customerHomeT('service_categories', language)}
@@ -87,7 +87,7 @@ export function ServiceCategoryGrid({
                 variant="micro"
                 weight={isSelected ? '800' : '600'}
                 align="center"
-                numberOfLines={2}
+
                 style={{ color: isSelected ? TRIMLY_COLORS.darkBrown : TRIMLY_COLORS.textPrimary }}
               >
                 {language === 'ta' ? cat.labelTa : cat.labelEn}
@@ -106,6 +106,8 @@ const styles = StyleSheet.create({
     gap: 12
   },
   headerRow: {
+    flexWrap: 'wrap',
+    gap: 6,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between'
@@ -113,13 +115,9 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
     rowGap: 12
   },
-  item: {
-    alignItems: 'center',
-    gap: 6
-  },
+  item: { paddingHorizontal: 3, alignItems: 'center', gap: 6 },
   iconBox: {
     width: 56,
     height: 56,

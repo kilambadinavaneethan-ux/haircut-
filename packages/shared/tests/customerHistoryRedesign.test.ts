@@ -349,7 +349,7 @@ test('History redesign UI contracts implement compact tabs, 5-star sheet, bottom
   assert.ok(historyScreen.includes('No upcoming appointments'));
   assert.ok(historyScreen.includes('No completed visits yet'));
   assert.ok(historyScreen.includes('No cancelled bookings'));
-  assert.ok(historyScreen.includes('UI_FLOATING_TAB_BAR_HEIGHT'));
+  assert.ok(historyScreen.includes('useTabBarHeight()'));
 
   // Compact cards & compact rating trigger (no 5 large circular buttons on cards)
   assert.equal(reviewBtn.includes('FilterChips'), false);

@@ -1,12 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, Share, StyleSheet, Switch, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import {
-  type Language,
-  type MyProfessionalProfileState,
-  Profile,
-  Shop
-} from '@quickcut/shared';
+import { type Language, type MyProfessionalProfileState, Profile, Shop } from '@quickcut/shared';
 import {
   AppText,
   Avatar,
@@ -18,7 +13,7 @@ import {
   SectionCard,
   showConfirmDialog,
   StatusPill,
-  UI_FLOATING_TAB_BAR_HEIGHT,
+  useTabBarHeight,
   usePreferences,
   useTheme,
   trimlyAlert
@@ -106,6 +101,7 @@ export function ProfileScreen({
   onLeaveShop,
   onSignOut
 }: ProfileScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const { display, change } = usePreferences();
   const displayName = profile?.full_name?.trim() || email.split('@')[0] || 'Barber';
@@ -282,7 +278,7 @@ export function ProfileScreen({
   const assignedChairLabel = myBarberName ? myBarberName : 'Not assigned';
 
   return (
-    <Screen scroll bottomPadding={UI_FLOATING_TAB_BAR_HEIGHT + 24} edges={['left', 'right']}>
+    <Screen scroll bottomPadding={tabBarHeight + 24} edges={['left', 'right']}>
       {stationError ? (
         <View style={styles.sectionGap}>
           <ErrorBanner message={stationError} onRetry={onRetryLoadShop} />
@@ -422,7 +418,11 @@ export function ProfileScreen({
             onPress={() => setPrivacySheetOpen(true)}
             style={[styles.listRow, { borderBottomColor: theme.colors.borderSubtle }]}
           >
-            <Ionicons name="shield-checkmark-outline" size={20} color={theme.colors.textSecondary} />
+            <Ionicons
+              name="shield-checkmark-outline"
+              size={20}
+              color={theme.colors.textSecondary}
+            />
             <View style={styles.settingTextCol}>
               <AppText variant="body" weight="600">
                 Privacy Settings
@@ -455,11 +455,7 @@ export function ProfileScreen({
 
           {/* Notifications */}
           <View style={[styles.listRow, { borderBottomColor: theme.colors.borderSubtle }]}>
-            <Ionicons
-              name="notifications-outline"
-              size={20}
-              color={theme.colors.textSecondary}
-            />
+            <Ionicons name="notifications-outline" size={20} color={theme.colors.textSecondary} />
             <View style={styles.settingTextCol}>
               <AppText variant="body" weight="600">
                 Notifications

@@ -1,4 +1,12 @@
-import React, { ComponentRef, forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { useResponsiveLayout } from '@quickcut/ui';
+import React, {
+  ComponentRef,
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState
+} from 'react';
 import {
   Animated,
   Easing,
@@ -298,6 +306,8 @@ export const FloatingLabelInput = forwardRef<FocusableInputHandle, FloatingLabel
       inputRange: [0, 1],
       outputRange: [0, -16]
     });
+    const { stack, fontScale } = useResponsiveLayout();
+    const staticLabel = stack || fontScale > 1.1;
     const labelScale = labelAnim.interpolate({
       inputRange: [0, 1],
       outputRange: [1, 0.8]
@@ -331,16 +341,18 @@ export const FloatingLabelInput = forwardRef<FocusableInputHandle, FloatingLabel
 
           <View style={styles.inputBody}>
             <Animated.Text
-              numberOfLines={1}
+              numberOfLines={staticLabel ? undefined : 1}
               style={[
-                styles.floatingLabel,
+                staticLabel ? styles.staticLabel : styles.floatingLabel,
                 {
                   color: hasError
                     ? AUTH_COLORS.errorRed
                     : focused
                       ? AUTH_COLORS.darkChocolate
                       : AUTH_COLORS.secondaryText,
-                  transform: [{ translateY: labelTranslateY }, { scale: labelScale }]
+                  transform: staticLabel
+                    ? []
+                    : [{ translateY: labelTranslateY }, { scale: labelScale }]
                 }
               ]}
             >
@@ -348,9 +360,7 @@ export const FloatingLabelInput = forwardRef<FocusableInputHandle, FloatingLabel
             </Animated.Text>
 
             <View style={styles.inputRow}>
-              {prefixText ? (
-                <Text style={styles.prefixText}>{prefixText}</Text>
-              ) : null}
+              {prefixText ? <Text style={styles.prefixText}>{prefixText}</Text> : null}
               <TextInput
                 ref={inputRef}
                 value={value}
@@ -423,8 +433,7 @@ export function PasswordStrengthMeter({ password }: { password: string }) {
             style={[
               styles.strengthBar,
               {
-                backgroundColor:
-                  seg <= strength.level ? strength.color : AUTH_COLORS.borderNeutral
+                backgroundColor: seg <= strength.level ? strength.color : AUTH_COLORS.borderNeutral
               }
             ]}
           />
@@ -641,7 +650,7 @@ const styles = StyleSheet.create({
     backgroundColor: AUTH_COLORS.creamTabBg,
     borderRadius: 16,
     padding: 4,
-    height: 48,
+    minHeight: 48,
     position: 'relative',
     marginBottom: 18
   },
@@ -665,6 +674,9 @@ const styles = StyleSheet.create({
     zIndex: 1
   },
   segmentText: {
+    flexShrink: 1,
+    textAlign: 'center',
+    paddingVertical: 6,
     fontSize: 14,
     fontWeight: '700',
     letterSpacing: 0.2
@@ -694,6 +706,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 4
   },
+  staticLabel: { fontSize: 12, fontWeight: '600' },
   floatingLabel: {
     position: 'absolute',
     left: 0,
@@ -725,8 +738,8 @@ const styles = StyleSheet.create({
   },
   rightBtn: {
     marginLeft: 8,
-    minWidth: 32,
-    minHeight: 32,
+    minWidth: 44,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center'
   },
@@ -774,7 +787,7 @@ const styles = StyleSheet.create({
     textAlign: 'right'
   },
   submitBtn: {
-    height: 56,
+    minHeight: 56,
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
@@ -791,6 +804,9 @@ const styles = StyleSheet.create({
     gap: 9
   },
   submitText: {
+    flexShrink: 1,
+    textAlign: 'center',
+    paddingVertical: 6,
     fontSize: 16,
     fontWeight: '700',
     color: AUTH_COLORS.creamBg,
@@ -842,7 +858,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    height: 52,
+    minHeight: 52,
     borderRadius: 15,
     backgroundColor: AUTH_COLORS.white,
     borderWidth: 1,
@@ -867,6 +883,9 @@ const styles = StyleSheet.create({
     color: '#4285F4'
   },
   googleText: {
+    flexShrink: 1,
+    textAlign: 'center',
+    paddingVertical: 6,
     fontSize: 14.5,
     fontWeight: '700',
     color: AUTH_COLORS.primaryText
@@ -876,11 +895,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    height: 52,
+    minHeight: 52,
     borderRadius: 15,
     backgroundColor: '#141414'
   },
   appleText: {
+    flexShrink: 1,
+    textAlign: 'center',
+    paddingVertical: 6,
     fontSize: 14.5,
     fontWeight: '700',
     color: AUTH_COLORS.white

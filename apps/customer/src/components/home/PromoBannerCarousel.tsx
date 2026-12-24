@@ -7,31 +7,31 @@ import {
   ScrollView,
   StyleSheet,
   TouchableOpacity,
-  useWindowDimensions,
   View
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { Language } from '@quickcut/shared';
-import { AppText } from '@quickcut/ui';
-import {
-  PROMO_BANNERS,
-  type PromoBannerAction,
-  TRIMLY_COLORS
-} from '../../constants/homeRedesign';
+import { useResponsiveLayout, AppText } from '@quickcut/ui';
+import { PROMO_BANNERS, type PromoBannerAction, TRIMLY_COLORS } from '../../constants/homeRedesign';
 
 interface PromoBannerCarouselProps {
   language?: Language;
   onPressBanner: (action: PromoBannerAction) => void;
 }
 
-export function PromoBannerCarousel({
-  language = 'en',
-  onPressBanner
-}: PromoBannerCarouselProps) {
-  const { width } = useWindowDimensions();
-  const cardWidth = Math.max(260, width - 32);
+export function PromoBannerCarousel({ language = 'en', onPressBanner }: PromoBannerCarouselProps) {
+  const { usableWidth, stack } = useResponsiveLayout();
+  const [viewport, setViewport] = useState(usableWidth);
+  const cardWidth = Math.max(1, viewport - 32);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const previousWidth = useRef(cardWidth);
+  useEffect(() => {
+    if (previousWidth.current !== cardWidth) {
+      previousWidth.current = cardWidth;
+      scrollRef.current?.scrollTo({ x: activeIndex * cardWidth, animated: false });
+    }
+  }, [activeIndex, cardWidth]);
   const [isInteracting, setIsInteracting] = useState(false);
   const [isAppActive, setIsAppActive] = useState(AppState.currentState === 'active');
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -75,11 +75,11 @@ export function PromoBannerCarousel({
   };
 
   return (
-    <View style={styles.wrapper}>
+    <View style={styles.wrapper} onLayout={e => setViewport(e.nativeEvent.layout.width)}>
       <ScrollView
         ref={scrollRef}
         horizontal
-        pagingEnabled
+        snapToInterval={cardWidth}
         showsHorizontalScrollIndicator={false}
         onScrollBeginDrag={() => setIsInteracting(true)}
         onMomentumScrollEnd={handleMomentumEnd}
@@ -98,19 +98,25 @@ export function PromoBannerCarousel({
               <AppText variant="subheading" weight="800" style={{ color: TRIMLY_COLORS.white }}>
                 {language === 'ta' ? banner.titleTa : banner.titleEn}
               </AppText>
-              <AppText variant="caption" numberOfLines={2} style={{ color: '#E7DAC6' }}>
+              <AppText variant="caption" style={{ color: '#E7DAC6' }}>
                 {language === 'ta' ? banner.subtitleTa : banner.subtitleEn}
               </AppText>
               <View style={styles.ctaPill}>
-                <AppText variant="micro" weight="800" style={{ color: TRIMLY_COLORS.darkBrown }}>
+                <AppText
+                  variant="micro"
+                  weight="800"
+                  style={{ flexShrink: 1, color: TRIMLY_COLORS.darkBrown }}
+                >
                   {language === 'ta' ? banner.ctaTa : banner.ctaEn}
                 </AppText>
                 <Ionicons name="arrow-forward" size={12} color={TRIMLY_COLORS.darkBrown} />
               </View>
             </View>
-            <View style={styles.iconCircle}>
-              <Ionicons name={banner.icon} size={28} color={TRIMLY_COLORS.gold} />
-            </View>
+            {!stack ? (
+              <View style={styles.iconCircle}>
+                <Ionicons name={banner.icon} size={28} color={TRIMLY_COLORS.gold} />
+              </View>
+            ) : null}
           </TouchableOpacity>
         ))}
       </ScrollView>

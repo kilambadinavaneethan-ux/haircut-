@@ -10,11 +10,10 @@ import {
   Platform,
   StyleSheet,
   TouchableOpacity,
-  useWindowDimensions,
   View
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '@quickcut/ui';
+import { useResponsiveLayout, useTheme } from '@quickcut/ui';
 
 export type SheetSnapState = 'normal' | 'expanded';
 
@@ -49,12 +48,13 @@ export function SalonDetailBottomSheet({
 }: SalonDetailBottomSheetProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { height: windowHeight } = useWindowDimensions();
+  const { height: windowHeight, short, stack, usableWidth } = useResponsiveLayout();
+  const flowFooter = short || stack;
 
   // Constant height = windowHeight - insets.top; only transform.translateY animates for zero jumps
-  const maxSheetHeight = Math.max(420, windowHeight - insets.top);
+  const maxSheetHeight = Math.max(1, windowHeight - insets.top);
   // NORMAL state leaves ~14% backdrop visible (sheet fills ~86% of available screen height)
-  const normalTranslateY = Math.round(maxSheetHeight * 0.14);
+  const normalTranslateY = short ? 0 : Math.round(maxSheetHeight * 0.14);
   const expandedTranslateY = 0;
   const closedTranslateY = windowHeight;
 
@@ -65,7 +65,9 @@ export function SalonDetailBottomSheet({
 
   const sheetTranslateY = useRef(new Animated.Value(windowHeight)).current;
   const scrollY = useRef(new Animated.Value(0)).current;
-  const scrollViewRef = useRef<{ scrollTo: (opts: { y: number; animated?: boolean }) => void } | null>(null);
+  const scrollViewRef = useRef<{
+    scrollTo: (opts: { y: number; animated?: boolean }) => void;
+  } | null>(null);
 
   const snapStateRef = useRef<SheetSnapState>('normal');
   const scrollOffsetRef = useRef(0);
@@ -155,6 +157,9 @@ export function SalonDetailBottomSheet({
     }
   }, [resetKey, visible, scrollY, animateToSnap]);
 
+  useEffect(() => {
+    if (visible) animateToSnap(snapStateRef.current);
+  }, [normalTranslateY, visible, animateToSnap]);
   const toggleSnapState = useCallback(() => {
     animateToSnap(snapStateRef.current === 'expanded' ? 'normal' : 'expanded');
   }, [animateToSnap]);
@@ -217,9 +222,7 @@ export function SalonDetailBottomSheet({
         },
         onPanResponderMove: (_evt, gesture) => {
           if (gesture.dy <= 0) {
-            sheetTranslateY.setValue(
-              snapStateRef.current === 'expanded' ? 0 : normalYRef.current
-            );
+            sheetTranslateY.setValue(snapStateRef.current === 'expanded' ? 0 : normalYRef.current);
             return;
           }
           const base = snapStateRef.current === 'expanded' ? 0 : normalYRef.current;
@@ -331,11 +334,14 @@ export function SalonDetailBottomSheet({
             styles.sheet,
             {
               height: maxSheetHeight,
+              left: insets.left + Math.max(0, (usableWidth - 760) / 2),
+              right: insets.right + Math.max(0, (usableWidth - 760) / 2),
               borderTopLeftRadius: snapState === 'expanded' ? 14 : 22,
               borderTopRightRadius: snapState === 'expanded' ? 14 : 22,
               backgroundColor: theme.colors.surface,
               borderColor: theme.colors.border,
-              paddingBottom: Math.max(insets.bottom, 10),
+              paddingBottom:
+                Math.max(insets.bottom, 10) + (snapState === 'normal' ? normalTranslateY : 0),
               transform: [{ translateY: sheetTranslateY }]
             },
             theme.shadows.lg
@@ -381,10 +387,15 @@ export function SalonDetailBottomSheet({
               {tabs ? <View style={styles.inlineTabsWrap}>{tabs}</View> : null}
 
               <View style={styles.tabContentWrap}>{children}</View>
+              {flowFooter && footer ? (
+                <View style={[styles.footerWrap, { borderTopColor: theme.colors.borderSubtle }]}>
+                  {footer}
+                </View>
+              ) : null}
             </Animated.ScrollView>
 
             {/* Compact Header Overlay (fades in BEFORE cover buttons leave viewport) */}
-            {compactHeader ? (
+            {compactHeader && !flowFooter ? (
               <Animated.View
                 pointerEvents={showStickyControls ? 'auto' : 'none'}
                 style={[
@@ -401,7 +412,7 @@ export function SalonDetailBottomSheet({
             ) : null}
 
             {/* Sticky Tabs Overlay (docks directly beneath compactHeader once hero scrolls away) */}
-            {tabs ? (
+            {tabs && !flowFooter ? (
               <Animated.View
                 pointerEvents={tabsDocked ? 'auto' : 'none'}
                 style={[
@@ -418,7 +429,7 @@ export function SalonDetailBottomSheet({
             ) : null}
           </View>
 
-          {footer ? (
+          {footer && !flowFooter ? (
             <View
               style={[
                 styles.footerWrap,

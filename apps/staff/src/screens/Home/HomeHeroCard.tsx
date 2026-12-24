@@ -1,3 +1,4 @@
+import { useResponsiveLayout } from '@quickcut/ui';
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -68,6 +69,7 @@ export function HomeHeroCard({
   onViewSalonInfo
 }: HomeHeroCardProps) {
   const theme = useTheme();
+  const layout = useResponsiveLayout();
   const [menuVisible, setMenuVisible] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -141,19 +143,13 @@ export function HomeHeroCard({
             size={44}
           />
           <View style={styles.identityCol}>
-            <AppText variant="caption" color="onInk" style={styles.greeting} numberOfLines={1}>
+            <AppText variant="caption" color="onInk" style={styles.greeting}>
               {greeting}, {firstName}
             </AppText>
-            <AppText
-              variant="subheading"
-              color="onInk"
-              weight="800"
-              numberOfLines={2}
-              style={styles.salonName}
-            >
+            <AppText variant="subheading" color="onInk" weight="800" style={styles.salonName}>
               {assignedShop.name}
             </AppText>
-            <AppText variant="caption" color="accent" weight="600" numberOfLines={1}>
+            <AppText variant="caption" color="accent" weight="600">
               {statusLabel} · {salonTypeLabel}
             </AppText>
           </View>
@@ -184,7 +180,7 @@ export function HomeHeroCard({
           ]}
         >
           <View style={[styles.availDot, { backgroundColor: availColor }]} />
-          <AppText variant="caption" color="onInk" weight="700" numberOfLines={1}>
+          <AppText variant="caption" color="onInk" weight="700">
             {availLabel}
             {remainingMs > 0 ? ` · ${formatCountdownMmSs(remainingMs)}` : ''}
           </AppText>
@@ -211,34 +207,82 @@ export function HomeHeroCard({
         ) : null}
 
         {/* Compact Horizontal Statistics Row */}
-        <View style={[styles.statsRow, { borderTopColor: theme.colors.accentBorder }]}>
-          <View style={styles.statCol}>
-            <AppText variant="micro" color="onInk" style={styles.statLabel} numberOfLines={1}>
+        <View
+          style={[
+            styles.statsRow,
+            layout.stack && { flexDirection: 'column', alignItems: 'stretch', gap: 8 },
+            { borderTopColor: theme.colors.accentBorder }
+          ]}
+        >
+          <View
+            style={[
+              styles.statCol,
+              layout.stack && {
+                flex: 0,
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap'
+              }
+            ]}
+          >
+            <AppText variant="micro" color="onInk" style={styles.statLabel}>
               {staffT('waiting', language)}
             </AppText>
-            <AppText variant="heading" color="accent" weight="800" numberOfLines={1}>
+            <AppText variant="heading" color="accent" weight="800">
               {waitingCount}
             </AppText>
           </View>
 
-          <View style={[styles.statSep, { backgroundColor: theme.colors.accentBorder }]} />
+          <View
+            style={[
+              styles.statSep,
+              layout.stack && { display: 'none' },
+              { backgroundColor: theme.colors.accentBorder }
+            ]}
+          />
 
-          <View style={styles.statCol}>
-            <AppText variant="micro" color="onInk" style={styles.statLabel} numberOfLines={1}>
+          <View
+            style={[
+              styles.statCol,
+              layout.stack && {
+                flex: 0,
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap'
+              }
+            ]}
+          >
+            <AppText variant="micro" color="onInk" style={styles.statLabel}>
               {staffT('in_chair', language)}
             </AppText>
-            <AppText variant="heading" color="accent" weight="800" numberOfLines={1}>
+            <AppText variant="heading" color="accent" weight="800">
               {inChairEntry ? 1 : 0}
             </AppText>
           </View>
 
-          <View style={[styles.statSep, { backgroundColor: theme.colors.accentBorder }]} />
+          <View
+            style={[
+              styles.statSep,
+              layout.stack && { display: 'none' },
+              { backgroundColor: theme.colors.accentBorder }
+            ]}
+          />
 
-          <View style={styles.statCol}>
-            <AppText variant="micro" color="onInk" style={styles.statLabel} numberOfLines={1}>
+          <View
+            style={[
+              styles.statCol,
+              layout.stack && {
+                flex: 0,
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap'
+              }
+            ]}
+          >
+            <AppText variant="micro" color="onInk" style={styles.statLabel}>
               {staffT('served_today', language)}
             </AppText>
-            <AppText variant="heading" color="accent" weight="800" numberOfLines={1}>
+            <AppText variant="heading" color="accent" weight="800">
               {servedTodayCount}
             </AppText>
           </View>
@@ -276,7 +320,9 @@ export function HomeHeroCard({
                 name={isQueuePaused ? 'play-circle-outline' : 'pause-circle-outline'}
                 size={20}
                 color={
-                  isQueuePaused ? theme.colors.status.success.solid : theme.colors.status.warning.solid
+                  isQueuePaused
+                    ? theme.colors.status.success.solid
+                    : theme.colors.status.warning.solid
                 }
               />
               <View style={styles.menuItemTextCol}>
@@ -351,7 +397,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    minHeight: 34
+    minHeight: 48
   },
   availDot: {
     width: 8,
@@ -381,9 +427,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 1
   },
-  statLabel: {
-    opacity: 0.78
-  },
+  statLabel: { flexShrink: 1, opacity: 0.78 },
   statSep: {
     width: 1,
     height: 26,

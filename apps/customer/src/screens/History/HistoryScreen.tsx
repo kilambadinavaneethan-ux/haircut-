@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   RefreshControl,
+  ScrollView,
   SectionList,
   StyleSheet,
   TouchableOpacity,
@@ -8,12 +9,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import {
-  AppText,
-  ErrorBanner,
-  UI_FLOATING_TAB_BAR_HEIGHT,
-  useTheme
-} from '@quickcut/ui';
+import { AppText, ErrorBanner, useTabBarHeight, useTheme } from '@quickcut/ui';
 import { TrimlyLoader } from '../../components/loading';
 import { useVisitHistory } from '../../hooks/useVisitHistory';
 import {
@@ -53,6 +49,7 @@ export function HistoryScreen({
   onNavigateToLiveQueue,
   onRebookShop
 }: HistoryScreenProps) {
+  const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState<HistoryTabKey>('upcoming');
@@ -105,13 +102,13 @@ export function HistoryScreen({
     [upcomingCount]
   );
 
-  const bottomListPadding = UI_FLOATING_TAB_BAR_HEIGHT + Math.max(insets.bottom, 8) + 20;
+  const bottomListPadding = tabBarHeight + Math.max(insets.bottom, 8) + 20;
 
   if (loading) {
     return (
       <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
         <View style={styles.header}>
-          <AppText variant="title" weight="800" numberOfLines={1}>
+          <AppText variant="title" weight="800">
             Bookings & History
           </AppText>
         </View>
@@ -124,14 +121,17 @@ export function HistoryScreen({
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Compact Header */}
       <View style={styles.header}>
-        <AppText variant="title" weight="800" numberOfLines={1}>
+        <AppText variant="title" weight="800">
           Bookings & History
         </AppText>
       </View>
 
       {/* Three Compact Category Tabs */}
-      <View
-        style={[
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ flexGrow: 0, flexShrink: 0 }}
+        contentContainerStyle={[
           styles.tabsBar,
           {
             borderBottomColor: theme.colors.borderSubtle
@@ -158,14 +158,13 @@ export function HistoryScreen({
                 variant="caption"
                 weight={selected ? '800' : '600'}
                 color={selected ? 'ink' : 'secondary'}
-                numberOfLines={1}
               >
                 {tab.label}
               </AppText>
             </TouchableOpacity>
           );
         })}
-      </View>
+      </ScrollView>
 
       {errorMessage ? (
         <View style={styles.errorWrap}>
@@ -226,7 +225,13 @@ export function HistoryScreen({
         ListFooterComponent={
           loadingMore && activeTab !== 'upcoming' ? (
             <View style={styles.loadingMoreWrap}>
-              <TrimlyLoader type="inline" context="appointments" size={26} showMessage={false} colorOverride={theme.colors.ink} />
+              <TrimlyLoader
+                type="inline"
+                context="appointments"
+                size={26}
+                showMessage={false}
+                colorOverride={theme.colors.ink}
+              />
             </View>
           ) : undefined
         }
@@ -268,13 +273,15 @@ const styles = StyleSheet.create({
     paddingBottom: 8
   },
   tabsBar: {
+    flexGrow: 1,
     flexDirection: 'row',
     paddingHorizontal: 16,
     borderBottomWidth: StyleSheet.hairlineWidth,
     gap: 12
   },
   tabButton: {
-    flex: 1,
+    flexGrow: 1,
+    paddingHorizontal: 4,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

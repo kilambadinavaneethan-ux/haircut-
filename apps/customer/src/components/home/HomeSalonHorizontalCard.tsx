@@ -7,7 +7,7 @@ import {
   getApprovedSalonCoverUrl,
   type Language
 } from '@quickcut/shared';
-import { AppText, SalonCoverPhoto, SalonTypeBadge } from '@quickcut/ui';
+import { useResponsiveLayout, AppText, SalonCoverPhoto, SalonTypeBadge } from '@quickcut/ui';
 import { TRIMLY_COLORS } from '../../constants/homeRedesign';
 import { formatCompactDistance } from '../../utils/discoveryFilters';
 import type { ShopWithQueueInfo } from '../../utils/geo';
@@ -35,6 +35,8 @@ export function HomeSalonHorizontalCard({
   onPress,
   onToggleFavourite
 }: HomeSalonHorizontalCardProps) {
+  const { contentWidth, fontScale } = useResponsiveLayout();
+  const cardWidth = Math.min(contentWidth, Math.round(244 * Math.min(1.4, Math.max(1, fontScale))));
   const availability = evaluateShopBookingAvailability(shop, {
     queueLength: shop.queueLength
   });
@@ -45,18 +47,23 @@ export function HomeSalonHorizontalCard({
       ? (shop as unknown as { rating?: number | null }).rating
       : null;
 
-  const waitLabel = shop.stale || shop.estimatedWaitMinutes < 0
-    ? language === 'ta'
-      ? 'இணைப்பு இல்லை'
-      : 'Queue offline'
-    : shop.estimatedWaitMinutes === 0
+  const waitLabel =
+    shop.stale || shop.estimatedWaitMinutes < 0
       ? language === 'ta'
-        ? 'உடனடி சேவை'
-        : 'No wait'
-      : `${shop.estimatedWaitMinutes} min wait`;
+        ? 'இணைப்பு இல்லை'
+        : 'Queue offline'
+      : shop.estimatedWaitMinutes === 0
+        ? language === 'ta'
+          ? 'உடனடி சேவை'
+          : 'No wait'
+        : `${shop.estimatedWaitMinutes} min wait`;
 
   return (
-    <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.86}>
+    <TouchableOpacity
+      style={[styles.card, { width: cardWidth }]}
+      onPress={onPress}
+      activeOpacity={0.86}
+    >
       <SalonCoverPhoto
         name={shop.name}
         logoUrl={shop.logo_url}
@@ -112,7 +119,7 @@ export function HomeSalonHorizontalCard({
           <AppText
             variant="body"
             weight="800"
-            numberOfLines={1}
+            numberOfLines={2}
             style={[styles.title, { color: TRIMLY_COLORS.textPrimary }]}
           >
             {shop.name}
@@ -142,8 +149,8 @@ export function HomeSalonHorizontalCard({
             <AppText
               variant="micro"
               weight="700"
-              numberOfLines={1}
-              style={{ color: TRIMLY_COLORS.darkBrown }}
+
+              style={{ flexShrink: 1, color: TRIMLY_COLORS.darkBrown }}
             >
               {typeof totalMinutes === 'number' && typeof travelMinutes === 'number'
                 ? `${travelMinutes}m travel • ${shop.estimatedWaitMinutes}m wait`
@@ -164,7 +171,6 @@ export function HomeSalonHorizontalCard({
 
 const styles = StyleSheet.create({
   card: {
-    width: 244,
     backgroundColor: TRIMLY_COLORS.white,
     borderRadius: 18,
     borderWidth: 1,
@@ -204,11 +210,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between'
   },
-  statusPill: {
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3
-  },
+  statusPill: { flexShrink: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
   statusOpen: {
     backgroundColor: '#DCFCE7'
   },
@@ -248,12 +250,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2
   },
-  badgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6
-  },
+  badgeRow: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', gap: 6 },
   footerRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

@@ -161,7 +161,11 @@ export function RatingBottomSheet({
     try {
       const hasStylistRating =
         Boolean(record.barberName) &&
-        (stylistOverall > 0 || stylistSkill > 0 || stylistComm > 0 || stylistHygiene > 0 || stylistBehaviour > 0);
+        (stylistOverall > 0 ||
+          stylistSkill > 0 ||
+          stylistComm > 0 ||
+          stylistHygiene > 0 ||
+          stylistBehaviour > 0);
 
       const res = await submitVerifiedFeedback({
         shopId: record.shopId,
@@ -262,7 +266,8 @@ export function RatingBottomSheet({
                   <AppText variant="body" weight="700" style={styles.rewardTitle}>
                     Feedback Credits Earned
                   </AppText>
-                ) : rewardCtx.claimStatus === 'pending_verification' || rewardCtx.claimStatus === 'held' ? (
+                ) : rewardCtx.claimStatus === 'pending_verification' ||
+                  rewardCtx.claimStatus === 'held' ? (
                   <AppText variant="body" weight="700" style={styles.rewardTitle}>
                     Reward Under Verification
                   </AppText>
@@ -281,9 +286,11 @@ export function RatingBottomSheet({
 
             {rewardCtx.claimStatus === 'issued' ? (
               <AppText variant="caption" style={styles.rewardBody}>
-                You have already earned feedback credits from this salon. You can still update your review.
+                You have already earned feedback credits from this salon. You can still update your
+                review.
               </AppText>
-            ) : rewardCtx.claimStatus === 'pending_verification' || rewardCtx.claimStatus === 'held' ? (
+            ) : rewardCtx.claimStatus === 'pending_verification' ||
+              rewardCtx.claimStatus === 'held' ? (
               <AppText variant="caption" style={styles.rewardBody}>
                 Your feedback reward is under verification.
               </AppText>
@@ -309,9 +316,9 @@ export function RatingBottomSheet({
             {showHowRewardsWork ? (
               <View style={styles.howBox}>
                 <AppText variant="caption" style={styles.rewardBody}>
-                  • One verified lifetime feedback reward per salon.{'\n'}
-                  • Positive and negative honest ratings earn identical credits.{'\n'}
-                  • Holding period: {rewardCtx.holdingHours}h verification before spendable balance.
+                  • One verified lifetime feedback reward per salon.{'\n'}• Positive and negative
+                  honest ratings earn identical credits.{'\n'}• Holding period:{' '}
+                  {rewardCtx.holdingHours}h verification before spendable balance.
                 </AppText>
               </View>
             ) : null}
@@ -336,7 +343,11 @@ export function RatingBottomSheet({
               }
             ]}
           >
-            <Ionicons name="checkmark-circle-outline" size={16} color={theme.colors.status.success.text} />
+            <Ionicons
+              name="checkmark-circle-outline"
+              size={16}
+              color={theme.colors.status.success.text}
+            />
             <AppText variant="caption" weight="700" color="success" style={{ flex: 1 }}>
               {successMsg}
             </AppText>
@@ -344,7 +355,12 @@ export function RatingBottomSheet({
         ) : null}
 
         {/* SECTION 1 — Overall Experience */}
-        <View style={[styles.sectionCard, { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border }]}>
+        <View
+          style={[
+            styles.sectionCard,
+            { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border }
+          ]}
+        >
           <AppText variant="body" weight="700">
             1. Overall Experience *
           </AppText>
@@ -376,7 +392,12 @@ export function RatingBottomSheet({
         </View>
 
         {/* SECTION 2 — Salon Quality */}
-        <View style={[styles.sectionCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+        <View
+          style={[
+            styles.sectionCard,
+            { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+          ]}
+        >
           <AppText variant="body" weight="700">
             2. Salon Quality (Optional)
           </AppText>
@@ -409,7 +430,12 @@ export function RatingBottomSheet({
         </View>
 
         {/* SECTION 3 — Quick Questions */}
-        <View style={[styles.sectionCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+        <View
+          style={[
+            styles.sectionCard,
+            { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+          ]}
+        >
           <AppText variant="body" weight="700">
             3. Quick Questions
           </AppText>
@@ -452,7 +478,12 @@ export function RatingBottomSheet({
         </View>
 
         {/* SECTION 4 — Quick Feedback Tags */}
-        <View style={[styles.sectionCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+        <View
+          style={[
+            styles.sectionCard,
+            { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+          ]}
+        >
           <AppText variant="body" weight="700">
             4. Quick Feedback Tags
           </AppText>
@@ -474,7 +505,10 @@ export function RatingBottomSheet({
                     }
                   ]}
                 >
-                  <AppText variant="caption" style={{ color: active ? '#166534' : theme.colors.text }}>
+                  <AppText
+                    variant="caption"
+                    style={{ color: active ? '#166534' : theme.colors.text }}
+                  >
                     {tag}
                   </AppText>
                 </TouchableOpacity>
@@ -499,7 +533,10 @@ export function RatingBottomSheet({
                     }
                   ]}
                 >
-                  <AppText variant="caption" style={{ color: active ? '#991B1B' : theme.colors.text }}>
+                  <AppText
+                    variant="caption"
+                    style={{ color: active ? '#991B1B' : theme.colors.text }}
+                  >
                     {tag}
                   </AppText>
                 </TouchableOpacity>
@@ -510,7 +547,12 @@ export function RatingBottomSheet({
 
         {/* SECTION 5 — Rate Your Stylist */}
         {record.barberName ? (
-          <View style={[styles.sectionCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+          <View
+            style={[
+              styles.sectionCard,
+              { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+            ]}
+          >
             <AppText variant="body" weight="700">
               5. Rate Your Stylist — {record.barberName}
             </AppText>
@@ -580,7 +622,12 @@ const styles = StyleSheet.create({
   },
   rewardTitle: { color: '#FFFFFF' },
   rewardBody: { color: '#FAF8F3', opacity: 0.92 },
-  rewardMetaRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 },
+  rewardMetaRow: {
+    flexWrap: 'wrap',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 2
+  },
   rewardMetaText: { color: '#C9A968' },
   rewardFairNote: { color: '#E7D7B7', fontStyle: 'italic' },
   howLink: { color: '#C9A968', textDecorationLine: 'underline' },
@@ -597,11 +644,17 @@ const styles = StyleSheet.create({
     gap: 8
   },
   starsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  starButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
+  starButton: {
+    flexShrink: 1,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
   catRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   miniStarsRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   questionBlock: { gap: 4 },
-  answerRow: { flexDirection: 'row', gap: 8 },
+  answerRow: { flexWrap: 'wrap', flexDirection: 'row', gap: 8 },
   answerChip: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 14, borderWidth: 1 },
   tagsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tagChip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, borderWidth: 1 },
@@ -615,7 +668,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1
   },
-  footerRow: { flexDirection: 'row', gap: 10 },
-  cancelBtn: { flex: 1 },
-  submitBtn: { flex: 2 }
+  footerRow: { flexWrap: 'wrap', flexDirection: 'row', gap: 10 },
+  cancelBtn: { flexGrow: 1, flexBasis: 110 },
+  submitBtn: { flexGrow: 2, flexBasis: 158 }
 });

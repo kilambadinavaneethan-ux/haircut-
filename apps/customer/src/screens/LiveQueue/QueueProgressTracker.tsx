@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type QueueEntryWithDetails } from '@quickcut/shared';
-import { AppText, useTheme } from '@quickcut/ui';
+import { useResponsiveLayout, AppText, useTheme } from '@quickcut/ui';
 import { type QueueProgressStepState, resolveQueueProgressSteps } from '../../utils/queueUi';
 
 interface QueueProgressTrackerProps {
@@ -12,6 +12,7 @@ interface QueueProgressTrackerProps {
 
 export function QueueProgressTracker({ status, checkedInAt }: QueueProgressTrackerProps) {
   const theme = useTheme();
+  const { stack } = useResponsiveLayout();
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -80,7 +81,7 @@ export function QueueProgressTracker({ status, checkedInAt }: QueueProgressTrack
         }
       ]}
     >
-      <View style={styles.stepsRow}>
+      <View style={[styles.stepsRow, stack && { flexDirection: 'column' }]}>
         {steps.map((step, index) => {
           const colors = getStepColors(step.state);
           const isLast = index === steps.length - 1;
@@ -89,7 +90,9 @@ export function QueueProgressTracker({ status, checkedInAt }: QueueProgressTrack
 
           return (
             <React.Fragment key={step.key}>
-              <View style={styles.stepItem}>
+              <View
+                style={[styles.stepItem, stack && { width: '100%', flexDirection: 'row', gap: 10 }]}
+              >
                 <Animated.View
                   style={[
                     styles.dot,
@@ -113,7 +116,7 @@ export function QueueProgressTracker({ status, checkedInAt }: QueueProgressTrack
                   weight={step.state === 'active' || step.state === 'done' ? '700' : '500'}
                   color={colors.labelColor}
                   align="center"
-                  numberOfLines={2}
+                  numberOfLines={stack ? undefined : 2}
                   style={styles.stepLabel}
                 >
                   {step.label}
@@ -124,6 +127,7 @@ export function QueueProgressTracker({ status, checkedInAt }: QueueProgressTrack
                 <View
                   style={[
                     styles.connector,
+                    stack && { flex: 0, width: 2, height: 12, marginLeft: 10, marginTop: 0 },
                     {
                       backgroundColor:
                         step.state === 'done' && nextDone
@@ -171,10 +175,7 @@ const styles = StyleSheet.create({
     height: 7,
     borderRadius: 4
   },
-  stepLabel: {
-    fontSize: 10,
-    lineHeight: 13
-  },
+  stepLabel: { flexShrink: 1, fontSize: 10, lineHeight: 13 },
   connector: {
     flex: 1,
     height: 2,

@@ -102,11 +102,9 @@ const styles = StyleSheet.create({
   fields: {
     gap: 14
   },
-  footerActions: {
-    flexDirection: 'row',
-    gap: 10
-  },
+  footerActions: { flexWrap: 'wrap', flexDirection: 'row', gap: 10 },
   actionBtn: {
-    flex: 1
+    flexBasis: 132,
+    flexGrow: 1
   }
 });

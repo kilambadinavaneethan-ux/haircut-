@@ -166,7 +166,13 @@ export const QRCodeDisplay = React.memo(function QRCodeDisplay({
       >
         {!imageSource ? (
           <View style={[styles.loadingBox, { width: size, height: size }]}>
-            <TrimlyLoader type="inline" context="queue" size={28} showMessage={false} colorOverride={theme.colors.accent} />
+            <TrimlyLoader
+              type="inline"
+              context="queue"
+              size={28}
+              showMessage={false}
+              colorOverride={theme.colors.accent}
+            />
           </View>
         ) : (
           <Image
@@ -195,6 +201,7 @@ export const QRCodeDisplay = React.memo(function QRCodeDisplay({
 
 const styles = StyleSheet.create({
   outerFrame: {
+    maxWidth: '100%',
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
@@ -213,10 +220,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  labelText: {
-    letterSpacing: 0.6,
-    textTransform: 'uppercase'
-  },
+  labelText: { flexShrink: 1, textAlign: 'center', letterSpacing: 0.6, textTransform: 'uppercase' },
   cornerBracket: {
     position: 'absolute',
     width: 12,

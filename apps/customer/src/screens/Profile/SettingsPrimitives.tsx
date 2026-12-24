@@ -1,12 +1,5 @@
 import React, { useRef } from 'react';
-import {
-  Animated,
-  Pressable,
-  StyleProp,
-  StyleSheet,
-  View,
-  ViewStyle
-} from 'react-native';
+import { Animated, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppText, type IoniconName, useTheme } from '@quickcut/ui';
 
@@ -107,16 +100,11 @@ export function SettingsRow({
         </View>
 
         <View style={styles.textCol}>
-          <AppText
-            variant="body"
-            weight="600"
-            color={destructive ? 'danger' : 'primary'}
-            numberOfLines={1}
-          >
+          <AppText variant="body" weight="600" color={destructive ? 'danger' : 'primary'}>
             {title}
           </AppText>
           {subtitle ? (
-            <AppText variant="caption" color="secondary" numberOfLines={2}>
+            <AppText variant="caption" color="secondary">
               {subtitle}
             </AppText>
           ) : null}
@@ -132,7 +120,7 @@ export function SettingsRow({
               }
             ]}
           >
-            <AppText variant="micro" weight="800" color="accent" numberOfLines={1}>
+            <AppText variant="micro" weight="800" color="accent">
               {badge}
             </AppText>
           </View>
@@ -142,7 +130,7 @@ export function SettingsRow({
           <View style={styles.trailingWrap}>{trailing}</View>
         ) : trailingText ? (
           <View style={styles.trailingTextWrap}>
-            <AppText variant="caption" color="muted" weight="600">
+            <AppText variant="caption" color="muted" weight="600" style={{ flexShrink: 1 }}>
               {trailingText}
             </AppText>
             {onPress ? (
@@ -200,22 +188,13 @@ const styles = StyleSheet.create({
     minHeight: 54,
     justifyContent: 'center'
   },
-  rowMain: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 30
-  },
+  rowMain: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 30 },
   iconWrap: {
     width: 24,
     alignItems: 'center',
     justifyContent: 'center'
   },
-  textCol: {
-    flex: 1,
-    minWidth: 0,
-    gap: 1
-  },
+  textCol: { flexGrow: 1, flexBasis: 144, minWidth: 0, gap: 1 },
   badgePill: {
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -229,6 +208,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   trailingTextWrap: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,

@@ -51,7 +51,7 @@ export const HistoryVisitCard = React.memo(function HistoryVisitCard({
           uri={(record as { shopLogoUrl?: string | null }).shopLogoUrl ?? null}
           size={44}
         />
-        <AppText variant="body" weight="700" numberOfLines={1} style={styles.shopName}>
+        <AppText variant="body" weight="700" style={styles.shopName}>
           {record.shopName}
         </AppText>
 
@@ -67,7 +67,7 @@ export const HistoryVisitCard = React.memo(function HistoryVisitCard({
           variant="caption"
           weight="600"
           color="secondary"
-          numberOfLines={1}
+
           style={styles.serviceName}
         >
           {record.serviceName}
@@ -82,7 +82,7 @@ export const HistoryVisitCard = React.memo(function HistoryVisitCard({
 
       {/* Row 3: Date/time (+ duration on upcoming) + Rating / View Details */}
       <View style={styles.bottomRow}>
-        <AppText variant="micro" color="muted" numberOfLines={1} style={styles.dateText}>
+        <AppText variant="micro" color="muted" style={styles.dateText}>
           {dateLine}
         </AppText>
 
@@ -107,35 +107,40 @@ const styles = StyleSheet.create({
     gap: 6
   },
   topRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8
   },
   shopName: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 138,
     minWidth: 0
   },
   topRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    flexShrink: 0
+    flexShrink: 1
   },
   middleRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10
   },
   serviceName: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 138,
     minWidth: 0
   },
   priceText: {
     flexShrink: 0
   },
   bottomRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -143,7 +148,8 @@ const styles = StyleSheet.create({
     marginTop: 2
   },
   dateText: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 138,
     minWidth: 0
   }
 });

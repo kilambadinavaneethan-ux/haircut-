@@ -1,10 +1,11 @@
+import { useResponsiveLayout } from '@quickcut/ui';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Modal, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { AppText, EmptyState, ErrorBanner, IconButton, useTheme } from '@quickcut/ui';
+import { scannerSize, AppText, EmptyState, ErrorBanner, IconButton, useTheme } from '@quickcut/ui';
 import { QRScannerManualEntry } from './QRScannerManualEntry';
 
 interface StaffQRScannerModalProps {
@@ -15,6 +16,9 @@ interface StaffQRScannerModalProps {
 
 export function StaffQRScannerModal({ visible, onClose, onVerifyCode }: StaffQRScannerModalProps) {
   const theme = useTheme();
+  const layout = useResponsiveLayout();
+  const cameraHeight = Math.max(204, Math.min(480, layout.usableHeight * 0.51));
+  const frame = scannerSize(layout.usableWidth, cameraHeight);
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
   const [manualCode, setManualCode] = useState('');
@@ -97,116 +101,129 @@ export function StaffQRScannerModal({ visible, onClose, onVerifyCode }: StaffQRS
         style={[styles.container, { backgroundColor: theme.colors.background }]}
         edges={['top', 'bottom', 'left', 'right']}
       >
-        <StatusBar style="dark" />
-
-        {/* Header */}
-        <View
-          style={[
-            styles.header,
-            {
-              backgroundColor: theme.colors.surface,
-              borderBottomColor: theme.colors.borderSubtle
-            }
-          ]}
+        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
+        <ScrollView
+          automaticallyAdjustKeyboardInsets
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ flexGrow: 1 }}
         >
-          <IconButton
-            icon="arrow-back"
-            variant="subtle"
-            accessibilityLabel="Back"
-            onPress={onClose}
-          />
-          <View style={styles.headerTitleContainer}>
-            <Ionicons name="qr-code-outline" size={18} color={theme.colors.accent} />
-            <AppText variant="subheading" weight="700">
-              Scan Arrival QR
-            </AppText>
-          </View>
-          <IconButton
-            icon="close"
-            variant="subtle"
-            accessibilityLabel="Close scanner"
-            onPress={onClose}
-          />
-        </View>
-
-        <View style={styles.instructionsWrap}>
-          <AppText variant="caption" color="secondary" align="center">
-            Align the customer&apos;s arrival pass QR code within the frame
-          </AppText>
-        </View>
-
-        {errorMessage ? (
-          <View style={styles.errorWrap}>
-            <ErrorBanner message={errorMessage} />
-          </View>
-        ) : null}
-
-        {/* Dark Camera Viewfinder using semantic overlay token */}
-        <View style={[styles.cameraContainer, { backgroundColor: theme.colors.overlay }]}>
-          {permission?.granted ? (
-            <CameraView
-              style={StyleSheet.absoluteFill}
-              facing="back"
-              barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-              onBarcodeScanned={scanned ? undefined : handleBarcodeScanned}
-            >
-              <View style={[styles.overlay, { backgroundColor: theme.colors.overlay }]}>
-                <View style={[styles.targetWindow, accentBorder]}>
-                  <View style={[styles.corner, styles.cornerTL, accentBorder]} />
-                  <View style={[styles.corner, styles.cornerTR, accentBorder]} />
-                  <View style={[styles.corner, styles.cornerBL, accentBorder]} />
-                  <View style={[styles.corner, styles.cornerBR, accentBorder]} />
-
-                  {success ? (
-                    <View
-                      style={[
-                        styles.successBadge,
-                        { backgroundColor: theme.colors.status.success.bg }
-                      ]}
-                    >
-                      <Ionicons
-                        name="checkmark-circle"
-                        size={56}
-                        color={theme.colors.status.success.solid}
-                      />
-                      <AppText variant="heading" color="success" weight="800">
-                        Verified!
-                      </AppText>
-                    </View>
-                  ) : null}
-                </View>
-              </View>
-            </CameraView>
-          ) : (
-            <View style={[styles.permissionBox, { backgroundColor: theme.colors.background }]}>
-              <EmptyState
-                icon="camera-outline"
-                title="Camera Access Needed"
-                subtitle="Trimly Staff requires camera access to scan customer arrival passes."
-                actionLabel="Enable Camera"
-                onAction={requestPermission}
-              />
-            </View>
-          )}
-
-          {verifying ? (
-            <View style={[styles.verifyingOverlay, { backgroundColor: theme.colors.overlay }]}>
-              <ActivityIndicator size="large" color={theme.colors.accent} />
-              <AppText variant="body" color="onInk" weight="600">
-                Verifying arrival pass...
+          {/* Header */}
+          <View
+            style={[
+              styles.header,
+              {
+                backgroundColor: theme.colors.surface,
+                borderBottomColor: theme.colors.borderSubtle
+              }
+            ]}
+          >
+            <IconButton
+              icon="arrow-back"
+              variant="subtle"
+              accessibilityLabel="Back"
+              onPress={onClose}
+            />
+            <View style={styles.headerTitleContainer}>
+              <Ionicons name="qr-code-outline" size={18} color={theme.colors.accent} />
+              <AppText variant="subheading" weight="700" style={{ flexShrink: 1 }} align="center">
+                Scan Arrival QR
               </AppText>
             </View>
-          ) : null}
-        </View>
+            <IconButton
+              icon="close"
+              variant="subtle"
+              accessibilityLabel="Close scanner"
+              onPress={onClose}
+            />
+          </View>
 
-        <QRScannerManualEntry
-          showManualInput={showManualInput}
-          manualCode={manualCode}
-          verifying={verifying}
-          onShowManual={setShowManualInput}
-          onChangeManualCode={setManualCode}
-          onSubmitManual={handleManualSubmit}
-        />
+          <View style={styles.instructionsWrap}>
+            <AppText variant="caption" color="secondary" align="center">
+              Align the customer&apos;s arrival pass QR code within the frame
+            </AppText>
+          </View>
+
+          {errorMessage ? (
+            <View style={styles.errorWrap}>
+              <ErrorBanner message={errorMessage} />
+            </View>
+          ) : null}
+
+          {/* Dark Camera Viewfinder using semantic overlay token */}
+          <View
+            style={[
+              styles.cameraContainer,
+              permission?.granted && { height: cameraHeight },
+              { backgroundColor: theme.colors.overlay }
+            ]}
+          >
+            {permission?.granted ? (
+              <CameraView
+                style={StyleSheet.absoluteFill}
+                facing="back"
+                barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                onBarcodeScanned={scanned ? undefined : handleBarcodeScanned}
+              >
+                <View style={[styles.overlay, { backgroundColor: theme.colors.overlay }]}>
+                  <View
+                    style={[styles.targetWindow, { width: frame, height: frame }, accentBorder]}
+                  >
+                    <View style={[styles.corner, styles.cornerTL, accentBorder]} />
+                    <View style={[styles.corner, styles.cornerTR, accentBorder]} />
+                    <View style={[styles.corner, styles.cornerBL, accentBorder]} />
+                    <View style={[styles.corner, styles.cornerBR, accentBorder]} />
+
+                    {success ? (
+                      <View
+                        style={[
+                          styles.successBadge,
+                          { backgroundColor: theme.colors.status.success.bg }
+                        ]}
+                      >
+                        <Ionicons
+                          name="checkmark-circle"
+                          size={56}
+                          color={theme.colors.status.success.solid}
+                        />
+                        <AppText variant="heading" color="success" weight="800">
+                          Verified!
+                        </AppText>
+                      </View>
+                    ) : null}
+                  </View>
+                </View>
+              </CameraView>
+            ) : (
+              <View style={[styles.permissionBox, { backgroundColor: theme.colors.background }]}>
+                <EmptyState
+                  icon="camera-outline"
+                  title="Camera Access Needed"
+                  subtitle="Trimly Staff requires camera access to scan customer arrival passes."
+                  actionLabel="Enable Camera"
+                  onAction={requestPermission}
+                />
+              </View>
+            )}
+
+            {verifying ? (
+              <View style={[styles.verifyingOverlay, { backgroundColor: theme.colors.overlay }]}>
+                <ActivityIndicator size="large" color={theme.colors.accent} />
+                <AppText variant="body" color="onInk" weight="600">
+                  Verifying arrival pass...
+                </AppText>
+              </View>
+            ) : null}
+          </View>
+
+          <QRScannerManualEntry
+            showManualInput={showManualInput}
+            manualCode={manualCode}
+            verifying={verifying}
+            onShowManual={setShowManualInput}
+            onChangeManualCode={setManualCode}
+            onSubmitManual={handleManualSubmit}
+          />
+        </ScrollView>
       </SafeAreaView>
     </Modal>
   );
@@ -225,6 +242,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1
   },
   headerTitleContainer: {
+    flex: 1,
+    justifyContent: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8
@@ -238,7 +257,6 @@ const styles = StyleSheet.create({
     paddingBottom: 10
   },
   cameraContainer: {
-    flex: 1,
     overflow: 'hidden',
     position: 'relative'
   },
@@ -248,8 +266,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   targetWindow: {
-    width: 240,
-    height: 240,
     borderRadius: 16,
     borderWidth: 1,
     alignItems: 'center',
@@ -297,7 +313,6 @@ const styles = StyleSheet.create({
     gap: 6
   },
   permissionBox: {
-    flex: 1,
     justifyContent: 'center',
     padding: 20
   },
