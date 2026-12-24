@@ -39,6 +39,7 @@ export function InvestigateAnomalyModal({
         </div>
 
         <div
+          className="stack-grid"
           style={{
             background: 'var(--bg-page)',
             border: '1px solid var(--border-color)',

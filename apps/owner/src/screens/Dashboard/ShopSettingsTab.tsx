@@ -275,6 +275,7 @@ export function ShopSettingsTab({
         {editing ? (
           <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div
+              className="stack-grid"
               style={{
                 display: 'grid',
                 gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
@@ -484,7 +485,10 @@ export function ShopSettingsTab({
                 >
                   Salon Classification *
                 </label>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+                <div
+                  className="stack-grid"
+                  style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}
+                >
                   {(['men', 'women', 'unisex'] as const).map(type => {
                     const meta = SALON_TYPE_BADGES[type];
                     const selected = salonType === type;
@@ -709,6 +713,7 @@ export function ShopSettingsTab({
           </form>
         ) : (
           <div
+            className="stack-grid"
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',

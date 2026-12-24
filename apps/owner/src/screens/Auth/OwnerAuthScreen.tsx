@@ -183,6 +183,7 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
 
   return (
     <div
+      className="portal-auth"
       style={{
         minHeight: '100vh',
         display: 'flex',
@@ -238,6 +239,7 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
         </div>
 
         <div
+          className="auth-panel"
           style={{
             backgroundColor: THEME.colors.card,
             border: `1px solid ${THEME.colors.border}`,

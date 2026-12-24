@@ -40,8 +40,18 @@ export function CustomerDemographicsPanel({
     const end = nowIst.toISOString().slice(0, 10);
     if (period === 'all') return { startDate: null, endDate: null, label: 'All Time' };
     const days =
-      period === 'today' ? 0 : period === '7d' ? 6 : period === '30d' ? 29 : period === '90d' ? 89 : 364;
-    const start = new Date(nowIst.getTime() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      period === 'today'
+        ? 0
+        : period === '7d'
+          ? 6
+          : period === '30d'
+            ? 29
+            : period === '90d'
+              ? 89
+              : 364;
+    const start = new Date(nowIst.getTime() - days * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
     return {
       startDate: start,
       endDate: end,
@@ -97,9 +107,7 @@ export function CustomerDemographicsPanel({
                 fontWeight: 600,
                 background: period === p.id ? 'var(--accent-gold-light)' : 'var(--bg-subtle)',
                 border:
-                  period === p.id
-                    ? '1px solid var(--accent-gold-border)'
-                    : '1px solid transparent',
+                  period === p.id ? '1px solid var(--accent-gold-border)' : '1px solid transparent',
                 color: period === p.id ? 'var(--accent-gold-text)' : 'var(--text-secondary)'
               }}
             >
@@ -202,7 +210,7 @@ export function CustomerDemographicsPanel({
           </p>
         </div>
         <div className="table-responsive">
-          <table>
+          <table className="record-table">
             <thead>
               <tr>
                 <th>Customer Gender</th>
@@ -216,24 +224,26 @@ export function CustomerDemographicsPanel({
             <tbody>
               {report.salonPreferences.map(row => (
                 <tr key={row.group}>
-                  <td style={{ fontWeight: 700 }}>
+                  <td data-label="Customer Gender" style={{ fontWeight: 700 }}>
                     {row.group === 'guest'
                       ? 'Anonymous Guest'
                       : row.group.charAt(0).toUpperCase() + row.group.slice(1)}
                   </td>
-                  <td>
+                  <td data-label="Men's">
                     {row.men} ({row.menPct}%)
                   </td>
-                  <td>
+                  <td data-label="Women's">
                     {row.women} ({row.womenPct}%)
                   </td>
-                  <td>
+                  <td data-label="Unisex">
                     {row.unisex} ({row.unisexPct}%)
                   </td>
-                  <td>
+                  <td data-label="Unclassified">
                     {row.unclassified} ({row.unclassifiedPct}%)
                   </td>
-                  <td style={{ fontWeight: 700 }}>{row.total}</td>
+                  <td data-label="Total" style={{ fontWeight: 700 }}>
+                    {row.total}
+                  </td>
                 </tr>
               ))}
             </tbody>

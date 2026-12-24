@@ -387,6 +387,7 @@ export function StaffBarberManager({
       </div>
 
       <div
+        className="stack-grid"
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',

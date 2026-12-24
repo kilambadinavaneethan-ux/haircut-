@@ -4,6 +4,7 @@ import { OwnerTabKey } from '../../utils/ownerStats';
 import { IconMenu, IconPause, IconPlay, IconPlus, IconRefresh } from '../../components/Icons';
 
 interface TopHeaderBarProps {
+  menuOpen: boolean;
   activeTab: OwnerTabKey;
   shopName?: string | null;
   isQueuePaused: boolean;
@@ -23,6 +24,7 @@ const TAB_TITLES: Record<OwnerTabKey, string> = {
 };
 
 export function TopHeaderBar({
+  menuOpen,
   activeTab,
   shopName,
   isQueuePaused,
@@ -51,6 +53,9 @@ export function TopHeaderBar({
           type="button"
           onClick={onOpenMobileMenu}
           className="mobile-menu-btn"
+          aria-label="Open navigation"
+          aria-controls="portal-navigation"
+          aria-expanded={menuOpen}
           style={{
             background: 'none',
             color: THEME.colors.textPrimary,
@@ -65,6 +70,7 @@ export function TopHeaderBar({
         {activeTab !== 'overview' && (
           <button
             type="button"
+            className="overview-link"
             onClick={onBackToOverview}
             style={{
               display: 'flex',

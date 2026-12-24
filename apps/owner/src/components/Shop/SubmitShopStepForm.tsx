@@ -113,7 +113,10 @@ export function SubmitShopStepForm({
           >
             Select Your Salon Type *
           </label>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+          <div
+            className="stack-grid"
+            style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}
+          >
             {(['men', 'women', 'unisex'] as const).map(type => {
               const meta = SALON_TYPE_BADGES[type];
               const isSelected = salonType === type;
@@ -348,7 +351,10 @@ export function SubmitShopStepForm({
               {gpsError}
             </div>
           ) : null}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div
+            className="stack-grid"
+            style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}
+          >
             <div>
               <label
                 style={{
@@ -443,7 +449,10 @@ export function SubmitShopStepForm({
             : undefined
         }
       >
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+        <div
+          className="stack-grid"
+          style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}
+        >
           <ShopTimePicker
             label="Opening Time"
             value={openingTime}
@@ -480,7 +489,10 @@ export function SubmitShopStepForm({
         >
           Submission Summary
         </h4>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 12 }}>
+        <div
+          className="stack-grid"
+          style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 12 }}
+        >
           <div>
             <span style={{ color: THEME.colors.textMuted }}>Shop Name: </span>
             <strong style={{ color: THEME.colors.textPrimary }}>{name || '(Not set)'}</strong>

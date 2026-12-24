@@ -110,7 +110,7 @@ export function AuditLogViewer({ logs }: AuditLogViewerProps) {
 
       <div className="admin-card" style={{ padding: 0, overflow: 'hidden' }}>
         <div className="table-responsive">
-          <table>
+          <table className="record-table">
             <thead>
               <tr>
                 <th>Timestamp</th>
@@ -134,6 +134,7 @@ export function AuditLogViewer({ logs }: AuditLogViewerProps) {
                 paginatedLogs.map(log => (
                   <tr key={log.id}>
                     <td
+                      data-label="Timestamp"
                       style={{
                         fontSize: 12.5,
                         color: 'var(--text-secondary)',
@@ -142,10 +143,11 @@ export function AuditLogViewer({ logs }: AuditLogViewerProps) {
                     >
                       {new Date(log.created_at).toLocaleString()}
                     </td>
-                    <td>
+                    <td data-label="Action">
                       <span className="badge badge-info">{log.action}</span>
                     </td>
                     <td
+                      data-label="Actor ID"
                       style={{
                         fontFamily: 'monospace',
                         fontSize: 12,
@@ -154,7 +156,7 @@ export function AuditLogViewer({ logs }: AuditLogViewerProps) {
                     >
                       {log.user_id ? `${log.user_id.slice(0, 12)}...` : 'System'}
                     </td>
-                    <td style={{ fontSize: 13 }}>
+                    <td data-label="Target Entity" style={{ fontSize: 13 }}>
                       <strong>{log.entity_type}</strong>
                       {log.entity_id && (
                         <span style={{ color: 'var(--text-muted)', marginLeft: 6, fontSize: 12 }}>
@@ -162,7 +164,7 @@ export function AuditLogViewer({ logs }: AuditLogViewerProps) {
                         </span>
                       )}
                     </td>
-                    <td style={{ textAlign: 'right' }}>
+                    <td data-label="Payload" style={{ textAlign: 'right' }}>
                       <button
                         type="button"
                         onClick={() => setSelectedLog(log)}

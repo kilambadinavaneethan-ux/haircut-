@@ -33,6 +33,7 @@ export function FinancePanel({
 
   return (
     <div
+      className="stack-grid"
       style={{
         display: 'grid',
         gap: 16,

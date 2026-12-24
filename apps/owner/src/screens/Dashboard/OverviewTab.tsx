@@ -433,6 +433,7 @@ export function OverviewTab({
       </div>
 
       <div
+        className="stack-grid"
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
@@ -459,7 +460,13 @@ export function OverviewTab({
             </p>
           </div>
 
-          <div className="bar-chart-container" style={{ height: 160, overflowX: 'auto' }}>
+          <div
+            role="region"
+            aria-label="Daily completions"
+            tabIndex={0}
+            className="bar-chart-container"
+            style={{ height: 160, overflowX: 'auto' }}
+          >
             {Object.entries(statistics.daysMap).map(([day, count]) => {
               const heightPercent = Math.max(0, (count / statistics.maxDaily) * 100);
               return (
@@ -501,7 +508,13 @@ export function OverviewTab({
             </p>
           </div>
 
-          <div className="bar-chart-container" style={{ height: 160, overflowX: 'auto' }}>
+          <div
+            role="region"
+            aria-label="Hourly arrivals"
+            tabIndex={0}
+            className="bar-chart-container"
+            style={{ height: 160, overflowX: 'auto' }}
+          >
             {Object.entries(statistics.hoursMap).map(([hour, count]) => {
               const heightPercent = Math.max(0, (count / statistics.maxHourly) * 100);
               const hourNum = parseInt(hour, 10);

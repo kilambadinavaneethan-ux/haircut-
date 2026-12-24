@@ -17,7 +17,7 @@ export function LiveQueueTable({
   return (
     <div className="admin-card" style={{ padding: 0, overflow: 'hidden' }}>
       <div className="table-responsive">
-        <table>
+        <table className="record-table">
           <thead>
             <tr>
               <th>Ticket #</th>
@@ -42,23 +42,31 @@ export function LiveQueueTable({
             ) : (
               entries.map(entry => (
                 <tr key={entry.id}>
-                  <td style={{ fontWeight: 700, color: 'var(--accent-gold-text)' }}>
+                  <td
+                    data-label="Ticket #"
+                    style={{ fontWeight: 700, color: 'var(--accent-gold-text)' }}
+                  >
                     #{entry.queue_number}
                   </td>
-                  <td style={{ fontWeight: 600 }}>{getShopName(entry.shop_id)}</td>
-                  <td>{getCustomerName(entry)}</td>
-                  <td>{getServiceName(entry.service_id)}</td>
-                  <td>
+                  <td data-label="Shop" style={{ fontWeight: 600 }}>
+                    {getShopName(entry.shop_id)}
+                  </td>
+                  <td data-label="Customer">{getCustomerName(entry)}</td>
+                  <td data-label="Service">{getServiceName(entry.service_id)}</td>
+                  <td data-label="Status">
                     <span className={`badge badge-${entry.status}`}>{entry.status}</span>
                   </td>
-                  <td>
+                  <td data-label="QR Check-in">
                     {entry.checked_in_at ? (
                       <span className="badge badge-completed">Verified</span>
                     ) : (
                       <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Pending</span>
                     )}
                   </td>
-                  <td style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                  <td
+                    data-label="Joined Time"
+                    style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}
+                  >
                     {new Date(entry.created_at).toLocaleString()}
                   </td>
                 </tr>
@@ -87,7 +95,7 @@ export function CompletedServicesTable({
   return (
     <div className="admin-card" style={{ padding: 0, overflow: 'hidden' }}>
       <div className="table-responsive">
-        <table>
+        <table className="record-table">
           <thead>
             <tr>
               <th>Ticket #</th>
@@ -112,23 +120,34 @@ export function CompletedServicesTable({
             ) : (
               entries.map(entry => (
                 <tr key={entry.id}>
-                  <td style={{ fontWeight: 700, color: 'var(--accent-gold-text)' }}>
+                  <td
+                    data-label="Ticket #"
+                    style={{ fontWeight: 700, color: 'var(--accent-gold-text)' }}
+                  >
                     #{entry.queue_number}
                   </td>
-                  <td style={{ fontWeight: 600 }}>{getShopName(entry.shop_id)}</td>
-                  <td>{getCustomerName(entry)}</td>
-                  <td>{getServiceName(entry.service_id)}</td>
-                  <td>
+                  <td data-label="Shop" style={{ fontWeight: 600 }}>
+                    {getShopName(entry.shop_id)}
+                  </td>
+                  <td data-label="Customer">{getCustomerName(entry)}</td>
+                  <td data-label="Service">{getServiceName(entry.service_id)}</td>
+                  <td data-label="Verification">
                     {entry.checked_in_at ? (
                       <span className="badge badge-completed">Verified</span>
                     ) : (
                       <span className="badge badge-medium">Manual</span>
                     )}
                   </td>
-                  <td style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                  <td
+                    data-label="Channel"
+                    style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}
+                  >
                     {entry.is_walkin ? 'Walk-in' : 'Mobile App'}
                   </td>
-                  <td style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                  <td
+                    data-label="Completed Time"
+                    style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}
+                  >
                     {entry.completed_at
                       ? new Date(entry.completed_at).toLocaleString()
                       : new Date(entry.updated_at).toLocaleString()}

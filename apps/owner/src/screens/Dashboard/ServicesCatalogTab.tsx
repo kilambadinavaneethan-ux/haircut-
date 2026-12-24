@@ -44,11 +44,12 @@ export function ServicesCatalogTab({
           }}
         >
           <IconPlus size={16} />
-          <span>+ Add Service</span>
+          <span>Add Service</span>
         </button>
       </div>
 
       <div
+        className="stack-grid"
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
@@ -74,7 +75,9 @@ export function ServicesCatalogTab({
                 style={{
                   display: 'flex',
                   justifyContent: 'space-between',
-                  alignItems: 'flex-start'
+                  alignItems: 'flex-start',
+                  flexWrap: 'wrap',
+                  gap: 8
                 }}
               >
                 <h4
@@ -87,7 +90,16 @@ export function ServicesCatalogTab({
                 >
                   {svc.name}
                 </h4>
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: 6,
+                    alignItems: 'center',
+                    flexShrink: 0,
+                    maxWidth: '100%'
+                  }}
+                >
                   <span
                     className="badge"
                     style={{

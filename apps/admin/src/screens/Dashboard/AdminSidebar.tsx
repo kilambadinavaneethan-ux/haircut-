@@ -27,6 +27,8 @@ export function AdminSidebar({
 }: AdminSidebarProps) {
   return (
     <aside
+      id="portal-navigation"
+      aria-label="Admin navigation"
       style={{
         width: 250,
         background: 'var(--bg-sidebar)',
@@ -90,6 +92,14 @@ export function AdminSidebar({
               Platform Governance
             </div>
           </div>
+          <button
+            type="button"
+            className="mobile-close-btn"
+            aria-label="Close navigation"
+            onClick={onCloseMobileMenu}
+          >
+            ✕
+          </button>
         </div>
 
         <nav style={{ padding: '16px 10px', display: 'flex', flexDirection: 'column', gap: 4 }}>

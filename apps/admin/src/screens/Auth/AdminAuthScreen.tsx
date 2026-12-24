@@ -183,6 +183,7 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
 
   return (
     <div
+      className="portal-auth"
       style={{
         minHeight: '100vh',
         display: 'flex',
@@ -193,6 +194,7 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
       }}
     >
       <div
+        className="auth-panel"
         style={{
           width: '100%',
           maxWidth: 440,

@@ -15,6 +15,7 @@ export function OverviewBottomPanels({
 }: OverviewBottomPanelsProps) {
   return (
     <div
+      className="stack-grid"
       style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',

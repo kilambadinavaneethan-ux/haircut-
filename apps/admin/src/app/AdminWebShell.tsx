@@ -50,6 +50,24 @@ export function AdminWebShell() {
     handleSuspendShopFromAnomaly
   } = useAdminWebDashboard();
 
+  React.useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const dismiss = () => setMobileMenuOpen(false);
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') dismiss();
+    };
+    const previous = document.querySelector<HTMLButtonElement>('[aria-controls=portal-navigation]');
+    document.querySelector<HTMLButtonElement>('#portal-navigation .mobile-close-btn')?.focus();
+    desktop.addEventListener('change', dismiss);
+    window.addEventListener('keydown', escape);
+    return () => {
+      desktop.removeEventListener('change', dismiss);
+      window.removeEventListener('keydown', escape);
+      if (previous instanceof HTMLElement) previous.focus();
+    };
+  }, [mobileMenuOpen, setMobileMenuOpen]);
+
   if (authChecking) {
     return (
       <div
@@ -130,6 +148,8 @@ export function AdminWebShell() {
 
       {mobileMenuOpen && (
         <div
+          className="nav-backdrop"
+          aria-hidden="true"
           onClick={() => setMobileMenuOpen(false)}
           style={{
             position: 'fixed',
@@ -140,8 +160,12 @@ export function AdminWebShell() {
         />
       )}
 
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+      <div
+        inert={mobileMenuOpen}
+        style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}
+      >
         <AdminTopBar
+          menuOpen={mobileMenuOpen}
           activeTab={activeTab}
           fullName={currentProfile.full_name}
           pendingApprovals={pendingApprovals}
@@ -224,9 +248,7 @@ export function AdminWebShell() {
               </p>
               <button
                 type="button"
-                onClick={() =>
-                  setActiveTab(defaultPage === 'profile' ? 'overview' : defaultPage)
-                }
+                onClick={() => setActiveTab(defaultPage === 'profile' ? 'overview' : defaultPage)}
                 style={{
                   padding: '9px 16px',
                   borderRadius: 8,

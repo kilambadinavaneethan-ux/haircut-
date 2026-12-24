@@ -376,40 +376,279 @@ tbody tr:hover {
   margin-bottom: 24px;
 }
 
-/* Responsive down to 768px */
-@media (max-width: 768px) {
-  .hamburger-button {
-    display: flex !important;
-  }
-
-  .sidebar-desktop {
+/* Navigation stays reachable on short windows and reflows into a drawer on tablets. */
+#portal-navigation {
+  flex-shrink: 0;
+  overflow-y: auto;
+  height: 100dvh !important;
+  overscroll-behavior: contain;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+#portal-navigation > div {
+  flex-shrink: 0;
+}
+.mobile-close-btn {
+  display: none;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+:where(main, header, .modal-content, .portal-auth) {
+  overflow-wrap: anywhere;
+}
+:where(main, header, .modal-content, .portal-auth) :where(div, section, form, label, span) {
+  min-width: 0;
+}
+:where(input, select, textarea, iframe, pre) {
+  max-width: 100%;
+}
+:where(button svg) {
+  flex-shrink: 0;
+}
+body:has(.nav-backdrop, .modal-overlay) {
+  overflow: hidden;
+}
+.modal-content {
+  overscroll-behavior: contain;
+  max-height: min(90dvh, calc(100dvh - 40px));
+}
+@media screen and (width < 1024px) {
+  #portal-navigation {
     position: fixed !important;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    transform: translateX(-100%);
-    box-shadow: none;
-  }
-
-  .sidebar-mobile-open {
-    position: fixed !important;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    transform: translateX(0) !important;
-    box-shadow: 0 0 25px color-mix(in srgb, var(--text-primary) 55%, transparent) !important;
+    inset: 0 auto 0 0;
+    width: min(300px, 90vw) !important;
     z-index: 100 !important;
+    visibility: hidden;
+    transform: translateX(-100%);
+    box-shadow: none !important;
   }
-
-  main {
-    padding: 16px 14px !important;
+  #portal-navigation:is(.sidebar-mobile-open, .sidebar-open) {
+    transform: none;
+    visibility: visible;
+    box-shadow: var(--shadow-modal) !important;
   }
-
+  .mobile-close-btn,
+  .hamburger-button,
+  .mobile-menu-btn {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    min-width: 48px;
+    min-height: 48px;
+    flex-shrink: 0;
+  }
+  .mobile-close-btn {
+    margin-left: auto;
+    color: inherit;
+    background: none;
+    font-size: 18px;
+  }
+  #portal-navigation nav button {
+    min-height: 48px;
+  }
   header {
-    padding: 0 16px !important;
+    padding-inline: 16px !important;
+    gap: 12px;
   }
-
+  main {
+    padding: 20px !important;
+  }
   .stats-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media screen and (width < 640px) {
+  main {
+    padding: 14px 12px calc(24px + env(safe-area-inset-bottom)) !important;
+  }
+  header {
+    height: auto !important;
+    min-height: 60px;
+    padding: 8px 12px !important;
+    gap: 8px;
+  }
+  header > div {
+    gap: 8px !important;
+  }
+  header button {
+    min-width: 48px;
+  }
+  .stats-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .portal-auth {
+    min-height: 100dvh !important;
+    padding: 20px 12px !important;
+  }
+  .auth-panel {
+    padding: 20px 16px !important;
+  }
+  :is(input:not([type='checkbox'], [type='radio']), textarea, select) {
+    font-size: 16px !important;
+    min-height: 48px;
+    min-width: 0 !important;
+  }
+  button {
+    min-height: 48px;
+    max-width: 100%;
+    white-space: normal !important;
+  }
+  button:has(> svg:only-child) {
+    min-width: 48px;
+    justify-content: center;
+  }
+  .modal-overlay {
+    padding: 10px !important;
+  }
+  .modal-content {
+    max-height: calc(100dvh - 20px - env(safe-area-inset-bottom)) !important;
+    padding: 18px 14px !important;
+    overflow-y: auto !important;
+  }
+  .modal-content pre {
+    white-space: pre-wrap;
+  }
+  .modal-content div:has(> button + button),
+  .modal-content form:has(> button + button) {
+    flex-wrap: wrap;
+  }
+  .modal-content div:has(> button + button) > button {
+    flex: 1 1 auto;
+  }
+  .stack-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+  }
+  :is(main, .modal-content)
+    div:has(> select, > input, > button + button, > h3 + button, > div + button) {
+    flex-wrap: wrap !important;
+    gap: 10px !important;
+  }
+  :is(main, .modal-content)
+    div:has(> select, > input)
+    > :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+  }
+  /* Keep header markup for assistive technology and label cards at the point of use. */
+  .record-table {
+    display: block;
+  }
+  .record-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .record-table tbody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 10px;
+    background: var(--bg-page);
+  }
+  .record-table tr {
+    overflow-wrap: anywhere;
+    display: block;
+    min-width: 0;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 4px 12px;
+    background: var(--bg-card);
+  }
+  .record-table td {
+    display: block;
+    white-space: normal !important;
+    text-align: left !important;
+    padding: 9px 0 !important;
+    max-width: 100% !important;
+    border: 0;
+  }
+  .record-table td[data-label] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .record-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .record-table td[data-label]:last-child:has(button) {
+    border-top: 1px solid var(--border-subtle);
+  }
+  .record-table td[data-label]:last-child > div {
+    flex-wrap: wrap;
+    justify-content: flex-start !important;
+  }
+  .record-table td[data-label]:last-child button {
+    min-height: 48px;
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+@media screen and (prefers-reduced-motion: reduce) {
+  #portal-navigation,
+  .modal-overlay,
+  .modal-content {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media print {
+  #portal-navigation,
+  .nav-backdrop,
+  header,
+  button {
+    display: none !important;
+  }
+  body:has(.nav-backdrop) {
+    overflow: visible;
+  }
+}
+
+.admin-identity {
+  max-width: 22vw;
+  overflow-wrap: anywhere;
+}
+.admin-identity span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media screen and (width < 1024px) {
+  .map-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+@media screen and (width < 640px) {
+  header > :first-child > div > span:not(:last-child),
+  .admin-identity {
+    display: none !important;
+  }
+  header > :last-child {
+    flex-shrink: 0;
+  }
+  .notification-panel {
+    position: fixed !important;
+    top: 64px !important;
+    right: 12px !important;
+    width: min(320px, calc(100vw - 24px)) !important;
+    max-height: calc(100dvh - 84px);
+    overflow: auto;
+  }
+  .admin-card {
+    padding: 16px;
+  }
+  .inline-alert {
+    padding: 10px 12px !important;
   }
 }

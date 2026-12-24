@@ -42,6 +42,8 @@ export function SidebarNav({
 }: SidebarNavProps) {
   return (
     <aside
+      id="portal-navigation"
+      aria-label="Owner navigation"
       style={{
         width: 260,
         backgroundColor: THEME.colors.sidebar,
@@ -107,6 +109,7 @@ export function SidebarNav({
 
           <button
             type="button"
+            aria-label="Close navigation"
             onClick={onCloseMobile}
             className="mobile-close-btn"
             style={{

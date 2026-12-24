@@ -82,6 +82,7 @@ export function StaffInviteCard({
       </div>
 
       <form
+        className="stack-grid"
         onSubmit={onSubmitInvite}
         style={{
           display: 'grid',

@@ -116,6 +116,7 @@ export function TicketItemCard({
 
       {isExpanded && (
         <div
+          className="stack-grid"
           style={{
             marginTop: 16,
             paddingTop: 14,

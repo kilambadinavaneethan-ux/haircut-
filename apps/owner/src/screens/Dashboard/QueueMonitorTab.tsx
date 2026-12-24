@@ -172,7 +172,7 @@ export function QueueMonitorTab({
         }}
       >
         <div className="table-container">
-          <table>
+          <table className="record-table">
             <thead>
               <tr>
                 <th style={{ width: 80 }}>#</th>
@@ -205,12 +205,13 @@ export function QueueMonitorTab({
                 return (
                   <tr key={entry.id}>
                     <td
+                      data-label="Queue number"
                       style={{ fontWeight: 800, color: THEME.colors.brandEspresso, fontSize: 15 }}
                     >
                       #{entry.queue_number}
                     </td>
 
-                    <td>
+                    <td data-label="Customer">
                       <div
                         style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
                       >
@@ -257,7 +258,7 @@ export function QueueMonitorTab({
                       </span>
                     </td>
 
-                    <td>
+                    <td data-label="Service">
                       <p style={{ margin: 0, fontWeight: 600, color: THEME.colors.textPrimary }}>
                         {entry.service?.name || 'Custom Cut'}
                       </p>
@@ -272,13 +273,13 @@ export function QueueMonitorTab({
                       </span>
                     </td>
 
-                    <td>
+                    <td data-label="Status">
                       <span className={`badge badge-${entry.status}`}>
                         {entry.status.replace('_', ' ')}
                       </span>
                     </td>
 
-                    <td>
+                    <td data-label="Wait Time">
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
                         <IconClock size={14} color={THEME.colors.textMuted} />
                         <span style={{ color: THEME.colors.textPrimary, fontWeight: 600 }}>
@@ -287,7 +288,7 @@ export function QueueMonitorTab({
                       </div>
                     </td>
 
-                    <td style={{ textAlign: 'right' }}>
+                    <td data-label="Actions" style={{ textAlign: 'right' }}>
                       <div style={{ display: 'inline-flex', gap: 8 }}>
                         {entry.status === 'waiting' && (
                           <button

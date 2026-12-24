@@ -38,6 +38,7 @@ export function EditRoleModal({
         </p>
 
         <div
+          className="stack-grid"
           style={{
             display: 'grid',
             gridTemplateColumns: '1fr 1fr',
@@ -202,7 +203,10 @@ export function ProvisionAccountModal({
             >
               Account Role
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+            <div
+              className="stack-grid"
+              style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}
+            >
               {PROVISION_ROLES.map(item => {
                 const active = role === item;
                 return (
@@ -306,7 +310,10 @@ export function ProvisionAccountModal({
             <WebFieldError message={fieldErrors.phone} />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div
+            className="stack-grid"
+            style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}
+          >
             <div>
               <label
                 style={{

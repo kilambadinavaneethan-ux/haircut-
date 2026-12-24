@@ -300,7 +300,7 @@ export function ShopManagement({ adminId, shops, profiles, onShopUpdated }: Shop
       ) : (
         <div className="admin-card" style={{ padding: 0, overflow: 'hidden' }}>
           <div className="table-responsive">
-            <table>
+            <table className="record-table">
               <thead>
                 <tr>
                   <th style={{ width: '28%' }}>Shop Name</th>

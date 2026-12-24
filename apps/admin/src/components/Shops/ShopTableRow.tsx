@@ -25,7 +25,7 @@ export function ShopTableRow({
   return (
     <>
       <tr style={{ background: isExpanded ? 'var(--bg-subtle)' : undefined }}>
-        <td>
+        <td data-label="Shop">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <button
               type="button"
@@ -121,7 +121,7 @@ export function ShopTableRow({
           </div>
         </td>
 
-        <td>
+        <td data-label="Address">
           <div style={{ color: 'var(--text-primary)', fontSize: 13 }}>{shop.address}</div>
           {shop.latitude && shop.longitude && (
             <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
@@ -130,7 +130,7 @@ export function ShopTableRow({
           )}
         </td>
 
-        <td>
+        <td data-label="Owner">
           <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: 13 }}>
             {owner?.full_name || 'Unassigned'}
           </div>
@@ -139,11 +139,11 @@ export function ShopTableRow({
           </div>
         </td>
 
-        <td>
+        <td data-label="Status">
           <span className={`badge badge-${shop.status}`}>{shop.status}</span>
         </td>
 
-        <td style={{ textAlign: 'right' }}>
+        <td data-label="Actions" style={{ textAlign: 'right' }}>
           <div
             style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', alignItems: 'center' }}
           >
@@ -246,6 +246,7 @@ export function ShopTableRow({
             }}
           >
             <div
+              className="stack-grid"
               style={{
                 display: 'grid',
                 gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',

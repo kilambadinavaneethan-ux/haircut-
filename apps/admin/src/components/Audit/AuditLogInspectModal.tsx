@@ -32,6 +32,7 @@ export function AuditLogInspectModal({ log, onClose }: AuditLogInspectModalProps
         </div>
 
         <div
+          className="stack-grid"
           style={{
             display: 'grid',
             gridTemplateColumns: '1fr 1fr',

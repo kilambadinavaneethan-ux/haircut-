@@ -191,6 +191,7 @@ export function StaffJoinCodes({ shopId }: StaffJoinCodesProps) {
       )}
 
       <form
+        className="stack-grid"
         onSubmit={handleGenerate}
         style={{
           display: 'grid',

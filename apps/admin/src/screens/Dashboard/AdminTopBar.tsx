@@ -2,6 +2,7 @@ import React from 'react';
 import { AdminNavigationTab } from '../../utils/anomalyDetector';
 
 interface AdminTopBarProps {
+  menuOpen: boolean;
   activeTab: AdminNavigationTab;
   fullName: string;
   pendingApprovals: number;
@@ -15,6 +16,7 @@ interface AdminTopBarProps {
 }
 
 export function AdminTopBar({
+  menuOpen,
   activeTab,
   fullName,
   pendingApprovals,
@@ -49,6 +51,9 @@ export function AdminTopBar({
           type="button"
           onClick={onToggleMobileMenu}
           className="hamburger-button"
+          aria-label="Open navigation"
+          aria-controls="portal-navigation"
+          aria-expanded={menuOpen}
           style={{
             background: 'var(--bg-subtle)',
             border: '1px solid var(--border-color)',
@@ -125,6 +130,7 @@ export function AdminTopBar({
 
           {notificationsOpen && (
             <div
+              className="notification-panel"
               style={{
                 position: 'absolute',
                 top: 44,
@@ -151,6 +157,7 @@ export function AdminTopBar({
                 </span>
                 <button
                   type="button"
+                  aria-label="Close notifications"
                   onClick={onCloseNotifications}
                   style={{ background: 'transparent', fontSize: 12, color: 'var(--text-muted)' }}
                 >
@@ -210,6 +217,7 @@ export function AdminTopBar({
         </div>
 
         <div
+          className="admin-identity"
           style={{
             display: 'flex',
             alignItems: 'center',

@@ -231,6 +231,7 @@ export function AdminWebShopsMap({
 
   return (
     <div
+      className="stack-grid map-layout"
       style={{
         display: 'grid',
         gridTemplateColumns: 'minmax(0, 1.5fr) minmax(300px, 1fr)',

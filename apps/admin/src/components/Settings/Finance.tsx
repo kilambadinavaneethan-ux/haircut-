@@ -209,6 +209,7 @@ export function Finance({ shops }: { shops: Shop[] }) {
 
       {f.overview && (
         <div
+          className="stack-grid"
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',

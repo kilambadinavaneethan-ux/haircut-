@@ -304,7 +304,10 @@ export function ServiceModal({
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+          <div
+            className="stack-grid"
+            style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}
+          >
             <div>
               <label
                 style={{

@@ -76,6 +76,24 @@ export function OwnerWebShell() {
     handleSignOut
   } = useOwnerWebDashboard();
 
+  React.useEffect(() => {
+    if (!mobileSidebarOpen) return;
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const dismiss = () => setMobileSidebarOpen(false);
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') dismiss();
+    };
+    const previous = document.querySelector<HTMLButtonElement>('[aria-controls=portal-navigation]');
+    document.querySelector<HTMLButtonElement>('#portal-navigation .mobile-close-btn')?.focus();
+    desktop.addEventListener('change', dismiss);
+    window.addEventListener('keydown', escape);
+    return () => {
+      desktop.removeEventListener('change', dismiss);
+      window.removeEventListener('keydown', escape);
+      if (previous instanceof HTMLElement) previous.focus();
+    };
+  }, [mobileSidebarOpen, setMobileSidebarOpen]);
+
   if (authLoading) {
     return (
       <div
@@ -143,6 +161,7 @@ export function OwnerWebShell() {
         <div
           style={{
             position: 'fixed',
+            maxWidth: 'calc(100vw - 40px)',
             top: 20,
             right: 20,
             zIndex: 1200,
@@ -188,6 +207,8 @@ export function OwnerWebShell() {
 
       {mobileSidebarOpen && (
         <div
+          className="nav-backdrop"
+          aria-hidden="true"
           onClick={() => setMobileSidebarOpen(false)}
           style={{
             position: 'fixed',
@@ -209,13 +230,20 @@ export function OwnerWebShell() {
         activeShop={activeShop}
         activeShopId={activeShopId}
         onSelectShop={setActiveShopId}
-        onOpenNewShop={() => setSubmitShopModalOpen(true)}
+        onOpenNewShop={() => {
+          setMobileSidebarOpen(false);
+          setSubmitShopModalOpen(true);
+        }}
         userEmail={sessionUser.email}
         onSignOut={handleSignOut}
       />
 
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+      <div
+        inert={mobileSidebarOpen}
+        style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}
+      >
         <TopHeaderBar
+          menuOpen={mobileSidebarOpen}
           activeTab={activeTab}
           shopName={activeShop?.name}
           isQueuePaused={isQueuePaused}

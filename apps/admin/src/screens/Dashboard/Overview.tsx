@@ -362,6 +362,7 @@ export function Overview({
         ) : (
           <>
             <div
+              className="stack-grid"
               style={{
                 display: 'grid',
                 gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
@@ -371,7 +372,14 @@ export function Overview({
             >
               <div>
                 <span style={{ fontSize: 12, color: '#2563EB', fontWeight: 700 }}>● Male</span>
-                <p style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
+                <p
+                  style={{
+                    fontSize: 20,
+                    fontWeight: 800,
+                    color: 'var(--text-primary)',
+                    marginTop: 2
+                  }}
+                >
                   {demographics.male}
                 </p>
                 <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
@@ -380,7 +388,14 @@ export function Overview({
               </div>
               <div>
                 <span style={{ fontSize: 12, color: '#7C3AED', fontWeight: 700 }}>● Female</span>
-                <p style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
+                <p
+                  style={{
+                    fontSize: 20,
+                    fontWeight: 800,
+                    color: 'var(--text-primary)',
+                    marginTop: 2
+                  }}
+                >
                   {demographics.female}
                 </p>
                 <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
@@ -388,8 +403,17 @@ export function Overview({
                 </span>
               </div>
               <div>
-                <span style={{ fontSize: 12, color: '#6B7280', fontWeight: 700 }}>● Unspecified</span>
-                <p style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
+                <span style={{ fontSize: 12, color: '#6B7280', fontWeight: 700 }}>
+                  ● Unspecified
+                </span>
+                <p
+                  style={{
+                    fontSize: 20,
+                    fontWeight: 800,
+                    color: 'var(--text-primary)',
+                    marginTop: 2
+                  }}
+                >
                   {demographics.unspecified}
                 </p>
                 <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>

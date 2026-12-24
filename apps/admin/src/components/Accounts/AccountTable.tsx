@@ -27,7 +27,7 @@ export function AccountTable({
   return (
     <div className="admin-card" style={{ padding: 0, overflow: 'hidden' }}>
       <div className="table-responsive">
-        <table>
+        <table className="record-table">
           <thead>
             <tr>
               <th>Account Holder</th>
@@ -55,7 +55,7 @@ export function AccountTable({
 
                 return (
                   <tr key={profile.id}>
-                    <td>
+                    <td data-label="Account Holder">
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                         <div
                           style={{
@@ -113,20 +113,23 @@ export function AccountTable({
                         </div>
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Email / Contact">
                       <div style={{ fontSize: 13, color: 'var(--text-primary)' }}>{email}</div>
                       <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
                         {profile.phone || 'No phone registered'}
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Platform Role">
                       <span className={`badge badge-${profile.role}`}>{profile.role}</span>
                     </td>
-                    <td>{accessLabel(profile)}</td>
-                    <td style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                    <td data-label="Status">{accessLabel(profile)}</td>
+                    <td
+                      data-label="Registered"
+                      style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}
+                    >
                       {new Date(profile.created_at).toLocaleDateString()}
                     </td>
-                    <td style={{ textAlign: 'right' }}>
+                    <td data-label="Governance Actions" style={{ textAlign: 'right' }}>
                       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                         <button
                           type="button"

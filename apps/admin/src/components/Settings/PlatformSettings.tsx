@@ -155,6 +155,7 @@ export function PlatformSettings({ adminId }: PlatformSettingsProps) {
         )}
 
         <div
+          className="stack-grid"
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
@@ -371,6 +372,7 @@ export function PlatformSettings({ adminId }: PlatformSettingsProps) {
           </p>
         )}
         <div
+          className="stack-grid"
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
