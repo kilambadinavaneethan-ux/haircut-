@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
     marginBottom: 6
   },
   fieldRow: {
-    minHeight: 46,
+    minHeight: 48,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -182,14 +182,14 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 48,
     paddingVertical: 10,
     paddingRight: 8,
     fontSize: 15
   },
   toggleBtn: {
-    minWidth: 44,
-    minHeight: 44,
+    minWidth: 48,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center'
   },

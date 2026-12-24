@@ -59,7 +59,7 @@ export function SegmentedControl<T extends string>({
               variant="caption"
               weight={active ? '700' : '600'}
               color={active ? 'onInk' : 'secondary'}
-              numberOfLines={1}
+              style={{ textAlign: 'center' }}
             >
               {opt.label}
             </AppText>
@@ -73,13 +73,17 @@ export function SegmentedControl<T extends string>({
 const styles = StyleSheet.create({
   track: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     padding: 4,
     borderWidth: 1,
     gap: 4
   },
   segment: {
-    flex: 1,
-    minHeight: 44,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 104,
+    paddingVertical: 6,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 10

@@ -85,8 +85,8 @@ export function IconButton({
 
 const styles = StyleSheet.create({
   base: {
-    minWidth: 44,
-    minHeight: 44,
+    minWidth: 48,
+    minHeight: 48,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center'

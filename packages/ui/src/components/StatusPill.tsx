@@ -48,7 +48,7 @@ export function StatusPill({ label, tone = 'neutral', icon, style }: StatusPillP
       ]}
     >
       {icon ? <Ionicons name={icon} size={12} color={palette.text} /> : null}
-      <AppText variant="micro" weight="800" style={{ color: palette.text }} numberOfLines={1}>
+      <AppText variant="micro" weight="800" style={{ color: palette.text, flexShrink: 1 }}>
         {localizedLabel}
       </AppText>
     </View>
@@ -57,6 +57,8 @@ export function StatusPill({ label, tone = 'neutral', icon, style }: StatusPillP
 
 const styles = StyleSheet.create({
   pill: {
+    maxWidth: '100%',
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',

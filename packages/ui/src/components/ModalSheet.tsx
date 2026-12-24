@@ -1,3 +1,4 @@
+import { useResponsiveLayout } from '../layout/responsive';
 import React, { useRef } from 'react';
 import {
   KeyboardAvoidingView,
@@ -55,6 +56,7 @@ export function ModalSheet({
   const theme = useTheme();
   const pal = POPUP_THEME[theme.mode];
   const insets = useSafeAreaInsets();
+  const layout = useResponsiveLayout();
 
   const requestClose = () => {
     if (!confirmBeforeClose) {
@@ -95,7 +97,15 @@ export function ModalSheet({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={requestClose}>
       <KeyboardAvoidingView
-        style={[styles.backdrop, { backgroundColor: pal.overlay }]}
+        style={[
+          styles.backdrop,
+          {
+            backgroundColor: pal.overlay,
+            paddingTop: insets.top,
+            paddingLeft: insets.left,
+            paddingRight: insets.right
+          }
+        ]}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <TouchableOpacity
@@ -111,7 +121,12 @@ export function ModalSheet({
           style={[
             styles.sheet,
             {
-              maxHeight: SNAP_MAX_HEIGHT[snapPoint],
+              width: '100%',
+              maxWidth: 640,
+              alignSelf: 'center',
+              paddingHorizontal: Math.min(layout.gutter, 19),
+              maxHeight:
+                layout.short || layout.fontScale > 1.25 ? '97%' : SNAP_MAX_HEIGHT[snapPoint],
               backgroundColor: pal.surface,
               borderColor: pal.border,
               borderTopLeftRadius: POPUP_THEME.animation.sheetRadius,
@@ -126,39 +141,39 @@ export function ModalSheet({
             <View style={[styles.handle, { backgroundColor: theme.colors.borderStrong }]} />
           </View>
 
-          {title ? (
-            <View style={[styles.header, { borderBottomColor: pal.border }]}>
-              <View style={styles.headerText}>
-                <AppText variant="heading" weight="800" color="primary" numberOfLines={2}>
-                  {title}
-                </AppText>
-                {subtitle ? (
-                  <AppText variant="caption" color="secondary" numberOfLines={2}>
-                    {subtitle}
-                  </AppText>
-                ) : null}
-              </View>
-              <IconButton
-                icon="close"
-                variant="subtle"
-                onPress={requestClose}
-                accessibilityLabel="Close sheet"
-              />
-            </View>
-          ) : null}
-
           <ScrollView
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             nestedScrollEnabled
             contentContainerStyle={styles.body}
           >
-            {children}
-          </ScrollView>
+            {title ? (
+              <View style={[styles.header, { borderBottomColor: pal.border }]}>
+                <View style={styles.headerText}>
+                  <AppText variant="heading" weight="800" color="primary">
+                    {title}
+                  </AppText>
+                  {subtitle ? (
+                    <AppText variant="caption" color="secondary">
+                      {subtitle}
+                    </AppText>
+                  ) : null}
+                </View>
+                <IconButton
+                  icon="close"
+                  variant="subtle"
+                  onPress={requestClose}
+                  accessibilityLabel="Close sheet"
+                />
+              </View>
+            ) : null}
 
-          {footer ? (
-            <View style={[styles.footer, { borderTopColor: pal.border }]}>{footer}</View>
-          ) : null}
+            {children}
+
+            {footer ? (
+              <View style={[styles.footer, { borderTopColor: pal.border }]}>{footer}</View>
+            ) : null}
+          </ScrollView>
         </View>
       </KeyboardAvoidingView>
     </Modal>

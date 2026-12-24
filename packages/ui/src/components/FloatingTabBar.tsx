@@ -1,9 +1,12 @@
+import { useReportTabHeight, useResponsiveLayout } from '../layout/responsive';
+import { tabTrackWidth } from '../layout/metrics';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
   LayoutChangeEvent,
   Pressable,
+  ScrollView,
   StyleProp,
   StyleSheet,
   View,
@@ -14,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IoniconName, usePreferences, useTheme } from '../theme';
 import { AppText } from './AppText';
 
-export const UI_FLOATING_TAB_BAR_HEIGHT = 68;
+export { UI_FLOATING_TAB_BAR_HEIGHT } from '../layout/responsive';
 
 const TAB_BAR_GAP = 4;
 
@@ -203,7 +206,7 @@ function AnimatedTabButton<T extends string>({
         <AppText
           variant="micro"
           weight={active ? '800' : '600'}
-          numberOfLines={1}
+          align="center"
           style={{
             color: active ? theme.colors.onAccent : theme.colors.onInkMuted
           }}
@@ -227,7 +230,11 @@ export function FloatingTabBar<T extends string = string>({
   const insets = useSafeAreaInsets();
   const bottomOffset = embedded ? 0 : Math.max(insets.bottom, 10) + 6;
 
-  const [trackWidth, setTrackWidth] = useState(0);
+  const report = useReportTabHeight();
+  const { fontScale } = useResponsiveLayout();
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [viewport, setViewport] = useState(0);
+  const trackWidth = tabTrackWidth(viewport, tabs.length, fontScale, TAB_BAR_GAP);
   const pillTranslateX = useRef(new Animated.Value(0)).current;
   const hasInitializedPillRef = useRef(false);
 
@@ -239,6 +246,19 @@ export function FloatingTabBar<T extends string = string>({
   const slotWidth =
     trackWidth > 0 ? Math.max(0, (trackWidth - TAB_BAR_GAP * (tabCount - 1)) / tabCount) : 0;
 
+  useEffect(() => {
+    if (viewport > 0)
+      scrollRef.current?.scrollTo({
+        x: Math.max(
+          0,
+          Math.min(
+            trackWidth - viewport,
+            activeIndex * (slotWidth + TAB_BAR_GAP) + (slotWidth - viewport) / 2
+          )
+        ),
+        animated: false
+      });
+  }, [viewport, trackWidth, activeIndex, slotWidth]);
   useEffect(() => {
     if (slotWidth <= 0) return;
     const targetX = activeIndex * (slotWidth + TAB_BAR_GAP);
@@ -258,13 +278,14 @@ export function FloatingTabBar<T extends string = string>({
 
   const handleTrackLayout = (e: LayoutChangeEvent) => {
     const nextWidth = e.nativeEvent.layout.width;
-    if (nextWidth > 0 && Math.abs(nextWidth - trackWidth) > 0.5) {
-      setTrackWidth(nextWidth);
+    if (nextWidth > 0 && Math.abs(nextWidth - viewport) > 0.5) {
+      setViewport(nextWidth);
     }
   };
 
   const pillBar = (
     <View
+      onLayout={event => report(Math.ceil(event.nativeEvent.layout.height))}
       accessibilityRole="tablist"
       style={[
         styles.bar,
@@ -278,32 +299,42 @@ export function FloatingTabBar<T extends string = string>({
         style
       ]}
     >
-      <View onLayout={handleTrackLayout} style={styles.tabTrack}>
-        {slotWidth > 0 ? (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.activePill,
-              {
-                width: slotWidth,
-                backgroundColor: theme.colors.accent,
-                borderRadius: theme.radius.full,
-                transform: [{ translateX: pillTranslateX }]
-              }
-            ]}
-          />
-        ) : null}
+      <ScrollView
+        horizontal
+        ref={scrollRef}
+        onLayout={handleTrackLayout}
+        style={{ flexGrow: 0 }}
+        scrollEnabled={trackWidth > viewport}
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={[styles.tabTrack, { width: trackWidth }]}>
+          {slotWidth > 0 ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.activePill,
+                {
+                  width: slotWidth,
+                  backgroundColor: theme.colors.accent,
+                  borderRadius: theme.radius.full,
+                  transform: [{ translateX: pillTranslateX }]
+                }
+              ]}
+            />
+          ) : null}
 
-        {tabs.map(tab => (
-          <AnimatedTabButton
-            key={tab.key}
-            tab={tab}
-            active={tab.key === activeTab}
-            compact={compact}
-            onPress={() => onSelectTab(tab.key)}
-          />
-        ))}
-      </View>
+          {tabs.map(tab => (
+            <AnimatedTabButton
+              key={tab.key}
+              tab={tab}
+              active={tab.key === activeTab}
+              compact={compact}
+              onPress={() => onSelectTab(tab.key)}
+            />
+          ))}
+        </View>
+      </ScrollView>
     </View>
   );
 
@@ -326,19 +357,15 @@ const styles = StyleSheet.create({
   },
   bar: {
     width: '100%',
-    maxWidth: 520,
+    alignSelf: 'center',
+    maxWidth: 640,
     padding: 6,
     borderWidth: 1
   },
   barCompact: {
     padding: 4
   },
-  tabTrack: {
-    position: 'relative',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: TAB_BAR_GAP
-  },
+  tabTrack: { position: 'relative', flexDirection: 'row', alignItems: 'stretch', gap: TAB_BAR_GAP },
   activePill: {
     position: 'absolute',
     top: 0,
@@ -354,14 +381,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4
   },
   tabBtnCompact: {
-    minHeight: 42,
+    minHeight: 48,
     paddingVertical: 4
   },
-  tabInner: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2
-  },
+  tabInner: { width: '100%', alignItems: 'center', justifyContent: 'center', gap: 2 },
   iconWrap: {
     position: 'relative',
     alignItems: 'center',
@@ -372,7 +395,7 @@ const styles = StyleSheet.create({
     top: -4,
     right: -12,
     minWidth: 16,
-    height: 16,
+    minHeight: 16,
     borderRadius: 8,
     borderWidth: 1,
     paddingHorizontal: 3,

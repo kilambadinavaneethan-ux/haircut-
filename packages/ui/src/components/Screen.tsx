@@ -1,3 +1,4 @@
+import { useResponsiveLayout } from '../layout/responsive';
 import React from 'react';
 import { RefreshControl, ScrollView, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -35,7 +36,8 @@ export function Screen({
 }: ScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const horiz = paddingHorizontal ?? theme.spacing.lg;
+  const { gutter } = useResponsiveLayout();
+  const horiz = paddingHorizontal ?? gutter;
   const topPad = paddingTop ?? theme.spacing.md;
 
   const handlesBottomInSafeArea = edges.includes('bottom');
@@ -53,6 +55,9 @@ export function Screen({
           style={styles.flex}
           contentContainerStyle={[
             {
+              width: '100%',
+              alignSelf: 'center',
+              maxWidth: 1120,
               paddingHorizontal: horiz,
               paddingTop: topPad,
               paddingBottom:
@@ -70,6 +75,7 @@ export function Screen({
               />
             ) : undefined
           }
+          automaticallyAdjustKeyboardInsets
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -80,9 +86,12 @@ export function Screen({
           style={[
             styles.flex,
             {
+              width: '100%',
+              alignSelf: 'center',
+              maxWidth: 1120,
               paddingHorizontal: horiz,
               paddingTop: topPad,
-              paddingBottom: bottomPadding
+              paddingBottom: bottomPadding + (handlesBottomInSafeArea ? 0 : insets.bottom)
             },
             contentContainerStyle
           ]}

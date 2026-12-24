@@ -106,8 +106,7 @@ export function Button({
           <AppText
             variant={size === 'sm' ? 'caption' : 'body'}
             weight="700"
-            style={{ color: palette.fg }}
-            numberOfLines={1}
+            style={{ color: palette.fg, flexShrink: 1, textAlign: 'center' }}
           >
             {label}
           </AppText>
@@ -120,7 +119,10 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 44,
+    minHeight: 48,
+    minWidth: 48,
+    maxWidth: '100%',
+    flexShrink: 1,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center'
@@ -132,6 +134,7 @@ const styles = StyleSheet.create({
     opacity: 0.55
   },
   contentRow: {
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

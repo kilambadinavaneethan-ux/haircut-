@@ -1,3 +1,4 @@
+import { TabMeasurementProvider } from '../layout/responsive';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { UITheme, lightTheme, darkTheme } from './tokens';
 import { createExpoSupabaseStorage } from '../utils/supabaseStorage';
@@ -53,7 +54,7 @@ export function ThemeProvider({ children, mode = 'light' }: ThemeProviderProps) 
   return (
     <Preferences.Provider value={{ display, change, t: key => translate(key, display.language) }}>
       <ThemeContext.Provider value={display.mode === 'dark' ? darkTheme : lightTheme}>
-        {children}
+        <TabMeasurementProvider>{children}</TabMeasurementProvider>
       </ThemeContext.Provider>
     </Preferences.Provider>
   );

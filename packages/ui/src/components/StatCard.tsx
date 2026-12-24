@@ -72,7 +72,7 @@ export function StatCard({
       style={[styles.card, style]}
     >
       <View style={[styles.topRow, compact && styles.topRowCompact]}>
-        <AppText variant="micro" weight="700" color="muted" style={styles.label} numberOfLines={1}>
+        <AppText variant="micro" weight="700" color="muted" style={styles.label}>
           {label.toUpperCase()}
         </AppText>
         {iconName ? (
@@ -94,13 +94,12 @@ export function StatCard({
         variant={compact ? 'heading' : 'title'}
         weight="800"
         style={{ color: tonePalette.valueColor }}
-        numberOfLines={1}
       >
         {value}
       </AppText>
 
       {subLabel ? (
-        <AppText variant="caption" color="secondary" style={styles.subLabel} numberOfLines={1}>
+        <AppText variant="caption" color="secondary" style={styles.subLabel}>
           {subLabel}
         </AppText>
       ) : null}
