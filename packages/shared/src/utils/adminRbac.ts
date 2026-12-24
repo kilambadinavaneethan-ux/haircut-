@@ -51,7 +51,11 @@ export type AdminPermission =
   | 'health.view'
   | 'health.manage_incidents'
   | 'health.configure'
-  | 'health.maintenance';
+  | 'health.maintenance'
+  | 'webhooks.view'
+  | 'webhooks.retry'
+  | 'webhooks.reconcile'
+  | 'webhooks.configure';
 
 export const ADMIN_ROLE_PERMISSIONS: Record<AdminSubrole, readonly AdminPermission[]> = {
   super_admin: [
@@ -84,7 +88,11 @@ export const ADMIN_ROLE_PERMISSIONS: Record<AdminSubrole, readonly AdminPermissi
     'health.view',
     'health.manage_incidents',
     'health.configure',
-    'health.maintenance'
+    'health.maintenance',
+    'webhooks.view',
+    'webhooks.retry',
+    'webhooks.reconcile',
+    'webhooks.configure'
   ],
   operations_admin: [
     'shops.view',
@@ -106,7 +114,10 @@ export const ADMIN_ROLE_PERMISSIONS: Record<AdminSubrole, readonly AdminPermissi
     'rewards.adjust',
     'workforce.view',
     'workforce.analytics',
-    'health.view'
+    'health.view',
+    'webhooks.view',
+    'webhooks.retry',
+    'webhooks.reconcile'
   ],
   support_admin: [
     'support.manage',
@@ -116,7 +127,8 @@ export const ADMIN_ROLE_PERMISSIONS: Record<AdminSubrole, readonly AdminPermissi
     'trust.view',
     'workforce.view',
     'health.view',
-    'health.manage_incidents'
+    'health.manage_incidents',
+    'webhooks.view'
   ],
   account_admin: [
     'accounts.view',
@@ -126,7 +138,13 @@ export const ADMIN_ROLE_PERMISSIONS: Record<AdminSubrole, readonly AdminPermissi
     'workforce.view',
     'health.view'
   ],
-  analytics_admin: ['analytics.view', 'trust.view', 'workforce.analytics', 'health.view'],
+  analytics_admin: [
+    'analytics.view',
+    'trust.view',
+    'workforce.analytics',
+    'health.view',
+    'webhooks.view'
+  ],
   review_admin: ['trust.view', 'reviews.moderate', 'fraud.manage', 'audit.view'],
   read_only_analyst: ['trust.view', 'analytics.view']
 };

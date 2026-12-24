@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { type ComponentRef, useMemo, useRef, useState } from 'react';
 import {
   Modal,
   ScrollView,
@@ -10,14 +10,23 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   formatCurrencyINR,
+  isStaging,
   type Language,
+  TEST_PAYMENT_BANNER,
   translate,
   validateTopupAmountInput,
   type WalletSettings
 } from '@quickcut/shared';
 import { AppText, Button, ErrorBanner } from '@quickcut/ui';
 import { TrimlyLoader } from '../../components/loading';
-import { createWalletTopupOrder } from '../../services/walletService';
+import {
+  RazorpayCheckoutModal,
+  type RazorpaySuccessPayload
+} from '../../components/RazorpayCheckoutModal';
+import {
+  createWalletTopupOrder,
+  verifyWalletTopupPayment
+} from '../../services/walletService';
 
 const QUICK_AMOUNTS_RUPEES = [50, 100, 200, 500, 1000] as const;
 
@@ -25,8 +34,16 @@ const PAYMENT_METHODS = [
   { key: 'upi', label: 'UPI', icon: 'phone-portrait-outline' as const },
   { key: 'debit_card', label: 'Debit Card', icon: 'card-outline' as const },
   { key: 'credit_card', label: 'Credit Card', icon: 'card' as const },
-  { key: 'netbanking', label: 'Net Banking', icon: 'business-outline' as const }
+  { key: 'netbanking', label: 'Net Banking', icon: 'business-outline' as const },
+  { key: 'wallet', label: 'Wallets', icon: 'wallet-outline' as const }
 ] as const;
+
+interface ActiveCheckoutSession {
+  topupId: string;
+  orderId: string;
+  keyId: string;
+  amountPaise: number;
+}
 
 interface AddMoneyModalProps {
   visible: boolean;
@@ -45,11 +62,17 @@ export function AddMoneyModal({
   onClose,
   onOrderCreated
 }: AddMoneyModalProps) {
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const staging = isStaging();
+
   const [amountInput, setAmountInput] = useState('100');
+  const [customSelected, setCustomSelected] = useState(false);
   const [selectedMethod, setSelectedMethod] = useState<string>('upi');
   const [submitting, setSubmitting] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [checkoutSession, setCheckoutSession] = useState<ActiveCheckoutSession | null>(null);
 
   const validation = useMemo(
     () =>
@@ -86,10 +109,23 @@ export function AddMoneyModal({
         selectedMethod,
         idempotencyKey
       );
-      setStatusMsg(
-        `Order ${res?.topup?.razorpay_order_id || ''} created. Complete Razorpay verification to credit your wallet.`
-      );
-      onOrderCreated?.();
+      const topup = res?.topup as { id?: string; razorpay_order_id?: string; amount_paise?: number } | undefined;
+      const keyId = typeof res?.razorpay_key_id === 'string' ? res.razorpay_key_id.trim() : '';
+
+      if (topup?.id && topup?.razorpay_order_id && keyId) {
+        setCheckoutSession({
+          topupId: topup.id,
+          orderId: topup.razorpay_order_id,
+          keyId,
+          amountPaise: Number(topup.amount_paise || validation.amountPaise)
+        });
+        onOrderCreated?.();
+      } else {
+        setStatusMsg(
+          `Order ${topup?.razorpay_order_id || ''} created. Confirming payment status...`
+        );
+        onOrderCreated?.();
+      }
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : 'Wallet recharge is temporarily unavailable.'
@@ -97,6 +133,49 @@ export function AddMoneyModal({
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleCheckoutSuccess = async (payload: RazorpaySuccessPayload) => {
+    const active = checkoutSession;
+    setCheckoutSession(null);
+    if (!active) return;
+
+    setVerifying(true);
+    setErrorMsg(null);
+    setStatusMsg('Confirming your payment. You can safely close this screen.');
+    try {
+      await verifyWalletTopupPayment(
+        active.topupId,
+        payload.razorpay_payment_id,
+        payload.razorpay_signature
+      );
+      setStatusMsg(
+        `Payment successful! ${formatCurrencyINR(active.amountPaise, 2)} added to your Trimly Wallet.`
+      );
+      onOrderCreated?.();
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? `${err.message} Your payment may still confirm automatically via webhook.`
+          : 'Verification delayed. Check your wallet activity before retrying.'
+      );
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const handleCheckoutFailure = (message: string) => {
+    setCheckoutSession(null);
+    setErrorMsg(
+      `${message || 'Payment could not be completed.'} Please check your wallet activity before retrying.`
+    );
+  };
+
+  const handleCheckoutDismiss = () => {
+    setCheckoutSession(null);
+    setStatusMsg(
+      'Checkout closed. If you completed payment, your balance will update automatically once confirmed.'
+    );
   };
 
   return (
@@ -107,9 +186,18 @@ export function AddMoneyModal({
           <View style={styles.handle} />
           <View style={styles.headerRow}>
             <View>
-              <AppText variant="heading" weight="800">
-                Add Money to Trimly Wallet
-              </AppText>
+              <View style={styles.titleRow}>
+                <AppText variant="heading" weight="800">
+                  Add Money to Trimly Wallet
+                </AppText>
+                {staging ? (
+                  <View style={styles.betaBadge}>
+                    <AppText variant="micro" weight="800" style={{ color: '#FFFFFF' }}>
+                      BETA
+                    </AppText>
+                  </View>
+                ) : null}
+              </View>
               <AppText variant="caption" color="secondary">
                 Current Balance: {formatCurrencyINR(availableBalancePaise, 2)}
               </AppText>
@@ -120,11 +208,11 @@ export function AddMoneyModal({
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-            {settings.operating_mode === 'sandbox' ? (
+            {staging || settings.operating_mode === 'sandbox' ? (
               <View style={styles.modeBadge}>
-                <Ionicons name="flask-outline" size={14} color="#92400E" />
-                <AppText variant="micro" weight="800" style={{ color: '#92400E' }}>
-                  Test Mode — Isolated sandbox wallet transactions
+                <Ionicons name="flask-outline" size={14} color="#1D4ED8" />
+                <AppText variant="micro" weight="800" style={{ color: '#1D4ED8', flex: 1 }}>
+                  {TEST_PAYMENT_BANNER}
                 </AppText>
               </View>
             ) : null}
@@ -143,13 +231,14 @@ export function AddMoneyModal({
 
             <View style={styles.section}>
               <AppText variant="caption" color="secondary" weight="700">
-                ENTER AMOUNT
+                ENTER AMOUNT ({formatCurrencyINR(settings.min_topup_paise)} – {formatCurrencyINR(settings.max_topup_paise)})
               </AppText>
               <View style={styles.amountBox}>
                 <AppText variant="title" weight="800" style={{ color: '#3B2115' }}>
                   ₹
                 </AppText>
                 <TextInput
+                  ref={inputRef}
                   value={amountInput}
                   onChangeText={text => {
                     setAmountInput(text);
@@ -164,12 +253,13 @@ export function AddMoneyModal({
 
               <View style={styles.chipsRow}>
                 {QUICK_AMOUNTS_RUPEES.map(val => {
-                  const active = amountInput.trim() === String(val);
+                  const active = !customSelected && amountInput.trim() === String(val);
                   return (
                     <TouchableOpacity
                       key={val}
                       style={[styles.quickChip, active ? styles.quickChipActive : null]}
                       onPress={() => {
+                        setCustomSelected(false);
                         setAmountInput(String(val));
                         setErrorMsg(null);
                       }}
@@ -185,6 +275,22 @@ export function AddMoneyModal({
                     </TouchableOpacity>
                   );
                 })}
+                <TouchableOpacity
+                  style={[styles.quickChip, customSelected ? styles.quickChipActive : null]}
+                  onPress={() => {
+                    setCustomSelected(true);
+                    inputRef.current?.focus();
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <AppText
+                    variant="caption"
+                    weight="700"
+                    style={{ color: customSelected ? '#FFFFFF' : '#3B2115' }}
+                  >
+                    Custom
+                  </AppText>
+                </TouchableOpacity>
               </View>
             </View>
 
@@ -232,7 +338,7 @@ export function AddMoneyModal({
                 </View>
                 <View style={styles.summaryRow}>
                   <AppText variant="caption" color="secondary">
-                    Payment amount
+                    Deposited cash (not platform revenue)
                   </AppText>
                   <AppText variant="body" weight="800" style={{ color: '#3B2115' }}>
                     {formatCurrencyINR(validation.amountPaise, 2)}
@@ -253,19 +359,37 @@ export function AddMoneyModal({
             <Button
               label={
                 submitting
-                  ? 'Processing...'
-                  : validation.valid
-                    ? `${translate('wallet.add_money', language)} (${formatCurrencyINR(validation.amountPaise)})`
-                    : translate('wallet.add_money', language)
+                  ? 'Preparing Checkout...'
+                  : verifying
+                    ? 'Verifying Payment...'
+                    : validation.valid
+                      ? `${translate('wallet.add_money', language)} (${formatCurrencyINR(validation.amountPaise)})`
+                      : translate('wallet.add_money', language)
               }
               onPress={() => void handleProceed()}
-              disabled={submitting || rechargeUnavailable || !validation.valid}
+              disabled={submitting || verifying || rechargeUnavailable || !validation.valid}
               fullWidth
             />
-            {submitting ? <TrimlyLoader type="inline" context="payment" size={28} showMessage={false} /> : null}
+            {submitting || verifying ? (
+              <TrimlyLoader type="inline" context="payment" size={28} showMessage={false} />
+            ) : null}
           </ScrollView>
         </View>
       </View>
+
+      {checkoutSession ? (
+        <RazorpayCheckoutModal
+          visible={Boolean(checkoutSession)}
+          keyId={checkoutSession.keyId}
+          orderId={checkoutSession.orderId}
+          amountPaise={checkoutSession.amountPaise}
+          description="Trimly Wallet Recharge"
+          preferredMethod={selectedMethod}
+          onSuccess={payload => void handleCheckoutSuccess(payload)}
+          onFailure={handleCheckoutFailure}
+          onDismiss={handleCheckoutDismiss}
+        />
+      ) : null}
     </Modal>
   );
 }
@@ -302,6 +426,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 14
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8
+  },
+  betaBadge: {
+    backgroundColor: '#2563EB',
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2
+  },
   closeBtn: {
     width: 34,
     height: 34,
@@ -320,7 +455,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#DBEAFE',
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 8

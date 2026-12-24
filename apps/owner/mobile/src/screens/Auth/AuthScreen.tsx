@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
+  getCurrentAppEnvironment,
   type SalonType,
   translate,
   UI_ERROR_COLORS,
@@ -259,16 +260,25 @@ export function AuthScreen({
     }
   };
 
+  const isProd = getCurrentAppEnvironment() === 'production';
+
   const handleQuickTestLogin = () => {
-    const devEmail = 'owner.alex@quickcut.com';
-    const devPassword = 'Password123!';
+    if (!__DEV__ || isProd) return;
+    const devEmail =
+      process.env.EXPO_PUBLIC_STAGING_TEST_OWNER_EMAIL?.trim() ||
+      'owner.primary@staging.trimly.test';
+    const devPassword = process.env.EXPO_PUBLIC_STAGING_TEST_OWNER_PASSWORD?.trim() || '';
     setEmail(devEmail);
-    setPassword(devPassword);
     setFieldErrors({});
     setHasAttemptedSubmit(false);
     setMode('signin');
     onClearError();
-    void onSignIn(devEmail, devPassword);
+    if (devPassword) {
+      setPassword(devPassword);
+      void onSignIn(devEmail, devPassword);
+    } else {
+      passwordRef.current?.focus();
+    }
   };
 
   const errorCount = Object.values(fieldErrors).filter(Boolean).length;
@@ -609,9 +619,9 @@ export function AuthScreen({
                 onPress={handleSubmit}
               />
 
-              {__DEV__ && !isSignUp ? (
+              {__DEV__ && !isProd && !isSignUp ? (
                 <Button
-                  label="Quick Test Login (owner.alex)"
+                  label="Quick Test Login (owner.primary)"
                   variant="outline"
                   size="sm"
                   icon="flash-outline"

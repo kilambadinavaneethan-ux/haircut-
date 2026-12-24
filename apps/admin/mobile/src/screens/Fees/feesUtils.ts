@@ -1,7 +1,7 @@
 import { type Language } from '@quickcut/shared';
 import type { SettlementShopRow } from '../../../../governance';
 
-export type FeesTabKey = 'overview' | 'settlements' | 'wallets' | 'settings';
+export type FeesTabKey = 'overview' | 'settlements' | 'wallets' | 'webhooks' | 'settings';
 
 export type FeesDateRangeKey =
   | 'today'
@@ -416,6 +416,7 @@ const FEES_TRANSLATIONS: Record<string, { en: string; ta: string }> = {
   overview: { en: 'Overview', ta: 'மேலோட்டம்' },
   settlements: { en: 'Settlements', ta: 'தீர்வுகள்' },
   wallets: { en: 'Wallets', ta: 'பணப்பைகள்' },
+  webhooks: { en: 'Razorpay', ta: 'ரேசர்பே' },
   settings: { en: 'Settings', ta: 'அமைப்புகள்' },
   quickcut_fees_received: { en: 'Trimly Fees Received', ta: 'டிரிம்லி பெற்ற கட்டணம்' },
   no_payment_activity: {

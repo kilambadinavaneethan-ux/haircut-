@@ -285,8 +285,18 @@ Deno.serve(async req => {
 
     if (sig || job) {
       let reference: string | undefined;
+      let webhookEventId: string | undefined;
+      const webhookStartedAt = Date.now();
+      const runtimeEnv =
+        (Deno.env.get('APP_ENV') || Deno.env.get('TRIMLY_ENV') || 'staging').toLowerCase() ===
+        'production'
+          ? 'production'
+          : 'staging';
       if (sig) {
-        if (!(await validSignature(raw, sig, required('RAZORPAY_WEBHOOK_SECRET')))) {
+        const checkoutWebhookSecret =
+          Deno.env.get('RAZORPAY_CHECKOUT_WEBHOOK_SECRET')?.trim() ||
+          required('RAZORPAY_WEBHOOK_SECRET');
+        if (!(await validSignature(raw, sig, checkoutWebhookSecret))) {
           return reply(
             { error: 'Invalid webhook signature', code: 'INVALID_SIGNATURE' },
             401,
@@ -294,39 +304,169 @@ Deno.serve(async req => {
           );
         }
         const event = JSON.parse(raw);
-        const eventId =
-          req.headers.get('x-razorpay-event-id') ||
-          `${event.event || 'unknown'}:${event.created_at || ''}:${event.payload?.payment_link?.entity?.id || ''}`;
-        const { data: existingEvent } = await db
-          .from('payment_webhook_events')
-          .select('id')
-          .eq('id', eventId)
-          .maybeSingle();
-        if (existingEvent) return reply({ deduplicated: true }, 200, correlationId);
+        const eventType = String(event.event || 'unknown');
+        const linkEnt = event.payload?.payment_link?.entity || {};
+        const payEnt = event.payload?.payment?.entity || {};
+        const refEnt = event.payload?.refund?.entity || {};
+        const dispEnt = event.payload?.dispute?.entity || {};
+        const ordEnt = event.payload?.order?.entity || {};
 
-        reference = event.payload?.payment_link?.entity?.reference_id;
-        if (['payment_link.cancelled', 'payment_link.expired'].includes(event.event) && reference) {
+        webhookEventId =
+          req.headers.get('x-razorpay-event-id')?.trim() ||
+          `${eventType}:${payEnt.id || refEnt.id || dispEnt.id || linkEnt.id || ordEnt.id || 'none'}:${event.created_at || ''}`;
+        reference = linkEnt.reference_id || payEnt.notes?.order_id || undefined;
+        const payId = payEnt.id || refEnt.payment_id || dispEnt.payment_id || null;
+        const amountPaise = Number.isFinite(
+          Number(payEnt.amount ?? refEnt.amount ?? dispEnt.amount ?? linkEnt.amount ?? ordEnt.amount)
+        )
+          ? Number(payEnt.amount ?? refEnt.amount ?? dispEnt.amount ?? linkEnt.amount ?? ordEnt.amount)
+          : null;
+        const currency = String(
+          payEnt.currency ?? refEnt.currency ?? linkEnt.currency ?? ordEnt.currency ?? 'INR'
+        ).toUpperCase();
+
+        // Atomic DB claim (prevents concurrent race conditions & silent error swallowing!)
+        const { data: claim, error: claimErr } = await db.rpc('claim_webhook_event', {
+          p_source: 'checkout',
+          p_event_id: webhookEventId,
+          p_event_type: eventType,
+          p_payment_id: payId ? String(payId) : null,
+          p_order_id: reference && /^[0-9a-f-]{36}$/i.test(reference) ? reference : null,
+          p_razorpay_order_id: payEnt.order_id || ordEnt.id || null,
+          p_refund_id: refEnt.id || null,
+          p_dispute_id: dispEnt.id || null,
+          p_amount_paise: amountPaise,
+          p_currency: currency,
+          p_environment: runtimeEnv,
+          p_payload: {
+            event: eventType,
+            reference_id: reference ?? null,
+            payment_id: payId,
+            refund_id: refEnt.id ?? null,
+            dispute_id: dispEnt.id ?? null,
+            amount_paise: amountPaise,
+            currency,
+            status: payEnt.status ?? refEnt.status ?? dispEnt.status ?? linkEnt.status ?? null
+          }
+        });
+        if (claimErr) {
+          return reply({ error: 'Webhook persistence unavailable', code: 'CLAIM_FAILED' }, 503, correlationId);
+        }
+        if (claim?.claim === 'duplicate') {
+          return reply({ deduplicated: true, event_id: webhookEventId }, 200, correlationId);
+        }
+        if (claim?.claim === 'in_progress') {
+          return reply({ error: 'Event currently processing', code: 'CONCURRENT_PROCESSING' }, 409, correlationId);
+        }
+
+        // Handle dispute events cleanly
+        if (eventType.startsWith('payment.dispute.') && dispEnt.id && payId) {
+          await db.rpc('record_payment_dispute_event', {
+            p_dispute_id: String(dispEnt.id),
+            p_payment_id: String(payId),
+            p_source: 'checkout',
+            p_event_type: eventType,
+            p_amount_paise: amountPaise,
+            p_reason_code: dispEnt.reason_code ? String(dispEnt.reason_code) : null,
+            p_environment: runtimeEnv
+          });
+          await db.rpc('complete_webhook_event', {
+            p_source: 'checkout',
+            p_event_id: webhookEventId,
+            p_status: 'processed',
+            p_duration_ms: Date.now() - webhookStartedAt,
+            p_error: null,
+            p_schedule_retry: false
+          });
+          return reply({ ok: true, dispute_recorded: true }, 200, correlationId);
+        }
+
+        // Handle refund lifecycle events cleanly
+        if (['refund.created', 'refund.processed', 'refund.failed'].includes(eventType) && payId && refEnt.id) {
+          const { data: ord } = await db
+            .from('payment_orders')
+            .select('id, amount_paise, status')
+            .eq('payment_id', String(payId))
+            .maybeSingle();
+          if (ord && amountPaise === Number(ord.amount_paise)) {
+            if (eventType === 'refund.processed' || eventType === 'refund.created') {
+              await db.rpc('record_refund', {
+                ref: ord.id,
+                provider_ref: String(refEnt.id),
+                processed: eventType === 'refund.processed'
+              });
+            }
+          }
+          await db.rpc('complete_webhook_event', {
+            p_source: 'checkout',
+            p_event_id: webhookEventId,
+            p_status: ord ? 'processed' : 'ignored',
+            p_duration_ms: Date.now() - webhookStartedAt,
+            p_error: null,
+            p_schedule_retry: false
+          });
+          return reply({ ok: true, refund_event: eventType }, 200, correlationId);
+        }
+
+        // payment.authorized is NOT captured — acknowledge safely without issuing tickets
+        if (eventType === 'payment.authorized' || eventType === 'payment.failed') {
+          await db.rpc('complete_webhook_event', {
+            p_source: 'checkout',
+            p_event_id: webhookEventId,
+            p_status: eventType === 'payment.authorized' ? 'ignored' : 'processed',
+            p_duration_ms: Date.now() - webhookStartedAt,
+            p_error: eventType === 'payment.failed' ? String(payEnt.error_description || 'Payment failed').slice(0, 200) : null,
+            p_schedule_retry: false
+          });
+          return reply({ ok: true, event: eventType }, 200, correlationId);
+        }
+
+        if (['payment_link.cancelled', 'payment_link.expired'].includes(eventType) && reference) {
           await db
             .from('payment_orders')
             .update({ status: 'expired' })
             .eq('id', reference)
             .eq('status', 'pending')
             .throwOnError();
-          await db
-            .from('payment_webhook_events')
-            .insert({ id: eventId, event_type: event.event, order_id: reference, payload: event })
-            .throwOnError();
+          await db.rpc('complete_webhook_event', {
+            p_source: 'checkout',
+            p_event_id: webhookEventId,
+            p_status: 'processed',
+            p_duration_ms: Date.now() - webhookStartedAt,
+            p_error: null,
+            p_schedule_retry: false
+          });
           return reply({ expired: true }, 200, correlationId);
         }
-        if (event.event !== 'payment_link.paid')
+        if (!['payment_link.paid', 'payment.captured', 'order.paid'].includes(eventType)) {
+          await db.rpc('complete_webhook_event', {
+            p_source: 'checkout',
+            p_event_id: webhookEventId,
+            p_status: 'ignored',
+            p_duration_ms: Date.now() - webhookStartedAt,
+            p_error: null,
+            p_schedule_retry: false
+          });
           return reply({ ignored: true }, 200, correlationId);
-        if (!reference) return reply({ error: 'Missing order reference' }, 400, correlationId);
-        await db
-          .from('payment_webhook_events')
-          .insert({ id: eventId, event_type: event.event, order_id: reference, payload: event })
-          .throwOnError();
+        }
+        if (!reference) {
+          await db.rpc('complete_webhook_event', {
+            p_source: 'checkout',
+            p_event_id: webhookEventId,
+            p_status: 'ignored',
+            p_duration_ms: Date.now() - webhookStartedAt,
+            p_error: 'Missing order reference',
+            p_schedule_retry: false
+          });
+          return reply({ ok: true, ignored: true }, 200, correlationId);
+        }
       } else if (job !== required('QUICKCUT_JOB_SECRET')) {
         return reply({ error: 'Unauthorized job key' }, 401, correlationId);
+      }
+
+      // Scheduled job also runs reconciliation audit cleanly
+      if (job && !sig) {
+        await db.rpc('run_payment_reconciliation_audit', { p_trigger: 'scheduled' });
       }
 
       let query = db.from('payment_orders').select('*');
@@ -343,12 +483,24 @@ Deno.serve(async req => {
       }
       const { data: rows } = await query.throwOnError();
       let failures = 0;
+      let lastErr: string | null = null;
       for (const row of rows ?? []) {
         try {
           await reconcileOrderRow(db, row as PaymentOrderRow, Boolean(reference));
-        } catch {
+        } catch (err) {
           failures++;
+          lastErr = extractErrorMessage(err) || 'Reconciliation error';
         }
+      }
+      if (webhookEventId) {
+        await db.rpc('complete_webhook_event', {
+          p_source: 'checkout',
+          p_event_id: webhookEventId,
+          p_status: failures ? 'failed' : 'processed',
+          p_duration_ms: Date.now() - webhookStartedAt,
+          p_error: lastErr,
+          p_schedule_retry: Boolean(failures)
+        });
       }
       return reply({ failures }, failures ? 503 : 200, correlationId);
     }
@@ -391,12 +543,22 @@ Deno.serve(async req => {
     if (input.action === 'health') {
       const keyId = Deno.env.get('RAZORPAY_KEY_ID')?.trim() || '';
       const secret = Deno.env.get('RAZORPAY_KEY_SECRET')?.trim() || '';
-      const webhookSecret = Deno.env.get('RAZORPAY_WEBHOOK_SECRET')?.trim() || '';
+      const sharedWebhook = Deno.env.get('RAZORPAY_WEBHOOK_SECRET')?.trim() || '';
+      const checkoutWebhook = Deno.env.get('RAZORPAY_CHECKOUT_WEBHOOK_SECRET')?.trim() || '';
+      const runtimeEnv =
+        (Deno.env.get('APP_ENV') || Deno.env.get('TRIMLY_ENV') || 'staging').toLowerCase() ===
+        'production'
+          ? 'production'
+          : 'staging';
       return reply(
         {
           ok: true,
-          razorpay_configured: Boolean(keyId && secret && webhookSecret),
-          test_mode_keys: keyId.startsWith('rzp_test_')
+          environment: runtimeEnv,
+          razorpay_configured: Boolean(keyId && secret),
+          webhook_secret_configured: Boolean(checkoutWebhook || sharedWebhook),
+          separate_checkout_secret: Boolean(checkoutWebhook),
+          test_mode_keys: keyId.startsWith('rzp_test_'),
+          live_mode_keys: keyId.startsWith('rzp_live_')
         },
         200,
         correlationId
@@ -439,6 +601,41 @@ Deno.serve(async req => {
         200,
         correlationId
       );
+    }
+
+    // Honor Admin Webhook Control Center switches ONLY for creating new paid checkouts
+    // (incoming webhooks, verify_order, cancel, and scheduled jobs are never blocked).
+    const expectsPayment =
+      (typeof input.expected_fee_paise === 'number' && input.expected_fee_paise > 0) ||
+      (typeof input.settlement_paise === 'number' && input.settlement_paise > 0);
+    if (expectsPayment) {
+      const { data: ctrl } = await db
+        .from('webhook_control_settings')
+        .select('online_payments_enabled, convenience_fee_payments_enabled, maintenance_mode')
+        .eq('id', 1)
+        .maybeSingle();
+      if (ctrl?.maintenance_mode) {
+        return reply(
+          { error: 'Payments are temporarily paused for maintenance. Please try again shortly.', code: 'PAYMENTS_MAINTENANCE' },
+          503,
+          correlationId
+        );
+      }
+      if (ctrl && ctrl.online_payments_enabled === false) {
+        return reply(
+          { error: 'Online payments are currently disabled by platform administration.', code: 'ONLINE_PAYMENTS_DISABLED' },
+          503,
+          correlationId
+        );
+      }
+      const isFeeCheckout = typeof input.expected_fee_paise === 'number' && input.expected_fee_paise > 0 && !input.settlement_paise;
+      if (isFeeCheckout && ctrl && ctrl.convenience_fee_payments_enabled === false) {
+        return reply(
+          { error: 'Online convenience fee payments are currently paused.', code: 'FEE_PAYMENTS_DISABLED' },
+          503,
+          correlationId
+        );
+      }
     }
 
     const { data: order } = await db

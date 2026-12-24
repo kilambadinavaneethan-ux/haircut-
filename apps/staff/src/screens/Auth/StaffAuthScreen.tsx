@@ -2,6 +2,7 @@ import React, { ComponentRef, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
+  getCurrentAppEnvironment,
   mapSupabaseAuthError,
   translate,
   validateEmail,
@@ -80,14 +81,23 @@ export function StaffAuthScreen({ onLoginSuccess, onBack }: StaffAuthScreenProps
     await executeLogin(email, password);
   };
 
+  const isProd = getCurrentAppEnvironment() === 'production';
+
   const handleQuickTestLogin = () => {
-    const devEmail = 'staff.sam@quickcut.com';
-    const devPassword = 'Password123!';
+    if (!__DEV__ || isProd) return;
+    const devEmail =
+      process.env.EXPO_PUBLIC_STAGING_TEST_STAFF_EMAIL?.trim() ||
+      'staff.active@staging.trimly.test';
+    const devPassword = process.env.EXPO_PUBLIC_STAGING_TEST_STAFF_PASSWORD?.trim() || '';
     setFieldErrors({});
     setHasAttemptedSubmit(false);
     setEmail(devEmail);
-    setPassword(devPassword);
-    void executeLogin(devEmail, devPassword);
+    if (devPassword) {
+      setPassword(devPassword);
+      void executeLogin(devEmail, devPassword);
+    } else {
+      passwordRef.current?.focus();
+    }
   };
 
   const errorCount = Object.values(fieldErrors).filter(Boolean).length;
@@ -224,9 +234,9 @@ export function StaffAuthScreen({ onLoginSuccess, onBack }: StaffAuthScreenProps
               onPress={handleLogin}
             />
 
-            {__DEV__ ? (
+            {__DEV__ && !isProd ? (
               <Button
-                label="Quick Test Login (staff.sam)"
+                label="Quick Test Login (staff.active)"
                 variant="outline"
                 size="sm"
                 icon="flash-outline"

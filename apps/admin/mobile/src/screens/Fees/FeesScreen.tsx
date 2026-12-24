@@ -14,6 +14,7 @@ import { FeesOverviewTab } from './FeesOverviewTab';
 import { FeesSettingsTab } from './FeesSettingsTab';
 import { FeesSettlementsTab } from './FeesSettlementsTab';
 import { FeesWalletsTab } from './FeesWalletsTab';
+import { FeesWebhooksTab } from './FeesWebhooksTab';
 import {
   type FeesDateRangeKey,
   type FeesTabKey,
@@ -92,6 +93,7 @@ export function FeesScreen({
     { key: 'overview', label: tFees('overview', lang) },
     { key: 'settlements', label: tFees('settlements', lang) },
     { key: 'wallets', label: tFees('wallets', lang) },
+    { key: 'webhooks', label: tFees('webhooks', lang) },
     { key: 'settings', label: tFees('settings', lang) }
   ];
 
@@ -164,6 +166,8 @@ export function FeesScreen({
       ) : null}
 
       {activeTab === 'wallets' ? <FeesWalletsTab lang={lang} adminScope={adminScope} /> : null}
+
+      {activeTab === 'webhooks' ? <FeesWebhooksTab lang={lang} adminScope={adminScope} /> : null}
 
       {activeTab === 'settings' ? (
         <FeesSettingsTab

@@ -12,6 +12,7 @@ import {
   ADMIN_PROVISION_SCOPES,
   ADMIN_ROLE_META,
   type AdminProvisionScope,
+  getCurrentAppEnvironment,
   isValidAdminProvisionScope,
   translate,
   validateAdminAuthSignUp,
@@ -209,14 +210,25 @@ export function AuthScreen({
     }
   };
 
+  const isProd = getCurrentAppEnvironment() === 'production';
+
   const handleQuickTestLogin = () => {
+    if (!__DEV__ || isProd) return;
+    const devEmail =
+      process.env.EXPO_PUBLIC_STAGING_TEST_ADMIN_EMAIL?.trim() ||
+      'admin.super@staging.trimly.test';
+    const devPassword = process.env.EXPO_PUBLIC_STAGING_TEST_ADMIN_PASSWORD?.trim() || '';
     setMode('signin');
     setFieldErrors({});
     setHasAttemptedSubmit(false);
-    setEmail('admin@quickcut.com');
-    setPassword('Password123!');
+    setEmail(devEmail);
     onClearError();
-    void onSignIn('admin@quickcut.com', 'Password123!');
+    if (devPassword) {
+      setPassword(devPassword);
+      void onSignIn(devEmail, devPassword);
+    } else {
+      passwordRef.current?.focus();
+    }
   };
 
   const errorCount = Object.values(fieldErrors).filter(Boolean).length;
@@ -504,15 +516,20 @@ export function AuthScreen({
                       errorText={fieldErrors.authorizerPassword}
                       editable={!loggingIn}
                     />
-                    {__DEV__ ? (
+                    {__DEV__ && !isProd ? (
                       <Button
-                        label="Fill Seed Authorizer (admin@quickcut.com)"
+                        label="Fill Staging Super Admin"
                         variant="ghost"
                         size="sm"
                         disabled={loggingIn}
                         onPress={() => {
-                          setAuthorizerEmail('admin@quickcut.com');
-                          setAuthorizerPassword('Password123!');
+                          const devEmail =
+                            process.env.EXPO_PUBLIC_STAGING_TEST_ADMIN_EMAIL?.trim() ||
+                            'admin.super@staging.trimly.test';
+                          const devPassword =
+                            process.env.EXPO_PUBLIC_STAGING_TEST_ADMIN_PASSWORD?.trim() || '';
+                          setAuthorizerEmail(devEmail);
+                          if (devPassword) setAuthorizerPassword(devPassword);
                           updateFieldError('authorizerEmail', null);
                           updateFieldError('authorizerPassword', null);
                         }}
@@ -534,9 +551,9 @@ export function AuthScreen({
                 onPress={() => void handleSubmit()}
               />
 
-              {__DEV__ && !isSignUp ? (
+              {__DEV__ && !isProd && !isSignUp ? (
                 <Button
-                  label="Quick Test Login (admin@quickcut.com)"
+                  label="Quick Test Login (admin.super)"
                   variant="outline"
                   size="sm"
                   icon="flash-outline"

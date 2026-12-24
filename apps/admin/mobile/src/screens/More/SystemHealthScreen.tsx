@@ -280,6 +280,14 @@ export function SystemHealthScreen({
   const [savingSettings, setSavingSettings] = useState(false);
   const [changeReason, setChangeReason] = useState('');
   const [expandedErrorId, setExpandedErrorId] = useState<string | null>(null);
+  const [webhookHealth, setWebhookHealth] = useState<{
+    health_status: 'GREEN' | 'YELLOW' | 'RED' | 'GREY';
+    total_events: number;
+    processed_events: number;
+    failed_events: number;
+    open_disputes: number;
+    last_received_at: string | null;
+  } | null>(null);
 
   const load = useCallback(async (selectedRange: PerfRange = range) => {
     setLoading(true);
@@ -298,6 +306,23 @@ export function SystemHealthScreen({
       setBundle(res);
       setDraft({ ...DEFAULT_SYSTEM_HEALTH_SETTINGS, ...res.settings });
       setLastSyncedAt(new Date().toISOString());
+      void getRpc()
+        .rpc('get_admin_webhook_overview', { p_days: 7 })
+        .then(whRes => {
+          if (!whRes.error && whRes.data) {
+            setWebhookHealth(
+              whRes.data as {
+                health_status: 'GREEN' | 'YELLOW' | 'RED' | 'GREY';
+                total_events: number;
+                processed_events: number;
+                failed_events: number;
+                open_disputes: number;
+                last_received_at: string | null;
+              }
+            );
+          }
+        })
+        .catch(() => {});
     } catch (err) {
       setError(sanitizeLocationError(err) || 'Unable to connect to Trimly servers.');
     } finally {
@@ -578,6 +603,43 @@ export function SystemHealthScreen({
                   />
                 </View>
               </Card>
+
+              {webhookHealth ? (
+                <Card style={styles.itemCard}>
+                  <View style={styles.cardHead}>
+                    <AppText variant="body" weight="800" style={styles.flex}>
+                      Razorpay Webhook Pipeline (7d)
+                    </AppText>
+                    <StatusPill
+                      label={
+                        webhookHealth.health_status === 'GREEN'
+                          ? 'HEALTHY'
+                          : webhookHealth.health_status === 'YELLOW'
+                            ? 'DELAYED'
+                            : webhookHealth.health_status === 'RED'
+                              ? 'ACTION REQ'
+                              : 'NO TRAFFIC'
+                      }
+                      tone={
+                        webhookHealth.health_status === 'GREEN'
+                          ? 'success'
+                          : webhookHealth.health_status === 'YELLOW'
+                            ? 'warning'
+                            : webhookHealth.health_status === 'RED'
+                              ? 'danger'
+                              : 'neutral'
+                      }
+                    />
+                  </View>
+                  <AppText variant="caption" color="secondary">
+                    {webhookHealth.processed_events}/{webhookHealth.total_events} processed ·{' '}
+                    {webhookHealth.failed_events} failed · {webhookHealth.open_disputes} open dispute(s)
+                    {webhookHealth.last_received_at
+                      ? ` · Last: ${new Date(webhookHealth.last_received_at).toLocaleString('en-IN')}`
+                      : ' · Quiet period (not an outage)'}
+                  </AppText>
+                </Card>
+              ) : null}
 
               {/* Active Alerts */}
               {(bundle?.alerts ?? []).map(a => (

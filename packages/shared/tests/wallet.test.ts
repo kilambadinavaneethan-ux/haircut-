@@ -176,8 +176,8 @@ test('Wallet SQL migration, Edge Function, 4-tab nav, Profile, and Admin Wallets
 
   const edge = readRepoFile('supabase/functions/wallet-topup/index.ts');
   assert.ok(edge.includes('validSignature'));
-  assert.ok(edge.includes('wallet_webhook_events'));
-  assert.ok(edge.includes('creditTopupAtomically'));
+  assert.ok(edge.includes('claim_webhook_event'));
+  assert.ok(edge.includes('credit_wallet_topup_atomic'));
 
   const tabs = readRepoFile('apps/customer/src/constants/customer.ts');
   assert.ok(tabs.includes("key: 'home'"));

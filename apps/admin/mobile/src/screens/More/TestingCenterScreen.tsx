@@ -15,6 +15,7 @@ import {
   type PaymentSimulationScenario,
   STAGING_CITIES,
   STAGING_TEST_PERSONAS,
+  STAGING_WEBHOOK_TEST_SCENARIOS,
   TEST_PAYMENT_BANNER
 } from '@quickcut/shared';
 import {
@@ -682,6 +683,27 @@ export function TestingCenterScreen({
                 {lastSimResult}
               </AppText>
             ) : null}
+          </Card>
+
+          <Card style={styles.card}>
+            <AppText variant="subheading" weight="800">
+              Razorpay Webhook Scenarios ({STAGING_WEBHOOK_TEST_SCENARIOS.length})
+            </AppText>
+            <AppText variant="caption" color="secondary">
+              Staging-only verification checklist for checkout &amp; wallet webhooks.
+            </AppText>
+            {STAGING_WEBHOOK_TEST_SCENARIOS.map((sc, idx) => (
+              <View key={sc.id} style={styles.statusRow}>
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <AppText variant="caption" weight="700">
+                    {idx + 1}. {sc.title}
+                  </AppText>
+                  <AppText variant="micro" color="secondary">
+                    {sc.source} · {sc.eventType} — {sc.expectedOutcome}
+                  </AppText>
+                </View>
+              </View>
+            ))}
           </Card>
         </View>
       ) : null}

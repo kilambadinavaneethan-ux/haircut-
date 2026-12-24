@@ -201,3 +201,27 @@ export function summarizeMixedTransactions(
     unknownPriceCount
   };
 }
+
+/**
+ * Formats dynamic convenience fee communication without ever hardcoding ₹5.
+ */
+export function formatDynamicConvenienceFeeCopy(feePaise: number, feeEnabled = true): {
+  label: string;
+  explanation: string | null;
+  isFree: boolean;
+} {
+  const safeFee = feeEnabled ? clampPaise(feePaise) : 0;
+  if (safeFee <= 0) {
+    return {
+      label: 'Convenience fee: FREE',
+      explanation: null,
+      isFree: true
+    };
+  }
+  const rupees = safeFee % 100 === 0 ? String(safeFee / 100) : (safeFee / 100).toFixed(2);
+  return {
+    label: `Convenience fee: ₹${rupees}`,
+    explanation: `A small ₹${rupees} convenience fee helps us maintain Trimly and improve your booking experience. Thank you for supporting us.`,
+    isFree: false
+  };
+}

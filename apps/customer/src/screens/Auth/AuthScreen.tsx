@@ -601,13 +601,26 @@ export function AuthScreen({
 
   const handleQuickStagingLogin = () => {
     if (!__DEV__ || isProd) return;
-    const devEmail = 'customer.male@staging.trimly.test';
-    // Only prefill email safely in dev without embedding hardcoded prod passwords
+    const devEmail =
+      process.env.EXPO_PUBLIC_STAGING_TEST_CUSTOMER_EMAIL?.trim() ||
+      'customer.male@staging.trimly.test';
+    const devPassword = process.env.EXPO_PUBLIC_STAGING_TEST_CUSTOMER_PASSWORD?.trim() || '';
+
     setMode('signin');
     setFieldErrors({});
     setHasAttemptedSubmit(false);
     setEmail(devEmail);
-    passwordRef.current?.focus();
+
+    if (devPassword) {
+      setPassword(devPassword);
+      setFormBanner(null);
+    } else {
+      setFormBanner({
+        text: 'Email filled. Set EXPO_PUBLIC_STAGING_TEST_CUSTOMER_PASSWORD in your local .env.staging to prefill the password too.',
+        type: 'error'
+      });
+      passwordRef.current?.focus();
+    }
   };
 
   // Continuous interpolation from splash center -> hero header
@@ -1059,7 +1072,7 @@ export function AuthScreen({
                   activeOpacity={0.78}
                 >
                   <Ionicons name="flask-outline" size={14} color={AUTH_COLORS.secondaryText} />
-                  <Text style={styles.devPrefillText}>Prefill staging test email</Text>
+                  <Text style={styles.devPrefillText}>Prefill staging test login</Text>
                 </TouchableOpacity>
               ) : null}
             </Animated.View>

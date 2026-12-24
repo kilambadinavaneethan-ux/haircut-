@@ -66,8 +66,10 @@ test('customer AuthScreen uses exact Trimly logo, optional gender, no role selec
   assert.equal(authService.includes("throw new Error('Please select your gender.')"), false);
   assert.ok(authService.includes("role: 'customer'"));
 
-  // Zero hardcoded test passwords in AuthScreen
+  // Zero hardcoded test passwords in AuthScreen; dev prefill uses gitignored env var only
   assert.equal(authScreen.includes('Password123!'), false);
+  assert.ok(authScreen.includes('EXPO_PUBLIC_STAGING_TEST_CUSTOMER_PASSWORD'));
+  assert.ok(authScreen.includes('if (!__DEV__ || isProd) return;'));
 
   // Reduced motion & keyboard collapse support
   assert.ok(authScreen.includes('isReduceMotionEnabled'));
