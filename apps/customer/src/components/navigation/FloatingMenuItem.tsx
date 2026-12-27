@@ -5,11 +5,11 @@ import type { Language } from '@quickcut/shared';
 import { AppText } from '@quickcut/ui';
 import { triggerTrimlyHaptic } from '../animations/animationConfig';
 import {
-  FLOATING_MENU_COLORS,
   FLOATING_MENU_TIMINGS,
   type FloatingMenuItemConfig,
   getMenuLabel
 } from './customerMenuConfig';
+import { DRAWER_THEMES, type DrawerThemeTokens } from './FloatingDrawerExtras';
 
 export interface FloatingMenuItemProps {
   item: FloatingMenuItemConfig;
@@ -20,6 +20,7 @@ export interface FloatingMenuItemProps {
   language: Language;
   animationsActive: boolean;
   hapticsEnabled: boolean;
+  palette?: DrawerThemeTokens;
   onPress: () => void;
 }
 
@@ -32,6 +33,7 @@ export function FloatingMenuItem({
   language,
   animationsActive,
   hapticsEnabled,
+  palette = DRAWER_THEMES.dark,
   onPress
 }: FloatingMenuItemProps) {
   const entrance = useRef(new Animated.Value(animationsActive ? 0 : 1)).current;
@@ -46,8 +48,8 @@ export function FloatingMenuItem({
     entrance.setValue(0);
     const anim = Animated.timing(entrance, {
       toValue: 1,
-      duration: 210,
-      delay: Math.min(index * FLOATING_MENU_TIMINGS.itemStaggerMs, 220),
+      duration: 190,
+      delay: Math.min(index * FLOATING_MENU_TIMINGS.itemStaggerMs, 180),
       useNativeDriver: true
     });
     anim.start();
@@ -56,7 +58,7 @@ export function FloatingMenuItem({
 
   const tx = entrance.interpolate({
     inputRange: [0, 1],
-    outputRange: [-10, 0]
+    outputRange: [-8, 0]
   });
 
   const handlePress = () => {
@@ -70,7 +72,7 @@ export function FloatingMenuItem({
         onPress={handlePress}
         onPressIn={() => {
           if (!animationsActive) return;
-          Animated.timing(pressScale, { toValue: 0.97, duration: 70, useNativeDriver: true }).start();
+          Animated.timing(pressScale, { toValue: 0.975, duration: 70, useNativeDriver: true }).start();
         }}
         onPressOut={() => {
           if (!animationsActive) return;
@@ -81,14 +83,18 @@ export function FloatingMenuItem({
         accessibilityLabel={getMenuLabel(item, language)}
         style={[
           styles.row,
-          isActive ? styles.activeRow : null
+          isActive && { backgroundColor: palette.activeRowBg }
         ]}
       >
+        {isActive ? (
+          <View style={[styles.activeBar, { backgroundColor: palette.activeIndicator }]} />
+        ) : null}
+
         <View style={styles.iconWrap}>
           <Ionicons
             name={isActive ? item.activeIcon : item.icon}
-            size={20}
-            color={isActive ? FLOATING_MENU_COLORS.activeText : FLOATING_MENU_COLORS.gold}
+            size={19}
+            color={palette.gold}
           />
         </View>
 
@@ -98,21 +104,15 @@ export function FloatingMenuItem({
           numberOfLines={1}
           style={[
             styles.label,
-            { color: isActive ? FLOATING_MENU_COLORS.activeText : FLOATING_MENU_COLORS.white }
+            { color: isActive ? palette.activeText : palette.textPrimary }
           ]}
         >
           {getMenuLabel(item, language)}
         </AppText>
 
         {badgeText ? (
-          <View style={[styles.badge, isActive ? styles.activeBadge : null]}>
-            <AppText
-              variant="micro"
-              weight="800"
-              style={{
-                color: isActive ? FLOATING_MENU_COLORS.goldLight : FLOATING_MENU_COLORS.goldLight
-              }}
-            >
+          <View style={[styles.badge, { backgroundColor: palette.badgeBg, borderColor: palette.border }]}>
+            <AppText variant="micro" weight="800" style={{ color: palette.badgeText }}>
               {badgeText}
             </AppText>
           </View>
@@ -126,34 +126,35 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 14,
-    minHeight: 46,
-    borderRadius: 16
+    gap: 11,
+    paddingHorizontal: 12,
+    minHeight: 44,
+    borderRadius: 14,
+    position: 'relative',
+    overflow: 'hidden'
   },
-  activeRow: {
-    backgroundColor: FLOATING_MENU_COLORS.gold
+  activeBar: {
+    position: 'absolute',
+    left: 0,
+    top: 8,
+    bottom: 8,
+    width: 3,
+    borderRadius: 2
   },
   iconWrap: {
-    width: 26,
+    width: 24,
     alignItems: 'center',
     justifyContent: 'center'
   },
   label: {
     flex: 1,
     minWidth: 0,
-    fontSize: 14
+    fontSize: 13.5
   },
   badge: {
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 2,
     borderRadius: 999,
-    backgroundColor: FLOATING_MENU_COLORS.panelDeep,
-    borderWidth: 1,
-    borderColor: FLOATING_MENU_COLORS.goldBorder
-  },
-  activeBadge: {
-    backgroundColor: FLOATING_MENU_COLORS.activeText,
-    borderColor: FLOATING_MENU_COLORS.activeText
+    borderWidth: 1
   }
 });

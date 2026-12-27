@@ -11,6 +11,7 @@ interface AnimatedTabItemProps {
   compact?: boolean;
   widthAnim: Animated.Value;
   labelOpacityAnim: Animated.Value;
+  activeProgressAnim?: Animated.Value;
   activeIconColor: string;
   activeTextColor: string;
   inactiveIconColor: string;
@@ -39,6 +40,7 @@ export function AnimatedTabItem({
   compact = false,
   widthAnim,
   labelOpacityAnim,
+  activeProgressAnim,
   activeIconColor,
   activeTextColor,
   inactiveIconColor,
@@ -55,9 +57,28 @@ export function AnimatedTabItem({
   onLongPress
 }: AnimatedTabItemProps) {
   const longPressFiredRef = useRef(false);
+  const pressScale = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => {
     longPressFiredRef.current = false;
+    if (animationsEnabled) {
+      Animated.timing(pressScale, {
+        toValue: 0.94,
+        duration: 90,
+        useNativeDriver: true
+      }).start();
+    }
+  };
+
+  const handlePressOut = () => {
+    if (animationsEnabled) {
+      Animated.spring(pressScale, {
+        toValue: 1,
+        speed: 30,
+        bounciness: 4,
+        useNativeDriver: true
+      }).start();
+    }
   };
 
   const handleLongPress = () => {
@@ -78,6 +99,7 @@ export function AnimatedTabItem({
     <Animated.View style={[styles.slot, compact && styles.slotCompact, { width: widthAnim }]}>
       <Pressable
         onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
         onPress={handlePress}
         onLongPress={longPressEnabled && onLongPress ? handleLongPress : undefined}
         delayLongPress={480}
@@ -102,7 +124,7 @@ export function AnimatedTabItem({
           active && !compact && { paddingHorizontal: TAB_BAR_METRICS.activePillPaddingH }
         ]}
       >
-        <View style={styles.contentRow}>
+        <Animated.View style={[styles.contentRow, { transform: [{ scale: pressScale }] }]}>
           <AnimatedNavigationIcon
             tabKey={tab.key}
             icon={tab.icon}
@@ -110,6 +132,9 @@ export function AnimatedTabItem({
             active={active}
             size={TAB_BAR_METRICS.iconSize}
             color={active ? activeIconColor : inactiveIconColor}
+            activeColor={activeIconColor}
+            inactiveColor={inactiveIconColor}
+            activeProgress={activeProgressAnim}
             animationsEnabled={animationsEnabled && animatedIconsEnabled}
           >
             {tab.key === 'live_queue' ? (
@@ -139,7 +164,7 @@ export function AnimatedTabItem({
               </Text>
             </Animated.View>
           ) : null}
-        </View>
+        </Animated.View>
       </Pressable>
     </Animated.View>
   );
@@ -152,11 +177,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   slotCompact: {
-    height: 44
+    height: TAB_BAR_METRICS.minTouchTarget
   },
   pressable: {
     flex: 1,
-    minHeight: 44,
+    minHeight: TAB_BAR_METRICS.minTouchTarget,
     minWidth: TAB_BAR_METRICS.minTouchTarget,
     borderRadius: 999,
     alignItems: 'center',

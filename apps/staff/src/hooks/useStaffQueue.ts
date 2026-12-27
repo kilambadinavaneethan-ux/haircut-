@@ -5,6 +5,7 @@ import {
   type Barber,
   calculateShopCurrentWait,
   formatAppointmentActionError,
+  formatCurrencyIndianPaise,
   formatEstimatedWaitDisplay,
   getQueueEntryCustomerDisplayName,
   PLATFORM_CONFIG,
@@ -313,7 +314,7 @@ export function useStaffQueue({
           const totalPaise = servicePaise + feePaise;
           trimlyAlert(
             'Service Completed',
-            `Ticket #${entry.queue_number} marked ${method.toUpperCase()} (₹${totalPaise / 100}).`,
+            `Ticket #${entry.queue_number} marked ${method.toUpperCase()} (${formatCurrencyIndianPaise(totalPaise, { decimals: 2 })}).`,
             [
               {
                 text: 'Share Receipt',

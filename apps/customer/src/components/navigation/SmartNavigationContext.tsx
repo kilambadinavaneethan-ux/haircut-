@@ -65,7 +65,8 @@ interface SmartNavigationContextValue {
   resetPreferences: () => void;
   isCompact: boolean;
   expandBar: () => void;
-  reportScrollY: (y: number) => void;
+  setActiveNavTab: (tab: string) => void;
+  reportScrollY: (y: number, sourceTab?: string) => void;
 }
 
 const SmartNavigationContext = createContext<SmartNavigationContextValue>({
@@ -74,6 +75,7 @@ const SmartNavigationContext = createContext<SmartNavigationContextValue>({
   resetPreferences: () => undefined,
   isCompact: false,
   expandBar: () => undefined,
+  setActiveNavTab: () => undefined,
   reportScrollY: () => undefined
 });
 
@@ -82,7 +84,8 @@ export function SmartNavigationProvider({ children }: { children: React.ReactNod
     DEFAULT_SMART_NAV_PREFERENCES
   );
   const [isCompact, setIsCompact] = useState(false);
-  const anchorYRef = useRef(0);
+  const activeTabRef = useRef<string>('home');
+  const tabScrollRef = useRef<Record<string, { y: number; anchorY: number }>>({});
   const compactRef = useRef(false);
 
   useEffect(() => {
@@ -156,28 +159,59 @@ export function SmartNavigationProvider({ children }: { children: React.ReactNod
   }, [persist]);
 
   const expandBar = useCallback(() => {
-    anchorYRef.current = 0;
+    const key = activeTabRef.current;
+    const prev = tabScrollRef.current[key];
+    tabScrollRef.current[key] = { y: prev?.y ?? 0, anchorY: prev?.y ?? 0 };
     if (compactRef.current) {
       compactRef.current = false;
       setIsCompact(false);
     }
   }, []);
 
+  const setActiveNavTab = useCallback((tab: string) => {
+    if (activeTabRef.current !== tab) {
+      activeTabRef.current = tab;
+      const entry = tabScrollRef.current[tab];
+      // Reset anchor to current destination scroll offset so inertia from previous tab cannot trigger shrink
+      tabScrollRef.current[tab] = { y: entry?.y ?? 0, anchorY: entry?.y ?? 0 };
+      if (compactRef.current) {
+        compactRef.current = false;
+        setIsCompact(false);
+      }
+    }
+  }, []);
+
   const reportScrollY = useCallback(
-    (y: number) => {
+    (rawY: number, sourceTab?: string) => {
+      const y = Math.max(0, rawY);
+      const key = sourceTab ?? activeTabRef.current;
+      const prev = tabScrollRef.current[key] ?? { y: 0, anchorY: 0 };
+
+      // Ignore micro-jitter & always ignore events coming from inactive (hidden/momentum) tabs
+      if (Math.abs(y - prev.y) < 3 && y > SCROLL_THRESHOLDS.topAlwaysExpandY) {
+        return;
+      }
+
+      if (sourceTab && sourceTab !== activeTabRef.current) {
+        tabScrollRef.current[sourceTab] = { y, anchorY: y };
+        return;
+      }
+
       if (!preferences.compactOnScroll) {
+        tabScrollRef.current[key] = { y, anchorY: y };
         if (compactRef.current) {
           compactRef.current = false;
           setIsCompact(false);
         }
         return;
       }
+
       const next = resolveCompactFromScroll({
         currentY: y,
-        anchorY: anchorYRef.current,
+        anchorY: prev.anchorY,
         wasCompact: compactRef.current
       });
-      anchorYRef.current = next.nextAnchorY;
+      tabScrollRef.current[key] = { y, anchorY: next.nextAnchorY };
       if (next.isCompact !== compactRef.current) {
         compactRef.current = next.isCompact;
         setIsCompact(next.isCompact);
@@ -194,6 +228,7 @@ export function SmartNavigationProvider({ children }: { children: React.ReactNod
         resetPreferences,
         isCompact: preferences.compactOnScroll ? isCompact : false,
         expandBar,
+        setActiveNavTab,
         reportScrollY
       }}
     >

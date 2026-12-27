@@ -74,6 +74,7 @@ body {
   font-family: var(--font-family);
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
+  overflow-x: clip;
 }
 
 h1,
@@ -585,6 +586,9 @@ body:has(.nav-backdrop, .modal-overlay) {
   }
   .bar-chart-container {
     padding-bottom: 26px;
+  }
+  .owner-main {
+    padding: 16px !important;
   }
 }
 @media print {

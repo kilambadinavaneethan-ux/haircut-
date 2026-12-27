@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { getAppEnvironment } from '@quickcut/shared';
 import {
   type CustomerAppointmentItem,
   fetchActiveQueueBookingsForHistory,
@@ -24,75 +25,177 @@ export interface HistoryMonthGroup {
 
 const HISTORY_PAGE_SIZE = 25;
 
+interface CachedHistorySnapshot {
+  activeQueueEntries: HistoryQueueSource[];
+  history: HistoryQueueSource[];
+  appointments: CustomerAppointmentItem[];
+  paymentOrders: HistoryPaymentOrderItem[];
+  hasMoreHistory: boolean;
+  historyOffset: number;
+  cachedAt: number;
+}
+
+const historyCacheByKey = new Map<string, CachedHistorySnapshot>();
+
+function getHistoryCacheKey(customerId: string): string {
+  let envTag = 'unknown';
+  try {
+    envTag = String(getAppEnvironment());
+  } catch {
+    envTag = 'default';
+  }
+  return `${envTag}::${customerId}`;
+}
+
+/** Clears cached visit history on logout or account switch to protect privacy. */
+export function clearVisitHistoryCache(customerId?: string): void {
+  if (!customerId) {
+    historyCacheByKey.clear();
+    return;
+  }
+  historyCacheByKey.delete(getHistoryCacheKey(customerId));
+}
+
 export function useVisitHistory(customerId: string, refreshKey = 0) {
-  const [activeQueueEntries, setActiveQueueEntries] = useState<HistoryQueueSource[]>([]);
-  const [history, setHistory] = useState<HistoryQueueSource[]>([]);
-  const [appointments, setAppointments] = useState<CustomerAppointmentItem[]>([]);
-  const [paymentOrders, setPaymentOrders] = useState<HistoryPaymentOrderItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const initialCache = customerId ? historyCacheByKey.get(getHistoryCacheKey(customerId)) : undefined;
+
+  const [activeQueueEntries, setActiveQueueEntries] = useState<HistoryQueueSource[]>(
+    initialCache?.activeQueueEntries ?? []
+  );
+  const [history, setHistory] = useState<HistoryQueueSource[]>(initialCache?.history ?? []);
+  const [appointments, setAppointments] = useState<CustomerAppointmentItem[]>(
+    initialCache?.appointments ?? []
+  );
+  const [paymentOrders, setPaymentOrders] = useState<HistoryPaymentOrderItem[]>(
+    initialCache?.paymentOrders ?? []
+  );
+  const [loading, setLoading] = useState<boolean>(Boolean(customerId) && !initialCache);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [hasMoreHistory, setHasMoreHistory] = useState(true);
+  const [hasMoreHistory, setHasMoreHistory] = useState<boolean>(initialCache?.hasMoreHistory ?? true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const fetchingMoreRef = useRef(false);
-  const historyOffsetRef = useRef(0);
+  const inFlightRef = useRef(false);
+  const reqSeqRef = useRef(0);
+  const historyOffsetRef = useRef(initialCache?.historyOffset ?? 0);
 
-  const loadInitial = useCallback(async () => {
-    if (!customerId) {
-      setActiveQueueEntries([]);
-      setHistory([]);
-      setAppointments([]);
-      setPaymentOrders([]);
-      setHasMoreHistory(false);
-      setLoading(false);
-      setRefreshing(false);
-      return;
-    }
+  const loadInitial = useCallback(
+    async (options?: { silent?: boolean }) => {
+      const targetId = customerId;
+      const silent = options?.silent ?? false;
 
-    setErrorMessage(null);
-    const [historyRes, activeQueueRes, apptRes, orderRes] = await Promise.allSettled([
-      fetchVisitHistory(customerId, { offset: 0, limit: HISTORY_PAGE_SIZE }),
-      fetchActiveQueueBookingsForHistory(customerId),
-      fetchCustomerAppointments(customerId),
-      fetchCustomerPaymentOrders(customerId)
-    ]);
+      if (!targetId) {
+        reqSeqRef.current += 1;
+        inFlightRef.current = false;
+        setActiveQueueEntries([]);
+        setHistory([]);
+        setAppointments([]);
+        setPaymentOrders([]);
+        setHasMoreHistory(false);
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
 
-    if (historyRes.status === 'fulfilled') {
-      const typedQueue = historyRes.value as HistoryQueueSource[];
-      historyOffsetRef.current = typedQueue.length;
-      setHistory(typedQueue);
-      setHasMoreHistory(typedQueue.length === HISTORY_PAGE_SIZE);
-    } else {
-      const err = historyRes.reason;
-      const message =
-        err instanceof Error ? err.message : 'Could not load completed bookings right now.';
-      setErrorMessage(message);
-    }
+      if (silent && inFlightRef.current) return;
 
-    if (activeQueueRes.status === 'fulfilled') {
-      setActiveQueueEntries(activeQueueRes.value as HistoryQueueSource[]);
-    }
+      const seq = ++reqSeqRef.current;
+      inFlightRef.current = true;
+      setErrorMessage(null);
 
-    if (apptRes.status === 'fulfilled') {
-      setAppointments(apptRes.value);
-    }
+      try {
+        const [historyRes, activeQueueRes, apptRes, orderRes] = await Promise.allSettled([
+          fetchVisitHistory(targetId, { offset: 0, limit: HISTORY_PAGE_SIZE }),
+          fetchActiveQueueBookingsForHistory(targetId),
+          fetchCustomerAppointments(targetId),
+          fetchCustomerPaymentOrders(targetId)
+        ]);
 
-    if (orderRes.status === 'fulfilled') {
-      setPaymentOrders(orderRes.value);
-    }
+        if (seq !== reqSeqRef.current) return;
 
-    setLoading(false);
-    setRefreshing(false);
-  }, [customerId]);
+        const cacheKey = getHistoryCacheKey(targetId);
+        const existing = historyCacheByKey.get(cacheKey);
+        const nextHistory =
+          historyRes.status === 'fulfilled'
+            ? (historyRes.value as HistoryQueueSource[])
+            : (existing?.history ?? []);
+        const nextActive =
+          activeQueueRes.status === 'fulfilled'
+            ? (activeQueueRes.value as HistoryQueueSource[])
+            : (existing?.activeQueueEntries ?? []);
+        const nextAppts =
+          apptRes.status === 'fulfilled' ? apptRes.value : (existing?.appointments ?? []);
+        const nextOrders =
+          orderRes.status === 'fulfilled' ? orderRes.value : (existing?.paymentOrders ?? []);
+
+        if (historyRes.status === 'fulfilled') {
+          historyOffsetRef.current = nextHistory.length;
+          setHistory(nextHistory);
+          setHasMoreHistory(nextHistory.length === HISTORY_PAGE_SIZE);
+        } else {
+          const err = historyRes.reason;
+          const message =
+            err instanceof Error ? err.message : 'Could not load completed bookings right now.';
+          setErrorMessage(message);
+        }
+
+        if (activeQueueRes.status === 'fulfilled') {
+          setActiveQueueEntries(nextActive);
+        }
+        if (apptRes.status === 'fulfilled') {
+          setAppointments(nextAppts);
+        }
+        if (orderRes.status === 'fulfilled') {
+          setPaymentOrders(nextOrders);
+        }
+
+        if (historyRes.status === 'fulfilled' || apptRes.status === 'fulfilled') {
+          historyCacheByKey.set(cacheKey, {
+            activeQueueEntries: nextActive,
+            history: nextHistory,
+            appointments: nextAppts,
+            paymentOrders: nextOrders,
+            hasMoreHistory: nextHistory.length === HISTORY_PAGE_SIZE,
+            historyOffset: nextHistory.length,
+            cachedAt: Date.now()
+          });
+        }
+      } finally {
+        if (seq === reqSeqRef.current) {
+          inFlightRef.current = false;
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [customerId]
+  );
 
   useEffect(() => {
-    setLoading(true);
-    void loadInitial();
-  }, [loadInitial]);
+    if (!customerId) {
+      void loadInitial();
+      return;
+    }
+    const cached = historyCacheByKey.get(getHistoryCacheKey(customerId));
+    if (cached) {
+      // Hydrate immediately from cache (zero full-screen spinner!) and refresh silently in background
+      setActiveQueueEntries(cached.activeQueueEntries);
+      setHistory(cached.history);
+      setAppointments(cached.appointments);
+      setPaymentOrders(cached.paymentOrders);
+      setHasMoreHistory(cached.hasMoreHistory);
+      historyOffsetRef.current = cached.historyOffset;
+      setLoading(false);
+      void loadInitial({ silent: true });
+    } else {
+      setLoading(true);
+      void loadInitial();
+    }
+  }, [customerId, loadInitial]);
 
   useEffect(() => {
     if (refreshKey > 0) {
-      void loadInitial();
+      void loadInitial({ silent: true });
     }
   }, [refreshKey, loadInitial]);
 
@@ -178,44 +281,31 @@ export function useVisitHistory(customerId: string, refreshKey = 0) {
 
   const groupedHistory = useMemo<HistoryMonthGroup[]>(() => {
     const groups: Record<string, HistoryQueueSource[]> = {};
-    const groupOrder: string[] = [];
-
-    history.forEach(entry => {
-      const monthYear = formatHistoryMonthYear(
-        entry.created_at,
-        entry.shop?.timezone || 'Asia/Kolkata'
-      );
-      if (!groups[monthYear]) {
-        groups[monthYear] = [];
-        groupOrder.push(monthYear);
-      }
-      groups[monthYear].push(entry);
-    });
-
-    return groupOrder.map(monthYear => ({
-      monthYear,
-      entries: groups[monthYear]
-    }));
+    for (const item of history) {
+      const month = formatHistoryMonthYear(item.completed_at || item.created_at);
+      if (!groups[month]) groups[month] = [];
+      groups[month].push(item);
+    }
+    return Object.entries(groups).map(([monthYear, entries]) => ({ monthYear, entries }));
   }, [history]);
 
   const findRecordByKey = useCallback(
-    (uniqueKey: string | null): UnifiedBookingRecord | null => {
-      if (!uniqueKey) return null;
+    (key: string | null): UnifiedBookingRecord | null => {
+      if (!key) return null;
       return (
-        classified.upcoming.find(r => r.uniqueKey === uniqueKey) ||
-        classified.completed.find(r => r.uniqueKey === uniqueKey) ||
-        classified.cancelled.find(r => r.uniqueKey === uniqueKey) ||
+        classified.upcoming.find(r => r.uniqueKey === key) ??
+        classified.completed.find(r => r.uniqueKey === key) ??
+        classified.cancelled.find(r => r.uniqueKey === key) ??
         null
       );
     },
-    [classified]
+    [classified.cancelled, classified.completed, classified.upcoming]
   );
 
   return {
     history,
     groupedHistory,
     upcomingCount: classified.upcoming.length,
-    upcomingRecords: classified.upcoming,
     upcomingSections,
     completedSections,
     cancelledSections,
@@ -227,7 +317,7 @@ export function useVisitHistory(customerId: string, refreshKey = 0) {
     errorMessage,
     onRefresh,
     loadMore,
-    reloadHistory: loadInitial,
+    reloadHistory: () => loadInitial({ silent: false }),
     updateReviewLocally,
     markOrderExpiredLocally
   };

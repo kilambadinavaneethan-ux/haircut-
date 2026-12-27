@@ -70,7 +70,23 @@ export function SidebarNav({
             justifyContent: 'space-between'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <button
+            type="button"
+            onClick={() => {
+              onSelectTab('overview');
+              onCloseMobile();
+            }}
+            aria-label="Go to dashboard"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              background: 'transparent',
+              padding: 0,
+              textAlign: 'left',
+              cursor: 'pointer'
+            }}
+          >
             <div
               style={{
                 width: 36,
@@ -105,7 +121,7 @@ export function SidebarNav({
                 Owner Dashboard
               </p>
             </div>
-          </div>
+          </button>
 
           <button
             type="button"

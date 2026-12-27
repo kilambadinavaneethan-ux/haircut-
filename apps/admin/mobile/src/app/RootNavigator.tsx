@@ -33,6 +33,7 @@ import { CustomerAnalyticsScreen } from '../screens/More/CustomerAnalyticsScreen
 import { TrustAndRewardsScreen } from '../screens/More/TrustAndRewardsScreen';
 import { WorkforceControlScreen } from '../screens/More/WorkforceControlScreen';
 import { SystemHealthScreen } from '../screens/More/SystemHealthScreen';
+import { LegalComplianceScreen } from '../screens/More/LegalComplianceScreen';
 import { TestingCenterScreen } from '../screens/More/TestingCenterScreen';
 import { MoreScreen } from '../screens/More/MoreScreen';
 import { ServiceCategoriesScreen } from '../screens/More/ServiceCategoriesScreen';
@@ -517,6 +518,18 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       {activeTab === 'more' && moreSubScreen === 'system_health' ? (
         hasAdminPermission(adminUser.adminScope, 'health.view') ? (
           <SystemHealthScreen
+            adminScope={adminUser.adminScope}
+            bottomInset={insets.bottom}
+            onBack={() => setMoreSubScreen('menu')}
+          />
+        ) : (
+          <PermissionDeniedView />
+        )
+      ) : null}
+
+      {activeTab === 'more' && moreSubScreen === 'legal_compliance' ? (
+        hasAdminPermission(adminUser.adminScope, 'legal.view') ? (
+          <LegalComplianceScreen
             adminScope={adminUser.adminScope}
             bottomInset={insets.bottom}
             onBack={() => setMoreSubScreen('menu')}

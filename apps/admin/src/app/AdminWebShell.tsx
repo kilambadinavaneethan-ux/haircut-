@@ -2,9 +2,11 @@ import {
   canAccessPage,
   getAllowedMenuItems,
   getDefaultDashboard,
-  hasAdminPermission
+  hasAdminPermission,
+  type LegalDocType
 } from '@quickcut/shared';
 import { Finance } from '../components/Settings/Finance';
+import { WebStorageConsentBanner } from '../components/WebStorageConsentBanner';
 import React from 'react';
 import { AccountManagement } from '../components/Accounts/AccountManagement';
 import { AuditLogViewer } from '../components/Audit/AuditLogViewer';
@@ -49,6 +51,37 @@ export function AdminWebShell() {
     handleTicketUpdated,
     handleSuspendShopFromAnomaly
   } = useAdminWebDashboard();
+
+  const [isOnline, setIsOnline] = React.useState(
+    typeof navigator === 'undefined' ? true : navigator.onLine
+  );
+  const [legalDocOpen, setLegalDocOpen] = React.useState<LegalDocType | null>(null);
+
+  React.useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  React.useEffect(() => {
+    const titles: Record<string, string> = {
+      overview: 'Overview',
+      shops: 'Shops',
+      accounts: 'Accounts',
+      activity: 'Live Activity',
+      fraud: 'Fraud & Safety',
+      tickets: 'Support Desk',
+      settings: 'Settings',
+      logs: 'Audit Logs'
+    };
+    const label = titles[activeTab] ?? 'Dashboard';
+    document.title = `${label} | Trimly Admin`;
+  }, [activeTab]);
 
   React.useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -178,6 +211,23 @@ export function AdminWebShell() {
           onOpenSignOutConfirm={() => setConfirmSignOutOpen(true)}
         />
 
+        {!isOnline && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="inline-alert inline-alert-warning"
+            style={{
+              borderRadius: 0,
+              margin: 0,
+              padding: '10px 28px',
+              borderLeft: 'none',
+              borderRight: 'none'
+            }}
+          >
+            <span>You are offline. Changes may not sync until your internet connection returns.</span>
+          </div>
+        )}
+
         {bannerNotice && (
           <div
             className="inline-alert inline-alert-warning"
@@ -193,6 +243,7 @@ export function AdminWebShell() {
             <div style={{ flex: 1 }}>{bannerNotice}</div>
             <button
               type="button"
+              aria-label="Dismiss notice"
               onClick={() => setBannerNotice(null)}
               style={{ background: 'transparent', color: 'inherit', fontWeight: 700 }}
             >
@@ -202,6 +253,7 @@ export function AdminWebShell() {
         )}
 
         <main
+          className="admin-main"
           style={{ flex: 1, width: '100%', maxWidth: 1400, margin: '0 auto', padding: '28px 32px' }}
         >
           {activeTab !== 'overview' && (
@@ -335,7 +387,52 @@ export function AdminWebShell() {
             </>
           )}
         </main>
+
+        <footer
+          style={{
+            padding: '14px 28px',
+            borderTop: '1px solid var(--border-subtle)',
+            textAlign: 'center',
+            fontSize: 12,
+            color: 'var(--text-muted)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            gap: 12
+          }}
+        >
+          <span>© {new Date().getFullYear()} Trimly Admin. All rights reserved.</span>
+          <span style={{ display: 'inline-flex', gap: 10, flexWrap: 'wrap' }}>
+            {([
+              ['privacy_policy', 'Privacy'],
+              ['terms_conditions', 'Terms'],
+              ['cookie_policy', 'Cookies'],
+              ['cancellation_refund_policy', 'Refunds']
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setLegalDocOpen(key)}
+                style={{
+                  background: 'transparent',
+                  color: 'var(--text-secondary)',
+                  fontSize: 12,
+                  textDecoration: 'underline',
+                  padding: 0
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </span>
+        </footer>
       </div>
+
+      <WebStorageConsentBanner
+        portalName="Trimly Admin Console"
+        openDocSignal={legalDocOpen}
+        onClearDocSignal={() => setLegalDocOpen(null)}
+      />
 
       {confirmSignOutOpen && (
         <div className="modal-overlay">

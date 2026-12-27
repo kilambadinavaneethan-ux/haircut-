@@ -39,6 +39,7 @@ test('SETTINGS_ROUTE_TITLES and getCustomerAppVersionInfo match app manifest', (
   assert.deepEqual(SETTINGS_ROUTE_TITLES, {
     main: 'Profile',
     privacy: 'Privacy',
+    legal: 'Privacy & Legal',
     notifications: 'Notifications',
     preferences: 'App Preferences',
     support: 'Help & Support',

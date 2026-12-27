@@ -56,6 +56,9 @@ interface AuthFormCardProps {
   onChangeReferralCode: (val: string) => void;
   termsAccepted: boolean;
   onToggleTerms: () => void;
+  /** Separate optional marketing consent — MUST default to false (never preselected). */
+  marketingConsentAccepted?: boolean;
+  onToggleMarketingConsent?: () => void;
   validatingReferral: boolean;
   referralValidation: ReferralValidationResult | null;
   fieldErrors: Partial<Record<CustomerAuthField, string>>;
@@ -94,6 +97,8 @@ export function AuthFormCard({
   onChangeReferralCode,
   termsAccepted,
   onToggleTerms,
+  marketingConsentAccepted = false,
+  onToggleMarketingConsent,
   validatingReferral,
   referralValidation,
   fieldErrors,
@@ -313,6 +318,32 @@ export function AuthFormCard({
               </TouchableOpacity>
               <FieldError message={fieldErrors.terms} />
             </View>
+
+            {onToggleMarketingConsent ? (
+              <TouchableOpacity
+                onPress={onToggleMarketingConsent}
+                activeOpacity={0.8}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: marketingConsentAccepted }}
+                style={[
+                  styles.termsRow,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.borderSubtle,
+                    borderRadius: theme.radius.md
+                  }
+                ]}
+              >
+                <Ionicons
+                  name={marketingConsentAccepted ? 'checkbox' : 'square-outline'}
+                  size={20}
+                  color={marketingConsentAccepted ? theme.colors.ink : theme.colors.textMuted}
+                />
+                <AppText variant="micro" color="secondary" style={styles.termsText}>
+                  Optional: Send me offers and updates from Trimly (you can withdraw anytime).
+                </AppText>
+              </TouchableOpacity>
+            ) : null}
           </>
         ) : (
           <TouchableOpacity onPress={onForgotPassword} style={styles.forgotBtn} activeOpacity={0.7}>

@@ -1,16 +1,31 @@
-import React, { useRef } from 'react';
-import { Animated, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import {
+  Animated,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  View
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { Language } from '@quickcut/shared';
-import { AppText, showConfirmDialog } from '@quickcut/ui';
+import { AppText, showConfirmDialog, type ThemePreference, usePreferences, useTheme } from '@quickcut/ui';
 import { triggerTrimlyHaptic } from '../animations/animationConfig';
 import {
-  FLOATING_MENU_COLORS,
   FLOATING_MENU_LAYOUT,
   FLOATING_MENU_SECTIONS,
   type FloatingMenuItemKey
 } from './customerMenuConfig';
+import {
+  DRAWER_THEMES,
+  type DrawerActiveBookingInfo,
+  type DrawerWalletSummary,
+  FloatingActiveBookingCard,
+  FloatingQuickPreferenceSheet,
+  FloatingQuickShortcuts,
+  FloatingWalletCard
+} from './FloatingDrawerExtras';
 import { FloatingMenuHeader } from './FloatingMenuHeader';
 import { FloatingMenuOverlay } from './FloatingMenuOverlay';
 import { FloatingMenuSection } from './FloatingMenuSection';
@@ -29,6 +44,11 @@ export interface FloatingSideMenuProps {
   photoUri?: string | null;
   versionLabel: string;
   badges: Partial<Record<FloatingMenuItemKey, string | null>>;
+  walletSummary?: DrawerWalletSummary;
+  hasActiveQueue?: boolean;
+  upcomingCount?: number;
+  favouriteCount?: number;
+  activeBooking?: DrawerActiveBookingInfo | null;
   language: Language;
   animationsActive: boolean;
   hapticsEnabled: boolean;
@@ -39,10 +59,11 @@ export interface FloatingSideMenuProps {
 }
 
 /**
- * Style No. 8 Floating Side Navigation Panel (Customer App ONLY).
- * Floats cleanly inside all four safe-area edges with 28dp rounded corners,
- * golden hairline border, chocolate-brown theme, interactive drag-to-close,
- * smart dynamic badges, and Trimly-themed logout confirmation.
+ * Upgraded Trimly Customer Floating Side Drawer:
+ *  - Fixed Header (logo, theme toggle, close) + Profile Card
+ *  - Scrollable Content (Mini Wallet, Quick Shortcuts, Active Booking, Collapsible Sections)
+ *  - Fixed Footer (Logout + live version)
+ *  - Theme-aware Light (#FAF8F4/#FFFFFF) & Dark (#1C1512/#2B1D18) palettes
  */
 export function FloatingSideMenu({
   visible,
@@ -58,6 +79,11 @@ export function FloatingSideMenu({
   photoUri,
   versionLabel,
   badges,
+  walletSummary,
+  hasActiveQueue = false,
+  upcomingCount = 0,
+  favouriteCount = 0,
+  activeBooking = null,
   language,
   animationsActive,
   hapticsEnabled,
@@ -67,17 +93,42 @@ export function FloatingSideMenu({
   onLogout
 }: FloatingSideMenuProps) {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
+  const { display, change } = usePreferences();
+  const palette = theme.mode === 'dark' ? DRAWER_THEMES.dark : DRAWER_THEMES.light;
   const navLockRef = useRef(false);
+
+  // My Activity expanded by default; Wallet & Preferences collapsible (persists during session)
+  const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({
+    activity: true,
+    wallet: false,
+    preferences: false
+  });
+  const [prefSheet, setPrefSheet] = useState<'appearance' | 'language' | null>(null);
 
   if (!visible) return null;
 
   const handleSelect = (key: FloatingMenuItemKey) => {
+    if (key === 'appearance') {
+      setPrefSheet('appearance');
+      return;
+    }
+    if (key === 'language') {
+      setPrefSheet('language');
+      return;
+    }
     if (navLockRef.current) return;
     navLockRef.current = true;
     setTimeout(() => {
       navLockRef.current = false;
-    }, 350);
+    }, 320);
     onSelectItem(key);
+  };
+
+  const handleToggleTheme = () => {
+    triggerTrimlyHaptic('light', hapticsEnabled);
+    const next: ThemePreference = theme.mode === 'dark' ? 'light' : 'dark';
+    change({ themePreference: next });
   };
 
   const handleLogoutPress = () => {
@@ -118,6 +169,8 @@ export function FloatingSideMenu({
             styles.panel,
             {
               width: panelWidth,
+              backgroundColor: palette.drawerBg,
+              borderColor: palette.border,
               top: Math.max(insets.top, 8) + FLOATING_MENU_LAYOUT.outerMargin,
               bottom: Math.max(insets.bottom, 8) + FLOATING_MENU_LAYOUT.outerMargin,
               left: FLOATING_MENU_LAYOUT.outerMargin,
@@ -125,12 +178,15 @@ export function FloatingSideMenu({
             }
           ]}
         >
+          {/* Fixed Brand Header + Compact Profile Card */}
           <FloatingMenuHeader
             customerName={customerName}
             customerCode={customerCode}
             photoUri={photoUri}
             language={language}
             hapticsEnabled={hapticsEnabled}
+            palette={palette}
+            onPressToggleTheme={handleToggleTheme}
             onPressClose={onClose}
             onPressViewProfile={() => {
               onClose();
@@ -138,13 +194,42 @@ export function FloatingSideMenu({
             }}
           />
 
+          {/* Scrollable Body */}
           <ScrollView
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}
           >
+            {walletSummary ? (
+              <FloatingWalletCard
+                wallet={walletSummary}
+                palette={palette}
+                language={language}
+                onPressWallet={() => handleSelect('wallet')}
+              />
+            ) : null}
+
+            <FloatingQuickShortcuts
+              palette={palette}
+              language={language}
+              hasActiveQueue={hasActiveQueue}
+              upcomingCount={upcomingCount}
+              favouriteCount={favouriteCount}
+              onPressQueue={() => handleSelect('live_queue')}
+              onPressBookings={() => handleSelect('bookings')}
+              onPressFavourites={() => handleSelect('favourites')}
+            />
+
+            <FloatingActiveBookingCard
+              booking={activeBooking}
+              palette={palette}
+              language={language}
+              onPress={() => handleSelect(activeBooking?.kind === 'queue' ? 'live_queue' : 'bookings')}
+            />
+
             {FLOATING_MENU_SECTIONS.map((section, idx) => {
               const startIndex = runningIndex;
               runningIndex += section.items.length;
+              const isExpanded = Boolean(expandedMap[section.id]);
               return (
                 <FloatingMenuSection
                   key={section.id}
@@ -152,10 +237,15 @@ export function FloatingSideMenu({
                   startIndex={startIndex}
                   activeKey={activeKey}
                   isOpen={isOpen}
+                  expanded={isExpanded}
+                  onToggleExpand={() =>
+                    setExpandedMap(prev => ({ ...prev, [section.id]: !prev[section.id] }))
+                  }
                   badges={badges}
                   language={language}
                   animationsActive={animationsActive}
                   hapticsEnabled={hapticsEnabled}
+                  palette={palette}
                   showTopDivider={idx > 0}
                   onSelectItem={handleSelect}
                 />
@@ -163,25 +253,37 @@ export function FloatingSideMenu({
             })}
           </ScrollView>
 
-          <View style={styles.footer}>
-            <View style={styles.footerDivider} />
+          {/* Fixed Footer */}
+          <View style={[styles.footer, { borderTopColor: palette.divider, backgroundColor: palette.drawerBg }]}>
             <TouchableOpacity
               onPress={handleLogoutPress}
               activeOpacity={0.82}
-              style={styles.logoutBtn}
+              style={[
+                styles.logoutBtn,
+                { backgroundColor: palette.cardBg, borderColor: palette.border }
+              ]}
               accessibilityRole="button"
               accessibilityLabel="Log out of Trimly"
             >
-              <Ionicons name="log-out-outline" size={19} color={FLOATING_MENU_COLORS.gold} />
-              <AppText variant="body" weight="700" style={{ color: FLOATING_MENU_COLORS.white }}>
+              <Ionicons name="log-out-outline" size={18} color={palette.gold} />
+              <AppText variant="body" weight="700" style={{ color: palette.textPrimary }}>
                 {language === 'ta' ? 'வெளியேறு' : 'Logout'}
               </AppText>
             </TouchableOpacity>
-            <AppText variant="micro" align="center" style={styles.versionText}>
+            <AppText variant="micro" align="center" style={{ color: palette.textSecondary }}>
               Trimly {versionLabel}
             </AppText>
           </View>
         </Animated.View>
+
+        <FloatingQuickPreferenceSheet
+          mode={prefSheet}
+          themePreference={display.themePreference}
+          language={language}
+          onClose={() => setPrefSheet(null)}
+          onSelectTheme={next => change({ themePreference: next })}
+          onSelectLanguage={next => change({ language: next })}
+        />
       </View>
     </Modal>
   );
@@ -193,29 +295,25 @@ const styles = StyleSheet.create({
   },
   panel: {
     position: 'absolute',
-    backgroundColor: FLOATING_MENU_COLORS.panelBg,
     borderRadius: FLOATING_MENU_LAYOUT.borderRadius,
     borderWidth: 1,
-    borderColor: FLOATING_MENU_COLORS.goldBorder,
     overflow: 'hidden',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 14 },
-    shadowOpacity: 0.38,
-    shadowRadius: 24,
+    shadowOpacity: 0.32,
+    shadowRadius: 22,
     elevation: 16
   },
   scrollContent: {
-    paddingBottom: 14,
-    gap: 6
+    paddingBottom: 20,
+    gap: 2
   },
   footer: {
-    paddingHorizontal: 18,
+    paddingHorizontal: 14,
+    paddingTop: 10,
     paddingBottom: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
     gap: 8
-  },
-  footerDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: FLOATING_MENU_COLORS.divider
   },
   logoutBtn: {
     flexDirection: 'row',
@@ -223,13 +321,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     minHeight: 46,
-    borderRadius: 16,
-    backgroundColor: FLOATING_MENU_COLORS.panelDeep,
-    borderWidth: 1,
-    borderColor: FLOATING_MENU_COLORS.goldBorder
-  },
-  versionText: {
-    color: FLOATING_MENU_COLORS.mutedText,
-    opacity: 0.85
+    borderRadius: 14,
+    borderWidth: 1
   }
 });

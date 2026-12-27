@@ -1,6 +1,8 @@
 import React from 'react';
+import type { LegalDocType } from '@quickcut/shared';
 import { THEME } from '../theme';
 import { useOwnerWebDashboard } from '../hooks/useOwnerWebDashboard';
+import { WebStorageConsentBanner } from '../components/WebStorageConsentBanner';
 import { OwnerAuthScreen } from '../screens/Auth/OwnerAuthScreen';
 import { SidebarNav, SidebarNavItem } from '../screens/Dashboard/SidebarNav';
 import { TopHeaderBar } from '../screens/Dashboard/TopHeaderBar';
@@ -76,6 +78,35 @@ export function OwnerWebShell() {
     handleUpdateShopDetails,
     handleSignOut
   } = useOwnerWebDashboard();
+
+  const [isOnline, setIsOnline] = React.useState(
+    typeof navigator === 'undefined' ? true : navigator.onLine
+  );
+  const [legalDocOpen, setLegalDocOpen] = React.useState<LegalDocType | null>(null);
+
+  React.useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  React.useEffect(() => {
+    const titles: Record<string, string> = {
+      overview: 'Dashboard',
+      queue: 'Live Queue',
+      wallet: 'Business Wallet',
+      services: 'Services',
+      staff: 'Staff & Barbers',
+      settings: 'Shop Settings'
+    };
+    const label = titles[activeTab] ?? 'Dashboard';
+    document.title = `${label} | Trimly Owner`;
+  }, [activeTab]);
 
   React.useEffect(() => {
     if (!mobileSidebarOpen) return;
@@ -199,6 +230,7 @@ export function OwnerWebShell() {
           <span>{toastMessage.text}</span>
           <button
             type="button"
+            aria-label="Dismiss notification"
             onClick={clearToast}
             style={{ background: 'none', color: 'inherit', padding: 2, display: 'flex' }}
           >
@@ -259,13 +291,36 @@ export function OwnerWebShell() {
           onRefresh={() => loadShopDetails()}
         />
 
+        {!isOnline && (
+          <div
+            role="status"
+            aria-live="polite"
+            style={{
+              backgroundColor: THEME.colors.status.warningBg,
+              borderBottom: `1px solid ${THEME.colors.status.warningBorder}`,
+              color: THEME.colors.status.warning,
+              padding: '10px 24px',
+              fontSize: 13,
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8
+            }}
+          >
+            <IconAlertCircle size={16} />
+            <span>You are offline. Changes may not sync until your internet connection returns.</span>
+          </div>
+        )}
+
         <main
+          className="owner-main"
           style={{
             maxWidth: 1200,
             width: '100%',
             margin: '0 auto',
             padding: '24px',
-            boxSizing: 'border-box'
+            boxSizing: 'border-box',
+            flex: 1
           }}
         >
           {activeShop && (!activeShop.salon_type || !activeShop.salon_type_confirmed) && (
@@ -435,7 +490,52 @@ export function OwnerWebShell() {
             />
           )}
         </main>
+
+        <footer
+          style={{
+            padding: '14px 24px',
+            borderTop: '1px solid var(--border-subtle)',
+            textAlign: 'center',
+            fontSize: 12,
+            color: THEME.colors.textMuted,
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            gap: 12
+          }}
+        >
+          <span>© {new Date().getFullYear()} Trimly Partner. All rights reserved.</span>
+          <span style={{ display: 'inline-flex', gap: 10, flexWrap: 'wrap' }}>
+            {([
+              ['privacy_policy', 'Privacy'],
+              ['terms_conditions', 'Terms'],
+              ['cookie_policy', 'Cookies'],
+              ['cancellation_refund_policy', 'Refunds']
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setLegalDocOpen(key)}
+                style={{
+                  background: 'transparent',
+                  color: THEME.colors.textSecondary,
+                  fontSize: 12,
+                  textDecoration: 'underline',
+                  padding: 0
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </span>
+        </footer>
       </div>
+
+      <WebStorageConsentBanner
+        portalName="Trimly Owner Portal"
+        openDocSignal={legalDocOpen}
+        onClearDocSignal={() => setLegalDocOpen(null)}
+      />
 
       <DeleteServiceConfirmModal
         service={serviceToDelete}

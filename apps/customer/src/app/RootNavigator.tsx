@@ -44,6 +44,11 @@ import { useCustomerFavourites } from '../hooks/useCustomerFavourites';
 import { useCustomerWallet } from '../hooks/useCustomerWallet';
 import { useLocalProfilePhoto } from '../hooks/useLocalProfilePhoto';
 import { useShopsDiscovery } from '../hooks/useShopsDiscovery';
+import { clearVisitHistoryCache } from '../hooks/useVisitHistory';
+import { clearNotificationCache } from '../services/notificationCenterService';
+import { formatUnreadBadge } from '../utils/notificationCenter';
+import { useCustomerNotifications } from '../hooks/useCustomerNotifications';
+import { NotificationsScreen } from '../screens/Notifications/NotificationsScreen';
 import { AuthScreen, type AuthSuccessMeta } from '../screens/Auth/AuthScreen';
 import { CustomerOnboarding } from '../screens/Auth/CustomerOnboarding';
 import {
@@ -130,6 +135,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   const [walletScreenVisible, setWalletScreenVisible] = useState(false);
   const [giftCardsVisible, setGiftCardsVisible] = useState(false);
   const [favouritesScreenVisible, setFavouritesScreenVisible] = useState(false);
+  const [notificationsVisible, setNotificationsVisible] = useState(false);
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
   const [profileSubRoute, setProfileSubRoute] = useState<SettingsRouteKey>('main');
   const [profileRouteNonce, setProfileRouteNonce] = useState(0);
@@ -137,17 +143,6 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   const [preferencesLoaded, setLoaded] = useState(false);
   const [settings, setSettings] = useState<CustomerSettings>(DEFAULT_CUSTOMER_SETTINGS);
   const tabTransitionAnim = useRef(new Animated.Value(1)).current;
-
-  useEffect(() => {
-    if (currentTab === 'home') return;
-    tabTransitionAnim.setValue(0);
-    Animated.timing(tabTransitionAnim, {
-      toValue: 1,
-      duration: theme.animation.fast,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true
-    }).start();
-  }, [currentTab, tabTransitionAnim, theme.animation.fast]);
 
   const {
     sessionUser,
@@ -182,12 +177,34 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     if (sessionUser && preferencesLoaded)
       return watchPush(settings.queueTurnAlerts && !settings.silentHoursEnabled, screen => {
         setLocationStartupDone(true);
-        setCurrentTab(screen === 'history' ? 'history' : 'live_queue');
+        selectTab(screen === 'history' ? 'history' : 'live_queue');
       });
-  }, [sessionUser, preferencesLoaded, settings.queueTurnAlerts, settings.silentHoursEnabled]);
+  }, [sessionUser, preferencesLoaded, settings.queueTurnAlerts, settings.silentHoursEnabled, selectTab]);
 
   const customerWallet = useCustomerWallet(sessionUser?.id);
+  const customerNotifications = useCustomerNotifications(sessionUser?.id);
   const anim = useTrimlyAnimationsOptional();
+
+  useEffect(() => {
+    smartNav.setActiveNavTab(currentTab);
+    if (currentTab === 'home') return;
+    if (anim && !anim.animationsActive) {
+      tabTransitionAnim.setValue(1);
+      return;
+    }
+    tabTransitionAnim.setValue(0.92);
+    const transition = Animated.timing(tabTransitionAnim, {
+      toValue: 1,
+      duration: 160,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true
+    });
+    transition.start();
+    return () => {
+      transition.stop();
+    };
+  }, [currentTab, tabTransitionAnim, smartNav, anim]);
+
   const floatingMenu = useFloatingMenu({
     animationsActive: anim?.animationsActive ?? true
   });
@@ -217,7 +234,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
             setFavouritesScreenVisible(true);
             break;
           case 'notifications':
-            openProfileAt('notifications');
+            setNotificationsVisible(true);
             break;
           case 'wallet':
           case 'rewards':
@@ -246,9 +263,15 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     [floatingMenu, openProfileAt]
   );
 
-  // Partition animation event deduplication by customer ID and clear stale overlays on logout/switch
+  // Partition animation event deduplication & history cache by customer ID; clear on logout/switch
+  const lastCacheUidRef = useRef<string | null>(null);
   useEffect(() => {
-    anim?.setActiveCustomerId(sessionUser?.id ?? null);
+    const uid = sessionUser?.id ?? null;
+    if (lastCacheUidRef.current && lastCacheUidRef.current !== uid) {
+      clearVisitHistoryCache(lastCacheUidRef.current);
+    }
+    lastCacheUidRef.current = uid;
+    anim?.setActiveCustomerId(uid);
   }, [anim, sessionUser?.id]);
 
   // Feature 1: Queue Ticket Dispenser Animation — ONLY on newly confirmed active queue entry
@@ -293,8 +316,8 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         qrPayload
       },
       {
-        onTrack: () => setCurrentTab('live_queue'),
-        onDetails: () => setCurrentTab('live_queue')
+        onTrack: () => selectTab('live_queue'),
+        onDetails: () => selectTab('live_queue')
       }
     );
   }, [activeQueueEntry, anim]);
@@ -312,11 +335,11 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       {
         onRate: () => {
           dismissTerminalEntry();
-          setCurrentTab('history');
+          selectTab('history');
         },
         onReceipt: () => {
           dismissTerminalEntry();
-          setCurrentTab('history');
+          selectTab('history');
         }
       }
     );
@@ -339,12 +362,12 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     return {
       live_queue: activeQueueEntry ? `#${activeQueueEntry.queue_number}` : null,
       favourites: favCount > 0 ? String(favCount) : null,
-      notifications: activeQueueEntry || upcomingAppointment ? '1' : null,
+      notifications: formatUnreadBadge(customerNotifications.unreadCount),
       wallet: customerWallet.wallet ? formatCurrencyINR(availPaise) : null,
       rewards: creditsPaise > 0 ? formatCurrencyINR(creditsPaise) : null,
       language: language === 'ta' ? 'தமிழ்' : 'English'
     };
-  }, [activeQueueEntry, customerFavourites.favouriteSalonIds.length, customerWallet.wallet, language, upcomingAppointment]);
+  }, [activeQueueEntry, customerFavourites.favouriteSalonIds.length, customerNotifications.unreadCount, customerWallet.wallet, language]);
   const setDiscoveryViewMode = discovery.setShopViewMode;
 
   useEffect(() => {
@@ -1121,6 +1144,9 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onOpenShopDetail={handleOpenShopDetail}
           onNavigateToLiveQueue={() => selectTab('live_queue')}
           onNavigateToProfile={() => navigateToProfile('main')}
+          unreadNotificationCount={customerNotifications.unreadCount}
+          newNotificationTick={customerNotifications.newBellTick}
+          onOpenNotifications={() => setNotificationsVisible(true)}
         />
       </View>
 
@@ -1158,8 +1184,8 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
                 transform: [
                   {
                     translateY: tabTransitionAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [8, 0]
+                      inputRange: [0.92, 1],
+                      outputRange: [4, 0]
                     })
                   }
                 ]
@@ -1298,6 +1324,52 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         onRedeemed={() => void customerWallet.refreshWallet()}
       />
 
+      <NotificationsScreen
+        visible={notificationsVisible}
+        items={customerNotifications.items}
+        unreadCount={customerNotifications.unreadCount}
+        loading={customerNotifications.loading}
+        refreshing={customerNotifications.refreshing}
+        loadingMore={customerNotifications.loadingMore}
+        hasMore={customerNotifications.hasMore}
+        error={customerNotifications.error}
+        pendingUndo={customerNotifications.pendingUndo}
+        animationsEnabled={anim?.animationsActive ?? true}
+        onClose={() => setNotificationsVisible(false)}
+        onRefresh={customerNotifications.refresh}
+        onLoadMore={customerNotifications.loadMore}
+        onMarkRead={customerNotifications.markRead}
+        onMarkAllRead={customerNotifications.markAllRead}
+        onDeleteWithUndo={customerNotifications.deleteWithUndo}
+        onUndoDelete={customerNotifications.undoDelete}
+        onClearAll={customerNotifications.clearAll}
+        onOpenSettings={() => openProfileAt('notifications')}
+        onNavigateTarget={target => {
+          switch (target) {
+            case 'live_queue':
+              selectTab('live_queue');
+              break;
+            case 'history':
+              selectTab('history');
+              break;
+            case 'wallet':
+              setWalletScreenVisible(true);
+              break;
+            case 'favourites':
+              setFavouritesScreenVisible(true);
+              break;
+            case 'support':
+              openProfileAt('support');
+              break;
+            case 'home':
+              selectTab('home');
+              break;
+            default:
+              break;
+          }
+        }}
+      />
+
       <FavouritesScreen
         visible={favouritesScreenVisible}
         shops={discovery.shops}
@@ -1344,7 +1416,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         }}
         onExploreSalons={() => {
           setFavouritesScreenVisible(false);
-          setCurrentTab('home');
+          selectTab('home');
         }}
       />
 
@@ -1381,7 +1453,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           setHistoryRefreshKey(k => k + 1);
         }}
         onJoinedQueueSuccess={handleQueueJoined}
-        onNavigateToLiveQueue={() => setCurrentTab('live_queue')}
+        onNavigateToLiveQueue={() => selectTab('live_queue')}
         onNavigateToHistory={() => setCurrentTab('history')}
       />
 
@@ -1408,13 +1480,49 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         photoUri={localProfilePhoto.photoUri}
         versionLabel={appVersionInfo.label}
         badges={floatingMenuBadges}
+        walletSummary={{
+          availablePaise: getAvailableWalletBalancePaise(customerWallet.wallet),
+          cashPaise: customerWallet.wallet?.cash_paise ?? 0,
+          creditsPaise: customerWallet.wallet?.credits_paise ?? 0,
+          isTestMode: customerWallet.settings?.operating_mode === 'sandbox',
+          loaded: Boolean(customerWallet.wallet)
+        }}
+        hasActiveQueue={Boolean(activeQueueEntry)}
+        upcomingCount={upcomingAppointment ? 1 : 0}
+        favouriteCount={customerFavourites.favouriteSalonIds.length}
+        activeBooking={
+          activeQueueEntry
+            ? {
+                kind: 'queue',
+                headline: `Ticket #${activeQueueEntry.queue_number}`,
+                subtitle: `${Math.max(0, activeQueueEntry.people_ahead ?? 0)} ahead · ${
+                  activeQueueEntry.shop?.name || 'Trimly Salon'
+                }`
+              }
+            : upcomingAppointment
+              ? {
+                  kind: 'appointment',
+                  headline: upcomingAppointment.shop?.name || 'Upcoming Appointment',
+                  subtitle: new Date(upcomingAppointment.appointment_start).toLocaleString('en-IN', {
+                    day: 'numeric',
+                    month: 'short',
+                    hour: 'numeric',
+                    minute: '2-digit'
+                  })
+                }
+              : null
+        }
         language={language}
         animationsActive={anim?.animationsActive ?? true}
         hapticsEnabled={anim?.preferences.hapticsEnabled ?? settings.hapticsEnabled}
         onClose={() => floatingMenu.close()}
         onSelectItem={handleFloatingMenuSelect}
         onViewProfile={() => openProfileAt('main')}
-        onLogout={signOut}
+        onLogout={async () => {
+          clearVisitHistoryCache(sessionUser.id);
+          clearNotificationCache(sessionUser.id);
+          await signOut();
+        }}
       />
     </View>
   );

@@ -6,7 +6,8 @@ import {
   computeTabSlots,
   CUSTOMER_NAV_TABS,
   type CustomerNavTabItem,
-  TAB_ANIM_DURATIONS
+  TAB_ANIM_DURATIONS,
+  TAB_BAR_METRICS
 } from './customerTabConfig';
 
 interface UseTabBarAnimationOptions {
@@ -14,15 +15,22 @@ interface UseTabBarAnimationOptions {
   activeTab: CustomerTabKey;
   availableWidth: number;
   language: Language;
+  compact?: boolean;
   animationsEnabled?: boolean;
   hapticsEnabled?: boolean;
 }
 
+/**
+ * Single authoritative animation controller for the Customer App Floating Capsule Bar.
+ * Drives expanded pill+label AND compact circle states from ONE interruptible animation
+ * group so competing effects can never fight over pillX / pillW / slotWidthAnims.
+ */
 export function useTabBarAnimation({
   tabs,
   activeTab,
   availableWidth,
   language,
+  compact = false,
   animationsEnabled = true,
   hapticsEnabled = true
 }: UseTabBarAnimationOptions) {
@@ -59,38 +67,45 @@ export function useTabBarAnimation({
       ? Math.round(activeTabItem.defaultLabelWidth * 1.15)
       : activeTabItem.defaultLabelWidth);
 
-  const slots = useMemo(
-    () =>
-      computeTabSlots({
-        availableWidth,
-        tabCount: tabs.length,
-        activeIndex,
-        activeLabelWidth
-      }),
-    [availableWidth, tabs.length, activeIndex, activeLabelWidth]
-  );
+  const slots = useMemo(() => {
+    if (availableWidth <= 0 || tabs.length === 0) return [];
+    if (compact) {
+      const gap = TAB_BAR_METRICS.gap;
+      const eachW = Math.max(
+        TAB_BAR_METRICS.minTouchTarget,
+        (availableWidth - gap * (tabs.length - 1)) / tabs.length
+      );
+      return tabs.map((_, i) => ({ x: i * (eachW + gap), width: eachW }));
+    }
+    return computeTabSlots({
+      availableWidth,
+      tabCount: tabs.length,
+      activeIndex,
+      activeLabelWidth
+    });
+  }, [availableWidth, tabs, compact, activeIndex, activeLabelWidth]);
 
-  // Single shared indicator animated values (interruptible — never stacks!)
+  // Single shared indicator animated values (always interrupted cleanly on rapid tap)
   const pillX = useRef(new Animated.Value(0)).current;
   const pillW = useRef(new Animated.Value(0)).current;
   const slotWidthAnims = useRef<Animated.Value[]>(tabs.map(() => new Animated.Value(0))).current;
   const labelOpacityAnims = useRef<Animated.Value[]>(
+    tabs.map((_, i) => new Animated.Value(i === activeIndex && !compact ? 1 : 0))
+  ).current;
+  // Cross-fade progress (0 = inactive cream outline, 1 = active dark-brown filled) on UI thread
+  const activeProgressAnims = useRef<Animated.Value[]>(
     tabs.map((_, i) => new Animated.Value(i === activeIndex ? 1 : 0))
   ).current;
-  const iconScaleAnims = useRef<Animated.Value[]>(
-    tabs.map(() => new Animated.Value(1))
-  ).current;
+  const iconScaleAnims = useRef<Animated.Value[]>(tabs.map(() => new Animated.Value(1))).current;
   const initializedRef = useRef(false);
   const runningAnimRef = useRef<Animated.CompositeAnimation | null>(null);
   const prevActiveTabRef = useRef<CustomerTabKey>(activeTab);
 
-  // Animate smoothly whenever active tab, measured width, or label width changes
   useEffect(() => {
     if (availableWidth <= 0 || slots.length === 0) return;
     const targetSlot = slots[activeIndex];
     if (!targetSlot) return;
 
-    // Interrupt any in-flight transition cleanly so rapid taps redirect from current visual value
     runningAnimRef.current?.stop();
 
     const changedTab = prevActiveTabRef.current !== activeTab;
@@ -101,15 +116,16 @@ export function useTabBarAnimation({
       pillX.setValue(targetSlot.x);
       pillW.setValue(targetSlot.width);
       slots.forEach((slot, i) => {
+        const isSelected = i === activeIndex;
         slotWidthAnims[i]?.setValue(slot.width);
-        labelOpacityAnims[i]?.setValue(i === activeIndex ? 1 : 0);
+        labelOpacityAnims[i]?.setValue(isSelected && !compact ? 1 : 0);
+        activeProgressAnims[i]?.setValue(isSelected ? 1 : 0);
         iconScaleAnims[i]?.setValue(1);
       });
       return;
     }
 
     const anims: Animated.CompositeAnimation[] = [
-      // Sliding golden pill (Style 01)
       Animated.timing(pillX, {
         toValue: targetSlot.x,
         duration: TAB_ANIM_DURATIONS.pillSlideMs,
@@ -126,7 +142,6 @@ export function useTabBarAnimation({
 
     slots.forEach((slot, i) => {
       const isSelected = i === activeIndex;
-      // Expanding/collapsing slot widths (Style 05)
       if (slotWidthAnims[i]) {
         anims.push(
           Animated.timing(slotWidthAnims[i], {
@@ -137,28 +152,36 @@ export function useTabBarAnimation({
           })
         );
       }
-      // Label fade reveal / quick hide
       if (labelOpacityAnims[i]) {
+        const showLabel = isSelected && !compact;
         anims.push(
           Animated.timing(labelOpacityAnims[i], {
-            toValue: isSelected ? 1 : 0,
-            duration: isSelected
+            toValue: showLabel ? 1 : 0,
+            duration: showLabel
               ? TAB_ANIM_DURATIONS.labelFadeInMs
               : TAB_ANIM_DURATIONS.labelFadeOutMs,
-            delay: isSelected ? 45 : 0,
             easing: Easing.out(Easing.quad),
             useNativeDriver: true
           })
         );
       }
-      // Subtle icon scale feedback on newly selected tab
+      if (activeProgressAnims[i]) {
+        anims.push(
+          Animated.timing(activeProgressAnims[i], {
+            toValue: isSelected ? 1 : 0,
+            duration: TAB_ANIM_DURATIONS.iconFadeMs,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true
+          })
+        );
+      }
       if (isSelected && changedTab && iconScaleAnims[i]) {
-        iconScaleAnims[i].setValue(0.9);
+        iconScaleAnims[i].setValue(0.92);
         anims.push(
           Animated.spring(iconScaleAnims[i], {
             toValue: 1,
-            speed: 24,
-            bounciness: 5,
+            speed: 26,
+            bounciness: 4,
             useNativeDriver: true
           })
         );
@@ -175,21 +198,30 @@ export function useTabBarAnimation({
 
     const composite = Animated.parallel(anims, { stopTogether: false });
     runningAnimRef.current = composite;
-    composite.start();
+    composite.start(() => {
+      if (runningAnimRef.current === composite) {
+        runningAnimRef.current = null;
+      }
+    });
 
     return () => {
       composite.stop();
+      if (runningAnimRef.current === composite) {
+        runningAnimRef.current = null;
+      }
     };
   }, [
     activeIndex,
     activeTab,
     availableWidth,
+    compact,
     slots,
     shouldAnimate,
     pillX,
     pillW,
     slotWidthAnims,
     labelOpacityAnims,
+    activeProgressAnims,
     iconScaleAnims
   ]);
 
@@ -218,6 +250,7 @@ export function useTabBarAnimation({
     pillW,
     slotWidthAnims,
     labelOpacityAnims,
+    activeProgressAnims,
     iconScaleAnims,
     registerLabelWidth,
     triggerSelectionHaptic

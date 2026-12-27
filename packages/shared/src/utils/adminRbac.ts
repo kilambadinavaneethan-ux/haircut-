@@ -55,7 +55,12 @@ export type AdminPermission =
   | 'webhooks.view'
   | 'webhooks.retry'
   | 'webhooks.reconcile'
-  | 'webhooks.configure';
+  | 'webhooks.configure'
+  | 'legal.view'
+  | 'legal.manage'
+  | 'legal.publish'
+  | 'privacy.manage'
+  | 'grievances.manage';
 
 export const ADMIN_ROLE_PERMISSIONS: Record<AdminSubrole, readonly AdminPermission[]> = {
   super_admin: [
@@ -92,7 +97,12 @@ export const ADMIN_ROLE_PERMISSIONS: Record<AdminSubrole, readonly AdminPermissi
     'webhooks.view',
     'webhooks.retry',
     'webhooks.reconcile',
-    'webhooks.configure'
+    'webhooks.configure',
+    'legal.view',
+    'legal.manage',
+    'legal.publish',
+    'privacy.manage',
+    'grievances.manage'
   ],
   operations_admin: [
     'shops.view',
@@ -103,7 +113,8 @@ export const ADMIN_ROLE_PERMISSIONS: Record<AdminSubrole, readonly AdminPermissi
     'workforce.configure',
     'workforce.analytics',
     'health.view',
-    'health.manage_incidents'
+    'health.manage_incidents',
+    'legal.view'
   ],
   finance_admin: [
     'payments.view',
@@ -117,7 +128,9 @@ export const ADMIN_ROLE_PERMISSIONS: Record<AdminSubrole, readonly AdminPermissi
     'health.view',
     'webhooks.view',
     'webhooks.retry',
-    'webhooks.reconcile'
+    'webhooks.reconcile',
+    'legal.view',
+    'grievances.manage'
   ],
   support_admin: [
     'support.manage',
@@ -128,7 +141,9 @@ export const ADMIN_ROLE_PERMISSIONS: Record<AdminSubrole, readonly AdminPermissi
     'workforce.view',
     'health.view',
     'health.manage_incidents',
-    'webhooks.view'
+    'webhooks.view',
+    'legal.view',
+    'grievances.manage'
   ],
   account_admin: [
     'accounts.view',
@@ -136,17 +151,20 @@ export const ADMIN_ROLE_PERMISSIONS: Record<AdminSubrole, readonly AdminPermissi
     'accounts.suspend',
     'audit.view',
     'workforce.view',
-    'health.view'
+    'health.view',
+    'legal.view',
+    'privacy.manage'
   ],
   analytics_admin: [
     'analytics.view',
     'trust.view',
     'workforce.analytics',
     'health.view',
-    'webhooks.view'
+    'webhooks.view',
+    'legal.view'
   ],
-  review_admin: ['trust.view', 'reviews.moderate', 'fraud.manage', 'audit.view'],
-  read_only_analyst: ['trust.view', 'analytics.view']
+  review_admin: ['trust.view', 'reviews.moderate', 'fraud.manage', 'audit.view', 'legal.view'],
+  read_only_analyst: ['trust.view', 'analytics.view', 'legal.view']
 };
 
 export interface AdminRoleMeta {

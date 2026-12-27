@@ -13,6 +13,14 @@ export interface CustomerSettings {
   defaultDiscoverView: ShopViewMode;
   nearbyRadiusKm: NearbyRadiusOption;
   distanceUnit: DistanceUnit;
+  pushNotificationsEnabled?: boolean;
+  notifAppointments?: boolean;
+  notifPayments?: boolean;
+  notifWallet?: boolean;
+  notifRewards?: boolean;
+  notifFavourites?: boolean;
+  notifOffers?: boolean;
+  notifAnnouncements?: boolean;
 }
 
 const SETTINGS_STORAGE_KEY = 'quickcut-customer-settings-v1';
@@ -25,7 +33,15 @@ export const DEFAULT_CUSTOMER_SETTINGS: CustomerSettings = {
   autoRefreshLiveQueue: true,
   defaultDiscoverView: 'list',
   nearbyRadiusKm: 10,
-  distanceUnit: 'km'
+  distanceUnit: 'km',
+  pushNotificationsEnabled: true,
+  notifAppointments: true,
+  notifPayments: true,
+  notifWallet: true,
+  notifRewards: true,
+  notifFavourites: true,
+  notifOffers: false,
+  notifAnnouncements: true
 };
 
 function normalizeRadius(raw: unknown): NearbyRadiusOption {
@@ -66,7 +82,18 @@ function normalizeSettings(raw: unknown): CustomerSettings {
         ? obj.defaultDiscoverView
         : DEFAULT_CUSTOMER_SETTINGS.defaultDiscoverView,
     nearbyRadiusKm: normalizeRadius(obj.nearbyRadiusKm),
-    distanceUnit: obj.distanceUnit === 'mi' ? 'mi' : 'km'
+    distanceUnit: obj.distanceUnit === 'mi' ? 'mi' : 'km',
+    pushNotificationsEnabled:
+      typeof obj.pushNotificationsEnabled === 'boolean' ? obj.pushNotificationsEnabled : true,
+    notifAppointments:
+      typeof obj.notifAppointments === 'boolean' ? obj.notifAppointments : true,
+    notifPayments: typeof obj.notifPayments === 'boolean' ? obj.notifPayments : true,
+    notifWallet: typeof obj.notifWallet === 'boolean' ? obj.notifWallet : true,
+    notifRewards: typeof obj.notifRewards === 'boolean' ? obj.notifRewards : true,
+    notifFavourites: typeof obj.notifFavourites === 'boolean' ? obj.notifFavourites : true,
+    notifOffers: typeof obj.notifOffers === 'boolean' ? obj.notifOffers : false,
+    notifAnnouncements:
+      typeof obj.notifAnnouncements === 'boolean' ? obj.notifAnnouncements : true
   };
 }
 

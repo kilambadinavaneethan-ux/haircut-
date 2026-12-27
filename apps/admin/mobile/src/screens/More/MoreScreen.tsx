@@ -90,6 +90,13 @@ export function MoreScreen({
       visible: hasAdminPermission(adminScope, 'health.view')
     },
     {
+      key: 'legal_compliance',
+      title: 'Legal & Compliance',
+      subtitle: 'Policies, versions, acceptances, DSARs, grievances & checklist',
+      icon: 'document-lock-outline',
+      visible: hasAdminPermission(adminScope, 'legal.view')
+    },
+    {
       key: 'testing_center',
       title: 'Testing Center',
       subtitle: 'Staging probes, synthetic test data & release readiness',

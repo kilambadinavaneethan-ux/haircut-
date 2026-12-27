@@ -2,7 +2,7 @@ import appManifest from '../../app.json';
 import type { DistanceUnit, NearbyRadiusOption } from '../services/customerSettingsService';
 
 export type SettingsRouteKey =
-  'main' | 'privacy' | 'notifications' | 'preferences' | 'support' | 'about' | 'account';
+  'main' | 'privacy' | 'legal' | 'notifications' | 'preferences' | 'support' | 'about' | 'account';
 
 export interface CustomerAppVersionInfo {
   name: string;
@@ -14,6 +14,7 @@ export interface CustomerAppVersionInfo {
 export const SETTINGS_ROUTE_TITLES: Record<SettingsRouteKey, string> = {
   main: 'Profile',
   privacy: 'Privacy',
+  legal: 'Privacy & Legal',
   notifications: 'Notifications',
   preferences: 'App Preferences',
   support: 'Help & Support',
@@ -24,6 +25,7 @@ export const SETTINGS_ROUTE_TITLES: Record<SettingsRouteKey, string> = {
 const SETTINGS_ROUTE_TITLES_TA: Record<SettingsRouteKey, string> = {
   main: 'சுயவிவரம்',
   privacy: 'தனியுரிமை',
+  legal: 'தனியுரிமை & சட்டம்',
   notifications: 'அறிவிப்புகள்',
   preferences: 'பயன்பாட்டு விருப்பங்கள்',
   support: 'உதவி & ஆதரவு',

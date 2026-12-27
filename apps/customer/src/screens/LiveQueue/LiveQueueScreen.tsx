@@ -605,7 +605,7 @@ export function LiveQueueScreen({
           {
             useNativeDriver: true,
             listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
-              smartNav.reportScrollY(e.nativeEvent.contentOffset.y);
+              smartNav.reportScrollY(e.nativeEvent.contentOffset.y, 'live_queue');
             }
           }
         )}

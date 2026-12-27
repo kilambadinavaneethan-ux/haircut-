@@ -88,11 +88,12 @@ export const TAB_BAR_METRICS = {
 } as const;
 
 export const TAB_ANIM_DURATIONS = {
-  pillSlideMs: 280,
-  expandMs: 230,
+  pillSlideMs: 250,
+  expandMs: 250,
   iconScaleMs: 170,
+  iconFadeMs: 220,
   labelFadeInMs: 150,
-  labelFadeOutMs: 110
+  labelFadeOutMs: 90
 } as const;
 
 export function getCustomerTabLabel(tab: CustomerNavTabItem, language: Language): string {

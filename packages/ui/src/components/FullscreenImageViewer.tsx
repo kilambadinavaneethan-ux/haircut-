@@ -7,6 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   TouchableOpacity,
+  useWindowDimensions,
   View
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -30,6 +31,11 @@ export function FullscreenImageViewer({
   title,
   onClose
 }: FullscreenImageViewerProps) {
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const baseWidth = Math.max(240, Math.min(windowWidth - 24, 560));
+  const baseHeight = Math.max(240, Math.min(windowHeight - 180, 560));
+  const zoomedWidth = Math.max(baseWidth * 1.6, 560);
+  const zoomedHeight = Math.max(baseHeight * 1.4, 480);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [zoomed, setZoomed] = useState(false);
@@ -98,7 +104,11 @@ export function FullscreenImageViewer({
             <TouchableOpacity activeOpacity={1} onPress={handleTap} style={styles.imageTapWrap}>
               <Image
                 source={{ uri }}
-                style={[styles.image, zoomed && styles.imageZoomed]}
+                style={
+                  zoomed
+                    ? { width: zoomedWidth, height: zoomedHeight }
+                    : { width: baseWidth, height: baseHeight }
+                }
                 resizeMode="contain"
                 onLoadEnd={() => setLoading(false)}
                 onError={() => {
@@ -166,14 +176,6 @@ const styles = StyleSheet.create({
     minHeight: 320,
     alignItems: 'center',
     justifyContent: 'center'
-  },
-  image: {
-    width: 360,
-    height: 360
-  },
-  imageZoomed: {
-    width: 680,
-    height: 520
   },
   loadingOverlay: {
     position: 'absolute',

@@ -55,6 +55,7 @@ import {
   NotificationsSettingsView,
   PrivacySettingsView
 } from './ProfileSettingsSections';
+import { PrivacyLegalView } from './PrivacyLegalView';
 import { FeedbackModal, type GuideTopicKey, SettingsGuideModal } from './SettingsInfoModals';
 import { SettingsRow, SettingsSection } from './SettingsPrimitives';
 import { ThemeSelectorCard } from './ThemeSelectorCard';
@@ -333,7 +334,7 @@ export function ProfileScreen({
   };
 
   const displayName = profile?.full_name || 'Customer';
-  const accountEmail = email || 'customer@quickcut.com';
+  const accountEmail = email || '';
   const customerCode = profile?.customer_code || '';
   const availableWalletPaise = getAvailableWalletBalancePaise(wallet);
   const cashPaise = wallet?.cash_paise ?? 0;
@@ -407,7 +408,7 @@ export function ProfileScreen({
           {
             useNativeDriver: true,
             listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
-              smartNav.reportScrollY(e.nativeEvent.contentOffset.y);
+              smartNav.reportScrollY(e.nativeEvent.contentOffset.y, 'profile');
             }
           }
         )}
@@ -477,7 +478,9 @@ export function ProfileScreen({
                 </AppText>
                 <View style={styles.idRow}>
                   <AppText variant="caption" color="secondary">
-                    {customerCode ? `Personal profile • ${customerCode}` : accountEmail}
+                    {customerCode
+                      ? `Personal profile • ${customerCode}`
+                      : accountEmail || (language === 'ta' ? 'தனிப்பட்ட சுயவிவரம்' : 'Personal profile')}
                   </AppText>
                   {customerCode ? (
                     <TouchableOpacity
@@ -731,6 +734,14 @@ export function ProfileScreen({
                   setRoute('privacy');
                 }}
               />
+              <SettingsRow
+                icon="document-lock-outline"
+                title={language === 'ta' ? 'தனியுரிமை & சட்டம்' : 'Privacy & Legal'}
+                onPress={() => {
+                  setNotice(null);
+                  setRoute('legal');
+                }}
+              />
               <ThemeSelectorCard
                 value={display.themePreference}
                 resolvedMode={display.mode}
@@ -811,6 +822,22 @@ export function ProfileScreen({
             onTogglePrivacy={patch => {
               void handleTogglePrivacy(patch);
             }}
+          />
+        ) : null}
+
+        {route === 'legal' ? (
+          <PrivacyLegalView
+            userId={profile?.id}
+            language={language}
+            onOpenDeleteAccount={() => {
+              setNotice(null);
+              setRoute('account');
+            }}
+            onOpenAbout={() => {
+              setNotice(null);
+              setRoute('about');
+            }}
+            onNotice={showNotice}
           />
         ) : null}
 

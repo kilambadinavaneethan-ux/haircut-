@@ -1,11 +1,12 @@
-import React, { useEffect, useState } from 'react';
-import { StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Platform, StyleSheet, TextInput, TouchableOpacity, Vibration, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import type { Language } from '@quickcut/shared';
 import { AppText, useTheme } from '@quickcut/ui';
 import { customerHomeT, SEARCH_PLACEHOLDERS, TRIMLY_COLORS } from '../../constants/homeRedesign';
+import { formatUnreadBadge } from '../../utils/notificationCenter';
 import { CustomerAvatar } from '../CustomerAvatar';
 import { AnimatedHamburgerButton } from '../navigation';
 
@@ -16,6 +17,8 @@ interface CustomerHomeHeaderProps {
   customerName?: string;
   photoUri?: string | null;
   hasActiveNotification?: boolean;
+  unreadNotificationCount?: number;
+  newNotificationTick?: number;
   searchQuery: string;
   activeFilterCount: number;
   language?: Language;
@@ -39,6 +42,8 @@ export function CustomerHomeHeader({
   customerName,
   photoUri,
   hasActiveNotification = false,
+  unreadNotificationCount = 0,
+  newNotificationTick = 0,
   searchQuery,
   activeFilterCount,
   language = 'en',
@@ -57,6 +62,25 @@ export function CustomerHomeHeader({
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [placeholderIdx, setPlaceholderIdx] = useState(0);
+  const bellRotate = useRef(new Animated.Value(0)).current;
+  const lastBellTickRef = useRef(newNotificationTick);
+
+  useEffect(() => {
+    if (newNotificationTick > lastBellTickRef.current) {
+      lastBellTickRef.current = newNotificationTick;
+      if (menuAnimationsActive) {
+        bellRotate.setValue(0);
+        Animated.sequence([
+          Animated.timing(bellRotate, { toValue: 1, duration: 75, useNativeDriver: true }),
+          Animated.timing(bellRotate, { toValue: -1, duration: 95, useNativeDriver: true }),
+          Animated.timing(bellRotate, { toValue: 0.6, duration: 85, useNativeDriver: true }),
+          Animated.timing(bellRotate, { toValue: 0, duration: 80, useNativeDriver: true })
+        ]).start();
+      }
+    }
+  }, [newNotificationTick, menuAnimationsActive, bellRotate]);
+
+  const badgeText = formatUnreadBadge(unreadNotificationCount);
 
   useEffect(() => {
     if (searchQuery.trim().length > 0) return;
@@ -125,13 +149,46 @@ export function CustomerHomeHeader({
 
         <View style={styles.rightRow}>
           <TouchableOpacity
-            onPress={onPressNotifications}
+            onPress={() => {
+              if (menuHapticsEnabled && Platform.OS !== 'web') {
+                try {
+                  Vibration.vibrate(8);
+                } catch {
+                  // Ignore unsupported hardware
+                }
+              }
+              onPressNotifications();
+            }}
             style={styles.iconBtn}
             activeOpacity={0.8}
-            accessibilityLabel="Notifications"
+            accessibilityRole="button"
+            accessibilityLabel={
+              badgeText ? `Notifications, ${badgeText} unread` : 'Notifications'
+            }
           >
-            <Ionicons name="notifications-outline" size={20} color={TRIMLY_COLORS.white} />
-            {hasActiveNotification ? <View style={styles.notifyDot} /> : null}
+            <Animated.View
+              style={{
+                transform: [
+                  {
+                    rotate: bellRotate.interpolate({
+                      inputRange: [-1, 0, 1],
+                      outputRange: ['-16deg', '0deg', '16deg']
+                    })
+                  }
+                ]
+              }}
+            >
+              <Ionicons name="notifications-outline" size={20} color={TRIMLY_COLORS.white} />
+            </Animated.View>
+            {badgeText ? (
+              <View style={styles.notifyBadge}>
+                <AppText variant="micro" weight="800" style={styles.notifyBadgeText}>
+                  {badgeText}
+                </AppText>
+              </View>
+            ) : hasActiveNotification ? (
+              <View style={styles.notifyDot} />
+            ) : null}
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -308,6 +365,25 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 4,
     backgroundColor: TRIMLY_COLORS.gold
+  },
+  notifyBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -5,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#E4BA68',
+    borderWidth: 1.5,
+    borderColor: '#3B2118',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4
+  },
+  notifyBadgeText: {
+    color: '#21130D',
+    fontSize: 9.5,
+    lineHeight: 11
   },
   avatarBtn: {
     width: 38,

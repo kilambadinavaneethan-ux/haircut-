@@ -240,6 +240,118 @@ export function NotificationsSettingsView({
         />
       </SettingsSection>
 
+      <SettingsSection title="Categories & Push Preferences">
+        <SettingsRow
+          icon="phone-portrait-outline"
+          title="Push notifications"
+          subtitle="Receive alerts when Trimly is in background"
+          trailing={
+            <Switch
+              value={settings.pushNotificationsEnabled !== false}
+              onValueChange={val => onUpdateSettings({ pushNotificationsEnabled: val })}
+              accessibilityLabel="Push notifications"
+              trackColor={trackColor}
+              thumbColor={theme.colors.surface}
+            />
+          }
+        />
+        <SettingsRow
+          icon="calendar-outline"
+          title="Appointment reminders"
+          trailing={
+            <Switch
+              value={settings.notifAppointments !== false}
+              onValueChange={val => onUpdateSettings({ notifAppointments: val })}
+              accessibilityLabel="Appointment reminders"
+              trackColor={trackColor}
+              thumbColor={theme.colors.surface}
+            />
+          }
+        />
+        <SettingsRow
+          icon="card-outline"
+          title="Payment updates"
+          subtitle="Verified receipts & refund status"
+          trailing={
+            <Switch
+              value={settings.notifPayments !== false}
+              onValueChange={val => onUpdateSettings({ notifPayments: val })}
+              accessibilityLabel="Payment updates"
+              trackColor={trackColor}
+              thumbColor={theme.colors.surface}
+            />
+          }
+        />
+        <SettingsRow
+          icon="wallet-outline"
+          title="Wallet updates"
+          subtitle="Recharges, deductions & refunds"
+          trailing={
+            <Switch
+              value={settings.notifWallet !== false}
+              onValueChange={val => onUpdateSettings({ notifWallet: val })}
+              accessibilityLabel="Wallet updates"
+              trackColor={trackColor}
+              thumbColor={theme.colors.surface}
+            />
+          }
+        />
+        <SettingsRow
+          icon="ribbon-outline"
+          title="Rewards & referrals"
+          trailing={
+            <Switch
+              value={settings.notifRewards !== false}
+              onValueChange={val => onUpdateSettings({ notifRewards: val })}
+              accessibilityLabel="Rewards and referrals"
+              trackColor={trackColor}
+              thumbColor={theme.colors.surface}
+            />
+          }
+        />
+        <SettingsRow
+          icon="heart-outline"
+          title="Favourite salon alerts"
+          trailing={
+            <Switch
+              value={settings.notifFavourites !== false}
+              onValueChange={val => onUpdateSettings({ notifFavourites: val })}
+              accessibilityLabel="Favourite salon alerts"
+              trackColor={trackColor}
+              thumbColor={theme.colors.surface}
+            />
+          }
+        />
+        <SettingsRow
+          icon="gift-outline"
+          title="Offers & promotions"
+          subtitle="Optional — off by default"
+          trailing={
+            <Switch
+              value={Boolean(settings.notifOffers)}
+              onValueChange={val => onUpdateSettings({ notifOffers: val })}
+              accessibilityLabel="Offers and promotions"
+              trackColor={trackColor}
+              thumbColor={theme.colors.surface}
+            />
+          }
+        />
+        <SettingsRow
+          icon="megaphone-outline"
+          title="Platform announcements"
+          isLast
+          trailing={
+            <Switch
+              value={settings.notifAnnouncements !== false}
+              onValueChange={val => onUpdateSettings({ notifAnnouncements: val })}
+              accessibilityLabel="Platform announcements"
+              trackColor={trackColor}
+              thumbColor={theme.colors.surface}
+            />
+          }
+        />
+      </SettingsSection>
+
       {notifStatus === 'denied' ? (
         <SettingsSection>
           <SettingsRow
@@ -552,6 +664,9 @@ export function AboutQuickCutView({ appVersion, onOpenGuide }: AboutQuickCutView
         isLast
       />
     </SettingsSection>
+      <AppText variant="micro" color="muted" align="center" style={{ marginTop: 4 }}>
+        © {new Date().getFullYear()} {BRAND.name}. All rights reserved.
+      </AppText>
     </View>
   );
 }

@@ -6,7 +6,7 @@ import type { Language } from '@quickcut/shared';
 import { AppText, TrimlyLogo } from '@quickcut/ui';
 import { CustomerAvatar } from '../CustomerAvatar';
 import { triggerTrimlyHaptic } from '../animations/animationConfig';
-import { FLOATING_MENU_COLORS } from './customerMenuConfig';
+import { DRAWER_THEMES, type DrawerThemeTokens } from './FloatingDrawerExtras';
 
 export interface FloatingMenuHeaderProps {
   customerName: string;
@@ -14,6 +14,8 @@ export interface FloatingMenuHeaderProps {
   photoUri?: string | null;
   language: Language;
   hapticsEnabled?: boolean;
+  palette?: DrawerThemeTokens;
+  onPressToggleTheme?: () => void;
   onPressClose: () => void;
   onPressViewProfile: () => void;
 }
@@ -24,6 +26,8 @@ export function FloatingMenuHeader({
   photoUri,
   language,
   hapticsEnabled = true,
+  palette = DRAWER_THEMES.dark,
+  onPressToggleTheme,
   onPressClose,
   onPressViewProfile
 }: FloatingMenuHeaderProps) {
@@ -45,32 +49,65 @@ export function FloatingMenuHeader({
     <View style={styles.wrap}>
       <View style={styles.brandRow}>
         <View style={styles.brandLeft}>
-          <TrimlyLogo variant="transparent" size={28} accessibilityLabel="Trimly" />
-          <AppText variant="subheading" weight="800" style={{ color: FLOATING_MENU_COLORS.white }}>
+          <TrimlyLogo variant="transparent" size={26} accessibilityLabel="Trimly" />
+          <AppText variant="subheading" weight="800" style={{ color: palette.textPrimary }}>
             Trimly
           </AppText>
         </View>
-        <TouchableOpacity
-          onPress={onPressClose}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="Close menu"
-          style={styles.closeBtn}
-        >
-          <Ionicons name="close" size={18} color={FLOATING_MENU_COLORS.gold} />
-        </TouchableOpacity>
+        <View style={styles.brandRight}>
+          {onPressToggleTheme ? (
+            <TouchableOpacity
+              onPress={onPressToggleTheme}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={palette.isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              style={[
+                styles.circleBtn,
+                { backgroundColor: palette.cardBg, borderColor: palette.border }
+              ]}
+            >
+              <Ionicons
+                name={palette.isDark ? 'sunny-outline' : 'moon-outline'}
+                size={16}
+                color={palette.gold}
+              />
+            </TouchableOpacity>
+          ) : null}
+          <TouchableOpacity
+            onPress={onPressClose}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Close menu"
+            style={[
+              styles.circleBtn,
+              { backgroundColor: palette.cardBg, borderColor: palette.border }
+            ]}
+          >
+            <Ionicons name="close" size={18} color={palette.gold} />
+          </TouchableOpacity>
+        </View>
       </View>
 
-      <View style={styles.profileCard}>
-        <View style={styles.avatarRing}>
-          <CustomerAvatar name={customerName || 'T'} photoUri={photoUri} size="lg" />
+      <TouchableOpacity
+        onPress={onPressViewProfile}
+        activeOpacity={0.86}
+        accessibilityRole="button"
+        accessibilityLabel="View Profile"
+        style={[
+          styles.profileCard,
+          { backgroundColor: palette.cardBg, borderColor: palette.border }
+        ]}
+      >
+        <TrimlyLogo variant="watermark" size={64} opacity={0.07} style={styles.watermark} />
+        <View style={[styles.avatarRing, { borderColor: palette.gold }]}>
+          <CustomerAvatar name={customerName || 'T'} photoUri={photoUri} size="md" />
         </View>
         <View style={styles.profileInfo}>
           <AppText
             variant="subheading"
             weight="800"
             numberOfLines={1}
-            style={{ color: FLOATING_MENU_COLORS.white }}
+            style={{ color: palette.textPrimary }}
           >
             {customerName || 'Trimly Customer'}
           </AppText>
@@ -83,62 +120,59 @@ export function FloatingMenuHeader({
               accessibilityRole="button"
               accessibilityLabel={`Copy customer ID ${customerCode}`}
             >
-              <AppText variant="micro" weight="700" style={{ color: FLOATING_MENU_COLORS.goldLight }}>
+              <AppText variant="micro" weight="700" style={{ color: palette.goldLight }}>
                 {customerCode}
               </AppText>
               <Ionicons
                 name={copied ? 'checkmark-circle' : 'copy-outline'}
                 size={13}
-                color={FLOATING_MENU_COLORS.gold}
+                color={palette.gold}
               />
               {copied ? (
-                <AppText variant="micro" style={{ color: FLOATING_MENU_COLORS.gold }}>
+                <AppText variant="micro" weight="700" style={{ color: palette.gold }}>
                   {language === 'ta' ? 'நகலெடுக்கப்பட்டது' : 'Copied'}
                 </AppText>
               ) : null}
             </TouchableOpacity>
           ) : null}
 
-          <TouchableOpacity
-            onPress={onPressViewProfile}
-            activeOpacity={0.8}
-            style={styles.viewProfileRow}
-            accessibilityRole="button"
-          >
-            <AppText variant="caption" weight="700" style={{ color: FLOATING_MENU_COLORS.gold }}>
-              {language === 'ta' ? 'சுயவிவரத்தைக் காண்க →' : 'View Profile →'}
-            </AppText>
-          </TouchableOpacity>
+          <AppText variant="caption" weight="700" style={{ color: palette.gold, marginTop: 1 }}>
+            {language === 'ta' ? 'சுயவிவரத்தைக் காண்க →' : 'View Profile →'}
+          </AppText>
         </View>
-      </View>
+      </TouchableOpacity>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: {
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 14,
-    gap: 16
+    paddingHorizontal: 14,
+    paddingTop: 14,
+    paddingBottom: 10,
+    gap: 12
   },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between'
+    justifyContent: 'space-between',
+    paddingHorizontal: 4
   },
   brandLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8
   },
-  closeBtn: {
+  brandRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8
+  },
+  circleBtn: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: FLOATING_MENU_COLORS.panelDeep,
     borderWidth: 1,
-    borderColor: FLOATING_MENU_COLORS.goldBorder,
     alignItems: 'center',
     justifyContent: 'center'
   },
@@ -146,30 +180,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: FLOATING_MENU_COLORS.panelDeep,
     borderRadius: 18,
     padding: 12,
     borderWidth: 1,
-    borderColor: FLOATING_MENU_COLORS.divider
+    overflow: 'hidden',
+    position: 'relative'
+  },
+  watermark: {
+    position: 'absolute',
+    right: -10,
+    bottom: -10
   },
   avatarRing: {
     borderRadius: 999,
     padding: 2,
-    borderWidth: 1.5,
-    borderColor: FLOATING_MENU_COLORS.gold
+    borderWidth: 1.5
   },
   profileInfo: {
     flex: 1,
     minWidth: 0,
-    gap: 3
+    gap: 2
   },
   idRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5
-  },
-  viewProfileRow: {
-    marginTop: 2,
-    alignSelf: 'flex-start'
   }
 });

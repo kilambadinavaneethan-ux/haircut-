@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppText, ErrorBanner, useTabBarHeight, useTheme } from '@quickcut/ui';
 import { TrimlyLoader } from '../../components/loading';
+import { useSmartNavigation } from '../../components/navigation';
 import { useVisitHistory } from '../../hooks/useVisitHistory';
 import {
   type HistoryMonthSection,
@@ -52,6 +53,7 @@ export function HistoryScreen({
   const tabBarHeight = useTabBarHeight();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const smartNav = useSmartNavigation();
   const [activeTab, setActiveTab] = useState<HistoryTabKey>('upcoming');
   const [selectedRecordKey, setSelectedRecordKey] = useState<string | null>(null);
   const [ratingRecordKey, setRatingRecordKey] = useState<string | null>(null);
@@ -102,7 +104,7 @@ export function HistoryScreen({
     [upcomingCount]
   );
 
-  const bottomListPadding = tabBarHeight + Math.max(insets.bottom, 8) + 20;
+  const bottomListPadding = tabBarHeight + Math.max(insets.bottom, 12) + 24;
 
   if (loading) {
     return (
@@ -177,6 +179,10 @@ export function HistoryScreen({
         keyExtractor={item => item.uniqueKey}
         stickySectionHeadersEnabled={false}
         showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={e => {
+          smartNav.reportScrollY(e.nativeEvent.contentOffset.y, 'history');
+        }}
         contentContainerStyle={[
           styles.listContent,
           { paddingBottom: bottomListPadding },

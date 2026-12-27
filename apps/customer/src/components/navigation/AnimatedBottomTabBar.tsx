@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -76,18 +76,28 @@ export function AnimatedBottomTabBar({
   const targetTrackWidth = Math.max(0, targetBarWidth - TAB_BAR_METRICS.barPaddingH * 2);
 
   const capsuleWidthAnim = useRef(new Animated.Value(targetBarWidth)).current;
+  const capsuleAnimRef = useRef<Animated.CompositeAnimation | null>(null);
 
   useEffect(() => {
+    capsuleAnimRef.current?.stop();
     if (!effectiveAnimations) {
       capsuleWidthAnim.setValue(targetBarWidth);
       return;
     }
-    Animated.timing(capsuleWidthAnim, {
+    const anim = Animated.timing(capsuleWidthAnim, {
       toValue: targetBarWidth,
-      duration: 280,
+      duration: 240,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false
-    }).start();
+    });
+    capsuleAnimRef.current = anim;
+    anim.start(() => {
+      if (capsuleAnimRef.current === anim) capsuleAnimRef.current = null;
+    });
+    return () => {
+      anim.stop();
+      if (capsuleAnimRef.current === anim) capsuleAnimRef.current = null;
+    };
   }, [targetBarWidth, effectiveAnimations, capsuleWidthAnim]);
 
   const palette = theme.mode === 'dark' ? CUSTOMER_NAV_COLORS.dark : CUSTOMER_NAV_COLORS.light;
@@ -98,6 +108,7 @@ export function AnimatedBottomTabBar({
     pillW,
     slotWidthAnims,
     labelOpacityAnims,
+    activeProgressAnims,
     registerLabelWidth,
     triggerSelectionHaptic
   } = useTabBarAnimation({
@@ -105,57 +116,17 @@ export function AnimatedBottomTabBar({
     activeTab,
     availableWidth: targetTrackWidth,
     language,
+    compact: effectiveCompact,
     animationsEnabled: effectiveAnimations,
     hapticsEnabled: effectiveHaptics
   });
-
-  // In compact mode override pill/slot targets cleanly to equal-width circular highlights
-  const compactSlots = useMemo(() => {
-    const gap = TAB_BAR_METRICS.gap;
-    const eachW = (targetTrackWidth - gap * 3) / 4;
-    return CUSTOMER_NAV_TABS.map((_, i) => ({ x: i * (eachW + gap), width: eachW }));
-  }, [targetTrackWidth]);
-
-  useEffect(() => {
-    if (!effectiveCompact || targetTrackWidth <= 0) return;
-    const activeIdx = Math.max(0, CUSTOMER_NAV_TABS.findIndex(t => t.key === activeTab));
-    const slot = compactSlots[activeIdx];
-    if (!slot) return;
-    if (!shouldAnimate) {
-      pillX.setValue(slot.x);
-      pillW.setValue(slot.width);
-      compactSlots.forEach((s, i) => slotWidthAnims[i]?.setValue(s.width));
-      return;
-    }
-    Animated.parallel([
-      Animated.timing(pillX, {
-        toValue: slot.x,
-        duration: 260,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: false
-      }),
-      Animated.timing(pillW, {
-        toValue: slot.width,
-        duration: 260,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: false
-      }),
-      ...compactSlots.map((s, i) =>
-        Animated.timing(slotWidthAnims[i], {
-          toValue: s.width,
-          duration: 260,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: false
-        })
-      )
-    ]).start();
-  }, [effectiveCompact, activeTab, compactSlots, targetTrackWidth, shouldAnimate, pillX, pillW, slotWidthAnims]);
 
   const handleBarLayout = (event: LayoutChangeEvent) => {
     const measuredHeight = Math.ceil(event.nativeEvent.layout.height);
     if (measuredHeight > 0) {
       setBarHeight(measuredHeight);
-      reportTabHeight(TAB_BAR_METRICS.barMinHeight); // Stable content inset -> zero vertical jumps!
+      // Report stable full capsule clearance so scroll views never clip behind the floating bar
+      reportTabHeight(TAB_BAR_METRICS.barMinHeight + 12);
     }
   };
 
@@ -236,6 +207,7 @@ export function AnimatedBottomTabBar({
                 compact={effectiveCompact}
                 widthAnim={slotWidthAnims[index]}
                 labelOpacityAnim={labelOpacityAnims[index]}
+                activeProgressAnim={activeProgressAnims[index]}
                 activeIconColor={palette.activeIcon}
                 activeTextColor={palette.activeText}
                 inactiveIconColor={palette.inactiveIcon}
@@ -304,6 +276,6 @@ const styles = StyleSheet.create({
     minHeight: TAB_BAR_METRICS.pillHeight
   },
   trackCompact: {
-    minHeight: 44
+    minHeight: TAB_BAR_METRICS.minTouchTarget
   }
 });

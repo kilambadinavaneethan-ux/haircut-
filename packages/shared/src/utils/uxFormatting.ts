@@ -63,6 +63,46 @@ export function formatCurrencyIndianPaise(
 }
 
 /**
+ * Formats a rupee number or numeric string (including PostgreSQL NUMERIC strings like
+ * "100.0000000000000000") using Indian lakh/crore grouping and exact decimals (default 2).
+ * Safely returns "₹0.00" for NaN, Infinity, null, undefined, or non-numeric strings.
+ */
+export function formatInrRupees(
+  value: number | string | null | undefined,
+  options?: { decimals?: 0 | 2; showSign?: boolean }
+): string {
+  const decimals = options?.decimals ?? 2;
+  if (value === null || value === undefined || value === '') {
+    return decimals === 2 ? '₹0.00' : '₹0';
+  }
+  const cleaned = typeof value === 'string' ? value.replace(/,/g, '').trim() : value;
+  const num = typeof cleaned === 'number' ? cleaned : Number(cleaned);
+  if (!Number.isFinite(num)) {
+    return decimals === 2 ? '₹0.00' : '₹0';
+  }
+  const paise = Math.round(num * 100);
+  return formatCurrencyIndianPaise(paise, { decimals, showSign: options?.showSign });
+}
+
+const LEGACY_INR_TOKEN_RE = /(?:₹|INR\s+|Rs\.?\s*)(-?\d[\d,]*(?:\.\d+)?)/g;
+
+/**
+ * Backward-compatible normalizer for legacy notification messages that contain
+ * excessive PostgreSQL NUMERIC decimals (e.g. "₹100.0000000000000000 added to your Trimly Wallet.").
+ * Strictly matches ONLY explicit currency tokens (₹, INR, Rs.) so phone numbers,
+ * booking IDs, dates, OTPs, and transaction references are never modified.
+ */
+export function normalizeCurrencyInMessage(message: string | null | undefined): string {
+  if (!message) return '';
+  return message.replace(LEGACY_INR_TOKEN_RE, (fullMatch, numericPart: string) => {
+    const clean = numericPart.replace(/,/g, '');
+    const parsed = Number(clean);
+    if (!Number.isFinite(parsed)) return fullMatch;
+    return formatInrRupees(parsed, { decimals: 2 });
+  });
+}
+
+/**
  * Formats permanent Trimly IDs for presentation without altering underlying DB values.
  */
 export function formatTrimlyIdentifier(

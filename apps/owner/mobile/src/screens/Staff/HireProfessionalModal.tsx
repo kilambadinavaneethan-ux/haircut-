@@ -458,7 +458,6 @@ export function HireProfessionalModal({
                       variant="outline"
                       icon="checkmark-circle-outline"
                       disabled
-                      onPress={() => undefined}
                     />
                   ) : result.pending_joining_request_id ? (
                     <Button
@@ -466,7 +465,6 @@ export function HireProfessionalModal({
                       variant="outline"
                       icon="time-outline"
                       disabled
-                      onPress={() => undefined}
                     />
                   ) : (
                     <Button

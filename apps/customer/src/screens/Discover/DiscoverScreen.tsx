@@ -41,6 +41,7 @@ import { BookingSelectionSheet } from '../../components/BookingSelectionSheet';
 import { FilterSortSheet } from '../../components/FilterSortSheet';
 import { HomeSkeletonLoader } from '../../components/HomeSkeletonLoader';
 import { LocationPickerSheet } from '../../components/LocationPickerSheet';
+import { useSmartNavigation } from '../../components/navigation';
 import { ShopCard } from '../../components/ShopCard';
 import { ShopsMap, type ShopsMapHandle } from '../../components/ShopsMap';
 import { ActiveQueueHomeCard } from '../../components/home/ActiveQueueHomeCard';
@@ -116,6 +117,9 @@ interface DiscoverScreenProps {
   onOpenShopDetail: (shop: ShopWithQueueInfo, mode?: 'live_queue' | 'appointment') => void;
   onNavigateToLiveQueue: () => void;
   onNavigateToProfile: () => void;
+  unreadNotificationCount?: number;
+  newNotificationTick?: number;
+  onOpenNotifications?: () => void;
 }
 
 const COMPACT_CARD_HEIGHT_ALLOWANCE = 166;
@@ -174,13 +178,17 @@ export function DiscoverScreen({
   onRefresh,
   onOpenShopDetail,
   onNavigateToLiveQueue,
-  onNavigateToProfile
+  onNavigateToProfile,
+  unreadNotificationCount = 0,
+  newNotificationTick = 0,
+  onOpenNotifications
 }: DiscoverScreenProps) {
   const theme = useTheme();
   const { display } = usePreferences();
   const language = display.language;
   const insets = useSafeAreaInsets();
   const tabHeight = useTabBarHeight();
+  const smartNav = useSmartNavigation();
   const { height, stack, short } = useResponsiveLayout();
   const [overlayHeight, setOverlayHeight] = useState(0);
   const [carouselHeight, setCarouselHeight] = useState(COMPACT_CARD_HEIGHT_ALLOWANCE);
@@ -601,6 +609,8 @@ export function DiscoverScreen({
         customerName={customerName}
         photoUri={profilePhotoUri}
         hasActiveNotification={Boolean(activeQueueEntry || upcomingAppointment)}
+        unreadNotificationCount={unreadNotificationCount}
+        newNotificationTick={newNotificationTick}
         searchQuery={searchQuery}
         activeFilterCount={activeFilterCount}
         language={language}
@@ -610,7 +620,7 @@ export function DiscoverScreen({
         menuHapticsEnabled={menuHapticsEnabled}
         onPressMenu={onPressMenu}
         onPressLocation={() => setLocationSheetVisible(true)}
-        onPressNotifications={onNavigateToLiveQueue}
+        onPressNotifications={onOpenNotifications ?? onNavigateToLiveQueue}
         onPressProfile={onNavigateToProfile}
         onChangeSearchQuery={onChangeSearchQuery}
         onOpenFilters={() => setFilterSheetVisible(true)}
@@ -629,6 +639,10 @@ export function DiscoverScreen({
       ) : (
         <ScrollView
           showsVerticalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onScroll={e => {
+            smartNav.reportScrollY(e.nativeEvent.contentOffset.y, 'home');
+          }}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}

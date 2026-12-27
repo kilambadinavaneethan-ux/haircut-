@@ -39,3 +39,4 @@ export * from './utils/razorpayWebhooks';
 export * from './utils/dualPayments';
 export * from './utils/refundPolicy';
 export * from './utils/uxFormatting';
+export * from './utils/compliance';

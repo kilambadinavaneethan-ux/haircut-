@@ -11,6 +11,9 @@ interface AnimatedNavigationIconProps {
   active: boolean;
   size: number;
   color: string;
+  activeColor?: string;
+  inactiveColor?: string;
+  activeProgress?: Animated.Value;
   animationsEnabled?: boolean;
   children?: React.ReactNode;
 }
@@ -29,6 +32,9 @@ export function AnimatedNavigationIcon({
   active,
   size,
   color,
+  activeColor,
+  inactiveColor,
+  activeProgress,
   animationsEnabled = true,
   children
 }: AnimatedNavigationIconProps) {
@@ -154,10 +160,46 @@ export function AnimatedNavigationIcon({
       ) : null}
       <Animated.View
         style={{
+          width: size,
+          height: size,
+          alignItems: 'center',
+          justifyContent: 'center',
           transform: [{ scale }, { translateY: liftY }, { rotate: rotateDeg }]
         }}
       >
-        <Ionicons name={active ? activeIcon : icon} size={size} color={color} />
+        {activeProgress && activeColor && inactiveColor ? (
+          <>
+            <Animated.View
+              style={[
+                StyleSheet.absoluteFill,
+                {
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: activeProgress.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [1, 0]
+                  })
+                }
+              ]}
+            >
+              <Ionicons name={icon} size={size} color={inactiveColor} />
+            </Animated.View>
+            <Animated.View
+              style={[
+                StyleSheet.absoluteFill,
+                {
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: activeProgress
+                }
+              ]}
+            >
+              <Ionicons name={activeIcon} size={size} color={activeColor} />
+            </Animated.View>
+          </>
+        ) : (
+          <Ionicons name={active ? activeIcon : icon} size={size} color={color} />
+        )}
       </Animated.View>
       {children}
     </View>

@@ -55,43 +55,61 @@ export function AdminSidebar({
             gap: 12
           }}
         >
-          <div
+          <button
+            type="button"
+            onClick={() => {
+              onSelectTab('overview');
+              onCloseMobileMenu();
+            }}
+            aria-label="Go to dashboard overview"
             style={{
-              width: 36,
-              height: 36,
-              borderRadius: 8,
-              background: '#381B15',
-              border: '1px solid var(--accent-gold)',
-              color: 'var(--accent-gold)',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center',
-              fontWeight: 800,
-              fontSize: 14,
-              letterSpacing: 0.5
+              gap: 12,
+              background: 'transparent',
+              padding: 0,
+              textAlign: 'left',
+              cursor: 'pointer'
             }}
           >
-            <img
-              src="/trimly-logo-transparent.png"
-              alt="Trimly Admin"
-              style={{ width: 26, height: 26, objectFit: 'contain' }}
-            />
-          </div>
-          <div>
             <div
               style={{
-                fontSize: 16,
+                width: 36,
+                height: 36,
+                borderRadius: 8,
+                background: '#381B15',
+                border: '1px solid var(--accent-gold)',
+                color: 'var(--accent-gold)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
                 fontWeight: 800,
-                color: 'var(--text-inverse)',
-                letterSpacing: '-0.01em'
+                fontSize: 14,
+                letterSpacing: 0.5
               }}
             >
-              Trimly Admin
+              <img
+                src="/trimly-logo-transparent.png"
+                alt="Trimly Admin"
+                style={{ width: 26, height: 26, objectFit: 'contain' }}
+              />
             </div>
-            <div style={{ fontSize: 11, color: 'var(--text-sidebar-muted)', fontWeight: 500 }}>
-              Platform Governance
+            <div>
+              <div
+                style={{
+                  fontSize: 16,
+                  fontWeight: 800,
+                  color: 'var(--text-inverse)',
+                  letterSpacing: '-0.01em'
+                }}
+              >
+                Trimly Admin
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-sidebar-muted)', fontWeight: 500 }}>
+                Platform Governance
+              </div>
             </div>
-          </div>
+          </button>
           <button
             type="button"
             className="mobile-close-btn"
