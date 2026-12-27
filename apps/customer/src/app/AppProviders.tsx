@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppText, Button, Card, ThemeProvider, useTheme } from '@quickcut/ui';
 import { AnimationProvider } from '../components/animations';
+import { customerDarkTheme, customerLightTheme } from '../theme/customerTheme';
 
 interface AppProvidersProps {
   children: React.ReactNode;
@@ -61,7 +62,12 @@ class CustomerErrorBoundary extends React.Component<
 export function AppProviders({ children }: AppProvidersProps) {
   return (
     <SafeAreaProvider>
-      <ThemeProvider>
+      <ThemeProvider
+        defaultPreference="system"
+        customLightTheme={customerLightTheme}
+        customDarkTheme={customerDarkTheme}
+        storageNamespace="trimly-customer-display"
+      >
         <CustomerErrorBoundary>
           <AnimationProvider>{children}</AnimationProvider>
         </CustomerErrorBoundary>

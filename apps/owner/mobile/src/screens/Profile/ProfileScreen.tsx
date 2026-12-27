@@ -42,6 +42,7 @@ export interface ProfileScreenProps {
   onOpenMySalons: () => void;
   onOpenSalonSettings: () => void;
   onOpenSettlements: () => void;
+  onOpenWallet?: () => void;
   onOpenReports: () => void;
   onSaveShopLocation: (
     shopId: string,
@@ -70,6 +71,7 @@ export function ProfileScreen({
   onOpenMySalons,
   onOpenSalonSettings,
   onOpenSettlements,
+  onOpenWallet,
   onOpenReports,
   onSaveShopLocation,
   onSignOut
@@ -238,6 +240,22 @@ export function ProfileScreen({
             <AppText variant="body" weight="600" style={styles.menuTitle}>
               My Salons ({salonCountLabel})
             </AppText>
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+          </Pressable>
+
+          <Pressable
+            onPress={onOpenWallet ?? onOpenSettlements}
+            style={[styles.menuRow, { borderBottomColor: theme.colors.borderSubtle }]}
+          >
+            <Ionicons name="wallet-outline" size={20} color="#E4BA68" />
+            <View style={styles.menuTitleCol}>
+              <AppText variant="body" weight="700">
+                Trimly Business Wallet
+              </AppText>
+              <AppText variant="caption" color="secondary" numberOfLines={1}>
+                Earnings, withdrawals, bank & statements
+              </AppText>
+            </View>
             <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
           </Pressable>
 

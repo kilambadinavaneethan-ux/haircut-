@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { formatCurrencyINR, type WalletGiftCard, type WalletSettings } from '@quickcut/shared';
-import { AppText, Button, ErrorBanner } from '@quickcut/ui';
+import { AppText, Button, ErrorBanner, useTheme } from '@quickcut/ui';
 import { TrimlyLoader } from '../../components/loading';
 import { fetchCustomerGiftCards, redeemGiftCardCode } from '../../services/walletService';
 
@@ -28,6 +28,7 @@ export function GiftCardsModal({
   onClose,
   onRedeemed
 }: GiftCardsModalProps) {
+  const theme = useTheme();
   const [codeInput, setCodeInput] = useState('');
   const [redeeming, setRedeeming] = useState(false);
   const [loadingCards, setLoadingCards] = useState(false);
@@ -77,14 +78,18 @@ export function GiftCardsModal({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <TouchableOpacity style={styles.dismissArea} activeOpacity={1} onPress={onClose} />
-        <View accessibilityViewIsModal style={styles.sheet}>
-          <View style={styles.handle} />
+        <View accessibilityViewIsModal style={[styles.sheet, { backgroundColor: theme.colors.background }]}>
+          <View style={[styles.handle, { backgroundColor: theme.colors.borderStrong }]} />
           <View style={styles.headerRow}>
             <AppText variant="heading" weight="800">
               Trimly Gift Cards
             </AppText>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={8}>
-              <Ionicons name="close" size={20} color="#211C18" />
+            <TouchableOpacity
+              onPress={onClose}
+              style={[styles.closeBtn, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
+              hitSlop={8}
+            >
+              <Ionicons name="close" size={20} color={theme.colors.text} />
             </TouchableOpacity>
           </View>
 
@@ -106,7 +111,12 @@ export function GiftCardsModal({
             </View>
 
             {/* Redeem Gift Card */}
-            <View style={styles.cardBox}>
+            <View
+              style={[
+                styles.cardBox,
+                { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+              ]}
+            >
               <AppText variant="subheading" weight="700">
                 Redeem Gift Card
               </AppText>
@@ -117,15 +127,31 @@ export function GiftCardsModal({
                   setErrorMsg(null);
                 }}
                 placeholder="Enter gift card code (e.g. TRIMLY-XXXX)"
-                placeholderTextColor="#9CA3AF"
+                placeholderTextColor={theme.colors.textMuted}
                 autoCapitalize="characters"
                 autoCorrect={false}
-                style={styles.codeInput}
+                style={[
+                  styles.codeInput,
+                  {
+                    backgroundColor: theme.colors.surfaceMuted,
+                    borderColor: theme.colors.border,
+                    color: theme.colors.text
+                  }
+                ]}
               />
               {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
               {successMsg ? (
-                <View style={styles.successBox}>
-                  <AppText variant="caption" style={{ color: '#14532D' }}>
+                <View
+                  style={[
+                    styles.successBox,
+                    {
+                      backgroundColor: theme.colors.status.success.bg,
+                      borderColor: theme.colors.status.success.border,
+                      borderWidth: 1
+                    }
+                  ]}
+                >
+                  <AppText variant="caption" style={{ color: theme.colors.status.success.text }}>
                     {successMsg}
                   </AppText>
                 </View>
@@ -140,7 +166,12 @@ export function GiftCardsModal({
 
             {/* Buy Gift Card (Server feature-flag controlled) */}
             {settings.gift_cards_enabled && settings.operating_mode !== 'free' ? (
-              <View style={styles.cardBox}>
+              <View
+                style={[
+                  styles.cardBox,
+                  { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+                ]}
+              >
                 <AppText variant="subheading" weight="700">
                   Buy Gift Card
                 </AppText>
@@ -149,9 +180,18 @@ export function GiftCardsModal({
                 </AppText>
               </View>
             ) : (
-              <View style={styles.disabledNotice}>
-                <Ionicons name="lock-closed-outline" size={16} color="#684127" />
-                <AppText variant="caption" style={{ color: '#684127', flex: 1 }}>
+              <View
+                style={[
+                  styles.disabledNotice,
+                  {
+                    backgroundColor: theme.colors.surfaceMuted,
+                    borderColor: theme.colors.border,
+                    borderWidth: 1
+                  }
+                ]}
+              >
+                <Ionicons name="lock-closed-outline" size={16} color={theme.colors.ink} />
+                <AppText variant="caption" style={{ color: theme.colors.textSecondary, flex: 1 }}>
                   Gift card purchases are disabled until payment and compliance approval are enabled.
                 </AppText>
               </View>
@@ -170,7 +210,13 @@ export function GiftCardsModal({
                 </AppText>
               ) : (
                 cards.map(c => (
-                  <View key={c.id} style={styles.historyRow}>
+                  <View
+                    key={c.id}
+                    style={[
+                      styles.historyRow,
+                      { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+                    ]}
+                  >
                     <View>
                       <AppText variant="body" weight="700">
                         •••• {c.last4}
@@ -179,7 +225,7 @@ export function GiftCardsModal({
                         Status: {c.status.toUpperCase()}
                       </AppText>
                     </View>
-                    <AppText variant="body" weight="800" style={{ color: '#3B2115' }}>
+                    <AppText variant="body" weight="800" style={{ color: theme.colors.ink }}>
                       {formatCurrencyINR(c.amount_paise, 2)}
                     </AppText>
                   </View>

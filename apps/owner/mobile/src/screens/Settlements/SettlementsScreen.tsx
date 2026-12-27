@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Linking, Pressable, Share, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { formatShopLocalDate, Shop } from '@quickcut/shared';
@@ -16,6 +16,12 @@ import {
   useTheme
 } from '@quickcut/ui';
 import { money, useFinance } from '../../../../src/utils/finance';
+import {
+  fetchOwnerEarningsBundle,
+  type OwnerEarningsWalletRecord,
+  type SalonMerchantAccountRecord
+} from '../../services/ownerEarningsService';
+import { OwnerEarningsWalletCard } from './OwnerEarningsWalletCard';
 
 interface SettlementsScreenProps {
   activeShop: Shop;
@@ -34,6 +40,32 @@ export function SettlementsScreen({ activeShop, onBack }: SettlementsScreenProps
   const [disputeSheetOpen, setDisputeSheetOpen] = useState(false);
   const [disputeDesc, setDisputeDesc] = useState('');
   const [disputeError, setDisputeError] = useState<string | null>(null);
+  const [earningsWallet, setEarningsWallet] = useState<OwnerEarningsWalletRecord | null>(null);
+  const [merchantAccount, setMerchantAccount] = useState<SalonMerchantAccountRecord | null>(null);
+  const [combinedSummary, setCombinedSummary] = useState<{
+    salonCount: number;
+    availablePaise: number;
+    pendingPaise: number;
+  } | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void fetchOwnerEarningsBundle(activeShop.id)
+      .then(res => {
+        if (!alive) return;
+        setEarningsWallet(res.wallet);
+        setMerchantAccount(res.merchantAccount);
+        setCombinedSummary({
+          salonCount: res.combinedSummary.salonCount,
+          availablePaise: res.combinedSummary.availablePaise,
+          pendingPaise: res.combinedSummary.pendingPaise
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [activeShop.id]);
 
   const handleShareStatement = async () => {
     try {
@@ -83,6 +115,14 @@ export function SettlementsScreen({ activeShop, onBack }: SettlementsScreenProps
           </Card>
         </View>
       ) : null}
+
+      <OwnerEarningsWalletCard
+        wallet={earningsWallet}
+        merchantStatus={merchantAccount?.verification_status ?? 'not_configured'}
+        salonCount={combinedSummary?.salonCount ?? 1}
+        combinedAvailablePaise={combinedSummary?.availablePaise}
+        combinedPendingPaise={combinedSummary?.pendingPaise}
+      />
 
       {!s ? (
         <Card style={styles.emptyCard}>

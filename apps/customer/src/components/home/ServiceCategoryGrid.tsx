@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { Language } from '@quickcut/shared';
-import { useResponsiveLayout, AppText } from '@quickcut/ui';
+import { useResponsiveLayout, AppText, useTheme } from '@quickcut/ui';
 import {
   customerHomeT,
   HOME_SERVICE_CATEGORIES,
@@ -24,6 +24,7 @@ export function ServiceCategoryGrid({
   language = 'en',
   onSelectCategory
 }: ServiceCategoryGridProps) {
+  const theme = useTheme();
   const { columns, tablet, gutter } = useResponsiveLayout();
   const count = columns(language === 'ta' ? 94 : 76, 6, tablet ? 6 : 4);
   const itemWidthPct = (100 / count + '%') as `${number}%`;
@@ -48,7 +49,7 @@ export function ServiceCategoryGrid({
   return (
     <View style={[styles.section, { paddingHorizontal: gutter }]}>
       <View style={styles.headerRow}>
-        <AppText variant="subheading" weight="800" style={{ color: TRIMLY_COLORS.textPrimary }}>
+        <AppText variant="subheading" weight="800" style={{ color: theme.colors.text }}>
           {customerHomeT('service_categories', language)}
         </AppText>
         {selectedCategoryId ? (
@@ -59,7 +60,7 @@ export function ServiceCategoryGrid({
             }}
             hitSlop={8}
           >
-            <AppText variant="caption" weight="700" style={{ color: TRIMLY_COLORS.darkBrown }}>
+            <AppText variant="caption" weight="700" style={{ color: theme.colors.ink }}>
               {language === 'ta' ? 'அனைத்தும்' : 'Show All'}
             </AppText>
           </TouchableOpacity>
@@ -76,11 +77,27 @@ export function ServiceCategoryGrid({
               onPress={() => onSelectCategory(cat)}
               activeOpacity={0.82}
             >
-              <View style={[styles.iconBox, isSelected ? styles.iconBoxActive : null]}>
+              <View
+                style={[
+                  styles.iconBox,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.border
+                  },
+                  isSelected
+                    ? [
+                        styles.iconBoxActive,
+                        theme.mode === 'dark'
+                          ? { backgroundColor: '#332721', borderColor: '#E4BA68' }
+                          : null
+                      ]
+                    : null
+                ]}
+              >
                 <Ionicons
                   name={cat.icon}
                   size={22}
-                  color={isSelected ? TRIMLY_COLORS.gold : TRIMLY_COLORS.darkBrown}
+                  color={isSelected ? '#E4BA68' : theme.mode === 'dark' ? '#E4BA68' : TRIMLY_COLORS.darkBrown}
                 />
               </View>
               <AppText
@@ -88,7 +105,7 @@ export function ServiceCategoryGrid({
                 weight={isSelected ? '800' : '600'}
                 align="center"
 
-                style={{ color: isSelected ? TRIMLY_COLORS.darkBrown : TRIMLY_COLORS.textPrimary }}
+                style={{ color: isSelected ? theme.colors.ink : theme.colors.text }}
               >
                 {language === 'ta' ? cat.labelTa : cat.labelEn}
               </AppText>

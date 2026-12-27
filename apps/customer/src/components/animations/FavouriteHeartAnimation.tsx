@@ -23,10 +23,11 @@ export interface FavouriteHeartAnimationProps {
 
 /**
  * Upgraded favourite heart button (300–500 ms):
- * - On add: gentle press-down -> deep red fill -> spring pop -> golden expanding ring + sparkles + light haptic.
- * - On remove: gentle shrink -> outline state + soft haptic.
- * - Rapid-tap guard prevents accidental duplicate toggles within 260 ms.
- * - Does NOT replay animations on normal screen refresh.
+ * - Smooth crossfade deep red fill transition (#C62828) on add.
+ * - Golden expanding ring + sparkles + light haptic when enabled.
+ * - Soft shrink on remove.
+ * - Rapid-tap guard prevents duplicate toggles within 260 ms.
+ * - Stops animations cleanly on unmount.
  */
 export function FavouriteHeartAnimation({
   isFavourite,
@@ -40,16 +41,30 @@ export function FavouriteHeartAnimation({
 }: FavouriteHeartAnimationProps) {
   const theme = useTheme();
   const scale = useRef(new Animated.Value(1)).current;
+  const fillOpacity = useRef(new Animated.Value(isFavourite ? 1 : 0)).current;
   const ringScale = useRef(new Animated.Value(0.4)).current;
   const ringOpacity = useRef(new Animated.Value(0)).current;
   const [burstKey, setBurstKey] = React.useState(0);
   const lastTapRef = useRef(0);
-  const prevFavRef = useRef(isFavourite);
+  const activeAnimRef = useRef<Animated.CompositeAnimation | null>(null);
 
-  // Sync without replaying burst on refresh/mount
   useEffect(() => {
-    prevFavRef.current = isFavourite;
-  }, [isFavourite]);
+    const anim = Animated.timing(fillOpacity, {
+      toValue: isFavourite ? 1 : 0,
+      duration: animationsActive ? 180 : 0,
+      useNativeDriver: true
+    });
+    anim.start();
+    return () => {
+      anim.stop();
+    };
+  }, [animationsActive, fillOpacity, isFavourite]);
+
+  useEffect(() => {
+    return () => {
+      activeAnimRef.current?.stop();
+    };
+  }, []);
 
   const handlePress = () => {
     const now = Date.now();
@@ -59,12 +74,13 @@ export function FavouriteHeartAnimation({
     const adding = !isFavourite;
 
     if (animationsActive) {
+      activeAnimRef.current?.stop();
       if (adding) {
         triggerTrimlyHaptic('light', hapticsEnabled);
         setBurstKey(k => k + 1);
         ringScale.setValue(0.45);
         ringOpacity.setValue(0.95);
-        Animated.parallel([
+        const anim = Animated.parallel([
           Animated.sequence([
             Animated.timing(scale, {
               toValue: 0.78,
@@ -92,10 +108,12 @@ export function FavouriteHeartAnimation({
               useNativeDriver: true
             })
           ])
-        ]).start();
+        ]);
+        activeAnimRef.current = anim;
+        anim.start();
       } else {
         triggerTrimlyHaptic('soft', hapticsEnabled);
-        Animated.sequence([
+        const anim = Animated.sequence([
           Animated.timing(scale, {
             toValue: 0.82,
             duration: Math.round(ANIMATION_DURATIONS.favouriteRemoveMs * 0.45),
@@ -105,7 +123,9 @@ export function FavouriteHeartAnimation({
             toValue: 1,
             ...ANIMATION_SPRINGS.gentle
           })
-        ]).start();
+        ]);
+        activeAnimRef.current = anim;
+        anim.start();
       }
     } else if (hapticsEnabled) {
       triggerTrimlyHaptic(adding ? 'light' : 'soft', true);
@@ -147,12 +167,11 @@ export function FavouriteHeartAnimation({
       {burstKey > 0 && sparklesActive ? (
         <GoldenParticles key={burstKey} active count={6} spread={26} duration={390} />
       ) : null}
-      <Animated.View style={{ transform: [{ scale }] }}>
-        <Ionicons
-          name={isFavourite ? 'heart' : 'heart-outline'}
-          size={size}
-          color={isFavourite ? ANIMATION_COLORS.heartRed : theme.colors.textSecondary}
-        />
+      <Animated.View style={[styles.iconBox, { transform: [{ scale }] }]}>
+        <Ionicons name="heart-outline" size={size} color={theme.colors.textSecondary} />
+        <Animated.View style={[styles.fillOverlay, { opacity: fillOpacity }]}>
+          <Ionicons name="heart" size={size} color={ANIMATION_COLORS.heartRed} />
+        </Animated.View>
       </Animated.View>
     </TouchableOpacity>
   );
@@ -174,5 +193,12 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: 16,
     borderWidth: 1.5
+  },
+  iconBox: {
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  fillOverlay: {
+    position: 'absolute'
   }
 });

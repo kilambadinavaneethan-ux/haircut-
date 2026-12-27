@@ -19,7 +19,7 @@ import {
   type WalletLedgerEntry,
   type WalletSettings
 } from '@quickcut/shared';
-import { AppText, ErrorBanner, TrimlyLogo, usePreferences } from '@quickcut/ui';
+import { AppText, ErrorBanner, TrimlyLogo, usePreferences, useTheme } from '@quickcut/ui';
 import { TrimlyLoader } from '../../components/loading';
 import { useTrimlyAnimationsOptional } from '../../components/animations';
 import { AddMoneyModal } from './AddMoneyModal';
@@ -100,6 +100,7 @@ export function WalletScreen({
   onLoadMore,
   onOpenSupportForTxn
 }: WalletScreenProps) {
+  const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { display } = usePreferences();
   const language: Language = display.language;
@@ -112,33 +113,40 @@ export function WalletScreen({
   const [refreshing, setRefreshing] = useState(false);
   const anim = useTrimlyAnimationsOptional();
 
-  // Trigger Golden Coin Wallet animation for newly confirmed reward/referral/refund ledger credits
+  // Trigger Golden Coin Wallet animation for ALL newly confirmed reward/referral/refund/topup credits
+  // (never pending/failed/reversed, and never stops at index 0 only).
   React.useEffect(() => {
     if (!anim || transactions.length === 0) return;
-    const latest = transactions[0];
-    if (latest.direction !== 'credit' || latest.status !== 'completed') return;
-    if (
-      latest.entry_type !== 'promo_credit' &&
-      latest.entry_type !== 'referral_reward_credit' &&
-      latest.entry_type !== 'booking_refund_credit' &&
-      latest.entry_type !== 'gift_card_redeem'
-    ) {
-      return;
+    for (const entry of transactions) {
+      if (entry.direction !== 'credit' || entry.status !== 'completed') continue;
+      if (
+        entry.entry_type !== 'promo_credit' &&
+        entry.entry_type !== 'referral_reward_credit' &&
+        entry.entry_type !== 'booking_refund_credit' &&
+        entry.entry_type !== 'gift_card_redeem' &&
+        entry.entry_type !== 'topup_credit'
+      ) {
+        continue;
+      }
+      const kind =
+        entry.entry_type === 'topup_credit'
+          ? 'recharge'
+          : entry.entry_type === 'booking_refund_credit'
+            ? 'refund'
+            : entry.entry_type === 'referral_reward_credit'
+              ? 'referral'
+              : 'reward';
+      void anim.enqueueWalletCoin({
+        eventId: entry.entry_type === 'topup_credit' && entry.idempotency_key
+          ? entry.idempotency_key
+          : entry.id,
+        kind,
+        previousBalancePaise: entry.balance_before_paise,
+        addedPaise: entry.amount_paise,
+        newBalancePaise: entry.balance_after_paise,
+        componentLabel: entry.credits_component_paise > 0 ? 'Promotional Credits' : 'Trimly Cash'
+      });
     }
-    const kind =
-      latest.entry_type === 'booking_refund_credit'
-        ? 'refund'
-        : latest.entry_type === 'referral_reward_credit'
-          ? 'referral'
-          : 'reward';
-    void anim.enqueueWalletCoin({
-      eventId: latest.id,
-      kind,
-      previousBalancePaise: latest.balance_before_paise,
-      addedPaise: latest.amount_paise,
-      newBalancePaise: latest.balance_after_paise,
-      componentLabel: latest.credits_component_paise > 0 ? 'Promotional Credits' : 'Trimly Cash'
-    });
   }, [anim, transactions]);
 
   const availablePaise = getAvailableWalletBalancePaise(wallet);
@@ -168,34 +176,73 @@ export function WalletScreen({
   };
 
   return (
-    <View style={[styles.root, { paddingTop: Math.max(insets.top, 8) }]}>
+    <View style={[styles.root, { paddingTop: Math.max(insets.top, 8), backgroundColor: theme.colors.background }]}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={onBack} style={styles.backBtn} hitSlop={8}>
-          <Ionicons name="arrow-back" size={22} color="#211C18" />
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: theme.mode === 'dark' ? theme.colors.headerBackground : theme.colors.background,
+            borderBottomColor: theme.colors.border
+          }
+        ]}
+      >
+        <TouchableOpacity
+          onPress={onBack}
+          style={[
+            styles.backBtn,
+            {
+              backgroundColor: theme.colors.elevatedSurface,
+              borderColor: theme.colors.border
+            }
+          ]}
+          hitSlop={8}
+        >
+          <Ionicons
+            name="arrow-back"
+            size={22}
+            color={theme.mode === 'dark' ? theme.colors.accent : theme.colors.text}
+          />
         </TouchableOpacity>
-        <AppText variant="heading" weight="800" style={styles.headerTitle}>
+        <AppText variant="heading" weight="800" style={[styles.headerTitle, { color: theme.colors.text }]}>
           {translate('wallet.title', language)}
         </AppText>
         {settings.gift_cards_enabled && settings.operating_mode !== 'free' ? (
           <TouchableOpacity
             onPress={() => setGiftCardsVisible(true)}
-            style={styles.buyGiftBtn}
+            style={[
+              styles.buyGiftBtn,
+              { backgroundColor: theme.colors.accent }
+            ]}
             activeOpacity={0.8}
           >
-            <Ionicons name="gift-outline" size={14} color="#3B2115" />
-            <AppText variant="micro" weight="800" style={{ color: '#3B2115' }}>
+            <Ionicons name="gift-outline" size={14} color={theme.colors.accentForeground} />
+            <AppText variant="micro" weight="800" style={{ color: theme.colors.accentForeground }}>
               Buy Gift Card
             </AppText>
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
             onPress={() => setGiftCardsVisible(true)}
-            style={styles.redeemChipBtn}
+            style={[
+              styles.redeemChipBtn,
+              {
+                backgroundColor: theme.mode === 'dark' ? theme.colors.elevatedSurface : '#FFFFFF',
+                borderColor: theme.colors.accent
+              }
+            ]}
             activeOpacity={0.8}
           >
-            <Ionicons name="gift-outline" size={14} color="#3B2115" />
-            <AppText variant="micro" weight="800" style={{ color: '#3B2115' }}>
+            <Ionicons
+              name="gift-outline"
+              size={14}
+              color={theme.mode === 'dark' ? theme.colors.accent : '#3B2115'}
+            />
+            <AppText
+              variant="micro"
+              weight="800"
+              style={{ color: theme.mode === 'dark' ? theme.colors.accent : '#3B2115' }}
+            >
               {translate('wallet.gift_card', language)}
             </AppText>
           </TouchableOpacity>
@@ -208,7 +255,8 @@ export function WalletScreen({
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => void handlePullRefresh()}
-            tintColor="#3B2115"
+            tintColor={theme.colors.accent}
+            colors={[theme.colors.accent]}
           />
         }
         contentContainerStyle={[
@@ -218,9 +266,18 @@ export function WalletScreen({
       >
         {/* Operating Mode Notice */}
         {settings.operating_mode === 'sandbox' ? (
-          <View style={styles.sandboxBanner}>
-            <Ionicons name="flask-outline" size={15} color="#92400E" />
-            <AppText variant="caption" weight="700" style={{ color: '#92400E' }}>
+          <View
+            style={[
+              styles.sandboxBanner,
+              {
+                backgroundColor: theme.colors.status.warning.bg,
+                borderColor: theme.colors.status.warning.border,
+                borderWidth: 1
+              }
+            ]}
+          >
+            <Ionicons name="flask-outline" size={15} color={theme.colors.status.warning.text} />
+            <AppText variant="caption" weight="700" style={{ color: theme.colors.status.warning.text }}>
               Test Mode — Sandbox wallet records only
             </AppText>
           </View>
@@ -296,14 +353,14 @@ export function WalletScreen({
 
         {/* Two Separate Wallet Balances (Side-by-Side) */}
         <View style={styles.splitRow}>
-          <View style={styles.splitCard}>
+          <View style={[styles.splitCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
             <View style={styles.splitHeader}>
-              <Ionicons name="cash-outline" size={18} color="#3B2115" />
-              <AppText variant="caption" weight="800" style={{ color: '#3B2115' }}>
+              <Ionicons name="cash-outline" size={18} color={theme.colors.ink} />
+              <AppText variant="caption" weight="800" style={{ color: theme.colors.ink }}>
                 {translate('wallet.cash', language)}
               </AppText>
             </View>
-            <AppText variant="heading" weight="800" style={{ color: '#211C18' }}>
+            <AppText variant="heading" weight="800" style={{ color: theme.colors.text }}>
               {wallet ? formatCurrencyINR(wallet.cash_paise, 2) : '—'}
             </AppText>
             <AppText variant="micro" color="secondary">
@@ -311,14 +368,14 @@ export function WalletScreen({
             </AppText>
           </View>
 
-          <View style={styles.splitCard}>
+          <View style={[styles.splitCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
             <View style={styles.splitHeader}>
-              <Ionicons name="sparkles-outline" size={18} color="#684127" />
-              <AppText variant="caption" weight="800" style={{ color: '#684127' }}>
+              <Ionicons name="sparkles-outline" size={18} color={theme.colors.accent} />
+              <AppText variant="caption" weight="800" style={{ color: theme.colors.accent }}>
                 {translate('wallet.credits', language)}
               </AppText>
             </View>
-            <AppText variant="heading" weight="800" style={{ color: '#211C18' }}>
+            <AppText variant="heading" weight="800" style={{ color: theme.colors.text }}>
               {wallet ? formatCurrencyINR(wallet.credits_paise, 2) : '—'}
             </AppText>
             <AppText variant="micro" color="secondary">
@@ -347,14 +404,26 @@ export function WalletScreen({
               return (
                 <TouchableOpacity
                   key={tab.key}
-                  style={[styles.tabPill, active ? styles.tabPillActive : null]}
+                  style={[
+                    styles.tabPill,
+                    {
+                      backgroundColor: active
+                        ? theme.colors.activeTabBackground
+                        : theme.colors.surface,
+                      borderColor: active
+                        ? theme.colors.activeTabBackground
+                        : theme.colors.border
+                    }
+                  ]}
                   onPress={() => setActivityTab(tab.key)}
                   activeOpacity={0.8}
                 >
                   <AppText
                     variant="caption"
-                    weight="700"
-                    style={{ color: active ? '#FFFFFF' : '#3B2115' }}
+                    weight={active ? '800' : '700'}
+                    style={{
+                      color: active ? theme.colors.activeTabText : theme.colors.textSecondary
+                    }}
                   >
                     {tab.label}
                   </AppText>
@@ -364,32 +433,32 @@ export function WalletScreen({
           </View>
 
           {filteredTxns.length === 0 ? (
-            <View style={styles.emptyBox}>
-              <Ionicons name="receipt-outline" size={28} color="#9CA3AF" />
+            <View style={[styles.emptyBox, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+              <Ionicons name="receipt-outline" size={28} color={theme.colors.textMuted} />
               <AppText variant="body" weight="700" color="secondary">
                 No wallet transactions yet.
               </AppText>
             </View>
           ) : (
-            <View style={styles.txnList}>
+            <View style={[styles.txnList, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
               {filteredTxns.map(txn => {
                 const isCredit = txn.direction === 'credit';
                 const amountColor =
                   txn.status === 'failed'
-                    ? '#DC2626'
+                    ? theme.colors.status.danger.text
                     : txn.status === 'pending'
-                      ? '#D97706'
+                      ? theme.colors.status.warning.text
                       : isCredit
-                        ? '#15803D'
-                        : '#3B2115';
+                        ? theme.colors.status.success.text
+                        : theme.colors.status.danger.text;
                 return (
                   <TouchableOpacity
                     key={txn.id}
-                    style={styles.txnRow}
+                    style={[styles.txnRow, { borderBottomColor: theme.colors.border }]}
                     onPress={() => setSelectedTxn(txn)}
                     activeOpacity={0.78}
                   >
-                    <View style={styles.txnIcon}>
+                    <View style={[styles.txnIcon, { backgroundColor: theme.colors.surfaceMuted }]}>
                       <Ionicons
                         name={isCredit ? 'arrow-down-outline' : 'arrow-up-outline'}
                         size={18}
@@ -422,7 +491,7 @@ export function WalletScreen({
                   {loadingTransactions ? (
                     <TrimlyLoader type="inline" context="wallet" size={26} showMessage={false} />
                   ) : (
-                    <AppText variant="caption" weight="700" style={{ color: '#3B2115' }}>
+                    <AppText variant="caption" weight="700" style={{ color: theme.colors.ink }}>
                       Load More Transactions
                     </AppText>
                   )}
@@ -443,18 +512,18 @@ export function WalletScreen({
               return (
                 <TouchableOpacity
                   key={item.q}
-                  style={styles.faqCard}
+                  style={[styles.faqCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
                   onPress={() => setExpandedFaq(isOpen ? null : idx)}
                   activeOpacity={0.8}
                 >
                   <View style={styles.faqHeader}>
-                    <AppText variant="caption" weight="700" style={styles.faqQ}>
+                    <AppText variant="caption" weight="700" style={[styles.faqQ, { color: theme.colors.text }]}>
                       {idx + 1}. {item.q}
                     </AppText>
                     <Ionicons
                       name={isOpen ? 'chevron-up' : 'chevron-down'}
                       size={16}
-                      color="#684127"
+                      color={theme.colors.textSecondary}
                     />
                   </View>
                   {isOpen ? (
@@ -501,8 +570,7 @@ export function WalletScreen({
 
 const styles = StyleSheet.create({
   root: {
-    flex: 1,
-    backgroundColor: '#FAF8F3'
+    flex: 1
   },
   header: {
     flexDirection: 'row',
@@ -510,19 +578,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#EAE2D6',
-    backgroundColor: '#FAF8F3'
+    borderBottomWidth: 1
   },
   backBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#EAE2D6'
+    borderWidth: 1
   },
   headerTitle: {
     flex: 1,
@@ -541,9 +605,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#C9A968',
     borderRadius: 999,
     paddingHorizontal: 11,
     paddingVertical: 7

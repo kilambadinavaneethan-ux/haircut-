@@ -7,7 +7,7 @@ import {
   type Language,
   type WalletLedgerEntry
 } from '@quickcut/shared';
-import { AppText, Button } from '@quickcut/ui';
+import { AppText, Button, useTheme } from '@quickcut/ui';
 
 interface TransactionDetailModalProps {
   transaction: WalletLedgerEntry | null;
@@ -35,6 +35,7 @@ export function TransactionDetailModal({
   onClose,
   onHelpWithTransaction
 }: TransactionDetailModalProps) {
+  const theme = useTheme();
   if (!transaction) return null;
 
   const sign = transaction.direction === 'credit' ? '+' : '-';
@@ -43,31 +44,40 @@ export function TransactionDetailModal({
     <Modal visible={Boolean(transaction)} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <TouchableOpacity style={styles.dismissArea} activeOpacity={1} onPress={onClose} />
-        <View accessibilityViewIsModal style={styles.sheet}>
-          <View style={styles.handle} />
+        <View accessibilityViewIsModal style={[styles.sheet, { backgroundColor: theme.colors.background }]}>
+          <View style={[styles.handle, { backgroundColor: theme.colors.borderStrong }]} />
           <View style={styles.headerRow}>
             <AppText variant="heading" weight="800">
               Transaction Details
             </AppText>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={8}>
-              <Ionicons name="close" size={20} color="#211C18" />
+            <TouchableOpacity
+              onPress={onClose}
+              style={[styles.closeBtn, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
+              hitSlop={8}
+            >
+              <Ionicons name="close" size={20} color={theme.colors.text} />
             </TouchableOpacity>
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-            <View style={styles.amountHero}>
+            <View
+              style={[
+                styles.amountHero,
+                { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+              ]}
+            >
               <AppText
                 variant="display"
                 weight="800"
                 style={{
                   color:
                     transaction.status === 'failed'
-                      ? '#DC2626'
+                      ? theme.colors.status.danger.text
                       : transaction.status === 'pending'
-                        ? '#D97706'
+                        ? theme.colors.status.warning.text
                         : transaction.direction === 'credit'
-                          ? '#15803D'
-                          : '#3B2115'
+                          ? theme.colors.status.success.text
+                          : theme.colors.ink
                 }}
               >
                 {sign}
@@ -81,7 +91,12 @@ export function TransactionDetailModal({
               </AppText>
             </View>
 
-            <View style={styles.card}>
+            <View
+              style={[
+                styles.card,
+                { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+              ]}
+            >
               <DetailRow label="Transaction ID" value={transaction.id} />
               <DetailRow label="Transaction Type" value={transaction.entry_type.replace(/_/g, ' ')} />
               <DetailRow label="Status" value={transaction.status.toUpperCase()} />

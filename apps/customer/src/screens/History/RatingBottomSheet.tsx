@@ -456,8 +456,16 @@ export function RatingBottomSheet({
                         style={[
                           styles.answerChip,
                           {
-                            borderColor: active ? '#381B15' : theme.colors.border,
-                            backgroundColor: active ? '#381B15' : theme.colors.surfaceMuted
+                            borderColor: active
+                              ? theme.mode === 'dark'
+                                ? theme.colors.accent
+                                : '#381B15'
+                              : theme.colors.border,
+                            backgroundColor: active
+                              ? theme.mode === 'dark'
+                                ? '#332721'
+                                : '#381B15'
+                              : theme.colors.surfaceMuted
                           }
                         ]}
                       >
@@ -500,14 +508,14 @@ export function RatingBottomSheet({
                   style={[
                     styles.tagChip,
                     {
-                      borderColor: active ? '#16A34A' : theme.colors.border,
-                      backgroundColor: active ? '#F0FDF4' : theme.colors.surfaceMuted
+                      borderColor: active ? theme.colors.status.success.solid : theme.colors.border,
+                      backgroundColor: active ? theme.colors.status.success.bg : theme.colors.surfaceMuted
                     }
                   ]}
                 >
                   <AppText
                     variant="caption"
-                    style={{ color: active ? '#166534' : theme.colors.text }}
+                    style={{ color: active ? theme.colors.status.success.text : theme.colors.text }}
                   >
                     {tag}
                   </AppText>
@@ -528,14 +536,14 @@ export function RatingBottomSheet({
                   style={[
                     styles.tagChip,
                     {
-                      borderColor: active ? '#DC2626' : theme.colors.border,
-                      backgroundColor: active ? '#FEF2F2' : theme.colors.surfaceMuted
+                      borderColor: active ? theme.colors.status.danger.solid : theme.colors.border,
+                      backgroundColor: active ? theme.colors.status.danger.bg : theme.colors.surfaceMuted
                     }
                   ]}
                 >
                   <AppText
                     variant="caption"
-                    style={{ color: active ? '#991B1B' : theme.colors.text }}
+                    style={{ color: active ? theme.colors.status.danger.text : theme.colors.text }}
                   >
                     {tag}
                   </AppText>

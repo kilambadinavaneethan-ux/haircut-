@@ -17,6 +17,7 @@ import {
   Button,
   Card,
   ErrorBanner,
+  openDeviceLocationSettings,
   StatusPill,
   useTheme,
   trimlyAlert
@@ -758,7 +759,13 @@ export function WorkplaceVerificationCard({
                 label={staffT('attendance.open_settings', language, 'Open Settings')}
                 variant="outline"
                 size="sm"
-                onPress={() => void Linking.openSettings().catch(() => undefined)}
+                onPress={() =>
+                  void (
+                    gpsIssue === 'services_disabled'
+                      ? openDeviceLocationSettings()
+                      : Linking.openSettings()
+                  ).catch(() => undefined)
+                }
               />
             ) : null}
             <Button

@@ -39,6 +39,7 @@ export interface FreeMapThemeTokens {
   borderStrong: string;
   textMuted: string;
   overlay: string;
+  isDark?: boolean;
 }
 
 export interface FreeMapDiscoveryState {
@@ -65,6 +66,8 @@ export interface FreeMapHtmlOptions {
 }
 
 export const OPENFREEMAP_LIBERTY_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
+export const OPENFREEMAP_DARK_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
+export const LEAFLET_OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
 const MAPLIBRE_VERSION = '4.7.1';
 const LEAFLET_VERSION = '1.9.4';
@@ -77,7 +80,12 @@ function safeJson(value: unknown): string {
 }
 
 export type FreeMapCommandMethod =
-  'syncDiscovery' | 'syncPicker' | 'animateToRegion' | 'fitToCoordinates' | 'pulseUserLocation';
+  | 'syncDiscovery'
+  | 'syncPicker'
+  | 'animateToRegion'
+  | 'fitToCoordinates'
+  | 'pulseUserLocation'
+  | 'setTheme';
 
 /**
  * Serializes an imperative call into the WebView's `window.__qcMap` controller.
@@ -92,13 +100,18 @@ export function buildFreeMapCommandScript(method: FreeMapCommandMethod, payload:
  * if WebGL is unavailable on the device WebView.
  */
 export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
-  const styleUrl = options.styleUrl || OPENFREEMAP_LIBERTY_STYLE_URL;
+  const isDark = Boolean(options.theme.isDark);
+  const styleUrl =
+    options.styleUrl || (isDark ? OPENFREEMAP_DARK_STYLE_URL : OPENFREEMAP_LIBERTY_STYLE_URL);
   const { theme } = options;
 
   const bootConfig = safeJson({
     mode: options.mode,
     initialRegion: options.initialRegion,
     styleUrl,
+    lightStyleUrl: OPENFREEMAP_LIBERTY_STYLE_URL,
+    darkStyleUrl: OPENFREEMAP_DARK_STYLE_URL,
+    isDark,
     discoveryState: options.initialDiscoveryState || {
       shops: [],
       userLocation: null,
@@ -318,6 +331,21 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
       height: 10px;
       border-radius: 5px;
       background: var(--qc-ink);
+    }
+
+    html.qc-is-dark .qc-user-core {
+      background: #241914;
+      border: 2.5px solid #E4BA68;
+      box-shadow: 0 0 0 3px rgba(228, 186, 104, 0.3), 0 2px 8px rgba(0, 0, 0, 0.55);
+    }
+
+    html.qc-is-dark .qc-user-dot {
+      background: #FFE296;
+      box-shadow: 0 0 6px rgba(255, 226, 150, 0.75);
+    }
+
+    html.qc-is-dark .qc-user-pulse {
+      background: #E4BA68;
     }
 
     .qc-user-marker.is-pinging .qc-user-dot {
@@ -1034,10 +1062,108 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
           });
         }
 
+        var currentStyleUrl = BOOT.styleUrl;
+        var darkStyleFailed = false;
+        var darkStyleTimer = null;
+        var darkStyleErrorCount = 0;
+
+        if (BOOT.isDark) {
+          document.documentElement.classList.add('qc-is-dark');
+        }
+
+        function clearDarkWatchdog() {
+          if (darkStyleTimer) {
+            clearTimeout(darkStyleTimer);
+            darkStyleTimer = null;
+          }
+        }
+
+        function fallbackToLightStyle(reason) {
+          if (darkStyleFailed) return;
+          darkStyleFailed = true;
+          clearDarkWatchdog();
+          if (currentStyleUrl !== BOOT.lightStyleUrl) {
+            currentStyleUrl = BOOT.lightStyleUrl;
+            try {
+              map.setStyle(BOOT.lightStyleUrl, { diff: false });
+            } catch (_e) {
+              // Keep existing map alive if style swap throws
+            }
+          }
+          postMessageToRN({ type: 'mapFallback', reason: reason || 'dark_style_unavailable' });
+        }
+
+        function startDarkWatchdog() {
+          clearDarkWatchdog();
+          if (currentStyleUrl === BOOT.darkStyleUrl && !darkStyleFailed) {
+            darkStyleTimer = setTimeout(function () {
+              if (!map.isStyleLoaded || !map.isStyleLoaded()) {
+                fallbackToLightStyle('dark_style_timeout');
+              }
+            }, 8500);
+          }
+        }
+
+        map.on('style.load', function () {
+          clearDarkWatchdog();
+          darkStyleErrorCount = 0;
+        });
+
+        map.on('error', function (ev) {
+          if (currentStyleUrl === BOOT.darkStyleUrl && !darkStyleFailed) {
+            var err = ev && ev.error;
+            var status = err && err.status;
+            darkStyleErrorCount += 1;
+            if (status === 401 || status === 403 || status === 429 || status === 404 || darkStyleErrorCount >= 3) {
+              fallbackToLightStyle(status ? 'http_' + status : 'dark_tile_error');
+            }
+          }
+        });
+
+        startDarkWatchdog();
+
+        function applyCssTheme(t, isDarkFlag) {
+          if (typeof isDarkFlag === 'boolean') {
+            document.documentElement.classList.toggle('qc-is-dark', isDarkFlag);
+          }
+          if (!t) return;
+          var root = document.documentElement.style;
+          if (t.background) root.setProperty('--qc-bg', t.background);
+          if (t.surface) root.setProperty('--qc-surface', t.surface);
+          if (t.ink) root.setProperty('--qc-ink', t.ink);
+          if (t.onInk) root.setProperty('--qc-on-ink', t.onInk);
+          if (t.accent) root.setProperty('--qc-accent', t.accent);
+          if (t.borderStrong) root.setProperty('--qc-border-strong', t.borderStrong);
+          if (t.textMuted) root.setProperty('--qc-text-muted', t.textMuted);
+          if (t.overlay) root.setProperty('--qc-overlay', t.overlay);
+        }
+
         window.__qcMap = {
           syncDiscovery: syncDiscovery,
           syncPicker: syncPicker,
           pulseUserLocation: triggerUserPulse,
+          setTheme: function (payload) {
+            if (!payload) return;
+            var nextDark = Boolean(payload.isDark);
+            applyCssTheme(payload.theme, nextDark);
+            var desiredUrl = nextDark && darkStyleFailed ? BOOT.lightStyleUrl : (payload.styleUrl || (nextDark ? BOOT.darkStyleUrl : BOOT.lightStyleUrl));
+            if (desiredUrl && desiredUrl !== currentStyleUrl) {
+              currentStyleUrl = desiredUrl;
+              darkStyleErrorCount = 0;
+              try {
+                map.setStyle(desiredUrl, { diff: false });
+                if (desiredUrl === BOOT.darkStyleUrl) {
+                  startDarkWatchdog();
+                } else {
+                  clearDarkWatchdog();
+                }
+              } catch (_e) {
+                if (desiredUrl === BOOT.darkStyleUrl) {
+                  fallbackToLightStyle('dark_style_exception');
+                }
+              }
+            }
+          },
           animateToRegion: function (payload) {
             if (!payload || !payload.region) return;
             var b = regionToBoundsPairs(payload.region);
@@ -1114,10 +1240,41 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
         });
 
         L.control.attribution({ position: 'bottomleft', prefix: false }).addTo(map);
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        var currentIsDark = Boolean(BOOT.isDark);
+        if (currentIsDark) {
+          document.documentElement.classList.add('qc-is-dark');
+        }
+        // Always use verified, free, key-less OpenStreetMap raster tiles in Leaflet fallback.
+        // Never request unauthorized/API-key-gated dark raster providers (e.g. CARTO).
+        var tileLayer = L.tileLayer('${LEAFLET_OSM_TILE_URL}', {
           maxZoom: 19,
           attribution: '&copy; OpenStreetMap'
         }).addTo(map);
+        var leafletTileErrors = 0;
+        tileLayer.on('tileerror', function () {
+          leafletTileErrors += 1;
+          if (leafletTileErrors === 5) {
+            postMessageToRN({ type: 'mapFallback', reason: 'osm_tile_errors' });
+          }
+        });
+        if (currentIsDark) {
+          postMessageToRN({ type: 'mapFallback', reason: 'webgl_unavailable_osm_fallback' });
+        }
+        function applyLeafletCssTheme(t, isDarkFlag) {
+          if (typeof isDarkFlag === 'boolean') {
+            document.documentElement.classList.toggle('qc-is-dark', isDarkFlag);
+          }
+          if (!t) return;
+          var root = document.documentElement.style;
+          if (t.background) root.setProperty('--qc-bg', t.background);
+          if (t.surface) root.setProperty('--qc-surface', t.surface);
+          if (t.ink) root.setProperty('--qc-ink', t.ink);
+          if (t.onInk) root.setProperty('--qc-on-ink', t.onInk);
+          if (t.accent) root.setProperty('--qc-accent', t.accent);
+          if (t.borderStrong) root.setProperty('--qc-border-strong', t.borderStrong);
+          if (t.textMuted) root.setProperty('--qc-text-muted', t.textMuted);
+          if (t.overlay) root.setProperty('--qc-overlay', t.overlay);
+        }
         window.addEventListener('resize', function () {
           map.invalidateSize();
         });
@@ -1372,6 +1529,12 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
           syncDiscovery: syncDiscovery,
           syncPicker: syncPicker,
           pulseUserLocation: triggerUserPulse,
+          setTheme: function (payload) {
+            if (!payload) return;
+            var nextDark = Boolean(payload.isDark);
+            currentIsDark = nextDark;
+            applyLeafletCssTheme(payload.theme, nextDark);
+          },
           animateToRegion: function (payload) {
             if (!payload || !payload.region) return;
             var b = regionToBoundsPairs(payload.region);

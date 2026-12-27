@@ -252,7 +252,7 @@ export function FavouritesScreen({
               {shop.name}
             </AppText>
             {typeof startingPaise === 'number' && startingPaise > 0 ? (
-              <AppText variant="caption" weight="800" style={{ color: '#3B2115' }}>
+              <AppText variant="caption" weight="800" style={{ color: theme.colors.ink }}>
                 From {formatCurrencyINR(startingPaise)}
               </AppText>
             ) : null}
@@ -411,16 +411,20 @@ export function FavouritesScreen({
             style={[
               styles.headerBtn,
               {
-                backgroundColor: viewMode === 'map' ? '#3B2115' : theme.colors.surface,
+                backgroundColor:
+                  viewMode === 'map'
+                    ? theme.colors.activeTabBackground
+                    : theme.colors.elevatedSurface,
                 borderWidth: 1,
-                borderColor: viewMode === 'map' ? '#C9A968' : theme.colors.border
+                borderColor:
+                  viewMode === 'map' ? theme.colors.activeTabBackground : theme.colors.border
               }
             ]}
           >
             <Ionicons
               name={viewMode === 'list' ? 'map-outline' : 'list-outline'}
               size={20}
-              color={viewMode === 'map' ? '#C9A968' : theme.colors.text}
+              color={viewMode === 'map' ? theme.colors.activeTabText : theme.colors.text}
             />
           </TouchableOpacity>
         </View>
@@ -439,13 +443,20 @@ export function FavouritesScreen({
               }}
               style={[
                 styles.tabBtn,
-                activeTab === 'salons' && styles.tabBtnActive
+                activeTab === 'salons' && {
+                  backgroundColor: theme.colors.activeTabBackground
+                }
               ]}
             >
               <AppText
                 variant="caption"
                 weight="800"
-                style={{ color: activeTab === 'salons' ? '#FFFFFF' : theme.colors.textSecondary }}
+                style={{
+                  color:
+                    activeTab === 'salons'
+                      ? theme.colors.activeTabText
+                      : theme.colors.textSecondary
+                }}
               >
                 Salons ({savedSalons.length})
               </AppText>
@@ -457,13 +468,20 @@ export function FavouritesScreen({
               }}
               style={[
                 styles.tabBtn,
-                activeTab === 'stylists' && styles.tabBtnActive
+                activeTab === 'stylists' && {
+                  backgroundColor: theme.colors.activeTabBackground
+                }
               ]}
             >
               <AppText
                 variant="caption"
                 weight="800"
-                style={{ color: activeTab === 'stylists' ? '#FFFFFF' : theme.colors.textSecondary }}
+                style={{
+                  color:
+                    activeTab === 'stylists'
+                      ? theme.colors.activeTabText
+                      : theme.colors.textSecondary
+                }}
               >
                 Stylists ({favouriteStylists.length})
               </AppText>
@@ -485,15 +503,21 @@ export function FavouritesScreen({
               style={[
                 styles.filterBtn,
                 {
-                  backgroundColor: activeFilterCount > 0 ? '#3B2115' : theme.colors.surface,
-                  borderColor: activeFilterCount > 0 ? '#C9A968' : theme.colors.border
+                  backgroundColor:
+                    activeFilterCount > 0
+                      ? theme.colors.activeTabBackground
+                      : theme.colors.elevatedSurface,
+                  borderColor:
+                    activeFilterCount > 0
+                      ? theme.colors.activeTabBackground
+                      : theme.colors.border
                 }
               ]}
             >
               <Ionicons
                 name="options-outline"
                 size={20}
-                color={activeFilterCount > 0 ? '#C9A968' : theme.colors.text}
+                color={activeFilterCount > 0 ? theme.colors.activeTabText : theme.colors.text}
               />
             </TouchableOpacity>
           </View>

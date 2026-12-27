@@ -22,22 +22,41 @@ export interface SemanticStatusToken {
 export interface UIThemeColors {
   background: string;
   surface: string;
+  elevatedSurface: string;
   surfaceMuted: string;
   surfaceSubtle: string;
+  headerBackground: string;
+  navigationBackground: string;
+  navigationBorder: string;
+  activeTabBackground: string;
+  activeTabText: string;
+  inactiveTabText: string;
   border: string;
   borderSubtle: string;
   borderStrong: string;
   text: string;
+  primaryText: string;
   textSecondary: string;
+  secondaryText: string;
   textMuted: string;
+  mutedText: string;
   textInverse: string;
   ink: string;
   onInk: string;
   onInkMuted: string;
   accent: string;
   onAccent: string;
+  accentForeground: string;
   accentSoft: string;
   accentBorder: string;
+  inputBackground: string;
+  placeholder: string;
+  icon: string;
+  link: string;
+  buttonBackground: string;
+  buttonText: string;
+  disabled: string;
+  mapControls: string;
   overlay: string;
   status: {
     success: SemanticStatusToken;
@@ -60,27 +79,49 @@ export interface UITheme {
 function buildTheme(mode: UITheme['mode']): UITheme {
   const light = COLORS[mode];
   const dark = mode === 'dark';
+  const ink = dark ? light.text.primary : light.brand.espresso;
+  const onInk = dark ? light.bg.primary : light.brand.cream;
+  const onInkMuted = dark ? light.bg.tertiary : LIGHT_DERIVED_COLORS.inkMuted;
   return {
     mode,
     colors: {
       background: light.bg.primary,
       surface: light.bg.elevated,
+      elevatedSurface: light.bg.secondary,
       surfaceMuted: light.bg.secondary,
       surfaceSubtle: light.bg.tertiary,
+      headerBackground: light.bg.elevated,
+      navigationBackground: ink,
+      navigationBorder: LIGHT_DERIVED_COLORS.accentBorder,
+      activeTabBackground: light.brand.gold,
+      activeTabText: light.brand.espresso,
+      inactiveTabText: onInkMuted,
       border: light.border.default,
       borderSubtle: light.border.subtle,
       borderStrong: light.border.strong,
       text: light.text.primary,
+      primaryText: light.text.primary,
       textSecondary: light.text.secondary,
+      secondaryText: light.text.secondary,
       textMuted: light.text.muted,
+      mutedText: light.text.muted,
       textInverse: light.text.inverse,
-      ink: dark ? light.text.primary : light.brand.espresso,
-      onInk: dark ? light.bg.primary : light.brand.cream,
-      onInkMuted: dark ? light.bg.tertiary : LIGHT_DERIVED_COLORS.inkMuted,
+      ink,
+      onInk,
+      onInkMuted,
       accent: light.brand.gold,
       onAccent: light.brand.espresso,
+      accentForeground: light.brand.espresso,
       accentSoft: dark ? light.bg.tertiary : LIGHT_DERIVED_COLORS.accentSoft,
       accentBorder: LIGHT_DERIVED_COLORS.accentBorder,
+      inputBackground: light.bg.elevated,
+      placeholder: light.text.muted,
+      icon: ink,
+      link: ink,
+      buttonBackground: ink,
+      buttonText: onInk,
+      disabled: light.border.strong,
+      mapControls: light.bg.elevated,
       overlay: LIGHT_DERIVED_COLORS.overlay,
       status: {
         success: {

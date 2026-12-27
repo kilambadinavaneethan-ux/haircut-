@@ -17,7 +17,7 @@ import {
   validateTopupAmountInput,
   type WalletSettings
 } from '@quickcut/shared';
-import { AppText, Button, ErrorBanner } from '@quickcut/ui';
+import { AppText, Button, ErrorBanner, useTheme } from '@quickcut/ui';
 import { TrimlyLoader } from '../../components/loading';
 import { useTrimlyAnimationsOptional } from '../../components/animations';
 import {
@@ -63,6 +63,7 @@ export function AddMoneyModal({
   onClose,
   onOrderCreated
 }: AddMoneyModalProps) {
+  const theme = useTheme();
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const staging = isStaging();
   const anim = useTrimlyAnimationsOptional();
@@ -151,25 +152,41 @@ export function AddMoneyModal({
         payload.razorpay_payment_id,
         payload.razorpay_signature
       );
-      const serverNewBalance =
-        verifyRes && typeof verifyRes === 'object' && 'balance_after_paise' in verifyRes
-          ? Number((verifyRes as { balance_after_paise?: unknown }).balance_after_paise)
-          : availableBalancePaise + active.amountPaise;
-      const serverPrevBalance = Math.max(0, serverNewBalance - active.amountPaise);
+      if (
+        !verifyRes ||
+        typeof verifyRes !== 'object' ||
+        (verifyRes as { ok?: unknown }).ok !== true
+      ) {
+        throw new Error(
+          'Payment verification is still pending. Please check your wallet activity before retrying.'
+        );
+      }
+      const rawBalanceAfter = (verifyRes as { balance_after_paise?: unknown }).balance_after_paise;
+      const serverNewBalance = Number(rawBalanceAfter);
+      if (!Number.isFinite(serverNewBalance) || serverNewBalance < 0) {
+        throw new Error(
+          'Verified balance unavailable from server. Check your wallet activity to confirm.'
+        );
+      }
+      const roundedNewBalance = Math.round(serverNewBalance);
+      const serverPrevBalance = Math.max(0, roundedNewBalance - active.amountPaise);
+      const alreadyCaptured = (verifyRes as { already_captured?: unknown }).already_captured === true;
 
       setStatusMsg(
-        `Payment successful! ${formatCurrencyINR(active.amountPaise, 2)} added to your Trimly Wallet.`
+        alreadyCaptured
+          ? `Payment already confirmed. ${formatCurrencyINR(active.amountPaise, 2)} is in your Trimly Wallet.`
+          : `Payment successful! ${formatCurrencyINR(active.amountPaise, 2)} added to your Trimly Wallet.`
       );
       onOrderCreated?.();
 
-      // Queue Wallet Coin drop followed by Verified Thermal Receipt (never overlap!)
-      if (anim) {
+      // Queue Wallet Coin drop followed by Verified Thermal Receipt strictly on explicit valid confirmation
+      if (anim && !alreadyCaptured) {
         void anim.enqueueWalletCoin({
           eventId: `topup:${active.topupId}`,
           kind: 'recharge',
           previousBalancePaise: serverPrevBalance,
           addedPaise: active.amountPaise,
-          newBalancePaise: serverNewBalance,
+          newBalancePaise: roundedNewBalance,
           componentLabel: 'Trimly Cash'
         });
         void anim.enqueueReceiptPrint({
@@ -215,8 +232,8 @@ export function AddMoneyModal({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <TouchableOpacity style={styles.dismissArea} activeOpacity={1} onPress={onClose} />
-        <View accessibilityViewIsModal style={styles.sheet}>
-          <View style={styles.handle} />
+        <View accessibilityViewIsModal style={[styles.sheet, { backgroundColor: theme.colors.background }]}>
+          <View style={[styles.handle, { backgroundColor: theme.colors.borderStrong }]} />
           <View style={styles.headerRow}>
             <View>
               <View style={styles.titleRow}>
@@ -235,25 +252,54 @@ export function AddMoneyModal({
                 Current Balance: {formatCurrencyINR(availableBalancePaise, 2)}
               </AppText>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={8}>
-              <Ionicons name="close" size={20} color="#211C18" />
+            <TouchableOpacity
+              onPress={onClose}
+              style={[
+                styles.closeBtn,
+                { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+              ]}
+              hitSlop={8}
+            >
+              <Ionicons name="close" size={20} color={theme.colors.text} />
             </TouchableOpacity>
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
             {staging || settings.operating_mode === 'sandbox' ? (
-              <View style={styles.modeBadge}>
-                <Ionicons name="flask-outline" size={14} color="#1D4ED8" />
-                <AppText variant="micro" weight="800" style={{ color: '#1D4ED8', flex: 1 }}>
+              <View
+                style={[
+                  styles.modeBadge,
+                  {
+                    backgroundColor: theme.colors.status.info.bg,
+                    borderColor: theme.colors.status.info.border,
+                    borderWidth: 1
+                  }
+                ]}
+              >
+                <Ionicons name="flask-outline" size={14} color={theme.colors.status.info.text} />
+                <AppText
+                  variant="micro"
+                  weight="800"
+                  style={{ color: theme.colors.status.info.text, flex: 1 }}
+                >
                   {TEST_PAYMENT_BANNER}
                 </AppText>
               </View>
             ) : null}
 
             {rechargeUnavailable ? (
-              <View style={styles.unavailableBox}>
-                <Ionicons name="information-circle-outline" size={18} color="#684127" />
-                <AppText variant="caption" style={{ color: '#3B2115', flex: 1 }}>
+              <View
+                style={[
+                  styles.unavailableBox,
+                  {
+                    backgroundColor: theme.colors.surfaceMuted,
+                    borderColor: theme.colors.border,
+                    borderWidth: 1
+                  }
+                ]}
+              >
+                <Ionicons name="information-circle-outline" size={18} color={theme.colors.ink} />
+                <AppText variant="caption" style={{ color: theme.colors.text, flex: 1 }}>
                   Wallet recharge is temporarily unavailable.{' '}
                   {settings.operating_mode === 'free'
                     ? 'Trimly is currently in Free Mode (₹0 booking fee).'
@@ -266,8 +312,16 @@ export function AddMoneyModal({
               <AppText variant="caption" color="secondary" weight="700">
                 ENTER AMOUNT ({formatCurrencyINR(settings.min_topup_paise)} – {formatCurrencyINR(settings.max_topup_paise)})
               </AppText>
-              <View style={styles.amountBox}>
-                <AppText variant="title" weight="800" style={{ color: '#3B2115' }}>
+              <View
+                style={[
+                  styles.amountBox,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.accent
+                  }
+                ]}
+              >
+                <AppText variant="title" weight="800" style={{ color: theme.colors.ink }}>
                   ₹
                 </AppText>
                 <TextInput
@@ -279,8 +333,8 @@ export function AddMoneyModal({
                   }}
                   keyboardType="decimal-pad"
                   placeholder="100"
-                  placeholderTextColor="#9CA3AF"
-                  style={styles.amountInput}
+                  placeholderTextColor={theme.colors.textMuted}
+                  style={[styles.amountInput, { color: theme.colors.text }]}
                 />
               </View>
 
@@ -290,7 +344,17 @@ export function AddMoneyModal({
                   return (
                     <TouchableOpacity
                       key={val}
-                      style={[styles.quickChip, active ? styles.quickChipActive : null]}
+                      style={[
+                        styles.quickChip,
+                        {
+                          backgroundColor: active
+                            ? theme.mode === 'dark'
+                              ? '#332721'
+                              : '#3B2115'
+                            : theme.colors.surface,
+                          borderColor: active ? theme.colors.accent : theme.colors.border
+                        }
+                      ]}
                       onPress={() => {
                         setCustomSelected(false);
                         setAmountInput(String(val));
@@ -301,7 +365,7 @@ export function AddMoneyModal({
                       <AppText
                         variant="caption"
                         weight="700"
-                        style={{ color: active ? '#FFFFFF' : '#3B2115' }}
+                        style={{ color: active ? '#FFF8EF' : theme.colors.text }}
                       >
                         ₹{val}
                       </AppText>
@@ -309,7 +373,17 @@ export function AddMoneyModal({
                   );
                 })}
                 <TouchableOpacity
-                  style={[styles.quickChip, customSelected ? styles.quickChipActive : null]}
+                  style={[
+                    styles.quickChip,
+                    {
+                      backgroundColor: customSelected
+                        ? theme.mode === 'dark'
+                          ? '#332721'
+                          : '#3B2115'
+                        : theme.colors.surface,
+                      borderColor: customSelected ? theme.colors.accent : theme.colors.border
+                    }
+                  ]}
                   onPress={() => {
                     setCustomSelected(true);
                     inputRef.current?.focus();
@@ -319,7 +393,7 @@ export function AddMoneyModal({
                   <AppText
                     variant="caption"
                     weight="700"
-                    style={{ color: customSelected ? '#FFFFFF' : '#3B2115' }}
+                    style={{ color: customSelected ? '#FFF8EF' : theme.colors.text }}
                   >
                     Custom
                   </AppText>
@@ -337,19 +411,29 @@ export function AddMoneyModal({
                   return (
                     <TouchableOpacity
                       key={m.key}
-                      style={[styles.methodCard, active ? styles.methodCardActive : null]}
+                      style={[
+                        styles.methodCard,
+                        {
+                          backgroundColor: active
+                            ? theme.mode === 'dark'
+                              ? '#332721'
+                              : '#3B2115'
+                            : theme.colors.surface,
+                          borderColor: active ? theme.colors.accent : theme.colors.border
+                        }
+                      ]}
                       onPress={() => setSelectedMethod(m.key)}
                       activeOpacity={0.8}
                     >
                       <Ionicons
                         name={m.icon}
                         size={18}
-                        color={active ? '#C9A968' : '#3B2115'}
+                        color={active ? theme.colors.accent : theme.colors.ink}
                       />
                       <AppText
                         variant="caption"
                         weight="700"
-                        style={{ color: active ? '#FFFFFF' : '#211C18' }}
+                        style={{ color: active ? '#FFF8EF' : theme.colors.text }}
                       >
                         {m.label}
                       </AppText>
@@ -360,7 +444,12 @@ export function AddMoneyModal({
             </View>
 
             {validation.valid ? (
-              <View style={styles.summaryBox}>
+              <View
+                style={[
+                  styles.summaryBox,
+                  { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+                ]}
+              >
                 <View style={styles.summaryRow}>
                   <AppText variant="caption" color="secondary">
                     Amount to add
@@ -373,7 +462,7 @@ export function AddMoneyModal({
                   <AppText variant="caption" color="secondary">
                     Deposited cash (not platform revenue)
                   </AppText>
-                  <AppText variant="body" weight="800" style={{ color: '#3B2115' }}>
+                  <AppText variant="body" weight="800" style={{ color: theme.colors.ink }}>
                     {formatCurrencyINR(validation.amountPaise, 2)}
                   </AppText>
                 </View>
@@ -382,8 +471,17 @@ export function AddMoneyModal({
 
             {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
             {statusMsg ? (
-              <View style={styles.statusBox}>
-                <AppText variant="caption" style={{ color: '#14532D' }}>
+              <View
+                style={[
+                  styles.statusBox,
+                  {
+                    backgroundColor: theme.colors.status.success.bg,
+                    borderColor: theme.colors.status.success.border,
+                    borderWidth: 1
+                  }
+                ]}
+              >
+                <AppText variant="caption" style={{ color: theme.colors.status.success.text }}>
                   {statusMsg}
                 </AppText>
               </View>

@@ -12,6 +12,7 @@ import {
 import { AppText, Button, Card, ModalSheet, StatusPill, useTheme, trimlyAlert } from '@quickcut/ui';
 import { formatWaitedDuration } from '../utils/staffFormat';
 import { staffT } from '../utils/staffI18n';
+import { BookingPaymentBadge } from './BookingPaymentBadge';
 
 interface QueueItemCardProps {
   entry: QueueEntryWithDetails;
@@ -140,6 +141,37 @@ export function QueueItemCard({
         <AppText variant="caption" color="secondary">
           {serviceSummary} · {priceLabel} · ~{durationMins}m
         </AppText>
+
+        {/* Server-verified Booking Payment Badge (Read-only for staff) */}
+        {servicePaise != null && servicePaise > 0 ? (
+          <BookingPaymentBadge
+            paymentMode={
+              (entry as { booking_payment_mode?: 'pay_at_salon' | 'pay_full_online' | null })
+                .booking_payment_mode ?? 'pay_at_salon'
+            }
+            paymentStatus={
+              (entry as {
+                booking_payment_status?:
+                  | 'pending_verification'
+                  | 'convenience_fee_paid'
+                  | 'fully_paid_online'
+                  | 'not_required'
+                  | 'collected_at_salon'
+                  | 'partially_refunded'
+                  | 'refunded'
+                  | 'disputed'
+                  | 'failed'
+                  | null;
+              }).booking_payment_status ??
+              (!entry.is_walkin && feePaise > 0 ? 'convenience_fee_paid' : 'not_required')
+            }
+            serviceAmountPaise={servicePaise}
+            salonCollectedPaise={
+              (entry as { salon_collected_paise?: number | null }).salon_collected_paise ?? 0
+            }
+            convenienceFeePaidPaise={feePaise}
+          />
+        ) : null}
 
         {/* Bottom Row: Compact status tags + Primary Action + Three-dot Menu */}
         <View style={[styles.bottomRow, layout.stack && styles.stacked]}>

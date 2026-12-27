@@ -92,7 +92,7 @@ test('Customer Settings redesign UI contracts remove clutter, hide bottom nav, a
   assert.ok(profileScreen.includes('Cash {formatCurrencyINR(cashPaise, 2)}'));
   assert.ok(profileScreen.includes('BackHandler.addEventListener'));
   assert.ok(profileScreen.includes('Trimly v{appVersion.version}'));
-  assert.ok(profileScreen.includes("language === 'ta' ? 'இருண்ட பயன்முறை' : 'Dark Mode'"));
+  assert.ok(profileScreen.includes('<ThemeSelectorCard'));
   assert.ok(profileScreen.includes("language === 'ta' ? 'வெளியேறு' : 'Logout'"));
   assert.ok(profileScreen.includes("language === 'ta' ? 'கணக்கை நீக்கு' : 'Delete Account'"));
   assert.ok(profileScreen.includes('showConfirmDialog'));

@@ -10,6 +10,17 @@ import {
 
 const PREFS_STORAGE_KEY = 'trimly-customer-anim-prefs-v1';
 
+// Serialized preference writes prevent older toggles overwriting newer ones
+let prefWriteChain: Promise<void> = Promise.resolve();
+
+function persistPrefs(next: CustomerAnimationPreferences): void {
+  prefWriteChain = prefWriteChain
+    .then(async () => {
+      await Promise.resolve(customerSupabaseStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next)));
+    })
+    .catch(() => undefined);
+}
+
 export function useAnimationPreferencesState() {
   const [preferences, setPreferences] = useState<CustomerAnimationPreferences>(
     DEFAULT_ANIMATION_PREFERENCES
@@ -22,14 +33,14 @@ export function useAnimationPreferencesState() {
     void (async () => {
       try {
         const [raw, sysReduced] = await Promise.all([
-          customerSupabaseStorage.getItem(PREFS_STORAGE_KEY),
+          Promise.resolve(customerSupabaseStorage.getItem(PREFS_STORAGE_KEY)),
           readSystemReducedMotion()
         ]);
         if (!active) return;
         if (raw) {
           setPreferences(normalizeAnimationPreferences(JSON.parse(raw)));
         }
-        setSystemReducedMotion(sysReduced);
+        setSystemReducedMotion(Boolean(sysReduced));
       } catch {
         // Keep safe defaults
       } finally {
@@ -50,9 +61,7 @@ export function useAnimationPreferencesState() {
   const updatePreferences = useCallback((patch: Partial<CustomerAnimationPreferences>) => {
     setPreferences(prev => {
       const next = normalizeAnimationPreferences({ ...prev, ...patch });
-      void Promise.resolve()
-        .then(() => customerSupabaseStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next)))
-        .catch(() => {});
+      persistPrefs(next);
       return next;
     });
   }, []);

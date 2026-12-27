@@ -301,9 +301,22 @@ export function ShopDetailHeader({
               activeOpacity={0.8}
               accessibilityRole="button"
               accessibilityLabel="Close salon details"
-              style={styles.coverIconBtn}
+              style={[
+                styles.coverIconBtn,
+                theme.mode === 'dark'
+                  ? {
+                      backgroundColor: 'rgba(36, 25, 20, 0.88)',
+                      borderWidth: 1,
+                      borderColor: 'rgba(228, 186, 104, 0.4)'
+                    }
+                  : null
+              ]}
             >
-              <Ionicons name="close" size={20} color="#211C18" />
+              <Ionicons
+                name="close"
+                size={20}
+                color={theme.mode === 'dark' ? '#FFF8EF' : '#211C18'}
+              />
             </TouchableOpacity>
             <View style={styles.coverRightActions}>
               {approvedCoverUrl ? (
@@ -312,9 +325,22 @@ export function ShopDetailHeader({
                   activeOpacity={0.8}
                   accessibilityRole="button"
                   accessibilityLabel="Expand shop photo"
-                  style={styles.coverIconBtn}
+                  style={[
+                    styles.coverIconBtn,
+                    theme.mode === 'dark'
+                      ? {
+                          backgroundColor: 'rgba(36, 25, 20, 0.88)',
+                          borderWidth: 1,
+                          borderColor: 'rgba(228, 186, 104, 0.4)'
+                        }
+                      : null
+                  ]}
                 >
-                  <Ionicons name="expand-outline" size={18} color="#211C18" />
+                  <Ionicons
+                    name="expand-outline"
+                    size={18}
+                    color={theme.mode === 'dark' ? '#FFF8EF' : '#211C18'}
+                  />
                 </TouchableOpacity>
               ) : null}
               <TouchableOpacity
@@ -323,12 +349,27 @@ export function ShopDetailHeader({
                 accessibilityRole="button"
                 accessibilityLabel={favourite ? 'Remove from favourites' : 'Save to favourites'}
                 accessibilityState={{ selected: favourite }}
-                style={styles.coverIconBtn}
+                style={[
+                  styles.coverIconBtn,
+                  theme.mode === 'dark'
+                    ? {
+                        backgroundColor: 'rgba(36, 25, 20, 0.88)',
+                        borderWidth: 1,
+                        borderColor: 'rgba(228, 186, 104, 0.4)'
+                      }
+                    : null
+                ]}
               >
                 <Ionicons
                   name={favourite ? 'heart' : 'heart-outline'}
                   size={20}
-                  color={favourite ? theme.colors.status.danger.solid : '#211C18'}
+                  color={
+                    favourite
+                      ? theme.colors.status.danger.solid
+                      : theme.mode === 'dark'
+                        ? '#FFF8EF'
+                        : '#211C18'
+                  }
                 />
               </TouchableOpacity>
             </View>

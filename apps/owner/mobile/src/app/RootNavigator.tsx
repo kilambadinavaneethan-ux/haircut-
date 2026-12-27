@@ -25,6 +25,7 @@ import { ReportsScreen } from '../screens/Reports/ReportsScreen';
 import { StaffSalariesScreen } from '../screens/Salaries/StaffSalariesScreen';
 import { ServicesScreen } from '../screens/Services/ServicesScreen';
 import { SettlementsScreen } from '../screens/Settlements/SettlementsScreen';
+import { OwnerWalletScreen } from '../screens/Wallet/OwnerWalletScreen';
 import { InvitationHistoryScreen } from '../screens/Staff/InvitationHistoryScreen';
 import { StaffScreen } from '../screens/Staff/StaffScreen';
 import { ownerT } from '../utils/ownerI18n';
@@ -176,7 +177,14 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         onBack={onBack}
       />
 
-      {app.subScreen === 'reports' ? (
+      {app.subScreen === 'wallet' ? (
+        <OwnerWalletScreen
+          shops={app.shops}
+          activeShop={app.activeShop}
+          onSelectShop={app.selectShop}
+          onBack={() => app.setSubScreen(null)}
+        />
+      ) : app.subScreen === 'reports' ? (
         <ReportsScreen
           activeShop={app.activeShop}
           activeQueueEntries={app.activeQueueEntries}
@@ -266,6 +274,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onOpenReports={() => app.setSubScreen('reports')}
           onOpenExpenses={() => app.setSubScreen('expenses')}
           onOpenSettlements={() => app.setSubScreen('settlements')}
+          onOpenWallet={() => app.setSubScreen('wallet')}
           onOpenSalaries={() => app.setSubScreen('salaries')}
           onOpenQueue={() => app.setActiveTab('queue')}
           onOpenStaff={() => app.setActiveTab('staff')}
@@ -373,6 +382,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onOpenMySalons={() => app.setSubScreen('my_salons')}
           onOpenSalonSettings={() => app.setSubScreen('salon_settings')}
           onOpenSettlements={() => app.setSubScreen('settlements')}
+          onOpenWallet={() => app.setSubScreen('wallet')}
           onOpenReports={() => app.setSubScreen('reports')}
           onSaveShopLocation={app.handleSaveShopLocation}
           onSignOut={() => void app.handleSignOut()}

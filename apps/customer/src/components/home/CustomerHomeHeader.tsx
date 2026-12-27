@@ -4,9 +4,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import type { Language } from '@quickcut/shared';
-import { AppText } from '@quickcut/ui';
+import { AppText, useTheme } from '@quickcut/ui';
 import { customerHomeT, SEARCH_PLACEHOLDERS, TRIMLY_COLORS } from '../../constants/homeRedesign';
 import { CustomerAvatar } from '../CustomerAvatar';
+import { AnimatedHamburgerButton } from '../navigation';
 
 interface CustomerHomeHeaderProps {
   area: string;
@@ -19,6 +20,10 @@ interface CustomerHomeHeaderProps {
   activeFilterCount: number;
   language?: Language;
   onBack?: () => void;
+  isMenuOpen?: boolean;
+  menuAnimationsActive?: boolean;
+  menuHapticsEnabled?: boolean;
+  onPressMenu?: () => void;
   onPressLocation: () => void;
   onPressNotifications: () => void;
   onPressProfile: () => void;
@@ -38,6 +43,10 @@ export function CustomerHomeHeader({
   activeFilterCount,
   language = 'en',
   onBack,
+  isMenuOpen = false,
+  menuAnimationsActive = true,
+  menuHapticsEnabled = true,
+  onPressMenu,
   onPressLocation,
   onPressNotifications,
   onPressProfile,
@@ -45,6 +54,7 @@ export function CustomerHomeHeader({
   onOpenFilters,
   onOpenMapView
 }: CustomerHomeHeaderProps) {
+  const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [placeholderIdx, setPlaceholderIdx] = useState(0);
 
@@ -59,9 +69,26 @@ export function CustomerHomeHeader({
   const currentPlaceholder = SEARCH_PLACEHOLDERS[placeholderIdx] ?? SEARCH_PLACEHOLDERS[0];
 
   return (
-    <View style={[styles.container, { paddingTop: Math.max(insets.top, 10) + 6 }]}>
+    <View
+      style={[
+        styles.container,
+        {
+          paddingTop: Math.max(insets.top, 10) + 6,
+          backgroundColor: theme.mode === 'dark' ? '#241914' : TRIMLY_COLORS.darkBrown
+        }
+      ]}
+    >
       <View style={styles.topRow}>
         <View style={styles.leftRow}>
+          {onPressMenu ? (
+            <AnimatedHamburgerButton
+              isOpen={isMenuOpen}
+              onPress={onPressMenu}
+              animationsActive={menuAnimationsActive}
+              hapticsEnabled={menuHapticsEnabled}
+            />
+          ) : null}
+
           {onBack ? (
             <TouchableOpacity
               onPress={onBack}
@@ -128,34 +155,66 @@ export function CustomerHomeHeader({
         </View>
       </View>
 
-      {/* Rounded white search bar + filter + Map View */}
+      {/* Rounded search bar + filter + Map View */}
       <View style={styles.searchRow}>
-        <View style={styles.searchInputWrap}>
-          <Ionicons name="search" size={18} color={TRIMLY_COLORS.textSecondary} />
+        <View
+          style={[
+            styles.searchInputWrap,
+            {
+              backgroundColor: theme.mode === 'dark' ? '#2B221E' : TRIMLY_COLORS.white,
+              borderColor: theme.mode === 'dark' ? '#49372C' : 'transparent',
+              borderWidth: theme.mode === 'dark' ? 1 : 0
+            }
+          ]}
+        >
+          <Ionicons name="search" size={18} color={theme.colors.textSecondary} />
           <TextInput
             value={searchQuery}
             onChangeText={onChangeSearchQuery}
             placeholder={currentPlaceholder}
-            placeholderTextColor="#8B7E74"
-            style={styles.searchInput}
+            placeholderTextColor={theme.colors.placeholder}
+            style={[styles.searchInput, { color: theme.colors.text }]}
             returnKeyType="search"
             autoCorrect={false}
           />
           {searchQuery.length > 0 ? (
             <TouchableOpacity onPress={() => onChangeSearchQuery('')} hitSlop={8}>
-              <Ionicons name="close-circle" size={18} color={TRIMLY_COLORS.textSecondary} />
+              <Ionicons name="close-circle" size={18} color={theme.colors.textSecondary} />
             </TouchableOpacity>
           ) : null}
           <TouchableOpacity
             onPress={onOpenFilters}
-            style={styles.filterIconBtn}
+            style={[
+              styles.filterIconBtn,
+              {
+                backgroundColor: theme.mode === 'dark' ? '#332721' : TRIMLY_COLORS.cream,
+                borderColor: theme.mode === 'dark' ? '#49372C' : 'transparent',
+                borderWidth: theme.mode === 'dark' ? 1 : 0
+              }
+            ]}
             hitSlop={6}
             accessibilityLabel="Filters"
           >
-            <Ionicons name="options-outline" size={18} color={TRIMLY_COLORS.darkBrown} />
+            <Ionicons
+              name="options-outline"
+              size={18}
+              color={theme.mode === 'dark' ? '#E4BA68' : TRIMLY_COLORS.darkBrown}
+            />
             {activeFilterCount > 0 ? (
-              <View style={styles.filterBadge}>
-                <AppText variant="micro" weight="800" style={{ color: TRIMLY_COLORS.white }}>
+              <View
+                style={[
+                  styles.filterBadge,
+                  {
+                    backgroundColor:
+                      theme.mode === 'dark' ? '#E4BA68' : TRIMLY_COLORS.darkBrown
+                  }
+                ]}
+              >
+                <AppText
+                  variant="micro"
+                  weight="800"
+                  style={{ color: theme.mode === 'dark' ? '#21130D' : TRIMLY_COLORS.white }}
+                >
                   {activeFilterCount}
                 </AppText>
               </View>

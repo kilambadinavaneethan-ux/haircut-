@@ -1,6 +1,6 @@
 import { ShopStaff } from '@quickcut/shared';
 
-export type OwnerTabKey = 'overview' | 'queue' | 'services' | 'staff' | 'settings';
+export type OwnerTabKey = 'overview' | 'queue' | 'wallet' | 'services' | 'staff' | 'settings';
 
 export type QueueFilterKey = 'all' | 'waiting' | 'in_service';
 

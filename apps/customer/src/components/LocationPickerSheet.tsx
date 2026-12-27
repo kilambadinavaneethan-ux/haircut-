@@ -10,7 +10,7 @@ import {
 import * as Location from 'expo-location';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { Language } from '@quickcut/shared';
-import { AppText } from '@quickcut/ui';
+import { AppText, useTheme } from '@quickcut/ui';
 import { MANUAL_LOCATIONS } from '../constants/customer';
 import { customerHomeT, TRIMLY_COLORS } from '../constants/homeRedesign';
 import { TrimlyButtonLoader, TrimlyLoader } from './loading';
@@ -47,6 +47,7 @@ export function LocationPickerSheet({
   onSelectOnMap,
   onClearRecent
 }: LocationPickerSheetProps) {
+  const theme = useTheme();
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<SavedDiscoveryLocation[]>([]);
@@ -93,78 +94,102 @@ export function LocationPickerSheet({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <TouchableOpacity style={styles.backdropDismiss} activeOpacity={1} onPress={onClose} />
-        <View accessibilityViewIsModal style={styles.sheet}>
-          <View style={styles.handle} />
+        <View accessibilityViewIsModal style={[styles.sheet, { backgroundColor: theme.colors.background }]}>
+          <View style={[styles.handle, { backgroundColor: theme.colors.borderStrong }]} />
           <View style={styles.headerRow}>
-            <AppText variant="heading" weight="800" style={{ color: TRIMLY_COLORS.textPrimary }}>
+            <AppText variant="heading" weight="800" style={{ color: theme.colors.text }}>
               {customerHomeT('choose_your_location', language)}
             </AppText>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.7}>
-              <Ionicons name="close" size={20} color={TRIMLY_COLORS.textPrimary} />
+            <TouchableOpacity
+              onPress={onClose}
+              style={[styles.closeBtn, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="close" size={20} color={theme.colors.text} />
             </TouchableOpacity>
           </View>
 
-          <View style={styles.searchBox}>
-            <Ionicons name="search" size={18} color={TRIMLY_COLORS.textSecondary} />
+          <View
+            style={[
+              styles.searchBox,
+              { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+            ]}
+          >
+            <Ionicons name="search" size={18} color={theme.colors.textSecondary} />
             <TextInput
               value={query}
               onChangeText={setQuery}
               placeholder="Search area, city, district, or PIN code"
-              placeholderTextColor="#8B7E74"
-              style={styles.searchInput}
+              placeholderTextColor={theme.colors.textMuted}
+              style={[styles.searchInput, { color: theme.colors.text }]}
               returnKeyType="search"
               autoCorrect={false}
             />
             {query.length > 0 ? (
               <TouchableOpacity onPress={() => setQuery('')} hitSlop={8}>
-                <Ionicons name="close-circle" size={18} color={TRIMLY_COLORS.textSecondary} />
+                <Ionicons name="close-circle" size={18} color={theme.colors.textSecondary} />
               </TouchableOpacity>
             ) : null}
           </View>
 
-          <View style={styles.quickActions}>
+          <View
+            style={[
+              styles.quickActions,
+              { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+            ]}
+          >
             <TouchableOpacity
               style={styles.actionRow}
               onPress={onUseCurrentLocation}
               disabled={locatingCurrent}
               activeOpacity={0.8}
             >
-              <View style={styles.actionIconWrap}>
+              <View
+                style={[
+                  styles.actionIconWrap,
+                  { backgroundColor: theme.colors.accentSoft }
+                ]}
+              >
                 {locatingCurrent ? (
-                  <TrimlyButtonLoader size={18} color={TRIMLY_COLORS.darkBrown} />
+                  <TrimlyButtonLoader size={18} color={theme.colors.ink} />
                 ) : (
-                  <Ionicons name="locate" size={18} color={TRIMLY_COLORS.darkBrown} />
+                  <Ionicons name="locate" size={18} color={theme.colors.ink} />
                 )}
               </View>
               <View style={styles.actionTextWrap}>
-                <AppText variant="body" weight="700" style={{ color: TRIMLY_COLORS.darkBrown }}>
+                <AppText variant="body" weight="700" style={{ color: theme.colors.ink }}>
                   {customerHomeT('use_current_location', language)}
                 </AppText>
                 {currentLocation?.source === 'gps' ? (
-                  <AppText variant="caption" style={{ color: TRIMLY_COLORS.textSecondary }} numberOfLines={1}>
+                  <AppText variant="caption" style={{ color: theme.colors.textSecondary }} numberOfLines={1}>
                     {currentLocation.area}
                     {currentLocation.cityDistrict ? `, ${currentLocation.cityDistrict}` : ''}
                   </AppText>
                 ) : null}
               </View>
-              <Ionicons name="chevron-forward" size={18} color={TRIMLY_COLORS.textSecondary} />
+              <Ionicons name="chevron-forward" size={18} color={theme.colors.textSecondary} />
             </TouchableOpacity>
 
             {onSelectOnMap ? (
               <TouchableOpacity
-                style={[styles.actionRow, styles.actionRowBorder]}
+                style={[styles.actionRow, styles.actionRowBorder, { borderTopColor: theme.colors.border }]}
                 onPress={onSelectOnMap}
                 activeOpacity={0.8}
               >
-                <View style={styles.actionIconWrap}>
-                  <Ionicons name="map-outline" size={18} color={TRIMLY_COLORS.darkBrown} />
+                <View
+                  style={[
+                    styles.actionIconWrap,
+                    { backgroundColor: theme.colors.accentSoft }
+                  ]}
+                >
+                  <Ionicons name="map-outline" size={18} color={theme.colors.ink} />
                 </View>
                 <View style={styles.actionTextWrap}>
-                  <AppText variant="body" weight="700" style={{ color: TRIMLY_COLORS.darkBrown }}>
+                  <AppText variant="body" weight="700" style={{ color: theme.colors.ink }}>
                     {customerHomeT('select_on_map', language)}
                   </AppText>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color={TRIMLY_COLORS.textSecondary} />
+                <Ionicons name="chevron-forward" size={18} color={theme.colors.textSecondary} />
               </TouchableOpacity>
             ) : null}
           </View>
@@ -178,7 +203,7 @@ export function LocationPickerSheet({
             {searching ? (
               <View style={styles.searchingRow}>
                 <TrimlyLoader type="inline" context="location" size={24} showMessage={false} />
-                <AppText variant="caption" style={{ color: TRIMLY_COLORS.textSecondary }}>
+                <AppText variant="caption" style={{ color: theme.colors.textSecondary }}>
                   Searching locations...
                 </AppText>
               </View>
@@ -186,22 +211,25 @@ export function LocationPickerSheet({
 
             {results.length > 0 ? (
               <View style={styles.section}>
-                <AppText variant="caption" weight="700" style={{ color: TRIMLY_COLORS.textSecondary }}>
+                <AppText variant="caption" weight="700" style={{ color: theme.colors.textSecondary }}>
                   SEARCH RESULTS
                 </AppText>
                 {results.map((item, idx) => (
                   <TouchableOpacity
                     key={`${item.area}-${item.latitude}-${idx}`}
-                    style={styles.locationRow}
+                    style={[
+                      styles.locationRow,
+                      { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+                    ]}
                     onPress={() => onSelectLocation(item)}
                     activeOpacity={0.75}
                   >
-                    <Ionicons name="location-outline" size={18} color={TRIMLY_COLORS.darkBrown} />
+                    <Ionicons name="location-outline" size={18} color={theme.colors.ink} />
                     <View style={styles.locationTextCol}>
-                      <AppText variant="body" weight="600" style={{ color: TRIMLY_COLORS.textPrimary }}>
+                      <AppText variant="body" weight="600" style={{ color: theme.colors.text }}>
                         {item.area}
                       </AppText>
-                      <AppText variant="caption" style={{ color: TRIMLY_COLORS.textSecondary }} numberOfLines={1}>
+                      <AppText variant="caption" style={{ color: theme.colors.textSecondary }} numberOfLines={1}>
                         {item.cityDistrict || item.fullAddress}
                       </AppText>
                     </View>
@@ -213,11 +241,11 @@ export function LocationPickerSheet({
             {recentLocations.length > 0 && query.trim().length < 2 ? (
               <View style={styles.section}>
                 <View style={styles.sectionHeader}>
-                  <AppText variant="caption" weight="700" style={{ color: TRIMLY_COLORS.textSecondary }}>
+                  <AppText variant="caption" weight="700" style={{ color: theme.colors.textSecondary }}>
                     {customerHomeT('recent_locations', language).toUpperCase()}
                   </AppText>
                   <TouchableOpacity onPress={onClearRecent} hitSlop={8}>
-                    <AppText variant="caption" weight="700" style={{ color: TRIMLY_COLORS.darkBrown }}>
+                    <AppText variant="caption" weight="700" style={{ color: theme.colors.ink }}>
                       {customerHomeT('clear_recent', language)}
                     </AppText>
                   </TouchableOpacity>
@@ -225,19 +253,22 @@ export function LocationPickerSheet({
                 {recentLocations.map((item, idx) => (
                   <TouchableOpacity
                     key={`recent-${item.area}-${idx}`}
-                    style={styles.locationRow}
+                    style={[
+                      styles.locationRow,
+                      { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+                    ]}
                     onPress={() => onSelectLocation({ ...item, source: 'manual', updatedAt: Date.now() })}
                     activeOpacity={0.75}
                   >
-                    <Ionicons name="time-outline" size={18} color={TRIMLY_COLORS.textSecondary} />
+                    <Ionicons name="time-outline" size={18} color={theme.colors.textSecondary} />
                     <View style={styles.locationTextCol}>
-                      <AppText variant="body" weight="600" style={{ color: TRIMLY_COLORS.textPrimary }}>
+                      <AppText variant="body" weight="600" style={{ color: theme.colors.text }}>
                         {item.area}
                       </AppText>
                       {item.cityDistrict ? (
                         <AppText
                           variant="caption"
-                          style={{ color: TRIMLY_COLORS.textSecondary }}
+                          style={{ color: theme.colors.textSecondary }}
                           numberOfLines={1}
                         >
                           {item.cityDistrict}
@@ -251,7 +282,7 @@ export function LocationPickerSheet({
 
             {filteredPresets.length > 0 ? (
               <View style={styles.section}>
-                <AppText variant="caption" weight="700" style={{ color: TRIMLY_COLORS.textSecondary }}>
+                <AppText variant="caption" weight="700" style={{ color: theme.colors.textSecondary }}>
                   POPULAR CITIES
                 </AppText>
                 <View style={styles.presetWrap}>
@@ -260,7 +291,7 @@ export function LocationPickerSheet({
                     return (
                       <TouchableOpacity
                         key={preset.id}
-                        style={styles.presetChip}
+                        style={[styles.presetChip, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
                         onPress={() =>
                           onSelectLocation({
                             area: area || preset.label,
@@ -274,8 +305,8 @@ export function LocationPickerSheet({
                         }
                         activeOpacity={0.8}
                       >
-                        <Ionicons name="business-outline" size={14} color={TRIMLY_COLORS.darkBrown} />
-                        <AppText variant="caption" weight="600" style={{ color: TRIMLY_COLORS.textPrimary }}>
+                        <Ionicons name="business-outline" size={14} color={theme.colors.ink} />
+                        <AppText variant="caption" weight="600" style={{ color: theme.colors.text }}>
                           {preset.label}
                         </AppText>
                       </TouchableOpacity>

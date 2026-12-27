@@ -24,6 +24,8 @@ import {
   type FreeMapPinIcon,
   type FreeMapRegion,
   type FreeMapShopPin,
+  OPENFREEMAP_DARK_STYLE_URL,
+  OPENFREEMAP_LIBERTY_STYLE_URL,
   SALON_TYPE_COLORS
 } from '@quickcut/shared';
 import {
@@ -218,20 +220,24 @@ export function ShopsMap({
             }
           : DEFAULT_FALLBACK_REGION;
 
+    const mapTheme = {
+      background: theme.colors.background,
+      surface: theme.colors.surface,
+      ink: theme.mode === 'dark' ? '#E4BA68' : theme.colors.ink,
+      onInk: theme.mode === 'dark' ? '#21130D' : theme.colors.onInk,
+      accent: theme.colors.accent,
+      borderStrong: theme.colors.borderStrong,
+      textMuted: theme.colors.textMuted,
+      overlay: theme.colors.overlay,
+      isDark: theme.mode === 'dark'
+    };
+
     return buildFreeMapHtml({
       mode: 'discovery',
       initialRegion,
       initialDiscoveryState: latestDiscoveryStateRef.current,
-      theme: {
-        background: theme.colors.background,
-        surface: theme.colors.surface,
-        ink: theme.colors.ink,
-        onInk: theme.colors.onInk,
-        accent: theme.colors.accent,
-        borderStrong: theme.colors.borderStrong,
-        textMuted: theme.colors.textMuted,
-        overlay: theme.colors.overlay
-      }
+      styleUrl: theme.mode === 'dark' ? OPENFREEMAP_DARK_STYLE_URL : OPENFREEMAP_LIBERTY_STYLE_URL,
+      theme: mapTheme
     });
   };
 
@@ -285,6 +291,38 @@ export function ShopsMap({
     if (!webReadyRef.current || !webViewRef.current) return;
     webViewRef.current.injectJavaScript(buildFreeMapCommandScript('syncDiscovery', discoveryState));
   }, [discoveryState]);
+
+  // Live theme switch (System Default / Light / Dark) — updates vector style & markers immediately
+  useEffect(() => {
+    if (!webReadyRef.current || !webViewRef.current) return;
+    const isDark = theme.mode === 'dark';
+    webViewRef.current.injectJavaScript(
+      buildFreeMapCommandScript('setTheme', {
+        isDark,
+        styleUrl: isDark ? OPENFREEMAP_DARK_STYLE_URL : OPENFREEMAP_LIBERTY_STYLE_URL,
+        theme: {
+          background: theme.colors.background,
+          surface: theme.colors.surface,
+          ink: isDark ? '#E4BA68' : theme.colors.ink,
+          onInk: isDark ? '#21130D' : theme.colors.onInk,
+          accent: theme.colors.accent,
+          borderStrong: theme.colors.borderStrong,
+          textMuted: theme.colors.textMuted,
+          overlay: theme.colors.overlay
+        }
+      })
+    );
+  }, [
+    theme.mode,
+    theme.colors.background,
+    theme.colors.surface,
+    theme.colors.ink,
+    theme.colors.onInk,
+    theme.colors.accent,
+    theme.colors.borderStrong,
+    theme.colors.textMuted,
+    theme.colors.overlay
+  ]);
 
   const animateToShop = (shop: ShopWithQueueInfo) => {
     if (!hasValidCoordinates(shop)) return;
@@ -347,10 +385,28 @@ export function ShopsMap({
         shopId?: string;
         url?: string;
         message?: string;
+        reason?: string;
       };
       if (msg.type === 'ready') {
         webReadyRef.current = true;
         setMapError(null);
+        const isDark = theme.mode === 'dark';
+        webViewRef.current?.injectJavaScript(
+          buildFreeMapCommandScript('setTheme', {
+            isDark,
+            styleUrl: isDark ? OPENFREEMAP_DARK_STYLE_URL : OPENFREEMAP_LIBERTY_STYLE_URL,
+            theme: {
+              background: theme.colors.background,
+              surface: theme.colors.surface,
+              ink: isDark ? '#E4BA68' : theme.colors.ink,
+              onInk: isDark ? '#21130D' : theme.colors.onInk,
+              accent: theme.colors.accent,
+              borderStrong: theme.colors.borderStrong,
+              textMuted: theme.colors.textMuted,
+              overlay: theme.colors.overlay
+            }
+          })
+        );
         webViewRef.current?.injectJavaScript(
           buildFreeMapCommandScript('syncDiscovery', latestDiscoveryStateRef.current)
         );
@@ -376,6 +432,12 @@ export function ShopsMap({
       }
       if (msg.type === 'openUrl' && msg.url) {
         Linking.openURL(msg.url).catch(() => undefined);
+        return;
+      }
+      if (msg.type === 'mapFallback') {
+        if (__DEV__) {
+          console.warn('[Trimly Map] Dark tile fallback active:', msg.reason || 'unknown');
+        }
         return;
       }
       if (msg.type === 'error' && msg.message) {

@@ -1,7 +1,14 @@
 import { type Language } from '@quickcut/shared';
 import type { SettlementShopRow } from '../../../../governance';
 
-export type FeesTabKey = 'overview' | 'settlements' | 'wallets' | 'webhooks' | 'settings';
+export type FeesTabKey =
+  | 'overview'
+  | 'settlements'
+  | 'wallets'
+  | 'owner_wallets'
+  | 'webhooks'
+  | 'payment_controls'
+  | 'settings';
 
 export type FeesDateRangeKey =
   'today' | 'yesterday' | '7d' | '30d' | 'this_month' | 'last_month' | 'this_year' | 'custom';

@@ -7,7 +7,7 @@ import {
   getApprovedSalonCoverUrl,
   type Language
 } from '@quickcut/shared';
-import { useResponsiveLayout, AppText, SalonCoverPhoto, SalonTypeBadge } from '@quickcut/ui';
+import { useResponsiveLayout, AppText, SalonCoverPhoto, SalonTypeBadge, useTheme } from '@quickcut/ui';
 import { TRIMLY_COLORS } from '../../constants/homeRedesign';
 import { formatCompactDistance } from '../../utils/discoveryFilters';
 import type { ShopWithQueueInfo } from '../../utils/geo';
@@ -35,6 +35,7 @@ export function HomeSalonHorizontalCard({
   onPress,
   onToggleFavourite
 }: HomeSalonHorizontalCardProps) {
+  const theme = useTheme();
   const { contentWidth, fontScale } = useResponsiveLayout();
   const cardWidth = Math.min(contentWidth, Math.round(244 * Math.min(1.4, Math.max(1, fontScale))));
   const availability = evaluateShopBookingAvailability(shop, {
@@ -60,7 +61,14 @@ export function HomeSalonHorizontalCard({
 
   return (
     <TouchableOpacity
-      style={[styles.card, { width: cardWidth }]}
+      style={[
+        styles.card,
+        {
+          width: cardWidth,
+          backgroundColor: theme.colors.surface,
+          borderColor: theme.colors.border
+        }
+      ]}
       onPress={onPress}
       activeOpacity={0.86}
     >
@@ -79,13 +87,35 @@ export function HomeSalonHorizontalCard({
           <View
             style={[
               styles.statusPill,
-              availability.isOpen ? styles.statusOpen : styles.statusClosed
+              availability.isOpen
+                ? {
+                    backgroundColor:
+                      theme.mode === 'dark' ? 'rgba(20, 83, 45, 0.88)' : '#DCFCE7',
+                    borderColor:
+                      theme.mode === 'dark' ? 'rgba(112, 207, 145, 0.45)' : 'transparent',
+                    borderWidth: theme.mode === 'dark' ? 1 : 0
+                  }
+                : {
+                    backgroundColor:
+                      theme.mode === 'dark' ? 'rgba(127, 29, 29, 0.88)' : '#FEE2E2',
+                    borderColor:
+                      theme.mode === 'dark' ? 'rgba(255, 133, 133, 0.45)' : 'transparent',
+                    borderWidth: theme.mode === 'dark' ? 1 : 0
+                  }
             ]}
           >
             <AppText
               variant="micro"
               weight="700"
-              style={{ color: availability.isOpen ? '#14532D' : '#7F1D1D' }}
+              style={{
+                color: availability.isOpen
+                  ? theme.mode === 'dark'
+                    ? '#70CF91'
+                    : '#14532D'
+                  : theme.mode === 'dark'
+                    ? '#FF8585'
+                    : '#7F1D1D'
+              }}
             >
               {availability.isOpen
                 ? language === 'ta'
@@ -100,14 +130,33 @@ export function HomeSalonHorizontalCard({
           {onToggleFavourite ? (
             <TouchableOpacity
               onPress={onToggleFavourite}
-              style={styles.favBtn}
+              style={[
+                styles.favBtn,
+                {
+                  backgroundColor:
+                    theme.mode === 'dark'
+                      ? 'rgba(36, 25, 20, 0.88)'
+                      : 'rgba(255, 255, 255, 0.92)',
+                  borderColor:
+                    theme.mode === 'dark' ? 'rgba(228, 186, 104, 0.4)' : 'transparent',
+                  borderWidth: theme.mode === 'dark' ? 1 : 0
+                }
+              ]}
               hitSlop={8}
               accessibilityLabel={isFavourite ? 'Remove favourite' : 'Add favourite'}
             >
               <Ionicons
                 name={isFavourite ? 'heart' : 'heart-outline'}
                 size={16}
-                color={isFavourite ? '#DC2626' : TRIMLY_COLORS.darkBrown}
+                color={
+                  isFavourite
+                    ? theme.mode === 'dark'
+                      ? '#FF8585'
+                      : '#DC2626'
+                    : theme.mode === 'dark'
+                      ? '#FFF8EF'
+                      : TRIMLY_COLORS.darkBrown
+                }
               />
             </TouchableOpacity>
           ) : null}
@@ -120,14 +169,14 @@ export function HomeSalonHorizontalCard({
             variant="body"
             weight="800"
             numberOfLines={2}
-            style={[styles.title, { color: TRIMLY_COLORS.textPrimary }]}
+            style={[styles.title, { color: theme.colors.text }]}
           >
             {shop.name}
           </AppText>
           {rating && rating > 0 ? (
-            <View style={styles.ratingPill}>
-              <Ionicons name="star" size={11} color={TRIMLY_COLORS.darkBrown} />
-              <AppText variant="micro" weight="800" style={{ color: TRIMLY_COLORS.darkBrown }}>
+            <View style={[styles.ratingPill, { backgroundColor: theme.colors.accentSoft }]}>
+              <Ionicons name="star" size={11} color={theme.mode === 'dark' ? '#E4BA68' : TRIMLY_COLORS.darkBrown} />
+              <AppText variant="micro" weight="800" style={{ color: theme.mode === 'dark' ? '#E4BA68' : TRIMLY_COLORS.darkBrown }}>
                 {rating.toFixed(1)}
               </AppText>
             </View>
@@ -137,20 +186,20 @@ export function HomeSalonHorizontalCard({
         <View style={styles.badgeRow}>
           <SalonTypeBadge salonType={shop.salon_type} compact />
           {distText ? (
-            <AppText variant="micro" weight="600" style={{ color: TRIMLY_COLORS.textSecondary }}>
+            <AppText variant="micro" weight="600" style={{ color: theme.colors.textSecondary }}>
               • {distText}
             </AppText>
           ) : null}
         </View>
 
         <View style={styles.footerRow}>
-          <View style={styles.waitBadge}>
-            <Ionicons name="time-outline" size={12} color={TRIMLY_COLORS.darkBrown} />
+          <View style={[styles.waitBadge, { backgroundColor: theme.colors.surfaceMuted }]}>
+            <Ionicons name="time-outline" size={12} color={theme.colors.ink} />
             <AppText
               variant="micro"
               weight="700"
 
-              style={{ flexShrink: 1, color: TRIMLY_COLORS.darkBrown }}
+              style={{ flexShrink: 1, color: theme.colors.ink }}
             >
               {typeof totalMinutes === 'number' && typeof travelMinutes === 'number'
                 ? `${travelMinutes}m travel • ${shop.estimatedWaitMinutes}m wait`
@@ -159,7 +208,7 @@ export function HomeSalonHorizontalCard({
           </View>
 
           {typeof shop.minPrice === 'number' && shop.minPrice > 0 ? (
-            <AppText variant="caption" weight="800" style={{ color: TRIMLY_COLORS.darkBrown }}>
+            <AppText variant="caption" weight="800" style={{ color: theme.colors.ink }}>
               {formatCurrencyINR(shop.minPrice * 100)}+
             </AppText>
           ) : null}

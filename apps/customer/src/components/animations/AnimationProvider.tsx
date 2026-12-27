@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { CustomerAnimationPreferences } from './animationConfig';
 import {
   QueueTicketAnimation,
@@ -12,7 +12,11 @@ import {
   ScissorCutAnimation,
   type ScissorCutAnimationPayload
 } from './ScissorCutAnimation';
-import { claimAnimationEventOnce } from './useAnimationEventGuard';
+import {
+  claimAnimationEventOnce,
+  getAnimationEventGuardEpoch,
+  setAnimationEventGuardCustomer
+} from './useAnimationEventGuard';
 import { useAnimationPreferencesState } from './useAnimationPreferences';
 import {
   WalletCoinAnimation,
@@ -27,11 +31,13 @@ type QueuedAnimationItem =
 
 export interface AnimationContextValue {
   preferences: CustomerAnimationPreferences;
+  preferencesLoaded: boolean;
   animationsActive: boolean;
   sparklesActive: boolean;
   effectiveReducedMotion: boolean;
   systemReducedMotion: boolean;
   updatePreferences: (patch: Partial<CustomerAnimationPreferences>) => void;
+  setActiveCustomerId: (customerId: string | null | undefined) => void;
   enqueueQueueTicket: (
     payload: QueueTicketAnimationPayload,
     callbacks?: { onTrack?: () => void; onDetails?: () => void }
@@ -53,6 +59,7 @@ const AnimationContext = createContext<AnimationContextValue | null>(null);
 export function AnimationProvider({ children }: { children: React.ReactNode }) {
   const {
     preferences,
+    loaded: preferencesLoaded,
     systemReducedMotion,
     effectiveReducedMotion,
     animationsActive,
@@ -63,8 +70,56 @@ export function AnimationProvider({ children }: { children: React.ReactNode }) {
   const [queue, setQueue] = useState<QueuedAnimationItem[]>([]);
   const active = queue[0] ?? null;
 
-  const shiftQueue = useCallback(() => {
-    setQueue(prev => prev.slice(1));
+  // Always read latest preferences/loaded state across async cold-start calls
+  const prefsRef = useRef(preferences);
+  prefsRef.current = preferences;
+  const loadedRef = useRef(preferencesLoaded);
+  loadedRef.current = preferencesLoaded;
+  const activeCustomerRef = useRef<string | null>(null);
+  const deferredCallsRef = useRef<Array<() => void>>([]);
+  const lastDismissedKeyRef = useRef<string | null>(null);
+
+  // Flush any events that arrived during cold start strictly AFTER preferences load
+  useEffect(() => {
+    if (!preferencesLoaded) return;
+    if (deferredCallsRef.current.length === 0) return;
+    const pending = deferredCallsRef.current.splice(0);
+    for (const run of pending) {
+      run();
+    }
+  }, [preferencesLoaded]);
+
+  // If user disables premiumAnimations, drop queued items immediately
+  useEffect(() => {
+    if (preferencesLoaded && !preferences.premiumAnimations) {
+      setQueue([]);
+    }
+  }, [preferences.premiumAnimations, preferencesLoaded]);
+
+  const setActiveCustomerId = useCallback((customerId: string | null | undefined) => {
+    const clean = customerId && customerId.trim() ? customerId.trim() : null;
+    if (activeCustomerRef.current === clean) return;
+    activeCustomerRef.current = clean;
+    deferredCallsRef.current = [];
+    setQueue([]);
+    setAnimationEventGuardCustomer(clean);
+  }, []);
+
+  const shiftQueueFor = useCallback((expectedType?: QueuedAnimationItem['type'], expectedId?: string) => {
+    if (expectedType && expectedId) {
+      const key = `${expectedType}:${expectedId}`;
+      if (lastDismissedKeyRef.current === key) return;
+      lastDismissedKeyRef.current = key;
+    }
+    setQueue(prev => {
+      if (prev.length === 0) return prev;
+      if (expectedType && expectedId) {
+        if (prev[0].type !== expectedType || prev[0].payload.eventId !== expectedId) {
+          return prev;
+        }
+      }
+      return prev.slice(1);
+    });
   }, []);
 
   const pushUnique = useCallback((item: QueuedAnimationItem) => {
@@ -76,70 +131,92 @@ export function AnimationProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const runAfterPrefsLoaded = useCallback(
+    async (guardKey: string, factory: () => QueuedAnimationItem): Promise<void> => {
+      const epoch = getAnimationEventGuardEpoch();
+
+      const execute = async () => {
+        if (epoch !== getAnimationEventGuardEpoch()) return;
+        if (!prefsRef.current.premiumAnimations) return;
+        const fresh = await claimAnimationEventOnce(guardKey, epoch);
+        if (!fresh || epoch !== getAnimationEventGuardEpoch()) return;
+        if (!prefsRef.current.premiumAnimations) return;
+        pushUnique(factory());
+      };
+
+      if (!loadedRef.current) {
+        deferredCallsRef.current.push(() => {
+          void execute();
+        });
+        return;
+      }
+      await execute();
+    },
+    [pushUnique]
+  );
+
   const enqueueQueueTicket = useCallback<AnimationContextValue['enqueueQueueTicket']>(
     async (payload, callbacks) => {
-      if (!preferences.premiumAnimations) return;
-      const fresh = await claimAnimationEventOnce(`ticket:${payload.eventId}`);
-      if (!fresh) return;
-      pushUnique({
+      await runAfterPrefsLoaded(`ticket:${payload.eventId}`, () => ({
         type: 'queue_ticket',
         payload,
         onTrack: callbacks?.onTrack,
         onDetails: callbacks?.onDetails
-      });
+      }));
     },
-    [preferences.premiumAnimations, pushUnique]
+    [runAfterPrefsLoaded]
   );
 
   const enqueueScissorCut = useCallback<AnimationContextValue['enqueueScissorCut']>(
     async (payload, callbacks) => {
-      if (!preferences.premiumAnimations) return;
-      const fresh = await claimAnimationEventOnce(`scissor:${payload.eventId}`);
-      if (!fresh) return;
-      pushUnique({
+      await runAfterPrefsLoaded(`scissor:${payload.eventId}`, () => ({
         type: 'scissor_cut',
         payload,
         onRate: callbacks?.onRate,
         onReceipt: callbacks?.onReceipt
-      });
+      }));
     },
-    [preferences.premiumAnimations, pushUnique]
+    [runAfterPrefsLoaded]
   );
 
   const enqueueWalletCoin = useCallback<AnimationContextValue['enqueueWalletCoin']>(
     async payload => {
-      if (!preferences.premiumAnimations || payload.addedPaise <= 0) return;
-      const fresh = await claimAnimationEventOnce(`wallet:${payload.eventId}`);
-      if (!fresh) return;
-      pushUnique({ type: 'wallet_coin', payload });
+      if (!Number.isFinite(payload.addedPaise) || payload.addedPaise <= 0) return;
+      await runAfterPrefsLoaded(`wallet:${payload.eventId}`, () => ({
+        type: 'wallet_coin',
+        payload
+      }));
     },
-    [preferences.premiumAnimations, pushUnique]
+    [runAfterPrefsLoaded]
   );
 
   const enqueueReceiptPrint = useCallback<AnimationContextValue['enqueueReceiptPrint']>(
     async (payload, callbacks) => {
-      if (!preferences.premiumAnimations) return;
-      const fresh = await claimAnimationEventOnce(`receipt:${payload.eventId}`);
-      if (!fresh) return;
-      pushUnique({
+      await runAfterPrefsLoaded(`receipt:${payload.eventId}`, () => ({
         type: 'receipt_print',
         payload,
         onViewBooking: callbacks?.onViewBooking
-      });
+      }));
     },
-    [preferences.premiumAnimations, pushUnique]
+    [runAfterPrefsLoaded]
   );
 
-  const clearQueue = useCallback(() => setQueue([]), []);
+  const clearQueue = useCallback(() => {
+    deferredCallsRef.current = [];
+    lastDismissedKeyRef.current = null;
+    setQueue([]);
+  }, []);
 
   const value = useMemo<AnimationContextValue>(
     () => ({
       preferences,
+      preferencesLoaded,
       animationsActive,
       sparklesActive,
       effectiveReducedMotion,
       systemReducedMotion,
       updatePreferences,
+      setActiveCustomerId,
       enqueueQueueTicket,
       enqueueScissorCut,
       enqueueWalletCoin,
@@ -155,6 +232,8 @@ export function AnimationProvider({ children }: { children: React.ReactNode }) {
       enqueueScissorCut,
       enqueueWalletCoin,
       preferences,
+      preferencesLoaded,
+      setActiveCustomerId,
       sparklesActive,
       systemReducedMotion,
       updatePreferences
@@ -173,16 +252,21 @@ export function AnimationProvider({ children }: { children: React.ReactNode }) {
         sparklesActive={sparklesActive}
         hapticsEnabled={preferences.hapticsEnabled}
         onTrackQueue={() => {
+          const id = active?.type === 'queue_ticket' ? active.payload.eventId : undefined;
           const cb = active?.type === 'queue_ticket' ? active.onTrack : undefined;
-          shiftQueue();
+          shiftQueueFor('queue_ticket', id);
           cb?.();
         }}
         onViewDetails={() => {
+          const id = active?.type === 'queue_ticket' ? active.payload.eventId : undefined;
           const cb = active?.type === 'queue_ticket' ? active.onDetails : undefined;
-          shiftQueue();
+          shiftQueueFor('queue_ticket', id);
           cb?.();
         }}
-        onDone={shiftQueue}
+        onDone={() => {
+          const id = active?.type === 'queue_ticket' ? active.payload.eventId : undefined;
+          shiftQueueFor('queue_ticket', id);
+        }}
       />
 
       <ScissorCutAnimation
@@ -192,16 +276,21 @@ export function AnimationProvider({ children }: { children: React.ReactNode }) {
         sparklesActive={sparklesActive}
         hapticsEnabled={preferences.hapticsEnabled}
         onRateExperience={() => {
+          const id = active?.type === 'scissor_cut' ? active.payload.eventId : undefined;
           const cb = active?.type === 'scissor_cut' ? active.onRate : undefined;
-          shiftQueue();
+          shiftQueueFor('scissor_cut', id);
           cb?.();
         }}
         onViewReceipt={() => {
+          const id = active?.type === 'scissor_cut' ? active.payload.eventId : undefined;
           const cb = active?.type === 'scissor_cut' ? active.onReceipt : undefined;
-          shiftQueue();
+          shiftQueueFor('scissor_cut', id);
           cb?.();
         }}
-        onDone={shiftQueue}
+        onDone={() => {
+          const id = active?.type === 'scissor_cut' ? active.payload.eventId : undefined;
+          shiftQueueFor('scissor_cut', id);
+        }}
       />
 
       <WalletCoinAnimation
@@ -210,7 +299,10 @@ export function AnimationProvider({ children }: { children: React.ReactNode }) {
         animationsActive={animationsActive}
         sparklesActive={sparklesActive}
         hapticsEnabled={preferences.hapticsEnabled}
-        onDone={shiftQueue}
+        onDone={() => {
+          const id = active?.type === 'wallet_coin' ? active.payload.eventId : undefined;
+          shiftQueueFor('wallet_coin', id);
+        }}
       />
 
       <ReceiptPrinterAnimation
@@ -219,11 +311,15 @@ export function AnimationProvider({ children }: { children: React.ReactNode }) {
         animationsActive={animationsActive}
         hapticsEnabled={preferences.hapticsEnabled}
         onViewBooking={() => {
+          const id = active?.type === 'receipt_print' ? active.payload.eventId : undefined;
           const cb = active?.type === 'receipt_print' ? active.onViewBooking : undefined;
-          shiftQueue();
+          shiftQueueFor('receipt_print', id);
           cb?.();
         }}
-        onDone={shiftQueue}
+        onDone={() => {
+          const id = active?.type === 'receipt_print' ? active.payload.eventId : undefined;
+          shiftQueueFor('receipt_print', id);
+        }}
       />
     </AnimationContext.Provider>
   );

@@ -49,6 +49,7 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
   const inFlightRef = useRef(false);
   const lastCustomerIdRef = useRef<string | undefined>(undefined);
   const prevActiveEntryRef = useRef<QueueEntryWithDetails | null>(null);
+  const pendingTerminalIdRef = useRef<string | null>(null);
 
   const loadActiveTicket = useCallback(
     async (options?: { silent?: boolean }) => {
@@ -112,17 +113,27 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
         const prevEntry = prevActiveEntryRef.current;
         if (entry) {
           prevActiveEntryRef.current = entry;
+          pendingTerminalIdRef.current = null;
           setRecentTerminalEntry(null);
-        } else if (prevEntry) {
-          prevActiveEntryRef.current = null;
-          const resolved = await fetchQueueEntryById(prevEntry.id);
-          if (
-            resolved &&
-            (resolved.status === 'completed' ||
-              resolved.status === 'cancelled' ||
-              resolved.status === 'no_show')
-          ) {
-            setRecentTerminalEntry(resolved);
+        } else {
+          const unresolvedId = prevEntry?.id ?? pendingTerminalIdRef.current;
+          if (unresolvedId) {
+            prevActiveEntryRef.current = null;
+            pendingTerminalIdRef.current = unresolvedId;
+            try {
+              const resolved = await fetchQueueEntryById(unresolvedId);
+              if (
+                resolved &&
+                (resolved.status === 'completed' ||
+                  resolved.status === 'cancelled' ||
+                  resolved.status === 'no_show')
+              ) {
+                pendingTerminalIdRef.current = null;
+                setRecentTerminalEntry(resolved);
+              }
+            } catch {
+              // Keep pendingTerminalIdRef intact so next reconnect/foreground retries
+            }
           }
         }
 
@@ -221,6 +232,7 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
     if (lastCustomerIdRef.current !== customerId) {
       lastCustomerIdRef.current = customerId;
       prevActiveEntryRef.current = null;
+      pendingTerminalIdRef.current = null;
       setActiveQueueEntry(null);
       setRecentTerminalEntry(null);
       setUpcomingAppointment(null);

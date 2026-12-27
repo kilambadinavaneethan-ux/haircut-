@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0';
 import { validSignature } from './signature.ts';
+import { isRouteEnabled } from './dualPaymentRoute.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -236,6 +237,15 @@ async function reconcileOrderRow(
           charges: payment.fee ?? null
         })
         .throwOnError();
+      // Record dual-payment allocation (owner pending credit vs Trimly gross fee, zero commission)
+      await db
+        .rpc('record_dual_payment_allocation', {
+          p_order_id: row.id,
+          p_payment_id: pid,
+          p_gateway_charges_paise: Number.isFinite(Number(payment.fee)) ? Number(payment.fee) : 0,
+          p_tax_paise: Number.isFinite(Number(payment.tax)) ? Number(payment.tax) : 0
+        })
+        .catch(() => undefined);
       const { data: refreshed } = await db
         .from('payment_orders')
         .select('status, queue_id')
@@ -438,6 +448,32 @@ Deno.serve(async req => {
           });
           return reply({ expired: true }, 200, correlationId);
         }
+        // Handle official Razorpay Route transfer & settlement webhook events
+        if (['transfer.processed', 'transfer.failed', 'transfer.reversed', 'settlement.processed'].includes(eventType)) {
+          const trEnt = event.payload?.transfer?.entity || {};
+          if (trEnt.id) {
+            const nextStatus =
+              eventType === 'transfer.processed'
+                ? 'processed'
+                : eventType === 'transfer.reversed'
+                  ? 'reversed'
+                  : 'failed';
+            await db
+              .from('route_transfers')
+              .update({ status: nextStatus, updated_at: new Date().toISOString() })
+              .eq('provider_transfer_id', String(trEnt.id));
+          }
+          await db.rpc('complete_webhook_event', {
+            p_source: 'checkout',
+            p_event_id: webhookEventId,
+            p_status: 'processed',
+            p_duration_ms: Date.now() - webhookStartedAt,
+            p_error: null,
+            p_schedule_retry: false
+          });
+          return reply({ ok: true, route_event: eventType }, 200, correlationId);
+        }
+
         if (!['payment_link.paid', 'payment.captured', 'order.paid'].includes(eventType)) {
           await db.rpc('complete_webhook_event', {
             p_source: 'checkout',
@@ -557,6 +593,7 @@ Deno.serve(async req => {
           razorpay_configured: Boolean(keyId && secret),
           webhook_secret_configured: Boolean(checkoutWebhook || sharedWebhook),
           separate_checkout_secret: Boolean(checkoutWebhook),
+          razorpay_route_enabled: isRouteEnabled(),
           test_mode_keys: keyId.startsWith('rzp_test_'),
           live_mode_keys: keyId.startsWith('rzp_live_')
         },
@@ -635,6 +672,41 @@ Deno.serve(async req => {
           503,
           correlationId
         );
+      }
+    }
+
+    // Enforce dual payment platform & merchant eligibility BEFORE creating full-online orders
+    const requestedPaymentMode =
+      input.payment_mode === 'pay_full_online' ? 'pay_full_online' : 'pay_at_salon';
+    if (requestedPaymentMode === 'pay_full_online') {
+      const { data: ppc } = await db
+        .from('platform_payment_controls')
+        .select('online_payments_enabled, full_online_payment_enabled, owner_earnings_wallet_enabled, require_merchant_verification')
+        .eq('id', 1)
+        .maybeSingle();
+      if (ppc && (ppc.online_payments_enabled === false || ppc.full_online_payment_enabled === false || ppc.owner_earnings_wallet_enabled === false)) {
+        return reply(
+          { error: 'Full online payment is currently disabled. Please choose Pay at Salon.', code: 'FULL_ONLINE_DISABLED' },
+          503,
+          correlationId
+        );
+      }
+      if (ppc?.require_merchant_verification !== false && typeof input.shop_id === 'string') {
+        const { data: merch } = await db
+          .from('salon_merchant_accounts')
+          .select('verification_status')
+          .eq('shop_id', input.shop_id)
+          .maybeSingle();
+        if (!merch || !['verified', 'active'].includes(String(merch.verification_status))) {
+          return reply(
+            {
+              error: 'This salon is not yet verified for full online payments. Please choose Pay at Salon.',
+              code: 'MERCHANT_NOT_VERIFIED'
+            },
+            409,
+            correlationId
+          );
+        }
       }
     }
 

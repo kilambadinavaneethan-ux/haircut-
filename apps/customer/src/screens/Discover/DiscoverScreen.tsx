@@ -66,6 +66,10 @@ import {
 
 interface DiscoverScreenProps {
   onBack?: () => void;
+  isMenuOpen?: boolean;
+  menuAnimationsActive?: boolean;
+  menuHapticsEnabled?: boolean;
+  onPressMenu?: () => void;
   customerName?: string;
   profilePhotoUri?: string | null;
   onProfilePhotoError?: () => void;
@@ -125,6 +129,10 @@ function extractInitials(name?: string): string {
 
 export function DiscoverScreen({
   onBack,
+  isMenuOpen = false,
+  menuAnimationsActive = true,
+  menuHapticsEnabled = true,
+  onPressMenu,
   customerName,
   profilePhotoUri,
   onProfilePhotoError,
@@ -441,7 +449,8 @@ export function DiscoverScreen({
                 value={salonCategory}
                 onChange={onChangeSalonCategory}
                 scrollable
-                chipStyle={theme.shadows.sm}
+                style={styles.categoryChipsContent}
+                chipStyle={[theme.shadows.sm, styles.compactCategoryChip]}
               />
             </View>
 
@@ -457,8 +466,10 @@ export function DiscoverScreen({
               style={[
                 styles.filterIconBtn,
                 {
-                  backgroundColor: activeFilterCount > 0 ? theme.colors.ink : theme.colors.surface,
-                  borderColor: activeFilterCount > 0 ? theme.colors.ink : theme.colors.borderStrong
+                  backgroundColor:
+                    activeFilterCount > 0 ? theme.colors.accent : theme.colors.mapControls,
+                  borderColor:
+                    activeFilterCount > 0 ? theme.colors.accent : theme.colors.border
                 },
                 theme.shadows.sm
               ]}
@@ -466,7 +477,13 @@ export function DiscoverScreen({
               <Ionicons
                 name="options-outline"
                 size={19}
-                color={activeFilterCount > 0 ? theme.colors.onInk : theme.colors.text}
+                color={
+                  activeFilterCount > 0
+                    ? theme.colors.accentForeground
+                    : theme.mode === 'dark'
+                      ? theme.colors.text
+                      : theme.colors.ink
+                }
               />
               {activeFilterCount > 0 ? (
                 <View style={[styles.filterBadge, { backgroundColor: theme.colors.accent }]}>
@@ -507,13 +524,17 @@ export function DiscoverScreen({
             style={[
               styles.circleControlBtn,
               {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.borderStrong
+                backgroundColor: theme.colors.mapControls,
+                borderColor: theme.colors.border
               },
               theme.shadows.md
             ]}
           >
-            <Ionicons name="list-outline" size={21} color={theme.colors.ink} />
+            <Ionicons
+              name="list-outline"
+              size={21}
+              color={theme.mode === 'dark' ? theme.colors.accent : theme.colors.ink}
+            />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -522,7 +543,13 @@ export function DiscoverScreen({
             accessibilityRole="button"
             accessibilityLabel="Current location"
             accessibilityState={{ busy: locatingLocation, selected: isCenteredOnUser }}
-            style={styles.locateButton}
+            style={[
+              styles.locateButton,
+              {
+                backgroundColor: theme.colors.mapControls,
+                borderColor: theme.colors.border
+              }
+            ]}
           >
             {locatingLocation ? (
               <Animated.View
@@ -544,8 +571,10 @@ export function DiscoverScreen({
                 size={21}
                 color={
                   locatingLocation || isCenteredOnUser
-                    ? MAP_LOCATE_COLORS.active
-                    : MAP_LOCATE_COLORS.inactive
+                    ? theme.colors.accent
+                    : theme.mode === 'dark'
+                      ? theme.colors.textSecondary
+                      : MAP_LOCATE_COLORS.inactive
                 }
               />
             </Animated.View>
@@ -561,7 +590,7 @@ export function DiscoverScreen({
   // HOME DISCOVERY VIEW (Default redesigned Trimly Customer Home)
   // =========================================================================
   return (
-    <View style={[styles.container, { backgroundColor: TRIMLY_COLORS.cream }]}>
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <CustomerHomeHeader
         area={displayLocation?.area || (userLocation ? 'Current Location' : 'Choose Location')}
         cityDistrict={
@@ -576,6 +605,10 @@ export function DiscoverScreen({
         activeFilterCount={activeFilterCount}
         language={language}
         onBack={onBack}
+        isMenuOpen={isMenuOpen}
+        menuAnimationsActive={menuAnimationsActive}
+        menuHapticsEnabled={menuHapticsEnabled}
+        onPressMenu={onPressMenu}
         onPressLocation={() => setLocationSheetVisible(true)}
         onPressNotifications={onNavigateToLiveQueue}
         onPressProfile={onNavigateToProfile}
@@ -600,7 +633,7 @@ export function DiscoverScreen({
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={TRIMLY_COLORS.darkBrown}
+              tintColor={theme.mode === 'dark' ? '#E4BA68' : TRIMLY_COLORS.darkBrown}
             />
           }
           contentContainerStyle={[
@@ -642,7 +675,7 @@ export function DiscoverScreen({
                     <AppText
                       variant="subheading"
                       weight="800"
-                      style={{ color: TRIMLY_COLORS.textPrimary }}
+                      style={{ color: theme.colors.text }}
                     >
                       {customerHomeT('nearby_salons', language)}
                     </AppText>
@@ -650,7 +683,7 @@ export function DiscoverScreen({
                       <AppText
                         variant="caption"
                         weight="700"
-                        style={{ color: TRIMLY_COLORS.darkBrown }}
+                        style={{ color: theme.colors.link }}
                       >
                         {customerHomeT('see_all', language)}
                       </AppText>
@@ -688,7 +721,7 @@ export function DiscoverScreen({
                     <AppText
                       variant="subheading"
                       weight="800"
-                      style={{ color: TRIMLY_COLORS.textPrimary }}
+                      style={{ color: theme.colors.text }}
                     >
                       {customerHomeT('fastest_available_salons', language)}
                     </AppText>
@@ -696,7 +729,7 @@ export function DiscoverScreen({
                       <AppText
                         variant="caption"
                         weight="700"
-                        style={{ color: TRIMLY_COLORS.darkBrown }}
+                        style={{ color: theme.colors.link }}
                       >
                         {customerHomeT('see_all', language)}
                       </AppText>
@@ -736,7 +769,7 @@ export function DiscoverScreen({
                     <AppText
                       variant="subheading"
                       weight="800"
-                      style={{ color: TRIMLY_COLORS.textPrimary }}
+                      style={{ color: theme.colors.text }}
                     >
                       {customerHomeT('favourite_salons', language)}
                     </AppText>
@@ -795,7 +828,7 @@ export function DiscoverScreen({
                   <AppText
                     variant="subheading"
                     weight="800"
-                    style={{ color: TRIMLY_COLORS.textPrimary }}
+                    style={{ color: theme.colors.text }}
                   >
                     {selectedServiceCategory
                       ? `${language === 'ta' ? selectedServiceCategory.labelTa : selectedServiceCategory.labelEn} (${expandedList.length})`
@@ -807,7 +840,7 @@ export function DiscoverScreen({
                     <AppText
                       variant="caption"
                       weight="700"
-                      style={{ color: TRIMLY_COLORS.darkBrown }}
+                      style={{ color: theme.colors.link }}
                     >
                       {language === 'ta' ? 'முகப்பு' : 'Back to Overview'}
                     </AppText>
@@ -916,7 +949,15 @@ const styles = StyleSheet.create({
   },
   categoryChipsWrap: {
     flex: 1,
-    minWidth: 0
+    minWidth: 0,
+    overflow: 'hidden'
+  },
+  categoryChipsContent: {
+    paddingRight: 10,
+    gap: 6
+  },
+  compactCategoryChip: {
+    paddingHorizontal: 11
   },
   filterIconBtn: {
     width: 44,
@@ -956,9 +997,7 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 23,
-    backgroundColor: MAP_LOCATE_COLORS.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: MAP_LOCATE_COLORS.border,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'visible',

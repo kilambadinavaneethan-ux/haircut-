@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppText, Button } from '@quickcut/ui';
@@ -38,7 +38,10 @@ export interface QueueTicketAnimationProps {
 
 /**
  * Realistic digital queue ticket dispenser animation (800–1,200 ms).
- * Triggered strictly after confirmed backend queue creation.
+ * - Clips paper progressively directly beneath the dispenser slot (`overflow: 'hidden'`).
+ * - Triggers golden particles strictly when the check badge reveals.
+ * - Uses explicit dark espresso colors on cream paper for dark-theme contrast.
+ * - Stops animations & cancels delayed haptics on unmount/close.
  */
 export function QueueTicketAnimation({
   visible,
@@ -50,13 +53,21 @@ export function QueueTicketAnimation({
   onViewDetails,
   onDone
 }: QueueTicketAnimationProps) {
-  const slideY = useRef(new Animated.Value(animationsActive ? -140 : 0)).current;
-  const unfoldScaleY = useRef(new Animated.Value(animationsActive ? 0.84 : 1)).current;
-  const numberScale = useRef(new Animated.Value(animationsActive ? 0.6 : 1)).current;
+  const slideY = useRef(new Animated.Value(animationsActive ? -220 : 0)).current;
+  const unfoldScaleY = useRef(new Animated.Value(animationsActive ? 0.92 : 1)).current;
+  const numberScale = useRef(new Animated.Value(animationsActive ? 0.65 : 1)).current;
   const checkOpacity = useRef(new Animated.Value(animationsActive ? 0 : 1)).current;
+  const [burstActive, setBurstActive] = useState(false);
 
   useEffect(() => {
-    if (!visible || !payload) return;
+    if (!visible || !payload) {
+      setBurstActive(false);
+      return;
+    }
+
+    let cancelled = false;
+    setBurstActive(false);
+
     if (!animationsActive) {
       slideY.setValue(0);
       unfoldScaleY.setValue(1);
@@ -64,16 +75,22 @@ export function QueueTicketAnimation({
       checkOpacity.setValue(1);
       return;
     }
-    slideY.setValue(-140);
-    unfoldScaleY.setValue(0.84);
-    numberScale.setValue(0.6);
+
+    slideY.setValue(-220);
+    unfoldScaleY.setValue(0.92);
+    numberScale.setValue(0.65);
     checkOpacity.setValue(0);
 
-    Animated.sequence([
+    const slideDur = Math.round(ANIMATION_DURATIONS.queueTicketMs * 0.58);
+    const burstTimer = setTimeout(() => {
+      if (!cancelled) setBurstActive(true);
+    }, slideDur);
+
+    const seq = Animated.sequence([
       Animated.parallel([
         Animated.timing(slideY, {
           toValue: 0,
-          duration: Math.round(ANIMATION_DURATIONS.queueTicketMs * 0.58),
+          duration: slideDur,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true
         }),
@@ -93,97 +110,129 @@ export function QueueTicketAnimation({
           useNativeDriver: true
         })
       ])
-    ]).start(() => {
-      triggerTrimlyHaptic('success', hapticsEnabled);
+    ]);
+
+    seq.start(({ finished }) => {
+      if (finished && !cancelled) {
+        triggerTrimlyHaptic('success', hapticsEnabled);
+      }
     });
+
+    return () => {
+      cancelled = true;
+      clearTimeout(burstTimer);
+      seq.stop();
+    };
   }, [animationsActive, checkOpacity, hapticsEnabled, numberScale, payload, slideY, unfoldScaleY, visible]);
 
   if (!visible || !payload) return null;
 
+  const hasAhead = Number.isFinite(payload.peopleAhead) && payload.peopleAhead >= 0;
+  const hasEta = Number.isFinite(payload.estimatedMinutes) && payload.estimatedMinutes >= 0;
+
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onDone}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType={animationsActive ? 'fade' : 'none'}
+      onRequestClose={onDone}
+    >
       <View style={styles.backdrop}>
         <ScrollView contentContainerStyle={styles.scrollWrap} showsVerticalScrollIndicator={false}>
-          <View style={styles.dispenserSlot}>
-            <View style={styles.slotLine} />
-            <AppText variant="micro" weight="700" style={styles.dispenserLabel}>
-              TRIMLY QUEUE DISPENSER
-            </AppText>
-          </View>
-
-          <Animated.View
-            style={[
-              styles.ticket,
-              {
-                transform: [{ translateY: slideY }, { scaleY: unfoldScaleY }]
-              }
-            ]}
-          >
-            <View style={styles.topBand}>
-              <TrimlyAnimatedLogo size={30} animate={animationsActive} />
-              <View style={styles.topCopy}>
-                <AppText variant="subheading" weight="800" style={{ color: ANIMATION_COLORS.white }} numberOfLines={1}>
-                  {payload.salonName}
-                </AppText>
-                <AppText variant="micro" style={{ color: ANIMATION_COLORS.gold }}>
-                  Live Queue Ticket Confirmed
-                </AppText>
-              </View>
-              <Animated.View style={[styles.checkBadge, { opacity: checkOpacity }]}>
-                <Ionicons name="checkmark" size={16} color={ANIMATION_COLORS.brown} />
-                <GoldenParticles active={sparklesActive} count={6} spread={28} duration={550} />
-              </Animated.View>
-            </View>
-
-            <View style={styles.body}>
-              <AppText variant="micro" weight="700" style={styles.eyebrow}>
-                YOUR TOKEN NUMBER
+          <View style={styles.dispenserUnit}>
+            <View style={styles.dispenserSlot}>
+              <View style={styles.slotLine} />
+              <AppText variant="micro" weight="700" style={styles.dispenserLabel}>
+                TRIMLY QUEUE DISPENSER
               </AppText>
-              <Animated.View style={{ transform: [{ scale: numberScale }] }}>
-                <AppText variant="display" weight="800" style={styles.tokenText}>
-                  #{payload.queueNumber}
-                </AppText>
-              </Animated.View>
-
-              <View style={styles.metricsRow}>
-                <View style={styles.metric}>
-                  <AppText variant="micro" color="secondary">Ahead</AppText>
-                  <AppText variant="subheading" weight="800">{Math.max(0, payload.peopleAhead)}</AppText>
-                </View>
-                <View style={styles.metricDivider} />
-                <View style={styles.metric}>
-                  <AppText variant="micro" color="secondary">Est. Wait</AppText>
-                  <AppText variant="subheading" weight="800">{Math.max(0, payload.estimatedMinutes)} min</AppText>
-                </View>
-              </View>
-
-              <View style={styles.cutLine}>
-                <View style={styles.notchLeft} />
-                <View style={styles.dashedRule} />
-                <View style={styles.notchRight} />
-              </View>
-
-              <View style={styles.details}>
-                <Row label="Services" value={payload.servicesLabel} />
-                <Row label="Stylist" value={payload.stylistName} />
-                <Row label="Date & Time" value={payload.dateTimeLabel} />
-                {payload.paymentStatusLabel ? (
-                  <Row label="Payment" value={payload.paymentStatusLabel} highlight />
-                ) : null}
-              </View>
-
-              {payload.qrPayload ? (
-                <View style={styles.qrWrap}>
-                  <QRCodeDisplay value={payload.qrPayload} size={96} />
-                </View>
-              ) : null}
             </View>
-          </Animated.View>
+
+            {/* Clipped paper chute directly beneath the dispenser lip */}
+            <View style={styles.paperChute}>
+              <Animated.View
+                style={[
+                  styles.ticket,
+                  {
+                    transform: [{ translateY: slideY }, { scaleY: unfoldScaleY }]
+                  }
+                ]}
+              >
+                <View style={styles.topBand}>
+                  <TrimlyAnimatedLogo size={30} animate={animationsActive} />
+                  <View style={styles.topCopy}>
+                    <AppText variant="subheading" weight="800" style={{ color: ANIMATION_COLORS.white }} numberOfLines={2}>
+                      {payload.salonName}
+                    </AppText>
+                    <AppText variant="micro" style={{ color: ANIMATION_COLORS.gold }}>
+                      Live Queue Ticket Confirmed
+                    </AppText>
+                  </View>
+                  <Animated.View style={[styles.checkBadge, { opacity: checkOpacity }]}>
+                    <Ionicons name="checkmark" size={16} color={ANIMATION_COLORS.brown} />
+                    <GoldenParticles
+                      active={sparklesActive && burstActive}
+                      count={6}
+                      spread={28}
+                      duration={520}
+                    />
+                  </Animated.View>
+                </View>
+
+                <View style={styles.body}>
+                  <AppText variant="micro" weight="700" style={styles.eyebrow}>
+                    YOUR TOKEN NUMBER
+                  </AppText>
+                  <Animated.View style={{ transform: [{ scale: numberScale }] }}>
+                    <AppText variant="display" weight="800" style={styles.tokenText}>
+                      #{payload.queueNumber}
+                    </AppText>
+                  </Animated.View>
+
+                  <View style={styles.metricsRow}>
+                    <View style={styles.metric}>
+                      <AppText variant="micro" style={styles.paperMuted}>Ahead</AppText>
+                      <AppText variant="subheading" weight="800" style={styles.paperText}>
+                        {hasAhead ? payload.peopleAhead : '—'}
+                      </AppText>
+                    </View>
+                    <View style={styles.metricDivider} />
+                    <View style={styles.metric}>
+                      <AppText variant="micro" style={styles.paperMuted}>Est. Wait</AppText>
+                      <AppText variant="subheading" weight="800" style={styles.paperText}>
+                        {hasEta ? `${payload.estimatedMinutes} min` : 'Syncing'}
+                      </AppText>
+                    </View>
+                  </View>
+
+                  <View style={styles.cutLine}>
+                    <View style={styles.notchLeft} />
+                    <View style={styles.dashedRule} />
+                    <View style={styles.notchRight} />
+                  </View>
+
+                  <View style={styles.details}>
+                    <Row label="Services" value={payload.servicesLabel} />
+                    <Row label="Stylist" value={payload.stylistName} />
+                    <Row label="Date & Time" value={payload.dateTimeLabel} />
+                    {payload.paymentStatusLabel ? (
+                      <Row label="Payment" value={payload.paymentStatusLabel} highlight />
+                    ) : null}
+                  </View>
+
+                  {payload.qrPayload ? (
+                    <View style={styles.qrWrap}>
+                      <QRCodeDisplay value={payload.qrPayload} size={96} />
+                    </View>
+                  ) : null}
+                </View>
+              </Animated.View>
+            </View>
+          </View>
 
           <View style={styles.actions}>
             <Button label="Track My Queue" variant="primary" fullWidth onPress={onTrackQueue} />
             <Button label="View Details" variant="outline" fullWidth onPress={onViewDetails} />
-            <TouchableOpacity onPress={onDone} style={styles.doneBtn}>
+            <TouchableOpacity onPress={onDone} style={styles.doneBtn} accessibilityRole="button">
               <AppText variant="caption" weight="700" style={{ color: ANIMATION_COLORS.gold }}>
                 Done
               </AppText>
@@ -198,7 +247,7 @@ export function QueueTicketAnimation({
 function Row({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
   return (
     <View style={styles.row}>
-      <AppText variant="caption" color="secondary">{label}</AppText>
+      <AppText variant="caption" style={styles.paperMuted}>{label}</AppText>
       <AppText
         variant="caption"
         weight="700"
@@ -217,7 +266,7 @@ function Row({ label, value, highlight }: { label: string; value: string; highli
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(26, 14, 10, 0.84)',
+    backgroundColor: 'rgba(26, 14, 10, 0.86)',
     justifyContent: 'center'
   },
   scrollWrap: {
@@ -225,6 +274,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 20,
     gap: 14
+  },
+  dispenserUnit: {
+    width: '100%'
   },
   dispenserSlot: {
     alignItems: 'center',
@@ -234,7 +286,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     borderWidth: 1,
     borderColor: ANIMATION_COLORS.gold,
-    zIndex: 2
+    zIndex: 3
   },
   slotLine: {
     width: '86%',
@@ -247,17 +299,20 @@ const styles = StyleSheet.create({
     color: ANIMATION_COLORS.gold,
     letterSpacing: 1.1
   },
+  paperChute: {
+    overflow: 'hidden',
+    paddingTop: 2,
+    marginTop: -4
+  },
   ticket: {
     backgroundColor: ANIMATION_COLORS.cream,
-    borderRadius: 20,
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
+    borderTopLeftRadius: 6,
+    borderTopRightRadius: 6,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: ANIMATION_COLORS.paperBorder,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.25,
-    shadowRadius: 18,
-    elevation: 10
+    borderColor: ANIMATION_COLORS.paperBorder
   },
   topBand: {
     backgroundColor: ANIMATION_COLORS.brown,
@@ -283,6 +338,12 @@ const styles = StyleSheet.create({
   eyebrow: {
     color: ANIMATION_COLORS.textSecondary,
     letterSpacing: 1.1
+  },
+  paperText: {
+    color: ANIMATION_COLORS.textPrimary
+  },
+  paperMuted: {
+    color: ANIMATION_COLORS.textSecondary
   },
   tokenText: {
     color: ANIMATION_COLORS.brown,
@@ -311,13 +372,13 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: 'rgba(26, 14, 10, 0.84)'
+    backgroundColor: 'rgba(26, 14, 10, 0.86)'
   },
   notchRight: {
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: 'rgba(26, 14, 10, 0.84)'
+    backgroundColor: 'rgba(26, 14, 10, 0.86)'
   },
   dashedRule: {
     flex: 1,
@@ -336,5 +397,5 @@ const styles = StyleSheet.create({
     borderColor: ANIMATION_COLORS.paperBorder
   },
   actions: { gap: 8 },
-  doneBtn: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 20 }
+  doneBtn: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 22, minHeight: 44, justifyContent: 'center' }
 });

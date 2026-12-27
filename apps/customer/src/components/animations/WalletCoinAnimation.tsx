@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Modal, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Animated, Easing, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { formatCurrencyINR } from '@quickcut/shared';
 import { AppText, Button, TrimlyLogo } from '@quickcut/ui';
 import {
@@ -34,8 +34,10 @@ const COIN_OFFSETS = [-36, -12, 14, 38, -22, 24].slice(0, ANIMATION_LIMITS.maxCo
 
 /**
  * Golden Coin Wallet drop animation (1,000–1,500 ms).
- * Presentation-only: uses actual server-confirmed wallet ledger values,
- * never mutates balances or credits money client-side.
+ * - Initializes displayed balance immediately from the payload (zero ₹0.00 first-paint flash!).
+ * - Dark-theme safe explicit colors on cream paper.
+ * - Scrollable on short/320dp screens and wraps safely at 200% font scale.
+ * - Stops timers, animations, and delayed haptics on unmount/interruption.
  */
 export function WalletCoinAnimation({
   visible,
@@ -45,42 +47,72 @@ export function WalletCoinAnimation({
   hapticsEnabled,
   onDone
 }: WalletCoinAnimationProps) {
-  const flapAngle = useRef(new Animated.Value(animationsActive ? 0 : 1)).current;
-  const glowOpacity = useRef(new Animated.Value(animationsActive ? 0 : 0.7)).current;
+  const flapLift = useRef(new Animated.Value(animationsActive ? 0 : 0)).current;
+  const glowOpacity = useRef(new Animated.Value(animationsActive ? 0 : 1)).current;
   const coinDrops = useRef(COIN_OFFSETS.map(() => new Animated.Value(0))).current;
-  const [displayBalance, setDisplayBalance] = useState(0);
+  const [burstActive, setBurstActive] = useState(false);
+
+  const initialBal = payload
+    ? animationsActive
+      ? payload.previousBalancePaise
+      : payload.newBalancePaise
+    : 0;
+  const [displayState, setDisplayState] = useState<{ eventId: string | null; value: number }>({
+    eventId: payload?.eventId ?? null,
+    value: initialBal
+  });
+
+  // Derive first-paint value directly so reduced-motion mounts NEVER flash ₹0.00
+  const displayedBalance =
+    payload && displayState.eventId === payload.eventId
+      ? displayState.value
+      : initialBal;
 
   useEffect(() => {
-    if (!visible || !payload) return;
+    if (!visible || !payload) {
+      setBurstActive(false);
+      return;
+    }
 
-    setDisplayBalance(animationsActive ? payload.previousBalancePaise : payload.newBalancePaise);
+    let cancelled = false;
+    setBurstActive(false);
 
     if (!animationsActive) {
-      flapAngle.setValue(0);
-      glowOpacity.setValue(0.6);
+      setDisplayState({ eventId: payload.eventId, value: payload.newBalancePaise });
+      flapLift.setValue(0);
+      glowOpacity.setValue(1);
       coinDrops.forEach(c => c.setValue(1));
       return;
     }
 
-    flapAngle.setValue(0);
+    setDisplayState({ eventId: payload.eventId, value: payload.previousBalancePaise });
+    flapLift.setValue(0);
     glowOpacity.setValue(0);
     coinDrops.forEach(c => c.setValue(0));
 
-    // Smooth numeric balance counter driven strictly between server-confirmed values
     const steps = 14;
     const intervalMs = Math.round(ANIMATION_DURATIONS.walletCoinMs / steps);
     let step = 0;
     const timer = setInterval(() => {
+      if (cancelled) return;
       step++;
       const frac = Math.min(1, step / steps);
-      setDisplayBalance(
-        Math.round(payload.previousBalancePaise + (payload.newBalancePaise - payload.previousBalancePaise) * frac)
-      );
+      setDisplayState({
+        eventId: payload.eventId,
+        value: Math.round(
+          payload.previousBalancePaise +
+            (payload.newBalancePaise - payload.previousBalancePaise) * frac
+        )
+      });
       if (step >= steps) clearInterval(timer);
     }, intervalMs);
 
-    Animated.sequence([
-      Animated.timing(flapAngle, {
+    const burstTimer = setTimeout(() => {
+      if (!cancelled) setBurstActive(true);
+    }, 360);
+
+    const seq = Animated.sequence([
+      Animated.timing(flapLift, {
         toValue: 1,
         duration: 240,
         easing: Easing.out(Easing.cubic),
@@ -98,7 +130,7 @@ export function WalletCoinAnimation({
         )
       ),
       Animated.parallel([
-        Animated.timing(flapAngle, {
+        Animated.timing(flapLift, {
           toValue: 0,
           duration: 220,
           useNativeDriver: true
@@ -109,98 +141,143 @@ export function WalletCoinAnimation({
           useNativeDriver: true
         })
       ])
-    ]).start(() => {
-      triggerTrimlyHaptic('success', hapticsEnabled);
+    ]);
+
+    seq.start(({ finished }) => {
+      if (finished && !cancelled) {
+        triggerTrimlyHaptic('success', hapticsEnabled);
+      }
     });
 
-    return () => clearInterval(timer);
-  }, [animationsActive, coinDrops, flapAngle, glowOpacity, hapticsEnabled, payload, visible]);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      clearTimeout(burstTimer);
+      seq.stop();
+    };
+  }, [animationsActive, coinDrops, flapLift, glowOpacity, hapticsEnabled, payload, visible]);
 
   if (!visible || !payload) return null;
 
   const isRecharge = payload.kind === 'recharge';
-  const title = isRecharge ? 'Recharge successful!' : payload.kind === 'refund' ? 'Refund credited!' : 'Reward received!';
+  const title = isRecharge
+    ? 'Recharge successful!'
+    : payload.kind === 'refund'
+      ? 'Refund credited!'
+      : 'Reward received!';
   const subtitle = isRecharge
     ? 'Your wallet balance has been updated.'
     : `${formatCurrencyINR(payload.addedPaise)} has been added to your wallet.`;
 
-  const flapScaleY = flapAngle.interpolate({
+  const flapTranslateY = flapLift.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, 0.35]
+    outputRange: [0, -14]
+  });
+  const flapOpacity = flapLift.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 0.55]
   });
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onDone}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType={animationsActive ? 'fade' : 'none'}
+      onRequestClose={onDone}
+    >
       <View style={styles.backdrop}>
-        <View style={styles.card}>
-          {/* Animated coins dropping into chocolate-brown wallet */}
-          <View style={styles.walletStage}>
-            <GoldenParticles active={sparklesActive} count={8} spread={66} duration={780} />
-            {COIN_OFFSETS.map((offsetX, i) => {
-              const ty = coinDrops[i].interpolate({
-                inputRange: [0, 1],
-                outputRange: [-78, 28]
-              });
-              const opacity = coinDrops[i].interpolate({
-                inputRange: [0, 0.1, 0.88, 1],
-                outputRange: [0, 1, 1, 0]
-              });
-              return (
+        <ScrollView contentContainerStyle={styles.scrollWrap} showsVerticalScrollIndicator={false}>
+          <View style={styles.card}>
+            <View style={styles.walletStage}>
+              <GoldenParticles
+                active={sparklesActive && burstActive}
+                count={8}
+                spread={66}
+                duration={720}
+              />
+              {COIN_OFFSETS.map((offsetX, i) => {
+                const ty = coinDrops[i].interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [-78, 28]
+                });
+                const opacity = coinDrops[i].interpolate({
+                  inputRange: [0, 0.1, 0.88, 1],
+                  outputRange: [0, 1, 1, 0]
+                });
+                return (
+                  <Animated.View
+                    key={i}
+                    style={[
+                      styles.coin,
+                      {
+                        opacity,
+                        transform: [{ translateX: offsetX }, { translateY: ty }]
+                      }
+                    ]}
+                  >
+                    <TrimlyLogo variant="transparent" size={16} accessibilityLabel="Coin" />
+                  </Animated.View>
+                );
+              })}
+
+              <View style={styles.walletBody}>
                 <Animated.View
-                  key={i}
                   style={[
-                    styles.coin,
-                    {
-                      opacity,
-                      transform: [{ translateX: offsetX }, { translateY: ty }]
-                    }
+                    styles.walletFlap,
+                    { opacity: flapOpacity, transform: [{ translateY: flapTranslateY }] }
                   ]}
-                >
-                  <TrimlyLogo variant="transparent" size={14} accessibilityLabel="Coin" />
-                </Animated.View>
-              );
-            })}
+                />
+                <TrimlyLogo variant="transparent" size={32} accessibilityLabel="Trimly Wallet" />
+                <AppText variant="micro" weight="800" style={{ color: ANIMATION_COLORS.gold }}>
+                  {payload.componentLabel || (isRecharge ? 'TRIMLY CASH' : 'PROMO CREDITS')}
+                </AppText>
+              </View>
+            </View>
 
-            <Animated.View style={[styles.walletBody, { borderColor: ANIMATION_COLORS.gold }]}>
-              <Animated.View style={[styles.walletFlap, { transform: [{ scaleY: flapScaleY }] }]} />
-              <TrimlyLogo variant="transparent" size={32} accessibilityLabel="Trimly Wallet" />
-              <AppText variant="micro" weight="800" style={{ color: ANIMATION_COLORS.gold }}>
-                {payload.componentLabel || (isRecharge ? 'TRIMLY CASH' : 'PROMO CREDITS')}
-              </AppText>
+            <AppText variant="heading" weight="800" style={{ color: ANIMATION_COLORS.brown }} align="center">
+              {title}
+            </AppText>
+            <AppText variant="caption" style={styles.paperMuted} align="center">
+              {subtitle}
+            </AppText>
+
+            <Animated.View
+              style={[
+                styles.balanceBox,
+                {
+                  borderColor: glowOpacity.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [ANIMATION_COLORS.paperBorder, ANIMATION_COLORS.gold]
+                  })
+                }
+              ]}
+            >
+              <View style={styles.balRow}>
+                <AppText variant="caption" style={styles.paperMuted}>Previous balance</AppText>
+                <AppText variant="caption" weight="700" style={styles.paperText}>
+                  {formatCurrencyINR(payload.previousBalancePaise, 2)}
+                </AppText>
+              </View>
+              <View style={styles.balRow}>
+                <AppText variant="caption" style={styles.paperMuted}>Added</AppText>
+                <AppText variant="caption" weight="800" style={{ color: ANIMATION_COLORS.success }}>
+                  +{formatCurrencyINR(payload.addedPaise, 2)}
+                </AppText>
+              </View>
+              <View style={[styles.balRow, styles.balTotal]}>
+                <AppText variant="body" weight="800" style={styles.paperText}>New balance</AppText>
+                <AppText variant="heading" weight="800" style={{ color: ANIMATION_COLORS.brown }}>
+                  {formatCurrencyINR(displayedBalance, 2)}
+                </AppText>
+              </View>
             </Animated.View>
+
+            <Button label="Done" variant="primary" fullWidth onPress={onDone} />
+            <TouchableOpacity onPress={onDone} style={styles.skipBtn} accessibilityRole="button">
+              <AppText variant="micro" style={styles.paperMuted}>Skip</AppText>
+            </TouchableOpacity>
           </View>
-
-          <AppText variant="heading" weight="800" style={{ color: ANIMATION_COLORS.brown }}>
-            {title}
-          </AppText>
-          <AppText variant="caption" color="secondary" align="center">
-            {subtitle}
-          </AppText>
-
-          <Animated.View style={[styles.balanceBox, { borderColor: glowOpacity.interpolate({ inputRange: [0, 1], outputRange: [ANIMATION_COLORS.paperBorder, ANIMATION_COLORS.gold] }) }]}>
-            <View style={styles.balRow}>
-              <AppText variant="caption" color="secondary">Previous balance</AppText>
-              <AppText variant="caption" weight="700">{formatCurrencyINR(payload.previousBalancePaise, 2)}</AppText>
-            </View>
-            <View style={styles.balRow}>
-              <AppText variant="caption" color="secondary">Added</AppText>
-              <AppText variant="caption" weight="800" style={{ color: ANIMATION_COLORS.success }}>
-                +{formatCurrencyINR(payload.addedPaise, 2)}
-              </AppText>
-            </View>
-            <View style={[styles.balRow, styles.balTotal]}>
-              <AppText variant="body" weight="800">New balance</AppText>
-              <AppText variant="heading" weight="800" style={{ color: ANIMATION_COLORS.brown }}>
-                {formatCurrencyINR(displayBalance, 2)}
-              </AppText>
-            </View>
-          </Animated.View>
-
-          <Button label="Done" variant="primary" fullWidth onPress={onDone} />
-          <TouchableOpacity onPress={onDone} style={styles.skipBtn}>
-            <AppText variant="micro" color="secondary">Skip</AppText>
-          </TouchableOpacity>
-        </View>
+        </ScrollView>
       </View>
     </Modal>
   );
@@ -209,9 +286,13 @@ export function WalletCoinAnimation({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(26, 14, 10, 0.84)',
+    backgroundColor: 'rgba(26, 14, 10, 0.86)',
+    justifyContent: 'center'
+  },
+  scrollWrap: {
+    flexGrow: 1,
     justifyContent: 'center',
-    padding: 22
+    padding: 20
   },
   card: {
     backgroundColor: ANIMATION_COLORS.cream,
@@ -231,12 +312,12 @@ const styles = StyleSheet.create({
   },
   coin: {
     position: 'absolute',
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: ANIMATION_COLORS.gold,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: ANIMATION_COLORS.brownDeep,
     borderWidth: 2,
-    borderColor: ANIMATION_COLORS.brown,
+    borderColor: ANIMATION_COLORS.gold,
     alignItems: 'center',
     justifyContent: 'center',
     top: 32,
@@ -248,6 +329,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     backgroundColor: ANIMATION_COLORS.brown,
     borderWidth: 2,
+    borderColor: ANIMATION_COLORS.gold,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
@@ -273,12 +355,24 @@ const styles = StyleSheet.create({
     gap: 6,
     marginVertical: 4
   },
-  balRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  balRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8
+  },
   balTotal: {
     marginTop: 4,
     paddingTop: 6,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: ANIMATION_COLORS.paperBorder
   },
-  skipBtn: { paddingVertical: 4 }
+  paperText: {
+    color: ANIMATION_COLORS.textPrimary
+  },
+  paperMuted: {
+    color: ANIMATION_COLORS.textSecondary
+  },
+  skipBtn: { paddingVertical: 8, paddingHorizontal: 16, minHeight: 40, justifyContent: 'center' }
 });

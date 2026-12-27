@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { formatCurrencyINR, isStaging, TEST_PAYMENT_BANNER } from '@quickcut/shared';
-import { AppText, TrimlyLogo } from '@quickcut/ui';
+import { AppText, TrimlyLogo, useTheme } from '@quickcut/ui';
 
 export interface RazorpaySuccessPayload {
   razorpay_payment_id: string;
@@ -56,6 +56,7 @@ export function RazorpayCheckoutModal({
   onFailure,
   onDismiss
 }: RazorpayCheckoutModalProps) {
+  const theme = useTheme();
   const staging = isStaging();
   const isBlockedLiveKey = staging && keyId.trim().startsWith('rzp_live_');
 
@@ -207,7 +208,7 @@ export function RazorpayCheckoutModal({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onDismiss}>
-      <SafeAreaView style={styles.root}>
+      <SafeAreaView style={[styles.root, { backgroundColor: theme.colors.background }]}>
         <View style={styles.header}>
           <View style={styles.brandRow}>
             <TrimlyLogo variant="transparent" size={24} accessibilityLabel="Trimly Checkout" />

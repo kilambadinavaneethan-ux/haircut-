@@ -12,7 +12,7 @@ import {
 import * as Location from 'expo-location';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { generateQueueQRPayload, getSupabaseClient, resolveDeviceCoordinates } from '@quickcut/shared';
+import { formatCurrencyINR, generateQueueQRPayload, getAvailableWalletBalancePaise, getSupabaseClient, resolveDeviceCoordinates } from '@quickcut/shared';
 import {
   AppText,
   FloatingTabBar,
@@ -24,6 +24,12 @@ import {
 } from '@quickcut/ui';
 import { LocationPickerSheet } from '../components/LocationPickerSheet';
 import { LiveQueueTracker, useTrimlyAnimationsOptional } from '../components/animations';
+import {
+  type FloatingMenuItemKey,
+  FloatingSideMenu,
+  useFloatingMenu
+} from '../components/navigation';
+import { getCustomerAppVersionInfo, type SettingsRouteKey } from '../utils/settingsUi';
 import {
   LocationDetectionScreen,
   type LocationDetectionPhase
@@ -104,6 +110,9 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   const [giftCardsVisible, setGiftCardsVisible] = useState(false);
   const [favouritesScreenVisible, setFavouritesScreenVisible] = useState(false);
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
+  const [profileSubRoute, setProfileSubRoute] = useState<SettingsRouteKey>('main');
+  const [profileRouteNonce, setProfileRouteNonce] = useState(0);
+  const [floatingActiveKey, setFloatingActiveKey] = useState<FloatingMenuItemKey | null>(null);
   const [preferencesLoaded, setLoaded] = useState(false);
   const [settings, setSettings] = useState<CustomerSettings>(DEFAULT_CUSTOMER_SETTINGS);
   const tabTransitionAnim = useRef(new Animated.Value(1)).current;
@@ -158,7 +167,66 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
 
   const customerWallet = useCustomerWallet(sessionUser?.id);
   const anim = useTrimlyAnimationsOptional();
+  const floatingMenu = useFloatingMenu({
+    animationsActive: anim?.animationsActive ?? true
+  });
+  const appVersionInfo = React.useMemo(() => getCustomerAppVersionInfo(), []);
   const prevActiveIdRef = useRef<string | null>(null);
+
+  const openProfileAt = useCallback((subRoute: SettingsRouteKey) => {
+    setProfileSubRoute(subRoute);
+    setProfileRouteNonce(n => n + 1);
+    setCurrentTab('profile');
+  }, []);
+
+  const handleFloatingMenuSelect = useCallback(
+    (key: FloatingMenuItemKey) => {
+      setFloatingActiveKey(key);
+      floatingMenu.close(() => {
+        switch (key) {
+          case 'bookings':
+            setCurrentTab('history');
+            break;
+          case 'live_queue':
+            setCurrentTab('live_queue');
+            break;
+          case 'favourites':
+            setFavouritesScreenVisible(true);
+            break;
+          case 'notifications':
+            openProfileAt('notifications');
+            break;
+          case 'wallet':
+          case 'rewards':
+          case 'transactions':
+            setWalletScreenVisible(true);
+            break;
+          case 'refer':
+            setGiftCardsVisible(true);
+            break;
+          case 'appearance':
+          case 'language':
+            openProfileAt('preferences');
+            break;
+          case 'privacy':
+            openProfileAt('privacy');
+            break;
+          case 'support':
+            openProfileAt('support');
+            break;
+          case 'about':
+            openProfileAt('about');
+            break;
+        }
+      });
+    },
+    [floatingMenu, openProfileAt]
+  );
+
+  // Partition animation event deduplication by customer ID and clear stale overlays on logout/switch
+  useEffect(() => {
+    anim?.setActiveCustomerId(sessionUser?.id ?? null);
+  }, [anim, sessionUser?.id]);
 
   // Feature 1: Queue Ticket Dispenser Animation — ONLY on newly confirmed active queue entry
   useEffect(() => {
@@ -241,6 +309,19 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     isDetailModalVisible: detailModalVisible
   });
   const customerFavourites = useCustomerFavourites(sessionUser?.id, discovery.shops);
+  const floatingMenuBadges = React.useMemo<Partial<Record<FloatingMenuItemKey, string | null>>>(() => {
+    const availPaise = getAvailableWalletBalancePaise(customerWallet.wallet);
+    const creditsPaise = customerWallet.wallet?.credits_paise ?? 0;
+    const favCount = customerFavourites.favouriteSalonIds.length;
+    return {
+      live_queue: activeQueueEntry ? `#${activeQueueEntry.queue_number}` : null,
+      favourites: favCount > 0 ? String(favCount) : null,
+      notifications: activeQueueEntry || upcomingAppointment ? '1' : null,
+      wallet: customerWallet.wallet ? formatCurrencyINR(availPaise) : null,
+      rewards: creditsPaise > 0 ? formatCurrencyINR(creditsPaise) : null,
+      language: language === 'ta' ? 'தமிழ்' : 'English'
+    };
+  }, [activeQueueEntry, customerFavourites.favouriteSalonIds.length, customerWallet.wallet, language, upcomingAppointment]);
   const setDiscoveryViewMode = discovery.setShopViewMode;
 
   useEffect(() => {
@@ -536,6 +617,10 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   // Android back: close modal/wallet first -> return to Home -> exit
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (floatingMenu.isOpen) {
+        floatingMenu.close();
+        return true;
+      }
       if (walletScreenVisible) {
         setWalletScreenVisible(false);
         return true;
@@ -556,7 +641,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     });
 
     return () => subscription.remove();
-  }, [walletScreenVisible, detailModalVisible, currentTab, onBack]);
+  }, [floatingMenu, walletScreenVisible, detailModalVisible, currentTab, onBack]);
 
   // Single continuous scene: cinematic splash resolves auth in parallel and either
   // exits straight to Home (authenticated) or morphs smoothly into the Login sheet.
@@ -738,13 +823,24 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     );
   }
 
+  const statusBarStyle: 'light' | 'dark' =
+    theme.mode === 'dark' ||
+    (currentTab === 'home' && discovery.shopViewMode !== 'map') ||
+    (Boolean(onBack) && __DEV__)
+      ? 'light'
+      : 'dark';
+
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style={statusBarStyle} />
 
       {currentTab === 'home' ? (
         <DiscoverScreen
           onBack={onBack}
+          isMenuOpen={floatingMenu.isOpen}
+          menuAnimationsActive={anim?.animationsActive ?? true}
+          menuHapticsEnabled={anim?.preferences.hapticsEnabled ?? settings.hapticsEnabled}
+          onPressMenu={floatingMenu.open}
           customerName={profile?.full_name || sessionUser.email}
           profilePhotoUri={localProfilePhoto.photoUri}
           onProfilePhotoError={localProfilePhoto.clearOnMissingOrCorrupt}
@@ -907,6 +1003,8 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
                 onUpdateSettings={handleUpdateSettings}
                 onResetSettings={handleResetSettings}
                 onSyncData={handleRefreshShopsAndTicket}
+                initialRoute={profileSubRoute}
+                initialRouteNonce={profileRouteNonce}
                 onBack={() => setCurrentTab('home')}
                 onSignOut={signOut}
               />
@@ -1020,12 +1118,34 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
 
       <LiveQueueTracker
         entry={activeQueueEntry}
-        peopleAhead={Math.max(0, activeQueueEntry?.people_ahead ?? 0)}
-        estimatedMinutes={
-          activeQueueEntry?.estimated_minutes_ahead ?? activeQueueEntry?.service?.avg_minutes ?? 15
-        }
+        peopleAhead={activeQueueEntry?.people_ahead ?? -1}
+        estimatedMinutes={activeQueueEntry?.estimated_minutes_ahead ?? -1}
         enabled={Boolean(anim?.preferences.liveQueueNotifications && settings.queueTurnAlerts)}
         isAuthenticated={Boolean(sessionUser)}
+        silentHoursEnabled={settings.silentHoursEnabled}
+      />
+
+      <FloatingSideMenu
+        visible={floatingMenu.rendered}
+        isOpen={floatingMenu.isOpen}
+        panelWidth={floatingMenu.panelWidth}
+        translateX={floatingMenu.translateX}
+        scale={floatingMenu.scale}
+        backdropOpacity={floatingMenu.backdropOpacity}
+        panHandlers={floatingMenu.panHandlers as Record<string, unknown>}
+        activeKey={floatingActiveKey}
+        customerName={profile?.full_name || sessionUser.email || 'Trimly Customer'}
+        customerCode={(profile as { customer_code?: string | null } | null)?.customer_code ?? null}
+        photoUri={localProfilePhoto.photoUri}
+        versionLabel={appVersionInfo.label}
+        badges={floatingMenuBadges}
+        language={language}
+        animationsActive={anim?.animationsActive ?? true}
+        hapticsEnabled={anim?.preferences.hapticsEnabled ?? settings.hapticsEnabled}
+        onClose={() => floatingMenu.close()}
+        onSelectItem={handleFloatingMenuSelect}
+        onViewProfile={() => openProfileAt('main')}
+        onLogout={signOut}
       />
     </View>
   );

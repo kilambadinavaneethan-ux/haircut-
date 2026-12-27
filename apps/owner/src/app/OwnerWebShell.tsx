@@ -5,6 +5,7 @@ import { OwnerAuthScreen } from '../screens/Auth/OwnerAuthScreen';
 import { SidebarNav, SidebarNavItem } from '../screens/Dashboard/SidebarNav';
 import { TopHeaderBar } from '../screens/Dashboard/TopHeaderBar';
 import { OverviewTab } from '../screens/Dashboard/OverviewTab';
+import { OwnerWalletWebTab } from '../screens/Dashboard/OwnerWalletWebTab';
 import { QueueMonitorTab } from '../screens/Dashboard/QueueMonitorTab';
 import { ServicesCatalogTab } from '../screens/Dashboard/ServicesCatalogTab';
 import { ShopSettingsTab } from '../screens/Dashboard/ShopSettingsTab';
@@ -142,6 +143,7 @@ export function OwnerWebShell() {
   const navItems: SidebarNavItem[] = [
     { id: 'overview', label: 'Dashboard', icon: IconDashboard },
     { id: 'queue', label: 'Live Queue', icon: IconQueue, count: liveQueue.length },
+    { id: 'wallet', label: 'Business Wallet', icon: IconDashboard },
     { id: 'services', label: 'Services', icon: IconServices, count: services.length },
     { id: 'staff', label: 'Staff & Barbers', icon: IconStaff, count: barbers.length },
     { id: 'settings', label: 'Shop Settings', icon: IconSettings }
@@ -393,6 +395,10 @@ export function OwnerWebShell() {
                 void handleUpdateAppointmentStatus(id, status)
               }
             />
+          )}
+
+          {activeTab === 'wallet' && activeShop && (
+            <OwnerWalletWebTab activeShop={activeShop} shops={shops} />
           )}
 
           {activeTab === 'services' && (

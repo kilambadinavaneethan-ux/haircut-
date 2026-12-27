@@ -163,7 +163,7 @@ function AnimatedTabButton<T extends string>({
             <Ionicons
               name={active && tab.activeIcon ? tab.activeIcon : tab.icon}
               size={19}
-              color={active ? theme.colors.onAccent : theme.colors.onInkMuted}
+              color={active ? theme.colors.activeTabText : theme.colors.inactiveTabText}
             />
           </Animated.View>
 
@@ -172,8 +172,12 @@ function AnimatedTabButton<T extends string>({
               style={[
                 styles.badge,
                 {
-                  backgroundColor: active ? theme.colors.ink : theme.colors.accent,
-                  borderColor: active ? theme.colors.accent : theme.colors.ink
+                  backgroundColor: active
+                    ? theme.colors.navigationBackground
+                    : theme.colors.activeTabBackground,
+                  borderColor: active
+                    ? theme.colors.activeTabBackground
+                    : theme.colors.navigationBackground
                 }
               ]}
             >
@@ -181,7 +185,7 @@ function AnimatedTabButton<T extends string>({
                 variant="micro"
                 weight="800"
                 style={{
-                  color: active ? theme.colors.onInk : theme.colors.onAccent,
+                  color: active ? theme.colors.inactiveTabText : theme.colors.activeTabText,
                   fontSize: 9,
                   lineHeight: 11
                 }}
@@ -194,7 +198,9 @@ function AnimatedTabButton<T extends string>({
               style={[
                 styles.dot,
                 {
-                  backgroundColor: active ? theme.colors.ink : theme.colors.accent,
+                  backgroundColor: active
+                    ? theme.colors.navigationBackground
+                    : theme.colors.activeTabBackground,
                   opacity: dotOpacity,
                   transform: [{ scale: dotScale }]
                 }
@@ -208,7 +214,7 @@ function AnimatedTabButton<T extends string>({
           weight={active ? '800' : '600'}
           align="center"
           style={{
-            color: active ? theme.colors.onAccent : theme.colors.onInkMuted
+            color: active ? theme.colors.activeTabText : theme.colors.inactiveTabText
           }}
         >
           {t(tab.label)}
@@ -291,8 +297,8 @@ export function FloatingTabBar<T extends string = string>({
         styles.bar,
         compact && styles.barCompact,
         {
-          backgroundColor: theme.colors.ink,
-          borderColor: theme.colors.accentBorder,
+          backgroundColor: theme.colors.navigationBackground,
+          borderColor: theme.colors.navigationBorder,
           borderRadius: theme.radius.full
         },
         theme.shadows.lg,
@@ -316,7 +322,7 @@ export function FloatingTabBar<T extends string = string>({
                 styles.activePill,
                 {
                   width: slotWidth,
-                  backgroundColor: theme.colors.accent,
+                  backgroundColor: theme.colors.activeTabBackground,
                   borderRadius: theme.radius.full,
                   transform: [{ translateX: pillTranslateX }]
                 }

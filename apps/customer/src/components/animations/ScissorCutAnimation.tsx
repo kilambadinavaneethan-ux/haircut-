@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, Modal, StyleSheet, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppText, Button, TrimlyLogo } from '@quickcut/ui';
 import {
@@ -30,11 +30,12 @@ export interface ScissorCutAnimationProps {
 
 /**
  * Signature Trimly Brand Animation (1,200–1,800 ms):
- * Moves the EXACT original golden Trimly T-scissors logo along the dotted cut line,
- * separates the lower ticket stub so it gently falls away, reveals golden checkmark
- * + sparkles, and celebrates with "Looking sharp!".
- *
- * Strictly triggered ONLY on backend-confirmed `completed` status (never cancelled/no_show).
+ * - Measures the dashed track width via `onLayout` and bounds the EXACT original
+ *   golden Trimly T-scissors logo travel cleanly inside the line.
+ * - Reserves a dedicated landing lane for the detached lower stub so it never
+ *   collides with the "Rate Your Experience" button.
+ * - Synchronizes check reveal + golden particle burst strictly AFTER the cut completes.
+ * - Explicit dark espresso text on cream paper for dark-theme readability.
  */
 export function ScissorCutAnimation({
   visible,
@@ -46,28 +47,40 @@ export function ScissorCutAnimation({
   onViewReceipt,
   onDone
 }: ScissorCutAnimationProps) {
-  const scissorX = useRef(new Animated.Value(animationsActive ? -130 : 120)).current;
+  const [trackWidth, setTrackWidth] = useState(260);
+  const [burstActive, setBurstActive] = useState(false);
+
+  const halfTravel = Math.max(60, Math.floor((trackWidth - 48) / 2));
+
+  const scissorX = useRef(new Animated.Value(animationsActive ? -halfTravel : halfTravel)).current;
   const scissorOpacity = useRef(new Animated.Value(animationsActive ? 1 : 0)).current;
-  const stubDropY = useRef(new Animated.Value(animationsActive ? 0 : 72)).current;
+  const stubDropY = useRef(new Animated.Value(animationsActive ? 0 : 28)).current;
   const stubRotate = useRef(new Animated.Value(animationsActive ? 0 : 1)).current;
-  const stubOpacity = useRef(new Animated.Value(animationsActive ? 1 : 0.25)).current;
+  const stubOpacity = useRef(new Animated.Value(animationsActive ? 1 : 0.35)).current;
   const badgeScale = useRef(new Animated.Value(animationsActive ? 0.5 : 1)).current;
   const badgeOpacity = useRef(new Animated.Value(animationsActive ? 0 : 1)).current;
 
   useEffect(() => {
-    if (!visible || !payload) return;
+    if (!visible || !payload) {
+      setBurstActive(false);
+      return;
+    }
+
+    let cancelled = false;
+    setBurstActive(false);
+
     if (!animationsActive) {
-      scissorX.setValue(120);
+      scissorX.setValue(halfTravel);
       scissorOpacity.setValue(0);
-      stubDropY.setValue(54);
+      stubDropY.setValue(24);
       stubRotate.setValue(1);
-      stubOpacity.setValue(0.35);
+      stubOpacity.setValue(0.45);
       badgeScale.setValue(1);
       badgeOpacity.setValue(1);
       return;
     }
 
-    scissorX.setValue(-130);
+    scissorX.setValue(-halfTravel);
     scissorOpacity.setValue(1);
     stubDropY.setValue(0);
     stubRotate.setValue(0);
@@ -75,10 +88,15 @@ export function ScissorCutAnimation({
     badgeScale.setValue(0.5);
     badgeOpacity.setValue(0);
 
-    Animated.sequence([
+    const cutDur = Math.round(ANIMATION_DURATIONS.scissorCutMs * 0.52);
+    const burstTimer = setTimeout(() => {
+      if (!cancelled) setBurstActive(true);
+    }, cutDur);
+
+    const seq = Animated.sequence([
       Animated.timing(scissorX, {
-        toValue: 135,
-        duration: Math.round(ANIMATION_DURATIONS.scissorCutMs * 0.52),
+        toValue: halfTravel,
+        duration: cutDur,
         easing: Easing.inOut(Easing.cubic),
         useNativeDriver: true
       }),
@@ -89,19 +107,19 @@ export function ScissorCutAnimation({
           useNativeDriver: true
         }),
         Animated.timing(stubDropY, {
-          toValue: 68,
-          duration: 460,
+          toValue: 26,
+          duration: 440,
           easing: Easing.in(Easing.cubic),
           useNativeDriver: true
         }),
         Animated.timing(stubRotate, {
           toValue: 1,
-          duration: 460,
+          duration: 440,
           useNativeDriver: true
         }),
         Animated.timing(stubOpacity, {
-          toValue: 0.22,
-          duration: 460,
+          toValue: 0.42,
+          duration: 440,
           useNativeDriver: true
         }),
         Animated.spring(badgeScale, {
@@ -114,13 +132,24 @@ export function ScissorCutAnimation({
           useNativeDriver: true
         })
       ])
-    ]).start(() => {
-      triggerTrimlyHaptic('success', hapticsEnabled);
+    ]);
+
+    seq.start(({ finished }) => {
+      if (finished && !cancelled) {
+        triggerTrimlyHaptic('success', hapticsEnabled);
+      }
     });
+
+    return () => {
+      cancelled = true;
+      clearTimeout(burstTimer);
+      seq.stop();
+    };
   }, [
     animationsActive,
     badgeOpacity,
     badgeScale,
+    halfTravel,
     hapticsEnabled,
     payload,
     scissorOpacity,
@@ -135,19 +164,23 @@ export function ScissorCutAnimation({
 
   const rotateDeg = stubRotate.interpolate({
     inputRange: [0, 1],
-    outputRange: ['0deg', '7deg']
+    outputRange: ['0deg', '4.5deg']
   });
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onDone}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType={animationsActive ? 'fade' : 'none'}
+      onRequestClose={onDone}
+    >
       <View style={styles.backdrop}>
-        <View style={styles.stage}>
-          {/* Upper ticket section */}
+        <ScrollView contentContainerStyle={styles.scrollWrap} showsVerticalScrollIndicator={false}>
           <View style={styles.upperTicket}>
             <View style={styles.topRow}>
               <TrimlyLogo variant="transparent" size={28} accessibilityLabel="Trimly" />
-              <View style={{ flex: 1 }}>
-                <AppText variant="subheading" weight="800" style={{ color: ANIMATION_COLORS.white }} numberOfLines={1}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <AppText variant="subheading" weight="800" style={{ color: ANIMATION_COLORS.white }} numberOfLines={2}>
                   {payload.salonName}
                 </AppText>
                 <AppText variant="micro" style={{ color: ANIMATION_COLORS.gold }}>
@@ -164,19 +197,30 @@ export function ScissorCutAnimation({
                 ]}
               >
                 <Ionicons name="checkmark" size={28} color={ANIMATION_COLORS.brown} />
-                <GoldenParticles active={sparklesActive} count={10} spread={54} duration={750} />
+                <GoldenParticles
+                  active={sparklesActive && burstActive}
+                  count={10}
+                  spread={54}
+                  duration={680}
+                />
               </Animated.View>
-              <AppText variant="heading" weight="800" style={{ color: ANIMATION_COLORS.brown }}>
+              <AppText variant="heading" weight="800" style={{ color: ANIMATION_COLORS.brown }} align="center">
                 Looking sharp!
               </AppText>
-              <AppText variant="caption" color="secondary" align="center">
+              <AppText variant="caption" style={styles.paperMuted} align="center">
                 Your service is complete. Thank you for choosing Trimly.
               </AppText>
             </View>
           </View>
 
-          {/* Horizontal dotted cutting line + sliding ORIGINAL golden Trimly scissors logo */}
-          <View style={styles.cutTrack}>
+          {/* Measured horizontal dotted cutting line + bounded original golden Trimly scissors logo */}
+          <View
+            style={styles.cutTrack}
+            onLayout={e => {
+              const w = e.nativeEvent.layout.width;
+              if (w > 80) setTrackWidth(w);
+            }}
+          >
             <View style={styles.dashedLine} />
             <Animated.View
               style={[
@@ -185,39 +229,41 @@ export function ScissorCutAnimation({
               ]}
             >
               <View style={styles.logoHalo}>
-                <TrimlyLogo variant="transparent" size={34} accessibilityLabel="Trimly Scissors" />
+                <TrimlyLogo variant="transparent" size={32} accessibilityLabel="Trimly Scissors" />
               </View>
             </Animated.View>
           </View>
 
-          {/* Lower stub section that separates and gently falls away */}
-          <Animated.View
-            style={[
-              styles.lowerStub,
-              {
-                opacity: stubOpacity,
-                transform: [{ translateY: stubDropY }, { rotate: rotateDeg }]
-              }
-            ]}
-          >
-            <AppText variant="caption" weight="700" style={{ color: ANIMATION_COLORS.brown }}>
-              #{payload.queueNumber} · {payload.servicesLabel || 'Service Complete'}
-            </AppText>
-            <AppText variant="micro" color="secondary">
-              Ticket stub detached
-            </AppText>
-          </Animated.View>
+          {/* Dedicated landing lane so the detached stub NEVER overlaps action buttons */}
+          <View style={styles.stubLane}>
+            <Animated.View
+              style={[
+                styles.lowerStub,
+                {
+                  opacity: stubOpacity,
+                  transform: [{ translateY: stubDropY }, { rotate: rotateDeg }]
+                }
+              ]}
+            >
+              <AppText variant="caption" weight="700" style={{ color: ANIMATION_COLORS.brown }}>
+                #{payload.queueNumber} · {payload.servicesLabel || 'Service Complete'}
+              </AppText>
+              <AppText variant="micro" style={styles.paperMuted}>
+                Ticket stub detached
+              </AppText>
+            </Animated.View>
+          </View>
 
           <View style={styles.actions}>
             <Button label="Rate Your Experience" variant="primary" fullWidth onPress={onRateExperience} />
             <Button label="View Receipt" variant="outline" fullWidth onPress={onViewReceipt} />
-            <TouchableOpacity onPress={onDone} style={styles.doneBtn}>
+            <TouchableOpacity onPress={onDone} style={styles.doneBtn} accessibilityRole="button">
               <AppText variant="caption" weight="700" style={{ color: ANIMATION_COLORS.gold }}>
                 Done
               </AppText>
             </TouchableOpacity>
           </View>
-        </View>
+        </ScrollView>
       </View>
     </Modal>
   );
@@ -227,10 +273,14 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(26, 14, 10, 0.86)',
-    justifyContent: 'center',
-    padding: 20
+    justifyContent: 'center'
   },
-  stage: { gap: 10 },
+  scrollWrap: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    padding: 20,
+    gap: 8
+  },
   upperTicket: {
     backgroundColor: ANIMATION_COLORS.cream,
     borderTopLeftRadius: 20,
@@ -251,6 +301,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8
   },
+  paperMuted: {
+    color: ANIMATION_COLORS.textSecondary
+  },
   checkCircle: {
     width: 56,
     height: 56,
@@ -261,9 +314,10 @@ const styles = StyleSheet.create({
     marginBottom: 4
   },
   cutTrack: {
-    height: 26,
+    height: 36,
     justifyContent: 'center',
     alignItems: 'center',
+    overflow: 'hidden',
     zIndex: 5
   },
   dashedLine: {
@@ -282,6 +336,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: ANIMATION_COLORS.gold
   },
+  stubLane: {
+    minHeight: 106,
+    justifyContent: 'flex-start',
+    paddingBottom: 12
+  },
   lowerStub: {
     backgroundColor: ANIMATION_COLORS.cream,
     borderBottomLeftRadius: 18,
@@ -293,6 +352,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 2
   },
-  actions: { marginTop: 18, gap: 8 },
-  doneBtn: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 20 }
+  actions: { marginTop: 8, gap: 8 },
+  doneBtn: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 22, minHeight: 44, justifyContent: 'center' }
 });

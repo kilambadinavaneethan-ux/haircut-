@@ -5,6 +5,8 @@ import { Button, Screen, SegmentedControl, useTabBarHeight, usePreferences } fro
 import { useFinance, usePlatformOps } from '../../../../governance';
 import { fetchFeesActivityBundle } from '../../services/adminFeesService';
 import { FeesOverviewTab } from './FeesOverviewTab';
+import { FeesOwnerWalletsTab } from './FeesOwnerWalletsTab';
+import { FeesPaymentControlsTab } from './FeesPaymentControlsTab';
 import { FeesSettingsTab } from './FeesSettingsTab';
 import { FeesSettlementsTab } from './FeesSettlementsTab';
 import { FeesWalletsTab } from './FeesWalletsTab';
@@ -88,7 +90,9 @@ export function FeesScreen({
     { key: 'overview', label: tFees('overview', lang) },
     { key: 'settlements', label: tFees('settlements', lang) },
     { key: 'wallets', label: tFees('wallets', lang) },
+    { key: 'owner_wallets', label: 'Owner Wallets' },
     { key: 'webhooks', label: tFees('webhooks', lang) },
+    { key: 'payment_controls', label: 'Payments' },
     { key: 'settings', label: tFees('settings', lang) }
   ];
 
@@ -158,7 +162,15 @@ export function FeesScreen({
 
       {activeTab === 'wallets' ? <FeesWalletsTab lang={lang} adminScope={adminScope} /> : null}
 
+      {activeTab === 'owner_wallets' ? (
+        <FeesOwnerWalletsTab adminScope={adminScope} />
+      ) : null}
+
       {activeTab === 'webhooks' ? <FeesWebhooksTab lang={lang} adminScope={adminScope} /> : null}
+
+      {activeTab === 'payment_controls' ? (
+        <FeesPaymentControlsTab adminScope={adminScope} />
+      ) : null}
 
       {activeTab === 'settings' ? (
         <FeesSettingsTab

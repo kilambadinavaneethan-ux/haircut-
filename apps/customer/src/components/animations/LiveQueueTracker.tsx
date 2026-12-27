@@ -3,11 +3,13 @@ import { Platform } from 'react-native';
 import type { QueueEntryWithDetails } from '@quickcut/shared';
 import {
   getNotificationPermissionStatus,
+  isWithinSilentHours,
   requestNotificationPermissions
 } from '../../services/notifications';
 import { resolveLiveQueueNotificationState } from './animationConfig';
 
 const LIVE_QUEUE_NOTIF_ID = 'trimly-live-queue-active';
+const LIVE_QUEUE_CHANNEL_ID = 'trimly-live-queue';
 
 interface ExpoNotifsApi {
   scheduleNotificationAsync?: (req: Record<string, unknown>) => Promise<string>;
@@ -38,12 +40,16 @@ export async function dismissLiveQueueNotification(): Promise<void> {
 
 /**
  * Syncs an ongoing-style local Android queue notification using server-confirmed
- * queue data. Updates ONLY when server status/estimate changes (never polls DB
- * every second), avoids duplicate notifications by reusing a single identifier,
- * and auto-dismisses on completed/cancelled/no_show/logout.
+ * queue data.
  *
- * Expo Go note: Android ongoing sticky channels work fully inside Expo dev/prod builds;
- * in Expo Go this gracefully falls back to standard local alerts and in-app UI.
+ * Fixes:
+ * - Cold-start inactive cleanup: always dismisses any stale notification once on mount.
+ * - Cancellation race: monotonic runId checked after EVERY await so an immediate
+ *   cancel/logout never lets a late permission lookup schedule a stale alert.
+ * - Permission recovery: writes lastSignatureRef ONLY after scheduling succeeds,
+ *   and skips repeated permission prompts after denial while still re-checking status.
+ * - Installed expo-notifications 58.1.12 channel routing: passes channelId in `trigger`.
+ * - Honest wait copy: never invents "0 ahead" / "You're next!" / "15 min" when unknown.
  */
 export function useLiveQueueNotificationTracker(params: {
   entry: QueueEntryWithDetails | null;
@@ -51,51 +57,81 @@ export function useLiveQueueNotificationTracker(params: {
   estimatedMinutes: number;
   enabled: boolean;
   isAuthenticated: boolean;
+  silentHoursEnabled?: boolean;
 }) {
   const lastSignatureRef = useRef<string | null>(null);
-  const { entry, peopleAhead, estimatedMinutes, enabled, isAuthenticated } = params;
+  const runIdRef = useRef(0);
+  const dismissedForInactiveRef = useRef(false);
+  const promptAttemptedRef = useRef(false);
+  const { entry, peopleAhead, estimatedMinutes, enabled, isAuthenticated, silentHoursEnabled } =
+    params;
 
   useEffect(() => {
+    const runId = ++runIdRef.current;
+
     const isActiveStatus =
       Boolean(entry) &&
       (entry?.status === 'waiting' || entry?.status === 'called' || entry?.status === 'in_service');
 
     if (!isAuthenticated || !enabled || !isActiveStatus || !entry) {
-      if (lastSignatureRef.current !== null) {
-        lastSignatureRef.current = null;
+      lastSignatureRef.current = null;
+      if (!dismissedForInactiveRef.current) {
+        dismissedForInactiveRef.current = true;
         void dismissLiveQueueNotification();
       }
       return;
     }
 
-    const shopName = entry.shop?.name || 'Trimly Salon';
-    const state = resolveLiveQueueNotificationState({
-      status: entry.status,
-      queueNumber: entry.queue_number,
-      shopName,
-      peopleAhead,
-      estimatedMinutes
-    });
+    dismissedForInactiveRef.current = false;
 
-    const sig = `${entry.id}|${entry.status}|${state.headline}|${Math.max(0, peopleAhead)}|${Math.max(0, estimatedMinutes)}`;
+    if (silentHoursEnabled && isWithinSilentHours()) {
+      return;
+    }
+
+    const hasServerEstimate = Number.isFinite(peopleAhead) && peopleAhead >= 0;
+    const hasServerMinutes = Number.isFinite(estimatedMinutes) && estimatedMinutes >= 0;
+    const shopName = entry.shop?.name || 'Trimly Salon';
+
+    const state =
+      entry.status === 'waiting' && (!hasServerEstimate || !hasServerMinutes)
+        ? {
+            headline: "You're in the queue.",
+            body: `Token #${entry.queue_number} • ${shopName} • Syncing wait time...`,
+            progressPct: 15
+          }
+        : resolveLiveQueueNotificationState({
+            status: entry.status,
+            queueNumber: entry.queue_number,
+            shopName,
+            peopleAhead: Math.max(0, peopleAhead),
+            estimatedMinutes: Math.max(0, estimatedMinutes)
+          });
+
+    const sig = `${entry.id}|${entry.status}|${state.headline}|${hasServerEstimate ? Math.round(peopleAhead) : 'u'}|${hasServerMinutes ? Math.round(estimatedMinutes) : 'u'}`;
     if (lastSignatureRef.current === sig) return;
-    lastSignatureRef.current = sig;
 
     void (async () => {
       const api = getNotificationsModule();
       if (!api?.scheduleNotificationAsync) return;
 
       let perm = await getNotificationPermissionStatus();
-      if (perm === 'denied') {
+      if (runId !== runIdRef.current) return;
+
+      if (perm === 'denied' && !promptAttemptedRef.current) {
+        promptAttemptedRef.current = true;
         const granted = await requestNotificationPermissions();
+        if (runId !== runIdRef.current) return;
         if (!granted) return;
         perm = 'granted';
       }
       if (perm !== 'granted') return;
 
+      // Reset prompt flag once granted so future revocation can be detected cleanly
+      promptAttemptedRef.current = false;
+
       if (Platform.OS === 'android' && api.setNotificationChannelAsync) {
         try {
-          await api.setNotificationChannelAsync('trimly-live-queue', {
+          await api.setNotificationChannelAsync(LIVE_QUEUE_CHANNEL_ID, {
             name: 'Trimly Live Queue Status',
             importance: api.AndroidImportance?.DEFAULT ?? 3,
             lockscreenVisibility: 1,
@@ -105,7 +141,10 @@ export function useLiveQueueNotificationTracker(params: {
         } catch {
           // Safe fallback inside Expo Go Android
         }
+        if (runId !== runIdRef.current) return;
       }
+
+      if (runId !== runIdRef.current) return;
 
       try {
         await api.scheduleNotificationAsync({
@@ -119,16 +158,22 @@ export function useLiveQueueNotificationTracker(params: {
               screen: 'live_queue',
               queueEntryId: entry.id,
               progressPct: state.progressPct
-            },
-            ...(Platform.OS === 'android' ? { channelId: 'trimly-live-queue' } : {})
+            }
           },
-          trigger: null
+          // expo-notifications 58.1.12 requires channelId inside Android trigger
+          trigger: Platform.OS === 'android' ? { channelId: LIVE_QUEUE_CHANNEL_ID } : null
         });
+        if (runId === runIdRef.current) {
+          lastSignatureRef.current = sig;
+        } else {
+          // Superseded during schedule call — clean up immediately
+          await dismissLiveQueueNotification();
+        }
       } catch {
-        // Never disrupt queue UX if notification scheduling is blocked by OS
+        // Leave lastSignatureRef unchanged so retry can occur on next update
       }
     })();
-  }, [enabled, entry, estimatedMinutes, isAuthenticated, peopleAhead]);
+  }, [enabled, entry, estimatedMinutes, isAuthenticated, peopleAhead, silentHoursEnabled]);
 }
 
 /**
@@ -140,6 +185,7 @@ export function LiveQueueTracker(props: {
   estimatedMinutes: number;
   enabled: boolean;
   isAuthenticated: boolean;
+  silentHoursEnabled?: boolean;
 }) {
   useLiveQueueNotificationTracker(props);
   return null;

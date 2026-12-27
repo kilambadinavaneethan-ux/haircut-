@@ -38,6 +38,7 @@ import { useOwnerOpsActions } from './useOwnerOpsActions';
 
 export type OwnerSubScreen =
   | null
+  | 'wallet'
   | 'reports'
   | 'expenses'
   | 'settlements'

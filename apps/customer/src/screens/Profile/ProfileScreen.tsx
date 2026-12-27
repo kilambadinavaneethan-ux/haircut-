@@ -56,6 +56,7 @@ import {
 } from './ProfileSettingsSections';
 import { FeedbackModal, type GuideTopicKey, SettingsGuideModal } from './SettingsInfoModals';
 import { SettingsRow, SettingsSection } from './SettingsPrimitives';
+import { ThemeSelectorCard } from './ThemeSelectorCard';
 
 interface ProfileScreenProps {
   profile: Profile | null;
@@ -82,6 +83,8 @@ interface ProfileScreenProps {
   onUpdateSettings?: (patch: Partial<CustomerSettings>) => void;
   onResetSettings?: () => void;
   onSyncData?: () => Promise<void> | void;
+  initialRoute?: SettingsRouteKey;
+  initialRouteNonce?: number;
   onBack?: () => void;
   onSignOut: () => void | Promise<void>;
 }
@@ -116,6 +119,8 @@ export function ProfileScreen({
   onUpdateSettings,
   onResetSettings,
   onSyncData,
+  initialRoute,
+  initialRouteNonce,
   onBack,
   onSignOut
 }: ProfileScreenProps) {
@@ -125,7 +130,13 @@ export function ProfileScreen({
   const { display, change } = usePreferences();
   const appVersion = useMemo(() => getCustomerAppVersionInfo(), []);
 
-  const [route, setRoute] = useState<SettingsRouteKey>('main');
+  const [route, setRoute] = useState<SettingsRouteKey>(initialRoute ?? 'main');
+
+  useEffect(() => {
+    if (initialRoute) {
+      setRoute(initialRoute);
+    }
+  }, [initialRoute, initialRouteNonce]);
   const [notice, setNotice] = useState<FeedbackNotice | null>(null);
   const [copiedId, setCopiedId] = useState(false);
 
@@ -352,8 +363,9 @@ export function ProfileScreen({
         style={[
           styles.header,
           {
-            backgroundColor: theme.colors.background,
-            borderBottomColor: theme.colors.borderSubtle
+            backgroundColor:
+              theme.mode === 'dark' ? theme.colors.headerBackground : theme.colors.background,
+            borderBottomColor: theme.colors.border
           }
         ]}
       >
@@ -365,7 +377,11 @@ export function ProfileScreen({
             accessibilityLabel={language === 'ta' ? 'சுயவிவரத்திற்குத் திரும்பு' : 'Back to Profile'}
             style={styles.backButton}
           >
-            <Ionicons name="arrow-back" size={22} color={theme.colors.text} />
+            <Ionicons
+              name="arrow-back"
+              size={22}
+              color={theme.mode === 'dark' ? theme.colors.accent : theme.colors.text}
+            />
           </TouchableOpacity>
         ) : null}
         <AppText variant="subheading" weight="800" color="primary">
@@ -701,22 +717,21 @@ export function ProfileScreen({
                   setRoute('privacy');
                 }}
               />
-              <SettingsRow
-                icon="moon-outline"
-                title={language === 'ta' ? 'இருண்ட பயன்முறை' : 'Dark Mode'}
-                trailing={
-                  <Switch
-                    value={display.mode === 'dark'}
-                    onValueChange={val => {
-                      change({ mode: val ? 'dark' : 'light' });
-                      showNotice('success', val ? 'Dark Mode enabled.' : 'Light Mode enabled.');
-                    }}
-                    accessibilityLabel="Dark Mode"
-                    trackColor={switchTrackColors}
-                    thumbColor={theme.colors.surface}
-                  />
-                }
-                isLast
+              <ThemeSelectorCard
+                value={display.themePreference}
+                resolvedMode={display.mode}
+                language={language}
+                onSelect={nextPref => {
+                  change({ themePreference: nextPref });
+                  showNotice(
+                    'success',
+                    nextPref === 'system'
+                      ? 'Theme set to System Default.'
+                      : nextPref === 'dark'
+                        ? 'Dark Mode enabled.'
+                        : 'Light Mode enabled.'
+                  );
+                }}
               />
             </SettingsSection>
 

@@ -75,18 +75,22 @@ export default function RootMonorepoApp() {
     const CustomerApp = loadSelectedApp('customer');
     return (
       <View key="customer" style={styles.fullScreenWrapper}>
-        <CustomerApp onBack={handleBackToApps} />
         {!isProd && __DEV__ ? (
-          <TouchableOpacity
-            style={styles.floatingBackButton}
-            onPress={handleBackToApps}
-            activeOpacity={0.8}
-            accessibilityLabel="Back to All Apps"
-          >
-            <Text style={styles.floatingBackButtonArrow}>←</Text>
-            <Text style={styles.floatingBackButtonText}>Back to All Apps</Text>
-          </TouchableOpacity>
+          <View style={styles.customerDevBar}>
+            <TouchableOpacity
+              style={styles.customerDevBackPill}
+              onPress={handleBackToApps}
+              activeOpacity={0.8}
+              accessibilityLabel="Back to All Apps"
+            >
+              <Text style={styles.floatingBackButtonArrow}>←</Text>
+              <Text style={styles.floatingBackButtonText}>Back to All Apps</Text>
+            </TouchableOpacity>
+          </View>
         ) : null}
+        <View style={styles.appContentFlex}>
+          <CustomerApp onBack={handleBackToApps} />
+        </View>
       </View>
     );
   }
@@ -318,6 +322,30 @@ const styles = StyleSheet.create({
   fullScreenWrapper: {
     flex: 1,
     backgroundColor: '#090D16'
+  },
+  appContentFlex: {
+    flex: 1
+  },
+  customerDevBar: {
+    backgroundColor: '#12100F',
+    paddingTop: Platform.OS === 'ios' ? 44 : 24,
+    paddingBottom: 6,
+    paddingHorizontal: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#3A2C23',
+    flexDirection: 'row',
+    alignItems: 'center'
+  },
+  customerDevBackPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#241914',
+    borderWidth: 1,
+    borderColor: '#49372C',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    gap: 5
   },
   floatingBackButton: {
     position: 'absolute',

@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
+  type BookingPaymentMode,
+  buildDualCheckoutButtonLabel,
+  calculateDualPaymentBreakdown,
   calculateWalletDeduction,
   CheckoutError,
   type CustomerWallet,
@@ -23,6 +26,7 @@ import {
 } from '@quickcut/ui';
 import type { BookingMode } from '../../hooks/useShopDetail';
 import { buildPaymentBreakdown, resolveFooterActionState } from '../../utils/salonBookingUi';
+import { PaymentOptionSelector } from './PaymentOptionSelector';
 
 interface JoinQueueFooterProps {
   fee: number | null;
@@ -49,6 +53,10 @@ interface JoinQueueFooterProps {
   paymentSource?: 'wallet' | 'online';
   onChangePaymentSource?: (source: 'wallet' | 'online') => void;
   onOpenAddMoney?: () => void;
+  bookingPaymentMode?: BookingPaymentMode;
+  onChangeBookingPaymentMode?: (mode: BookingPaymentMode) => void;
+  fullOnlineEnabled?: boolean;
+  fullOnlineDisabledReason?: string | null;
 }
 
 export function JoinQueueFooter({
@@ -75,7 +83,11 @@ export function JoinQueueFooter({
   walletMode = 'sandbox',
   paymentSource = 'online',
   onChangePaymentSource,
-  onOpenAddMoney
+  onOpenAddMoney,
+  bookingPaymentMode,
+  onChangeBookingPaymentMode,
+  fullOnlineEnabled = false,
+  fullOnlineDisabledReason = 'Online service payments are enabled once salon bank verification is complete.'
 }: JoinQueueFooterProps) {
   const theme = useTheme();
   const { stack, short, usableHeight } = useResponsiveLayout();
@@ -83,6 +95,12 @@ export function JoinQueueFooter({
   const { display } = usePreferences();
   const lang = display.language;
   const [expanded, setExpanded] = useState(false);
+  const [localPaymentMode, setLocalPaymentMode] = useState<BookingPaymentMode>('pay_at_salon');
+  const activePaymentMode = bookingPaymentMode ?? localPaymentMode;
+  const handleSelectPaymentMode = (next: BookingPaymentMode) => {
+    setLocalPaymentMode(next);
+    onChangeBookingPaymentMode?.(next);
+  };
 
   const effectiveFee = fee == null ? null : feesEnabled ? fee : 0;
   const feePaise = effectiveFee ?? 0;
@@ -160,6 +178,46 @@ export function JoinQueueFooter({
       })
     : null;
 
+  const payAtSalonBreakdown = showSummary
+    ? calculateDualPaymentBreakdown({
+        serviceAmountPaise: multiSummary.finalServicePaise,
+        convenienceFeePaise: effectiveFee,
+        feesEnabled,
+        paymentMode: 'pay_at_salon',
+        walletCashAvailablePaise: wallet?.cash_paise ?? 0,
+        walletCreditsAvailablePaise: wallet?.credits_paise ?? 0,
+        useWallet: paymentSource === 'wallet'
+      })
+    : null;
+
+  const fullOnlineBreakdown = showSummary
+    ? calculateDualPaymentBreakdown({
+        serviceAmountPaise: multiSummary.finalServicePaise,
+        convenienceFeePaise: effectiveFee,
+        feesEnabled,
+        paymentMode: 'pay_full_online',
+        walletCashAvailablePaise: wallet?.cash_paise ?? 0,
+        walletCreditsAvailablePaise: wallet?.credits_paise ?? 0,
+        useWallet: paymentSource === 'wallet'
+      })
+    : null;
+
+  const effectiveActiveBreakdown =
+    activePaymentMode === 'pay_full_online' && fullOnlineEnabled
+      ? fullOnlineBreakdown
+      : payAtSalonBreakdown;
+
+  const ctaButtonLabel =
+    actionState.actionKind === 'submit_booking' && effectiveActiveBreakdown
+      ? buildDualCheckoutButtonLabel({
+          paymentMode: effectiveActiveBreakdown.paymentMode,
+          bookingKind: bookingMode,
+          razorpayDuePaise: effectiveActiveBreakdown.razorpayDuePaise,
+          totalOnlineNowPaise: effectiveActiveBreakdown.payOnlineNowPaise,
+          busy: isJoining
+        })
+      : actionState.label;
+
   const durationText = `${multiSummary.totalDurationMinutes} min`;
 
   const handlePrimaryPress = () => {
@@ -232,6 +290,18 @@ export function JoinQueueFooter({
                 {translate('convenience_fee_loading', lang)}
               </AppText>
             </View>
+          ) : null}
+
+          {payAtSalonBreakdown && fullOnlineBreakdown ? (
+            <PaymentOptionSelector
+              selectedMode={fullOnlineEnabled ? activePaymentMode : 'pay_at_salon'}
+              onSelectMode={handleSelectPaymentMode}
+              payAtSalonBreakdown={payAtSalonBreakdown}
+              fullOnlineBreakdown={fullOnlineBreakdown}
+              fullOnlineEnabled={fullOnlineEnabled}
+              fullOnlineDisabledReason={fullOnlineDisabledReason}
+              language={lang}
+            />
           ) : null}
 
           {breakdown ? (
@@ -441,7 +511,7 @@ export function JoinQueueFooter({
         </View>
       </Summary>
       <Button
-        label={actionState.label}
+        label={ctaButtonLabel}
         variant={actionState.actionKind === 'view_queue' ? 'outline' : 'primary'}
         size="lg"
         loading={isJoining}
@@ -542,7 +612,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
     borderColor: '#D6CBBF',
-    backgroundColor: '#FAF8F3'
+    backgroundColor: 'transparent'
   },
   paySourceActive: {
     backgroundColor: '#3B2115',

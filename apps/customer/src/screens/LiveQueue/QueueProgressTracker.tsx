@@ -3,6 +3,7 @@ import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type QueueEntryWithDetails } from '@quickcut/shared';
 import { useResponsiveLayout, AppText, useTheme } from '@quickcut/ui';
+import { useTrimlyAnimationsOptional } from '../../components/animations';
 import { type QueueProgressStepState, resolveQueueProgressSteps } from '../../utils/queueUi';
 
 interface QueueProgressTrackerProps {
@@ -13,9 +14,15 @@ interface QueueProgressTrackerProps {
 export function QueueProgressTracker({ status, checkedInAt }: QueueProgressTrackerProps) {
   const theme = useTheme();
   const { stack } = useResponsiveLayout();
+  const anim = useTrimlyAnimationsOptional();
+  const animationsActive = anim?.animationsActive ?? true;
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
+    if (!animationsActive) {
+      pulseAnim.setValue(1);
+      return;
+    }
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
@@ -34,7 +41,7 @@ export function QueueProgressTracker({ status, checkedInAt }: QueueProgressTrack
     );
     loop.start();
     return () => loop.stop();
-  }, [pulseAnim]);
+  }, [animationsActive, pulseAnim]);
 
   const steps = resolveQueueProgressSteps({ status, checkedInAt });
 

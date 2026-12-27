@@ -83,13 +83,13 @@ const styles = StyleSheet.create({
   pill: {
     position: 'absolute',
     left: 10,
-    bottom: 6,
+    bottom: 2,
     borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
     zIndex: 99998,
     elevation: 6,
-    opacity: 0.9
+    opacity: 0.72
   },
   pillText: {
     color: '#FFFFFF',

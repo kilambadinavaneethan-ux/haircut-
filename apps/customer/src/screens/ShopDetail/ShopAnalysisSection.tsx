@@ -88,8 +88,16 @@ export function ShopAnalysisSection({ shopId }: ShopAnalysisSectionProps) {
               style={[
                 styles.audienceChip,
                 {
-                  backgroundColor: active ? '#381B15' : theme.colors.surface,
-                  borderColor: active ? '#381B15' : theme.colors.border
+                  backgroundColor: active
+                    ? theme.mode === 'dark'
+                      ? '#332721'
+                      : '#381B15'
+                    : theme.colors.surface,
+                  borderColor: active
+                    ? theme.mode === 'dark'
+                      ? theme.colors.accent
+                      : '#381B15'
+                    : theme.colors.border
                 }
               ]}
             >
@@ -213,7 +221,7 @@ export function ShopAnalysisSection({ shopId }: ShopAnalysisSectionProps) {
                       styles.barFill,
                       {
                         width: `${pct ?? 0}%`,
-                        backgroundColor: pct !== null && pct >= 80 ? '#381B15' : '#C9A968'
+                        backgroundColor: pct !== null && pct >= 80 ? theme.colors.ink : theme.colors.accent
                       }
                     ]}
                   />
@@ -282,8 +290,8 @@ export function ShopAnalysisSection({ shopId }: ShopAnalysisSectionProps) {
         onPress={() => setShowExplainer(v => !v)}
         style={styles.explainerBtn}
       >
-        <Ionicons name="information-circle-outline" size={16} color="#381B15" />
-        <AppText variant="caption" weight="700" style={{ color: '#381B15' }}>
+        <Ionicons name="information-circle-outline" size={16} color={theme.colors.ink} />
+        <AppText variant="caption" weight="700" style={{ color: theme.colors.ink }}>
           How is the Trimly Score calculated?
         </AppText>
       </TouchableOpacity>

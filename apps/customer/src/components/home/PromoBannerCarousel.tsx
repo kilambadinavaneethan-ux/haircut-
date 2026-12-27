@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { Language } from '@quickcut/shared';
-import { useResponsiveLayout, AppText } from '@quickcut/ui';
+import { useResponsiveLayout, AppText, useTheme } from '@quickcut/ui';
 import { PROMO_BANNERS, type PromoBannerAction, TRIMLY_COLORS } from '../../constants/homeRedesign';
 
 interface PromoBannerCarouselProps {
@@ -20,6 +20,7 @@ interface PromoBannerCarouselProps {
 }
 
 export function PromoBannerCarousel({ language = 'en', onPressBanner }: PromoBannerCarouselProps) {
+  const theme = useTheme();
   const { usableWidth, stack } = useResponsiveLayout();
   const [viewport, setViewport] = useState(usableWidth);
   const cardWidth = Math.max(1, viewport - 32);
@@ -125,7 +126,18 @@ export function PromoBannerCarousel({ language = 'en', onPressBanner }: PromoBan
         {PROMO_BANNERS.map((banner, idx) => (
           <View
             key={banner.id}
-            style={[styles.dot, idx === activeIndex ? styles.dotActive : styles.dotInactive]}
+            style={[
+              styles.dot,
+              idx === activeIndex
+                ? [
+                    styles.dotActive,
+                    { backgroundColor: theme.mode === 'dark' ? '#E4BA68' : TRIMLY_COLORS.darkBrown }
+                  ]
+                : [
+                    styles.dotInactive,
+                    { backgroundColor: theme.mode === 'dark' ? '#49372C' : '#D4C7B8' }
+                  ]
+            ]}
           />
         ))}
       </View>
