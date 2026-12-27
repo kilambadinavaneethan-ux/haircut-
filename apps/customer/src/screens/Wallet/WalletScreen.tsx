@@ -19,7 +19,7 @@ import {
   type WalletLedgerEntry,
   type WalletSettings
 } from '@quickcut/shared';
-import { AppText, ErrorBanner, TrimlyLogo, usePreferences, useTheme } from '@quickcut/ui';
+import { AppText, ChangeHighlight, ErrorBanner, TrimlyLogo, usePreferences, useTheme } from '@quickcut/ui';
 import { TrimlyLoader } from '../../components/loading';
 import { useTrimlyAnimationsOptional } from '../../components/animations';
 import { AddMoneyModal } from './AddMoneyModal';
@@ -326,9 +326,11 @@ export function WalletScreen({
                 Unavailable
               </AppText>
             ) : (
-              <AppText variant="display" weight="800" style={styles.balanceValue}>
-                {formatCurrencyINR(availablePaise, 2)}
-              </AppText>
+              <ChangeHighlight changeKey={availablePaise}>
+                <AppText variant="display" weight="800" style={styles.balanceValue}>
+                  {formatCurrencyINR(availablePaise, 2)}
+                </AppText>
+              </ChangeHighlight>
             )}
           </View>
 

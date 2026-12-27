@@ -6,6 +6,7 @@ import {
   type AppStateStatus,
   BackHandler,
   Easing,
+  PanResponder,
   StyleSheet,
   View
 } from 'react-native';
@@ -15,7 +16,6 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { formatCurrencyINR, generateQueueQRPayload, getAvailableWalletBalancePaise, getSupabaseClient, resolveDeviceCoordinates } from '@quickcut/shared';
 import {
   AppText,
-  FloatingTabBar,
   openDeviceLocationSettings,
   TrimlyLogo,
   usePreferences,
@@ -25,9 +25,12 @@ import {
 import { LocationPickerSheet } from '../components/LocationPickerSheet';
 import { LiveQueueTracker, useTrimlyAnimationsOptional } from '../components/animations';
 import {
+  AnimatedBottomTabBar,
   type FloatingMenuItemKey,
   FloatingSideMenu,
-  useFloatingMenu
+  type TabShortcutAction,
+  useFloatingMenu,
+  useSmartNavigation
 } from '../components/navigation';
 import { getCustomerAppVersionInfo, type SettingsRouteKey } from '../utils/settingsUi';
 import {
@@ -98,6 +101,24 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   const appStateRef = useRef<string>(AppState.currentState || 'active');
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [currentTab, setCurrentTab] = useState<CustomerTabKey>('home');
+  const [previousTab, setPreviousTab] = useState<Exclude<CustomerTabKey, 'profile'>>('home');
+  const [visitedTabs, setVisitedTabs] = useState<Record<CustomerTabKey, boolean>>({
+    home: true,
+    live_queue: false,
+    history: false,
+    profile: false
+  });
+  const smartNav = useSmartNavigation();
+  const selectTab = useCallback((next: CustomerTabKey) => {
+    smartNav.expandBar();
+    setCurrentTab(curr => {
+      if (next === 'profile' && curr !== 'profile') {
+        setPreviousTab(curr);
+      }
+      return next;
+    });
+    setVisitedTabs(prev => (prev[next] ? prev : { ...prev, [next]: true }));
+  }, [smartNav]);
   const [detailShop, setDetailShop] = useState<ShopWithQueueInfo | null>(null);
   const [detailBookingMode, setDetailBookingMode] = useState<'live_queue' | 'appointment'>(
     'live_queue'
@@ -173,11 +194,13 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   const appVersionInfo = React.useMemo(() => getCustomerAppVersionInfo(), []);
   const prevActiveIdRef = useRef<string | null>(null);
 
-  const openProfileAt = useCallback((subRoute: SettingsRouteKey) => {
+  const navigateToProfile = useCallback((subRoute: SettingsRouteKey = 'main') => {
+    selectTab('profile');
     setProfileSubRoute(subRoute);
     setProfileRouteNonce(n => n + 1);
-    setCurrentTab('profile');
-  }, []);
+  }, [selectTab]);
+
+  const openProfileAt = navigateToProfile;
 
   const handleFloatingMenuSelect = useCallback(
     (key: FloatingMenuItemKey) => {
@@ -185,10 +208,10 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       floatingMenu.close(() => {
         switch (key) {
           case 'bookings':
-            setCurrentTab('history');
+            selectTab('history');
             break;
           case 'live_queue':
-            setCurrentTab('live_queue');
+            selectTab('live_queue');
             break;
           case 'favourites':
             setFavouritesScreenVisible(true);
@@ -629,6 +652,10 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         setDetailModalVisible(false);
         return true;
       }
+      if (currentTab === 'profile') {
+        setCurrentTab(previousTab);
+        return true;
+      }
       if (currentTab !== 'home') {
         setCurrentTab('home');
         return true;
@@ -641,7 +668,207 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     });
 
     return () => subscription.remove();
-  }, [floatingMenu, walletScreenVisible, detailModalVisible, currentTab, onBack]);
+  }, [floatingMenu, walletScreenVisible, detailModalVisible, currentTab, previousTab, onBack]);
+
+  // Horizontal swipe-between-tabs (Home <-> My Queue <-> History <-> Profile)
+  // Placed before early returns to obey React Rules of Hooks strictly.
+  const TAB_ORDER: readonly CustomerTabKey[] = ['home', 'live_queue', 'history', 'profile'];
+  const swipeGuardRef = useRef({
+    enabled: true,
+    currentTab: 'home' as CustomerTabKey
+  });
+  swipeGuardRef.current = {
+    enabled:
+      smartNav.preferences.swipeBetweenTabs &&
+      !detailModalVisible &&
+      !floatingMenu.isOpen &&
+      !walletScreenVisible &&
+      !giftCardsVisible &&
+      !favouritesScreenVisible &&
+      !(currentTab === 'home' && discovery.shopViewMode === 'map'),
+    currentTab
+  };
+  const selectTabRef = useRef(selectTab);
+  selectTabRef.current = selectTab;
+  const tabSwipePanResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_evt, g) =>
+        swipeGuardRef.current.enabled &&
+        Math.abs(g.dx) > 22 &&
+        Math.abs(g.dx) > Math.abs(g.dy) * 2.4,
+      onPanResponderRelease: (_evt, g) => {
+        if (!swipeGuardRef.current.enabled) return;
+        const idx = TAB_ORDER.indexOf(swipeGuardRef.current.currentTab);
+        if (idx < 0) return;
+        if ((g.dx < -64 || g.vx < -0.5) && idx < TAB_ORDER.length - 1) {
+          selectTabRef.current(TAB_ORDER[idx + 1]);
+        } else if ((g.dx > 64 || g.vx > 0.5) && idx > 0) {
+          selectTabRef.current(TAB_ORDER[idx - 1]);
+        }
+      }
+    })
+  ).current;
+
+  const shortcutsByTab = React.useMemo<
+    Partial<Record<CustomerTabKey, readonly TabShortcutAction[]>>
+  >(
+    () => ({
+      home: [
+        {
+          key: 'search',
+          labelEn: 'Search Salons',
+          labelTa: 'சலூன்களைத் தேடு',
+          icon: 'search-outline',
+          onPress: () => {
+            discovery.setShopViewMode('list');
+            selectTab('home');
+          }
+        },
+        {
+          key: 'nearby',
+          labelEn: 'Nearby Salons',
+          labelTa: 'அருகிலுள்ள சலூன்கள்',
+          icon: 'navigate-outline',
+          onPress: () => {
+            discovery.setShopViewMode('list');
+            selectTab('home');
+          }
+        },
+        {
+          key: 'map',
+          labelEn: 'Open Map',
+          labelTa: 'வரைபடத்தைத் திற',
+          icon: 'map-outline',
+          onPress: () => {
+            if (isMapViewSupported()) discovery.setShopViewMode('map');
+            selectTab('home');
+          }
+        },
+        {
+          key: 'favourites',
+          labelEn: 'Favourite Salons',
+          labelTa: 'விருப்பமான சலூன்கள்',
+          icon: 'heart-outline',
+          onPress: () => setFavouritesScreenVisible(true)
+        },
+        {
+          key: 'book_again',
+          labelEn: 'Book Again',
+          labelTa: 'மீண்டும் முன்பதிவு',
+          icon: 'repeat-outline',
+          onPress: () => selectTab('history')
+        }
+      ],
+      live_queue: activeQueueEntry
+        ? [
+            {
+              key: 'track',
+              labelEn: 'Track My Queue',
+              labelTa: 'வரிசையைக் கண்காணி',
+              icon: 'ticket-outline',
+              onPress: () => selectTab('live_queue')
+            },
+            {
+              key: 'details',
+              labelEn: 'View Booking Details',
+              labelTa: 'முன்பதிவு விவரம்',
+              icon: 'information-circle-outline',
+              onPress: () => selectTab('live_queue')
+            },
+            {
+              key: 'upcoming',
+              labelEn: 'Upcoming Appointments',
+              labelTa: 'வரவிருக்கும் முன்பதிவுகள்',
+              icon: 'calendar-outline',
+              onPress: () => selectTab('history')
+            }
+          ]
+        : [
+            {
+              key: 'find',
+              labelEn: 'Find a Salon',
+              labelTa: 'சலூனைக் கண்டறி',
+              icon: 'search-outline',
+              onPress: () => selectTab('home')
+            },
+            {
+              key: 'join',
+              labelEn: 'Join a Queue',
+              labelTa: 'வரிசையில் சேர்',
+              icon: 'flash-outline',
+              onPress: () => selectTab('home')
+            },
+            {
+              key: 'book_appt',
+              labelEn: 'Book Appointment',
+              labelTa: 'முன்பதிவு செய்',
+              icon: 'calendar-outline',
+              onPress: () => selectTab('home')
+            }
+          ],
+      history: [
+        {
+          key: 'bookings',
+          labelEn: 'Booking History',
+          labelTa: 'முன்பதிவு வரலாறு',
+          icon: 'calendar-outline',
+          onPress: () => selectTab('history')
+        },
+        {
+          key: 'payments',
+          labelEn: 'Payment History',
+          labelTa: 'கட்டண வரலாறு',
+          icon: 'card-outline',
+          onPress: () => setWalletScreenVisible(true)
+        },
+        {
+          key: 'completed',
+          labelEn: 'Completed Services',
+          labelTa: 'முடிந்த சேவைகள்',
+          icon: 'checkmark-done-outline',
+          onPress: () => selectTab('history')
+        },
+        {
+          key: 'rebook',
+          labelEn: 'Book Again',
+          labelTa: 'மீண்டும் முன்பதிவு',
+          icon: 'repeat-outline',
+          onPress: () => selectTab('history')
+        }
+      ],
+      profile: [
+        {
+          key: 'wallet',
+          labelEn: 'My Wallet',
+          labelTa: 'என் பணப்பை',
+          icon: 'wallet-outline',
+          onPress: () => setWalletScreenVisible(true)
+        },
+        {
+          key: 'favs',
+          labelEn: 'Favourite Salons',
+          labelTa: 'விருப்பமான சலூன்கள்',
+          icon: 'heart-outline',
+          onPress: () => setFavouritesScreenVisible(true)
+        },
+        {
+          key: 'theme',
+          labelEn: 'Appearance & Theme',
+          labelTa: 'தோற்றம் & தீம்',
+          icon: 'color-palette-outline',
+          onPress: () => openProfileAt('main')
+        },
+        {
+          key: 'settings',
+          labelEn: 'Settings',
+          labelTa: 'அமைப்புகள்',
+          icon: 'options-outline',
+          onPress: () => openProfileAt('preferences')
+        }
+      ]
+    }),
+    [activeQueueEntry, discovery, openProfileAt, selectTab]
+  );
 
   // Single continuous scene: cinematic splash resolves auth in parallel and either
   // exits straight to Home (authenticated) or morphs smoothly into the Login sheet.
@@ -681,7 +908,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         onLoadMore={customerWallet.loadMoreTransactions}
         onOpenSupportForTxn={() => {
           setWalletScreenVisible(false);
-          setCurrentTab('profile');
+          navigateToProfile('support');
         }}
       />
     );
@@ -771,7 +998,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   const handleQueueJoined = async () => {
     setHistoryRefreshKey(k => k + 1);
     await Promise.all([loadActiveTicket(), discovery.loadShops()]);
-    setCurrentTab('live_queue');
+    selectTab('live_queue');
   };
 
   const handleUpdateSettings = (patch: Partial<CustomerSettings>) => {
@@ -817,7 +1044,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         onLoadMore={customerWallet.loadMoreTransactions}
         onOpenSupportForTxn={() => {
           setWalletScreenVisible(false);
-          setCurrentTab('profile');
+          navigateToProfile('support');
         }}
       />
     );
@@ -831,10 +1058,19 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       : 'dark';
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+    <View
+      {...tabSwipePanResponder.panHandlers}
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
+    >
       <StatusBar style={statusBarStyle} />
 
-      {currentTab === 'home' ? (
+      {/* Home stays mounted so scroll position, map zoom, search & filters are preserved across tabs */}
+      <View
+        style={[
+          styles.container,
+          currentTab !== 'home' ? styles.hiddenTab : undefined
+        ]}
+      >
         <DiscoverScreen
           onBack={onBack}
           isMenuOpen={floatingMenu.isOpen}
@@ -883,15 +1119,15 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onLocateMe={handleUseCurrentLocationFromHome}
           onRefresh={handleRefreshShopsAndTicket}
           onOpenShopDetail={handleOpenShopDetail}
-          onNavigateToLiveQueue={() => setCurrentTab('live_queue')}
-          onNavigateToProfile={() => setCurrentTab('profile')}
+          onNavigateToLiveQueue={() => selectTab('live_queue')}
+          onNavigateToProfile={() => navigateToProfile('main')}
         />
-      ) : (
+      </View>
+
+      {currentTab !== 'home' ? (
         <SafeAreaView
           style={[styles.container, { backgroundColor: theme.colors.background }]}
-          edges={
-            currentTab === 'profile' ? ['top', 'left', 'right', 'bottom'] : ['top', 'left', 'right']
-          }
+          edges={['top', 'left', 'right']}
         >
           {currentTab !== 'profile' && currentTab !== 'live_queue' ? (
             <View
@@ -930,101 +1166,129 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
               }
             ]}
           >
-            {currentTab === 'live_queue' ? (
-              <LiveQueueScreen
-                ticketState={ticketState}
-                activeEntry={activeQueueEntry}
-                recentTerminalEntry={recentTerminalEntry}
-                upcomingAppointment={upcomingAppointment}
-                onDismissTerminalEntry={dismissTerminalEntry}
-                pendingOrder={pendingOrder}
-                loadingTicket={loadingTicket}
-                checkingPayment={checkingPayment}
-                ticketError={ticketError}
-                errorMessage={ticketErrorMessage}
-                paymentActionError={paymentActionError}
-                lastSyncedAt={lastSyncedAt}
-                autoRefreshEnabled={settings.autoRefreshLiveQueue}
-                alertOptions={{
-                  enabled: settings.queueTurnAlerts,
-                  sound: settings.chairReadySound,
-                  haptics: settings.hapticsEnabled,
-                  silentHours: settings.silentHoursEnabled
-                }}
-                onRefresh={loadActiveTicket}
-                onCheckPaymentStatus={checkPendingPaymentStatus}
-                onCancelPendingOrder={cancelPendingOrderNow}
-                onNavigateToShops={() => setCurrentTab('home')}
-                onNavigateToHistory={() => setCurrentTab('history')}
-                onSignOut={signOut}
-              />
+            {visitedTabs.live_queue ? (
+              <View
+                style={[
+                  styles.container,
+                  currentTab !== 'live_queue' ? styles.hiddenTab : undefined
+                ]}
+              >
+                <LiveQueueScreen
+                  ticketState={ticketState}
+                  activeEntry={activeQueueEntry}
+                  recentTerminalEntry={recentTerminalEntry}
+                  upcomingAppointment={upcomingAppointment}
+                  onDismissTerminalEntry={dismissTerminalEntry}
+                  pendingOrder={pendingOrder}
+                  loadingTicket={loadingTicket}
+                  checkingPayment={checkingPayment}
+                  ticketError={ticketError}
+                  errorMessage={ticketErrorMessage}
+                  paymentActionError={paymentActionError}
+                  lastSyncedAt={lastSyncedAt}
+                  autoRefreshEnabled={settings.autoRefreshLiveQueue}
+                  alertOptions={{
+                    enabled: settings.queueTurnAlerts,
+                    sound: settings.chairReadySound,
+                    haptics: settings.hapticsEnabled,
+                    silentHours: settings.silentHoursEnabled
+                  }}
+                  onRefresh={loadActiveTicket}
+                  onCheckPaymentStatus={checkPendingPaymentStatus}
+                  onCancelPendingOrder={cancelPendingOrderNow}
+                  onNavigateToShops={() => selectTab('home')}
+                  onNavigateToHistory={() => selectTab('history')}
+                  onSignOut={signOut}
+                />
+              </View>
             ) : null}
 
-            {currentTab === 'history' ? (
-              <HistoryScreen
-                customerId={sessionUser.id}
-                refreshKey={historyRefreshKey}
-                favouriteSalonIds={customerFavourites.favouriteSalonIds}
-                onToggleFavouriteSalon={shopId => {
-                  void customerFavourites.toggleFavouriteSalon(shopId);
-                }}
-                onNavigateToLiveQueue={() => setCurrentTab('live_queue')}
-                onRebookShop={handleRebookShop}
-              />
+            {visitedTabs.history ? (
+              <View
+                style={[
+                  styles.container,
+                  currentTab !== 'history' ? styles.hiddenTab : undefined
+                ]}
+              >
+                <HistoryScreen
+                  customerId={sessionUser.id}
+                  refreshKey={historyRefreshKey}
+                  favouriteSalonIds={customerFavourites.favouriteSalonIds}
+                  onToggleFavouriteSalon={shopId => {
+                    void customerFavourites.toggleFavouriteSalon(shopId);
+                  }}
+                  onNavigateToLiveQueue={() => selectTab('live_queue')}
+                  onRebookShop={handleRebookShop}
+                />
+              </View>
             ) : null}
 
-            {currentTab === 'profile' ? (
-              <ProfileScreen
-                profile={profile}
-                email={sessionUser.email}
-                googleAvatarUrl={sessionUser.googleAvatarUrl}
-                profileError={profileError}
-                wallet={customerWallet.wallet}
-                walletSettings={customerWallet.settings}
-                loadingWallet={customerWallet.loadingWallet}
-                walletError={customerWallet.walletError}
-                upcomingAppointmentsCount={upcomingAppointment ? 1 : 0}
-                availableGiftCardsCount={
-                  customerWallet.giftCards.filter(
-                    g => g.status === 'active' && g.amount_paise > 0
-                  ).length
-                }
-                totalFavouritesCount={customerFavourites.totalFavouritesCount}
-                settings={settings}
-                onRetryProfile={refreshProfile}
-                onRetryWallet={() => void customerWallet.refreshWallet()}
-                onOpenWallet={() => setWalletScreenVisible(true)}
-                onOpenGiftCards={() => setGiftCardsVisible(true)}
-                onOpenFavourites={() => setFavouritesScreenVisible(true)}
-                onNavigateToHome={() => setCurrentTab('home')}
-                onNavigateToLiveQueue={() => setCurrentTab('live_queue')}
-                onNavigateToHistory={() => setCurrentTab('history')}
-                onProfileUpdated={setProfile}
-                onUpdateSettings={handleUpdateSettings}
-                onResetSettings={handleResetSettings}
-                onSyncData={handleRefreshShopsAndTicket}
-                initialRoute={profileSubRoute}
-                initialRouteNonce={profileRouteNonce}
-                onBack={() => setCurrentTab('home')}
-                onSignOut={signOut}
-              />
+            {visitedTabs.profile ? (
+              <View
+                style={[
+                  styles.container,
+                  currentTab !== 'profile' ? styles.hiddenTab : undefined
+                ]}
+              >
+                <ProfileScreen
+                  profile={profile}
+                  email={sessionUser.email}
+                  googleAvatarUrl={sessionUser.googleAvatarUrl}
+                  profileError={profileError}
+                  wallet={customerWallet.wallet}
+                  walletSettings={customerWallet.settings}
+                  loadingWallet={customerWallet.loadingWallet}
+                  walletError={customerWallet.walletError}
+                  upcomingAppointmentsCount={upcomingAppointment ? 1 : 0}
+                  availableGiftCardsCount={
+                    customerWallet.giftCards.filter(
+                      g => g.status === 'active' && g.amount_paise > 0
+                    ).length
+                  }
+                  totalFavouritesCount={customerFavourites.totalFavouritesCount}
+                  settings={settings}
+                  onRetryProfile={refreshProfile}
+                  onRetryWallet={() => void customerWallet.refreshWallet()}
+                  onOpenWallet={() => setWalletScreenVisible(true)}
+                  onOpenGiftCards={() => setGiftCardsVisible(true)}
+                  onOpenFavourites={() => setFavouritesScreenVisible(true)}
+                  onNavigateToHome={() => selectTab('home')}
+                  onNavigateToLiveQueue={() => selectTab('live_queue')}
+                  onNavigateToHistory={() => selectTab('history')}
+                  onProfileUpdated={setProfile}
+                  onUpdateSettings={handleUpdateSettings}
+                  onResetSettings={handleResetSettings}
+                  onSyncData={handleRefreshShopsAndTicket}
+                  initialRoute={profileSubRoute}
+                  initialRouteNonce={profileRouteNonce}
+                  onSignOut={signOut}
+                />
+              </View>
             ) : null}
           </Animated.View>
         </SafeAreaView>
-      )}
+      ) : null}
 
-      <View
-        pointerEvents="box-none"
-        style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 8) }]}
-      >
-        <FloatingTabBar
-          tabs={tabsWithStatus}
-          activeTab={currentTab}
-          onSelectTab={setCurrentTab}
-          embedded
-          compact
-        />
-      </View>
+      {/* Floating Capsule Bottom Navigation: 4 Tabs (Home, My Queue, History, Profile) */}
+      <AnimatedBottomTabBar
+        activeTab={currentTab}
+        onSelectTab={selectTab}
+        shortcutsByTab={shortcutsByTab}
+        hasActiveQueue={Boolean(activeQueueEntry)}
+        queueStatusKey={
+          activeQueueEntry
+            ? `${activeQueueEntry.id}:${activeQueueEntry.status}:${activeQueueEntry.people_ahead ?? -1}`
+            : null
+        }
+        queueApproaching={Boolean(
+          activeQueueEntry &&
+            (activeQueueEntry.status === 'called' ||
+              (activeQueueEntry.status === 'waiting' &&
+                (activeQueueEntry.people_ahead ?? 99) <= 1))
+        )}
+        animationsEnabled={anim?.animationsActive ?? true}
+        hapticsEnabled={anim?.preferences.hapticsEnabled ?? settings.hapticsEnabled}
+      />
 
       <GiftCardsModal
         visible={giftCardsVisible}
@@ -1107,6 +1371,11 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         hasActiveTicket={!!activeQueueEntry}
         activeTicketNumber={activeQueueEntry?.queue_number}
         activeShopName={activeQueueEntry?.shop?.name}
+        wallet={customerWallet.wallet}
+        onOpenAddMoney={() => {
+          setDetailModalVisible(false);
+          setWalletScreenVisible(true);
+        }}
         onClose={() => {
           setDetailModalVisible(false);
           setHistoryRefreshKey(k => k + 1);
@@ -1187,5 +1456,8 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     bottom: 0
+  },
+  hiddenTab: {
+    display: 'none'
   }
 });

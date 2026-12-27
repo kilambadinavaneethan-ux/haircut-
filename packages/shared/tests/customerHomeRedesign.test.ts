@@ -343,5 +343,5 @@ test('Test 7: Redesigned DiscoverScreen, ShopCard, ShopDetailHeader, and RootNav
   assert.ok(detailHeader.includes('Queue offline'));
 
   const rootNav = readRepoFile('apps/customer/src/app/RootNavigator.tsx');
-  assert.ok(rootNav.includes('compact'));
+  assert.ok(rootNav.includes('AnimatedBottomTabBar'));
 });

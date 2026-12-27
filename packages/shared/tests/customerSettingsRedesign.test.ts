@@ -79,8 +79,8 @@ test('Customer Settings redesign UI contracts remove clutter, hide bottom nav, a
 
   // RootNavigator keeps 4-tab floating bottom bar visible across Home, My Queue, History, Profile
   assert.ok(rootNav.includes("currentTab === 'profile'"));
-  assert.equal(rootNav.includes("onNavigateToHistory={() => setCurrentTab('history')}"), true);
-  assert.ok(rootNav.includes('FloatingTabBar'));
+  assert.equal(rootNav.includes("selectTab('history')"), true);
+  assert.ok(rootNav.includes('AnimatedBottomTabBar'));
   assert.ok(rootNav.includes('WalletScreen'));
 
   // ProfileScreen: Fresha-inspired header, Trimly Wallet card, 5 grouped menu cards, no duplicate My Queue, safe-area padding

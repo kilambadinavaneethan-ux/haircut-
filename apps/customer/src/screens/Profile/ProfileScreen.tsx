@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   BackHandler,
-  ScrollView,
   Share,
   StyleSheet,
   Switch,
@@ -32,6 +32,7 @@ import {
   trimlyAlert
 } from '@quickcut/ui';
 import { CustomerAvatar } from '../../components/CustomerAvatar';
+import { CollapsibleScreenHeader, useSmartNavigation } from '../../components/navigation';
 import { useLocalProfilePhoto } from '../../hooks/useLocalProfilePhoto';
 import {
   type CustomerSettings,
@@ -128,6 +129,8 @@ export function ProfileScreen({
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { display, change } = usePreferences();
+  const smartNav = useSmartNavigation();
+  const scrollY = useRef(new Animated.Value(0)).current;
   const appVersion = useMemo(() => getCustomerAppVersionInfo(), []);
 
   const [route, setRoute] = useState<SettingsRouteKey>(initialRoute ?? 'main');
@@ -358,45 +361,56 @@ export function ProfileScreen({
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      {/* Single Compact Header */}
-      <View
-        style={[
-          styles.header,
-          {
-            backgroundColor:
-              theme.mode === 'dark' ? theme.colors.headerBackground : theme.colors.background,
-            borderBottomColor: theme.colors.border
-          }
-        ]}
-      >
-        {route !== 'main' ? (
-          <TouchableOpacity
-            onPress={handleHeaderBack}
-            activeOpacity={0.75}
-            accessibilityRole="button"
-            accessibilityLabel={language === 'ta' ? 'சுயவிவரத்திற்குத் திரும்பு' : 'Back to Profile'}
-            style={styles.backButton}
-          >
-            <Ionicons
-              name="arrow-back"
-              size={22}
-              color={theme.mode === 'dark' ? theme.colors.accent : theme.colors.text}
-            />
-          </TouchableOpacity>
-        ) : null}
-        <AppText variant="subheading" weight="800" color="primary">
-          {getSettingsRouteTitle(route, language)}
-        </AppText>
-      </View>
+      {/* Collapsing Screen Title Header */}
+      <CollapsibleScreenHeader
+        title={getSettingsRouteTitle(route, language)}
+        scrollY={scrollY}
+        enabled={smartNav.preferences.collapsingTitles && smartNav.preferences.animatedNavigation}
+        leftAction={
+          route !== 'main' || Boolean(onBack) ? (
+            <TouchableOpacity
+              onPress={handleHeaderBack}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel={
+                route !== 'main'
+                  ? language === 'ta'
+                    ? 'சுயவிவரத்திற்குத் திரும்பு'
+                    : 'Back to Profile'
+                  : language === 'ta'
+                    ? 'பின்னால் செல்'
+                    : 'Go back'
+              }
+              style={styles.backButton}
+            >
+              <Ionicons
+                name="arrow-back"
+                size={22}
+                color={theme.mode === 'dark' ? theme.colors.accent : theme.colors.text}
+              />
+            </TouchableOpacity>
+          ) : undefined
+        }
+      />
 
-      <ScrollView
+      <Animated.ScrollView
         style={styles.scroll}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: tabBarHeight + Math.max(insets.bottom, 16) + 28 }
+          { paddingBottom: tabBarHeight + Math.max(insets.bottom, 16) + 24 }
         ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          {
+            useNativeDriver: true,
+            listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
+              smartNav.reportScrollY(e.nativeEvent.contentOffset.y);
+            }
+          }
+        )}
       >
         {notice ? (
           notice.kind === 'error' ? (
@@ -721,16 +735,9 @@ export function ProfileScreen({
                 value={display.themePreference}
                 resolvedMode={display.mode}
                 language={language}
-                onSelect={nextPref => {
-                  change({ themePreference: nextPref });
-                  showNotice(
-                    'success',
-                    nextPref === 'system'
-                      ? 'Theme set to System Default.'
-                      : nextPref === 'dark'
-                        ? 'Dark Mode enabled.'
-                        : 'Light Mode enabled.'
-                  );
+                onSelect={(nextPref, origin) => {
+                  // Do not push an inline banner at top of ScrollView during theme switch (prevents vertical jump!)
+                  change({ themePreference: nextPref }, { origin });
                 }}
               />
             </SettingsSection>
@@ -840,7 +847,7 @@ export function ProfileScreen({
             onError={msg => showNotice('error', msg)}
           />
         ) : null}
-      </ScrollView>
+      </Animated.ScrollView>
 
       <EditProfileModal
         visible={editModalVisible}

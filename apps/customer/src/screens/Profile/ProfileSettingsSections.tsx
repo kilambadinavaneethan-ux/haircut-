@@ -14,6 +14,7 @@ import { BRAND, getSupabaseClient } from '@quickcut/shared';
 import { AppText, SegmentedControl, showConfirmDialog, TrimlyLogo, useTheme, trimlyAlert } from '@quickcut/ui';
 import { useTrimlyAnimationsOptional } from '../../components/animations';
 import { TrimlyButtonLoader } from '../../components/loading';
+import { NavigationPreferencesSection } from '../../components/navigation';
 import type { ShopViewMode } from '../../constants/customer';
 import { LocalProfilePhotoService } from '../../services/localProfilePhotoService';
 import type {
@@ -252,6 +253,8 @@ export function NotificationsSettingsView({
           />
         </SettingsSection>
       ) : null}
+
+      <NavigationPreferencesSection />
     </>
   );
 }
@@ -457,6 +460,8 @@ export function AppPreferencesView({
           />
         </SettingsSection>
       ) : null}
+
+      <NavigationPreferencesSection />
     </>
   );
 }

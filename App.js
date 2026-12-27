@@ -17,6 +17,9 @@ import {
 } from '@quickcut/shared';
 
 const ThemeGallery = __DEV__ ? require('./packages/ui/src/dev/ThemeGallery').default : null;
+const MicroInteractionPlayground = __DEV__
+  ? require('./packages/ui/src/motion/MicroInteractionPlayground').default
+  : null;
 
 /**
  * Lazy-load each app only when selected so module-level side effects
@@ -147,9 +150,12 @@ export default function RootMonorepoApp() {
     );
   }
 
-  // 5. Dev-only UI Gallery
+  // 5. Dev-only UI Gallery & Micro-Interaction Playground
   if (__DEV__ && selectedApp === 'ui-gallery' && ThemeGallery) {
     return <ThemeGallery onBack={handleBackToApps} />;
+  }
+  if (__DEV__ && selectedApp === 'motion-playground' && MicroInteractionPlayground) {
+    return <MicroInteractionPlayground onBack={handleBackToApps} />;
   }
 
   // 5. Clean App Selector (Shown when root `expo start` is run without target)
@@ -296,6 +302,30 @@ export default function RootMonorepoApp() {
               <View style={styles.badgeRow}>
                 <Text style={[styles.badgeStaff, { color: '#C8A96E' }]}>
                   Dev Only • Design System
+                </Text>
+              </View>
+            </View>
+          </TouchableOpacity>
+        ) : null}
+
+        {/* Option 6 (Dev-only): Micro-Interaction Testing Playground */}
+        {__DEV__ ? (
+          <TouchableOpacity
+            style={styles.appCard}
+            onPress={() => handleSelectApp('motion-playground')}
+            activeOpacity={0.85}
+          >
+            <View style={[styles.iconCircle, { borderColor: '#E4BA68' }]}>
+              <Text style={styles.cardEmoji}>✨</Text>
+            </View>
+            <View style={styles.cardDetails}>
+              <Text style={styles.cardTitle}>Micro-Interaction Playground</Text>
+              <Text style={styles.cardDesc}>
+                Test all 11 Trimly animations with synthetic data, Light/Dark &amp; reduced motion.
+              </Text>
+              <View style={styles.badgeRow}>
+                <Text style={[styles.badgeStaff, { color: '#E4BA68' }]}>
+                  Dev Only • 11 Animations
                 </Text>
               </View>
             </View>

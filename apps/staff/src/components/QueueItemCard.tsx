@@ -9,7 +9,7 @@ import {
   type Language,
   QueueEntryWithDetails
 } from '@quickcut/shared';
-import { AppText, Button, Card, ModalSheet, StatusPill, useTheme, trimlyAlert } from '@quickcut/ui';
+import { AppText, Button, Card, ChangeHighlight, ModalSheet, StatusPill, useTheme, trimlyAlert } from '@quickcut/ui';
 import { formatWaitedDuration } from '../utils/staffFormat';
 import { staffT } from '../utils/staffI18n';
 import { BookingPaymentBadge } from './BookingPaymentBadge';
@@ -106,6 +106,7 @@ export function QueueItemCard({
 
   return (
     <>
+      <ChangeHighlight changeKey={`${entry.status}-${isCheckedIn}`}>
       <Card
         highlighted={isNextUp}
         padding={12}
@@ -209,6 +210,7 @@ export function QueueItemCard({
           </View>
         </View>
       </Card>
+      </ChangeHighlight>
 
       <ModalSheet
         visible={menuVisible}

@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppText, Button, Card, ThemeProvider, useTheme } from '@quickcut/ui';
 import { AnimationProvider } from '../components/animations';
+import { SmartNavigationProvider } from '../components/navigation';
 import { customerDarkTheme, customerLightTheme } from '../theme/customerTheme';
 
 interface AppProvidersProps {
@@ -69,7 +70,9 @@ export function AppProviders({ children }: AppProvidersProps) {
         storageNamespace="trimly-customer-display"
       >
         <CustomerErrorBoundary>
-          <AnimationProvider>{children}</AnimationProvider>
+          <AnimationProvider>
+            <SmartNavigationProvider>{children}</SmartNavigationProvider>
+          </AnimationProvider>
         </CustomerErrorBoundary>
       </ThemeProvider>
     </SafeAreaProvider>

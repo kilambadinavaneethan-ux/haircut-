@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   Linking,
   RefreshControl,
   ScrollView,
@@ -33,6 +34,7 @@ import {
   trimlyAlert
 } from '@quickcut/ui';
 import type { ActiveTicketViewState } from '../../hooks/useActiveTicket';
+import { CollapsibleScreenHeader, useSmartNavigation } from '../../components/navigation';
 import { useLiveQueue } from '../../hooks/useLiveQueue';
 import type { NotifyTurnOptions } from '../../services/notifications';
 import type { CustomerAppointmentItem, PendingPaymentOrder } from '../../services/queueService';
@@ -98,6 +100,8 @@ export function LiveQueueScreen({
   const { display } = usePreferences();
   const lang = display.language;
   const insets = useSafeAreaInsets();
+  const smartNav = useSmartNavigation();
+  const scrollY = useRef(new Animated.Value(0)).current;
   const [servicesExpanded, setServicesExpanded] = useState(false);
   const [qrModalVisible, setQrModalVisible] = useState(false);
   const [apptQrModalVisible, setApptQrModalVisible] = useState(false);
@@ -274,59 +278,34 @@ export function LiveQueueScreen({
         : 'Live queue';
 
     return (
-      <View
-        style={[
-          styles.header,
-          {
-            borderBottomColor: theme.colors.borderSubtle
-          }
-        ]}
-      >
-        <View style={styles.headerLeft}>
-          <AppText variant="title" weight="800" numberOfLines={1}>
-            My Queue
-          </AppText>
-          <View style={styles.syncMetaRow}>
-            <View
-              style={[
-                styles.liveDot,
-                {
-                  backgroundColor:
-                    ticketError || errorMessage
-                      ? theme.colors.status.warning.solid
-                      : autoRefreshEnabled
-                        ? theme.colors.status.success.solid
-                        : theme.colors.textMuted
-                }
-              ]}
-            />
-            <AppText variant="micro" color="muted" numberOfLines={1}>
-              {ticketError || errorMessage ? `${syncText} · Connection stale` : syncText}
-            </AppText>
-          </View>
-        </View>
-
-        <TouchableOpacity
-          onPress={handleManualRefresh}
-          disabled={refreshing}
-          activeOpacity={0.75}
-          accessibilityRole="button"
-          accessibilityLabel="Refresh queue status"
-          style={[
-            styles.refreshButton,
-            {
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.colors.border
-            }
-          ]}
-        >
-          {refreshing ? (
-            <TrimlyButtonLoader size={18} color={theme.colors.ink} />
-          ) : (
-            <Ionicons name="refresh-outline" size={20} color={theme.colors.ink} />
-          )}
-        </TouchableOpacity>
-      </View>
+      <CollapsibleScreenHeader
+        title="My Queue"
+        subtitle={ticketError || errorMessage ? `${syncText} · Connection stale` : syncText}
+        scrollY={scrollY}
+        enabled={smartNav.preferences.collapsingTitles && smartNav.preferences.animatedNavigation}
+        rightAction={
+          <TouchableOpacity
+            onPress={handleManualRefresh}
+            disabled={refreshing}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel="Refresh queue status"
+            style={[
+              styles.refreshButton,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border
+              }
+            ]}
+          >
+            {refreshing ? (
+              <TrimlyButtonLoader size={18} color={theme.colors.ink} />
+            ) : (
+              <Ionicons name="refresh-outline" size={20} color={theme.colors.ink} />
+            )}
+          </TouchableOpacity>
+        }
+      />
     );
   };
 
@@ -616,10 +595,20 @@ export function LiveQueueScreen({
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {renderHeader()}
 
-      <ScrollView
+      <Animated.ScrollView
         style={styles.scroll}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomScrollPadding }]}
         showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          {
+            useNativeDriver: true,
+            listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
+              smartNav.reportScrollY(e.nativeEvent.contentOffset.y);
+            }
+          }
+        )}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -846,7 +835,7 @@ export function LiveQueueScreen({
         </View>
 
         {renderUpcomingAppointmentCard()}
-      </ScrollView>
+      </Animated.ScrollView>
 
       <QrCheckinModal
         visible={qrModalVisible}

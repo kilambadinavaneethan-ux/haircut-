@@ -7,7 +7,13 @@ import {
   Service,
   type ServiceAudience
 } from '@quickcut/shared';
-import { AppText, EmptyState, ModalSheet, useTheme } from '@quickcut/ui';
+import {
+  AnimatedSelectionStack,
+  AppText,
+  EmptyState,
+  ModalSheet,
+  useTheme
+} from '@quickcut/ui';
 import { TrimlyLoader } from '../../components/loading';
 import {
   type AudienceFilterOptionKey,
@@ -171,6 +177,15 @@ export function ShopServicesSection({
           })}
         </View>
       )}
+
+      {selectedServiceIds.length > 0 ? (
+        <AnimatedSelectionStack
+          items={services
+            .filter(s => selectedServiceIds.includes(s.id))
+            .map(s => ({ id: s.id, label: s.name }))}
+          onRemove={onToggleService}
+        />
+      ) : null}
 
       <ModalSheet
         visible={filterSheetOpen}

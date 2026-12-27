@@ -1,5 +1,13 @@
-import React from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import {
+  Animated,
+  type GestureResponderEvent,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Vibration,
+  View
+} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { Language } from '@quickcut/shared';
 import { AppText, type ThemePreference, useTheme } from '@quickcut/ui';
@@ -8,7 +16,7 @@ export interface ThemeSelectorCardProps {
   value: ThemePreference;
   resolvedMode: 'light' | 'dark';
   language: Language;
-  onSelect: (next: ThemePreference) => void;
+  onSelect: (next: ThemePreference, origin?: { x: number; y: number } | null) => void;
 }
 
 const OPTIONS: ReadonlyArray<{
@@ -68,9 +76,155 @@ function MiniPreview({ kind }: { kind: ThemePreference }) {
   );
 }
 
+function ThemeOptionTile({
+  option,
+  selected,
+  language,
+  onSelect
+}: {
+  option: (typeof OPTIONS)[number];
+  selected: boolean;
+  language: Language;
+  onSelect: (next: ThemePreference, origin?: { x: number; y: number } | null) => void;
+}) {
+  const theme = useTheme();
+  const pressScale = useRef(new Animated.Value(1)).current;
+  const checkScale = useRef(new Animated.Value(selected ? 1 : 0)).current;
+  const iconPop = useRef(new Animated.Value(1)).current;
+  const cardRef = useRef<React.ComponentRef<typeof View> | null>(null);
+
+  useEffect(() => {
+    Animated.spring(checkScale, {
+      toValue: selected ? 1 : 0,
+      speed: 26,
+      bounciness: 6,
+      useNativeDriver: true
+    }).start();
+
+    if (selected) {
+      iconPop.setValue(0.86);
+      Animated.spring(iconPop, {
+        toValue: 1,
+        speed: 24,
+        bounciness: 5,
+        useNativeDriver: true
+      }).start();
+    }
+  }, [selected, checkScale, iconPop]);
+
+  const handlePressIn = () => {
+    Animated.spring(pressScale, {
+      toValue: 0.96,
+      speed: 40,
+      bounciness: 0,
+      useNativeDriver: true
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.spring(pressScale, {
+      toValue: 1,
+      speed: 28,
+      bounciness: 3,
+      useNativeDriver: true
+    }).start();
+  };
+
+  const handlePress = (event: GestureResponderEvent) => {
+    if (Platform.OS !== 'web') {
+      try {
+        Vibration.vibrate(8);
+      } catch {
+        // Ignore unsupported vibration hardware
+      }
+    }
+
+    const { pageX, pageY } = event.nativeEvent;
+    if (Number.isFinite(pageX) && Number.isFinite(pageY) && (pageX > 0 || pageY > 0)) {
+      onSelect(option.key, { x: pageX, y: pageY });
+      return;
+    }
+
+    const node = cardRef.current as unknown as {
+      measureInWindow?: (cb: (x: number, y: number, w: number, h: number) => void) => void;
+    } | null;
+    if (node?.measureInWindow) {
+      node.measureInWindow((x, y, w, h) => {
+        onSelect(option.key, { x: x + w / 2, y: y + h / 2 });
+      });
+      return;
+    }
+
+    onSelect(option.key, null);
+  };
+
+  return (
+    <Animated.View style={[styles.tileOuter, { transform: [{ scale: pressScale }] }]}>
+      <View ref={cardRef} style={{ flex: 1 }}>
+      <Pressable
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        onPress={handlePress}
+        accessibilityRole="radio"
+        accessibilityState={{ selected }}
+        accessibilityLabel={language === 'ta' ? option.labelTa : option.labelEn}
+        style={[
+          styles.card,
+          {
+            backgroundColor: theme.colors.surface,
+            borderColor: selected ? '#E4BA68' : theme.colors.border
+          }
+        ]}
+      >
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.checkBadge,
+            { opacity: checkScale, transform: [{ scale: checkScale }] }
+          ]}
+        >
+          <Ionicons name="checkmark" size={12} color="#241914" />
+        </Animated.View>
+
+        <MiniPreview kind={option.key} />
+
+        <Animated.View style={{ transform: [{ scale: iconPop }] }}>
+          <Ionicons
+            name={option.icon}
+            size={18}
+            color={selected ? '#E4BA68' : theme.colors.textSecondary}
+            style={styles.icon}
+          />
+        </Animated.View>
+
+        <AppText
+          variant="micro"
+          weight={selected ? '800' : '600'}
+          align="center"
+          numberOfLines={2}
+        >
+          {language === 'ta' ? option.labelTa : option.labelEn}
+        </AppText>
+
+        {/* Reserve consistent height on all 3 tiles so there is zero vertical shift */}
+        <AppText
+          variant="micro"
+          color="muted"
+          align="center"
+          numberOfLines={1}
+          style={[styles.subLabel, !option.subEn && styles.subHidden]}
+        >
+          {option.subEn ? (language === 'ta' ? option.subTa : option.subEn) : ' '}
+        </AppText>
+      </Pressable>
+      </View>
+    </Animated.View>
+  );
+}
+
 /**
  * 3-option visual preview theme selector: System Default, Light Mode, Dark Mode.
- * Displays a golden checkmark (#E4BA68) on the active selection.
+ * Constant card height & border width (2px) prevent any layout shift during theme switching.
  */
 export function ThemeSelectorCard({
   value,
@@ -78,8 +232,6 @@ export function ThemeSelectorCard({
   language,
   onSelect
 }: ThemeSelectorCardProps) {
-  const theme = useTheme();
-
   return (
     <View style={styles.wrap}>
       <View style={styles.headerRow}>
@@ -88,58 +240,25 @@ export function ThemeSelectorCard({
         </AppText>
         <AppText variant="micro" color="muted">
           {resolvedMode === 'dark'
-            ? language === 'ta' ? 'இருள் பயன்முறை' : 'Currently Dark'
-            : language === 'ta' ? 'வெளிச்ச பயன்முறை' : 'Currently Light'}
+            ? language === 'ta'
+              ? 'இருள் பயன்முறை'
+              : 'Currently Dark'
+            : language === 'ta'
+              ? 'வெளிச்ச பயன்முறை'
+              : 'Currently Light'}
         </AppText>
       </View>
 
       <View style={styles.grid}>
-        {OPTIONS.map(opt => {
-          const selected = value === opt.key;
-          return (
-            <TouchableOpacity
-              key={opt.key}
-              activeOpacity={0.84}
-              onPress={() => onSelect(opt.key)}
-              accessibilityRole="radio"
-              accessibilityState={{ selected }}
-              accessibilityLabel={language === 'ta' ? opt.labelTa : opt.labelEn}
-              style={[
-                styles.card,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: selected ? '#E4BA68' : theme.colors.border,
-                  borderWidth: selected ? 2 : 1
-                }
-              ]}
-            >
-              {selected ? (
-                <View style={styles.checkBadge}>
-                  <Ionicons name="checkmark" size={12} color="#241914" />
-                </View>
-              ) : null}
-
-              <MiniPreview kind={opt.key} />
-
-              <Ionicons
-                name={opt.icon}
-                size={18}
-                color={selected ? '#E4BA68' : theme.colors.textSecondary}
-                style={styles.icon}
-              />
-
-              <AppText variant="micro" weight={selected ? '800' : '600'} align="center" numberOfLines={2}>
-                {language === 'ta' ? opt.labelTa : opt.labelEn}
-              </AppText>
-
-              {opt.subEn ? (
-                <AppText variant="micro" color="muted" align="center" style={styles.subLabel}>
-                  {language === 'ta' ? opt.subTa : opt.subEn}
-                </AppText>
-              ) : null}
-            </TouchableOpacity>
-          );
-        })}
+        {OPTIONS.map(opt => (
+          <ThemeOptionTile
+            key={opt.key}
+            option={opt}
+            selected={value === opt.key}
+            language={language}
+            onSelect={onSelect}
+          />
+        ))}
       </View>
     </View>
   );
@@ -160,13 +279,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8
   },
+  tileOuter: {
+    flex: 1
+  },
   card: {
     flex: 1,
     borderRadius: 14,
+    borderWidth: 2, // Constant width across selected & unselected states -> zero jitter!
     padding: 8,
     alignItems: 'center',
-    gap: 5,
-    minHeight: 112
+    justifyContent: 'space-between',
+    gap: 4,
+    minHeight: 118
   },
   checkBadge: {
     position: 'absolute',
@@ -217,6 +341,10 @@ const styles = StyleSheet.create({
   },
   subLabel: {
     fontSize: 9,
-    lineHeight: 11
+    lineHeight: 11,
+    height: 12
+  },
+  subHidden: {
+    opacity: 0
   }
 });

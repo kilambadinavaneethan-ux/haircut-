@@ -8,7 +8,7 @@ import {
   type PlatformPaymentControls,
   validatePlatformPaymentControlUpdate
 } from '@quickcut/shared';
-import { AppText, Button, Card, ErrorBanner, StatusPill, useTheme } from '@quickcut/ui';
+import { AppText, Button, Card, ChangeHighlight, ErrorBanner, ExpandableSection, StatusPill, useTheme } from '@quickcut/ui';
 
 interface FinancialOverviewPayload {
   gross_customer_collections_paise: number;
@@ -59,11 +59,53 @@ const SWITCH_ITEMS: ReadonlyArray<{
   { key: 'autoRefundsEnabled', label: 'Automatic Refunds', desc: 'Initiate refunds via gateway automatically' }
 ];
 
+const WALLET_BOOKING_SWITCHES: ReadonlyArray<{
+  key:
+    | 'customerWalletPaymentsEnabled'
+    | 'walletFeePaymentsEnabled'
+    | 'walletServicePaymentsEnabled'
+    | 'walletRazorpaySplitEnabled'
+    | 'customWalletAmountEnabled'
+    | 'promoCreditUsageEnabled'
+    | 'promoCreditsAllowedForServices'
+    | 'walletRefundsEnabled';
+  label: string;
+  desc: string;
+}> = [
+  { key: 'customerWalletPaymentsEnabled', label: 'Wallet Booking Payments', desc: 'Master switch for wallet booking checkout' },
+  { key: 'walletFeePaymentsEnabled', label: 'Wallet Convenience Fee', desc: 'Allow paying platform fee via wallet' },
+  { key: 'walletServicePaymentsEnabled', label: 'Wallet Full Service Payments', desc: 'Requires verified settlement funding arrangement' },
+  { key: 'walletRazorpaySplitEnabled', label: 'Wallet + Razorpay Split', desc: 'Allow partial wallet + Razorpay checkout' },
+  { key: 'customWalletAmountEnabled', label: 'Custom Wallet Amount', desc: 'Let customers choose exact rupee deduction' },
+  { key: 'promoCreditUsageEnabled', label: 'Promotional Credit Payments', desc: 'Fee-only unless service funding enabled' },
+  { key: 'promoCreditsAllowedForServices', label: 'Promo Credits for Services', desc: 'Funded strictly by Trimly promo budget' },
+  { key: 'walletRefundsEnabled', label: 'Wallet Refunds', desc: 'Restore eligible cash & credits on cancellation' }
+];
+
 export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | null }) {
   const theme = useTheme();
   const canConfigure = adminScope === 'super_admin';
 
   const [controls, setControls] = useState<PlatformPaymentControls>(DEFAULT_PLATFORM_PAYMENT_CONTROLS);
+  const [walletBookingCfg, setWalletBookingCfg] = useState({
+    customerWalletPaymentsEnabled: true,
+    walletFeePaymentsEnabled: true,
+    walletServicePaymentsEnabled: false,
+    walletRazorpaySplitEnabled: true,
+    customWalletAmountEnabled: true,
+    promoCreditUsageEnabled: true,
+    promoCreditsAllowedForServices: false,
+    walletRefundsEnabled: true
+  });
+  const [savingWalletCfg, setSavingWalletCfg] = useState(false);
+  const [refundCfg, setRefundCfg] = useState({
+    autoWalletRefundsEnabled: true,
+    partialRefundsEnabled: true,
+    alternativeWalletRefundEnabled: false,
+    feeRefundPolicy: 'salon_fault_only' as 'always_refund' | 'salon_fault_only' | 'never_refund',
+    cancellationRefundPolicy: 'full_before_service' as 'full_before_service' | 'service_only' | 'strict'
+  });
+  const [savingRefundCfg, setSavingRefundCfg] = useState(false);
   const [overview, setOverview] = useState<FinancialOverviewPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -180,18 +222,18 @@ export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | n
   return (
     <View style={styles.wrap}>
       {errorMsg ? <ErrorBanner message={errorMsg} onRetry={() => void loadData()} /> : null}
-      {savedMsg ? <StatusPill label={savedMsg} tone="success" icon="checkmark-circle-outline" /> : null}
+      {savedMsg ? (
+        <ChangeHighlight changeKey={savedMsg}>
+          <StatusPill label={savedMsg} tone="success" icon="checkmark-circle-outline" />
+        </ChangeHighlight>
+      ) : null}
 
-      <Card style={styles.card}>
-        <View style={styles.rowBetween}>
-          <AppText variant="subheading" weight="800">
-            Platform Financial Separation
-          </AppText>
-          <StatusPill
-            label={controls.razorpayRouteEnabled ? 'Route Active' : 'Route Disabled'}
-            tone={controls.razorpayRouteEnabled ? 'success' : 'warning'}
-          />
-        </View>
+      <ExpandableSection
+        title="Platform Financial Separation"
+        subtitle="Gross collections vs owner earnings vs net Trimly revenue"
+        badgeText={controls.razorpayRouteEnabled ? 'Route Active' : 'Route Off'}
+        defaultExpanded
+      >
         {loading && !overview ? (
           <AppText variant="caption" color="secondary">
             Loading financial metrics...
@@ -233,12 +275,13 @@ export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | n
             Apply migration 20261227000001 to activate live financial separation metrics.
           </AppText>
         )}
-      </Card>
+      </ExpandableSection>
 
-      <Card style={styles.card}>
-        <AppText variant="subheading" weight="800">
-          Master Payment Settings
-        </AppText>
+      <ExpandableSection
+        title="Master Payment Settings"
+        subtitle="11 platform-level payment and settlement switches"
+        defaultExpanded
+      >
         {!canConfigure ? (
           <AppText variant="caption" color="warning">
             Read-only: Only Super Admin can modify master payment switches.
@@ -277,7 +320,141 @@ export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | n
             fullWidth
           />
         ) : null}
-      </Card>
+      </ExpandableSection>
+
+      <ExpandableSection
+        title="Wallet Booking Settings"
+        subtitle="Control customer wallet fees, full service payments, split checkout & promo rules"
+      >
+        {WALLET_BOOKING_SWITCHES.map(item => (
+          <View key={item.key} style={styles.switchRow}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText variant="caption" weight="700">
+                {item.label}
+              </AppText>
+              <AppText variant="micro" color="secondary">
+                {item.desc}
+              </AppText>
+            </View>
+            <Switch
+              value={walletBookingCfg[item.key]}
+              disabled={!canConfigure || savingWalletCfg}
+              onValueChange={val =>
+                setWalletBookingCfg(prev => ({ ...prev, [item.key]: val }))
+              }
+            />
+          </View>
+        ))}
+        {canConfigure ? (
+          <Button
+            label={savingWalletCfg ? 'Saving...' : 'Save Wallet Booking Settings'}
+            variant="primary"
+            loading={savingWalletCfg}
+            disabled={savingWalletCfg}
+            fullWidth
+            onPress={async () => {
+              setSavingWalletCfg(true);
+              setErrorMsg(null);
+              try {
+                const sb = getSupabaseClient() as unknown as {
+                  rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: { message: string } | null }>;
+                };
+                const { error } = await sb.rpc('admin_update_wallet_booking_controls', {
+                  p_patch: walletBookingCfg
+                });
+                if (error) throw new Error(error.message);
+                setSavedMsg('Wallet booking settings saved.');
+              } catch (err) {
+                setErrorMsg(
+                  err instanceof Error
+                    ? err.message
+                    : 'Apply migration 20261227000003 to enable wallet booking controls.'
+                );
+              } finally {
+                setSavingWalletCfg(false);
+              }
+            }}
+          />
+        ) : null}
+      </ExpandableSection>
+
+      <ExpandableSection
+        title="Refund Settings"
+        subtitle="Automatic wallet refunds, fee refund rules & Razorpay source protection"
+      >
+        <View style={styles.switchRow}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <AppText variant="caption" weight="700">Automatic Wallet Refunds</AppText>
+            <AppText variant="micro" color="secondary">
+              Restore eligible wallet-funded bookings back to Trimly Wallet
+            </AppText>
+          </View>
+          <Switch
+            value={refundCfg.autoWalletRefundsEnabled}
+            disabled={!canConfigure || savingRefundCfg}
+            onValueChange={val => setRefundCfg(prev => ({ ...prev, autoWalletRefundsEnabled: val }))}
+          />
+        </View>
+        <View style={styles.switchRow}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <AppText variant="caption" weight="700">Partial Refunds</AppText>
+            <AppText variant="micro" color="secondary">
+              Allow partial refunds for cancelled individual services
+            </AppText>
+          </View>
+          <Switch
+            value={refundCfg.partialRefundsEnabled}
+            disabled={!canConfigure || savingRefundCfg}
+            onValueChange={val => setRefundCfg(prev => ({ ...prev, partialRefundsEnabled: val }))}
+          />
+        </View>
+        <View style={styles.switchRow}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <AppText variant="caption" weight="700">Alternative Wallet Refund (Consent Required)</AppText>
+            <AppText variant="micro" color="secondary">
+              Off by default; never forces wallet credits for Razorpay payments
+            </AppText>
+          </View>
+          <Switch
+            value={refundCfg.alternativeWalletRefundEnabled}
+            disabled={!canConfigure || savingRefundCfg}
+            onValueChange={val =>
+              setRefundCfg(prev => ({ ...prev, alternativeWalletRefundEnabled: val }))
+            }
+          />
+        </View>
+        {canConfigure ? (
+          <Button
+            label={savingRefundCfg ? 'Saving...' : 'Save Refund Settings'}
+            variant="primary"
+            loading={savingRefundCfg}
+            disabled={savingRefundCfg}
+            fullWidth
+            onPress={async () => {
+              setSavingRefundCfg(true);
+              setErrorMsg(null);
+              try {
+                const sb = getSupabaseClient() as unknown as {
+                  rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: { message: string } | null }>;
+                };
+                const { error } = await sb.rpc('admin_update_refund_settings', {
+                  p_patch: refundCfg
+                });
+                if (error) throw new Error(error.message);
+                setSavedMsg('Refund settings saved.');
+              } catch (err) {
+                setErrorMsg(
+                  err instanceof Error
+                    ? err.message
+                    : 'Apply migration 20261227000004 to enable refund settings.'
+                );
+              } finally {
+                setSavingRefundCfg(false);
+              }
+            }}
+          />
+        ) : null}
+      </ExpandableSection>
     </View>
   );
 }

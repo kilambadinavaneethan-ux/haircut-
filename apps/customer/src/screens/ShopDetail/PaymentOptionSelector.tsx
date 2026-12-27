@@ -1,5 +1,13 @@
-import React from 'react';
-import { Platform, StyleSheet, TouchableOpacity, Vibration, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Animated,
+  Platform,
+  StyleSheet,
+  TouchableOpacity,
+  Vibration,
+  View
+} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   type BookingPaymentMode,
@@ -8,6 +16,9 @@ import {
   type Language
 } from '@quickcut/shared';
 import { AppText, useTheme } from '@quickcut/ui';
+
+export const FULL_ONLINE_UNAVAILABLE_COPY =
+  'Full online payment is currently unavailable at this salon.';
 
 interface PaymentOptionSelectorProps {
   selectedMode: BookingPaymentMode;
@@ -20,21 +31,61 @@ interface PaymentOptionSelectorProps {
   language?: Language;
 }
 
-export function PaymentOptionSelector({
-  selectedMode,
-  onSelectMode,
-  payAtSalonBreakdown,
-  fullOnlineBreakdown,
-  payAtSalonEnabled = true,
-  fullOnlineEnabled = true,
-  fullOnlineDisabledReason = null,
-  language = 'en'
-}: PaymentOptionSelectorProps) {
-  const theme = useTheme();
-  const isDark = theme.mode === 'dark';
+interface CompactRadioCardProps {
+  selected: boolean;
+  enabled: boolean;
+  icon: 'storefront-outline' | 'card-outline';
+  title: string;
+  subtitle: string;
+  amountNowLabel: string;
+  disabledReason?: string | null;
+  isDark: boolean;
+  reducedMotion: boolean;
+  onPress: () => void;
+}
 
-  const handleSelect = (mode: BookingPaymentMode, enabled: boolean) => {
+function CompactRadioCard({
+  selected,
+  enabled,
+  icon,
+  title,
+  subtitle,
+  amountNowLabel,
+  disabledReason,
+  isDark,
+  reducedMotion,
+  onPress
+}: CompactRadioCardProps) {
+  const theme = useTheme();
+  const dotScale = useRef(new Animated.Value(selected ? 1 : 0)).current;
+  const cardScale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (reducedMotion) {
+      dotScale.setValue(selected ? 1 : 0);
+      return;
+    }
+    Animated.spring(dotScale, {
+      toValue: selected ? 1 : 0,
+      useNativeDriver: true,
+      speed: 24,
+      bounciness: 4
+    }).start();
+  }, [selected, reducedMotion, dotScale]);
+
+  const handlePress = () => {
     if (!enabled) return;
+    if (!reducedMotion) {
+      Animated.sequence([
+        Animated.timing(cardScale, { toValue: 0.985, duration: 60, useNativeDriver: true }),
+        Animated.spring(cardScale, {
+          toValue: 1,
+          useNativeDriver: true,
+          speed: 28,
+          bounciness: 2
+        })
+      ]).start();
+    }
     if (Platform.OS !== 'web') {
       try {
         Vibration.vibrate(8);
@@ -42,211 +93,245 @@ export function PaymentOptionSelector({
         // Ignore unsupported vibration hardware
       }
     }
-    onSelectMode(mode);
+    onPress();
   };
 
-  const renderCard = (
-    mode: BookingPaymentMode,
-    title: string,
-    subtitle: string,
-    icon: 'storefront-outline' | 'card-outline',
-    breakdown: DualPaymentBreakdown,
-    enabled: boolean,
-    disabledReason: string | null
-  ) => {
-    const selected = selectedMode === mode && enabled;
-    const cardBg = isDark
-      ? selected
-        ? '#2B221E'
-        : theme.colors.surface
-      : selected
-        ? '#FBF4E6'
-        : theme.colors.surface;
-    const borderColor = selected ? theme.colors.accent : theme.colors.border;
+  const backgroundColor = !enabled
+    ? theme.colors.surfaceMuted
+    : selected
+      ? isDark
+        ? '#2B1C14'
+        : '#FBF4E6'
+      : theme.colors.surface;
 
-    return (
+  const borderColor = !enabled
+    ? theme.colors.border
+    : selected
+      ? theme.colors.accent
+      : theme.colors.border;
+
+  const amountColor = !enabled
+    ? theme.colors.textMuted
+    : selected
+      ? isDark
+        ? theme.colors.accent
+        : theme.colors.ink
+      : theme.colors.text;
+
+  return (
+    <Animated.View style={{ transform: [{ scale: cardScale }] }}>
       <TouchableOpacity
-        key={mode}
         activeOpacity={enabled ? 0.85 : 1}
         disabled={!enabled}
-        onPress={() => handleSelect(mode, enabled)}
+        onPress={handlePress}
         accessibilityRole="radio"
         accessibilityState={{ checked: selected, disabled: !enabled }}
+        accessibilityLabel={`${title}, ${amountNowLabel}. ${enabled ? subtitle : disabledReason ?? ''}`}
         style={[
           styles.card,
           {
-            backgroundColor: cardBg,
+            backgroundColor,
             borderColor,
-            borderWidth: selected ? 1.8 : 1,
-            opacity: enabled ? 1 : 0.6
+            borderWidth: selected && enabled ? 1.8 : 1,
+            opacity: enabled ? 1 : 0.78
           }
         ]}
       >
-        <View style={styles.cardHeader}>
-          <View style={styles.cardLeft}>
+        <View style={styles.row}>
+          <View style={styles.left}>
             <View
               style={[
                 styles.radioOuter,
                 {
-                  borderColor: selected ? theme.colors.accent : theme.colors.borderStrong
+                  borderColor:
+                    selected && enabled ? theme.colors.accent : theme.colors.borderStrong
                 }
               ]}
             >
-              {selected ? (
-                <View style={[styles.radioInner, { backgroundColor: theme.colors.accent }]} />
-              ) : null}
+              <Animated.View
+                style={[
+                  styles.radioInner,
+                  {
+                    backgroundColor: theme.colors.accent,
+                    transform: [{ scale: dotScale }],
+                    opacity: dotScale
+                  }
+                ]}
+              />
             </View>
-            <Ionicons
-              name={icon}
-              size={18}
-              color={selected ? theme.colors.accent : theme.colors.textSecondary}
-            />
+
+            <View
+              style={[
+                styles.iconWrap,
+                {
+                  backgroundColor:
+                    selected && enabled
+                      ? isDark
+                        ? 'rgba(228,186,104,0.16)'
+                        : 'rgba(228,186,104,0.22)'
+                      : theme.colors.surfaceMuted
+                }
+              ]}
+            >
+              <Ionicons
+                name={icon}
+                size={16}
+                color={
+                  !enabled
+                    ? theme.colors.textMuted
+                    : selected
+                      ? isDark
+                        ? theme.colors.accent
+                        : theme.colors.ink
+                      : theme.colors.textSecondary
+                }
+              />
+            </View>
+
             <View style={styles.titleCol}>
-              <AppText variant="caption" weight="800" color="primary">
+              <AppText
+                variant="caption"
+                weight="800"
+                color={enabled ? 'primary' : 'secondary'}
+                numberOfLines={1}
+              >
                 {title}
               </AppText>
               <AppText variant="micro" color="secondary" numberOfLines={2}>
-                {subtitle}
+                {enabled ? subtitle : disabledReason || FULL_ONLINE_UNAVAILABLE_COPY}
               </AppText>
             </View>
           </View>
-          <AppText variant="caption" weight="800" style={{ color: selected ? theme.colors.ink : theme.colors.text }}>
-            {breakdown.payOnlineNowPaise === 0
-              ? language === 'ta'
-                ? '₹0 இப்போது'
-                : '₹0 now'
-              : `${formatCompactRupees(breakdown.payOnlineNowPaise)} ${language === 'ta' ? 'இப்போது' : 'now'}`}
+
+          <AppText
+            variant="caption"
+            weight="800"
+            style={[styles.amountNow, { color: amountColor }]}
+          >
+            {amountNowLabel}
           </AppText>
         </View>
-
-        {!enabled && disabledReason ? (
-          <View style={[styles.disabledNote, { backgroundColor: theme.colors.surfaceMuted }]}>
-            <Ionicons name="information-circle-outline" size={14} color={theme.colors.textSecondary} />
-            <AppText variant="micro" color="secondary" style={{ flex: 1 }}>
-              {disabledReason}
-            </AppText>
-          </View>
-        ) : null}
-
-        {selected ? (
-          <View style={[styles.breakdownBox, { borderTopColor: theme.colors.border }]}>
-            <View style={styles.row}>
-              <AppText variant="micro" color="secondary">
-                {language === 'ta' ? 'சேவைத் தொகை' : 'Service amount'}
-              </AppText>
-              <AppText variant="micro" weight="700">
-                {formatCompactRupees(breakdown.finalServicePaise)}
-              </AppText>
-            </View>
-            <View style={styles.row}>
-              <AppText variant="micro" color="secondary">
-                {language === 'ta' ? 'வசதிக் கட்டணம்' : 'Convenience fee'}
-              </AppText>
-              <AppText
-                variant="micro"
-                weight="700"
-                color={breakdown.feeDisplayMode === 'paid' ? 'primary' : 'success'}
-              >
-                {breakdown.feeDisplayMode === 'free'
-                  ? language === 'ta'
-                    ? 'இலவசம்'
-                    : 'FREE'
-                  : breakdown.feeDisplayMode === 'waived'
-                    ? language === 'ta'
-                      ? 'தள்ளுபடி'
-                      : 'Waived'
-                    : formatCompactRupees(breakdown.convenienceFeePaise)}
-              </AppText>
-            </View>
-            <View style={styles.row}>
-              <AppText variant="micro" color="secondary">
-                {language === 'ta' ? 'இப்போது ஆன்லைனில்' : 'Pay online now'}
-              </AppText>
-              <AppText variant="micro" weight="800" style={{ color: theme.colors.ink }}>
-                {formatCompactRupees(breakdown.razorpayDuePaise)}
-              </AppText>
-            </View>
-            <View style={styles.row}>
-              <AppText variant="micro" color="secondary">
-                {language === 'ta' ? 'சலூனில் செலுத்த வேண்டியது' : 'Pay at salon'}
-              </AppText>
-              <AppText variant="micro" weight="700">
-                {formatCompactRupees(breakdown.payAtSalonPaise)}
-              </AppText>
-            </View>
-            <View style={[styles.totalDivider, { backgroundColor: theme.colors.border }]} />
-            <View style={styles.row}>
-              <AppText variant="caption" weight="800">
-                {language === 'ta' ? 'மொத்தத் தொகை' : 'Total payable'}
-              </AppText>
-              <AppText variant="caption" weight="800">
-                {formatCompactRupees(breakdown.grossTotalPaise)}
-              </AppText>
-            </View>
-          </View>
-        ) : null}
       </TouchableOpacity>
-    );
+    </Animated.View>
+  );
+}
+
+export function PaymentOptionSelector({
+  selectedMode,
+  onSelectMode,
+  payAtSalonBreakdown,
+  fullOnlineBreakdown,
+  payAtSalonEnabled = true,
+  fullOnlineEnabled = false,
+  fullOnlineDisabledReason = FULL_ONLINE_UNAVAILABLE_COPY,
+  language = 'en'
+}: PaymentOptionSelectorProps) {
+  const theme = useTheme();
+  const isDark = theme.mode === 'dark';
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then(v => {
+        if (alive && v) setReducedMotion(true);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const formatNowLabel = (paise: number) => {
+    const nowText = language === 'ta' ? 'இப்போது' : 'now';
+    return `${formatCompactRupees(paise)} ${nowText}`;
   };
 
+  const payAtSalonAmount = formatCompactRupees(payAtSalonBreakdown.payAtSalonPaise);
+  const payAtSalonSubtitle =
+    language === 'ta'
+      ? `${payAtSalonAmount} தொகையை நேரடியாக சலூனில் செலுத்தவும்.`
+      : `Pay ${payAtSalonAmount} directly at the salon.`;
+
+  const fullOnlineSubtitle =
+    language === 'ta'
+      ? 'சலூனில் செலுத்த எதுவும் இல்லை.'
+      : 'Nothing to pay at the salon.';
+
+  const sanitizedDisabledReason =
+    fullOnlineDisabledReason && /bank verification|merchant|kyc/i.test(fullOnlineDisabledReason)
+      ? FULL_ONLINE_UNAVAILABLE_COPY
+      : fullOnlineDisabledReason || FULL_ONLINE_UNAVAILABLE_COPY;
+
   return (
-    <View style={styles.container}>
-      <AppText variant="caption" weight="800" color="primary">
+    <View style={styles.container} accessibilityRole="radiogroup">
+      <AppText variant="body" weight="700" color="primary">
         {language === 'ta' ? 'கட்டண விருப்பத்தைத் தேர்ந்தெடுக்கவும்' : 'Choose payment option'}
       </AppText>
 
-      {renderCard(
-        'pay_at_salon',
-        language === 'ta' ? 'சலூனில் செலுத்துக' : 'Pay at Salon',
-        language === 'ta'
-          ? 'வசதிக் கட்டணத்தை மட்டும் இப்போது செலுத்தி, சேவைத் தொகையை சலூனில் செலுத்துங்கள்.'
-          : 'Pay only the convenience fee now and pay for your service directly at the salon.',
-        'storefront-outline',
-        payAtSalonBreakdown,
-        payAtSalonEnabled,
-        payAtSalonEnabled ? null : 'Pay at Salon is currently unavailable.'
-      )}
+      <CompactRadioCard
+        selected={selectedMode === 'pay_at_salon' && payAtSalonEnabled}
+        enabled={payAtSalonEnabled}
+        icon="storefront-outline"
+        title={language === 'ta' ? 'சலூனில் செலுத்துக' : 'Pay at Salon'}
+        subtitle={payAtSalonSubtitle}
+        amountNowLabel={formatNowLabel(payAtSalonBreakdown.payOnlineNowPaise)}
+        disabledReason={
+          payAtSalonEnabled
+            ? null
+            : language === 'ta'
+              ? 'சலூனில் செலுத்தும் வசதி தற்போது கிடைக்கவில்லை.'
+              : 'Pay at Salon is currently unavailable.'
+        }
+        isDark={isDark}
+        reducedMotion={reducedMotion}
+        onPress={() => onSelectMode('pay_at_salon')}
+      />
 
-      {renderCard(
-        'pay_full_online',
-        language === 'ta' ? 'முழுத் தொகையையும் ஆன்லைனில் செலுத்துக' : 'Pay Full Amount Online',
-        language === 'ta'
-          ? 'இப்போதே கட்டணத்தை முடித்து தொந்தரவற்ற சலூன் அனுபவத்தைப் பெறுங்கள்.'
-          : 'Complete your payment now and enjoy a hassle-free salon visit.',
-        'card-outline',
-        fullOnlineBreakdown,
-        fullOnlineEnabled,
-        fullOnlineDisabledReason
-      )}
+      <CompactRadioCard
+        selected={selectedMode === 'pay_full_online' && fullOnlineEnabled}
+        enabled={fullOnlineEnabled}
+        icon="card-outline"
+        title={language === 'ta' ? 'முழு ஆன்லைன் கட்டணம்' : 'Pay Full Online'}
+        subtitle={fullOnlineSubtitle}
+        amountNowLabel={
+          fullOnlineEnabled
+            ? formatNowLabel(fullOnlineBreakdown.payOnlineNowPaise)
+            : language === 'ta'
+              ? 'கிடைக்கவில்லை'
+              : 'Unavailable'
+        }
+        disabledReason={sanitizedDisabledReason}
+        isDark={isDark}
+        reducedMotion={reducedMotion}
+        onPress={() => onSelectMode('pay_full_online')}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    gap: 8,
-    marginBottom: 4
-  },
-  card: {
-    borderRadius: 14,
-    padding: 12,
     gap: 8
   },
-  cardHeader: {
+  card: {
+    minHeight: 60,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    justifyContent: 'center'
+  },
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8
+    gap: 10
   },
-  cardLeft: {
+  left: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8
-  },
-  titleCol: {
-    flex: 1,
-    gap: 1
+    gap: 9
   },
   radioOuter: {
     width: 18,
@@ -261,26 +346,19 @@ const styles = StyleSheet.create({
     height: 9,
     borderRadius: 5
   },
-  disabledNote: {
-    flexDirection: 'row',
+  iconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
     alignItems: 'center',
-    gap: 6,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 6
+    justifyContent: 'center'
   },
-  breakdownBox: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 8,
-    gap: 4
+  titleCol: {
+    flex: 1,
+    gap: 1
   },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between'
-  },
-  totalDivider: {
-    height: StyleSheet.hairlineWidth,
-    marginVertical: 2
+  amountNow: {
+    textAlign: 'right',
+    flexShrink: 0
   }
 });

@@ -410,7 +410,43 @@ test('Staff badges, Notifications & Monorepo wiring contracts (Scenarios 9–16,
   const selector = read('apps/customer/src/screens/ShopDetail/PaymentOptionSelector.tsx');
   assert.ok(selector.includes('Choose payment option'));
   assert.ok(selector.includes('Pay at Salon'));
-  assert.ok(selector.includes('Pay Full Amount Online'));
+  assert.ok(selector.includes('Pay Full Online'));
+  assert.ok(selector.includes('Full online payment is currently unavailable at this salon.'));
+  assert.ok(!selector.includes('breakdownBox'));
+  assert.ok(!selector.includes('bank verification is complete'));
+
+  const breakdownSrc = read('apps/customer/src/screens/ShopDetail/CheckoutPriceBreakdown.tsx');
+  assert.ok(breakdownSrc.includes('Why a convenience fee?'));
+  assert.ok(
+    breakdownSrc.includes(
+      'This small fee helps us maintain and improve Trimly. Thank you for supporting us.'
+    )
+  );
+  assert.ok(breakdownSrc.includes('FREE'));
+  assert.ok(breakdownSrc.includes('View price breakdown'));
+
+  const footerSrc = read('apps/customer/src/screens/ShopDetail/JoinQueueFooter.tsx');
+  assert.ok(!footerSrc.includes('<ScrollView'));
+  assert.ok(!footerSrc.includes('ScrollView,'));
+  assert.ok(!footerSrc.includes('PaymentOptionSelector'));
+  assert.ok(!footerSrc.includes('feeNoteBox'));
+  assert.ok(!footerSrc.includes('expandedBox'));
+  assert.ok(!footerSrc.includes('Pay ₹5'));
+
+  const modalSrc = read('apps/customer/src/screens/ShopDetail/ShopDetailModal.tsx');
+  assert.ok(modalSrc.includes('<PaymentOptionSelector'));
+  assert.ok(modalSrc.includes('<CheckoutPriceBreakdown'));
+  assert.ok(modalSrc.includes('scrollToEndSignal'));
+
+  const unverifiedCtrl = resolveEffectivePaymentControls({
+    platform: DEFAULT_PLATFORM_PAYMENT_CONTROLS,
+    merchantStatus: 'not_configured'
+  });
+  assert.equal(unverifiedCtrl.fullOnlinePaymentEnabled, false);
+  assert.equal(
+    unverifiedCtrl.fullOnlineUnavailableReason,
+    'Full online payment is currently unavailable at this salon.'
+  );
 
   const staffCard = read('apps/staff/src/components/QueueItemCard.tsx');
   assert.ok(staffCard.includes('<BookingPaymentBadge'));

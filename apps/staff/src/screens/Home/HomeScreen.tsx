@@ -12,13 +12,14 @@ import {
   Shop
 } from '@quickcut/shared';
 import {
+  AnimatedEmptyState,
   AppText,
   Button,
   Card,
   ErrorBanner,
-  LoadingState,
   ModalSheet,
   Screen,
+  SkeletonCard,
   StatusPill,
   useTabBarHeight,
   useTheme,
@@ -302,26 +303,13 @@ export function HomeScreen({
         {queueError ? (
           <ErrorBanner message={queueError} onRetry={onRefresh} />
         ) : loadingQueue && waitingEntries.length === 0 && !inChairEntry ? (
-          <LoadingState message="Loading queue..." />
+          <SkeletonCard lines={4} />
         ) : waitingEntries.length === 0 ? (
-          <View
-            style={[
-              styles.emptyCompact,
-              {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
-                borderRadius: theme.radius.md
-              }
-            ]}
-          >
-            <Ionicons name="people-outline" size={24} color={theme.colors.textMuted} />
-            <AppText variant="body" weight="700">
-              {staffT('no_customers_waiting', language, 'No customers waiting')}
-            </AppText>
-            <AppText variant="caption" color="secondary" style={styles.emptyHint}>
-              {staffT('empty_queue_hint', language, 'Scan QR or add a walk-in to get started.')}
-            </AppText>
-          </View>
+          <AnimatedEmptyState
+            icon="people-outline"
+            title={staffT('no_customers_waiting', language, 'No customers waiting.')}
+            subtitle={staffT('empty_queue_hint', language, 'Your queue is currently clear.')}
+          />
         ) : (
           waitingEntries.map((entry, index) => (
             <QueueItemCard

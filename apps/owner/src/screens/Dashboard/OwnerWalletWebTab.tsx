@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   DEFAULT_PLATFORM_PAYMENT_CONTROLS,
   formatCompactRupees,
-  formatCurrencyINR,
+  formatCurrencyIndianPaise,
+  formatMaskedBankAccount,
   getSupabaseClient,
   type Shop
 } from '@quickcut/shared';
@@ -33,6 +34,7 @@ export function OwnerWalletWebTab({ activeShop, shops }: { activeShop: Shop; sho
   const [wallet, setWallet] = useState<WalletRow | null>(null);
   const [ledger, setLedger] = useState<LedgerRow[]>([]);
   const [merchantStatus, setMerchantStatus] = useState('not_configured');
+  const [merchantBankLast4, setMerchantBankLast4] = useState<string | null>(null);
   const [hideBalance, setHideBalance] = useState(false);
   const [filter, setFilter] = useState<'all' | 'earnings' | 'withdrawals' | 'refunds' | 'direct'>('all');
   const [loading, setLoading] = useState(true);
@@ -55,11 +57,12 @@ export function OwnerWalletWebTab({ activeShop, shops }: { activeShop: Shop; sho
       const [wRes, lRes, mRes] = await Promise.all([
         sb.from('owner_earnings_wallets').select('*').eq('shop_id', activeShop.id).maybeSingle(),
         sb.from('owner_earnings_ledger').select('*').eq('shop_id', activeShop.id).order('created_at', { ascending: false }).limit(50),
-        sb.from('salon_merchant_accounts').select('verification_status').eq('shop_id', activeShop.id).maybeSingle()
+        sb.from('salon_merchant_accounts').select('verification_status, bank_last4').eq('shop_id', activeShop.id).maybeSingle()
       ]);
       if (wRes.data) setWallet(wRes.data as unknown as WalletRow);
       setLedger((lRes.data ?? []) as unknown as LedgerRow[]);
       setMerchantStatus(String(mRes.data?.verification_status ?? 'not_configured'));
+      setMerchantBankLast4(typeof mRes.data?.bank_last4 === 'string' ? mRes.data.bank_last4 : null);
     } catch {
       // Safe fallback before migration 20261227000001/2 is applied
     } finally {
@@ -95,7 +98,7 @@ export function OwnerWalletWebTab({ activeShop, shops }: { activeShop: Shop; sho
     URL.revokeObjectURL(url);
   };
 
-  const fmt = (p: number) => (hideBalance ? '₹ ••••••' : formatCurrencyINR(p, 2));
+  const fmt = (p: number) => (hideBalance ? '₹ ••••••' : formatCurrencyIndianPaise(p, { decimals: 2 }));
   const avail = wallet?.available_paise ?? 0;
   const walletId = `TR-W-${activeShop.id.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
 
@@ -127,7 +130,7 @@ export function OwnerWalletWebTab({ activeShop, shops }: { activeShop: Shop; sho
           </div>
           <div style={{ fontSize: 36, fontWeight: 800, marginTop: 4 }}>{fmt(avail)}</div>
           <div style={{ fontSize: 12, color: '#D8C8BD', marginTop: 4 }}>
-            Bank status: <strong>{merchantStatus.replace(/_/g, ' ').toUpperCase()}</strong> · Min withdrawal{' '}
+            Bank status: <strong>{merchantStatus.replace(/_/g, ' ').toUpperCase()}</strong> ({formatMaskedBankAccount(merchantBankLast4)}) · Min withdrawal{' '}
             {formatCompactRupees(DEFAULT_PLATFORM_PAYMENT_CONTROLS.minSettlementPaise)}
           </div>
         </div>
@@ -248,7 +251,7 @@ export function OwnerWalletWebTab({ activeShop, shops }: { activeShop: Shop; sho
                     <td style={{ padding: '10px 6px' }}>{row.entry_type.replace(/_/g, ' ')}</td>
                     <td style={{ padding: '10px 6px' }}>{row.description}</td>
                     <td style={{ padding: '10px 6px', textAlign: 'right', fontWeight: 700 }}>
-                      {formatCurrencyINR(row.amount_paise, 2)}
+                      {formatCurrencyIndianPaise(row.amount_paise, { decimals: 2 })}
                     </td>
                   </tr>
                 ))}

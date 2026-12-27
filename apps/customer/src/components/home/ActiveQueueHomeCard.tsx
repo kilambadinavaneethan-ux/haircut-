@@ -45,12 +45,12 @@ export function ActiveQueueHomeCard({
           <View style={styles.topRow}>
             <View style={styles.liveTag}>
               <View style={styles.liveDot} />
-              <AppText variant="micro" weight="800" style={{ color: TRIMLY_COLORS.gold }}>
+              <AppText variant="micro" weight="800" style={{ color: '#E4BA68' }}>
                 {customerHomeT('your_live_queue', language).toUpperCase()}
               </AppText>
             </View>
             <View style={styles.statusPill}>
-              <AppText variant="micro" weight="800" style={{ color: TRIMLY_COLORS.darkBrown }}>
+              <AppText variant="micro" weight="800" style={{ color: '#21130D' }}>
                 {statusLabel}
               </AppText>
             </View>
@@ -58,20 +58,20 @@ export function ActiveQueueHomeCard({
 
           <View style={styles.bodyRow}>
             <View style={styles.infoCol}>
-              <AppText variant="subheading" weight="800" numberOfLines={1} style={{ color: TRIMLY_COLORS.white }}>
+              <AppText variant="subheading" weight="800" numberOfLines={2} style={styles.shopTitle}>
                 {activeQueueEntry.shop?.name || 'Trimly Salon'}
               </AppText>
-              <AppText variant="caption" style={{ color: '#E7DAC6' }}>
+              <AppText variant="caption" style={styles.metaText}>
                 Token #{activeQueueEntry.queue_number}
                 {activeQueueEntry.service?.name ? ` • ${activeQueueEntry.service.name}` : ''}
               </AppText>
             </View>
 
             <View style={styles.ctaBtn}>
-              <AppText variant="caption" weight="800" style={{ color: TRIMLY_COLORS.darkBrown }}>
+              <AppText variant="caption" weight="800" style={styles.ctaText}>
                 {customerHomeT('view_my_queue', language)}
               </AppText>
-              <Ionicons name="qr-code-outline" size={14} color={TRIMLY_COLORS.darkBrown} />
+              <Ionicons name="qr-code-outline" size={14} color="#21130D" />
             </View>
           </View>
         </TouchableOpacity>
@@ -85,24 +85,24 @@ export function ActiveQueueHomeCard({
         <TouchableOpacity style={styles.card} onPress={onPressViewQueue} activeOpacity={0.88}>
           <View style={styles.topRow}>
             <View style={styles.liveTag}>
-              <Ionicons name="calendar" size={13} color={TRIMLY_COLORS.gold} />
-              <AppText variant="micro" weight="800" style={{ color: TRIMLY_COLORS.gold }}>
+              <Ionicons name="calendar" size={13} color="#E4BA68" />
+              <AppText variant="micro" weight="800" style={{ color: '#E4BA68' }}>
                 {language === 'ta' ? 'வரவிருக்கும் முன்பதிவு' : 'UPCOMING APPOINTMENT'}
               </AppText>
             </View>
           </View>
           <View style={styles.bodyRow}>
             <View style={styles.infoCol}>
-              <AppText variant="subheading" weight="800" numberOfLines={1} style={{ color: TRIMLY_COLORS.white }}>
+              <AppText variant="subheading" weight="800" numberOfLines={2} style={styles.shopTitle}>
                 {upcomingAppointment.shop?.name || 'Trimly Salon'}
               </AppText>
-              <AppText variant="caption" style={{ color: '#E7DAC6' }}>
+              <AppText variant="caption" style={styles.metaText}>
                 {formatShopLocalDateTime(upcomingAppointment.appointment_start, language)}
               </AppText>
             </View>
             <View style={styles.ctaBtn}>
-              <AppText variant="caption" weight="800" style={{ color: TRIMLY_COLORS.darkBrown }}>
-                {customerHomeT('view_my_queue', language)}
+              <AppText variant="caption" weight="800" style={styles.ctaText}>
+                {customerHomeT('view_appointment', language)}
               </AppText>
             </View>
           </View>
@@ -119,52 +119,67 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16
   },
   card: {
-    backgroundColor: TRIMLY_COLORS.darkBrown,
+    backgroundColor: '#3B2118',
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: TRIMLY_COLORS.goldBorder,
+    borderColor: '#C9A66B',
     padding: 14,
     gap: 10
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between'
+    justifyContent: 'space-between',
+    gap: 8
   },
   liveTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6
+    gap: 6,
+    flexShrink: 1
   },
   liveDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: TRIMLY_COLORS.gold
+    backgroundColor: '#E4BA68'
   },
   statusPill: {
-    backgroundColor: TRIMLY_COLORS.gold,
+    backgroundColor: '#E4BA68',
     borderRadius: 999,
     paddingHorizontal: 8,
-    paddingVertical: 3
+    paddingVertical: 3,
+    flexShrink: 0
   },
   bodyRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10
+    gap: 10,
+    flexWrap: 'wrap'
   },
   infoCol: {
     flex: 1,
+    minWidth: 150,
     gap: 2
+  },
+  shopTitle: {
+    color: TRIMLY_COLORS.white
+  },
+  metaText: {
+    color: '#D8C8BD'
   },
   ctaBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: TRIMLY_COLORS.gold,
+    backgroundColor: '#E4BA68',
     borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 8
+    paddingVertical: 8,
+    flexShrink: 0
+  },
+  ctaText: {
+    color: '#21130D'
   }
 });

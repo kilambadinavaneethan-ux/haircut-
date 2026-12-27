@@ -85,5 +85,5 @@ test('Floating menu wires themed logout confirmation, copy ID, drag-to-close & p
 
   const root = read('apps/customer/src/app/RootNavigator.tsx');
   assert.ok(root.includes('FloatingSideMenu'));
-  assert.ok(root.includes('FloatingTabBar'));
+  assert.ok(root.includes('AnimatedBottomTabBar'));
 });

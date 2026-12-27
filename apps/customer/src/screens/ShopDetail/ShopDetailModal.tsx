@@ -1,14 +1,30 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import type { Barber } from '@quickcut/shared';
-import { AppText, Button, ErrorBanner, FilterChips, Input, StatusPill } from '@quickcut/ui';
+import {
+  type Barber,
+  type BookingPaymentMode,
+  calculateCustomWalletAllocation,
+  type CustomerWallet
+} from '@quickcut/shared';
+import {
+  AppText,
+  Button,
+  ErrorBanner,
+  FilterChips,
+  Input,
+  StatusPill,
+  usePreferences
+} from '@quickcut/ui';
 import { TrimlyLoader } from '../../components/loading';
 import { BookingTypeSheet } from '../../components/BookingTypeSheet';
 import { StylistSelectorSheet } from '../../components/StylistSelectorSheet';
 import { type BookingMode, useShopDetail } from '../../hooks/useShopDetail';
 import { openShopDirections, type ShopWithQueueInfo } from '../../utils/geo';
+import { CheckoutPriceBreakdown } from './CheckoutPriceBreakdown';
 import { JoinQueueFooter } from './JoinQueueFooter';
+import { FULL_ONLINE_UNAVAILABLE_COPY, PaymentOptionSelector } from './PaymentOptionSelector';
 import { SalonDetailBottomSheet } from './SalonDetailBottomSheet';
+import { WalletCheckoutCard } from './WalletCheckoutCard';
 import { ShopInfoSection, ShopStylistsSection } from './ShopBarbersQueueSection';
 import {
   ShopDetailCompactHeader,
@@ -36,6 +52,8 @@ interface ShopDetailModalProps {
   hasActiveTicket: boolean;
   activeTicketNumber?: number;
   activeShopName?: string;
+  wallet?: CustomerWallet | null;
+  onOpenAddMoney?: () => void;
   onClose: () => void;
   onJoinedQueueSuccess: (queueEntryId: string) => void;
   onNavigateToLiveQueue?: () => void;
@@ -58,12 +76,26 @@ export function ShopDetailModal({
   hasActiveTicket,
   activeTicketNumber,
   activeShopName,
+  wallet = null,
+  onOpenAddMoney,
   onClose,
   onJoinedQueueSuccess,
   onNavigateToLiveQueue,
   onNavigateToHistory
 }: ShopDetailModalProps) {
+  const { display } = usePreferences();
+  const lang = display.language;
   const [activeTab, setActiveTab] = useState<ShopDetailTabKey>('services');
+  const [bookingPaymentMode, setBookingPaymentMode] =
+    useState<BookingPaymentMode>('pay_at_salon');
+  const [useWallet, setUseWallet] = useState(false);
+  const [customWalletText, setCustomWalletText] = useState('');
+  const [priceBreakdownExpanded, setPriceBreakdownExpanded] = useState(false);
+  const [scrollToEndSignal, setScrollToEndSignal] = useState(0);
+
+  // Full online payments stay strictly gated by server-side merchant verification
+  const fullOnlineEnabled = false;
+  const fullOnlineDisabledReason = FULL_ONLINE_UNAVAILABLE_COPY;
 
   const {
     fee,
@@ -121,8 +153,93 @@ export function ShopDetailModal({
   useEffect(() => {
     if (visible) {
       setActiveTab('services');
+      setBookingPaymentMode('pay_at_salon');
+      setUseWallet(false);
+      setCustomWalletText('');
+      setPriceBreakdownExpanded(false);
+      setScrollToEndSignal(0);
     }
   }, [visible, shop?.id]);
+
+  const effectiveFee = fee == null ? null : feesEnabled ? fee : 0;
+  const blockedFromBooking =
+    (bookingMode === 'live_queue' && (hasActiveTicket || !openEvaluation.isOpen));
+  const showCheckoutPricing =
+    !blockedFromBooking && multiSummary.serviceCount > 0 && effectiveFee != null;
+
+  const parsedCustomWalletPaise = useMemo(() => {
+    const trimmed = customWalletText.trim();
+    if (!trimmed) return null;
+    const num = Number(trimmed);
+    if (!Number.isFinite(num)) return -1;
+    return Math.round(num * 100);
+  }, [customWalletText]);
+
+  const payAtSalonBreakdown = useMemo(() => {
+    if (!showCheckoutPricing || effectiveFee == null) return null;
+    return calculateCustomWalletAllocation({
+      serviceAmountPaise: multiSummary.finalServicePaise,
+      convenienceFeePaise: effectiveFee,
+      feesEnabled,
+      paymentMode: 'pay_at_salon',
+      walletCashAvailablePaise: wallet?.cash_paise ?? 0,
+      walletCreditsAvailablePaise: wallet?.credits_paise ?? 0,
+      useWallet,
+      customWalletPaise: parsedCustomWalletPaise
+    });
+  }, [
+    showCheckoutPricing,
+    multiSummary.finalServicePaise,
+    effectiveFee,
+    feesEnabled,
+    wallet?.cash_paise,
+    wallet?.credits_paise,
+    useWallet,
+    parsedCustomWalletPaise
+  ]);
+
+  const fullOnlineBreakdown = useMemo(() => {
+    if (!showCheckoutPricing || effectiveFee == null) return null;
+    return calculateCustomWalletAllocation({
+      serviceAmountPaise: multiSummary.finalServicePaise,
+      convenienceFeePaise: effectiveFee,
+      feesEnabled,
+      paymentMode: 'pay_full_online',
+      walletCashAvailablePaise: wallet?.cash_paise ?? 0,
+      walletCreditsAvailablePaise: wallet?.credits_paise ?? 0,
+      useWallet,
+      customWalletPaise: parsedCustomWalletPaise,
+      walletServicePaymentsEnabled: fullOnlineEnabled
+    });
+  }, [
+    showCheckoutPricing,
+    multiSummary.finalServicePaise,
+    effectiveFee,
+    feesEnabled,
+    wallet?.cash_paise,
+    wallet?.credits_paise,
+    useWallet,
+    parsedCustomWalletPaise,
+    fullOnlineEnabled
+  ]);
+
+  const resolvedPaymentMode: BookingPaymentMode =
+    fullOnlineEnabled && bookingPaymentMode === 'pay_full_online'
+      ? 'pay_full_online'
+      : 'pay_at_salon';
+
+  const activeBreakdown =
+    resolvedPaymentMode === 'pay_full_online' ? fullOnlineBreakdown : payAtSalonBreakdown;
+
+  const handleToggleBreakdown = () => {
+    setPriceBreakdownExpanded(prev => {
+      const next = !prev;
+      if (next) {
+        setScrollToEndSignal(s => s + 1);
+      }
+      return next;
+    });
+  };
 
   if (!shop) return null;
 
@@ -173,7 +290,6 @@ export function ShopDetailModal({
       hasActiveTicket={hasActiveTicket}
       activeTicketNumber={activeTicketNumber}
       activeShopName={activeShopName}
-      selectedServices={selectedServices}
       multiSummary={multiSummary}
       isJoining={isJoining}
       checkoutError={checkoutError}
@@ -184,6 +300,10 @@ export function ShopDetailModal({
       onJoinQueue={handleJoinQueue}
       onNavigateToLiveQueue={onNavigateToLiveQueue}
       onNavigateToHistory={onNavigateToHistory}
+      activeBreakdown={activeBreakdown}
+      bookingPaymentMode={resolvedPaymentMode}
+      expanded={priceBreakdownExpanded}
+      onToggleExpanded={handleToggleBreakdown}
     />
   );
 
@@ -196,6 +316,7 @@ export function ShopDetailModal({
       tabs={tabsElement}
       footer={activeTab === 'services' ? footerElement : undefined}
       resetKey={shop.id}
+      scrollToEndSignal={scrollToEndSignal}
     >
       {activeTab === 'services' ? (
         <View style={styles.stack}>
@@ -289,6 +410,53 @@ export function ShopDetailModal({
             </View>
           ) : null}
 
+          {showCheckoutPricing && payAtSalonBreakdown && fullOnlineBreakdown && activeBreakdown ? (
+            <View style={styles.checkoutBlock}>
+              <PaymentOptionSelector
+                selectedMode={resolvedPaymentMode}
+                onSelectMode={setBookingPaymentMode}
+                payAtSalonBreakdown={payAtSalonBreakdown}
+                fullOnlineBreakdown={fullOnlineBreakdown}
+                fullOnlineEnabled={fullOnlineEnabled}
+                fullOnlineDisabledReason={fullOnlineDisabledReason}
+                language={lang}
+              />
+
+              <WalletCheckoutCard
+                cashAvailablePaise={wallet?.cash_paise ?? 0}
+                creditsAvailablePaise={wallet?.credits_paise ?? 0}
+                maxEligiblePaise={activeBreakdown.maxEligibleWalletPaise}
+                appliedPaise={activeBreakdown.totalWalletUsedPaise}
+                creditsAppliedPaise={activeBreakdown.walletCreditsUsedPaise}
+                cashAppliedPaise={activeBreakdown.walletCashUsedPaise}
+                remainingWalletAfterPaise={activeBreakdown.remainingTotalWalletAfterPaise}
+                useWallet={useWallet}
+                customAmountText={customWalletText}
+                validationError={activeBreakdown.validationError}
+                language={lang}
+                onToggleUseWallet={() => {
+                  setUseWallet(prev => !prev);
+                  setCustomWalletText('');
+                }}
+                onChangeCustomAmount={setCustomWalletText}
+                onUseMax={() => setCustomWalletText('')}
+                onClear={() => {
+                  setUseWallet(false);
+                  setCustomWalletText('');
+                }}
+                onOpenAddMoney={onOpenAddMoney}
+              />
+
+              <CheckoutPriceBreakdown
+                breakdown={activeBreakdown}
+                selectedServices={selectedServices}
+                expanded={priceBreakdownExpanded}
+                onToggleExpanded={handleToggleBreakdown}
+                language={lang}
+              />
+            </View>
+          ) : null}
+
           {appointmentSuccessMsg ? (
             <StatusPill label={appointmentSuccessMsg} tone="success" icon="checkmark-circle" />
           ) : null}
@@ -332,5 +500,9 @@ const styles = StyleSheet.create({
   sectionBlock: {
     gap: 8,
     marginTop: 2
+  },
+  checkoutBlock: {
+    gap: 10,
+    marginTop: 4
   }
 });

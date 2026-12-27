@@ -149,7 +149,16 @@ export function ShopsMap({
     color: string;
   } {
     if (!open) {
-      return { icon: 'clock', color: SALON_TYPE_COLORS.closed };
+      return { icon: 'clock', color: theme.mode === 'dark' ? '#4A403A' : SALON_TYPE_COLORS.closed };
+    }
+    if (theme.mode === 'dark') {
+      if (shop.salon_type === 'men') {
+        return { icon: 'scissors', color: '#E4BA68' };
+      }
+      if (shop.salon_type === 'women') {
+        return { icon: 'sparkles', color: '#F0CF89' };
+      }
+      return { icon: 'store', color: '#D9AE57' };
     }
     if (shop.salon_type === 'men') {
       return { icon: 'scissors', color: SALON_TYPE_COLORS.men };
@@ -186,7 +195,15 @@ export function ShopsMap({
       attributionBottomOffset:
         mappableShops.length > 0 ? mapBottomPadding + 4 : bottomBarOffset + 84
     }),
-    [mappableShops, selectedShopId, userLocation, topPadding, mapBottomPadding, bottomBarOffset]
+    [
+      mappableShops,
+      selectedShopId,
+      userLocation,
+      topPadding,
+      mapBottomPadding,
+      bottomBarOffset,
+      theme.mode
+    ]
   );
 
   const latestDiscoveryStateRef = useRef<FreeMapDiscoveryState>(discoveryState);

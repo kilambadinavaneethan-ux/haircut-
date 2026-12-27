@@ -1,32 +1,26 @@
-import React, { useState } from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import React from 'react';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   type BookingPaymentMode,
-  buildDualCheckoutButtonLabel,
-  calculateDualPaymentBreakdown,
-  calculateWalletDeduction,
-  CheckoutError,
-  type CustomerWallet,
-  formatCurrencyINR,
-  getAvailableWalletBalancePaise,
+  buildWalletCheckoutButtonLabel,
+  type CheckoutError,
+  type DualPaymentBreakdown,
+  formatCompactRupees,
   type MultiServiceBookingSummary,
-  type Service,
   type ShopOpenEvaluation,
-  translate,
-  type WalletOperatingMode
+  translate
 } from '@quickcut/shared';
 import {
-  useResponsiveLayout,
   AppText,
   Button,
+  ChangeHighlight,
   ErrorBanner,
   usePreferences,
   useTheme
 } from '@quickcut/ui';
 import type { BookingMode } from '../../hooks/useShopDetail';
-import { buildPaymentBreakdown, resolveFooterActionState } from '../../utils/salonBookingUi';
-import { PaymentOptionSelector } from './PaymentOptionSelector';
+import { resolveFooterActionState } from '../../utils/salonBookingUi';
 
 interface JoinQueueFooterProps {
   fee: number | null;
@@ -37,7 +31,6 @@ interface JoinQueueFooterProps {
   hasActiveTicket: boolean;
   activeTicketNumber?: number;
   activeShopName?: string;
-  selectedServices?: Service[];
   multiSummary: MultiServiceBookingSummary;
   isJoining: boolean;
   checkoutError: CheckoutError | null;
@@ -48,17 +41,18 @@ interface JoinQueueFooterProps {
   onJoinQueue: () => void;
   onNavigateToLiveQueue?: () => void;
   onNavigateToHistory?: () => void;
-  wallet?: CustomerWallet | null;
-  walletMode?: WalletOperatingMode;
-  paymentSource?: 'wallet' | 'online';
-  onChangePaymentSource?: (source: 'wallet' | 'online') => void;
-  onOpenAddMoney?: () => void;
+  activeBreakdown: DualPaymentBreakdown | null;
   bookingPaymentMode?: BookingPaymentMode;
-  onChangeBookingPaymentMode?: (mode: BookingPaymentMode) => void;
-  fullOnlineEnabled?: boolean;
-  fullOnlineDisabledReason?: string | null;
+  creditsWaived?: boolean;
+  expanded: boolean;
+  onToggleExpanded: () => void;
 }
 
+/**
+ * Compact fixed bottom checkout footer: displays only the 2-line payment summary
+ * (linked to the single scrollable price breakdown) and the primary confirmation CTA.
+ * Zero nested ScrollViews, zero oversized payment cards, zero duplicate breakdowns.
+ */
 export function JoinQueueFooter({
   fee,
   feesEnabled,
@@ -68,7 +62,6 @@ export function JoinQueueFooter({
   hasActiveTicket,
   activeTicketNumber,
   activeShopName,
-  selectedServices = [],
   multiSummary,
   isJoining,
   checkoutError,
@@ -79,46 +72,17 @@ export function JoinQueueFooter({
   onJoinQueue,
   onNavigateToLiveQueue,
   onNavigateToHistory,
-  wallet = null,
-  walletMode = 'sandbox',
-  paymentSource = 'online',
-  onChangePaymentSource,
-  onOpenAddMoney,
-  bookingPaymentMode,
-  onChangeBookingPaymentMode,
-  fullOnlineEnabled = false,
-  fullOnlineDisabledReason = 'Online service payments are enabled once salon bank verification is complete.'
+  activeBreakdown,
+  bookingPaymentMode = 'pay_at_salon',
+  creditsWaived = false,
+  expanded,
+  onToggleExpanded
 }: JoinQueueFooterProps) {
   const theme = useTheme();
-  const { stack, short, usableHeight } = useResponsiveLayout();
-  const Summary = stack || short ? View : ScrollView;
   const { display } = usePreferences();
   const lang = display.language;
-  const [expanded, setExpanded] = useState(false);
-  const [localPaymentMode, setLocalPaymentMode] = useState<BookingPaymentMode>('pay_at_salon');
-  const activePaymentMode = bookingPaymentMode ?? localPaymentMode;
-  const handleSelectPaymentMode = (next: BookingPaymentMode) => {
-    setLocalPaymentMode(next);
-    onChangeBookingPaymentMode?.(next);
-  };
 
   const effectiveFee = fee == null ? null : feesEnabled ? fee : 0;
-  const feePaise = effectiveFee ?? 0;
-  const availableWalletPaise = getAvailableWalletBalancePaise(wallet);
-  const walletBreakdown = calculateWalletDeduction(
-    wallet?.cash_paise ?? 0,
-    wallet?.credits_paise ?? 0,
-    feePaise,
-    walletMode
-  );
-  const creditsWaived = Boolean(
-    effectiveFee != null &&
-    effectiveFee > 0 &&
-    paymentSource === 'wallet' &&
-    walletBreakdown.canPay &&
-    walletBreakdown.creditsUsedPaise >= effectiveFee &&
-    walletBreakdown.cashUsedPaise === 0
-  );
 
   const actionState = resolveFooterActionState({
     fee: effectiveFee,
@@ -161,64 +125,28 @@ export function JoinQueueFooter({
     multiSummary.serviceCount > 0 &&
     effectiveFee == null;
 
-  const showSummary =
+  const showCompactSummary =
     actionState.actionKind !== 'view_queue' &&
     actionState.actionKind !== 'closed' &&
     actionState.actionKind !== 'paused' &&
     multiSummary.serviceCount > 0 &&
-    effectiveFee != null;
+    activeBreakdown != null;
 
-  const breakdown = showSummary
-    ? buildPaymentBreakdown({
-        serviceCount: multiSummary.serviceCount,
-        serviceSubtotalPaise: multiSummary.finalServicePaise,
-        feePaise: effectiveFee,
-        creditsWaived,
-        lang
-      })
-    : null;
-
-  const payAtSalonBreakdown = showSummary
-    ? calculateDualPaymentBreakdown({
-        serviceAmountPaise: multiSummary.finalServicePaise,
-        convenienceFeePaise: effectiveFee,
-        feesEnabled,
-        paymentMode: 'pay_at_salon',
-        walletCashAvailablePaise: wallet?.cash_paise ?? 0,
-        walletCreditsAvailablePaise: wallet?.credits_paise ?? 0,
-        useWallet: paymentSource === 'wallet'
-      })
-    : null;
-
-  const fullOnlineBreakdown = showSummary
-    ? calculateDualPaymentBreakdown({
-        serviceAmountPaise: multiSummary.finalServicePaise,
-        convenienceFeePaise: effectiveFee,
-        feesEnabled,
-        paymentMode: 'pay_full_online',
-        walletCashAvailablePaise: wallet?.cash_paise ?? 0,
-        walletCreditsAvailablePaise: wallet?.credits_paise ?? 0,
-        useWallet: paymentSource === 'wallet'
-      })
-    : null;
-
-  const effectiveActiveBreakdown =
-    activePaymentMode === 'pay_full_online' && fullOnlineEnabled
-      ? fullOnlineBreakdown
-      : payAtSalonBreakdown;
+  const serviceCountLabel =
+    multiSummary.serviceCount === 1
+      ? '1 service'
+      : `${multiSummary.serviceCount} services`;
+  const durationText = `${multiSummary.totalDurationMinutes} min`;
 
   const ctaButtonLabel =
-    actionState.actionKind === 'submit_booking' && effectiveActiveBreakdown
-      ? buildDualCheckoutButtonLabel({
-          paymentMode: effectiveActiveBreakdown.paymentMode,
+    actionState.actionKind === 'submit_booking' && activeBreakdown
+      ? buildWalletCheckoutButtonLabel({
           bookingKind: bookingMode,
-          razorpayDuePaise: effectiveActiveBreakdown.razorpayDuePaise,
-          totalOnlineNowPaise: effectiveActiveBreakdown.payOnlineNowPaise,
+          totalWalletUsedPaise: activeBreakdown.totalWalletUsedPaise,
+          razorpayDuePaise: activeBreakdown.razorpayDuePaise,
           busy: isJoining
         })
       : actionState.label;
-
-  const durationText = `${multiSummary.totalDurationMinutes} min`;
 
   const handlePrimaryPress = () => {
     if (actionState.actionKind === 'view_queue') {
@@ -231,285 +159,97 @@ export function JoinQueueFooter({
   const buttonDisabled =
     actionState.disabled || (actionState.actionKind === 'view_queue' && !onNavigateToLiveQueue);
 
-  const feeToneColor =
-    breakdown && (breakdown.feeState === 'free' || breakdown.feeState === 'waived')
-      ? 'success'
-      : 'secondary';
-
   return (
     <View style={styles.footerStack}>
-      <Summary style={!stack && !short ? { maxHeight: usableHeight * 0.38 } : undefined}>
-        <View style={styles.footerStack}>
-          {renderCheckoutError()}
+      {renderCheckoutError()}
 
-          {actionState.actionKind === 'view_queue' ? (
-            <AppText variant="caption" color="secondary">
-              Active ticket #{activeTicketNumber ?? '—'} at {activeShopName || 'another salon'}.
-              Complete or leave it before joining another live queue.
-            </AppText>
-          ) : null}
+      {actionState.actionKind === 'view_queue' ? (
+        <AppText variant="caption" color="secondary" numberOfLines={2}>
+          Active ticket #{activeTicketNumber ?? '—'} at {activeShopName || 'another salon'}.
+          Complete or leave it before joining another live queue.
+        </AppText>
+      ) : null}
 
-          {(actionState.actionKind === 'closed' || actionState.actionKind === 'paused') &&
-          openEvaluation.bannerMessage ? (
-            <View style={styles.closedNoticeRow}>
-              <AppText variant="caption" color="secondary" style={styles.closedNoticeText}>
-                {openEvaluation.bannerMessage}
-              </AppText>
-              {openEvaluation.reason === 'outside_hours' ? (
-                <TouchableOpacity
-                  activeOpacity={0.75}
-                  disabled={notifyRequested}
-                  onPress={onNotifyWhenOpen}
-                  accessibilityRole="button"
-                  style={[
-                    styles.notifyChip,
-                    {
-                      borderColor: theme.colors.borderStrong,
-                      backgroundColor: notifyRequested
-                        ? theme.colors.surfaceMuted
-                        : theme.colors.surface
-                    }
-                  ]}
-                >
-                  <Ionicons
-                    name={notifyRequested ? 'checkmark-circle-outline' : 'notifications-outline'}
-                    size={14}
-                    color={theme.colors.ink}
-                  />
-                  <AppText variant="micro" weight="700" color="ink">
-                    {notifyRequested ? 'Reminder Set' : 'Notify Me'}
-                  </AppText>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-          ) : null}
-
-          {showLoadingFeeRow ? (
-            <View style={styles.summaryBottomRow}>
-              <AppText variant="caption" color="muted">
-                {translate('convenience_fee_loading', lang)}
-              </AppText>
-            </View>
-          ) : null}
-
-          {payAtSalonBreakdown && fullOnlineBreakdown ? (
-            <PaymentOptionSelector
-              selectedMode={fullOnlineEnabled ? activePaymentMode : 'pay_at_salon'}
-              onSelectMode={handleSelectPaymentMode}
-              payAtSalonBreakdown={payAtSalonBreakdown}
-              fullOnlineBreakdown={fullOnlineBreakdown}
-              fullOnlineEnabled={fullOnlineEnabled}
-              fullOnlineDisabledReason={fullOnlineDisabledReason}
-              language={lang}
-            />
-          ) : null}
-
-          {breakdown ? (
-            <View>
-              <TouchableOpacity
-                activeOpacity={0.75}
-                onPress={() => setExpanded(prev => !prev)}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  expanded ? 'Hide price breakdown' : 'Show detailed price breakdown'
+      {(actionState.actionKind === 'closed' || actionState.actionKind === 'paused') &&
+      openEvaluation.bannerMessage ? (
+        <View style={styles.closedNoticeRow}>
+          <AppText variant="caption" color="secondary" style={styles.closedNoticeText}>
+            {openEvaluation.bannerMessage}
+          </AppText>
+          {openEvaluation.reason === 'outside_hours' ? (
+            <TouchableOpacity
+              activeOpacity={0.75}
+              disabled={notifyRequested}
+              onPress={onNotifyWhenOpen}
+              accessibilityRole="button"
+              style={[
+                styles.notifyChip,
+                {
+                  borderColor: theme.colors.borderStrong,
+                  backgroundColor: notifyRequested
+                    ? theme.colors.surfaceMuted
+                    : theme.colors.surface
                 }
-                style={styles.summaryToggle}
-              >
-                <View style={styles.summaryTopRow}>
-                  <AppText variant="caption" weight="700">
-                    {breakdown.serviceCountLabel} · {durationText}
-                  </AppText>
-                  <AppText variant="body" weight="800">
-                    {breakdown.totalCustomerCostText}
-                  </AppText>
-                </View>
-
-                <View style={styles.summaryBottomRow}>
-                  <AppText
-                    variant="caption"
-                    weight={breakdown.showFeeNote ? '700' : '600'}
-                    color={feeToneColor}
-                    style={styles.feeLineText}
-                  >
-                    {breakdown.feeSummaryLine}
-                  </AppText>
-                  <Ionicons
-                    name={expanded ? 'chevron-down' : 'chevron-up'}
-                    size={16}
-                    color={theme.colors.textSecondary}
-                  />
-                </View>
-              </TouchableOpacity>
-
-              {breakdown.showFeeNote && breakdown.feeNoteText ? (
-                <View
-                  style={[
-                    styles.feeNoteBox,
-                    {
-                      backgroundColor:
-                        theme.mode === 'dark' ? theme.colors.surfaceMuted : '#FBF4E6',
-                      borderColor: theme.mode === 'dark' ? theme.colors.border : '#E9D9B8'
-                    }
-                  ]}
-                >
-                  <AppText variant="micro" color="secondary" style={styles.feeNoteText}>
-                    {breakdown.feeNoteText}
-                  </AppText>
-                </View>
-              ) : null}
-
-              {expanded ? (
-                <View
-                  style={[
-                    styles.expandedBox,
-                    {
-                      backgroundColor: theme.colors.surfaceMuted,
-                      borderColor: theme.colors.border
-                    }
-                  ]}
-                >
-                  {selectedServices.length > 0 ? (
-                    <View style={styles.selectedList}>
-                      <AppText variant="micro" weight="700" color="muted">
-                        Selected services:
-                      </AppText>
-                      {selectedServices.map(service => (
-                        <View key={service.id} style={styles.breakdownRow}>
-                          <AppText variant="caption" color="secondary" style={styles.serviceLabel}>
-                            {service.name}
-                          </AppText>
-                          <AppText variant="caption" weight="600">
-                            ₹{service.price}
-                          </AppText>
-                        </View>
-                      ))}
-                    </View>
-                  ) : null}
-
-                  <View style={[styles.divider, { backgroundColor: theme.colors.border }]} />
-
-                  <View style={styles.breakdownRow}>
-                    <AppText variant="caption" color="secondary">
-                      Service amount
-                    </AppText>
-                    <AppText variant="caption" weight="600">
-                      {breakdown.subtotalText}
-                    </AppText>
-                  </View>
-
-                  <View style={styles.breakdownRow}>
-                    <AppText variant="caption" color="secondary">
-                      {translate('convenience_fee', lang)}
-                    </AppText>
-                    <AppText
-                      variant="caption"
-                      weight="700"
-                      color={breakdown.feeState === 'paid' ? 'accent' : 'success'}
-                    >
-                      {breakdown.feeText}
-                    </AppText>
-                  </View>
-
-                  <View style={styles.breakdownRow}>
-                    <AppText variant="caption" color="secondary">
-                      Payable at salon
-                    </AppText>
-                    <AppText variant="caption" weight="600">
-                      {breakdown.payAtSalonText}
-                    </AppText>
-                  </View>
-
-                  {breakdown.payNowText ? (
-                    <View style={styles.breakdownRow}>
-                      <AppText variant="caption" color="secondary">
-                        Payable online now
-                      </AppText>
-                      <AppText variant="caption" weight="700" color="accent">
-                        {breakdown.payNowText}
-                      </AppText>
-                    </View>
-                  ) : null}
-
-                  <View style={[styles.divider, { backgroundColor: theme.colors.border }]} />
-
-                  <View style={styles.breakdownRow}>
-                    <AppText variant="caption" weight="700">
-                      Total payable
-                    </AppText>
-                    <AppText variant="body" weight="800" color="ink">
-                      {breakdown.totalCustomerCostText}
-                    </AppText>
-                  </View>
-
-                  {!breakdown.isFreeFee && wallet && onChangePaymentSource ? (
-                    <View style={styles.walletPaySection}>
-                      <AppText variant="micro" color="secondary" weight="700">
-                        PAY CONVENIENCE FEE USING ({formatCurrencyINR(availableWalletPaise, 2)}{' '}
-                        AVAILABLE)
-                      </AppText>
-                      <View style={styles.paySourceRow}>
-                        <TouchableOpacity
-                          style={[
-                            styles.paySourceChip,
-                            paymentSource === 'wallet' ? styles.paySourceActive : null
-                          ]}
-                          onPress={() => onChangePaymentSource('wallet')}
-                          activeOpacity={0.8}
-                        >
-                          <AppText
-                            variant="caption"
-                            weight="700"
-                            style={{ color: paymentSource === 'wallet' ? '#FFFFFF' : '#3B2115' }}
-                          >
-                            Trimly Wallet
-                          </AppText>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={[
-                            styles.paySourceChip,
-                            paymentSource === 'online' ? styles.paySourceActive : null
-                          ]}
-                          onPress={() => onChangePaymentSource('online')}
-                          activeOpacity={0.8}
-                        >
-                          <AppText
-                            variant="caption"
-                            weight="700"
-                            style={{ color: paymentSource === 'online' ? '#FFFFFF' : '#3B2115' }}
-                          >
-                            Online Payment
-                          </AppText>
-                        </TouchableOpacity>
-                      </View>
-                      {paymentSource === 'wallet' ? (
-                        walletBreakdown.canPay ? (
-                          <AppText variant="micro" color="secondary">
-                            Uses {formatCurrencyINR(walletBreakdown.creditsUsedPaise, 2)} Credits +{' '}
-                            {formatCurrencyINR(walletBreakdown.cashUsedPaise, 2)} Cash
-                          </AppText>
-                        ) : (
-                          <View style={styles.insufficientRow}>
-                            <AppText variant="micro" color="danger">
-                              Insufficient wallet balance.
-                            </AppText>
-                            {onOpenAddMoney ? (
-                              <TouchableOpacity onPress={onOpenAddMoney}>
-                                <AppText variant="micro" weight="800" color="accent">
-                                  Add Money
-                                </AppText>
-                              </TouchableOpacity>
-                            ) : null}
-                          </View>
-                        )
-                      ) : null}
-                    </View>
-                  ) : null}
-                </View>
-              ) : null}
-            </View>
+              ]}
+            >
+              <Ionicons
+                name={notifyRequested ? 'checkmark-circle-outline' : 'notifications-outline'}
+                size={14}
+                color={theme.colors.ink}
+              />
+              <AppText variant="micro" weight="700" color="ink">
+                {notifyRequested ? 'Reminder Set' : 'Notify Me'}
+              </AppText>
+            </TouchableOpacity>
           ) : null}
         </View>
-      </Summary>
+      ) : null}
+
+      {showLoadingFeeRow ? (
+        <AppText variant="caption" color="muted">
+          {translate('convenience_fee_loading', lang)}
+        </AppText>
+      ) : null}
+
+      {showCompactSummary && activeBreakdown ? (
+        <TouchableOpacity
+          activeOpacity={0.75}
+          onPress={onToggleExpanded}
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          accessibilityLabel={expanded ? 'Hide price breakdown' : 'View price breakdown'}
+          style={styles.summaryRow}
+        >
+          <View style={styles.topLine}>
+            <AppText variant="caption" weight="700" color="primary">
+              {serviceCountLabel} • {durationText}
+            </AppText>
+            <ChangeHighlight changeKey={activeBreakdown.grossTotalPaise}>
+              <AppText variant="body" weight="800" color="primary">
+                {formatCompactRupees(activeBreakdown.grossTotalPaise)}
+              </AppText>
+            </ChangeHighlight>
+          </View>
+
+          <View style={styles.bottomLine}>
+            <AppText variant="micro" color="secondary" numberOfLines={1} style={styles.splitText}>
+              {activeBreakdown.totalWalletUsedPaise > 0
+                ? lang === 'ta'
+                  ? `பணப்பை ${formatCompactRupees(activeBreakdown.totalWalletUsedPaise)} • இப்போது ${formatCompactRupees(activeBreakdown.razorpayDuePaise)}`
+                  : `Wallet ${formatCompactRupees(activeBreakdown.totalWalletUsedPaise)} • Pay ${formatCompactRupees(activeBreakdown.razorpayDuePaise)} • Salon ${formatCompactRupees(activeBreakdown.payAtSalonPaise)}`
+                : lang === 'ta'
+                  ? `இப்போது ${formatCompactRupees(activeBreakdown.payOnlineNowPaise)} • சலூனில் ${formatCompactRupees(activeBreakdown.payAtSalonPaise)}`
+                  : `Pay now ${formatCompactRupees(activeBreakdown.payOnlineNowPaise)} • At salon ${formatCompactRupees(activeBreakdown.payAtSalonPaise)}`}
+            </AppText>
+            <Ionicons
+              name={expanded ? 'chevron-down' : 'chevron-up'}
+              size={16}
+              color={theme.colors.textSecondary}
+            />
+          </View>
+        </TouchableOpacity>
+      ) : null}
+
       <Button
         label={ctaButtonLabel}
         variant={actionState.actionKind === 'view_queue' ? 'outline' : 'primary'}
@@ -525,14 +265,14 @@ export function JoinQueueFooter({
 
 const styles = StyleSheet.create({
   footerStack: {
-    gap: 10
+    gap: 8
   },
   closedNoticeRow: {
     flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10
+    gap: 8
   },
   closedNoticeText: { flexGrow: 1, flexBasis: 154 },
   notifyChip: {
@@ -544,84 +284,22 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1
   },
-  summaryToggle: {
-    gap: 3
+  summaryRow: {
+    gap: 2
   },
-  summaryTopRow: {
-    flexWrap: 'wrap',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between'
-  },
-  summaryBottomRow: {
+  topLine: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8
   },
-  feeLineText: {
+  bottomLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8
+  },
+  splitText: {
     flex: 1
-  },
-  feeNoteBox: {
-    marginTop: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 10,
-    borderWidth: 1
-  },
-  feeNoteText: {
-    lineHeight: 16
-  },
-  expandedBox: {
-    marginTop: 8,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    gap: 6
-  },
-  selectedList: {
-    gap: 4
-  },
-  serviceLabel: { flexGrow: 1, flexBasis: 112, paddingRight: 8 },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    marginVertical: 2
-  },
-  breakdownRow: {
-    flexWrap: 'wrap',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8
-  },
-  walletPaySection: {
-    marginTop: 6,
-    paddingTop: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#D6CBBF',
-    gap: 6
-  },
-  paySourceRow: { flexWrap: 'wrap', flexDirection: 'row', gap: 8 },
-  paySourceChip: {
-    flexGrow: 1,
-    flexBasis: 120,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#D6CBBF',
-    backgroundColor: 'transparent'
-  },
-  paySourceActive: {
-    backgroundColor: '#3B2115',
-    borderColor: '#3B2115'
-  },
-  insufficientRow: {
-    flexWrap: 'wrap',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between'
   }
 });

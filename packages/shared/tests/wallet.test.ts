@@ -181,7 +181,7 @@ test('Wallet SQL migration, Edge Function, 4-tab nav, Profile, and Admin Wallets
 
   const tabs = readRepoFile('apps/customer/src/constants/customer.ts');
   assert.ok(tabs.includes("key: 'home'"));
-  assert.equal(tabs.includes("key: 'profile'"), false);
+  assert.ok(tabs.includes("key: 'profile'"));
 
   const feesScreen = readRepoFile('apps/admin/mobile/src/screens/Fees/FeesScreen.tsx');
   assert.ok(feesScreen.includes('FeesWalletsTab'));

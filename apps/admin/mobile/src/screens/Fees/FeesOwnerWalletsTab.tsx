@@ -2,11 +2,15 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { formatCurrencyINR, getSupabaseClient } from '@quickcut/shared';
 import {
+  AnimatedEmptyState,
   AppText,
   Button,
   Card,
   ErrorBanner,
+  ExpandableSection,
+  FormattedIdentifier,
   showConfirmDialog,
+  SkeletonCard,
   StatusPill,
   useTheme,
   trimlyAlert
@@ -178,6 +182,8 @@ export function FeesOwnerWalletsTab({ adminScope }: { adminScope?: string | null
               </View>
             ))}
           </View>
+        ) : !errorMsg ? (
+          <SkeletonCard lines={4} showAvatar={false} />
         ) : (
           <AppText variant="caption" color="secondary">
             No owner wallet data available yet.
@@ -185,14 +191,18 @@ export function FeesOwnerWalletsTab({ adminScope }: { adminScope?: string | null
         )}
       </Card>
 
-      <Card style={styles.card}>
-        <AppText variant="subheading" weight="800">
-          Withdrawal Requests ({requests.length})
-        </AppText>
+      <ExpandableSection
+        title="Withdrawal Requests"
+        subtitle="Approve or reject pending owner payout requests"
+        badgeText={String(requests.length)}
+        defaultExpanded
+      >
         {requests.length === 0 ? (
-          <AppText variant="caption" color="secondary">
-            No withdrawal requests found.
-          </AppText>
+          <AnimatedEmptyState
+            kind="empty"
+            title="No pending approvals."
+            subtitle="You're all caught up."
+          />
         ) : (
           requests.map(r => (
             <View key={r.id} style={[styles.itemBox, { borderColor: theme.colors.border }]}>
@@ -214,12 +224,14 @@ export function FeesOwnerWalletsTab({ adminScope }: { adminScope?: string | null
             </View>
           ))
         )}
-      </Card>
+      </ExpandableSection>
 
-      <Card style={styles.card}>
-        <AppText variant="subheading" weight="800">
-          Salon Owner Wallets ({wallets.length})
-        </AppText>
+      <ExpandableSection
+        title="Salon Owner Wallets"
+        subtitle="Per-salon earnings and withdrawal holds"
+        badgeText={String(wallets.length)}
+        defaultExpanded
+      >
         {wallets.length === 0 ? (
           <AppText variant="caption" color="secondary">
             No salon wallets created yet.
@@ -233,6 +245,7 @@ export function FeesOwnerWalletsTab({ adminScope }: { adminScope?: string | null
                 </AppText>
                 <StatusPill label={w.withdrawal_restricted ? 'RESTRICTED' : w.merchant_status.toUpperCase()} tone={w.withdrawal_restricted ? 'danger' : w.merchant_status === 'verified' || w.merchant_status === 'active' ? 'success' : 'warning'} />
               </View>
+              <FormattedIdentifier kind="wallet" label="Wallet" value={w.shop_id} />
               <AppText variant="micro" color="secondary">
                 Avail: {formatCurrencyINR(w.available_paise, 2)} · Pend: {formatCurrencyINR(w.pending_paise, 2)} · Settled: {formatCurrencyINR(w.settled_total_paise, 2)}
               </AppText>
@@ -248,7 +261,7 @@ export function FeesOwnerWalletsTab({ adminScope }: { adminScope?: string | null
             </View>
           ))
         )}
-      </Card>
+      </ExpandableSection>
     </View>
   );
 }

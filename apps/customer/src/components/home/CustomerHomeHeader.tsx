@@ -42,7 +42,7 @@ export function CustomerHomeHeader({
   searchQuery,
   activeFilterCount,
   language = 'en',
-  onBack,
+  onBack: _onBack,
   isMenuOpen = false,
   menuAnimationsActive = true,
   menuHapticsEnabled = true,
@@ -87,17 +87,6 @@ export function CustomerHomeHeader({
               animationsActive={menuAnimationsActive}
               hapticsEnabled={menuHapticsEnabled}
             />
-          ) : null}
-
-          {onBack ? (
-            <TouchableOpacity
-              onPress={onBack}
-              style={styles.backBtn}
-              hitSlop={8}
-              accessibilityLabel="Back to Trimly Apps"
-            >
-              <Ionicons name="arrow-back" size={18} color={TRIMLY_COLORS.gold} />
-            </TouchableOpacity>
           ) : null}
 
           <TouchableOpacity
@@ -269,6 +258,7 @@ const styles = StyleSheet.create({
   },
   locationBtn: {
     flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10
@@ -284,7 +274,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   locationTextCol: {
-    flex: 1
+    flex: 1,
+    minWidth: 0
   },
   areaRow: {
     flexDirection: 'row',

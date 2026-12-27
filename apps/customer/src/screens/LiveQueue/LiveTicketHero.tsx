@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { getApprovedSalonLogoUrl, QueueEntryWithDetails } from '@quickcut/shared';
-import { AppText, Card, SalonLogo, StatusPill, useTheme } from '@quickcut/ui';
+import { AppText, Card, SalonLogo, TrimlyLogo } from '@quickcut/ui';
 import {
   formatCompactWaitMetric,
   formatEstimatedStartTime,
@@ -14,22 +14,40 @@ interface LiveTicketHeroProps {
   estimatedMinutes: number;
 }
 
+const TICKET_PALETTE = {
+  bg: '#3B2118',
+  innerBg: '#241914',
+  border: '#C9A66B',
+  divider: 'rgba(201, 166, 107, 0.34)',
+  primaryText: '#FFFFFF',
+  secondaryText: '#D8C8BD',
+  highlightGold: '#E4BA68',
+  statusGreenBg: '#123320',
+  statusGreenBorder: 'rgba(124, 224, 160, 0.38)',
+  statusGreenText: '#7CE0A0',
+  statusAmberBg: '#3D2808',
+  statusAmberBorder: 'rgba(255, 209, 128, 0.4)',
+  statusAmberText: '#FFD180',
+  statusDangerBg: '#3D1515',
+  statusDangerBorder: 'rgba(255, 133, 133, 0.4)',
+  statusDangerText: '#FF9A9A'
+} as const;
+
 export function LiveTicketHero({ entry, peopleAhead, estimatedMinutes }: LiveTicketHeroProps) {
-  const theme = useTheme();
   const statusBanner = resolveQueueStatusBanner({
     status: entry.status,
     peopleAhead,
     checkedInAt: entry.checked_in_at
   });
 
-  const aheadMetric =
+  const aheadValue =
     entry.status === 'called' || entry.status === 'in_service' || entry.status === 'completed'
-      ? '0 Ahead'
+      ? '0'
       : peopleAhead < 0
         ? '—'
-        : `${peopleAhead} Ahead`;
+        : String(peopleAhead);
 
-  const waitMetric =
+  const waitValue =
     entry.status === 'in_service'
       ? 'In Chair'
       : entry.status === 'called'
@@ -38,7 +56,7 @@ export function LiveTicketHero({ entry, peopleAhead, estimatedMinutes }: LiveTic
           ? 'Done'
           : entry.status === 'cancelled' || entry.status === 'no_show'
             ? 'Ended'
-            : formatCompactWaitMetric(estimatedMinutes);
+            : formatCompactWaitMetric(estimatedMinutes).replace('< 5 min', '<5 min');
 
   const estimatedStart =
     entry.status === 'waiting' && estimatedMinutes >= 0
@@ -49,88 +67,120 @@ export function LiveTicketHero({ entry, peopleAhead, estimatedMinutes }: LiveTic
         )
       : null;
 
-  return (
-    <Card
-      style={[
-        styles.heroCard,
-        {
-          backgroundColor: theme.colors.ink,
-          borderColor: theme.colors.accentBorder
+  const badgeColors =
+    statusBanner.tone === 'danger'
+      ? {
+          bg: TICKET_PALETTE.statusDangerBg,
+          border: TICKET_PALETTE.statusDangerBorder,
+          text: TICKET_PALETTE.statusDangerText
         }
-      ]}
-    >
-      {/* Top Row: Salon Logo + Name + Live Status Pill */}
+      : statusBanner.tone === 'warning'
+        ? {
+            bg: TICKET_PALETTE.statusAmberBg,
+            border: TICKET_PALETTE.statusAmberBorder,
+            text: TICKET_PALETTE.statusAmberText
+          }
+        : {
+            bg: TICKET_PALETTE.statusGreenBg,
+            border: TICKET_PALETTE.statusGreenBorder,
+            text: TICKET_PALETTE.statusGreenText
+          };
+
+  return (
+    <Card style={styles.heroCard}>
+      {/* Subtle Trimly Scissors Logo Watermark */}
+      <View pointerEvents="none" style={styles.watermark}>
+        <TrimlyLogo variant="transparent" size={118} />
+      </View>
+
+      {/* Top Row: Salon Logo + Wrapping Salon Name + Status Badge */}
       <View style={styles.headerRow}>
         <SalonLogo
           name={entry.shop?.name || 'Trimly Salon'}
           uri={getApprovedSalonLogoUrl(entry.shop)}
-          size={52}
+          size={46}
         />
         <AppText
           variant="subheading"
-          color="onInk"
           weight="800"
-          numberOfLines={1}
+          numberOfLines={2}
           style={styles.shopName}
         >
           {entry.shop?.name || 'Trimly Salon'}
         </AppText>
-        <StatusPill label={statusBanner.label} tone={statusBanner.tone} icon={statusBanner.icon} />
+        <View
+          style={[
+            styles.statusBadge,
+            { backgroundColor: badgeColors.bg, borderColor: badgeColors.border }
+          ]}
+        >
+          <View style={[styles.statusDot, { backgroundColor: badgeColors.text }]} />
+          <AppText variant="micro" weight="800" style={{ color: badgeColors.text }}>
+            {statusBanner.label}
+          </AppText>
+        </View>
       </View>
 
-      {/* Dynamic Queue Status Message */}
-      <AppText variant="heading" color="accent" weight="800">
+      {/* Concise Live Queue Message */}
+      <AppText variant="caption" weight="600" style={styles.statusMessage}>
         {statusBanner.message}
       </AppText>
 
-      {/* Three Responsive Metric Columns */}
-      <View
-        style={[
-          styles.metricsGrid,
-          {
-            backgroundColor: theme.colors.onInkMuted,
-            borderColor: theme.colors.accentBorder
-          }
-        ]}
-      >
-        <View style={styles.metricCol}>
-          <AppText variant="body" color="onInk" weight="800" numberOfLines={1} adjustsFontSizeToFit>
-            Ticket #{entry.queue_number}
-          </AppText>
-        </View>
-
-        <View style={[styles.colDivider, { backgroundColor: theme.colors.accentBorder }]} />
-
+      {/* Three Equally Sized Information Columns */}
+      <View style={styles.metricsGrid}>
         <View style={styles.metricCol}>
           <AppText
-            variant="body"
-            color="accent"
+            variant="heading"
             weight="800"
             numberOfLines={1}
             adjustsFontSizeToFit
+            style={styles.metricNumber}
           >
-            {aheadMetric}
+            #{entry.queue_number}
+          </AppText>
+          <AppText variant="micro" weight="600" style={styles.metricLabel}>
+            Token
           </AppText>
         </View>
 
-        <View style={[styles.colDivider, { backgroundColor: theme.colors.accentBorder }]} />
+        <View style={styles.colDivider} />
 
         <View style={styles.metricCol}>
           <AppText
-            variant="body"
-            color="accent"
+            variant="heading"
             weight="800"
             numberOfLines={1}
             adjustsFontSizeToFit
+            style={styles.metricNumber}
           >
-            {waitMetric}
+            {aheadValue}
+          </AppText>
+          <AppText variant="micro" weight="600" style={styles.metricLabel}>
+            Ahead
+          </AppText>
+        </View>
+
+        <View style={styles.colDivider} />
+
+        <View style={styles.metricCol}>
+          <AppText
+            variant="heading"
+            weight="800"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={styles.metricNumber}
+          >
+            {waitValue}
+          </AppText>
+          <AppText variant="micro" weight="600" style={styles.metricLabel}>
+            Est. Wait
           </AppText>
         </View>
       </View>
 
       {estimatedStart ? (
-        <AppText variant="caption" color="onInk" style={styles.startText}>
-          Est. service start {estimatedStart}
+        <AppText variant="caption" weight="600" style={styles.startText}>
+          Estimated service start: {estimatedStart}
         </AppText>
       ) : null}
     </Card>
@@ -139,10 +189,20 @@ export function LiveTicketHero({ entry, peopleAhead, estimatedMinutes }: LiveTic
 
 const styles = StyleSheet.create({
   heroCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 16,
-    gap: 12
+    position: 'relative',
+    overflow: 'hidden',
+    backgroundColor: TICKET_PALETTE.bg,
+    borderColor: TICKET_PALETTE.border,
+    borderWidth: 1.2,
+    borderRadius: 18,
+    padding: 15,
+    gap: 10
+  },
+  watermark: {
+    position: 'absolute',
+    right: -18,
+    bottom: -22,
+    opacity: 0.08
   },
   headerRow: {
     flexDirection: 'row',
@@ -152,29 +212,60 @@ const styles = StyleSheet.create({
   },
   shopName: {
     flex: 1,
-    minWidth: 0
+    minWidth: 0,
+    color: TICKET_PALETTE.primaryText
+  },
+  statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    flexShrink: 0
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3
+  },
+  statusMessage: {
+    color: TICKET_PALETTE.secondaryText
   },
   metricsGrid: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 12,
+    backgroundColor: TICKET_PALETTE.innerBg,
+    borderColor: 'rgba(201, 166, 107, 0.28)',
     borderWidth: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 8
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 6
   },
   metricCol: {
     flex: 1,
     alignItems: 'center',
-    gap: 2,
+    justifyContent: 'center',
+    gap: 3,
     minWidth: 0,
     paddingHorizontal: 4
   },
+  metricNumber: {
+    color: TICKET_PALETTE.highlightGold,
+    fontSize: 22,
+    lineHeight: 26
+  },
+  metricLabel: {
+    color: TICKET_PALETTE.secondaryText
+  },
   colDivider: {
-    width: StyleSheet.hairlineWidth,
-    height: 28,
-    opacity: 0.45
+    width: 1,
+    height: 36,
+    backgroundColor: TICKET_PALETTE.divider
   },
   startText: {
-    opacity: 0.85
+    color: TICKET_PALETTE.secondaryText,
+    textAlign: 'center'
   }
 });

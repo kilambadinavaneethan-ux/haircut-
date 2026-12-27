@@ -293,7 +293,12 @@ test('My Queue redesign UI contracts implement compact header, 3-col ticket, ful
   assert.ok(screenSrc.includes('Explore Barbershops'));
 
   // Ticket hero compact 3 columns, no hours or convenience fee clutter inside ticket
-  assert.ok(heroSrc.includes('Ticket #{entry.queue_number}'));
+  assert.ok(heroSrc.includes('#{entry.queue_number}'));
+  assert.ok(heroSrc.includes('Token'));
+  assert.ok(heroSrc.includes('Ahead'));
+  assert.ok(heroSrc.includes('Est. Wait'));
+  assert.ok(heroSrc.includes('#3B2118'));
+  assert.ok(heroSrc.includes('#241914'));
   assert.equal(heroSrc.includes('Convenience fee FREE'), false);
   assert.equal(heroSrc.includes('opening_time'), false);
 

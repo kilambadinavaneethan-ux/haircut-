@@ -15,6 +15,7 @@ import {
   DEFAULT_PLATFORM_PAYMENT_CONTROLS,
   formatCompactRupees,
   formatCurrencyINR,
+  formatMaskedBankAccount,
   type MerchantVerificationStatus,
   type SettlementScheduleMode,
   type Shop,
@@ -24,7 +25,10 @@ import {
   AppText,
   Button,
   Card,
+  ChangeHighlight,
   ErrorBanner,
+  ExpandableSection,
+  HoldToConfirmButton,
   Input,
   Screen,
   SegmentedControl,
@@ -377,9 +381,11 @@ export function OwnerWalletScreen({
           <AppText variant="micro" weight="700" style={{ color: '#E4BA68', letterSpacing: 0.8 }}>
             AVAILABLE BALANCE
           </AppText>
-          <AppText variant="display" weight="800" style={{ color: '#FFF8EF', fontSize: 32, lineHeight: 38 }}>
-            {displayMoney(available)}
-          </AppText>
+          <ChangeHighlight changeKey={available}>
+            <AppText variant="display" weight="800" style={{ color: '#FFF8EF', fontSize: 32, lineHeight: 38 }}>
+              {displayMoney(available)}
+            </AppText>
+          </ChangeHighlight>
           <View style={styles.heroMetaRow}>
             <View style={styles.bankBadge}>
               <Ionicons
@@ -508,7 +514,7 @@ export function OwnerWalletScreen({
             Available: {formatCurrencyINR(available, 2)} · Min {formatCompactRupees(DEFAULT_PLATFORM_PAYMENT_CONTROLS.minSettlementPaise)} · Max {formatCompactRupees(DEFAULT_PLATFORM_PAYMENT_CONTROLS.maxWithdrawalPaise)}
           </AppText>
           <AppText variant="caption" color="secondary">
-            Destination: {merchant?.bank_name || 'Bank account'} {merchant?.bank_last4 ? `•••• ${merchant.bank_last4}` : '(not verified)'}
+            Destination: {merchant?.bank_name || 'Bank account'} {formatMaskedBankAccount(merchant?.bank_last4)}
           </AppText>
           <Input
             label="Withdrawal Amount (₹)"
@@ -527,14 +533,22 @@ export function OwnerWalletScreen({
           <AppText variant="micro" color="muted">
             Estimated settlement: T+1 to T+3 business days after verification. Pending earnings and direct salon cash cannot be withdrawn.
           </AppText>
-          <Button
-            label={submittingWithdraw ? 'Submitting...' : 'Confirm Withdrawal'}
-            variant="primary"
-            loading={submittingWithdraw}
+          <HoldToConfirmButton
+            label={submittingWithdraw ? 'Submitting...' : 'Hold to Confirm Withdrawal'}
+            holdingLabel="Keep holding to submit..."
             disabled={submittingWithdraw || !isVerifiedBank || isRestricted || available <= 0}
-            onPress={handleWithdrawSubmit}
-            fullWidth
+            onConfirm={handleWithdrawSubmit}
           />
+          <ExpandableSection
+            title="Bank Security & Settlement Rules"
+            subtitle="Tap to view payout timelines and verification details"
+          >
+            <AppText variant="caption" color="secondary">
+              • Full account numbers are never stored in Trimly.{'\n'}
+              • Withdrawals require a verified bank account (Razorpay Route KYC).{'\n'}
+              • Direct salon collections are excluded from withdrawable online balance.
+            </AppText>
+          </ExpandableSection>
         </Card>
       ) : null}
 

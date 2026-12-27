@@ -1,5 +1,6 @@
 import { TabMeasurementProvider } from '../layout/responsive';
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import { CircularThemeReveal } from '../motion/CircularThemeReveal';
+import React, { createContext, useCallback, useContext, useRef, useState, useEffect } from 'react';
 import { Appearance, AppState } from 'react-native';
 import { UITheme, lightTheme, darkTheme } from './tokens';
 import { createExpoSupabaseStorage } from '../utils/supabaseStorage';
@@ -8,6 +9,11 @@ import { translate, type Language } from '@quickcut/shared';
 const storage = createExpoSupabaseStorage('quickcut-display');
 
 export type ThemePreference = 'system' | 'light' | 'dark';
+
+export interface ThemeChangeOptions {
+  /** Screen coordinates (pageX, pageY) of the tapped theme option for the circular reveal origin. */
+  origin?: { x: number; y: number } | null;
+}
 
 type Display = {
   mode: UITheme['mode'];
@@ -19,8 +25,9 @@ const initial: Display = { mode: 'light', themePreference: 'light', language: 'e
 const ThemeContext = createContext<UITheme>(lightTheme);
 const Preferences = createContext({
   display: initial,
-  change: (patch: Partial<Display>) => {
+  change: (patch: Partial<Display>, options?: ThemeChangeOptions) => {
     void patch;
+    void options;
   },
   t: (key: string) => key
 });
@@ -72,7 +79,15 @@ export function ThemeProvider({
   const [themePreference, setThemePreference] = useState<ThemePreference>(fallbackPref);
   const [language, setLanguage] = useState<Language>('en');
 
-  // Hydrate saved theme & language preference automatically on mount
+  // Pending circular reveal state (commits real theme at ~58% circle expansion, zero frame-0 flash!)
+  const [revealState, setRevealState] = useState<{
+    key: number;
+    color: string;
+    origin: { x: number; y: number } | null;
+  }>({ key: 0, color: '#12100F', origin: null });
+  const pendingPrefRef = useRef<ThemePreference | null>(null);
+
+  // Hydrate saved theme & language preference automatically on mount (no reveal on cold boot)
   useEffect(() => {
     let alive = true;
     void (async () => {
@@ -122,18 +137,39 @@ export function ThemeProvider({
 
   const resolvedMode = resolveMode(themePreference, systemScheme);
 
-  function change(patch: Partial<Display>) {
-    let nextPref = themePreference;
+  const commitPendingTheme = useCallback(() => {
+    const pending = pendingPrefRef.current;
+    if (pending != null) {
+      pendingPrefRef.current = null;
+      setThemePreference(pending);
+    }
+  }, []);
+
+  const persistPreferences = useCallback(
+    (nextPref: ThemePreference, nextLang: Language) => {
+      const nextMode = resolveMode(nextPref, systemScheme);
+      const persisted = {
+        mode: nextMode,
+        themePreference: nextPref,
+        language: nextLang
+      };
+      void Promise.resolve(
+        effectiveStorage.setItem('preferences', JSON.stringify(persisted))
+      ).catch(() => undefined);
+    },
+    [effectiveStorage, systemScheme]
+  );
+
+  function change(patch: Partial<Display>, options?: ThemeChangeOptions) {
+    let nextPref: ThemePreference | null = null;
     if (
       patch.themePreference === 'system' ||
       patch.themePreference === 'light' ||
       patch.themePreference === 'dark'
     ) {
       nextPref = patch.themePreference;
-      setThemePreference(nextPref);
     } else if (patch.mode === 'dark' || patch.mode === 'light') {
       nextPref = patch.mode;
-      setThemePreference(nextPref);
     }
 
     const nextLang: Language =
@@ -142,15 +178,32 @@ export function ThemeProvider({
       setLanguage(nextLang);
     }
 
-    const nextMode = resolveMode(nextPref, systemScheme);
-    const persisted = {
-      mode: nextMode,
-      themePreference: nextPref,
-      language: nextLang
-    };
-    void Promise.resolve(effectiveStorage.setItem('preferences', JSON.stringify(persisted))).catch(
-      () => undefined
-    );
+    if (nextPref != null) {
+      const currentEffective = resolveMode(pendingPrefRef.current ?? themePreference, systemScheme);
+      const targetEffective = resolveMode(nextPref, systemScheme);
+      persistPreferences(nextPref, nextLang);
+
+      // Only trigger circular reveal when effective visual theme actually changes
+      if (targetEffective !== currentEffective) {
+        const targetBg =
+          targetEffective === 'dark'
+            ? (customDarkTheme ?? darkTheme).colors.background
+            : (customLightTheme ?? lightTheme).colors.background;
+        pendingPrefRef.current = nextPref;
+        setRevealState(prev => ({
+          key: prev.key + 1,
+          color: targetBg,
+          origin: options?.origin ?? null
+        }));
+      } else {
+        // Same effective theme (e.g. System Default when OS already matches) -> update pref silently
+        pendingPrefRef.current = null;
+        setThemePreference(nextPref);
+      }
+      return;
+    }
+
+    persistPreferences(themePreference, nextLang);
   }
 
   const display: Display = {
@@ -165,7 +218,16 @@ export function ThemeProvider({
   return (
     <Preferences.Provider value={{ display, change, t: key => translate(key, language) }}>
       <ThemeContext.Provider value={activeTheme}>
-        <TabMeasurementProvider>{children}</TabMeasurementProvider>
+        <TabMeasurementProvider>
+          {children}
+          <CircularThemeReveal
+            triggerKey={revealState.key}
+            color={revealState.color}
+            origin={revealState.origin}
+            durationMs={740}
+            onMidpointCommit={commitPendingTheme}
+          />
+        </TabMeasurementProvider>
       </ThemeContext.Provider>
     </Preferences.Provider>
   );

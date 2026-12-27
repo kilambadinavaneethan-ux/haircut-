@@ -29,10 +29,12 @@ interface SalonDetailBottomSheetProps {
   compactHeader?: React.ReactNode;
   /** Sticky 4-tab bar rendered inline below the hero and docked under compactHeader when scrolled. */
   tabs?: React.ReactNode;
-  /** Optional fixed footer (e.g. booking footer on Services tab only). */
+  /** Optional fixed footer (e.g. compact booking summary + CTA on Services tab only). */
   footer?: React.ReactNode;
   /** Unique reset key (e.g. shop ID) to reset scroll & snap state when switching salons. */
   resetKey?: string;
+  /** Increment to smoothly scroll the single vertical ScrollView to the bottom (e.g. when expanding breakdown). */
+  scrollToEndSignal?: number;
   children: React.ReactNode;
 }
 
@@ -44,6 +46,7 @@ export function SalonDetailBottomSheet({
   tabs,
   footer,
   resetKey,
+  scrollToEndSignal = 0,
   children
 }: SalonDetailBottomSheetProps) {
   const theme = useTheme();
@@ -60,6 +63,7 @@ export function SalonDetailBottomSheet({
 
   const [snapState, setSnapState] = useState<SheetSnapState>('normal');
   const [heroHeight, setHeroHeight] = useState(0);
+  const [footerHeight, setFooterHeight] = useState(0);
   const [showStickyControls, setShowStickyControls] = useState(false);
   const [tabsDocked, setTabsDocked] = useState(false);
 
@@ -67,6 +71,7 @@ export function SalonDetailBottomSheet({
   const scrollY = useRef(new Animated.Value(0)).current;
   const scrollViewRef = useRef<{
     scrollTo: (opts: { y: number; animated?: boolean }) => void;
+    scrollToEnd?: (opts?: { animated?: boolean }) => void;
   } | null>(null);
 
   const snapStateRef = useRef<SheetSnapState>('normal');
@@ -160,6 +165,25 @@ export function SalonDetailBottomSheet({
   useEffect(() => {
     if (visible) animateToSnap(snapStateRef.current);
   }, [normalTranslateY, visible, animateToSnap]);
+
+  useEffect(() => {
+    if (!visible || scrollToEndSignal <= 0) return;
+    if (snapStateRef.current === 'normal') {
+      animateToSnap('expanded');
+    }
+    const timer = setTimeout(() => {
+      scrollViewRef.current?.scrollToEnd?.({ animated: true });
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [scrollToEndSignal, visible, animateToSnap]);
+
+  const handleFooterLayout = useCallback((event: LayoutChangeEvent) => {
+    const h = Math.round(event.nativeEvent.layout.height);
+    if (h > 0) {
+      setFooterHeight(prev => (Math.abs(prev - h) > 2 ? h : prev));
+    }
+  }, []);
+
   const toggleSnapState = useCallback(() => {
     animateToSnap(snapStateRef.current === 'expanded' ? 'normal' : 'expanded');
   }, [animateToSnap]);
@@ -313,7 +337,10 @@ export function SalonDetailBottomSheet({
     extrapolate: 'clamp'
   });
 
-  const contentBottomPadding = footer ? 24 : 28;
+  // Fixed footer sits in normal flex flow below the ScrollView (zero physical overlap);
+  // scale small breathing room from measured footer height without double blank space.
+  const contentBottomPadding =
+    footer && !flowFooter ? Math.max(20, Math.min(36, Math.round((footerHeight || 96) * 0.28))) : 28;
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={animateClose}>
@@ -431,6 +458,7 @@ export function SalonDetailBottomSheet({
 
           {footer && !flowFooter ? (
             <View
+              onLayout={handleFooterLayout}
               style={[
                 styles.footerWrap,
                 {

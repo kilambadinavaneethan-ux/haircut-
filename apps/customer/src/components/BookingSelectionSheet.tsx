@@ -62,7 +62,7 @@ export function BookingSelectionSheet({
           ]}
         >
           <View style={[styles.iconBox, { backgroundColor: theme.colors.ink }]}>
-            <Ionicons name="people-outline" size={22} color={theme.colors.accent} />
+            <Ionicons name="people-outline" size={22} color={theme.colors.onInk} />
           </View>
           <View style={styles.optionCopy}>
             <AppText variant="subheading" weight="700">

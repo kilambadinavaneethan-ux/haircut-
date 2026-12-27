@@ -248,6 +248,10 @@ const HOME_COPY: Record<string, { en: string; ta: string }> = {
     en: 'View My Queue',
     ta: 'என் வரிசையைப் பார்'
   },
+  view_appointment: {
+    en: 'View Appointment',
+    ta: 'முன்பதிவைப் பார்'
+  },
   book_appointment: {
     en: 'Book appointment',
     ta: 'முன்பதிவு செய்யுங்கள்'

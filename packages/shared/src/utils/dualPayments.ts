@@ -180,12 +180,7 @@ export function resolveEffectivePaymentControls(params: {
     !isMerchantEligibleForOnlineServices(merchantStatus, platform.requireMerchantVerification)
   ) {
     fullOnlinePaymentEnabled = false;
-    fullOnlineUnavailableReason =
-      merchantStatus === 'verification_pending'
-        ? 'Salon bank verification is pending. Please use Pay at Salon for now.'
-        : merchantStatus === 'restricted' || merchantStatus === 'settlement_failed'
-          ? 'Online service payments are paused for this salon. Please use Pay at Salon.'
-          : 'This salon is not yet enabled for full online payments. Please use Pay at Salon.';
+    fullOnlineUnavailableReason = 'Full online payment is currently unavailable at this salon.';
   }
 
   let payAtSalonUnavailableReason: string | null = null;
@@ -381,6 +376,263 @@ export function buildDualCheckoutButtonLabel(params: {
     return `Use Wallet & ${suffix}`;
   }
   return suffix;
+}
+
+export type BookingFundingSource =
+  | 'razorpay'
+  | 'trimly_wallet'
+  | 'wallet_plus_razorpay'
+  | 'salon_direct'
+  | 'promo_credits'
+  | 'free';
+
+export interface CustomWalletAllocationInput extends DualPaymentCalculationInput {
+  /** Optional explicit wallet amount requested by customer (integer paise). Null = use max eligible. */
+  customWalletPaise?: number | null;
+  minWalletUsagePaise?: number;
+  maxWalletUsagePaise?: number;
+  maxPromoCreditUsagePaise?: number;
+  walletFeePaymentsEnabled?: boolean;
+  walletServicePaymentsEnabled?: boolean;
+}
+
+export interface CustomWalletAllocationResult extends DualPaymentBreakdown {
+  maxEligibleWalletPaise: number;
+  remainingCashAfterPaise: number;
+  remainingCreditsAfterPaise: number;
+  remainingTotalWalletAfterPaise: number;
+  fundingSource: BookingFundingSource;
+  validationError: string | null;
+}
+
+/**
+ * Computes exact wallet deduction respecting custom amounts, promotional credit rules,
+ * cash-vs-credits priority (credits first for fee only unless service funding allowed),
+ * and Admin limits. Integer paise only.
+ */
+export function calculateCustomWalletAllocation(
+  input: CustomWalletAllocationInput
+): CustomWalletAllocationResult {
+  const safeService = clampPaise(input.serviceAmountPaise);
+  const safeDiscount = Math.min(safeService, clampPaise(input.discountPaise ?? 0));
+  const finalServicePaise = safeService - safeDiscount;
+  const convenienceFeePaise =
+    input.feesEnabled === false ? 0 : clampPaise(input.convenienceFeePaise);
+  const grossTotalPaise = finalServicePaise + convenienceFeePaise;
+  const isFullOnline = input.paymentMode === 'pay_full_online';
+  const grossOnlineDue = isFullOnline ? grossTotalPaise : convenienceFeePaise;
+  const payAtSalonPaise = isFullOnline ? 0 : finalServicePaise;
+
+  const availCashRaw = clampPaise(input.walletCashAvailablePaise ?? 0);
+  const availCreditsRaw =
+    input.promoCreditsEnabled !== false ? clampPaise(input.walletCreditsAvailablePaise ?? 0) : 0;
+
+  const feeWalletAllowed = input.walletFeePaymentsEnabled !== false;
+  const serviceWalletAllowed = isFullOnline && input.walletServicePaymentsEnabled !== false;
+
+  const maxFeeByCredit = feeWalletAllowed
+    ? Math.min(
+        convenienceFeePaise,
+        availCreditsRaw,
+        input.maxPromoCreditUsagePaise != null
+          ? clampPaise(input.maxPromoCreditUsagePaise)
+          : availCreditsRaw
+      )
+    : 0;
+  const maxServiceByCredit =
+    serviceWalletAllowed && input.promoCreditsAllowedForServices
+      ? Math.min(
+          finalServicePaise,
+          Math.max(0, availCreditsRaw - maxFeeByCredit),
+          input.maxPromoCreditUsagePaise != null
+            ? Math.max(0, clampPaise(input.maxPromoCreditUsagePaise) - maxFeeByCredit)
+            : availCreditsRaw
+        )
+      : 0;
+  const maxCreditsEligible = maxFeeByCredit + maxServiceByCredit;
+
+  const maxCashTarget =
+    (feeWalletAllowed ? Math.max(0, convenienceFeePaise - maxFeeByCredit) : 0) +
+    (serviceWalletAllowed ? Math.max(0, finalServicePaise - maxServiceByCredit) : 0);
+  const maxCashEligible = Math.min(availCashRaw, maxCashTarget);
+
+  const rawMaxEligible = maxCreditsEligible + maxCashEligible;
+  const adminCap =
+    input.maxWalletUsagePaise != null ? clampPaise(input.maxWalletUsagePaise) : rawMaxEligible;
+  const maxEligibleWalletPaise = Math.min(grossOnlineDue, rawMaxEligible, adminCap);
+
+  let validationError: string | null = null;
+  let desiredTotal = 0;
+
+  if (input.useWallet && grossOnlineDue > 0) {
+    if (input.customWalletPaise != null) {
+      if (!Number.isFinite(input.customWalletPaise) || input.customWalletPaise < 0) {
+        validationError = 'Wallet amount cannot be negative.';
+      } else {
+        const requested = Math.round(input.customWalletPaise);
+        if (requested > grossOnlineDue) {
+          validationError = `Cannot exceed online payable amount (${formatCompactRupees(grossOnlineDue)}).`;
+        } else if (requested > availCashRaw + availCreditsRaw) {
+          validationError = 'Amount exceeds your available Trimly Wallet balance.';
+        } else if (requested > maxEligibleWalletPaise) {
+          validationError = `Maximum eligible wallet amount is ${formatCompactRupees(maxEligibleWalletPaise)}.`;
+        } else if (
+          requested > 0 &&
+          input.minWalletUsagePaise != null &&
+          requested < input.minWalletUsagePaise &&
+          requested !== grossOnlineDue
+        ) {
+          validationError = `Minimum wallet amount is ${formatCompactRupees(input.minWalletUsagePaise)}.`;
+        } else {
+          desiredTotal = requested;
+        }
+      }
+    } else {
+      desiredTotal = maxEligibleWalletPaise;
+    }
+
+    // If partial wallet payments are disabled, require covering full online due
+    if (
+      validationError == null &&
+      input.partialWalletAllowed === false &&
+      desiredTotal > 0 &&
+      desiredTotal < grossOnlineDue
+    ) {
+      desiredTotal = 0;
+    }
+  }
+
+  // Credits first (up to maxCreditsEligible), then Trimly Cash
+  const walletCreditsUsedPaise = Math.min(desiredTotal, maxCreditsEligible);
+  const walletCashUsedPaise = Math.min(
+    Math.max(0, desiredTotal - walletCreditsUsedPaise),
+    maxCashEligible
+  );
+  const totalWalletUsedPaise = walletCreditsUsedPaise + walletCashUsedPaise;
+  const razorpayDuePaise = Math.max(0, grossOnlineDue - totalWalletUsedPaise);
+
+  const remainingCashAfterPaise = Math.max(0, availCashRaw - walletCashUsedPaise);
+  const remainingCreditsAfterPaise = Math.max(0, availCreditsRaw - walletCreditsUsedPaise);
+  const remainingTotalWalletAfterPaise = remainingCashAfterPaise + remainingCreditsAfterPaise;
+
+  const ownerOnlineEntitlementPaise = isFullOnline ? finalServicePaise : 0;
+  const ownerSalonOutstandingPaise = isFullOnline ? 0 : finalServicePaise;
+
+  const fundingSource: BookingFundingSource =
+    grossOnlineDue === 0
+      ? payAtSalonPaise > 0
+        ? 'salon_direct'
+        : 'free'
+      : totalWalletUsedPaise === 0
+        ? 'razorpay'
+        : razorpayDuePaise === 0
+          ? walletCashUsedPaise === 0
+            ? 'promo_credits'
+            : 'trimly_wallet'
+          : 'wallet_plus_razorpay';
+
+  const feeDisplayMode: 'free' | 'waived' | 'paid' =
+    convenienceFeePaise === 0
+      ? 'free'
+      : walletCreditsUsedPaise >= convenienceFeePaise
+        ? 'waived'
+        : 'paid';
+
+  const isBalanced =
+    totalWalletUsedPaise + razorpayDuePaise + payAtSalonPaise === grossTotalPaise &&
+    ownerOnlineEntitlementPaise + ownerSalonOutstandingPaise === finalServicePaise;
+
+  return {
+    paymentMode: input.paymentMode,
+    serviceAmountPaise: safeService,
+    discountPaise: safeDiscount,
+    finalServicePaise,
+    convenienceFeePaise,
+    grossTotalPaise,
+    walletCreditsUsedPaise,
+    walletCashUsedPaise,
+    totalWalletUsedPaise,
+    razorpayDuePaise,
+    payOnlineNowPaise: grossOnlineDue,
+    payAtSalonPaise,
+    ownerOnlineEntitlementPaise,
+    ownerSalonOutstandingPaise,
+    trimlyGrossFeePaise: convenienceFeePaise,
+    ownerCommissionPaise: 0,
+    requiresRazorpay: razorpayDuePaise > 0,
+    requiresOnlinePayment: grossOnlineDue > 0,
+    isZeroTotal: grossOnlineDue === 0 && payAtSalonPaise === 0,
+    promoFundingSource: walletCreditsUsedPaise > 0 ? 'platform_promo_budget' : 'none',
+    isBalanced,
+    feeDisplayMode,
+    feeExplanation:
+      feeDisplayMode === 'paid'
+        ? 'This small fee helps us maintain and improve Trimly. Thank you for supporting us.'
+        : null,
+    maxEligibleWalletPaise,
+    remainingCashAfterPaise,
+    remainingCreditsAfterPaise,
+    remainingTotalWalletAfterPaise,
+    fundingSource,
+    validationError
+  };
+}
+
+export function buildWalletCheckoutButtonLabel(params: {
+  bookingKind: 'appointment' | 'live_queue';
+  totalWalletUsedPaise: number;
+  razorpayDuePaise: number;
+  busy?: boolean;
+}): string {
+  if (params.busy) return 'Processing...';
+  const suffix = params.bookingKind === 'appointment' ? 'Confirm' : 'Join Queue';
+  const longSuffix =
+    params.bookingKind === 'appointment' ? 'Confirm Appointment' : 'Join Queue';
+
+  if (params.razorpayDuePaise > 0) {
+    return `Pay ${formatCompactRupees(params.razorpayDuePaise)} & ${longSuffix}`;
+  }
+  if (params.totalWalletUsedPaise > 0) {
+    return `Pay ${formatCompactRupees(params.totalWalletUsedPaise)} from Wallet & ${suffix}`;
+  }
+  return longSuffix;
+}
+
+/**
+ * Splits a refund strictly back to original funding sources (zero lost paise).
+ * Priority on partial refunds: Razorpay first (external funds), then Cash, then Promo Credits.
+ */
+export function resolveWalletRefundSplit(params: {
+  requestedRefundPaise: number;
+  paidCashPaise: number;
+  paidCreditsPaise: number;
+  paidRazorpayPaise: number;
+}): {
+  cashRestoredPaise: number;
+  creditsRestoredPaise: number;
+  razorpayRefundPaise: number;
+  totalRefundPaise: number;
+} {
+  const cash = clampPaise(params.paidCashPaise);
+  const credits = clampPaise(params.paidCreditsPaise);
+  const rzp = clampPaise(params.paidRazorpayPaise);
+  const maxRefundable = cash + credits + rzp;
+  let remaining = Math.min(clampPaise(params.requestedRefundPaise), maxRefundable);
+
+  const razorpayRefundPaise = Math.min(remaining, rzp);
+  remaining -= razorpayRefundPaise;
+
+  const cashRestoredPaise = Math.min(remaining, cash);
+  remaining -= cashRestoredPaise;
+
+  const creditsRestoredPaise = Math.min(remaining, credits);
+
+  return {
+    cashRestoredPaise,
+    creditsRestoredPaise,
+    razorpayRefundPaise,
+    totalRefundPaise: razorpayRefundPaise + cashRestoredPaise + creditsRestoredPaise
+  };
 }
 
 export interface StaffPaymentBadge {

@@ -22,6 +22,7 @@ import {
   FormErrorBanner,
   FormInput,
   PasswordInput,
+  PasswordRequirements,
   SegmentedControl,
   SubmitButton,
   usePreferences,
@@ -242,6 +243,8 @@ export function AuthFormCard({
 
         {isSignUp ? (
           <>
+            <PasswordRequirements password={password} />
+
             <PasswordInput
               ref={fieldRefs.confirmPassword}
               onWrapperLayout={e => onFieldLayout('confirmPassword', e)}

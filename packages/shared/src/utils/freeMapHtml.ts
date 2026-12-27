@@ -238,6 +238,24 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
       height: 19px;
     }
 
+    html.qc-is-dark .qc-shop-circle {
+      border-color: #21130D;
+      color: #21130D;
+      box-shadow: 0 0 0 1.5px #E4BA68, 0 3px 10px rgba(0, 0, 0, 0.55);
+    }
+
+    html.qc-is-dark .qc-shop-marker.is-dimmed .qc-shop-circle {
+      color: #D8C8BD;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    html.qc-is-dark .qc-cluster-circle {
+      background: #241914;
+      border: 2.5px solid #E4BA68;
+      color: #E4BA68;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.6);
+    }
+
     .qc-cluster-circle {
       min-width: 36px;
       height: 36px;
@@ -540,8 +558,9 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
       function clusterPinsForZoom(pins, zoom, enableClustering) {
         if (!enableClustering || !pins || pins.length <= 1) return pins || [];
         var z = typeof zoom === 'number' && isFinite(zoom) ? zoom : 10;
+        if (z >= 15.8) return pins;
         var scale = 256 * Math.pow(2, z);
-        var cellSize = 44;
+        var cellSize = 56;
         var buckets = new Map();
 
         for (var i = 0; i < pins.length; i++) {
@@ -998,6 +1017,12 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
           }
         });
 
+        map.on('moveend', function () {
+          if (lastDiscoveryState && lastDiscoveryState.enableClustering) {
+            renderDiscoveryMarkers(lastDiscoveryState);
+          }
+        });
+
         function setPickerPin(pin) {
           if (!pin) {
             if (pickerMarker) {
@@ -1100,7 +1125,7 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
               if (!map.isStyleLoaded || !map.isStyleLoaded()) {
                 fallbackToLightStyle('dark_style_timeout');
               }
-            }, 8500);
+            }, 15000);
           }
         }
 
@@ -1114,7 +1139,8 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
             var err = ev && ev.error;
             var status = err && err.status;
             darkStyleErrorCount += 1;
-            if (status === 401 || status === 403 || status === 429 || status === 404 || darkStyleErrorCount >= 3) {
+            var styleStillLoading = !map.isStyleLoaded || !map.isStyleLoaded();
+            if (status === 401 || status === 403 || status === 404 || (styleStillLoading && darkStyleErrorCount >= 5)) {
               fallbackToLightStyle(status ? 'http_' + status : 'dark_tile_error');
             }
           }
@@ -1146,7 +1172,10 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
             if (!payload) return;
             var nextDark = Boolean(payload.isDark);
             applyCssTheme(payload.theme, nextDark);
-            var desiredUrl = nextDark && darkStyleFailed ? BOOT.lightStyleUrl : (payload.styleUrl || (nextDark ? BOOT.darkStyleUrl : BOOT.lightStyleUrl));
+            if (nextDark) {
+              darkStyleFailed = false;
+            }
+            var desiredUrl = payload.styleUrl || (nextDark ? BOOT.darkStyleUrl : BOOT.lightStyleUrl);
             if (desiredUrl && desiredUrl !== currentStyleUrl) {
               currentStyleUrl = desiredUrl;
               darkStyleErrorCount = 0;
@@ -1456,6 +1485,12 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
         }
 
         map.on('zoomend', function () {
+          if (lastDiscoveryState && lastDiscoveryState.enableClustering) {
+            renderDiscoveryMarkers(lastDiscoveryState);
+          }
+        });
+
+        map.on('moveend', function () {
           if (lastDiscoveryState && lastDiscoveryState.enableClustering) {
             renderDiscoveryMarkers(lastDiscoveryState);
           }

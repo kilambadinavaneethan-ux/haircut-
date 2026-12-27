@@ -66,6 +66,12 @@ export const CUSTOMER_TABS: readonly FloatingTabItem<CustomerTabKey>[] = [
     label: 'History',
     icon: 'time-outline',
     activeIcon: 'time'
+  },
+  {
+    key: 'profile',
+    label: 'Profile',
+    icon: 'person-outline',
+    activeIcon: 'person'
   }
 ];
 
