@@ -40,6 +40,10 @@ export function HomeHeroCard({
   const layout = useResponsiveLayout();
   const tileSize = layout.tileStyle(4);
   const theme = useTheme();
+  const isDark = theme.mode === 'dark';
+  const heroBg = isDark ? theme.colors.surface : theme.colors.ink;
+  const heroText = isDark ? theme.colors.text : theme.colors.onInk;
+  const heroTileBg = isDark ? theme.colors.surfaceMuted : theme.colors.accentSoft;
   const paused = !!activeShop.is_queue_paused;
   const greeting = ownerT(getTimeGreetingKey(), language);
 
@@ -49,7 +53,7 @@ export function HomeHeroCard({
       style={[
         styles.heroCard,
         {
-          backgroundColor: theme.colors.ink,
+          backgroundColor: heroBg,
           borderColor: theme.colors.accentBorder
         }
       ]}
@@ -57,7 +61,7 @@ export function HomeHeroCard({
       {/* Greeting + Queue Status + Pause Button */}
       <View style={styles.headerRow}>
         <View style={styles.greetingCol}>
-          <AppText variant="body" color="onInk" weight="800" numberOfLines={1}>
+          <AppText variant="body" weight="800" numberOfLines={1} style={{ color: heroText }}>
             {greeting}, {getFirstName(ownerName)}
           </AppText>
           <View style={styles.queueStatusRow}>
@@ -71,7 +75,7 @@ export function HomeHeroCard({
                 }
               ]}
             />
-            <AppText variant="caption" color="onInk" style={styles.subGreeting}>
+            <AppText variant="caption" style={[styles.subGreeting, { color: heroText }]}>
               {paused ? ownerT('queue_paused', language) : ownerT('queue_open', language)}
             </AppText>
           </View>
@@ -100,7 +104,7 @@ export function HomeHeroCard({
             styles.statCell,
             tileSize,
             {
-              backgroundColor: theme.colors.accentSoft,
+              backgroundColor: heroTileBg,
               borderColor: theme.colors.accentBorder,
               borderRadius: theme.radius.md,
               opacity: pressed ? 0.8 : 1
@@ -108,7 +112,7 @@ export function HomeHeroCard({
           ]}
         >
           <View style={styles.statTop}>
-            <AppText variant="micro" color="onInk" weight="700" numberOfLines={1}>
+            <AppText variant="micro" weight="700" numberOfLines={1} style={[styles.statLabel, { color: heroText }]}>
               {ownerT('revenue', language)}
             </AppText>
             <Ionicons name="chevron-forward" size={12} color={theme.colors.accent} />
@@ -126,7 +130,7 @@ export function HomeHeroCard({
             styles.statCell,
             tileSize,
             {
-              backgroundColor: theme.colors.accentSoft,
+              backgroundColor: heroTileBg,
               borderColor: theme.colors.accentBorder,
               borderRadius: theme.radius.md,
               opacity: pressed ? 0.8 : 1
@@ -134,7 +138,7 @@ export function HomeHeroCard({
           ]}
         >
           <View style={styles.statTop}>
-            <AppText variant="micro" color="onInk" weight="700" numberOfLines={1}>
+            <AppText variant="micro" weight="700" numberOfLines={1} style={[styles.statLabel, { color: heroText }]}>
               {ownerT('served', language)}
             </AppText>
             <Ionicons name="chevron-forward" size={12} color={theme.colors.accent} />
@@ -152,7 +156,7 @@ export function HomeHeroCard({
             styles.statCell,
             tileSize,
             {
-              backgroundColor: theme.colors.accentSoft,
+              backgroundColor: heroTileBg,
               borderColor: theme.colors.accentBorder,
               borderRadius: theme.radius.md,
               opacity: pressed ? 0.8 : 1
@@ -160,7 +164,7 @@ export function HomeHeroCard({
           ]}
         >
           <View style={styles.statTop}>
-            <AppText variant="micro" color="onInk" weight="700" numberOfLines={1}>
+            <AppText variant="micro" weight="700" numberOfLines={1} style={[styles.statLabel, { color: heroText }]}>
               {ownerT('waiting', language)}
             </AppText>
             <Ionicons name="chevron-forward" size={12} color={theme.colors.accent} />
@@ -178,7 +182,7 @@ export function HomeHeroCard({
             styles.statCell,
             tileSize,
             {
-              backgroundColor: theme.colors.accentSoft,
+              backgroundColor: heroTileBg,
               borderColor: theme.colors.accentBorder,
               borderRadius: theme.radius.md,
               opacity: pressed ? 0.8 : 1
@@ -186,7 +190,7 @@ export function HomeHeroCard({
           ]}
         >
           <View style={styles.statTop}>
-            <AppText variant="micro" color="onInk" weight="700" numberOfLines={1}>
+            <AppText variant="micro" weight="700" numberOfLines={1} style={[styles.statLabel, { color: heroText }]}>
               {ownerT('in_service', language)}
             </AppText>
             <Ionicons name="chevron-forward" size={12} color={theme.colors.accent} />
@@ -247,10 +251,13 @@ const styles = StyleSheet.create({
     gap: 2
   },
   statTop: {
-    flexWrap: 'wrap',
+    flexWrap: 'nowrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 4
+  },
+  statLabel: {
+    flexShrink: 1
   }
 });

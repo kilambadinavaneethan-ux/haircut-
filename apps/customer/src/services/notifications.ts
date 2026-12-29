@@ -2,49 +2,8 @@ import { Platform, Vibration } from 'react-native';
 import { trimlyAlert } from '@quickcut/ui';
 import { getSupabaseClient, COLORS } from '@quickcut/shared';
 
-interface NotificationPermissionResponse {
-  status?: string;
-  granted?: boolean;
-}
-
-interface NotificationsModule {
-  getExpoPushTokenAsync: (options: { projectId: string }) => Promise<{ data: string }>;
-  addPushTokenListener: (callback: () => void) => { remove: () => void };
-  addNotificationResponseReceivedListener: (
-    callback: (response?: {
-      notification?: { request?: { content?: { data?: { screen?: unknown } } } };
-    }) => void
-  ) => { remove: () => void };
-  setNotificationHandler: (handler: {
-    handleNotification: () => Promise<{
-      shouldPlaySound: boolean;
-      shouldSetBadge: boolean;
-      shouldShowBanner: boolean;
-      shouldShowList: boolean;
-    }>;
-  }) => void;
-  getPermissionsAsync: () => Promise<NotificationPermissionResponse>;
-  requestPermissionsAsync: () => Promise<NotificationPermissionResponse>;
-  setNotificationChannelAsync: (
-    id: string,
-    channel: {
-      name: string;
-      importance: number;
-      vibrationPattern: number[];
-      lightColor: string;
-    }
-  ) => Promise<void>;
-  scheduleNotificationAsync: (request: {
-    content: {
-      title: string;
-      body: string;
-      sound: boolean;
-      data: { queueNumber: number; shopName: string };
-    };
-    trigger: null;
-  }) => Promise<void>;
-  AndroidImportance: { MAX: number };
-}
+type LocalNotifications = typeof import('./expoGoNotifications');
+type PushNotifications = typeof import('expo-notifications');
 
 interface ExpoConstantsModule {
   executionEnvironment?: string;
@@ -64,14 +23,11 @@ export function isRunningInExpoGoRuntime(): boolean {
   }
   try {
     const constantsMod = require('expo-constants') as
-      | { default?: ExpoConstantsModule }
-      | ExpoConstantsModule;
+      { default?: ExpoConstantsModule } | ExpoConstantsModule;
     const constants =
       (constantsMod as { default?: ExpoConstantsModule })?.default ??
       (constantsMod as ExpoConstantsModule);
-    return (
-      constants?.executionEnvironment === 'storeClient' || constants?.appOwnership === 'expo'
-    );
+    return constants?.executionEnvironment === 'storeClient' || constants?.appOwnership === 'expo';
   } catch {
     return false;
   }
@@ -82,8 +38,7 @@ function resolveEasProjectId(): string | undefined {
   if (envProjectId) return envProjectId;
   try {
     const constantsMod = require('expo-constants') as
-      | { default?: ExpoConstantsModule }
-      | ExpoConstantsModule;
+      { default?: ExpoConstantsModule } | ExpoConstantsModule;
     const constants =
       (constantsMod as { default?: ExpoConstantsModule })?.default ??
       (constantsMod as ExpoConstantsModule);
@@ -97,39 +52,42 @@ function resolveEasProjectId(): string | undefined {
   }
 }
 
-let Notifications: NotificationsModule | null = null;
-let isNotificationsSupported = false;
-
-if (Platform.OS !== 'web') {
+function loadNotifications(): LocalNotifications | PushNotifications | null {
+  if (Platform.OS === 'web') return null;
   try {
-    // Dynamic require avoids web warnings and prevents startup crashes if native notification
-    // modules are absent; local notifications still function in Expo Go and dev/prod builds.
-    Notifications = require('expo-notifications') as NotificationsModule;
-    if (Notifications && typeof Notifications.setNotificationHandler === 'function') {
-      Notifications.setNotificationHandler({
-        handleNotification: async () => ({
-          shouldPlaySound: true,
-          shouldSetBadge: false,
-          shouldShowBanner: true,
-          shouldShowList: true
-        })
-      });
-      isNotificationsSupported = true;
-    }
+    const api =
+      Platform.OS === 'android' && isRunningInExpoGoRuntime()
+        ? (require('./expoGoNotifications') as LocalNotifications)
+        : (require('expo-notifications') as PushNotifications);
+    api.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldPlaySound: true,
+        shouldSetBadge: false,
+        shouldShowBanner: true,
+        shouldShowList: true
+      })
+    });
+    return api;
   } catch {
-    // Gracefully fallback to in-app alerts when native notifications are unavailable.
+    // The queue can still use in-app alerts if a native module is missing.
+    return null;
   }
 }
 
+const Notifications = loadNotifications();
+
+export function getNotificationsModule(): LocalNotifications | null {
+  return Notifications;
+}
+
+function supportsPush(
+  api: LocalNotifications | PushNotifications | null
+): api is PushNotifications {
+  return Boolean(api && 'getExpoPushTokenAsync' in api && 'addPushTokenListener' in api);
+}
+
 export function isRemotePushSupported(): boolean {
-  if (Platform.OS === 'web' || !isNotificationsSupported || !Notifications) {
-    return false;
-  }
-  // Expo SDK 53+ removed Android remote push notifications from Expo Go; keep local alerts only.
-  if (Platform.OS === 'android' && isRunningInExpoGoRuntime()) {
-    return false;
-  }
-  return true;
+  return supportsPush(Notifications);
 }
 
 export type NotificationPermissionState = 'granted' | 'denied' | 'unsupported';
@@ -140,7 +98,7 @@ export function isWithinSilentHours(now: Date = new Date()): boolean {
 }
 
 export async function getNotificationPermissionStatus(): Promise<NotificationPermissionState> {
-  if (Platform.OS === 'web' || !isNotificationsSupported || !Notifications) {
+  if (!Notifications) {
     return 'unsupported';
   }
   try {
@@ -156,7 +114,7 @@ export async function getNotificationPermissionStatus(): Promise<NotificationPer
  * Requests push notification permissions from the user
  */
 export async function requestNotificationPermissions(): Promise<boolean> {
-  if (!isNotificationsSupported || !Notifications) {
+  if (!Notifications) {
     return false;
   }
 
@@ -219,7 +177,7 @@ export async function notifyTurnProximity(
       ? `Ticket #${queueNumber} is called at ${shopName}. Please proceed to the chair.`
       : `Only ${aheadOrCalled} customer${aheadOrCalled > 1 ? 's' : ''} ahead of ticket #${queueNumber} at ${shopName}.`;
 
-  if (isNotificationsSupported && Notifications) {
+  if (Notifications) {
     try {
       await Notifications.scheduleNotificationAsync({
         content: {
@@ -280,7 +238,7 @@ async function registerToken(device: string, enabled: boolean) {
 }
 export function watchPush(enabled: boolean, open: (screen?: string) => void) {
   const api = Notifications;
-  if (!api || Platform.OS === 'web' || !isNotificationsSupported) return;
+  if (!api) return;
 
   const response = api.addNotificationResponseReceivedListener(res => {
     const rawScreen = res?.notification?.request?.content?.data?.screen;
@@ -288,7 +246,7 @@ export function watchPush(enabled: boolean, open: (screen?: string) => void) {
   });
 
   const projectId = resolveEasProjectId();
-  if (!projectId || !isRemotePushSupported()) {
+  if (!projectId || !supportsPush(api)) {
     return () => {
       response.remove();
     };
@@ -300,7 +258,7 @@ export function watchPush(enabled: boolean, open: (screen?: string) => void) {
     if (syncing || !live) return;
     syncing = true;
     try {
-      if (!api || !projectId || !isRemotePushSupported()) return;
+      if (!projectId || !supportsPush(api)) return;
       if (!enabled) {
         if (!deviceToken && (await getNotificationPermissionStatus()) === 'granted') {
           const { data } = await api.getExpoPushTokenAsync({ projectId });

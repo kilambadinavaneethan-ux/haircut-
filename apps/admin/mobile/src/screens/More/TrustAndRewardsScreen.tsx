@@ -195,7 +195,7 @@ export function TrustAndRewardsScreen({
         <Pressable onPress={onBack} hitSlop={8} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color={theme.colors.text} />
         </Pressable>
-        <AppText variant="heading" weight="800">
+        <AppText variant="heading" weight="800" style={styles.headerTitle}>
           Trust, Rewards & Analysis
         </AppText>
       </View>
@@ -218,15 +218,15 @@ export function TrustAndRewardsScreen({
               style={[
                 styles.tabChip,
                 {
-                  backgroundColor: active ? '#381B15' : theme.colors.surface,
-                  borderColor: active ? '#381B15' : theme.colors.border
+                  backgroundColor: active ? theme.colors.ink : theme.colors.surface,
+                  borderColor: active ? theme.colors.ink : theme.colors.border
                 }
               ]}
             >
               <AppText
                 variant="caption"
                 weight="700"
-                style={{ color: active ? '#FFFFFF' : theme.colors.text }}
+                style={{ color: active ? theme.colors.onInk : theme.colors.text }}
               >
                 {item.label}
               </AppText>
@@ -237,7 +237,7 @@ export function TrustAndRewardsScreen({
 
       {loading ? (
         <View style={{ paddingVertical: 28, alignItems: 'center' }}>
-          <ActivityIndicator size="small" color="#C9A968" />
+          <ActivityIndicator size="small" color={theme.colors.accent} />
         </View>
       ) : null}
 
@@ -251,7 +251,7 @@ export function TrustAndRewardsScreen({
               { label: 'Pending Rewards', val: String(pendingClaimsCount) },
               { label: 'Credits Issued', val: `${issuedCreditsTotal} Cr` }
             ].map(m => (
-              <Card key={m.label} style={{ width: '48%' }}>
+              <Card key={m.label} style={styles.metricCard}>
                 <AppText variant="heading" weight="800">
                   {m.val}
                 </AppText>
@@ -273,49 +273,75 @@ export function TrustAndRewardsScreen({
               </AppText>
             </Card>
           ) : (
-            reviews.map(r => (
-              <Card key={r.id}>
-                <View style={styles.rowBetween}>
-                  <AppText variant="body" weight="700">
-                    {r.shop?.name ?? 'Salon'} • {'★'.repeat(r.rating)}
-                  </AppText>
-                  <StatusPill
-                    label={r.moderation_status}
-                    tone={
-                      r.moderation_status === 'visible'
-                        ? 'success'
-                        : r.moderation_status === 'flagged'
-                          ? 'warning'
-                          : 'danger'
-                    }
-                  />
-                </View>
-                {r.comment ? (
-                  <AppText variant="caption" color="secondary" style={{ marginTop: 4 }}>
-                    {r.comment}
-                  </AppText>
-                ) : null}
-                <AppText variant="micro" color="muted" style={{ marginTop: 4 }}>
-                  Fraud Risk: {r.fraud_risk.toUpperCase()} •{' '}
-                  {new Date(r.created_at).toLocaleDateString()}
-                </AppText>
-                {canModerate ? (
-                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-                    <Button
-                      label="Approve"
-                      size="sm"
-                      onPress={() => void handleModerate(r.id, 'visible', false)}
-                    />
-                    <Button
-                      label="Hide & Reverse"
-                      size="sm"
-                      variant="outline"
-                      onPress={() => void handleModerate(r.id, 'hidden', true)}
-                    />
+            reviews.map(r => {
+              const starCount = Math.max(0, Math.min(5, Math.round(r.rating || 0)));
+              return (
+                <Card key={r.id}>
+                  <View style={styles.reviewHeaderRow}>
+                    <View style={styles.reviewHeaderLeft}>
+                      <AppText
+                        variant="body"
+                        weight="700"
+                        numberOfLines={2}
+                        style={styles.reviewSalonName}
+                      >
+                        {r.shop?.name ?? 'Salon'}
+                      </AppText>
+                      <View
+                        style={styles.starsRow}
+                        accessible
+                        accessibilityLabel={`${starCount} out of 5 stars`}
+                      >
+                        {Array.from({ length: starCount }).map((_, idx) => (
+                          <Ionicons
+                            key={idx}
+                            name="star"
+                            size={13}
+                            color={theme.colors.accent}
+                          />
+                        ))}
+                      </View>
+                    </View>
+                    <View style={styles.statusWrap}>
+                      <StatusPill
+                        label={r.moderation_status}
+                        tone={
+                          r.moderation_status === 'visible'
+                            ? 'success'
+                            : r.moderation_status === 'flagged'
+                              ? 'warning'
+                              : 'danger'
+                        }
+                      />
+                    </View>
                   </View>
-                ) : null}
-              </Card>
-            ))
+                  {r.comment ? (
+                    <AppText variant="caption" color="secondary" style={{ marginTop: 4 }}>
+                      {r.comment}
+                    </AppText>
+                  ) : null}
+                  <AppText variant="micro" color="muted" style={{ marginTop: 4 }}>
+                    Fraud Risk: {r.fraud_risk.toUpperCase()} •{' '}
+                    {new Date(r.created_at).toLocaleDateString()}
+                  </AppText>
+                  {canModerate ? (
+                    <View style={styles.moderateActions}>
+                      <Button
+                        label="Approve"
+                        size="sm"
+                        onPress={() => void handleModerate(r.id, 'visible', false)}
+                      />
+                      <Button
+                        label="Hide & Reverse"
+                        size="sm"
+                        variant="outline"
+                        onPress={() => void handleModerate(r.id, 'hidden', true)}
+                      />
+                    </View>
+                  ) : null}
+                </Card>
+              );
+            })
           )}
         </View>
       ) : null}
@@ -360,8 +386,10 @@ export function TrustAndRewardsScreen({
               (DEFAULT_SALON_SCORE_WEIGHTS as unknown as Record<string, number>)
           ).map(([k, v]) => (
             <View key={k} style={styles.rowBetween}>
-              <AppText variant="caption">{k.replace(/_/g, ' ')}</AppText>
-              <AppText variant="caption" weight="700">
+              <AppText variant="caption" style={styles.flexLabel}>
+                {k.replace(/_/g, ' ')}
+              </AppText>
+              <AppText variant="caption" weight="700" style={styles.shrinkVal}>
                 {v}%
               </AppText>
             </View>
@@ -381,15 +409,48 @@ export function TrustAndRewardsScreen({
 
 const styles = StyleSheet.create({
   topHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
+  headerTitle: { flex: 1, minWidth: 0 },
   backBtn: { padding: 4 },
-  tabsRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  tabsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   tabChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  metricCard: { flexGrow: 1, flexBasis: '46%', minWidth: 130 },
+  reviewHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 8
+  },
+  reviewHeaderLeft: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3
+  },
+  reviewSalonName: {
+    flexShrink: 1
+  },
+  starsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2
+  },
+  statusWrap: {
+    flexShrink: 0
+  },
+  moderateActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 8
+  },
   rowBetween: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     paddingVertical: 3
   },
+  flexLabel: { flex: 1, minWidth: 0 },
+  shrinkVal: { flexShrink: 0, paddingLeft: 8, textAlign: 'right' },
   ruleRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: 1 }
 });

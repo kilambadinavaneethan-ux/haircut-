@@ -2,14 +2,8 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Platform, StyleSheet, Vibration, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { formatCompactRupees } from '@quickcut/shared';
-import {
-  AppText,
-  Button,
-  ModalSheet,
-  ParticleFeedback,
-  TrimlyLogo,
-  useTheme
-} from '@quickcut/ui';
+import { AppText, Button, ModalSheet, ParticleFeedback, useTheme } from '@quickcut/ui';
+import { TrimlyLogo } from '../Brand';
 
 export interface RefundSuccessModalProps {
   visible: boolean;
@@ -82,11 +76,7 @@ export function RefundSuccessModal({
               }
             ]}
           >
-            <Ionicons
-              name="checkmark"
-              size={30}
-              color={theme.colors.status.success.solid}
-            />
+            <Ionicons name="checkmark" size={30} color={theme.colors.status.success.solid} />
           </Animated.View>
           <TrimlyLogo variant="transparent" size={26} />
         </View>
@@ -120,7 +110,12 @@ export function RefundSuccessModal({
         </View>
 
         <View style={styles.actions}>
-          <Button label="View Wallet" variant="primary" onPress={onViewWallet} style={{ flex: 1 }} />
+          <Button
+            label="View Wallet"
+            variant="primary"
+            onPress={onViewWallet}
+            style={{ flex: 1 }}
+          />
           <Button label="Book Again" variant="outline" onPress={onBookAgain} style={{ flex: 1 }} />
         </View>
       </View>

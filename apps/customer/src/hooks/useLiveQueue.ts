@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { type Barber, QueueEntryWithDetails } from '@quickcut/shared';
+import { type Barber, classifyQueueFetchError, QueueEntryWithDetails } from '@quickcut/shared';
 import { LIVE_QUEUE_POLL_INTERVAL_MS } from '../constants/customer';
 import { notifyTurnProximity, type NotifyTurnOptions } from '../services/notifications';
 import {
   cancelQueueEntry,
   fetchEstimatedWait,
   fetchShopBarbersForQueue,
+  type QueueSyncState,
   subscribeToShopQueue
 } from '../services/queueService';
 
@@ -14,17 +15,22 @@ export function useLiveQueue(
   activeEntry: QueueEntryWithDetails | null,
   onRefreshActiveEntry: (options?: { silent?: boolean }) => Promise<void>,
   autoRefreshEnabled = true,
-  alertOptions?: NotifyTurnOptions
+  alertOptions?: NotifyTurnOptions,
+  focused = true
 ) {
   const [peopleAhead, setPeopleAhead] = useState<number>(-1);
   const [estimatedMinutes, setEstimatedMinutes] = useState<number>(-1);
+  const [estimateUnavailable, setEstimateUnavailable] = useState(false);
+  const [connection, setConnection] = useState<QueueSyncState>('updating');
+  const [estimateSync, setEstimateSync] = useState<QueueSyncState>('updating');
   const [shopBarbers, setShopBarbers] = useState<Barber[]>([]);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const alertedMilestonesRef = useRef<Set<string>>(new Set());
-  const syncInFlightRef = useRef(false);
+  const syncInFlightRef = useRef<symbol | null>(null);
+  const pendingSync = useRef(false);
   const cancelInFlightRef = useRef(false);
   const activeEntryRef = useRef<QueueEntryWithDetails | null>(activeEntry);
   activeEntryRef.current = activeEntry;
@@ -34,6 +40,8 @@ export function useLiveQueue(
   const activeEntryId = activeEntry?.id;
   const activeShopId = activeEntry?.shop_id;
   const activeStatus = activeEntry?.status;
+  // Keep opted-in turn alerts working while customers browse another tab.
+  const trackTurn = focused || alertOptions?.enabled === true;
   const shopName = activeEntry?.shop?.name;
   const queueNumber = activeEntry?.queue_number;
 
@@ -41,13 +49,14 @@ export function useLiveQueue(
     alertedMilestonesRef.current = new Set();
     setPeopleAhead(-1);
     setEstimatedMinutes(-1);
-    setShopBarbers([]);
+    setEstimateUnavailable(false);
     setLastUpdatedAt(null);
     setErrorMessage(null);
   }, [activeEntryId]);
 
   useEffect(() => {
-    if (!activeShopId) return;
+    setShopBarbers([]);
+    if (!activeShopId || !focused) return;
     let active = true;
     void fetchShopBarbersForQueue(activeShopId).then(barbers => {
       if (active) setShopBarbers(barbers);
@@ -55,7 +64,7 @@ export function useLiveQueue(
     return () => {
       active = false;
     };
-  }, [activeShopId]);
+  }, [activeShopId, focused]);
 
   const barbersById = useMemo(() => {
     const map = new Map<string, Barber>();
@@ -84,26 +93,40 @@ export function useLiveQueue(
   const computeStatus = useCallback(
     async (options?: { silent?: boolean }) => {
       const currentEntry = activeEntryRef.current;
-      if (!currentEntry || activeStatus !== 'waiting') {
-        setPeopleAhead(0);
-        setEstimatedMinutes(0);
-        setLastUpdatedAt(Date.now());
+      if (!currentEntry || currentEntry.status !== 'waiting') {
+        setPeopleAhead(-1);
+        setEstimatedMinutes(-1);
+        setLastUpdatedAt(null);
+        setEstimateUnavailable(false);
+        setEstimateSync('live');
         setErrorMessage(null);
         return;
       }
 
-      if (syncInFlightRef.current) return;
-      syncInFlightRef.current = true;
+      if (syncInFlightRef.current) {
+        pendingSync.current = true;
+        return;
+      }
+      const request = Symbol();
+      syncInFlightRef.current = request;
 
       if (!options?.silent) {
         setErrorMessage(null);
+        setEstimateSync('updating');
       }
 
       try {
         const wait = await fetchEstimatedWait(currentEntry);
-        if (currentEntry.id !== activeEntryRef.current?.id) return;
+        if (
+          request !== syncInFlightRef.current ||
+          currentEntry.id !== activeEntryRef.current?.id ||
+          activeEntryRef.current.status !== 'waiting'
+        )
+          return;
         setPeopleAhead(wait.peopleAhead);
         setEstimatedMinutes(wait.estimatedMinutes);
+        setEstimateUnavailable(wait.estimateUnavailable);
+        setEstimateSync('live');
         setLastUpdatedAt(Date.now());
         setErrorMessage(null);
 
@@ -113,62 +136,101 @@ export function useLiveQueue(
           queueNumber !== undefined
         ) {
           alertedMilestonesRef.current.add(String(wait.peopleAhead));
-          await notifyTurnProximity(
+          void notifyTurnProximity(
             shopName || 'the Barbershop',
             queueNumber,
             wait.peopleAhead as 1 | 2 | 3,
             alertOptionsRef.current
           );
         }
-      } catch {
-        if (currentEntry.id === activeEntryRef.current?.id)
-          setErrorMessage('Queue offline. Check your connection and retry.');
+      } catch (err) {
+        if (request === syncInFlightRef.current && currentEntry.id === activeEntryRef.current?.id && activeEntryRef.current.status === 'waiting') {
+          const offline = classifyQueueFetchError(err).kind === 'network_error';
+          setEstimateSync(offline ? 'offline' : 'reconnecting');
+          setErrorMessage(
+            offline
+              ? 'Queue offline. Check your connection and retry.'
+              : 'Could not refresh your wait estimate.'
+          );
+        }
       } finally {
-        syncInFlightRef.current = false;
+        if (request === syncInFlightRef.current) {
+          syncInFlightRef.current = null;
+          if (pendingSync.current) {
+            pendingSync.current = false;
+            void computeStatus({ silent: true });
+          }
+        }
       }
     },
-    [activeStatus, queueNumber, shopName]
+    [queueNumber, shopName]
   );
 
   useEffect(() => {
-    if (!activeEntryId || !activeShopId) return;
-
-    void computeStatus();
-
-    const unsubscribe = subscribeToShopQueue(activeShopId, () => {
-      void Promise.all([computeStatus({ silent: true }), onRefreshActiveEntry({ silent: true })]);
-    });
-
+    if (!activeEntryId || !activeShopId || !trackTurn) return;
+    setConnection('updating');
+    let disposed = false;
+    let reconnecting = false;
     let appActive = AppState.currentState === 'active';
+    const unsubscribe = subscribeToShopQueue(
+      activeShopId,
+      servicesChanged => {
+        if (disposed || !appActive) return;
+        void computeStatus({ silent: true });
+        // Customer queue_entries already has a dedicated, filtered channel.
+        if (servicesChanged) void onRefreshActiveEntry({ silent: true });
+      },
+      connected => {
+        if (disposed) return;
+        setConnection(connected ? 'live' : 'reconnecting');
+        if (connected && reconnecting && appActive) {
+          void computeStatus({ silent: true });
+          void onRefreshActiveEntry({ silent: true });
+        }
+        reconnecting = !connected;
+      }
+    );
     const appStateSub = AppState.addEventListener('change', nextState => {
       const becameActive = nextState === 'active' && !appActive;
       appActive = nextState === 'active';
       if (becameActive) {
-        void Promise.all([computeStatus({ silent: true }), onRefreshActiveEntry({ silent: true })]);
+        void computeStatus({ silent: true });
       }
     });
 
     const pollInterval = autoRefreshEnabled
       ? setInterval(() => {
-          if (!appActive) return;
-          void Promise.all([
-            computeStatus({ silent: true }),
-            onRefreshActiveEntry({ silent: true })
-          ]);
+          if (!appActive || activeEntryRef.current?.status !== 'waiting' || syncInFlightRef.current)
+            return;
+          void computeStatus({ silent: true });
         }, LIVE_QUEUE_POLL_INTERVAL_MS)
       : null;
 
     return () => {
+      disposed = true;
+      syncInFlightRef.current = null;
+      pendingSync.current = false;
       unsubscribe();
       appStateSub.remove();
       if (pollInterval) {
         clearInterval(pollInterval);
       }
     };
-  }, [activeEntryId, activeShopId, autoRefreshEnabled, computeStatus, onRefreshActiveEntry]);
+  }, [
+    activeEntryId,
+    activeShopId,
+    autoRefreshEnabled,
+    computeStatus,
+    onRefreshActiveEntry,
+    trackTurn
+  ]);
+
+  useEffect(() => {
+    if (activeEntryId && trackTurn) void computeStatus();
+  }, [activeEntryId, activeStatus, computeStatus, trackTurn, autoRefreshEnabled]);
 
   const handlePullRefresh = useCallback(async () => {
-    if (syncInFlightRef.current) return;
+    if (refreshing) return;
     setRefreshing(true);
     setErrorMessage(null);
     try {
@@ -176,7 +238,7 @@ export function useLiveQueue(
     } finally {
       setRefreshing(false);
     }
-  }, [computeStatus, onRefreshActiveEntry]);
+  }, [computeStatus, onRefreshActiveEntry, refreshing]);
 
   const leaveQueue = useCallback(async () => {
     if (!activeEntryId || cancelInFlightRef.current) return;
@@ -197,6 +259,8 @@ export function useLiveQueue(
   }, [activeEntryId, onRefreshActiveEntry]);
 
   return {
+    shopSync: estimateSync !== 'live' ? estimateSync : connection,
+    estimateUnavailable,
     peopleAhead,
     estimatedMinutes,
     barbersById,

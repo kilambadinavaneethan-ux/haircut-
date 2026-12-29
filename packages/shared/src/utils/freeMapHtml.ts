@@ -26,6 +26,7 @@ export interface FreeMapShopPin extends FreeMapLatLng {
   color?: string;
   statusColor?: string;
   genderBadge?: 'male' | 'female';
+  label?: string;
   clusterCount?: number;
   clusterMemberIds?: string[];
 }
@@ -44,7 +45,8 @@ export interface FreeMapThemeTokens {
 
 export interface FreeMapDiscoveryState {
   shops: FreeMapShopPin[];
-  userLocation: FreeMapLatLng | null;
+  userLocation: (FreeMapLatLng & { accuracy?: number | null }) | null;
+  reducedMotion?: boolean;
   padding: FreeMapPadding;
   attributionBottomOffset?: number;
   enableClustering?: boolean;
@@ -60,6 +62,7 @@ export interface FreeMapHtmlOptions {
   mode: 'discovery' | 'picker';
   initialRegion: FreeMapRegion;
   theme: FreeMapThemeTokens;
+  customerDiscovery?: boolean;
   initialDiscoveryState?: FreeMapDiscoveryState;
   initialPickerState?: FreeMapPickerState;
   styleUrl?: string;
@@ -82,6 +85,8 @@ function safeJson(value: unknown): string {
 export type FreeMapCommandMethod =
   | 'syncDiscovery'
   | 'syncPicker'
+  | 'focusShop'
+  | 'retryTiles'
   | 'animateToRegion'
   | 'fitToCoordinates'
   | 'pulseUserLocation'
@@ -105,7 +110,9 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
     options.styleUrl || (isDark ? OPENFREEMAP_DARK_STYLE_URL : OPENFREEMAP_LIBERTY_STYLE_URL);
   const { theme } = options;
 
+  const customerDiscovery = options.mode === 'discovery' && !!options.customerDiscovery;
   const bootConfig = safeJson({
+    customerDiscovery,
     mode: options.mode,
     initialRegion: options.initialRegion,
     styleUrl,
@@ -485,15 +492,18 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
       background: transparent !important;
       border: none !important;
     }
+    ${customerDiscovery ? CUSTOMER_STYLES : ''}
   </style>
 </head>
 <body>
   <div id="map"></div>
+  ${customerDiscovery ? CUSTOMER_CREDITS : ''}
   <script src="https://unpkg.com/maplibre-gl@${MAPLIBRE_VERSION}/dist/maplibre-gl.js"></script>
   <script src="https://unpkg.com/leaflet@${LEAFLET_VERSION}/dist/leaflet.js"></script>
   <script>
     (function () {
       var BOOT = ${bootConfig};
+      if (BOOT.customerDiscovery) document.documentElement.classList.add('qc-customer');
       var SCISSORS_SVG =
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
         '<circle cx="6" cy="6" r="3"></circle>' +
@@ -681,14 +691,14 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
       }
 
       function setAttribBottomOffset(offset) {
-        var val = Math.max(8, Number(offset) || 10);
+        var val = Math.max(BOOT.customerDiscovery ? 0 : 8, Number(offset) || 10);
         document.documentElement.style.setProperty('--qc-attrib-bottom', val + 'px');
       }
 
       function createShopElement(shop, onClick) {
         var el = document.createElement('div');
         el.className = 'qc-shop-marker' + (shop.isSelected ? ' is-selected' : '') + (shop.isDimmed ? ' is-dimmed' : '');
-        el.style.zIndex = shop.isSelected ? '20' : shop.isDimmed ? '1' : '10';
+        el.style.zIndex = shop.isSelected ? (BOOT.customerDiscovery ? '40' : '20') : shop.isDimmed ? '1' : '10';
 
         if (shop.clusterCount && shop.clusterCount > 1) {
           var badge = document.createElement('div');
@@ -704,6 +714,10 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
             circle.style.borderColor = shop.isSelected ? 'var(--qc-accent)' : '#FFFFFF';
           }
           circle.innerHTML = PIN_ICONS[shop.icon] || SCISSORS_SVG;
+          if (BOOT.customerDiscovery && shop.label) {
+            circle.classList.add('has-label');
+            circle.appendChild(document.createTextNode(shop.label));
+          }
           var statusDotColor = safePinColor(shop.statusColor);
           if (statusDotColor) {
             var dot = document.createElement('span');
@@ -812,8 +826,13 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
         return { south: minLat, west: minLng, north: maxLat, east: maxLng };
       }
 
+      ${customerDiscovery ? CUSTOMER_SCRIPT : ''}
+
       function initMapLibre() {
-        if (typeof maplibregl === 'undefined' || !maplibregl.supported || !maplibregl.supported()) {
+        // MapLibre 4.7.1 does not export the older supported() helper. Let
+        // the constructor test WebGL for the opt-in Customer map.
+        if (typeof maplibregl === 'undefined' ||
+            (typeof maplibregl.supported === 'function' ? !maplibregl.supported() : !BOOT.customerDiscovery)) {
           return false;
         }
 
@@ -825,14 +844,17 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
           container: 'map',
           style: BOOT.styleUrl,
           center: [BOOT.initialRegion.longitude, BOOT.initialRegion.latitude],
-          zoom: regionToZoom(BOOT.initialRegion),
+          zoom: BOOT.customerDiscovery ? discoveryZoom(BOOT.initialRegion, currentPadding, true) : regionToZoom(BOOT.initialRegion),
           attributionControl: false,
           dragRotate: false,
           pitchWithRotate: false,
-          touchPitch: false
+          touchPitch: false,
+          cancelPendingTileRequestsWhileZooming: !BOOT.customerDiscovery
         });
 
-        map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
+        if (!BOOT.customerDiscovery) {
+          map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
+        }
         map.setPadding(currentPadding);
         window.addEventListener('resize', function () {
           map.resize();
@@ -866,8 +888,12 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
         }
 
         var lastDiscoveryState = null;
+        var customer = BOOT.customerDiscovery && customerController(map, true, currentPadding, map, function () {
+          map.setStyle(currentStyleUrl, { diff: false });
+        });
 
         function handlePinOrClusterClick(shop) {
+          if (customer && shop.clusterCount > 1) return customer.cluster(shop);
           if (shop.clusterCount && shop.clusterCount > 1 && shop.clusterBounds) {
             var b = shop.clusterBounds;
             var spanLat = b.north - b.south;
@@ -912,7 +938,11 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
             existing.color === (shop.color || '') &&
             existing.statusColor === (shop.statusColor || '') &&
             existing.genderBadge === (shop.genderBadge || '') &&
-            existing.clusterCount === (shop.clusterCount || 1)
+            existing.clusterCount === (shop.clusterCount || 1) &&
+            (!customer || (existing.label === shop.label &&
+              existing.members === (shop.clusterMemberIds || []).join(',') &&
+              existing.identical === shop.identical &&
+              (!shop.clusterCount || (existing.latitude === shop.latitude && existing.longitude === shop.longitude))))
           ) {
             if (
               existing.latitude !== shop.latitude ||
@@ -948,6 +978,9 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
             statusColor: shop.statusColor || '',
             genderBadge: shop.genderBadge || '',
             clusterCount: shop.clusterCount || 1,
+            label: shop.label,
+            members: (shop.clusterMemberIds || []).join(','),
+            identical: shop.identical,
             latitude: shop.latitude,
             longitude: shop.longitude
           });
@@ -955,9 +988,9 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
 
         function renderDiscoveryMarkers(state) {
           var rawShops = state.shops || [];
-          var shops = state.enableClustering
-            ? clusterPinsForZoom(rawShops, map.getZoom(), true)
-            : rawShops;
+          var shops = customer
+            ? customerPins(rawShops, map.getZoom(), true, state.enableClustering !== false)
+            : state.enableClustering ? clusterPinsForZoom(rawShops, map.getZoom(), true) : rawShops;
           var nextIds = new Set();
           for (var i = 0; i < shops.length; i++) {
             nextIds.add(shops[i].id);
@@ -977,7 +1010,8 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
           lastDiscoveryState = state;
           var rawPad = normalizePadding(state.padding);
           currentPadding = clampPaddingForViewport(rawPad);
-          map.setPadding(currentPadding);
+          if (customer) customer.sync(currentPadding, state);
+          else map.setPadding(currentPadding);
           setAttribBottomOffset(
             state.attributionBottomOffset != null
               ? state.attributionBottomOffset
@@ -1009,15 +1043,22 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
             userMarker = null;
             userMarkerEl = null;
           }
+          if (customer) customer.accuracy(userMarkerEl, state.userLocation);
         }
 
         map.on('zoomend', function () {
+          if (customer && lastDiscoveryState) {
+            customer.accuracy(userMarkerEl, lastDiscoveryState.userLocation);
+            renderDiscoveryMarkers(lastDiscoveryState);
+            return;
+          }
           if (lastDiscoveryState && lastDiscoveryState.enableClustering) {
             renderDiscoveryMarkers(lastDiscoveryState);
           }
         });
 
         map.on('moveend', function () {
+          if (customer) return;
           if (lastDiscoveryState && lastDiscoveryState.enableClustering) {
             renderDiscoveryMarkers(lastDiscoveryState);
           }
@@ -1132,9 +1173,22 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
         map.on('style.load', function () {
           clearDarkWatchdog();
           darkStyleErrorCount = 0;
+          if (customer && currentStyleUrl === BOOT.darkStyleUrl && map.getStyle) {
+            // Keep the provider's style and zoom rules, improving small-screen contrast.
+            (map.getStyle().layers || []).forEach(function (layer) {
+              if (layer.type === 'symbol' && layer.layout && layer.layout['text-field']) {
+                map.setPaintProperty(layer.id, 'text-color', '#d8d3cb');
+                map.setPaintProperty(layer.id, 'text-halo-color', '#171514');
+              } else if (layer.type === 'line' && layer['source-layer'] === 'transportation' &&
+                  !/case|casing|tunnel|rail|path|track/.test(layer.id)) {
+                map.setPaintProperty(layer.id, 'line-color', /motorway|trunk|primary/.test(layer.id) ? '#9b8262' : '#565452');
+              }
+            });
+          }
         });
 
         map.on('error', function (ev) {
+          if (customer && ev && (ev.tile || ev.sourceId)) return;
           if (currentStyleUrl === BOOT.darkStyleUrl && !darkStyleFailed) {
             var err = ev && ev.error;
             var status = err && err.status;
@@ -1172,6 +1226,7 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
             if (!payload) return;
             var nextDark = Boolean(payload.isDark);
             applyCssTheme(payload.theme, nextDark);
+            if (customer && nextDark && darkStyleFailed) return;
             if (nextDark) {
               darkStyleFailed = false;
             }
@@ -1238,6 +1293,7 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
           }
         };
 
+        if (customer) customer.install(window.__qcMap);
         if (BOOT.mode === 'discovery') {
           syncDiscovery(BOOT.discoveryState);
         } else {
@@ -1263,12 +1319,21 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
 
         var map = L.map('map', {
           center: [BOOT.initialRegion.latitude, BOOT.initialRegion.longitude],
-          zoom: Math.round(regionToZoom(BOOT.initialRegion)),
+          zoom: BOOT.customerDiscovery ? discoveryZoom(BOOT.initialRegion, currentPadding, false) : Math.round(regionToZoom(BOOT.initialRegion)),
           zoomControl: false,
           attributionControl: false
         });
 
-        L.control.attribution({ position: 'bottomleft', prefix: false }).addTo(map);
+        if (BOOT.customerDiscovery) {
+          // Offset the first frame before requesting any raster tiles.
+          map.panTo(leafletCenter(map, map.getCenter(), map.getZoom(), currentPadding, 1), { animate: false });
+        }
+        if (BOOT.customerDiscovery) {
+          // Raster fallback uses OSM directly, without the OpenMapTiles schema.
+          document.getElementById('qc-vector-credit').remove();
+        } else {
+          L.control.attribution({ position: 'bottomleft', prefix: false }).addTo(map);
+        }
         var currentIsDark = Boolean(BOOT.isDark);
         if (currentIsDark) {
           document.documentElement.classList.add('qc-is-dark');
@@ -1277,7 +1342,9 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
         // Never request unauthorized/API-key-gated dark raster providers (e.g. CARTO).
         var tileLayer = L.tileLayer('${LEAFLET_OSM_TILE_URL}', {
           maxZoom: 19,
-          attribution: '&copy; OpenStreetMap'
+          attribution: BOOT.customerDiscovery
+            ? '<a href="https://www.openstreetmap.org/copyright">&copy; OpenStreetMap contributors</a>'
+            : '&copy; OpenStreetMap'
         }).addTo(map);
         var leafletTileErrors = 0;
         tileLayer.on('tileerror', function () {
@@ -1336,8 +1403,12 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
         }
 
         var lastDiscoveryState = null;
+        var customer = BOOT.customerDiscovery && customerController(map, false, currentPadding, tileLayer, function () {
+          tileLayer.redraw();
+        });
 
         function handlePinOrClusterClick(shop) {
+          if (customer && shop.clusterCount > 1) return customer.cluster(shop);
           if (shop.clusterCount && shop.clusterCount > 1 && shop.clusterBounds) {
             var b = shop.clusterBounds;
             var spanLat = b.north - b.south;
@@ -1377,7 +1448,11 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
             existing.color === (shop.color || '') &&
             existing.statusColor === (shop.statusColor || '') &&
             existing.genderBadge === (shop.genderBadge || '') &&
-            existing.clusterCount === (shop.clusterCount || 1)
+            existing.clusterCount === (shop.clusterCount || 1) &&
+            (!customer || (existing.label === shop.label &&
+              existing.members === (shop.clusterMemberIds || []).join(',') &&
+              existing.identical === shop.identical &&
+              (!shop.clusterCount || (existing.latitude === shop.latitude && existing.longitude === shop.longitude))))
           ) {
             if (
               existing.latitude !== shop.latitude ||
@@ -1406,7 +1481,7 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
 
           var marker = L.marker([shop.latitude, shop.longitude], {
             icon: icon,
-            zIndexOffset: shop.isSelected ? 200 : shop.isDimmed ? 10 : 100
+            zIndexOffset: shop.isSelected ? (customer ? 5000 : 200) : shop.isDimmed ? 10 : 100
           }).addTo(map);
 
           shopMarkers.set(shop.id, {
@@ -1418,6 +1493,9 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
             statusColor: shop.statusColor || '',
             genderBadge: shop.genderBadge || '',
             clusterCount: shop.clusterCount || 1,
+            label: shop.label,
+            members: (shop.clusterMemberIds || []).join(','),
+            identical: shop.identical,
             latitude: shop.latitude,
             longitude: shop.longitude
           });
@@ -1425,9 +1503,9 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
 
         function renderDiscoveryMarkers(state) {
           var rawShops = state.shops || [];
-          var shops = state.enableClustering
-            ? clusterPinsForZoom(rawShops, map.getZoom(), true)
-            : rawShops;
+          var shops = customer
+            ? customerPins(rawShops, map.getZoom(), false, state.enableClustering !== false)
+            : state.enableClustering ? clusterPinsForZoom(rawShops, map.getZoom(), true) : rawShops;
           var nextIds = new Set();
           for (var i = 0; i < shops.length; i++) {
             nextIds.add(shops[i].id);
@@ -1447,6 +1525,7 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
           lastDiscoveryState = state;
           var rawPad = normalizePadding(state.padding);
           currentPadding = clampPaddingForViewport(rawPad);
+          if (customer) customer.sync(currentPadding, state);
           setAttribBottomOffset(
             state.attributionBottomOffset != null
               ? state.attributionBottomOffset
@@ -1482,15 +1561,22 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
             userMarker = null;
             userMarkerEl = null;
           }
+          if (customer) customer.accuracy(userMarkerEl, state.userLocation);
         }
 
         map.on('zoomend', function () {
+          if (customer && lastDiscoveryState) {
+            customer.accuracy(userMarkerEl, lastDiscoveryState.userLocation);
+            renderDiscoveryMarkers(lastDiscoveryState);
+            return;
+          }
           if (lastDiscoveryState && lastDiscoveryState.enableClustering) {
             renderDiscoveryMarkers(lastDiscoveryState);
           }
         });
 
         map.on('moveend', function () {
+          if (customer) return;
           if (lastDiscoveryState && lastDiscoveryState.enableClustering) {
             renderDiscoveryMarkers(lastDiscoveryState);
           }
@@ -1613,6 +1699,7 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
           }
         };
 
+        if (customer) customer.install(window.__qcMap);
         if (BOOT.mode === 'discovery') {
           syncDiscovery(BOOT.discoveryState);
         } else {
@@ -1641,6 +1728,8 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
         }
       } catch (_err) {
         try {
+          // A rejected WebGL context can leave an empty canvas in the host.
+          if (BOOT.customerDiscovery) document.getElementById('map').replaceChildren();
           initLeafletFallback();
         } catch (_fallbackErr) {
           postMessageToRN({
@@ -1654,3 +1743,298 @@ export function buildFreeMapHtml(options: FreeMapHtmlOptions): string {
 </body>
 </html>`;
 }
+
+// A sibling of the map host keeps the links outside the renderers' gesture handlers.
+// Both use the existing openUrl bridge, including when WebGL falls back to Leaflet.
+const CUSTOMER_CREDITS = `<div id="qc-credits" role="group" aria-label="Map attribution">
+    <span id="qc-vector-credit"><a href="https://openmaptiles.org/">© OpenMapTiles</a> · </span><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
+  </div>`;
+
+const CUSTOMER_STYLES = `
+    #qc-credits {
+      position: absolute;
+      z-index: 1100;
+      left: var(--qc-credit-inset, 0px);
+      right: var(--qc-credit-inset, 0px);
+      bottom: var(--qc-attrib-bottom, 10px);
+      text-align: center;
+      font: 400 .6875rem/1.25 -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      color: #484c50;
+      background: transparent;
+      pointer-events: none;
+    }
+    /* The Leaflet fallback uses light raster tiles in either app theme. */
+    .qc-is-dark #map.maplibregl-map + #qc-credits { color: #c6c8cb; }
+    #qc-credits a {
+      color: inherit;
+      text-decoration: none;
+      /* Soften street labels directly under the links without a solid strip. */
+      -webkit-backdrop-filter: blur(2px);
+      backdrop-filter: blur(2px);
+      pointer-events: auto;
+      touch-action: manipulation;
+      display: inline-block;
+      position: relative;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+    /* Enlarge the hit area inside the existing gaps without moving the text. */
+    #qc-credits a::after { content: ''; position: absolute; inset: -4px 0 -2px; }
+    #qc-credits a:focus-visible { outline: 1px solid currentColor; }
+    html.qc-customer .qc-shop-circle, html.qc-customer.qc-is-dark .qc-shop-marker:not(.is-selected) .qc-shop-circle { color: #fff; }
+    .qc-customer .qc-shop-marker.is-dimmed { opacity: 1; }
+    .qc-customer .qc-shop-circle.has-label {
+      width: max-content;
+      padding: 0 8px;
+      gap: 4px;
+      white-space: nowrap;
+      font: 700 12px/1 -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    }
+    .qc-customer .qc-cluster-circle {
+      color: #fff6e4;
+      background: #402218;
+      border: 2px solid #edbe6b;
+      font: 700 14px/1 -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    }
+    html.qc-customer .is-selected .qc-shop-circle,
+    html.qc-customer .is-selected .qc-cluster-circle {
+      color: #402218;
+      background: #efbe68 !important;
+      border-color: #fff0bd !important;
+      box-shadow: 0 0 0 2px #a56b26, 0 4px 12px #31170955;
+    }
+    .qc-customer:not(.qc-reduce-motion) .is-selected .qc-shop-circle,
+    .qc-customer:not(.qc-reduce-motion) .is-selected .qc-cluster-circle {
+      animation: qc-focus 260ms ease-out;
+    }
+    @keyframes qc-focus {
+      from { transform: scale(.9); }
+      55% { transform: scale(1.06); }
+      to { transform: scale(1); }
+    }
+    .qc-customer .qc-user-marker::before {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: var(--accuracy, 0);
+      height: var(--accuracy, 0);
+      transform: translate(-50%, -50%);
+      background: #2563eb18;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    html.qc-customer .qc-user-core { background: white; border-color: white; }
+    html.qc-customer .qc-user-dot,
+    html.qc-customer .qc-user-pulse,
+    html.qc-customer .qc-user-ping { background: #2563eb; border-color: #2563eb; }
+    html.qc-customer .qc-user-dot { width: 16px; height: 16px; border-radius: 50%; }
+    .qc-reduce-motion .qc-user-marker * { animation: none !important; }
+`;
+
+const CUSTOMER_SCRIPT = `
+      // Report only line-height changes (font scaling or wrapping), never map motion.
+      var credits = document.getElementById('qc-credits');
+      var lastCreditHeight = 0;
+      function measureCredits() {
+        var h = Math.ceil(credits.getBoundingClientRect().height);
+        if (!h || h === lastCreditHeight) return;
+        lastCreditHeight = h;
+        postMessageToRN({ type: 'creditHeight', height: h });
+      }
+      measureCredits();
+      if (typeof ResizeObserver !== 'undefined') new ResizeObserver(measureCredits).observe(credits);
+      else window.addEventListener('resize', measureCredits);
+      // Group in projected pixels, independent of pan and of distance sorting.
+      // Check neighbouring cells as well so pins across a grid boundary can merge.
+      function customerPins(shops, zoom, vector, cluster) {
+        var labels = zoom >= (vector ? 13 : 14);
+        var width = labels ? 100 : 48;
+        var height = 50;
+        var world = (vector ? 512 : 256) * Math.pow(2, zoom);
+        var cells = new Map();
+        var groups = [];
+        shops.slice().sort(function (a, b) {
+          return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+        }).forEach(function (pin) {
+          if (!Number.isFinite(pin.latitude) || !Number.isFinite(pin.longitude) || Math.abs(pin.latitude) > 85.05113) return;
+          var x = world * (pin.longitude + 180) / 360;
+          var sin = Math.sin(pin.latitude * Math.PI / 180);
+          var y = world * (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI));
+          var col = Math.floor(x / width), row = Math.floor(y / height);
+          var match;
+          for (var i = col - 1; cluster && i <= col + 1 && !match; i++) {
+            for (var j = row - 1; j <= row + 1 && !match; j++) {
+              var g = cells.get(i + ':' + j);
+              if (g && Math.abs(g.x - x) < width && Math.abs(g.y - y) < height) match = g;
+            }
+          }
+          if (!match) {
+            match = { x: x, y: y, anchor: pin, members: [], identical: true };
+            groups.push(match);
+            cells.set(col + ':' + row, match);
+          }
+          if (pin.isSelected) match.selected = pin;
+          if (match.anchor.latitude !== pin.latitude || match.anchor.longitude !== pin.longitude) match.identical = false;
+          match.members.push(pin.id);
+        });
+        return groups.map(function (group) {
+          var anchor = group.selected || group.anchor;
+          if (group.members.length === 1) {
+            return labels || anchor.isSelected ? anchor : Object.assign({}, anchor, { label: '' });
+          }
+          return {
+            id: 'group:' + group.anchor.id,
+            latitude: anchor.latitude, longitude: anchor.longitude,
+            isSelected: !!group.selected, isDimmed: false,
+            clusterCount: group.members.length, clusterMemberIds: group.members, identical: group.identical
+          };
+        });
+      }
+
+      function discoveryZoom(r, pad, vector) {
+        var usableWidth = Math.max(48, window.innerWidth - pad.left - pad.right);
+        var usableHeight = Math.max(48, window.innerHeight - pad.top - pad.bottom);
+        var scale = Math.min(usableWidth / Math.max(r.longitudeDelta, 0.0005),
+          usableHeight * Math.cos(r.latitude * Math.PI / 180) / Math.max(r.latitudeDelta, 0.0005));
+        var zoom = Math.max(2, Math.min(17, Math.log2(360 * scale / (vector ? 512 : 256))));
+        return vector ? zoom : Math.floor(zoom);
+      }
+
+      function leafletCenter(map, center, zoom, p, sign) {
+        var px = map.project(center, zoom);
+        return map.unproject(px.add([sign * (p.right - p.left) / 2, sign * (p.bottom - p.top) / 2]), zoom);
+      }
+
+      // Only installed on the Customer discovery page. Both renderers expose
+      // the same commands in screen coordinates, excluding the sheet and header.
+      function customerController(map, vector, initialPadding, layer, retry) {
+        var pad = initialPadding;
+        var reduced = false;
+        var gesture = false;
+        var timer, target, previousViewport;
+        var tileSize = vector ? 512 : 256;
+
+        function corners() {
+          var west = pad.left, east = window.innerWidth - pad.right;
+          var north = pad.top, south = window.innerHeight - pad.bottom;
+          function geo(x, y) {
+            return vector ? map.unproject([x, y]) : map.containerPointToLatLng([x, y]);
+          }
+          var nw = geo(west, north), se = geo(east, south);
+          var c = geo((west + east) / 2, (north + south) / 2);
+          return { type: 'viewport', north: nw.lat, south: se.lat, west: nw.lng, east: se.lng,
+            latitude: c.lat, longitude: c.lng, zoom: map.getZoom() };
+        }
+
+        function manualStart() {
+          clearTimeout(timer);
+          target = null;
+          if (!gesture) previousViewport = corners();
+          gesture = true;
+        }
+        if (vector) {
+          map.touchZoomRotate.disableRotation();
+          map.on('movestart', function (e) { if (e.originalEvent) manualStart(); });
+        } else {
+          map.on('dragstart', manualStart);
+          map.on('zoomstart', function () { if (!target) manualStart(); });
+        }
+        map.on('moveend', function () {
+          target = null;
+          if (!gesture) return;
+          clearTimeout(timer);
+          timer = setTimeout(function () {
+            gesture = false;
+            var v = corners(), p = previousViewport;
+            if (Math.abs(v.latitude - p.latitude) > (p.north - p.south) * 0.04 ||
+                Math.abs(v.longitude - p.longitude) > (p.east - p.west) * 0.04 ||
+                Math.abs(v.zoom - p.zoom) > 0.08) postMessageToRN(v);
+          }, 160);
+        });
+
+        function move(point, zoom, duration, checkVisible) {
+          if (!point || !Number.isFinite(point.latitude) || !Number.isFinite(point.longitude)) return;
+          clearTimeout(timer);
+          gesture = false;
+          map.stop();
+          var pair = vector ? [point.longitude, point.latitude] : [point.latitude, point.longitude];
+          var pos = vector ? map.project(pair) : map.latLngToContainerPoint(pair);
+          if (checkVisible && pos.x > pad.left + 55 && pos.x < window.innerWidth - pad.right - 55 &&
+              pos.y > pad.top + 60 && pos.y < window.innerHeight - pad.bottom - 12) return;
+          var distant = Math.abs(pos.x - window.innerWidth / 2) > window.innerWidth * 2 ||
+            Math.abs(pos.y - window.innerHeight / 2) > window.innerHeight * 2;
+          var ms = reduced ? 0 : typeof duration === 'number' ? duration : distant ? 950 : 420;
+          target = { point: point, zoom: zoom };
+          if (vector) {
+            var args = { center: pair, zoom: zoom, duration: ms };
+            if (distant && ms) map.flyTo(args);
+            else map.easeTo(args);
+          } else {
+            zoom = Math.round(zoom);
+            var center = leafletCenter(map, pair, zoom, pad, 1);
+            if (!ms) map.setView(center, zoom, { animate: false });
+            else if (distant || map.getZoom() !== zoom) map.flyTo(center, zoom, { duration: ms / 1000 });
+            else map.panTo(center, { animate: true, duration: ms / 1000 });
+          }
+        }
+
+        function region(payload) {
+          var r = payload.region;
+          move(r, discoveryZoom(r, pad, vector), payload.durationMs, false);
+        }
+
+        var status = '';
+        function tiles(next) {
+          if (status === next) return;
+          status = next;
+          postMessageToRN({ type: 'tiles', status: next });
+        }
+        function loading() { if (status !== 'error') tiles('loading'); }
+        function finish() { if (status !== 'error') tiles('ok'); }
+        function fail() { tiles('error'); }
+        tiles('loading');
+        layer.on(vector ? 'dataloading' : 'loading', loading);
+        layer.on(vector ? 'idle' : 'load', finish);
+        layer.on(vector ? 'error' : 'tileerror', fail);
+        if (vector) map.on('style.load', function () { tiles('loading'); });
+        window.addEventListener('offline', fail);
+
+        return {
+          install: function (api) {
+            api.animateToRegion = region;
+            api.focusShop = function (p) { move(p, map.getZoom(), p.durationMs, p.onlyIfHidden); };
+            api.retryTiles = function () {
+              tiles('loading');
+              try { retry(); } catch (_err) { fail(); }
+            };
+          },
+          cluster: function (pin) {
+            if (pin.identical || map.getZoom() >= 18) {
+              postMessageToRN({ type: 'clusterPress', clusterMemberIds: pin.clusterMemberIds });
+            } else {
+              move(pin, Math.min(18, map.getZoom() + 2), 480, false);
+            }
+          },
+          sync: function (p, state) {
+            var root = document.documentElement.style;
+            root.setProperty('--qc-credit-inset', Math.max(0, state.padding.left - 16, state.padding.right - 16) + 'px');
+            reduced = !!state.reducedMotion;
+            document.documentElement.classList.toggle('qc-reduce-motion', reduced);
+            if (pad.top === p.top && pad.bottom === p.bottom && pad.left === p.left && pad.right === p.right) return;
+            var pending = target;
+            var center = !vector && leafletCenter(map, map.getCenter(), map.getZoom(), pad, -1);
+            pad = p;
+            if (vector) map.setPadding(pad);
+            else if (!pending) map.panTo(leafletCenter(map, center, map.getZoom(), pad, 1), { animate: false });
+            if (pending) move(pending.point, pending.zoom, 300, false);
+          },
+          accuracy: function (el, gps) {
+            if (!el || !gps) return;
+            var metres = 40075016.69 * Math.cos(gps.latitude * Math.PI / 180) / (tileSize * Math.pow(2, map.getZoom()));
+            var radius = Math.min(2 * window.innerHeight, Math.max(0, (gps.accuracy || 0) / metres));
+            el.style.setProperty('--accuracy', (radius * 2) + 'px');
+          }
+        };
+      }
+`;

@@ -675,7 +675,7 @@ function TransactionRow({
         }
       ]}
     >
-      <View style={styles.flexOne}>
+      <View style={styles.txLeft}>
         <AppText variant="caption" weight="700" color="primary" numberOfLines={1}>
           {tx.salonName} · {tx.type}
         </AppText>
@@ -685,7 +685,7 @@ function TransactionRow({
         </AppText>
       </View>
       <View style={styles.txRight}>
-        <AppText variant="caption" weight="800" color="primary">
+        <AppText variant="caption" weight="800" color="primary" style={styles.txAmount}>
           {formatInr(tx.amountPaise)}
         </AppText>
         <StatusPill label={tx.status} tone={tone} />
@@ -860,9 +860,20 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingVertical: 10
   },
+  txLeft: {
+    flex: 1,
+    minWidth: 0
+  },
   txRight: {
+    flexShrink: 0,
+    paddingLeft: 8,
+    paddingRight: 2,
     alignItems: 'flex-end',
     gap: 4
+  },
+  txAmount: {
+    flexShrink: 0,
+    textAlign: 'right'
   },
   sheetRow: {
     flexDirection: 'row',

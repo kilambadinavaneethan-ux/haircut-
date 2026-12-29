@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trimly · Home comparison</title>
+<style>
+body{background:#faf8f4;color:#3d2118;font:16px/1.5 system-ui;margin:24px auto;max-width:850px;padding:0 16px}
+h1{font:36px Georgia;margin-bottom:8px}h3{margin:0 0 10px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0}
+button,a{font:600 14px system-ui;color:inherit}
+button{border:1px solid #dcccbc;padding:14px;border-radius:20px;cursor:pointer;background:white}
+button[aria-pressed=true]{background:#3d2118;color:white}
+article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+img{width:100%;border-radius:20px;box-shadow:0 4px 18px #241b171a}
+@media(max-width:650px){article{grid-template-columns:1fr}img{max-width:390px}}
+</style><h1>Home, before and after</h1>
+<p>Campaign and service components rendered in Chrome with simulated React Native primitives. The layout and fonts can differ on a device. Each capture shows only the tested sections.</p>
+<a href="../MARKETPLACE-PREVIEW.html">Light and dark sign-in and Home mockups</a>
+<nav></nav><article><div><h3>Before · 39e03a3</h3><img id="old" alt="Original campaign and service categories"></div><div><h3>After · Working copy</h3><img id="current" alt="New photography and campaign actions"></div></article>
+<script>
+for(let [name,key] of [['390 · English','390-1'],['320 · English','320-1'],['360 · Tamil','360-1'],['390 · Tamil 200%','390-2']]){
+let b=document.createElement('button')
+b.textContent=name
+b.onclick=()=>{for(let a of document.querySelectorAll('button'))a.setAttribute('aria-pressed',a===b?'true':'false')
+document.querySelector('#old').src='before-'+key+'.png'
+document.querySelector('#current').src='after-'+key+'.png'}
+document.querySelector('nav').append(b)
+}
+document.querySelector('button').click()
+</script></html>

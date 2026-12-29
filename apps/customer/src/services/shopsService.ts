@@ -103,13 +103,24 @@ export async function fetchShopsQueueSummary(
 
 export async function fetchApprovedShops(
   center: { latitude: number; longitude: number } | null,
-  radius: number
+  radius: number,
+  viewport?: { north: number; south: number; west: number; east: number } | null
 ) {
   let query = getSupabaseClient()
     .from('shops')
     .select('*, services(name,price,is_active), barbers(id,name,display_name,is_active)')
     .eq('status', 'approved');
-  if (center) {
+  if (viewport) {
+    const { north, south, east, west } = viewport;
+    query = query.gte('latitude', south).lte('latitude', north);
+    if (Math.abs(east - west) < 360) {
+      const wrap = (x: number) => (((x + 180) % 360) + 360) % 360 - 180;
+      const left = wrap(west), right = wrap(east);
+      query = left <= right
+        ? query.gte('longitude', left).lte('longitude', right)
+        : query.or(`longitude.gte.${left},longitude.lte.${right}`);
+    }
+  } else if (center) {
     const lat = radius / 110,
       lon = lat / Math.max(0.1, Math.cos((center.latitude * Math.PI) / 180));
     query = query

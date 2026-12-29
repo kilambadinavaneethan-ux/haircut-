@@ -1,14 +1,5 @@
 import React, { useState } from 'react';
-import {
-  Image,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View
-} from 'react-native';
+import { Image, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   formatAvailabilityLabel,
@@ -159,15 +150,7 @@ export function HireProfessionalModal({
           : 'Find a Trimly professional by permanent Worker ID'
       }
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.flex}
-      >
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.scrollContent}
-        >
+      <View style={styles.scrollContent}>
           {confirmMode && worker ? (
             <View style={styles.stack}>
               <Card style={styles.confirmCard}>
@@ -392,12 +375,22 @@ export function HireProfessionalModal({
                                 : 'New'}
                             </AppText>
                           </View>
-                          <View style={styles.heroPill}>
-                            <AppText variant="micro" weight="700" style={styles.heroWhite}>
-                              {ov?.star_average != null
-                                ? `${ov.star_average.toFixed(1)}★ (${ov.verified_review_count})`
-                                : 'No ratings'}
-                            </AppText>
+                          <View style={[styles.heroPill, styles.heroRatingPill]}>
+                            {ov?.star_average != null ? (
+                              <>
+                                <AppText variant="micro" weight="700" style={styles.heroWhite}>
+                                  {ov.star_average.toFixed(1)}
+                                </AppText>
+                                <Ionicons name="star" size={11} color="#C9A968" />
+                                <AppText variant="micro" weight="700" style={styles.heroWhite}>
+                                  ({ov.verified_review_count})
+                                </AppText>
+                              </>
+                            ) : (
+                              <AppText variant="micro" weight="700" style={styles.heroWhite}>
+                                No ratings
+                              </AppText>
+                            )}
                           </View>
                           <View style={styles.heroPill}>
                             <AppText variant="micro" weight="600" style={styles.heroCream}>
@@ -478,8 +471,7 @@ export function HireProfessionalModal({
               ) : null}
             </View>
           )}
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </View>
     </ModalSheet>
   );
 }
@@ -527,6 +519,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3
   },
+  heroRatingPill: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   heroWhite: { color: '#FFFFFF' },
   heroGold: { color: '#C9A968' },
   heroCream: { color: '#E7DAC6' },
@@ -565,5 +558,5 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#C9A968'
   },
-  actionRow: { flexDirection: 'row', gap: 10 }
+  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }
 });

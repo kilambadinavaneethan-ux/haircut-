@@ -1113,10 +1113,22 @@ export function LocationAttendanceModal({
         transparent={false}
         onRequestClose={() => setQrFullScreen(false)}
       >
-        <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.ink }}>
+        <SafeAreaView
+          style={{
+            flex: 1,
+            backgroundColor: theme.mode === 'dark' ? theme.colors.background : theme.colors.ink
+          }}
+        >
           <ScrollView contentContainerStyle={styles.fullScreen}>
             <TrimlyLogo variant="transparent" size={56} accessibilityLabel="Trimly" />
-            <AppText variant="heading" weight="800" style={{ color: theme.colors.background }}>
+            <AppText
+              variant="heading"
+              weight="800"
+              style={{
+                color: theme.mode === 'dark' ? theme.colors.text : theme.colors.onInk,
+                textAlign: 'center'
+              }}
+            >
               {activeShop.name}
             </AppText>
             <AppText variant="caption" style={{ color: theme.colors.accent }}>

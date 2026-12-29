@@ -280,6 +280,16 @@ test('Test 5: Smart Primary Action handles View My Queue, Book Now, Join Queue, 
   });
   assert.equal(pausedAction.label, 'Queue Paused');
   assert.equal(pausedAction.disabled, true);
+  const appointmentAction = resolveSalonPrimaryAction({
+    shop: { ...paused, supports_appointments: true },
+    openEval: evalPaused,
+    hasActiveTicket: true,
+    activeTicketShopId: paused.id,
+    preferAppointment: true
+  });
+  assert.equal(appointmentAction.label, 'Book Appointment');
+  assert.equal(appointmentAction.targetMode, 'appointment');
+  assert.equal(appointmentAction.disabled, false);
 
   const closedNoAppt = makeShop({ supports_appointments: false });
   const evalClosed = evaluateShopBookingAvailability(closedNoAppt, { now: CLOSED_TIME });
@@ -325,13 +335,17 @@ test('Test 6: Compact distance & preview summary never hide stale/unavailable qu
 
 test('Test 7: Redesigned DiscoverScreen, ShopCard, ShopDetailHeader, and RootNavigator match UI requirements', () => {
   const discover = readRepoFile('apps/customer/src/screens/Discover/DiscoverScreen.tsx');
-  assert.ok(discover.includes('Search salons, services or stylists'));
+  const search = readRepoFile('apps/customer/src/components/map/MapSearch.tsx');
+  const map = readRepoFile('apps/customer/src/components/map/MapDiscovery.tsx');
+  const chips = readRepoFile('apps/customer/src/components/map/MapFilters.tsx');
+  assert.ok(discover.includes('<MapDiscovery'));
+  assert.ok(search.includes('Search salons, services or stylists'));
   assert.ok(discover.includes('FilterSortSheet'));
   assert.ok(discover.includes('BookingSelectionSheet'));
   assert.equal(discover.includes('SHOP_FILTER_OPTIONS'), false);
-  assert.ok(discover.includes('options-outline'));
-  assert.ok(discover.includes('list-outline'));
-  assert.ok(discover.includes('my-location'));
+  assert.ok(chips.includes('options-outline'));
+  assert.ok(map.includes('list-outline'));
+  assert.ok(map.includes('My location') && map.includes('locate(true)'));
 
   const card = readRepoFile('apps/customer/src/components/ShopCard.tsx');
   assert.equal(card.includes('QUEUE_SEGMENTS'), false);

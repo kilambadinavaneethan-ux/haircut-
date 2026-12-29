@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { trimlyAlert } from '@quickcut/ui';
 import { AppState, Linking } from 'react-native';
-import * as Notifications from 'expo-notifications';
+import { getNotificationsModule } from '../services/notifications';
 import {
   type Appointment,
   Barber,
@@ -376,8 +376,8 @@ export function useShopDetail({
         triggerSeconds = Math.max(60, diffMins * 60);
       }
 
-      const perm = await Notifications.getPermissionsAsync();
-      if (perm.status === 'granted') {
+      const Notifications = getNotificationsModule();
+      if (Notifications && (await Notifications.getPermissionsAsync()).status === 'granted') {
         await Notifications.scheduleNotificationAsync({
           content: {
             title: `${shop.name} is opening`,

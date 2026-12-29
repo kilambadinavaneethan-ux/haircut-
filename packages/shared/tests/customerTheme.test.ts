@@ -19,15 +19,24 @@ test('All 6 theme combinations resolve accurately (System Default, Light, Dark)'
   new Function('exports', 'require', js)(out, (id: string) => {
     if (id === '@quickcut/ui') {
       return {
-        lightTheme: { mode: 'light', colors: { status: { success: {}, danger: {}, warning: {}, info: {} } } },
-        darkTheme: { mode: 'dark', colors: { status: { success: {}, danger: {}, warning: {}, info: {} } } }
+        lightTheme: {
+          mode: 'light',
+          colors: { status: { success: {}, danger: {}, warning: {}, info: {} } }
+        },
+        darkTheme: {
+          mode: 'dark',
+          colors: { status: { success: {}, danger: {}, warning: {}, info: {} } }
+        }
       };
     }
     throw new Error(`Unexpected import: ${id}`);
   });
 
   const mod = out as {
-    resolveCustomerThemeMode: (pref: 'system' | 'light' | 'dark', sys: 'light' | 'dark' | null) => 'light' | 'dark';
+    resolveCustomerThemeMode: (
+      pref: 'system' | 'light' | 'dark',
+      sys: 'light' | 'dark' | null
+    ) => 'light' | 'dark';
     CUSTOMER_LIGHT_PALETTE: Record<string, string>;
     CUSTOMER_DARK_PALETTE: Record<string, string>;
   };
@@ -41,26 +50,26 @@ test('All 6 theme combinations resolve accurately (System Default, Light, Dark)'
   assert.equal(mod.resolveCustomerThemeMode('dark', 'dark'), 'dark');
 
   // Exact Light Mode palette
-  assert.equal(mod.CUSTOMER_LIGHT_PALETTE.background, '#FAF7F2');
+  assert.equal(mod.CUSTOMER_LIGHT_PALETTE.background, '#FAF8F4');
   assert.equal(mod.CUSTOMER_LIGHT_PALETTE.card, '#FFFFFF');
-  assert.equal(mod.CUSTOMER_LIGHT_PALETTE.primary, '#3B2118');
-  assert.equal(mod.CUSTOMER_LIGHT_PALETTE.accent, '#E4BA68');
-  assert.equal(mod.CUSTOMER_LIGHT_PALETTE.textPrimary, '#211A17');
-  assert.equal(mod.CUSTOMER_LIGHT_PALETTE.textSecondary, '#716762');
+  assert.equal(mod.CUSTOMER_LIGHT_PALETTE.primary, '#3D2118');
+  assert.equal(mod.CUSTOMER_LIGHT_PALETTE.accent, '#E7BB68');
+  assert.equal(mod.CUSTOMER_LIGHT_PALETTE.textPrimary, '#241B17');
+  assert.equal(mod.CUSTOMER_LIGHT_PALETTE.textSecondary, '#71675F');
   assert.equal(mod.CUSTOMER_LIGHT_PALETTE.border, '#E5DDD2');
 
   // Exact Dark Mode palette
-  assert.equal(mod.CUSTOMER_DARK_PALETTE.background, '#12100F');
-  assert.equal(mod.CUSTOMER_DARK_PALETTE.card, '#211B18');
-  assert.equal(mod.CUSTOMER_DARK_PALETTE.elevated, '#2B221E');
+  assert.equal(mod.CUSTOMER_DARK_PALETTE.background, '#100E0D');
+  assert.equal(mod.CUSTOMER_DARK_PALETTE.card, '#211C19');
+  assert.equal(mod.CUSTOMER_DARK_PALETTE.elevated, '#2B211D');
   assert.equal(mod.CUSTOMER_DARK_PALETTE.navigation, '#241914');
-  assert.equal(mod.CUSTOMER_DARK_PALETTE.accent, '#E4BA68');
+  assert.equal(mod.CUSTOMER_DARK_PALETTE.accent, '#E7BB68');
   assert.equal(mod.CUSTOMER_DARK_PALETTE.accentForeground, '#21130D');
-  assert.equal(mod.CUSTOMER_DARK_PALETTE.textPrimary, '#FFF8EF');
-  assert.equal(mod.CUSTOMER_DARK_PALETTE.textSecondary, '#D8C8BD');
+  assert.equal(mod.CUSTOMER_DARK_PALETTE.textPrimary, '#FFF9F2');
+  assert.equal(mod.CUSTOMER_DARK_PALETTE.textSecondary, '#C9BDB3');
   assert.equal(mod.CUSTOMER_DARK_PALETTE.textMuted, '#B8AAA1');
-  assert.equal(mod.CUSTOMER_DARK_PALETTE.border, '#49372C');
-  assert.equal(mod.CUSTOMER_DARK_PALETTE.success, '#70CF91');
+  assert.equal(mod.CUSTOMER_DARK_PALETTE.border, '#493A32');
+  assert.equal(mod.CUSTOMER_DARK_PALETTE.success, '#72D6A0');
   assert.equal(mod.CUSTOMER_DARK_PALETTE.warning, '#FFD180');
   assert.equal(mod.CUSTOMER_DARK_PALETTE.error, '#FF8585');
 });
@@ -71,7 +80,9 @@ function hexToLum(hex: string): number {
     const v = parseInt(s, 16) / 255;
     return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
   };
-  return 0.2126 * toLin(c.slice(0, 2)) + 0.7152 * toLin(c.slice(2, 4)) + 0.0722 * toLin(c.slice(4, 6));
+  return (
+    0.2126 * toLin(c.slice(0, 2)) + 0.7152 * toLin(c.slice(2, 4)) + 0.0722 * toLin(c.slice(4, 6))
+  );
 }
 
 function contrastRatio(fg: string, bg: string): number {
@@ -82,19 +93,19 @@ function contrastRatio(fg: string, bg: string): number {
 
 test('Dark & Light Mode pairs meet WCAG AA contrast targets (>= 4.5:1 text, >= 3:1 UI)', () => {
   // Bottom Navigation (Dark Mode)
-  assert.ok(contrastRatio('#21130D', '#E4BA68') >= 4.5, 'Active tab text on gold pill');
-  assert.ok(contrastRatio('#D8C8BD', '#241914') >= 4.5, 'Inactive tab text on dark nav');
+  assert.ok(contrastRatio('#21130D', '#E7BB68') >= 4.5, 'Active tab text on gold pill');
+  assert.ok(contrastRatio('#C9BDB3', '#241914') >= 4.5, 'Inactive tab text on dark nav');
   // Core surfaces (Dark Mode)
-  assert.ok(contrastRatio('#FFF8EF', '#12100F') >= 4.5, 'Primary text on main bg');
-  assert.ok(contrastRatio('#D8C8BD', '#211B18') >= 4.5, 'Secondary text on card');
-  assert.ok(contrastRatio('#B8AAA1', '#211B18') >= 4.5, 'Muted text on card');
-  assert.ok(contrastRatio('#E4BA68', '#12100F') >= 4.5, 'Gold link/See All on main bg');
-  assert.ok(contrastRatio('#70CF91', '#211B18') >= 4.5, 'Positive amount on dark card');
-  assert.ok(contrastRatio('#FF8585', '#211B18') >= 4.5, 'Negative amount on dark card');
-  assert.ok(contrastRatio('#FFD180', '#211B18') >= 4.5, 'Warning text on dark card');
+  assert.ok(contrastRatio('#FFF9F2', '#100E0D') >= 4.5, 'Primary text on main bg');
+  assert.ok(contrastRatio('#C9BDB3', '#211C19') >= 4.5, 'Secondary text on card');
+  assert.ok(contrastRatio('#B8AAA1', '#211C19') >= 4.5, 'Muted text on card');
+  assert.ok(contrastRatio('#E7BB68', '#100E0D') >= 4.5, 'Gold link/See All on main bg');
+  assert.ok(contrastRatio('#72D6A0', '#211C19') >= 4.5, 'Positive amount on dark card');
+  assert.ok(contrastRatio('#FF8585', '#211C19') >= 4.5, 'Negative amount on dark card');
+  assert.ok(contrastRatio('#FFD180', '#211C19') >= 4.5, 'Warning text on dark card');
   // Light Mode core
-  assert.ok(contrastRatio('#211A17', '#FAF7F2') >= 4.5, 'Light primary text');
-  assert.ok(contrastRatio('#716762', '#FFFFFF') >= 4.5, 'Light secondary text');
+  assert.ok(contrastRatio('#241B17', '#FAF8F4') >= 4.5, 'Light primary text');
+  assert.ok(contrastRatio('#71675F', '#FFFFFF') >= 4.5, 'Light secondary text');
 });
 
 test('Bottom nav, Map dark style, Wallet header, Home links & Dev overlay contracts', () => {
@@ -110,8 +121,16 @@ test('Bottom nav, Map dark style, Wallet header, Home links & Dev overlay contra
   assert.ok(freeMap.includes('setTheme: function'));
   assert.ok(freeMap.includes('fallbackToLightStyle'));
   assert.ok(freeMap.includes('qc-is-dark'));
-  assert.equal(freeMap.toLowerCase().includes('cartocdn'), false, 'CARTO endpoint must not be used');
-  assert.equal(freeMap.toLowerCase().includes('carto.com'), false, 'CARTO endpoint must not be used');
+  assert.equal(
+    freeMap.toLowerCase().includes('cartocdn'),
+    false,
+    'CARTO endpoint must not be used'
+  );
+  assert.equal(
+    freeMap.toLowerCase().includes('carto.com'),
+    false,
+    'CARTO endpoint must not be used'
+  );
 
   const shopsMap = read('apps/customer/src/components/ShopsMap.tsx');
   assert.ok(shopsMap.includes('OPENFREEMAP_DARK_STYLE_URL'));
@@ -129,11 +148,13 @@ test('Bottom nav, Map dark style, Wallet header, Home links & Dev overlay contra
 
   const discover = read('apps/customer/src/screens/Discover/DiscoverScreen.tsx');
   assert.ok(discover.includes('theme.colors.link'));
-  assert.ok(discover.includes('theme.colors.mapControls'));
+  assert.ok(discover.includes('<MapDiscovery'));
+  const map = read('apps/customer/src/components/map/MapDiscovery.tsx');
+  assert.ok(map.includes('theme.colors.mapControls'));
   assert.equal(discover.includes('backgroundColor: MAP_LOCATE_COLORS.surface'), false);
 
   const carousel = read('apps/customer/src/components/home/PromoBannerCarousel.tsx');
-  assert.ok(carousel.includes("theme.mode === 'dark' ? '#E4BA68'"));
+  assert.ok(carousel.includes("theme.mode === 'dark' ? '#E7BB68'"));
 
   const appJs = read('App.js');
   assert.ok(appJs.includes('customerDevBar'));

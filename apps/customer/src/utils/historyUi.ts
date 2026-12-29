@@ -1,4 +1,6 @@
 import {
+  getApprovedSalonCoverUrl,
+  getApprovedSalonLogoUrl,
   type AppointmentService,
   formatCurrencyINR,
   isAppointmentPastDue as checkAppointmentPastDue,
@@ -56,6 +58,27 @@ export interface HistoryQueueSource extends QueueEntryWithDetails {
     | null;
 }
 
+type BookingSalon = {
+  name: string;
+  address?: string | null;
+  timezone?: string | null;
+  logo_url?: string | null;
+  logo_status?: string | null;
+  logo_path?: string | null;
+  cover_photo_url?: string | null;
+  cover_photo_status?: string | null;
+  cover_photo_path?: string | null;
+};
+function bookingMedia(
+  shop: BookingSalon | null | undefined,
+  stylist: { name: string; avatar_url?: string | null } | null | undefined
+) {
+  return {
+    shopLogoUrl: getApprovedSalonLogoUrl(shop),
+    shopCoverUrl: getApprovedSalonCoverUrl(shop),
+    stylistPhoto: stylist?.avatar_url || null
+  };
+}
 export interface HistoryAppointmentSource {
   id: string;
   customer_id: string | null;
@@ -74,7 +97,7 @@ export interface HistoryAppointmentSource {
   qr_code_token: string;
   customer_notes: string | null;
   created_at: string;
-  shop?: { name: string; address?: string | null; timezone?: string | null } | null;
+  shop?: BookingSalon | null;
   barber?: { name: string; display_name?: string | null } | null;
   appointment_services?: AppointmentService[];
 }
@@ -103,6 +126,9 @@ export interface UnifiedBookingRecord {
   displayStatus: HistoryRecordStatus;
   shopId: string;
   shopName: string;
+  shopLogoUrl?: string | null;
+  shopCoverUrl?: string | null;
+  stylistPhoto?: string | null;
   shopAddress: string | null;
   shopTimezone: string;
   serviceName: string;
@@ -297,7 +323,7 @@ function extractQueueReview(raw: HistoryQueueSource['shop_reviews']): HistoryRev
   };
 }
 
-function formatPaymentStatusLabel(rawStatus?: string | null, feePaise = 0): string {
+export function formatPaymentStatusLabel(rawStatus?: string | null, feePaise = 0): string {
   if (!rawStatus) {
     return feePaise > 0 ? 'Convenience fee paid' : 'Pay at salon';
   }
@@ -468,6 +494,7 @@ export function normalizeAndClassifyBookings(params: {
       tab,
       displayStatus: status,
       shopId: entry.shop_id,
+      ...bookingMedia(entry.shop ?? linkedAppt?.shop, entry.barber ?? linkedAppt?.barber),
       shopName: entry.shop?.name || linkedAppt?.shop?.name || 'Trimly Salon',
       shopAddress: entry.shop?.address || linkedAppt?.shop?.address || null,
       shopTimezone: shopTz,
@@ -609,6 +636,7 @@ export function normalizeAndClassifyBookings(params: {
       tab,
       displayStatus,
       shopId: appt.shop_id,
+      ...bookingMedia(appt.shop, appt.barber),
       shopName: appt.shop?.name || 'Trimly Salon',
       shopAddress: appt.shop?.address || null,
       shopTimezone: shopTz,

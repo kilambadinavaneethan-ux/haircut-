@@ -29,16 +29,24 @@ test('official bundled Trimly customer auth logo assets exist and are valid PNGs
   }
 });
 
-test('customer app.json coordinates exact dark chocolate splash background #371A14', () => {
+test('Customer native splash and fallback use the same chocolate background and original mark', () => {
   const appJson = JSON.parse(readText('apps/customer/app.json')) as {
-    expo: { splash: { backgroundColor: string; image: string }; android: { adaptiveIcon: { backgroundColor: string } } };
+    expo: {
+      splash: { backgroundColor: string; image: string };
+      plugins: (string | [string, { backgroundColor: string; image: string }])[];
+      android: { adaptiveIcon: { backgroundColor: string } };
+    };
   };
-  assert.equal(appJson.expo.splash.backgroundColor, '#371A14');
-  assert.equal(appJson.expo.splash.image, './assets/branding/trimly-splash.png');
+  assert.equal(appJson.expo.splash.backgroundColor, '#3D2118');
+  assert.equal(appJson.expo.splash.image, './assets/onboarding/trimly-mark.png');
+  const plugin = appJson.expo.plugins.find(p => Array.isArray(p) && p[0] === 'expo-splash-screen');
+  assert.ok(Array.isArray(plugin));
+  assert.equal(plugin[1].backgroundColor, appJson.expo.splash.backgroundColor);
+  assert.equal(plugin[1].image, appJson.expo.splash.image);
   assert.equal(appJson.expo.android.adaptiveIcon.backgroundColor, '#371A14');
 });
 
-test('customer AuthScreen uses exact Trimly logo, optional gender, no role selector, and no hardcoded password', () => {
+test('customer AuthScreen uses exact Trimly logo, required gender without prefer_not_to_say, no role selector, and no hardcoded password', () => {
   const authScreen = readText('apps/customer/src/screens/Auth/AuthScreen.tsx');
   const authTheme = readText('apps/customer/src/screens/Auth/authTheme.ts');
   const authService = readText('apps/customer/src/services/authService.ts');
@@ -53,16 +61,19 @@ test('customer AuthScreen uses exact Trimly logo, optional gender, no role selec
   assert.ok(authTheme.includes("darkChocolate: '#371A14'"));
   assert.ok(authTheme.includes("premiumGold: '#E2B768'"));
   assert.ok(authTheme.includes("creamBg: '#FBF8F2'"));
-  assert.ok(authTheme.includes("Less waiting. More styling."));
+  assert.ok(authTheme.includes('Less waiting. More styling.'));
 
-  // Optional gender (never mandatory) with all 4 options
-  assert.ok(authScreen.includes('requireGender: false'));
+  // Required gender with 3 options (Male, Female, Other) and no Prefer not to say
+  assert.ok(authScreen.includes('requireGender: true'));
+  assert.ok(authScreen.includes('Gender *'));
+  assert.equal(authScreen.includes('Gender (Optional)'), false);
   assert.ok(authTheme.includes("'male'"));
   assert.ok(authTheme.includes("'female'"));
   assert.ok(authTheme.includes("'other'"));
-  assert.ok(authTheme.includes("'prefer_not_to_say'"));
+  assert.equal(authTheme.includes("'prefer_not_to_say'"), false);
+  assert.equal(authTheme.includes('Prefer not to say'), false);
 
-  // authService allows optional gender cleanly and enforces role: 'customer'
+  // authService enforces role: 'customer'
   assert.equal(authService.includes("throw new Error('Please select your gender.')"), false);
   assert.ok(authService.includes("role: 'customer'"));
 
@@ -87,22 +98,29 @@ test('forgot password sheet uses privacy-preserving confirmation and resend coun
   assert.ok(forgot.includes('sendPasswordResetEmail'));
 });
 
-test('3-page onboarding uses original brand assets and per-account persistence', () => {
+test('four Customer stories use local photos, the original mark and environment-specific installation persistence', () => {
   const onboarding = readText('apps/customer/src/screens/Auth/CustomerOnboarding.tsx');
   const storage = readText('apps/customer/src/screens/Auth/onboardingStorage.ts');
-  assert.ok(onboarding.includes('Your perfect salon, nearby.'));
-  assert.ok(onboarding.includes('Your time matters.'));
-  assert.ok(onboarding.includes('Every visit can be rewarding.'));
-  assert.ok(onboarding.includes('TRIMLY_AUTH_LOGO_TRANSPARENT'));
-  assert.ok(storage.includes('trimly-customer-onboarding-v1:'));
+  for (const title of ['Your next look', 'Your time', 'Your schedule.', 'Look good.']) {
+    assert.ok(onboarding.includes(title));
+  }
+  assert.ok(onboarding.includes('trimly-mark.png'));
+  for (const subject of ['discover', 'live-queue', 'appointment', 'welcome']) {
+    assert.ok(onboarding.includes(`onboarding-${subject}.webp`));
+  }
+  assert.ok(storage.includes("getStorageNamespace('customer')"));
+  assert.ok(storage.includes('trimly_customer_onboarding_completed_v1'));
   assert.ok(storage.includes('customerSupabaseStorage'));
 });
 
-test('RootNavigator keeps continuous splash->auth and single source of truth from root App.js', () => {
+test('RootNavigator owns the startup overlay, introduction and existing auth flow', () => {
   const rootNav = readText('apps/customer/src/app/RootNavigator.tsx');
   const rootApp = readText('App.js');
-  assert.ok(rootNav.includes('showSplashIntro={!introFinished}'));
-  assert.ok(rootNav.includes('CustomerOnboarding'));
+  assert.ok(rootNav.includes('<TrimlySplashScreen'));
+  assert.ok(rootNav.includes("ready={route !== 'pending'}"));
+  assert.ok(rootNav.includes('active={!splashVisible}'));
+  assert.ok(rootNav.includes('onAuthSuccess={completeAuthSession}'));
+  assert.ok(rootNav.includes('<CustomerOnboarding'));
   assert.ok(rootNav.includes('hasCompletedCustomerOnboarding'));
   assert.ok(rootApp.includes("require('./apps/customer/App').default"));
 });

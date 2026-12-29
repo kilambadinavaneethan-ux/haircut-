@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   type AdminProfessionalSummary,
@@ -230,7 +230,7 @@ export function StaffProfessionalsModal({
           {loading ? (
             <LoadingState message="Loading professionals..." size="small" />
           ) : (
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
+            <View style={styles.list}>
               {items.length === 0 ? (
                 <Card style={styles.empty}>
                   <Ionicons name="id-card-outline" size={24} color={theme.colors.textMuted} />
@@ -242,16 +242,18 @@ export function StaffProfessionalsModal({
                 items.map(item => (
                   <Card key={item.id} style={styles.itemCard}>
                     <View style={styles.itemTop}>
-                      <View style={{ flex: 1, gap: 2 }}>
+                      <View style={styles.itemIdentity}>
                         <AppText variant="body" weight="700">{item.full_name}</AppText>
                         <AppText variant="caption" color="accent" weight="700">
                           {item.worker_id}
                         </AppText>
                       </View>
-                      <StatusPill
-                        label={item.verification_status}
-                        tone={getStatusTone(item.verification_status)}
-                      />
+                      <View style={styles.statusWrap}>
+                        <StatusPill
+                          label={item.verification_status}
+                          tone={getStatusTone(item.verification_status)}
+                        />
+                      </View>
                     </View>
                     <AppText variant="micro" color="secondary">
                       Score: {item.professional_score != null ? `${Math.round(item.professional_score)}%` : '—'} ·{' '}
@@ -276,7 +278,7 @@ export function StaffProfessionalsModal({
                   </Card>
                 ))
               )}
-            </ScrollView>
+            </View>
           )}
         </View>
       )}
@@ -285,13 +287,15 @@ export function StaffProfessionalsModal({
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 10, maxHeight: 500 },
+  container: { gap: 10 },
   stack: { gap: 12 },
   list: { gap: 8, paddingBottom: 12 },
   empty: { alignItems: 'center', gap: 6, padding: 20 },
   itemCard: { gap: 6, padding: 12 },
   itemTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  actionsRight: { flexDirection: 'row', justifyContent: 'flex-end' },
+  itemIdentity: { flex: 1, minWidth: 0, gap: 2 },
+  statusWrap: { flexShrink: 0 },
+  actionsRight: { flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap' },
   reasonInput: {
     borderWidth: 1,
     borderRadius: 12,
@@ -300,5 +304,5 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
     fontSize: 14
   },
-  row: { flexDirection: 'row', gap: 10 }
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }
 });

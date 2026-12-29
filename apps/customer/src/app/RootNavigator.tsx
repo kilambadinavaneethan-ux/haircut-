@@ -1,4 +1,4 @@
-import { watchPush } from '../services/notifications';
+import { watchPush, requestNotificationPermissions } from '../services/notifications';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -8,20 +8,27 @@ import {
   Easing,
   PanResponder,
   StyleSheet,
+  useWindowDimensions,
   View
 } from 'react-native';
 import * as Location from 'expo-location';
 import { StatusBar } from 'expo-status-bar';
+import { TAB_BAR_METRICS } from '../components/navigation/customerTabConfig';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { formatCurrencyINR, generateQueueQRPayload, getAvailableWalletBalancePaise, getSupabaseClient, resolveDeviceCoordinates } from '@quickcut/shared';
+import {
+  generateQueueQRPayload,
+  getAvailableWalletBalancePaise,
+  getSupabaseClient,
+  resolveDeviceCoordinates
+} from '@quickcut/shared';
 import {
   AppText,
   openDeviceLocationSettings,
-  TrimlyLogo,
   usePreferences,
   useTheme,
   trimlyAlert
 } from '@quickcut/ui';
+
 import { LocationPickerSheet } from '../components/LocationPickerSheet';
 import { LiveQueueTracker, useTrimlyAnimationsOptional } from '../components/animations';
 import {
@@ -49,13 +56,15 @@ import { clearNotificationCache } from '../services/notificationCenterService';
 import { formatUnreadBadge } from '../utils/notificationCenter';
 import { useCustomerNotifications } from '../hooks/useCustomerNotifications';
 import { NotificationsScreen } from '../screens/Notifications/NotificationsScreen';
-import { AuthScreen, type AuthSuccessMeta } from '../screens/Auth/AuthScreen';
+import { AuthScreen } from '../screens/Auth/AuthScreen';
 import { CustomerOnboarding } from '../screens/Auth/CustomerOnboarding';
 import {
   hasCompletedCustomerOnboarding,
+  introAuthMode,
+  startupRoute,
   markCustomerOnboardingCompleted
 } from '../screens/Auth/onboardingStorage';
-import type { SessionUser } from '../services/authService';
+import { TrimlySplashScreen } from '../components/startup/TrimlySplashScreen';
 import { DiscoverScreen } from '../screens/Discover/DiscoverScreen';
 import { FavouritesScreen } from '../screens/Favourites/FavouritesScreen';
 import { HistoryScreen } from '../screens/History/HistoryScreen';
@@ -76,6 +85,7 @@ import {
 } from '../services/customerDiscoveryLocationService';
 import { syncExactLocationIfEnabled } from '../services/customerLocationPreferenceService';
 import { isMapViewSupported, type ShopWithQueueInfo } from '../utils/geo';
+import { DEFAULT_DISCOVERY_FILTERS } from '../utils/discoveryFilters';
 import {
   type CustomerSettings,
   DEFAULT_CUSTOMER_SETTINGS,
@@ -85,16 +95,24 @@ import {
 } from '../services/customerSettingsService';
 
 interface RootNavigatorProps {
+  onHomeVisibilityChange?: (visible: boolean) => void;
   onBack?: () => void;
 }
 
-export function RootNavigator({ onBack }: RootNavigatorProps) {
+export function RootNavigator({ onBack, onHomeVisibilityChange }: RootNavigatorProps) {
   const theme = useTheme();
   const { display } = usePreferences();
   const language = display.language;
   const insets = useSafeAreaInsets();
-  const [introFinished, setIntroFinished] = useState(false);
-  const [showOnboarding, setShowOnboarding] = useState(false);
+  const { width: windowWidth } = useWindowDimensions();
+  const [mapNavigationOffset, setMapNavigationOffset] = useState<number>();
+  const [mapNavigationHeight, setMapNavigationHeight] = useState<number>(TAB_BAR_METRICS.barMinHeight);
+  const [splashVisible, setSplashVisible] = useState(true);
+  const finishSplash = useCallback(() => setSplashVisible(false), []);
+  const [introCompleted, setIntroCompleted] = useState<boolean | null>(null);
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const finishedIntro = useRef(false);
+  const [notificationPromptDone, setNotificationPromptDone] = useState(false);
   const [locationStartupDone, setLocationStartupDone] = useState(false);
   const [locationPhase, setLocationPhase] = useState<LocationDetectionPhase>('detecting');
   const [displayLocation, setDisplayLocation] = useState<SavedDiscoveryLocation | null>(null);
@@ -114,16 +132,19 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     profile: false
   });
   const smartNav = useSmartNavigation();
-  const selectTab = useCallback((next: CustomerTabKey) => {
-    smartNav.expandBar();
-    setCurrentTab(curr => {
-      if (next === 'profile' && curr !== 'profile') {
-        setPreviousTab(curr);
-      }
-      return next;
-    });
-    setVisitedTabs(prev => (prev[next] ? prev : { ...prev, [next]: true }));
-  }, [smartNav]);
+  const selectTab = useCallback(
+    (next: CustomerTabKey) => {
+      smartNav.expandBar();
+      setCurrentTab(curr => {
+        if (next === 'profile' && curr !== 'profile') {
+          setPreviousTab(curr);
+        }
+        return next;
+      });
+      setVisitedTabs(prev => (prev[next] ? prev : { ...prev, [next]: true }));
+    },
+    [smartNav]
+  );
   const [detailShop, setDetailShop] = useState<ShopWithQueueInfo | null>(null);
   const [detailBookingMode, setDetailBookingMode] = useState<'live_queue' | 'appointment'>(
     'live_queue'
@@ -155,11 +176,53 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     signOut
   } = useAuthSession();
 
+  // Read the device flag in parallel with Supabase. A restored session always
+  // wins, including on the first launch after updating from per-user onboarding.
+  const hasSession = Boolean(sessionUser);
+  const route = startupRoute(authLoading, hasSession, introCompleted);
+  useEffect(() => {
+    let active = true;
+    void hasCompletedCustomerOnboarding().then(done => {
+      if (active) setIntroCompleted(current => current ?? done);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const completeIntro = useCallback((action: 'skip' | 'start' | 'signin') => {
+    if (finishedIntro.current) return;
+    finishedIntro.current = true;
+    setAuthMode(introAuthMode(action));
+    setIntroCompleted(true);
+    void markCustomerOnboardingCompleted();
+  }, []);
+
+  useEffect(() => {
+    if (!hasSession) return;
+    setAuthMode('signin');
+    if (!introCompleted) completeIntro('signin');
+  }, [hasSession, introCompleted, completeIntro]);
+
+  // Avoid covering the first story or splash with an OS permission dialog.
+  useEffect(() => {
+    if (!hasSession || splashVisible || !locationStartupDone || notificationPromptDone) return;
+    let active = true;
+    void requestNotificationPermissions().finally(() => {
+      if (active) setNotificationPromptDone(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [hasSession, splashVisible, locationStartupDone, notificationPromptDone]);
+
   const {
     ticketState,
     activeQueueEntry,
     recentTerminalEntry,
     upcomingAppointment,
+    upcomingAppointments,
+    customerSync,
     dismissTerminalEntry,
     pendingOrder,
     ticketError,
@@ -174,12 +237,19 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   } = useActiveTicket(sessionUser?.id, settings.autoRefreshLiveQueue);
 
   useEffect(() => {
-    if (sessionUser && preferencesLoaded)
+    if (sessionUser && preferencesLoaded && notificationPromptDone)
       return watchPush(settings.queueTurnAlerts && !settings.silentHoursEnabled, screen => {
         setLocationStartupDone(true);
         selectTab(screen === 'history' ? 'history' : 'live_queue');
       });
-  }, [sessionUser, preferencesLoaded, settings.queueTurnAlerts, settings.silentHoursEnabled, selectTab]);
+  }, [
+    sessionUser,
+    preferencesLoaded,
+    notificationPromptDone,
+    settings.queueTurnAlerts,
+    settings.silentHoursEnabled,
+    selectTab
+  ]);
 
   const customerWallet = useCustomerWallet(sessionUser?.id);
   const customerNotifications = useCustomerNotifications(sessionUser?.id);
@@ -211,11 +281,14 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   const appVersionInfo = React.useMemo(() => getCustomerAppVersionInfo(), []);
   const prevActiveIdRef = useRef<string | null>(null);
 
-  const navigateToProfile = useCallback((subRoute: SettingsRouteKey = 'main') => {
-    selectTab('profile');
-    setProfileSubRoute(subRoute);
-    setProfileRouteNonce(n => n + 1);
-  }, [selectTab]);
+  const navigateToProfile = useCallback(
+    (subRoute: SettingsRouteKey = 'main') => {
+      selectTab('profile');
+      setProfileSubRoute(subRoute);
+      setProfileRouteNonce(n => n + 1);
+    },
+    [selectTab]
+  );
 
   const openProfileAt = navigateToProfile;
 
@@ -245,7 +318,6 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
             setGiftCardsVisible(true);
             break;
           case 'appearance':
-          case 'language':
             openProfileAt('preferences');
             break;
           case 'privacy':
@@ -285,20 +357,20 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     prevActiveIdRef.current = id;
 
     if (!anim) return;
-    const servicesLabel =
-      activeQueueEntry.service?.name || 'Salon Service';
+    const servicesLabel = activeQueueEntry.service?.name || 'Salon Service';
     const stylistName =
-      activeQueueEntry.barber?.display_name || activeQueueEntry.barber?.name || 'First Available Stylist';
+      activeQueueEntry.barber?.display_name ||
+      activeQueueEntry.barber?.name ||
+      'First Available Stylist';
     const createdMs = activeQueueEntry.created_at ? Date.parse(activeQueueEntry.created_at) : 0;
-    const qrPayload =
-      activeQueueEntry.qr_code_token
-        ? generateQueueQRPayload(
-            activeQueueEntry.id,
-            activeQueueEntry.shop_id,
-            activeQueueEntry.qr_code_token,
-            Number.isFinite(createdMs) ? createdMs : 0
-          )
-        : undefined;
+    const qrPayload = activeQueueEntry.qr_code_token
+      ? generateQueueQRPayload(
+          activeQueueEntry.id,
+          activeQueueEntry.shop_id,
+          activeQueueEntry.qr_code_token,
+          Number.isFinite(createdMs) ? createdMs : 0
+        )
+      : undefined;
 
     void anim.enqueueQueueTicket(
       {
@@ -323,8 +395,13 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   }, [activeQueueEntry, anim]);
 
   // Feature 2: Signature Scissors Cut Animation — ONLY on backend-confirmed `completed` status
+  const completionOwner = useRef<string | null>(null);
   useEffect(() => {
     if (!recentTerminalEntry || recentTerminalEntry.status !== 'completed' || !anim) return;
+    if (completionOwner.current === recentTerminalEntry.id) return;
+    completionOwner.current = recentTerminalEntry.id;
+    // My Queue plays the cut in the ticket itself, using the same one-shot event key.
+    if (currentTab === 'live_queue') return;
     void anim.enqueueScissorCut(
       {
         eventId: recentTerminalEntry.id,
@@ -343,11 +420,8 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         }
       }
     );
-  }, [anim, dismissTerminalEntry, recentTerminalEntry]);
-  const localProfilePhoto = useLocalProfilePhoto(
-    sessionUser?.id,
-    sessionUser?.googleAvatarUrl
-  );
+  }, [anim, currentTab, dismissTerminalEntry, recentTerminalEntry]);
+  const localProfilePhoto = useLocalProfilePhoto(sessionUser?.id, sessionUser?.googleAvatarUrl);
 
   const discovery = useShopsDiscovery(sessionUser?.id, currentTab === 'home', {
     nearbyRadiusKm: settings.nearbyRadiusKm,
@@ -355,19 +429,20 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     isDetailModalVisible: detailModalVisible
   });
   const customerFavourites = useCustomerFavourites(sessionUser?.id, discovery.shops);
-  const floatingMenuBadges = React.useMemo<Partial<Record<FloatingMenuItemKey, string | null>>>(() => {
-    const availPaise = getAvailableWalletBalancePaise(customerWallet.wallet);
-    const creditsPaise = customerWallet.wallet?.credits_paise ?? 0;
+  const floatingMenuBadges = React.useMemo<
+    Partial<Record<FloatingMenuItemKey, string | null>>
+  >(() => {
     const favCount = customerFavourites.favouriteSalonIds.length;
     return {
       live_queue: activeQueueEntry ? `#${activeQueueEntry.queue_number}` : null,
       favourites: favCount > 0 ? String(favCount) : null,
-      notifications: formatUnreadBadge(customerNotifications.unreadCount),
-      wallet: customerWallet.wallet ? formatCurrencyINR(availPaise) : null,
-      rewards: creditsPaise > 0 ? formatCurrencyINR(creditsPaise) : null,
-      language: language === 'ta' ? 'தமிழ்' : 'English'
+      notifications: formatUnreadBadge(customerNotifications.unreadCount)
     };
-  }, [activeQueueEntry, customerFavourites.favouriteSalonIds.length, customerNotifications.unreadCount, customerWallet.wallet, language]);
+  }, [
+    activeQueueEntry,
+    customerFavourites.favouriteSalonIds.length,
+    customerNotifications.unreadCount
+  ]);
   const setDiscoveryViewMode = discovery.setShopViewMode;
 
   useEffect(() => {
@@ -468,9 +543,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           highAccuracyTimeoutMs: 4500,
           balancedTimeoutMs: 6500
         });
-        const timeoutPromise = new Promise<null>(resolve =>
-          setTimeout(() => resolve(null), 7000)
-        );
+        const timeoutPromise = new Promise<null>(resolve => setTimeout(() => resolve(null), 7000));
         const outcome = await Promise.race([coordsPromise, timeoutPromise]);
         const coords = outcome && outcome.ok ? outcome.coords : null;
 
@@ -596,9 +669,9 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       setRecentLocations(updatedRecent);
       setStartupManualSheetVisible(false);
       setLocationStartupDone(true);
-      void discoveryLoadShops();
+      if (discovery.shopViewMode !== 'map') void discoveryLoadShops();
     },
-    [discoveryLoadShops, discoverySetManualLocation]
+    [discoveryLoadShops, discoverySetManualLocation, discovery.shopViewMode]
   );
 
   const handleUseCurrentLocationFromHome = useCallback(() => {
@@ -639,27 +712,6 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     void clearRecentLocations();
   }, []);
 
-  const handleAuthSuccess = useCallback(
-    async (user?: SessionUser, meta?: AuthSuccessMeta) => {
-      if (meta?.isNewRegistration && user?.id) {
-        const done = await hasCompletedCustomerOnboarding(user.id);
-        if (!done) {
-          setShowOnboarding(true);
-        }
-      }
-      await completeAuthSession(user);
-    },
-    [completeAuthSession]
-  );
-
-  const handleFinishOnboarding = useCallback(() => {
-    const uid = sessionUser?.id;
-    setShowOnboarding(false);
-    if (uid) {
-      void markCustomerOnboardingCompleted(uid);
-    }
-  }, [sessionUser?.id]);
-
   // Android back: close modal/wallet first -> return to Home -> exit
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -698,7 +750,8 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   const TAB_ORDER: readonly CustomerTabKey[] = ['home', 'live_queue', 'history', 'profile'];
   const swipeGuardRef = useRef({
     enabled: true,
-    currentTab: 'home' as CustomerTabKey
+    currentTab: 'home' as CustomerTabKey,
+    windowWidth
   });
   swipeGuardRef.current = {
     enabled:
@@ -709,7 +762,8 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       !giftCardsVisible &&
       !favouritesScreenVisible &&
       !(currentTab === 'home' && discovery.shopViewMode === 'map'),
-    currentTab
+    currentTab,
+    windowWidth
   };
   const selectTabRef = useRef(selectTab);
   selectTabRef.current = selectTab;
@@ -717,6 +771,10 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     PanResponder.create({
       onMoveShouldSetPanResponder: (_evt, g) =>
         swipeGuardRef.current.enabled &&
+        // Home contains several independent horizontal rails. Reserve edge gestures for tab switches.
+        (swipeGuardRef.current.currentTab !== 'home' ||
+          g.x0 < 22 ||
+          g.x0 >= swipeGuardRef.current.windowWidth - 22) &&
         Math.abs(g.dx) > 22 &&
         Math.abs(g.dx) > Math.abs(g.dy) * 2.4,
       onPanResponderRelease: (_evt, g) => {
@@ -731,6 +789,15 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       }
     })
   ).current;
+
+  const { setShopViewMode, setSearchQuery, setSalonCategory, setFilters } = discovery;
+  const browseAppointments = useCallback(() => {
+    setShopViewMode('list');
+    setSearchQuery('');
+    setSalonCategory('all');
+    setFilters({ ...DEFAULT_DISCOVERY_FILTERS, appointmentsOnly: true });
+    selectTab('home');
+  }, [setShopViewMode, setSearchQuery, setSalonCategory, setFilters, selectTab]);
 
   const shortcutsByTab = React.useMemo<
     Partial<Record<CustomerTabKey, readonly TabShortcutAction[]>>
@@ -826,7 +893,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
               labelEn: 'Book Appointment',
               labelTa: 'முன்பதிவு செய்',
               icon: 'calendar-outline',
-              onPress: () => selectTab('home')
+              onPress: browseAppointments
             }
           ],
       history: [
@@ -890,54 +957,88 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         }
       ]
     }),
-    [activeQueueEntry, discovery, openProfileAt, selectTab]
+    [activeQueueEntry, discovery, openProfileAt, selectTab, browseAppointments]
   );
 
-  // Single continuous scene: cinematic splash resolves auth in parallel and either
-  // exits straight to Home (authenticated) or morphs smoothly into the Login sheet.
-  // Never remounts between intro -> login, and never replays on background resume.
-  if (!introFinished || !sessionUser) {
-    return (
+  // The developer launcher's separate toolbar would interrupt full-bleed startup.
+  const fullScreen =
+    splashVisible ||
+    route === 'intro' ||
+    Boolean(
+      sessionUser &&
+      locationStartupDone &&
+      !walletScreenVisible &&
+      currentTab === 'home' &&
+      discovery.shopViewMode !== 'map'
+    );
+  React.useLayoutEffect(() => {
+    if (!onHomeVisibilityChange || !fullScreen) return;
+    onHomeVisibilityChange(true);
+    return () => onHomeVisibilityChange(false);
+  }, [fullScreen, onHomeVisibilityChange]);
+
+  // Keep the same destination mounted as the splash fades away. Block touches
+  // and accessibility focus on the underlying screen only during the reveal.
+  const withStartup = (destination: React.ReactNode) => (
+    <View style={styles.container}>
+      <View
+        style={styles.container}
+        pointerEvents={splashVisible ? 'none' : 'auto'}
+        importantForAccessibility={splashVisible ? 'no-hide-descendants' : 'auto'}
+        accessibilityElementsHidden={splashVisible}
+      >
+        {destination}
+      </View>
+      {splashVisible && (
+        <TrimlySplashScreen
+          ready={route !== 'pending'}
+          returning={hasSession || introCompleted}
+          onComplete={finishSplash}
+        />
+      )}
+    </View>
+  );
+
+  if (route === 'pending') return withStartup(null);
+  if (route === 'intro') {
+    return withStartup(<CustomerOnboarding active={!splashVisible} onFinish={completeIntro} />);
+  }
+  if (!sessionUser) {
+    return withStartup(
       <AuthScreen
         onBack={onBack}
-        onAuthSuccess={handleAuthSuccess}
-        showSplashIntro={!introFinished}
-        authLoading={authLoading}
-        isAuthenticated={Boolean(sessionUser)}
-        onIntroFinished={() => setIntroFinished(true)}
+        initialMode={authMode}
+        animateEntry={!splashVisible && Boolean(anim?.animationsActive)}
+        onAuthSuccess={completeAuthSession}
       />
     );
-  }
-
-  if (showOnboarding) {
-    return <CustomerOnboarding onComplete={handleFinishOnboarding} />;
   }
 
   if (!locationStartupDone) {
     if (walletScreenVisible) {
-    return (
-      <WalletScreen
-        customerId={sessionUser.id}
-        wallet={customerWallet.wallet}
-        settings={customerWallet.settings}
-        activeGrants={customerWallet.activeGrants}
-        transactions={customerWallet.transactions}
-        loadingWallet={customerWallet.loadingWallet}
-        loadingTransactions={customerWallet.loadingTransactions}
-        walletError={customerWallet.walletError}
-        hasMore={customerWallet.hasMore}
-        onBack={() => setWalletScreenVisible(false)}
-        onRefresh={customerWallet.refreshWallet}
-        onLoadMore={customerWallet.loadMoreTransactions}
-        onOpenSupportForTxn={() => {
-          setWalletScreenVisible(false);
-          navigateToProfile('support');
-        }}
-      />
-    );
-  }
+      return withStartup(
+        <WalletScreen
+          customerId={sessionUser.id}
+          wallet={customerWallet.wallet}
+          settings={customerWallet.settings}
+          activeGrants={customerWallet.activeGrants}
+          transactions={customerWallet.transactions}
+          loadingWallet={customerWallet.loadingWallet}
+          loadingTransactions={customerWallet.loadingTransactions}
+          walletError={customerWallet.walletError}
+          hasMore={customerWallet.hasMore}
+          onBack={() => setWalletScreenVisible(false)}
+          onRefresh={customerWallet.refreshWallet}
+          onLoadMore={customerWallet.loadMoreTransactions}
+          onOpenSupportForTxn={() => {
+            setWalletScreenVisible(false);
+            navigateToProfile('support');
+          }}
+        />
+      );
+    }
 
-  return (
+    return withStartup(
       <View style={[styles.container, { backgroundColor: '#3B2115' }]}>
         <LocationDetectionScreen
           phase={locationPhase}
@@ -1051,7 +1152,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     : null;
 
   if (walletScreenVisible) {
-    return (
+    return withStartup(
       <WalletScreen
         customerId={sessionUser.id}
         wallet={customerWallet.wallet}
@@ -1073,14 +1174,16 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     );
   }
 
+  const mapVisible = currentTab === 'home' && discovery.shopViewMode === 'map';
   const statusBarStyle: 'light' | 'dark' =
+    currentTab === 'live_queue' ||
     theme.mode === 'dark' ||
     (currentTab === 'home' && discovery.shopViewMode !== 'map') ||
     (Boolean(onBack) && __DEV__)
       ? 'light'
       : 'dark';
 
-  return (
+  return withStartup(
     <View
       {...tabSwipePanResponder.panHandlers}
       style={[styles.container, { backgroundColor: theme.colors.background }]}
@@ -1088,19 +1191,24 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       <StatusBar style={statusBarStyle} />
 
       {/* Home stays mounted so scroll position, map zoom, search & filters are preserved across tabs */}
-      <View
-        style={[
-          styles.container,
-          currentTab !== 'home' ? styles.hiddenTab : undefined
-        ]}
-      >
+      <View style={[styles.container, currentTab !== 'home' ? styles.hiddenTab : undefined]}>
         <DiscoverScreen
-          onBack={onBack}
+          customerId={sessionUser.id}
+          onBack={onHomeVisibilityChange ? onBack : undefined}
+          onOpenWallet={() => setWalletScreenVisible(true)}
+          onOpenHistory={() => selectTab('history')}
           isMenuOpen={floatingMenu.isOpen}
-          menuAnimationsActive={anim?.animationsActive ?? true}
+          menuAnimationsActive={
+            currentTab === 'home' &&
+            !notificationsVisible &&
+            !favouritesScreenVisible &&
+            !detailModalVisible &&
+            !giftCardsVisible &&
+            (anim?.animationsActive ?? true)
+          }
           menuHapticsEnabled={anim?.preferences.hapticsEnabled ?? settings.hapticsEnabled}
           onPressMenu={floatingMenu.open}
-          customerName={profile?.full_name || sessionUser.email}
+          customerName={profile?.full_name?.trim() || undefined}
           profilePhotoUri={localProfilePhoto.photoUri}
           onProfilePhotoError={localProfilePhoto.clearOnMissingOrCorrupt}
           shops={discovery.shops}
@@ -1108,6 +1216,10 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           loadingShops={discovery.loadingShops}
           refreshing={discovery.refreshing}
           errorMessage={discovery.errorMessage}
+          mapNavigationHeight={mapNavigationHeight}
+          onMapNavigationOffset={setMapNavigationOffset}
+          mapActive={currentTab === 'home' && !detailModalVisible && !notificationsVisible && !favouritesScreenVisible && !giftCardsVisible && !walletScreenVisible && !floatingMenu.isOpen}
+          mapPoll={settings.autoRefreshLiveQueue}
           shopViewMode={discovery.shopViewMode}
           onChangeViewMode={discovery.setShopViewMode}
           searchQuery={discovery.searchQuery}
@@ -1123,22 +1235,16 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onToggleFavourite={shopId => {
             void customerFavourites.toggleFavouriteSalon(shopId);
           }}
-          selectedShopId={discovery.selectedShopId}
-          onSelectShop={discovery.setSelectedShopId}
           userLocation={discovery.userLocation}
           displayLocation={displayLocation}
           recentLocations={recentLocations}
           onSelectManualLocation={loc => void handleSelectManualLocation(loc)}
           onClearRecentLocations={handleClearRecentLocations}
           locatingLocation={discovery.locatingLocation}
-          isCenteredOnUser={discovery.isCenteredOnUser}
           distancesMap={discovery.distancesMap}
           distanceUnit={settings.distanceUnit}
           activeQueueEntry={activeQueueEntry}
           upcomingAppointment={upcomingAppointment}
-          mapRef={discovery.mapRef}
-          onMapReady={discovery.handleMapReady}
-          onMapUserPan={discovery.handleMapUserPan}
           onLocateMe={handleUseCurrentLocationFromHome}
           onRefresh={handleRefreshShopsAndTicket}
           onOpenShopDetail={handleOpenShopDetail}
@@ -1153,7 +1259,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
       {currentTab !== 'home' ? (
         <SafeAreaView
           style={[styles.container, { backgroundColor: theme.colors.background }]}
-          edges={['top', 'left', 'right']}
+          edges={currentTab === 'live_queue' ? [] : ['top', 'left', 'right']}
         >
           {currentTab !== 'profile' && currentTab !== 'live_queue' ? (
             <View
@@ -1200,6 +1306,17 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
                 ]}
               >
                 <LiveQueueScreen
+                  focused={
+                    currentTab === 'live_queue' && !detailModalVisible && !notificationsVisible
+                  }
+                  customerSync={customerSync}
+                  distanceKm={
+                    activeQueueEntry ? discovery.distancesMap[activeQueueEntry.shop_id] : null
+                  }
+                  distanceUnit={settings.distanceUnit}
+                  upcomingAppointments={upcomingAppointments}
+                  onOpenSalon={id => void handleRebookShop(id)}
+                  onBookAppointment={browseAppointments}
                   ticketState={ticketState}
                   activeEntry={activeQueueEntry}
                   recentTerminalEntry={recentTerminalEntry}
@@ -1231,10 +1348,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
 
             {visitedTabs.history ? (
               <View
-                style={[
-                  styles.container,
-                  currentTab !== 'history' ? styles.hiddenTab : undefined
-                ]}
+                style={[styles.container, currentTab !== 'history' ? styles.hiddenTab : undefined]}
               >
                 <HistoryScreen
                   customerId={sessionUser.id}
@@ -1251,12 +1365,10 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
 
             {visitedTabs.profile ? (
               <View
-                style={[
-                  styles.container,
-                  currentTab !== 'profile' ? styles.hiddenTab : undefined
-                ]}
+                style={[styles.container, currentTab !== 'profile' ? styles.hiddenTab : undefined]}
               >
                 <ProfileScreen
+                  active={currentTab === 'profile'}
                   profile={profile}
                   email={sessionUser.email}
                   googleAvatarUrl={sessionUser.googleAvatarUrl}
@@ -1297,6 +1409,8 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
 
       {/* Floating Capsule Bottom Navigation: 4 Tabs (Home, My Queue, History, Profile) */}
       <AnimatedBottomTabBar
+        bottomOverride={mapVisible ? mapNavigationOffset : undefined}
+        onBarHeight={mapVisible ? setMapNavigationHeight : undefined}
         activeTab={currentTab}
         onSelectTab={selectTab}
         shortcutsByTab={shortcutsByTab}
@@ -1308,9 +1422,8 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         }
         queueApproaching={Boolean(
           activeQueueEntry &&
-            (activeQueueEntry.status === 'called' ||
-              (activeQueueEntry.status === 'waiting' &&
-                (activeQueueEntry.people_ahead ?? 99) <= 1))
+          (activeQueueEntry.status === 'called' ||
+            (activeQueueEntry.status === 'waiting' && (activeQueueEntry.people_ahead ?? 99) <= 1))
         )}
         animationsEnabled={anim?.animationsActive ?? true}
         hapticsEnabled={anim?.preferences.hapticsEnabled ?? settings.hapticsEnabled}
@@ -1422,8 +1535,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
 
       <ShopDetailModal
         favourite={
-          !!activeDetailShop &&
-          customerFavourites.favouriteSalonIds.includes(activeDetailShop.id)
+          !!activeDetailShop && customerFavourites.favouriteSalonIds.includes(activeDetailShop.id)
         }
         onFavourite={shopId => {
           void customerFavourites.toggleFavouriteSalon(shopId);
@@ -1503,12 +1615,15 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
               ? {
                   kind: 'appointment',
                   headline: upcomingAppointment.shop?.name || 'Upcoming Appointment',
-                  subtitle: new Date(upcomingAppointment.appointment_start).toLocaleString('en-IN', {
-                    day: 'numeric',
-                    month: 'short',
-                    hour: 'numeric',
-                    minute: '2-digit'
-                  })
+                  subtitle: new Date(upcomingAppointment.appointment_start).toLocaleString(
+                    'en-IN',
+                    {
+                      day: 'numeric',
+                      month: 'short',
+                      hour: 'numeric',
+                      minute: '2-digit'
+                    }
+                  )
                 }
               : null
         }

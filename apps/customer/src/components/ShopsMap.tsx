@@ -32,6 +32,7 @@ import {
   useTabBarHeight,
   useResponsiveLayout,
   AppText,
+  Button,
   Card,
   EmptyState,
   useTheme
@@ -465,6 +466,15 @@ export function ShopsMap({
     }
   };
 
+  // A stalled provider may leave an empty WebView without firing onError.
+  useEffect(() => {
+    if (!mapSupported || mapError || !webHtml) return;
+    const timer = setTimeout(() => {
+      if (!webReadyRef.current) setMapError('Map took too long to load. Retry or browse the list.');
+    }, 18000);
+    return () => clearTimeout(timer);
+  }, [mapSupported, mapError, webHtml]);
+
   const handleRetryMap = () => {
     webReadyRef.current = false;
     pendingCameraScriptsRef.current = [];
@@ -512,9 +522,12 @@ export function ShopsMap({
             icon="cloud-offline-outline"
             title="Map Couldn't Load"
             subtitle={mapError}
-            actionLabel={onSwitchToList ? 'Switch to List View' : 'Retry Map'}
-            onAction={onSwitchToList || handleRetryMap}
+            actionLabel="Retry Map"
+            onAction={handleRetryMap}
           />
+          {onSwitchToList ? (
+            <Button label="Switch to List View" variant="outline" onPress={onSwitchToList} />
+          ) : null}
         </View>
       ) : (
         <WebView<unknown>
@@ -533,6 +546,7 @@ export function ShopsMap({
           showsVerticalScrollIndicator={false}
           setSupportMultipleWindows={false}
           onMessage={handleWebMessage}
+          onRenderProcessGone={() => setMapError('Map view was stopped. Retry when ready.')}
           onError={() => setMapError('Unable to load map tiles. Check your internet connection.')}
         />
       )}
@@ -550,6 +564,9 @@ export function ShopsMap({
           <FlatList
             ref={flatListRef}
             horizontal
+            initialNumToRender={3}
+            maxToRenderPerBatch={4}
+            windowSize={5}
             data={mappableShops}
             keyExtractor={item => item.id}
             showsHorizontalScrollIndicator={false}

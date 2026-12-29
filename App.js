@@ -61,6 +61,7 @@ export default function RootMonorepoApp() {
   const isProd = appEnv === 'production';
   const envBadge = getEnvironmentBadgeMeta(appEnv);
   const target = process.env.EXPO_PUBLIC_APP_TARGET;
+  const [customerHomeVisible, setCustomerHomeVisible] = useState(false);
   const [selectedApp, setSelectedApp] = useState(target || (isProd ? 'customer' : null));
 
   const handleSelectApp = useCallback(appKey => {
@@ -78,7 +79,7 @@ export default function RootMonorepoApp() {
     const CustomerApp = loadSelectedApp('customer');
     return (
       <View key="customer" style={styles.fullScreenWrapper}>
-        {!isProd && __DEV__ ? (
+        {!isProd && __DEV__ && !customerHomeVisible ? (
           <View style={styles.customerDevBar}>
             <TouchableOpacity
               style={styles.customerDevBackPill}
@@ -92,7 +93,7 @@ export default function RootMonorepoApp() {
           </View>
         ) : null}
         <View style={styles.appContentFlex}>
-          <CustomerApp onBack={handleBackToApps} />
+          <CustomerApp onBack={handleBackToApps} onHomeVisibilityChange={!isProd && __DEV__ ? setCustomerHomeVisible : undefined} />
         </View>
       </View>
     );

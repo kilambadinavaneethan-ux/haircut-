@@ -43,7 +43,6 @@ export type FloatingMenuItemKey =
   | 'refer'
   | 'transactions'
   | 'appearance'
-  | 'language'
   | 'privacy'
   | 'support'
   | 'about';
@@ -91,11 +90,10 @@ export const FLOATING_MENU_SECTIONS: readonly FloatingMenuSectionConfig[] = [
     titleEn: 'PREFERENCES',
     titleTa: 'விருப்பங்கள்',
     items: [
-      { key: 'appearance', labelEn: 'Appearance & Motion', labelTa: 'தோற்றம் & அனிமேஷன்', icon: 'color-wand-outline', activeIcon: 'color-wand' },
-      { key: 'language', labelEn: 'Language', labelTa: 'மொழி', icon: 'language-outline', activeIcon: 'language' },
-      { key: 'privacy', labelEn: 'Privacy & Security', labelTa: 'தனியுரிமை & பாதுகாப்பு', icon: 'shield-checkmark-outline', activeIcon: 'shield-checkmark' },
-      { key: 'support', labelEn: 'Help & Support', labelTa: 'உதவி & ஆதரவு', icon: 'help-circle-outline', activeIcon: 'help-circle' },
-      { key: 'about', labelEn: 'About Trimly', labelTa: 'டிரிம்லி பற்றி', icon: 'information-circle-outline', activeIcon: 'information-circle' }
+      { key: 'appearance', labelEn: 'Appearance & Motion', labelTa: 'Appearance & Motion', icon: 'color-wand-outline', activeIcon: 'color-wand' },
+      { key: 'privacy', labelEn: 'Privacy & Security', labelTa: 'Privacy & Security', icon: 'shield-checkmark-outline', activeIcon: 'shield-checkmark' },
+      { key: 'support', labelEn: 'Help & Support', labelTa: 'Help & Support', icon: 'help-circle-outline', activeIcon: 'help-circle' },
+      { key: 'about', labelEn: 'About Trimly', labelTa: 'About Trimly', icon: 'information-circle-outline', activeIcon: 'information-circle' }
     ]
   }
 ] as const;

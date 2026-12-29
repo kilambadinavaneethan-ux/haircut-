@@ -1,11 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import {
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View
-} from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
@@ -19,7 +13,15 @@ import {
   type WalletLedgerEntry,
   type WalletSettings
 } from '@quickcut/shared';
-import { AppText, ChangeHighlight, ErrorBanner, TrimlyLogo, usePreferences, useTheme } from '@quickcut/ui';
+import {
+  AppText,
+  ChangeHighlight,
+  ErrorBanner,
+  useResponsiveLayout,
+  usePreferences,
+  useTheme
+} from '@quickcut/ui';
+import { TrimlyLogo } from '../../components/Brand';
 import { TrimlyLoader } from '../../components/loading';
 import { useTrimlyAnimationsOptional } from '../../components/animations';
 import { AddMoneyModal } from './AddMoneyModal';
@@ -109,15 +111,50 @@ export function WalletScreen({
   const [addMoneyVisible, setAddMoneyVisible] = useState(false);
   const [giftCardsVisible, setGiftCardsVisible] = useState(false);
   const [selectedTxn, setSelectedTxn] = useState<WalletLedgerEntry | null>(null);
-  const [expandedFaq, setExpandedFaq] = useState<number | null>(0);
+  const [expandedFaq, setExpandedFaq] = useState<number | null>(null);
+  const [hidden, setHidden] = useState(true);
+  const { stack } = useResponsiveLayout();
+  const ta = language === 'ta';
+  const money = (paise: number) => (hidden ? '••••••' : formatCurrencyINR(paise, 2));
+  const previous = React.useRef<{ walletId: string; entries: readonly WalletLedgerEntry[] } | null>(
+    null
+  );
   const [refreshing, setRefreshing] = useState(false);
   const anim = useTrimlyAnimationsOptional();
 
-  // Trigger Golden Coin Wallet animation for ALL newly confirmed reward/referral/refund/topup credits
-  // (never pending/failed/reversed, and never stops at index 0 only).
+  // Treat the first loaded page as history. Older pages appended to it must
+  // never celebrate a past transaction as a fresh credit.
   React.useEffect(() => {
-    if (!anim || transactions.length === 0) return;
-    for (const entry of transactions) {
+    if (!anim || !wallet || loadingWallet || walletError) return;
+    const before = previous.current;
+    previous.current = { walletId: wallet.id, entries: transactions };
+    if (!before || before.walletId !== wallet.id || before.entries === transactions) return;
+    if (
+      transactions.length > before.entries.length &&
+      before.entries.length &&
+      before.entries.every((entry, i) => entry === transactions[i])
+    )
+      return;
+    const seen = new Map(before.entries.map(entry => [entry.id, entry.status]));
+    const newest = before.entries.reduce(
+      (max, entry) => Math.max(max, Date.parse(entry.created_at) || 0),
+      0
+    );
+    for (const entry of transactions.slice().reverse()) {
+      if (
+        entry.wallet_id !== wallet.id ||
+        entry.customer_id !== wallet.customer_id ||
+        seen.get(entry.id) === 'completed'
+      )
+        continue;
+      if (!seen.has(entry.id) && !(Date.parse(entry.created_at) >= newest)) continue;
+      if (
+        !Number.isSafeInteger(entry.amount_paise) ||
+        entry.amount_paise <= 0 ||
+        !Number.isSafeInteger(entry.balance_after_paise) ||
+        !Number.isSafeInteger(entry.balance_before_paise)
+      )
+        continue;
       if (entry.direction !== 'credit' || entry.status !== 'completed') continue;
       if (
         entry.entry_type !== 'promo_credit' &&
@@ -137,9 +174,10 @@ export function WalletScreen({
               ? 'referral'
               : 'reward';
       void anim.enqueueWalletCoin({
-        eventId: entry.entry_type === 'topup_credit' && entry.idempotency_key
-          ? entry.idempotency_key
-          : entry.id,
+        eventId:
+          entry.entry_type === 'topup_credit' && entry.idempotency_key
+            ? entry.idempotency_key
+            : entry.id,
         kind,
         previousBalancePaise: entry.balance_before_paise,
         addedPaise: entry.amount_paise,
@@ -147,7 +185,7 @@ export function WalletScreen({
         componentLabel: entry.credits_component_paise > 0 ? 'Promotional Credits' : 'Trimly Cash'
       });
     }
-  }, [anim, transactions]);
+  }, [anim, transactions, wallet, loadingWallet, walletError]);
 
   const availablePaise = getAvailableWalletBalancePaise(wallet);
 
@@ -176,18 +214,26 @@ export function WalletScreen({
   };
 
   return (
-    <View style={[styles.root, { paddingTop: Math.max(insets.top, 8), backgroundColor: theme.colors.background }]}>
+    <View
+      style={[
+        styles.root,
+        { paddingTop: Math.max(insets.top, 8), backgroundColor: theme.colors.background }
+      ]}
+    >
       {/* Header */}
       <View
         style={[
           styles.header,
           {
-            backgroundColor: theme.mode === 'dark' ? theme.colors.headerBackground : theme.colors.background,
+            backgroundColor:
+              theme.mode === 'dark' ? theme.colors.headerBackground : theme.colors.background,
             borderBottomColor: theme.colors.border
           }
         ]}
       >
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={ta ? 'பின்செல்' : 'Back'}
           onPress={onBack}
           style={[
             styles.backBtn,
@@ -204,16 +250,17 @@ export function WalletScreen({
             color={theme.mode === 'dark' ? theme.colors.accent : theme.colors.text}
           />
         </TouchableOpacity>
-        <AppText variant="heading" weight="800" style={[styles.headerTitle, { color: theme.colors.text }]}>
+        <AppText
+          variant="heading"
+          weight="800"
+          style={[styles.headerTitle, { color: theme.colors.text }]}
+        >
           {translate('wallet.title', language)}
         </AppText>
         {settings.gift_cards_enabled && settings.operating_mode !== 'free' ? (
           <TouchableOpacity
             onPress={() => setGiftCardsVisible(true)}
-            style={[
-              styles.buyGiftBtn,
-              { backgroundColor: theme.colors.accent }
-            ]}
+            style={[styles.buyGiftBtn, { backgroundColor: theme.colors.accent }]}
             activeOpacity={0.8}
           >
             <Ionicons name="gift-outline" size={14} color={theme.colors.accentForeground} />
@@ -236,12 +283,12 @@ export function WalletScreen({
             <Ionicons
               name="gift-outline"
               size={14}
-              color={theme.mode === 'dark' ? theme.colors.accent : '#3B2115'}
+              color={theme.mode === 'dark' ? theme.colors.accent : '#3D2118'}
             />
             <AppText
               variant="micro"
               weight="800"
-              style={{ color: theme.mode === 'dark' ? theme.colors.accent : '#3B2115' }}
+              style={{ color: theme.mode === 'dark' ? theme.colors.accent : '#3D2118' }}
             >
               {translate('wallet.gift_card', language)}
             </AppText>
@@ -277,7 +324,11 @@ export function WalletScreen({
             ]}
           >
             <Ionicons name="flask-outline" size={15} color={theme.colors.status.warning.text} />
-            <AppText variant="caption" weight="700" style={{ color: theme.colors.status.warning.text }}>
+            <AppText
+              variant="caption"
+              weight="700"
+              style={{ color: theme.colors.status.warning.text }}
+            >
               Test Mode — Sandbox wallet records only
             </AppText>
           </View>
@@ -289,26 +340,17 @@ export function WalletScreen({
 
         {/* Main Bank-Card-Style Wallet Card (>= 180dp) */}
         <View style={styles.walletCard}>
-          <TrimlyLogo
-            variant="watermark"
-            size={140}
-            opacity={0.12}
-            style={styles.cardWatermark}
-          />
+          <TrimlyLogo variant="watermark" size={140} opacity={0.12} style={styles.cardWatermark} />
           <View style={styles.cardTopRow}>
             <View style={styles.cardBrandRow}>
-              <TrimlyLogo
-                variant="transparent"
-                size={24}
-                accessibilityLabel="Trimly Wallet"
-              />
+              <TrimlyLogo variant="transparent" size={24} accessibilityLabel="Trimly Wallet" />
               <AppText variant="subheading" weight="800" style={{ color: '#FFFFFF' }}>
                 {translate('wallet.title', language)}
               </AppText>
             </View>
             {settings.operating_mode === 'free' ? (
               <View style={styles.modePill}>
-                <AppText variant="micro" weight="800" style={{ color: '#3B2115' }}>
+                <AppText variant="micro" weight="800" style={{ color: '#3D2118' }}>
                   ₹0 FEE MODE
                 </AppText>
               </View>
@@ -316,19 +358,55 @@ export function WalletScreen({
           </View>
 
           <View style={styles.balanceCenter}>
-            <AppText variant="micro" weight="700" style={styles.availableLabel}>
-              {translate('wallet.available_balance', language).toUpperCase()}
-            </AppText>
+            <View style={styles.balanceHeading}>
+              <AppText variant="micro" weight="700" style={styles.availableLabel}>
+                {translate('wallet.available_balance', language).toUpperCase()}
+              </AppText>
+              <TouchableOpacity
+                style={styles.privacy}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  hidden
+                    ? ta
+                      ? 'இருப்பைக் காட்டு'
+                      : 'Show balance'
+                    : ta
+                      ? 'இருப்பை மறை'
+                      : 'Hide balance'
+                }
+                onPress={() => setHidden(value => !value)}
+              >
+                <Ionicons
+                  name={hidden ? 'eye-outline' : 'eye-off-outline'}
+                  color="#FFF9F2"
+                  size={21}
+                />
+              </TouchableOpacity>
+            </View>
             {loadingWallet && !wallet ? (
-              <TrimlyLoader type="inline" context="wallet" size={28} showMessage={false} colorOverride="#C9A968" darkModeOverride style={{ marginVertical: 8 }} />
-            ) : walletError && !wallet ? (
+              <TrimlyLoader
+                type="inline"
+                context="wallet"
+                size={28}
+                showMessage={false}
+                colorOverride="#E7BB68"
+                darkModeOverride
+                style={{ marginVertical: 8 }}
+              />
+            ) : !wallet ? (
               <AppText variant="heading" weight="800" style={{ color: '#FDE68A' }}>
                 Unavailable
               </AppText>
             ) : (
-              <ChangeHighlight changeKey={availablePaise}>
-                <AppText variant="display" weight="800" style={styles.balanceValue}>
-                  {formatCurrencyINR(availablePaise, 2)}
+              <ChangeHighlight changeKey={hidden ? 0 : availablePaise}>
+                <AppText
+                  variant="display"
+                  weight="700"
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={styles.balanceValue}
+                >
+                  {money(availablePaise)}
                 </AppText>
               </ChangeHighlight>
             )}
@@ -340,22 +418,28 @@ export function WalletScreen({
               onPress={() => setAddMoneyVisible(true)}
               activeOpacity={0.88}
             >
-              <Ionicons name="add" size={18} color="#3B2115" />
-              <AppText variant="caption" weight="800" style={{ color: '#3B2115' }}>
+              <Ionicons name="add" size={18} color="#3D2118" />
+              <AppText variant="caption" weight="800" style={{ color: '#3D2118' }}>
                 {translate('wallet.add_money', language)}
               </AppText>
             </TouchableOpacity>
             {wallet && wallet.frozen_paise > 0 ? (
               <AppText variant="micro" style={{ color: '#DCCCB8' }}>
-                Frozen: {formatCurrencyINR(wallet.frozen_paise, 2)}
+                Frozen: {money(wallet.frozen_paise)}
               </AppText>
             ) : null}
           </View>
         </View>
 
         {/* Two Separate Wallet Balances (Side-by-Side) */}
-        <View style={styles.splitRow}>
-          <View style={[styles.splitCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+        <View style={[styles.splitRow, stack && { flexDirection: 'column' }]}>
+          <View
+            style={[
+              styles.splitCard,
+              stack && { flex: 0 },
+              { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+            ]}
+          >
             <View style={styles.splitHeader}>
               <Ionicons name="cash-outline" size={18} color={theme.colors.ink} />
               <AppText variant="caption" weight="800" style={{ color: theme.colors.ink }}>
@@ -363,22 +447,28 @@ export function WalletScreen({
               </AppText>
             </View>
             <AppText variant="heading" weight="800" style={{ color: theme.colors.text }}>
-              {wallet ? formatCurrencyINR(wallet.cash_paise, 2) : '—'}
+              {wallet ? money(wallet.cash_paise) : '—'}
             </AppText>
             <AppText variant="micro" color="secondary">
               Money added to your wallet. Never expires automatically.
             </AppText>
           </View>
 
-          <View style={[styles.splitCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+          <View
+            style={[
+              styles.splitCard,
+              stack && { flex: 0 },
+              { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+            ]}
+          >
             <View style={styles.splitHeader}>
-              <Ionicons name="sparkles-outline" size={18} color={theme.colors.accent} />
-              <AppText variant="caption" weight="800" style={{ color: theme.colors.accent }}>
+              <Ionicons name="sparkles-outline" size={18} color={theme.colors.ink} />
+              <AppText variant="caption" weight="700" style={{ color: theme.colors.ink }}>
                 {translate('wallet.credits', language)}
               </AppText>
             </View>
             <AppText variant="heading" weight="800" style={{ color: theme.colors.text }}>
-              {wallet ? formatCurrencyINR(wallet.credits_paise, 2) : '—'}
+              {wallet ? money(wallet.credits_paise) : '—'}
             </AppText>
             <AppText variant="micro" color="secondary">
               {nearestExpiry
@@ -397,7 +487,7 @@ export function WalletScreen({
           <View style={styles.tabsRow}>
             {(
               [
-                { key: 'all', label: 'All' },
+                { key: 'all', label: ta ? 'அனைத்தும்' : 'All' },
                 { key: 'cash', label: translate('wallet.cash', language) },
                 { key: 'credits', label: translate('wallet.credits', language) }
               ] as const
@@ -405,6 +495,8 @@ export function WalletScreen({
               const active = activityTab === tab.key;
               return (
                 <TouchableOpacity
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
                   key={tab.key}
                   style={[
                     styles.tabPill,
@@ -412,9 +504,7 @@ export function WalletScreen({
                       backgroundColor: active
                         ? theme.colors.activeTabBackground
                         : theme.colors.surface,
-                      borderColor: active
-                        ? theme.colors.activeTabBackground
-                        : theme.colors.border
+                      borderColor: active ? theme.colors.activeTabBackground : theme.colors.border
                     }
                   ]}
                   onPress={() => setActivityTab(tab.key)}
@@ -435,14 +525,24 @@ export function WalletScreen({
           </View>
 
           {filteredTxns.length === 0 ? (
-            <View style={[styles.emptyBox, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+            <View
+              style={[
+                styles.emptyBox,
+                { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+              ]}
+            >
               <Ionicons name="receipt-outline" size={28} color={theme.colors.textMuted} />
               <AppText variant="body" weight="700" color="secondary">
                 No wallet transactions yet.
               </AppText>
             </View>
           ) : (
-            <View style={[styles.txnList, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+            <View
+              style={[
+                styles.txnList,
+                { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+              ]}
+            >
               {filteredTxns.map(txn => {
                 const isCredit = txn.direction === 'credit';
                 const amountColor =
@@ -455,6 +555,7 @@ export function WalletScreen({
                         : theme.colors.status.danger.text;
                 return (
                   <TouchableOpacity
+                    accessibilityRole="button"
                     key={txn.id}
                     style={[styles.txnRow, { borderBottomColor: theme.colors.border }]}
                     onPress={() => setSelectedTxn(txn)}
@@ -468,7 +569,7 @@ export function WalletScreen({
                       />
                     </View>
                     <View style={styles.txnInfo}>
-                      <AppText variant="body" weight="700" numberOfLines={1}>
+                      <AppText variant="body" weight="600" numberOfLines={2}>
                         {txn.description}
                       </AppText>
                       <AppText variant="micro" color="secondary">
@@ -476,7 +577,11 @@ export function WalletScreen({
                         {txn.status.toUpperCase()}
                       </AppText>
                     </View>
-                    <AppText variant="body" weight="800" style={{ color: amountColor }}>
+                    <AppText
+                      variant="body"
+                      weight="700"
+                      style={{ color: amountColor, fontVariant: ['tabular-nums'], flexShrink: 1 }}
+                    >
                       {isCredit ? '+' : '-'}
                       {formatCurrencyINR(txn.amount_paise, 2)}
                     </AppText>
@@ -514,12 +619,19 @@ export function WalletScreen({
               return (
                 <TouchableOpacity
                   key={item.q}
-                  style={[styles.faqCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
+                  style={[
+                    styles.faqCard,
+                    { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+                  ]}
                   onPress={() => setExpandedFaq(isOpen ? null : idx)}
                   activeOpacity={0.8}
                 >
                   <View style={styles.faqHeader}>
-                    <AppText variant="caption" weight="700" style={[styles.faqQ, { color: theme.colors.text }]}>
+                    <AppText
+                      variant="caption"
+                      weight="700"
+                      style={[styles.faqQ, { color: theme.colors.text }]}
+                    >
                       {idx + 1}. {item.q}
                     </AppText>
                     <Ionicons
@@ -542,6 +654,7 @@ export function WalletScreen({
 
       <AddMoneyModal
         visible={addMoneyVisible}
+        hideBalance={hidden}
         availableBalancePaise={availablePaise}
         settings={settings}
         language={language}
@@ -575,6 +688,8 @@ const styles = StyleSheet.create({
     flex: 1
   },
   header: {
+    flexWrap: 'wrap',
+    rowGap: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -583,27 +698,26 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1
   },
   backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1
   },
-  headerTitle: {
-    flex: 1,
-    marginLeft: 10
-  },
+  headerTitle: { flexBasis: 132, flexGrow: 1, flexShrink: 1, marginLeft: 10 },
   buyGiftBtn: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#C9A968',
+    backgroundColor: '#E7BB68',
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 7
   },
   redeemChipBtn: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
@@ -627,10 +741,10 @@ const styles = StyleSheet.create({
   },
   walletCard: {
     minHeight: 188,
-    backgroundColor: '#3B2115',
+    backgroundColor: '#3D2118',
     borderRadius: 22,
     borderWidth: 1.5,
-    borderColor: '#C9A968',
+    borderColor: '#E7BB68',
     padding: 18,
     justifyContent: 'space-between',
     overflow: 'hidden'
@@ -641,44 +755,40 @@ const styles = StyleSheet.create({
     bottom: -18
   },
   cardTopRow: {
+    flexWrap: 'wrap',
+    rowGap: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between'
   },
-  cardBrandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8
-  },
+  cardBrandRow: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
   modePill: {
-    backgroundColor: '#C9A968',
+    backgroundColor: '#E7BB68',
     borderRadius: 999,
     paddingHorizontal: 9,
     paddingVertical: 3
   },
+  balanceHeading: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  privacy: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   balanceCenter: {
     marginVertical: 10,
     gap: 2
   },
-  availableLabel: {
-    color: '#C9A968',
-    letterSpacing: 0.9
-  },
-  balanceValue: {
-    color: '#FFFFFF',
-    fontSize: 32,
-    lineHeight: 38
-  },
+  availableLabel: { flexShrink: 1, color: '#E7BB68', letterSpacing: 0.9 },
+  balanceValue: { fontVariant: ['tabular-nums'], color: '#FFFFFF', fontSize: 32, lineHeight: 38 },
   cardBottomRow: {
+    flexWrap: 'wrap',
+    gap: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between'
   },
   addMoneyBtn: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#C9A968',
+    backgroundColor: '#E7BB68',
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 9
@@ -696,19 +806,14 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 6
   },
-  splitHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6
-  },
+  splitHeader: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', gap: 6 },
   section: {
     gap: 10
   },
-  tabsRow: {
-    flexDirection: 'row',
-    gap: 8
-  },
+  tabsRow: { flexWrap: 'wrap', flexDirection: 'row', gap: 8 },
   tabPill: {
+    minHeight: 48,
+    justifyContent: 'center',
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#D6CBBF',
@@ -717,8 +822,8 @@ const styles = StyleSheet.create({
     paddingVertical: 7
   },
   tabPillActive: {
-    backgroundColor: '#3B2115',
-    borderColor: '#3B2115'
+    backgroundColor: '#3D2118',
+    borderColor: '#3D2118'
   },
   emptyBox: {
     backgroundColor: '#FFFFFF',
@@ -737,6 +842,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden'
   },
   txnRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -753,10 +859,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  txnInfo: {
-    flex: 1,
-    gap: 2
-  },
+  txnInfo: { flexBasis: 120, flexGrow: 1, flexShrink: 1, gap: 2 },
   loadMoreBtn: {
     alignItems: 'center',
     paddingVertical: 12

@@ -8,9 +8,9 @@
     "icon": "./assets/trimly-icon.png",
     "userInterfaceStyle": "automatic",
     "splash": {
-      "image": "./assets/branding/trimly-splash.png",
+      "image": "./assets/onboarding/trimly-mark.png",
       "resizeMode": "contain",
-      "backgroundColor": "#371A14"
+      "backgroundColor": "#3D2118"
     },
     "notification": {
       "icon": "./assets/trimly-notification-icon.png",
@@ -42,7 +42,16 @@
       "favicon": "./assets/trimly-favicon.png"
     },
     "plugins": [
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#3D2118",
+          "image": "./assets/onboarding/trimly-mark.png",
+          "imageWidth": 176,
+          "resizeMode": "contain"
+        }
+      ]
     ]
   }
 }

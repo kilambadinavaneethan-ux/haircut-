@@ -1,12 +1,9 @@
 import React from 'react';
 import { StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import {
-  formatCompactRupees,
-  formatCurrencyIndianPaise,
-  type Language
-} from '@quickcut/shared';
-import { AppText, TrimlyLogo, useTheme } from '@quickcut/ui';
+import { formatCompactRupees, formatCurrencyIndianPaise, type Language } from '@quickcut/shared';
+import { AppText, useTheme } from '@quickcut/ui';
+import { TrimlyLogo } from '../../components/Brand';
 
 export interface WalletCheckoutCardProps {
   cashAvailablePaise: number;
@@ -63,11 +60,7 @@ export function WalletCheckoutCard({
       style={[
         styles.card,
         {
-          backgroundColor: useWallet
-            ? isDark
-              ? '#2B1C14'
-              : '#FBF4E6'
-            : theme.colors.surface,
+          backgroundColor: useWallet ? (isDark ? '#2B1C14' : '#FBF4E6') : theme.colors.surface,
           borderColor: useWallet ? theme.colors.accent : theme.colors.border
         }
       ]}
@@ -227,11 +220,7 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2
   },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6
-  },
+  titleRow: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', gap: 6 },
   toggleCol: {
     alignItems: 'center',
     gap: 2,
@@ -251,20 +240,20 @@ const styles = StyleSheet.create({
     gap: 6
   },
   appliedRow: {
+    flexWrap: 'wrap',
+    gap: 6,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between'
   },
-  customRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6
-  },
+  customRow: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', gap: 6 },
   inputWrap: {
-    flex: 1,
-    minHeight: 38,
+    flexBasis: 120,
+    flexGrow: 1,
+    flexShrink: 1,
+    minHeight: 48,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 12,
     paddingHorizontal: 10,
     flexDirection: 'row',
     alignItems: 'center',
@@ -277,10 +266,10 @@ const styles = StyleSheet.create({
     paddingVertical: 0
   },
   chipBtn: {
-    minHeight: 38,
+    minHeight: 48,
     paddingHorizontal: 12,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center'
   },
@@ -290,6 +279,8 @@ const styles = StyleSheet.create({
     gap: 8
   },
   addBtn: {
+    minHeight: 48,
+    justifyContent: 'center',
     backgroundColor: '#E4BA68',
     borderRadius: 9,
     paddingHorizontal: 10,

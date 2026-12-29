@@ -412,7 +412,7 @@ export function FeesSettlementsTab({
                 style={styles.settlementCard}
               >
                 <View style={styles.cardTopRow}>
-                  <View style={styles.flexOne}>
+                  <View style={[styles.flexOne, styles.minWidthZero]}>
                     <AppText variant="body" weight="800" color="primary" numberOfLines={1}>
                       {row.shop_name}
                     </AppText>
@@ -420,7 +420,9 @@ export function FeesSettlementsTab({
                       {loc || row.address}
                     </AppText>
                   </View>
-                  <StatusPill label={meta.label} tone={meta.tone} />
+                  <View style={styles.statusWrap}>
+                    <StatusPill label={meta.label} tone={meta.tone} />
+                  </View>
                 </View>
 
                 <View style={[styles.amountsRow, { borderTopColor: theme.colors.borderSubtle }]}>
@@ -777,7 +779,7 @@ export function FeesSettlementsTab({
                     key={e.id || idx}
                     style={[styles.ledgerRow, { borderBottomColor: theme.colors.borderSubtle }]}
                   >
-                    <View style={styles.flexOne}>
+                    <View style={[styles.flexOne, styles.minWidthZero]}>
                       <AppText variant="caption" weight="700" color="primary">
                         {e.kind.toUpperCase()}
                       </AppText>
@@ -785,7 +787,7 @@ export function FeesSettlementsTab({
                         {new Date(e.created_at).toLocaleString('en-IN')}
                       </AppText>
                     </View>
-                    <AppText variant="caption" weight="800" color="primary">
+                    <AppText variant="caption" weight="800" color="primary" style={styles.ledgerAmount}>
                       {formatInr(Math.abs(e.amount_paise))}
                     </AppText>
                   </View>
@@ -982,6 +984,12 @@ const styles = StyleSheet.create({
   flexOne: {
     flex: 1
   },
+  minWidthZero: {
+    minWidth: 0
+  },
+  statusWrap: {
+    flexShrink: 0
+  },
   flexShrink: {
     flexShrink: 1
   },
@@ -1033,11 +1041,13 @@ const styles = StyleSheet.create({
   },
   amountsRow: {
     flexDirection: 'row',
+    gap: 8,
     paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth
   },
   amountCol: {
     flex: 1,
+    minWidth: 0,
     gap: 2
   },
   cardFooterRow: {
@@ -1080,8 +1090,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth
+  },
+  ledgerAmount: {
+    flexShrink: 0,
+    paddingLeft: 8,
+    paddingRight: 2,
+    textAlign: 'right'
   },
   footerRow: {
     flexDirection: 'row',

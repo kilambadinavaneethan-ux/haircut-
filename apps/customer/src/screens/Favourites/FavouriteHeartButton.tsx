@@ -1,9 +1,6 @@
 import React from 'react';
 import { type StyleProp, type ViewStyle } from 'react-native';
-import {
-  FavouriteHeartAnimation,
-  useTrimlyAnimationsOptional
-} from '../../components/animations';
+import { FavouriteHeartAnimation, useTrimlyAnimationsOptional } from '../../components/animations';
 
 interface FavouriteHeartButtonProps {
   isFavourite: boolean;
@@ -31,7 +28,7 @@ export function FavouriteHeartButton({
       isFavourite={isFavourite}
       onPress={onPress}
       size={size}
-      style={style}
+      style={[{ width: 48, height: 48, borderRadius: 24 }, style]}
       accessibilityLabel={accessibilityLabel}
       animationsActive={anim?.animationsActive ?? true}
       sparklesActive={anim?.sparklesActive ?? true}

@@ -1,8 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { photos } from '../../components/Editorial';
 import type { Language } from '@quickcut/shared';
-import { AppText, Button, useTheme } from '@quickcut/ui';
+import { AppText, Button } from '@quickcut/ui';
 
 interface NotificationEmptyStateProps {
   language: Language;
@@ -19,98 +19,41 @@ export function NotificationEmptyState({
   onClearFilter,
   animationsEnabled = true
 }: NotificationEmptyStateProps) {
-  const theme = useTheme();
   const isTa = language === 'ta';
-  const floatY = useRef(new Animated.Value(0)).current;
-  const sparkle = useRef(new Animated.Value(0.4)).current;
-
+  const reveal = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     if (!animationsEnabled) {
-      floatY.setValue(0);
-      sparkle.setValue(0.8);
+      reveal.setValue(1);
       return;
     }
-    const bellLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(floatY, {
-          toValue: -6,
-          duration: 1400,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true
-        }),
-        Animated.timing(floatY, {
-          toValue: 0,
-          duration: 1400,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true
-        })
-      ])
-    );
-    const sparkleLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(sparkle, {
-          toValue: 1,
-          duration: 1100,
-          easing: Easing.inOut(Easing.quad),
-          useNativeDriver: true
-        }),
-        Animated.timing(sparkle, {
-          toValue: 0.35,
-          duration: 1100,
-          easing: Easing.inOut(Easing.quad),
-          useNativeDriver: true
-        })
-      ])
-    );
-    bellLoop.start();
-    sparkleLoop.start();
-    return () => {
-      bellLoop.stop();
-      sparkleLoop.stop();
-    };
-  }, [animationsEnabled, floatY, sparkle]);
-
+    reveal.setValue(0);
+    const action = Animated.timing(reveal, {
+      toValue: 1,
+      duration: 260,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true
+    });
+    action.start();
+    return () => action.stop();
+  }, [animationsEnabled, reveal]);
   return (
     <View style={styles.container}>
-      <View style={styles.iconStage}>
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.sparkleDot,
-            styles.sparkleTopLeft,
-            { backgroundColor: '#E4BA68', opacity: sparkle }
-          ]}
-        />
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.sparkleDotSm,
-            styles.sparkleTopRight,
-            { backgroundColor: '#F3D79A', opacity: sparkle }
-          ]}
-        />
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.sparkleDotSm,
-            styles.sparkleBottom,
-            { backgroundColor: '#E4BA68', opacity: sparkle }
-          ]}
-        />
-        <Animated.View
-          style={[
-            styles.bellCircle,
-            {
-              backgroundColor: theme.mode === 'dark' ? '#3B2118' : '#FDF6E7',
-              borderColor: 'rgba(228, 186, 104, 0.6)',
-              transform: [{ translateY: floatY }]
-            }
-          ]}
-        >
-          <Ionicons name="notifications-outline" size={38} color="#E4BA68" />
-        </Animated.View>
-      </View>
-
+      <Animated.Image
+        source={photos.tools}
+        accessible={false}
+        resizeMode="cover"
+        style={{
+          width: '100%',
+          maxWidth: 320,
+          aspectRatio: 1.72,
+          borderRadius: 22,
+          opacity: reveal,
+          marginBottom: 10,
+          transform: [
+            { translateY: reveal.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }
+          ]
+        }}
+      />
       <AppText variant="heading" weight="800" color="primary" align="center">
         {filtered
           ? isTa
@@ -157,39 +100,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 32,
-    paddingVertical: 48,
+    paddingVertical: 22,
     gap: 10
   },
-  iconStage: {
-    width: 112,
-    height: 112,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8
-  },
-  bellCircle: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  sparkleDot: {
-    position: 'absolute',
-    width: 10,
-    height: 10,
-    borderRadius: 5
-  },
-  sparkleDotSm: {
-    position: 'absolute',
-    width: 6,
-    height: 6,
-    borderRadius: 3
-  },
-  sparkleTopLeft: { top: 14, left: 14 },
-  sparkleTopRight: { top: 22, right: 12 },
-  sparkleBottom: { bottom: 16, right: 20 },
   subtitle: {
     maxWidth: 280,
     lineHeight: 20

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AppText, Button, TrimlyLogo, usePreferences, useTheme } from '@quickcut/ui';
+import { AppText, Button, usePreferences, useTheme } from '@quickcut/ui';
+import { TrimlyLogo } from '../Brand';
 import { TrimlyAnimationView } from './animations';
 import {
   type LoadingAnimationId,
@@ -104,10 +105,20 @@ export function TrimlyFullScreenLoader({
           </AppText>
           <View style={styles.recoveryRow}>
             {onCancel ? (
-              <Button label={language === 'ta' ? 'ரத்து' : 'Cancel'} variant="outline" size="sm" onPress={onCancel} />
+              <Button
+                label={language === 'ta' ? 'ரத்து' : 'Cancel'}
+                variant="outline"
+                size="sm"
+                onPress={onCancel}
+              />
             ) : null}
             {onRetry ? (
-              <Button label={language === 'ta' ? 'மீண்டும் முயற்சி' : 'Retry'} variant="primary" size="sm" onPress={onRetry} />
+              <Button
+                label={language === 'ta' ? 'மீண்டும் முயற்சி' : 'Retry'}
+                variant="primary"
+                size="sm"
+                onPress={onRetry}
+              />
             ) : null}
           </View>
         </View>

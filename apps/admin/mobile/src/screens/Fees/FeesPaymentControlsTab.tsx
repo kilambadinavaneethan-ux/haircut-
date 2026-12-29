@@ -256,10 +256,10 @@ export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | n
               { label: 'Promo Credit Liability', val: overview.promo_credit_liabilities_paise }
             ].map(item => (
               <View key={item.label} style={[styles.metricRow, { borderBottomColor: theme.colors.borderSubtle }]}>
-                <AppText variant="caption" color="secondary">
+                <AppText variant="caption" color="secondary" style={styles.metricLabel}>
                   {item.label}
                 </AppText>
-                <AppText variant="caption" weight="800">
+                <AppText variant="caption" weight="800" style={styles.metricValue}>
                   {formatCurrencyINR(item.val, 2)}
                 </AppText>
               </View>
@@ -468,9 +468,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     paddingVertical: 5,
     borderBottomWidth: StyleSheet.hairlineWidth
   },
+  metricLabel: { flex: 1, minWidth: 0 },
+  metricValue: { flexShrink: 0, paddingLeft: 8, paddingRight: 2, textAlign: 'right' },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',

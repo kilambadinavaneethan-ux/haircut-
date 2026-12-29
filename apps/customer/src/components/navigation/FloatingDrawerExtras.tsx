@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { formatCurrencyIndianPaise, type Language } from '@quickcut/shared';
-import { AppText, ModalSheet, type ThemePreference, TrimlyLogo } from '@quickcut/ui';
+import { AppText, ModalSheet, type ThemePreference } from '@quickcut/ui';
+import { TrimlyLogo } from '../Brand';
 
 export interface DrawerThemeTokens {
   isDark: boolean;
@@ -25,14 +26,14 @@ export interface DrawerThemeTokens {
 export const DRAWER_THEMES: Record<'dark' | 'light', DrawerThemeTokens> = {
   dark: {
     isDark: true,
-    drawerBg: '#1C1512',
-    cardBg: '#2B1D18',
-    cardElevatedBg: '#34231C',
-    gold: '#E7BA68',
+    drawerBg: '#100E0D',
+    cardBg: '#211C19',
+    cardElevatedBg: '#2B211D',
+    gold: '#E7BB68',
     goldLight: '#F3D79A',
     textPrimary: '#FFF9F2',
     textSecondary: '#C9BDB3',
-    border: '#49362B',
+    border: '#493A32',
     divider: 'rgba(231, 186, 104, 0.18)',
     activeRowBg: 'rgba(231, 186, 104, 0.14)',
     activeIndicator: '#E7BA68',
@@ -45,9 +46,9 @@ export const DRAWER_THEMES: Record<'dark' | 'light', DrawerThemeTokens> = {
     drawerBg: '#FAF8F4',
     cardBg: '#FFFFFF',
     cardElevatedBg: '#F4EFE7',
-    gold: '#C9A45C',
-    goldLight: '#8C6828',
-    textPrimary: '#241C18',
+    gold: '#86581F',
+    goldLight: '#765522',
+    textPrimary: '#241B17',
     textSecondary: '#71675F',
     border: '#E5DBD0',
     divider: 'rgba(61, 33, 24, 0.12)',
@@ -78,7 +79,7 @@ export function FloatingWalletCard({
   language: Language;
   onPressWallet: () => void;
 }) {
-  const [hidden, setHidden] = useState(false);
+  const [hidden, setHidden] = useState(true);
   const isTa = language === 'ta';
 
   return (
@@ -95,12 +96,7 @@ export function FloatingWalletCard({
         }
       ]}
     >
-      <TrimlyLogo
-        variant="watermark"
-        size={88}
-        opacity={0.11}
-        style={styles.walletWatermark}
-      />
+      <TrimlyLogo variant="watermark" size={88} opacity={0.11} style={styles.walletWatermark} />
       <View style={styles.walletTop}>
         <View style={styles.walletLabelRow}>
           <Ionicons name="wallet-outline" size={14} color="#E7BA68" />
@@ -149,9 +145,12 @@ export function FloatingWalletCard({
               : 'Cash ••••   Credits ••••'
             : `${isTa ? 'ரொக்கம்' : 'Cash'} ${formatCurrencyIndianPaise(wallet.cashPaise, {
                 decimals: 2
-              })}  ·  ${isTa ? 'வரவு' : 'Credits'} ${formatCurrencyIndianPaise(wallet.creditsPaise, {
-                decimals: 2
-              })}`}
+              })}  ·  ${isTa ? 'வரவு' : 'Credits'} ${formatCurrencyIndianPaise(
+                wallet.creditsPaise,
+                {
+                  decimals: 2
+                }
+              )}`}
         </AppText>
       ) : null}
     </TouchableOpacity>
@@ -289,7 +288,12 @@ export function FloatingActiveBookingCard({
               ? 'அடுத்த முன்பதிவு'
               : 'UPCOMING APPOINTMENT'}
         </AppText>
-        <AppText variant="caption" weight="800" numberOfLines={1} style={{ color: palette.textPrimary }}>
+        <AppText
+          variant="caption"
+          weight="800"
+          numberOfLines={1}
+          style={{ color: palette.textPrimary }}
+        >
           {booking.headline}
         </AppText>
         <AppText variant="micro" numberOfLines={1} style={{ color: palette.textSecondary }}>
@@ -306,40 +310,31 @@ export function FloatingActiveBookingCard({
 export function FloatingQuickPreferenceSheet({
   mode,
   themePreference,
-  language,
   onClose,
-  onSelectTheme,
-  onSelectLanguage
+  onSelectTheme
 }: {
-  mode: 'appearance' | 'language' | null;
+  mode: 'appearance' | null;
   themePreference: ThemePreference;
-  language: Language;
   onClose: () => void;
   onSelectTheme: (next: ThemePreference) => void;
-  onSelectLanguage: (next: Language) => void;
 }) {
-  const isTa = language === 'ta';
   return (
     <ModalSheet
       visible={mode !== null}
       onClose={onClose}
-      title={
-        mode === 'appearance'
-          ? isTa
-            ? 'தோற்றம் & தீம்'
-            : 'Appearance & Theme'
-          : isTa
-            ? 'மொழி'
-            : 'Language'
-      }
+      title="Appearance & Theme"
     >
       {mode === 'appearance' ? (
         <View style={{ gap: 8 }}>
           {(
             [
-              { key: 'system', label: isTa ? 'கணினி இயல்புநிலை' : 'System Default', icon: 'phone-portrait-outline' },
-              { key: 'light', label: isTa ? 'வெளிச்ச முறை' : 'Light Mode', icon: 'sunny-outline' },
-              { key: 'dark', label: isTa ? 'இருண்ட முறை' : 'Dark Mode', icon: 'moon-outline' }
+              {
+                key: 'system',
+                label: 'System Default',
+                icon: 'phone-portrait-outline'
+              },
+              { key: 'light', label: 'Light Mode', icon: 'sunny-outline' },
+              { key: 'dark', label: 'Dark Mode', icon: 'moon-outline' }
             ] as const
           ).map(opt => {
             const active = themePreference === opt.key;
@@ -356,35 +351,6 @@ export function FloatingQuickPreferenceSheet({
                 ]}
               >
                 <Ionicons name={opt.icon} size={18} color={active ? '#E7BA68' : '#9A8D82'} />
-                <AppText variant="body" weight={active ? '800' : '600'} style={{ flex: 1 }}>
-                  {opt.label}
-                </AppText>
-                {active ? <Ionicons name="checkmark-circle" size={18} color="#E7BA68" /> : null}
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      ) : mode === 'language' ? (
-        <View style={{ gap: 8 }}>
-          {(
-            [
-              { key: 'en', label: 'English' },
-              { key: 'ta', label: 'தமிழ் (Tamil)' }
-            ] as const
-          ).map(opt => {
-            const active = language === opt.key;
-            return (
-              <TouchableOpacity
-                key={opt.key}
-                onPress={() => {
-                  onSelectLanguage(opt.key);
-                  onClose();
-                }}
-                style={[
-                  styles.optionRow,
-                  active && { borderColor: '#E7BA68', backgroundColor: 'rgba(231, 186, 104, 0.14)' }
-                ]}
-              >
                 <AppText variant="body" weight={active ? '800' : '600'} style={{ flex: 1 }}>
                   {opt.label}
                 </AppText>

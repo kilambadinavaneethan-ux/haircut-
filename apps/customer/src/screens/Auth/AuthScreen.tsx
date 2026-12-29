@@ -1,9 +1,12 @@
+import { LegalDocumentModal } from '../Profile/LegalDocumentModal';
+import { useTheme } from '@quickcut/ui';
 import { useResponsiveLayout } from '@quickcut/ui';
 import React, { ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Animated,
   Easing,
+  Image,
   Keyboard,
   KeyboardAvoidingView,
   LayoutChangeEvent,
@@ -40,7 +43,9 @@ import {
   validateCustomerReferral
 } from '../../services/authService';
 import {
-  AUTH_COLORS,
+  AUTH_LIGHT,
+  AUTH_DARK,
+  type AuthPalette,
   AUTH_COPY,
   AUTH_GENDER_OPTIONS,
   AUTH_TIMINGS,
@@ -50,17 +55,19 @@ import {
   AuthSegmentedTabs,
   AuthSubmitButton,
   type AuthTabMode,
-  CustomerBrandMark,
   FloatingLabelInput,
   PasswordStrengthMeter,
   SocialAuthButtons,
   triggerLightHaptic
 } from './AuthMotionPrimitives';
+import { photos } from '../../components/Editorial';
+import { Wordmark } from '../../components/Brand';
 import { ForgotPasswordSheet } from './ForgotPasswordSheet';
 
 declare const __DEV__: boolean | undefined;
 
-type CustomerAuthField = 'fullName' | 'email' | 'phone' | 'password' | 'confirmPassword' | 'terms';
+type CustomerAuthField =
+  'fullName' | 'gender' | 'email' | 'phone' | 'password' | 'confirmPassword' | 'terms';
 
 export interface AuthSuccessMeta {
   isNewRegistration?: boolean;
@@ -69,26 +76,19 @@ export interface AuthSuccessMeta {
 export interface AuthScreenProps {
   onAuthSuccess: (user?: SessionUser, meta?: AuthSuccessMeta) => void;
   onBack?: () => void;
-  /** When true, runs the full cinematic 5-phase splash sequence in parallel with auth session resolution. */
-  showSplashIntro?: boolean;
-  /** True while Supabase session restoration is running. */
-  authLoading?: boolean;
-  /** True when an existing session was restored so the splash exits straight to Home without showing login. */
-  isAuthenticated?: boolean;
-  /** Called once the splash sequence completes (whether heading to Home or Login). */
-  onIntroFinished?: () => void;
+  initialMode?: AuthTabMode;
+  animateEntry?: boolean;
 }
 
 export function AuthScreen({
   onAuthSuccess,
   onBack,
-  showSplashIntro = false,
-  authLoading = false,
-  isAuthenticated = false,
-  onIntroFinished
+  initialMode = 'signin',
+  animateEntry = false
 }: AuthScreenProps) {
+  const { styles, palette } = useAuthStyles();
   const insets = useSafeAreaInsets();
-  const { height: screenHeight, short, stack, gutter, fontScale } = useResponsiveLayout();
+  const { height: screenHeight, short, stack, gutter } = useResponsiveLayout();
   const appEnv = getCurrentAppEnvironment();
   const isProd = appEnv === 'production';
   const envBadge = getEnvironmentBadgeMeta(appEnv);
@@ -96,47 +96,34 @@ export function AuthScreen({
 
   const isCompactDevice = screenHeight < 700;
   const heroExpandedHeight = short
-    ? insets.top + 78
+    ? insets.top + 111
     : Math.round(Math.max(198, Math.min(280, screenHeight * (isCompactDevice ? 0.27 : 0.31))));
   const heroCompactHeight = Math.round(insets.top + 70);
 
   // Reduced motion preference
   const [reducedMotion, setReducedMotion] = useState(false);
-  const [motionChecked, setMotionChecked] = useState(false);
-
-  // Splash lifecycle
-  const [splashStage, setSplashStage] = useState<'intro' | 'login'>(
-    showSplashIntro ? 'intro' : 'login'
-  );
-  const [sweepActive, setSweepActive] = useState(false);
-  const splashSettledRef = useRef(!showSplashIntro);
-  const introTimerDoneRef = useRef(!showSplashIntro);
-  const authLoadingRef = useRef(authLoading);
-  const isAuthenticatedRef = useRef(isAuthenticated);
-
-  // Keep refs updated for splash exit coordination
+  const sheetEntry = useRef(new Animated.Value(animateEntry ? 0 : 1)).current;
   useEffect(() => {
-    authLoadingRef.current = authLoading;
-  }, [authLoading]);
-  useEffect(() => {
-    isAuthenticatedRef.current = isAuthenticated;
-  }, [isAuthenticated]);
-
-  // Continuous cinematic animated values
-  const rootOpacity = useRef(new Animated.Value(1)).current;
-  const logoOpacity = useRef(new Animated.Value(showSplashIntro ? 0 : 1)).current;
-  const logoScale = useRef(new Animated.Value(showSplashIntro ? 0.82 : 1)).current;
-  const brandOpacity = useRef(new Animated.Value(showSplashIntro ? 0 : 1)).current;
-  const brandTranslateY = useRef(new Animated.Value(showSplashIntro ? 14 : 0)).current;
-  const taglineOpacity = useRef(new Animated.Value(showSplashIntro ? 0 : 1)).current;
-  // 0 = centered splash, 1 = seated in top hero
-  const transitionAnim = useRef(new Animated.Value(showSplashIntro ? 0 : 1)).current;
+    if (!animateEntry || reducedMotion) {
+      sheetEntry.setValue(1);
+      return;
+    }
+    const reveal = Animated.timing(sheetEntry, {
+      toValue: 1,
+      duration: 190,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+      isInteraction: false
+    });
+    reveal.start();
+    return () => reveal.stop();
+  }, [animateEntry, reducedMotion, sheetEntry]);
   const formCrossfade = useRef(new Animated.Value(1)).current;
   const formSlideX = useRef(new Animated.Value(0)).current;
   const keyboardCollapse = useRef(new Animated.Value(0)).current;
 
   // Form state
-  const [mode, setMode] = useState<AuthTabMode>('signin');
+  const [mode, setMode] = useState<AuthTabMode>(initialMode);
   const [fullName, setFullName] = useState('');
   const [gender, setGender] = useState<AuthGenderOption | null>(null);
   const [email, setEmail] = useState('');
@@ -156,6 +143,7 @@ export function AuthScreen({
     text: string;
     type: 'error' | 'success';
   } | null>(null);
+  const [legalDoc, setLegalDoc] = useState<'privacy_policy' | 'terms_conditions' | null>(null);
   const [forgotVisible, setForgotVisible] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
@@ -185,149 +173,11 @@ export function AuthScreen({
       .then(enabled => {
         if (active) setReducedMotion(Boolean(enabled));
       })
-      .catch(() => undefined)
-      .finally(() => {
-        if (active) setMotionChecked(true);
-      });
+      .catch(() => undefined);
     return () => {
       active = false;
     };
   }, []);
-
-  // Coordinate smooth transition when splash finishes AND auth session check finishes
-  const runSplashExit = useRef(() => {});
-  runSplashExit.current = () => {
-    if (splashSettledRef.current) return;
-    if (!introTimerDoneRef.current || authLoadingRef.current) return;
-    splashSettledRef.current = true;
-
-    if (isAuthenticatedRef.current) {
-      // Authenticated returning customer: fade straight into Home (never flash login!)
-      if (reducedMotion) {
-        onIntroFinished?.();
-        return;
-      }
-      Animated.timing(rootOpacity, {
-        toValue: 0,
-        duration: 260,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true
-      }).start(() => {
-        onIntroFinished?.();
-      });
-      return;
-    }
-
-    // Logged-out customer: continuous single-scene transition to login sheet
-    setSplashStage('login');
-    if (reducedMotion) {
-      transitionAnim.setValue(1);
-      onIntroFinished?.();
-      return;
-    }
-    Animated.timing(transitionAnim, {
-      toValue: 1,
-      duration: AUTH_TIMINGS.splashTransitionMs,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true
-    }).start(() => {
-      onIntroFinished?.();
-    });
-  };
-
-  // Re-evaluate splash exit if authLoading completes after splash timeline
-  useEffect(() => {
-    if (!authLoading && introTimerDoneRef.current && !splashSettledRef.current) {
-      runSplashExit.current();
-    }
-  }, [authLoading, isAuthenticated]);
-
-  // Run 5-phase cinematic splash timeline ONCE on cold launch
-  useEffect(() => {
-    if (!showSplashIntro || !motionChecked) return;
-
-    if (reducedMotion) {
-      logoOpacity.setValue(1);
-      logoScale.setValue(1);
-      brandOpacity.setValue(1);
-      brandTranslateY.setValue(0);
-      taglineOpacity.setValue(1);
-      const t = setTimeout(() => {
-        introTimerDoneRef.current = true;
-        runSplashExit.current();
-      }, 360);
-      return () => clearTimeout(t);
-    }
-
-    let cancelled = false;
-    const sweepTimer = setTimeout(() => {
-      if (!cancelled) setSweepActive(true);
-    }, AUTH_TIMINGS.splashBgMs + 140);
-
-    const sequence = Animated.sequence([
-      // Phase 1: Background (0-250ms)
-      Animated.delay(AUTH_TIMINGS.splashBgMs),
-      // Phase 2: Golden Logo Reveal (250-950ms)
-      Animated.parallel([
-        Animated.timing(logoOpacity, {
-          toValue: 1,
-          duration: 420,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true
-        }),
-        Animated.spring(logoScale, {
-          toValue: 1,
-          friction: 7,
-          tension: 65,
-          useNativeDriver: true
-        }),
-        Animated.delay(AUTH_TIMINGS.splashLogoRevealMs)
-      ]),
-      // Phase 3: Brand Name (950-1400ms)
-      Animated.parallel([
-        Animated.timing(brandOpacity, {
-          toValue: 1,
-          duration: AUTH_TIMINGS.splashBrandMs,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true
-        }),
-        Animated.timing(brandTranslateY, {
-          toValue: 0,
-          duration: AUTH_TIMINGS.splashBrandMs,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true
-        })
-      ]),
-      // Phase 4: Tagline (1400-1800ms)
-      Animated.timing(taglineOpacity, {
-        toValue: 1,
-        duration: AUTH_TIMINGS.splashTaglineMs,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: true
-      })
-    ]);
-
-    sequence.start(() => {
-      if (cancelled) return;
-      introTimerDoneRef.current = true;
-      runSplashExit.current();
-    });
-
-    return () => {
-      cancelled = true;
-      clearTimeout(sweepTimer);
-      sequence.stop();
-    };
-  }, [
-    brandOpacity,
-    brandTranslateY,
-    logoOpacity,
-    logoScale,
-    motionChecked,
-    reducedMotion,
-    showSplashIntro,
-    taglineOpacity
-  ]);
 
   // Collapse header gracefully when keyboard opens on smaller Android displays
   useEffect(() => {
@@ -477,7 +327,7 @@ export function AuthScreen({
       return;
     }
 
-    // Optional gender — never block registration if omitted
+    // Mandatory gender — require selecting Male, Female, or Other before registration
     const validation = validateCustomerSignUp({
       fullName,
       gender: gender ?? undefined,
@@ -486,7 +336,7 @@ export function AuthScreen({
       password,
       confirmPassword,
       termsAccepted,
-      requireGender: false,
+      requireGender: true,
       requireTerms: true,
       requirePhone: false,
       lang
@@ -494,7 +344,11 @@ export function AuthScreen({
 
     const filteredErrors: Partial<Record<CustomerAuthField, string>> = {};
     for (const [k, v] of Object.entries(validation.errors)) {
-      if (k !== 'gender' && v) {
+      if (k === 'gender') {
+        if (gender !== 'male' && gender !== 'female' && gender !== 'other') {
+          filteredErrors.gender = v || translate('gender.required', lang);
+        }
+      } else if (v) {
         filteredErrors[k as CustomerAuthField] = v;
       }
     }
@@ -504,6 +358,7 @@ export function AuthScreen({
         'fullName',
         'email',
         'phone',
+        'gender',
         'password',
         'confirmPassword',
         'terms'
@@ -617,35 +472,18 @@ export function AuthScreen({
     }
   };
 
-  // Continuous interpolation from splash center -> hero header
-  const splashBrandTranslateY = transitionAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, -screenHeight * 0.34]
-  });
-  const splashBrandScale = transitionAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 0.72]
-  });
-  const splashOverlayOpacity = transitionAnim.interpolate({
-    inputRange: [0, 0.72, 1],
-    outputRange: [1, 0.15, 0]
-  });
-  const sheetTranslateY = transitionAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [screenHeight * 0.78, 0]
-  });
   const heroHeight = keyboardCollapse.interpolate({
     inputRange: [0, 1],
     outputRange: [heroExpandedHeight, heroCompactHeight]
   });
-  const heroLogoSize = keyboardOpen || short ? 48 : isCompactDevice || stack ? 68 : 98;
+  const heroLogoSize = keyboardOpen || short ? 116 : stack ? 148 : 178;
   const passwordsMatch = isSignUp && confirmPassword.length > 0 && password === confirmPassword;
 
   return (
-    <Animated.View style={[styles.root, { opacity: rootOpacity }]}>
+    <View style={styles.root}>
       <StatusBar style="light" />
 
-      {/* ---------------------- TOP DARK CHOCOLATE HERO ---------------------- */}
+      {/* ---------------------- SALON PHOTO HERO ---------------------- */}
       <Animated.View
         style={[
           styles.heroSection,
@@ -655,12 +493,14 @@ export function AuthScreen({
           }
         ]}
       >
-        {/* Subtle decorative curved gold accents */}
-        <View pointerEvents="none" style={styles.heroArcOuter} />
-        <View pointerEvents="none" style={styles.heroArcInner} />
-        <View pointerEvents="none" style={styles.heroRadialGlow} />
-
-        {onBack && splashStage === 'login' ? (
+        <Image
+          source={photos.barber}
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
+          accessible={false}
+        />
+        <View pointerEvents="none" style={styles.heroShade} />
+        {onBack ? (
           <TouchableOpacity
             onPress={onBack}
             style={[styles.backPill, { top: Math.max(insets.top, 8) + 6 }]}
@@ -668,11 +508,11 @@ export function AuthScreen({
             accessibilityRole="button"
             accessibilityLabel="Back to All Apps"
           >
-            <Ionicons name="arrow-back" size={16} color={AUTH_COLORS.softGold} />
+            <Ionicons name="arrow-back" size={16} color={palette.softGold} />
           </TouchableOpacity>
         ) : null}
 
-        {envBadge.label && !isProd && splashStage === 'login' ? (
+        {envBadge.label && !isProd ? (
           <View
             style={[
               styles.envBadge,
@@ -686,14 +526,8 @@ export function AuthScreen({
           </View>
         ) : null}
 
-        <View style={styles.heroCenter}>
-          <CustomerBrandMark size={heroLogoSize} reducedMotion={reducedMotion} />
-          {!keyboardOpen && !short && fontScale < 1.5 ? (
-            <>
-              <Text style={styles.heroBrandName}>{AUTH_COPY.brandName}</Text>
-              <Text style={styles.heroTagline}>{AUTH_COPY.splashTagline}</Text>
-            </>
-          ) : null}
+        <View style={[styles.heroCenter, keyboardOpen && { alignSelf: 'center' }]}>
+          <Wordmark width={heroLogoSize} light />
         </View>
       </Animated.View>
 
@@ -702,7 +536,10 @@ export function AuthScreen({
         style={[
           styles.authSheet,
           {
-            transform: [{ translateY: sheetTranslateY }]
+            opacity: sheetEntry,
+            transform: [
+              { translateY: sheetEntry.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }
+            ]
           }
         ]}
       >
@@ -747,24 +584,19 @@ export function AuthScreen({
                 <Ionicons
                   name={formBanner.type === 'success' ? 'checkmark-circle' : 'alert-circle'}
                   size={19}
-                  color={
-                    formBanner.type === 'success' ? AUTH_COLORS.successGreen : AUTH_COLORS.errorRed
-                  }
+                  color={formBanner.type === 'success' ? palette.successGreen : palette.errorRed}
                 />
                 <Text
                   style={[
                     styles.bannerText,
                     {
-                      color:
-                        formBanner.type === 'success'
-                          ? AUTH_COLORS.successGreen
-                          : AUTH_COLORS.errorRed
+                      color: formBanner.type === 'success' ? palette.successGreen : palette.errorRed
                     }
                   ]}
                 >
                   {formBanner.text}
                 </Text>
-                <Ionicons name="close" size={16} color={AUTH_COLORS.secondaryText} />
+                <Ionicons name="close" size={16} color={palette.secondaryText} />
               </TouchableOpacity>
             ) : null}
 
@@ -850,8 +682,11 @@ export function AuthScreen({
                     reducedMotion={reducedMotion}
                   />
 
-                  <View style={styles.genderSection}>
-                    <Text style={styles.genderLabel}>Gender (Optional)</Text>
+                  <View
+                    onLayout={e => handleFieldLayout('gender', e)}
+                    style={styles.genderSection}
+                  >
+                    <Text style={styles.genderLabel}>Gender *</Text>
                     <View style={styles.genderGrid}>
                       {AUTH_GENDER_OPTIONS.map(opt => {
                         const selected = gender === opt.value;
@@ -861,18 +696,25 @@ export function AuthScreen({
                             activeOpacity={0.82}
                             accessibilityRole="radio"
                             accessibilityState={{ selected }}
-                            onPress={() =>
-                              setGender(prev => (prev === opt.value ? null : opt.value))
-                            }
+                            onPress={() => {
+                              setGender(opt.value);
+                              if (fieldErrors.gender) {
+                                updateFieldError('gender', null);
+                              }
+                            }}
                             style={[
                               styles.genderChip,
-                              selected ? styles.genderChipActive : styles.genderChipIdle
+                              selected
+                                ? styles.genderChipActive
+                                : fieldErrors.gender
+                                  ? styles.genderChipError
+                                  : styles.genderChipIdle
                             ]}
                           >
                             <Ionicons
                               name={opt.icon}
                               size={14}
-                              color={selected ? AUTH_COLORS.softGold : AUTH_COLORS.darkChocolate}
+                              color={selected ? palette.onAction : palette.link}
                             />
                             <Text
                               style={[
@@ -886,6 +728,11 @@ export function AuthScreen({
                         );
                       })}
                     </View>
+                    {fieldErrors.gender ? (
+                      <Text accessibilityRole="alert" style={styles.termsErrText}>
+                        {fieldErrors.gender}
+                      </Text>
+                    ) : null}
                   </View>
                 </>
               ) : null}
@@ -969,11 +816,7 @@ export function AuthScreen({
                     }
                     rightSlot={
                       referralValidation?.valid ? (
-                        <Ionicons
-                          name="checkmark-circle"
-                          size={19}
-                          color={AUTH_COLORS.successGreen}
-                        />
+                        <Ionicons name="checkmark-circle" size={19} color={palette.successGreen} />
                       ) : null
                     }
                     reducedMotion={reducedMotion}
@@ -998,10 +841,10 @@ export function AuthScreen({
                         size={21}
                         color={
                           fieldErrors.terms
-                            ? AUTH_COLORS.errorRed
+                            ? palette.errorRed
                             : termsAccepted
-                              ? AUTH_COLORS.darkChocolate
-                              : AUTH_COLORS.secondaryText
+                              ? palette.link
+                              : palette.secondaryText
                         }
                       />
                       <Text style={styles.termsText}>
@@ -1035,11 +878,22 @@ export function AuthScreen({
 
               <SocialAuthButtons onGooglePress={() => void handleGoogleSignIn()} disabled={busy} />
 
-              <Text style={styles.legalFooter}>
-                By continuing, you agree to our{' '}
-                <Text style={styles.legalLink}>Terms of Service</Text> and{' '}
-                <Text style={styles.legalLink}>Privacy Policy</Text>.
-              </Text>
+              <View style={styles.legalFooter}>
+                <TouchableOpacity
+                  accessibilityRole="link"
+                  style={styles.policyLink}
+                  onPress={() => setLegalDoc('terms_conditions')}
+                >
+                  <Text style={styles.legalLink}>Terms of Service</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  accessibilityRole="link"
+                  style={styles.policyLink}
+                  onPress={() => setLegalDoc('privacy_policy')}
+                >
+                  <Text style={styles.legalLink}>Privacy Policy</Text>
+                </TouchableOpacity>
+              </View>
 
               {__DEV__ && !isProd && !isSignUp ? (
                 <TouchableOpacity
@@ -1047,7 +901,7 @@ export function AuthScreen({
                   style={styles.devPrefillBtn}
                   activeOpacity={0.78}
                 >
-                  <Ionicons name="flask-outline" size={14} color={AUTH_COLORS.secondaryText} />
+                  <Ionicons name="flask-outline" size={14} color={palette.secondaryText} />
                   <Text style={styles.devPrefillText}>Prefill staging test login</Text>
                 </TouchableOpacity>
               ) : null}
@@ -1056,356 +910,246 @@ export function AuthScreen({
         </KeyboardAvoidingView>
       </Animated.View>
 
-      {/* ------------ CONTINUOUS CINEMATIC SPLASH OVERLAY LAYER -------------- */}
-      {splashStage === 'intro' ? (
-        <Animated.View
-          pointerEvents="auto"
-          style={[styles.splashOverlay, { opacity: splashOverlayOpacity }]}
-        >
-          <View pointerEvents="none" style={styles.splashGlow} />
-          <Animated.View
-            style={[
-              styles.splashContent,
-              {
-                transform: [{ translateY: splashBrandTranslateY }, { scale: splashBrandScale }]
-              }
-            ]}
-          >
-            <Animated.View
-              style={{
-                opacity: logoOpacity,
-                transform: [{ scale: logoScale }]
-              }}
-            >
-              <CustomerBrandMark
-                size={156}
-                sweepActive={sweepActive}
-                reducedMotion={reducedMotion}
-              />
-            </Animated.View>
-
-            <Animated.View
-              style={[
-                styles.splashTextBlock,
-                {
-                  opacity: brandOpacity,
-                  transform: [{ translateY: brandTranslateY }]
-                }
-              ]}
-            >
-              <Text style={styles.splashTitle}>{AUTH_COPY.brandName}</Text>
-            </Animated.View>
-
-            <Animated.View style={{ opacity: taglineOpacity }}>
-              <Text style={styles.splashTagline}>{AUTH_COPY.splashTagline}</Text>
-            </Animated.View>
-          </Animated.View>
-        </Animated.View>
-      ) : null}
-
+      <LegalDocumentModal docType={legalDoc} language={lang} onClose={() => setLegalDoc(null)} />
       <ForgotPasswordSheet
         visible={forgotVisible}
         initialEmail={email}
         reducedMotion={reducedMotion}
         onClose={() => setForgotVisible(false)}
       />
-    </Animated.View>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: AUTH_COLORS.darkChocolate
-  },
-  flex: {
-    flex: 1
-  },
-  heroSection: {
-    backgroundColor: AUTH_COLORS.darkChocolate,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    paddingHorizontal: 24
-  },
-  heroArcOuter: {
-    position: 'absolute',
-    width: 340,
-    height: 340,
-    borderRadius: 170,
-    borderWidth: 1,
-    borderColor: 'rgba(226, 183, 104, 0.14)',
-    top: -110,
-    right: -90
-  },
-  heroArcInner: {
-    position: 'absolute',
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    borderWidth: 1,
-    borderColor: 'rgba(226, 183, 104, 0.1)',
-    bottom: -95,
-    left: -60
-  },
-  heroRadialGlow: {
-    position: 'absolute',
-    width: 190,
-    height: 190,
-    borderRadius: 95,
-    backgroundColor: 'rgba(226, 183, 104, 0.08)'
-  },
-  backPill: {
-    position: 'absolute',
-    left: 16,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(40, 19, 15, 0.72)',
-    borderWidth: 1,
-    borderColor: AUTH_COLORS.goldMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 10
-  },
-  envBadge: {
-    position: 'absolute',
-    right: 16,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 999,
-    zIndex: 10
-  },
-  envBadgeText: {
-    color: AUTH_COLORS.white,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.7
-  },
-  heroCenter: {
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  heroBrandName: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: AUTH_COLORS.creamBg,
-    letterSpacing: 1.2,
-    marginTop: 6
-  },
-  heroTagline: {
-    textAlign: 'center',
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: AUTH_COLORS.softGold,
-    letterSpacing: 0.6,
-    marginTop: 2
-  },
-  authSheet: {
-    flex: 1,
-    backgroundColor: AUTH_COLORS.creamBg,
-    borderTopLeftRadius: 36,
-    borderTopRightRadius: 36,
-    overflow: 'hidden',
-    shadowColor: '#1E0D09',
-    shadowOffset: { width: 0, height: -8 },
-    shadowOpacity: 0.2,
-    shadowRadius: 18,
-    elevation: 10
-  },
-  scrollContent: {
-    alignSelf: 'center',
-    width: '100%',
-    maxWidth: 560,
-    paddingHorizontal: 24,
-    paddingTop: 24
-  },
-  welcomeHeading: {
-    fontSize: 25,
-    fontWeight: '800',
-    color: AUTH_COLORS.primaryText,
-    letterSpacing: -0.3
-  },
-  welcomeSubtitle: {
-    fontSize: 13.5,
-    lineHeight: 20,
-    color: AUTH_COLORS.secondaryText,
-    marginTop: 4,
-    marginBottom: 18
-  },
-  banner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    marginBottom: 14
-  },
-  bannerError: {
-    backgroundColor: AUTH_COLORS.errorBg,
-    borderColor: AUTH_COLORS.errorBorder
-  },
-  bannerSuccess: {
-    backgroundColor: AUTH_COLORS.successBg,
-    borderColor: AUTH_COLORS.successBorder
-  },
-  bannerText: {
-    flex: 1,
-    fontSize: 12.5,
-    fontWeight: '600',
-    lineHeight: 18
-  },
-  genderSection: {
-    marginBottom: 13
-  },
-  genderLabel: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: AUTH_COLORS.secondaryText,
-    marginBottom: 7,
-    marginLeft: 2
-  },
-  genderGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8
-  },
-  genderChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 12,
-    borderWidth: 1.1
-  },
-  genderChipActive: {
-    backgroundColor: AUTH_COLORS.darkChocolate,
-    borderColor: AUTH_COLORS.darkChocolate
-  },
-  genderChipIdle: {
-    backgroundColor: AUTH_COLORS.white,
-    borderColor: AUTH_COLORS.borderNeutral
-  },
-  genderChipText: { flexShrink: 1, fontSize: 12.5, fontWeight: '600' },
-  genderChipTextActive: {
-    color: AUTH_COLORS.creamBg
-  },
-  genderChipTextIdle: {
-    color: AUTH_COLORS.primaryText
-  },
-  forgotLinkWrap: {
-    alignSelf: 'flex-end',
-    paddingVertical: 4,
-    marginTop: -4,
-    marginBottom: 14
-  },
-  forgotLink: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: AUTH_COLORS.darkChocolate
-  },
-  termsWrap: {
-    marginBottom: 14
-  },
-  termsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: AUTH_COLORS.white,
-    borderWidth: 1,
-    borderColor: AUTH_COLORS.borderNeutral,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 11
-  },
-  termsRowError: {
-    borderColor: AUTH_COLORS.errorRed,
-    backgroundColor: AUTH_COLORS.errorBg
-  },
-  termsText: {
-    flex: 1,
-    fontSize: 12.5,
-    lineHeight: 18,
-    color: AUTH_COLORS.secondaryText
-  },
-  termsErrText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: AUTH_COLORS.errorRed,
-    marginTop: 5,
-    marginLeft: 4
-  },
-  legalFooter: {
-    fontSize: 11.5,
-    lineHeight: 17,
-    color: AUTH_COLORS.secondaryText,
-    textAlign: 'center',
-    marginTop: 18,
-    paddingHorizontal: 8
-  },
-  legalLink: {
-    color: AUTH_COLORS.darkChocolate,
-    fontWeight: '700'
-  },
-  devPrefillBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    alignSelf: 'center',
-    marginTop: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: AUTH_COLORS.borderStrong,
-    backgroundColor: AUTH_COLORS.creamSurface
-  },
-  devPrefillText: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: AUTH_COLORS.secondaryText
-  },
-  splashOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: AUTH_COLORS.darkChocolate,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 50
-  },
-  splashGlow: {
-    position: 'absolute',
-    width: 240,
-    height: 240,
-    borderRadius: 120,
-    backgroundColor: 'rgba(226, 183, 104, 0.08)'
-  },
-  splashContent: {
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  splashTextBlock: {
-    marginTop: 14
-  },
-  splashTitle: {
-    fontSize: 38,
-    fontWeight: '800',
-    color: AUTH_COLORS.softGold,
-    letterSpacing: 1.8
-  },
-  splashTagline: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: AUTH_COLORS.creamBg,
-    letterSpacing: 0.9,
-    marginTop: 8,
-    opacity: 0.92
-  }
-});
+const createStyles = (palette: AuthPalette) =>
+  StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: palette.darkChocolate
+    },
+    flex: {
+      flex: 1
+    },
+    heroSection: {
+      backgroundColor: palette.darkChocolate,
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden',
+      paddingHorizontal: 24
+    },
+    heroShade: {
+      ...StyleSheet.absoluteFill,
+      backgroundColor: 'rgba(35,16,9,0.16)',
+      backgroundImage:
+        'linear-gradient(65deg, rgba(30,11,6,0.94) 0%, rgba(45,19,11,0.44) 45%, rgba(45,19,11,0.03) 100%)'
+    },
+    backPill: {
+      position: 'absolute',
+      left: 16,
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      backgroundColor: 'rgba(40, 19, 15, 0.72)',
+      borderWidth: 1,
+      borderColor: palette.goldMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+      zIndex: 10
+    },
+    envBadge: {
+      position: 'absolute',
+      right: 16,
+      paddingHorizontal: 9,
+      paddingVertical: 3,
+      borderRadius: 999,
+      zIndex: 10
+    },
+    envBadgeText: {
+      color: palette.white,
+      fontSize: 10,
+      fontWeight: '800',
+      letterSpacing: 0.7
+    },
+    heroCenter: { alignSelf: 'flex-start', marginTop: 'auto', paddingBottom: 22 },
+    authSheet: {
+      marginTop: -18,
+      flex: 1,
+      backgroundColor: palette.creamBg,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      overflow: 'hidden',
+      shadowColor: '#1E0D09',
+      shadowOffset: { width: 0, height: -8 },
+      shadowOpacity: 0.2,
+      shadowRadius: 18,
+      elevation: 10
+    },
+    scrollContent: {
+      alignSelf: 'center',
+      width: '100%',
+      maxWidth: 560,
+      paddingHorizontal: 24,
+      paddingTop: 24
+    },
+    welcomeHeading: {
+      fontSize: 26,
+      fontWeight: '700',
+      color: palette.primaryText,
+      letterSpacing: -0.3
+    },
+    welcomeSubtitle: {
+      fontSize: 13.5,
+      lineHeight: 20,
+      color: palette.secondaryText,
+      marginTop: 4,
+      marginBottom: 18
+    },
+    banner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      borderRadius: 14,
+      borderWidth: 1,
+      paddingHorizontal: 14,
+      paddingVertical: 11,
+      marginBottom: 14
+    },
+    bannerError: {
+      backgroundColor: palette.errorBg,
+      borderColor: palette.errorBorder
+    },
+    bannerSuccess: {
+      backgroundColor: palette.successBg,
+      borderColor: palette.successBorder
+    },
+    bannerText: {
+      flex: 1,
+      fontSize: 12.5,
+      fontWeight: '600',
+      lineHeight: 18
+    },
+    genderSection: {
+      marginBottom: 13
+    },
+    genderLabel: {
+      fontSize: 12.5,
+      fontWeight: '700',
+      color: palette.secondaryText,
+      marginBottom: 7,
+      marginLeft: 2
+    },
+    genderGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8
+    },
+    genderChip: {
+      minHeight: 48,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      borderRadius: 12,
+      borderWidth: 1.1
+    },
+    genderChipActive: {
+      backgroundColor: palette.action,
+      borderColor: palette.action
+    },
+    genderChipIdle: {
+      backgroundColor: palette.field,
+      borderColor: palette.borderNeutral
+    },
+    genderChipError: {
+      backgroundColor: palette.errorBg,
+      borderColor: palette.errorBorder
+    },
+    genderChipText: { flexShrink: 1, fontSize: 12.5, fontWeight: '600' },
+    genderChipTextActive: {
+      color: palette.onAction
+    },
+    genderChipTextIdle: {
+      color: palette.primaryText
+    },
+    forgotLinkWrap: {
+      minHeight: 48,
+      justifyContent: 'center',
+      alignSelf: 'flex-end',
+      paddingVertical: 4,
+      marginTop: -4,
+      marginBottom: 14
+    },
+    forgotLink: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: palette.link
+    },
+    termsWrap: {
+      marginBottom: 14
+    },
+    termsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: palette.field,
+      borderWidth: 1,
+      borderColor: palette.borderNeutral,
+      borderRadius: 14,
+      paddingHorizontal: 12,
+      paddingVertical: 11
+    },
+    termsRowError: {
+      borderColor: palette.errorRed,
+      backgroundColor: palette.errorBg
+    },
+    termsText: {
+      flex: 1,
+      fontSize: 12.5,
+      lineHeight: 18,
+      color: palette.secondaryText
+    },
+    termsErrText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: palette.errorRed,
+      marginTop: 5,
+      marginLeft: 4
+    },
+    legalFooter: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      marginTop: 12,
+      gap: 16
+    },
+    policyLink: { minHeight: 48, justifyContent: 'center' },
+    legalLink: { fontSize: 13, color: palette.link, fontWeight: '700' },
+    devPrefillBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      alignSelf: 'center',
+      marginTop: 14,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: palette.borderStrong,
+      backgroundColor: palette.creamSurface
+    },
+    devPrefillText: {
+      fontSize: 11.5,
+      fontWeight: '600',
+      color: palette.secondaryText
+    }
+  });
+
+const lightStyles = createStyles(AUTH_LIGHT);
+const darkStyles = createStyles(AUTH_DARK);
+function useAuthStyles() {
+  const dark = useTheme().mode === 'dark';
+  return { styles: dark ? darkStyles : lightStyles, palette: dark ? AUTH_DARK : AUTH_LIGHT };
+}

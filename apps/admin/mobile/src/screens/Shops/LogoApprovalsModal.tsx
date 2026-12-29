@@ -3,7 +3,10 @@ import {
   ActivityIndicator,
   FlatList,
   Image,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
+  ScrollView,
   StyleSheet,
   TextInput,
   TouchableOpacity,
@@ -390,7 +393,7 @@ export function LogoApprovalsModal({
                 ]}
               >
                 <View style={styles.cardHeader}>
-                  <View style={{ flex: 1 }}>
+                  <View style={styles.cardHeaderLeft}>
                     <AppText variant="subheading" weight="800" color="primary" numberOfLines={1}>
                       {item.shop.name}
                     </AppText>
@@ -398,16 +401,18 @@ export function LogoApprovalsModal({
                       {item.imageType === 'logo' ? 'Salon Logo' : 'Shop Cover Photo'} · Owner: {ownerName}
                     </AppText>
                   </View>
-                  <StatusPill
-                    label={item.status.toUpperCase()}
-                    tone={
-                      item.status === 'approved'
-                        ? 'success'
-                        : item.status === 'pending'
-                          ? 'warning'
-                          : 'danger'
-                    }
-                  />
+                  <View style={styles.statusWrap}>
+                    <StatusPill
+                      label={item.status.toUpperCase()}
+                      tone={
+                        item.status === 'approved'
+                          ? 'success'
+                          : item.status === 'pending'
+                            ? 'warning'
+                            : 'danger'
+                      }
+                    />
+                  </View>
                 </View>
 
                 <View style={styles.previewsRow}>
@@ -533,79 +538,95 @@ export function LogoApprovalsModal({
           animationType="fade"
           onRequestClose={() => setRejectTarget(null)}
         >
-          <View style={styles.rejectBackdrop}>
-            <View
-              accessibilityViewIsModal
-              style={[
-                styles.rejectCard,
-                { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
-              ]}
+          <SafeAreaView style={styles.rejectBackdrop}>
+            <KeyboardAvoidingView
+              style={styles.rejectKav}
+              behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
             >
-              <AppText variant="heading" weight="800" color="primary">
-                Reject {rejectTarget?.imageType === 'cover' ? 'Shop Photo' : 'Logo'}
-              </AppText>
-              <View style={styles.reasonList}>
-                {reasonChoices.map(reason => {
-                  const selected = selectedReason === reason;
-                  return (
-                    <TouchableOpacity
-                      key={reason}
-                      onPress={() => setSelectedReason(reason)}
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.rejectScrollContent}
+              >
+                <View
+                  accessibilityViewIsModal
+                  style={[
+                    styles.rejectCard,
+                    { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+                  ]}
+                >
+                  <AppText variant="heading" weight="800" color="primary">
+                    Reject {rejectTarget?.imageType === 'cover' ? 'Shop Photo' : 'Logo'}
+                  </AppText>
+                  <View style={styles.reasonList}>
+                    {reasonChoices.map(reason => {
+                      const selected = selectedReason === reason;
+                      return (
+                        <TouchableOpacity
+                          key={reason}
+                          onPress={() => setSelectedReason(reason)}
+                          style={[
+                            styles.reasonChip,
+                            {
+                              backgroundColor: selected ? '#381B15' : theme.colors.surfaceMuted,
+                              borderColor: selected ? '#C9A968' : theme.colors.border
+                            }
+                          ]}
+                        >
+                          <AppText
+                            variant="caption"
+                            weight="600"
+                            style={{ color: selected ? '#FFFFFF' : theme.colors.text }}
+                          >
+                            {reason}
+                          </AppText>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                  {selectedReason === 'Other' ? (
+                    <TextInput
+                      placeholder="Enter rejection reason..."
+                      placeholderTextColor={theme.colors.textMuted}
+                      value={customReason}
+                      onChangeText={setCustomReason}
                       style={[
-                        styles.reasonChip,
+                        styles.reasonInput,
                         {
-                          backgroundColor: selected ? '#381B15' : theme.colors.surfaceMuted,
-                          borderColor: selected ? '#C9A968' : theme.colors.border
+                          borderColor: theme.colors.border,
+                          color: theme.colors.text,
+                          backgroundColor: theme.colors.background
                         }
                       ]}
-                    >
-                      <AppText
-                        variant="caption"
-                        weight="600"
-                        style={{ color: selected ? '#FFFFFF' : theme.colors.text }}
-                      >
-                        {reason}
-                      </AppText>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-              {selectedReason === 'Other' ? (
-                <TextInput
-                  placeholder="Enter rejection reason..."
-                  value={customReason}
-                  onChangeText={setCustomReason}
-                  style={[
-                    styles.reasonInput,
-                    { borderColor: theme.colors.border, color: theme.colors.text }
-                  ]}
-                />
-              ) : null}
-              <View style={styles.actionsRow}>
-                <Button
-                  label="Cancel"
-                  variant="outline"
-                  size="sm"
-                  onPress={() => setRejectTarget(null)}
-                  style={{ flex: 1 }}
-                />
-                <Button
-                  label="Confirm Reject"
-                  variant="danger"
-                  size="sm"
-                  onPress={() => {
-                    if (!rejectTarget) return;
-                    const finalReason =
-                      selectedReason === 'Other'
-                        ? customReason.trim() || 'Other policy reason'
-                        : selectedReason;
-                    void handleModerate(rejectTarget, 'reject', finalReason);
-                  }}
-                  style={{ flex: 1 }}
-                />
-              </View>
-            </View>
-          </View>
+                    />
+                  ) : null}
+                  <View style={styles.actionsRow}>
+                    <Button
+                      label="Cancel"
+                      variant="outline"
+                      size="sm"
+                      onPress={() => setRejectTarget(null)}
+                      style={{ flex: 1 }}
+                    />
+                    <Button
+                      label="Confirm Reject"
+                      variant="danger"
+                      size="sm"
+                      onPress={() => {
+                        if (!rejectTarget) return;
+                        const finalReason =
+                          selectedReason === 'Other'
+                            ? customReason.trim() || 'Other policy reason'
+                            : selectedReason;
+                        void handleModerate(rejectTarget, 'reject', finalReason);
+                      }}
+                      style={{ flex: 1 }}
+                    />
+                  </View>
+                </View>
+              </ScrollView>
+            </KeyboardAvoidingView>
+          </SafeAreaView>
         </Modal>
 
         <FullscreenImageViewer
@@ -637,6 +658,8 @@ const styles = StyleSheet.create({
   },
   statsStrip: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     marginHorizontal: 16,
     marginTop: 12,
     borderRadius: 14,
@@ -646,10 +669,12 @@ const styles = StyleSheet.create({
   },
   statCell: {
     alignItems: 'center',
+    minWidth: 0,
     gap: 2
   },
   tabsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     paddingHorizontal: 16,
     paddingTop: 10
@@ -677,8 +702,15 @@ const styles = StyleSheet.create({
   },
   cardHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 8
+  },
+  cardHeaderLeft: {
+    flex: 1,
+    minWidth: 0
+  },
+  statusWrap: {
+    flexShrink: 0
   },
   previewsRow: {
     flexDirection: 'row',
@@ -709,12 +741,19 @@ const styles = StyleSheet.create({
   },
   actionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8
   },
   rejectBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(33, 28, 24, 0.56)',
+    backgroundColor: 'rgba(33, 28, 24, 0.56)'
+  },
+  rejectKav: {
+    flex: 1
+  },
+  rejectScrollContent: {
+    flexGrow: 1,
     justifyContent: 'center',
     padding: 20
   },
@@ -739,6 +778,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: 8
+    paddingVertical: 8,
+    minHeight: 42
   }
 });

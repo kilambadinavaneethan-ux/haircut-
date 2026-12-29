@@ -44,9 +44,10 @@ function rpcErrMessage(error: unknown, fallback: string): string {
 
 export async function fetchCustomerWalletBundle(customerId: string): Promise<CustomerWalletBundle> {
   const supabase = getSupabaseClient();
-  const { data, error } = await callSupabaseRpc<
-    { wallet: CustomerWallet; settings: WalletSettings } | null
-  >('ensure_customer_wallet', {});
+  const { data, error } = await callSupabaseRpc<{
+    wallet: CustomerWallet;
+    settings: WalletSettings;
+  } | null>('ensure_customer_wallet', {});
 
   if (error || !data?.wallet) {
     throw new Error(rpcErrMessage(error, 'Unable to load your Trimly Wallet right now.'));
@@ -103,7 +104,9 @@ export async function fetchCustomerGiftCards(customerId: string): Promise<Wallet
   const supabase = getSupabaseClient();
   const { data, error } = await supabase
     .from('wallet_gift_cards' as never)
-    .select('id, last4, amount_paise, purchaser_id, recipient_name, recipient_contact, message, status, redeemed_by, redeemed_at, expires_at, created_at')
+    .select(
+      'id, last4, amount_paise, purchaser_id, recipient_name, recipient_contact, message, status, redeemed_by, redeemed_at, expires_at, created_at'
+    )
     .or(`purchaser_id.eq.${customerId},redeemed_by.eq.${customerId}`)
     .order('created_at', { ascending: false });
 
@@ -113,7 +116,9 @@ export async function fetchCustomerGiftCards(customerId: string): Promise<Wallet
   return Array.isArray(data) ? (data as unknown as WalletGiftCard[]) : [];
 }
 
-export async function redeemGiftCardCode(code: string): Promise<{ amount_paise: number; balance_after_paise: number }> {
+export async function redeemGiftCardCode(
+  code: string
+): Promise<{ amount_paise: number; balance_after_paise: number }> {
   const { data, error } = await callSupabaseRpc<{
     success: boolean;
     amount_paise: number;
@@ -174,18 +179,14 @@ export function validateWalletTopupVerificationResult(
   const rec = data as Record<string, unknown>;
   if ('error' in rec && rec.error) return null;
   if (rec.ok !== true) return null;
-  if (typeof rec.status === 'string' && rec.status !== 'captured' && rec.status !== 'verified') {
+  if ('status' in rec && rec.status !== 'captured' && rec.status !== 'verified') {
     return null;
   }
-  if (
-    expectedTopupId &&
-    typeof rec.topup_id === 'string' &&
-    rec.topup_id.trim() &&
-    rec.topup_id.trim() !== expectedTopupId
-  ) {
+  if (expectedTopupId && rec.topup_id !== expectedTopupId) return null;
+  if (typeof rec.already_captured !== 'boolean') return null;
+  if (typeof rec.balance_after_paise !== 'number' || !Number.isSafeInteger(rec.balance_after_paise))
     return null;
-  }
-  const balanceAfter = Number(rec.balance_after_paise);
+  const balanceAfter = rec.balance_after_paise;
   if (!Number.isFinite(balanceAfter) || balanceAfter < 0) return null;
   const cashBalance =
     rec.cash_balance_paise !== undefined && rec.cash_balance_paise !== null
@@ -223,42 +224,10 @@ export async function verifyWalletTopupPayment(
         : error?.message || 'Could not verify payment.';
     throw new Error(msg);
   }
-  if (!data || typeof data !== 'object' || Array.isArray(data)) {
-    throw new Error('Invalid payment verification response. Check wallet activity before retrying.');
-  }
-  const rec = data as Record<string, unknown>;
-  if (rec.ok !== true) {
-    throw new Error('Payment verification is pending or incomplete. Check wallet activity before retrying.');
-  }
-  if (typeof rec.status === 'string' && rec.status !== 'captured' && rec.status !== 'verified') {
-    throw new Error('Payment verification is not yet captured. Check wallet activity before retrying.');
-  }
-  if (
-    topupId &&
-    typeof rec.topup_id === 'string' &&
-    rec.topup_id.trim() &&
-    rec.topup_id.trim() !== topupId
-  ) {
-    throw new Error('Payment verification top-up mismatch. Check wallet activity before retrying.');
-  }
-  const balanceAfter = Number(rec.balance_after_paise);
-  if (!Number.isFinite(balanceAfter) || balanceAfter < 0) {
-    throw new Error('Verified balance unavailable from server. Check wallet activity before retrying.');
-  }
-  const cashBalance =
-    rec.cash_balance_paise !== undefined && rec.cash_balance_paise !== null
-      ? Number(rec.cash_balance_paise)
-      : null;
-  if (cashBalance !== null && (!Number.isFinite(cashBalance) || cashBalance < 0)) {
-    throw new Error('Verified cash balance malformed. Check wallet activity before retrying.');
-  }
-  return {
-    ok: true as const,
-    topup_id: typeof rec.topup_id === 'string' ? rec.topup_id : null,
-    already_captured: rec.already_captured === true,
-    cash_balance_paise: cashBalance,
-    balance_after_paise: Math.round(balanceAfter)
-  };
+  const verified = validateWalletTopupVerificationResult(data, topupId);
+  if (!verified)
+    throw new Error('Payment is not confirmed. Check wallet activity before retrying.');
+  return verified;
 }
 
 export async function payBookingFeeUsingWallet(params: {

@@ -256,8 +256,19 @@ export function resolveSalonPrimaryAction(params: {
   openEval: ShopOpenEvaluation;
   hasActiveTicket: boolean;
   activeTicketShopId?: string | null;
+  preferAppointment?: boolean;
 }): SalonPrimaryAction {
-  const { shop, openEval, hasActiveTicket, activeTicketShopId } = params;
+  const { shop, openEval, hasActiveTicket, activeTicketShopId, preferAppointment } = params;
+
+  if (preferAppointment && shop.supports_appointments !== false) {
+    return {
+      kind: 'book_appointment',
+      label: 'Book Appointment',
+      disabled: false,
+      icon: 'calendar-outline',
+      targetMode: 'appointment'
+    };
+  }
 
   if (hasActiveTicket && activeTicketShopId === shop.id) {
     return {

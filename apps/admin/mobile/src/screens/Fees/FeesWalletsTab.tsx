@@ -361,7 +361,7 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
           {/* Primary Dark Brown & Gold Card */}
           <View style={styles.heroCard}>
             <View style={styles.heroTop}>
-              <AppText variant="caption" weight="800" style={{ color: '#C9A968' }}>
+              <AppText variant="caption" weight="800" style={styles.heroTitle}>
                 TOTAL CUSTOMER WALLET FUNDS
               </AppText>
               {summary?.settings ? (
@@ -501,29 +501,29 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
             ) : (
               <View style={styles.analyticsGrid}>
                 <View style={styles.analyticsRow}>
-                  <AppText variant="caption" color="secondary">
+                  <AppText variant="caption" color="secondary" style={styles.analyticsLabel}>
                     Daily / Weekly / Monthly Recharges
                   </AppText>
-                  <AppText variant="caption" weight="700">
+                  <AppText variant="caption" weight="700" style={styles.analyticsValue}>
                     {formatCurrencyINR(analytics.dailyRechargePaise)} /{' '}
                     {formatCurrencyINR(analytics.weeklyRechargePaise)} /{' '}
                     {formatCurrencyINR(analytics.monthlyRechargePaise)}
                   </AppText>
                 </View>
                 <View style={styles.analyticsRow}>
-                  <AppText variant="caption" color="secondary">
+                  <AppText variant="caption" color="secondary" style={styles.analyticsLabel}>
                     Wallet Fee Usage / Promo Credit Usage
                   </AppText>
-                  <AppText variant="caption" weight="700">
+                  <AppText variant="caption" weight="700" style={styles.analyticsValue}>
                     {formatCurrencyINR(analytics.walletFeeUsagePaise)} /{' '}
                     {formatCurrencyINR(analytics.promoCreditUsagePaise)}
                   </AppText>
                 </View>
                 <View style={styles.analyticsRow}>
-                  <AppText variant="caption" color="secondary">
+                  <AppText variant="caption" color="secondary" style={styles.analyticsLabel}>
                     Success / Failure Rate
                   </AppText>
-                  <AppText variant="caption" weight="700">
+                  <AppText variant="caption" weight="700" style={styles.analyticsValue}>
                     {analytics.successRatePct}% / {analytics.failureRatePct}%
                   </AppText>
                 </View>
@@ -632,7 +632,7 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
                 activeOpacity={0.82}
               >
                 <View style={styles.walletDirTop}>
-                  <View>
+                  <View style={styles.walletDirIdentity}>
                     <AppText variant="body" weight="800">
                       {item.customer_name}
                     </AppText>
@@ -653,12 +653,12 @@ export function FeesWalletsTab({ lang, adminScope = 'super_admin' }: FeesWallets
                 </View>
 
                 <View style={styles.walletDirBottom}>
-                  <AppText variant="caption" color="secondary">
+                  <AppText variant="caption" color="secondary" style={styles.walletDirMeta}>
                     Cash {formatCurrencyINR(item.cash_paise)} • Credits{' '}
                     {formatCurrencyINR(item.credits_paise)}
                   </AppText>
                   <View style={styles.availRow}>
-                    <AppText variant="caption" weight="800" style={{ color: '#3B2115' }}>
+                    <AppText variant="caption" weight="800" style={styles.availAmount}>
                       {formatCurrencyINR(getAvailableWalletBalancePaise(item), 2)}
                     </AppText>
                     <Ionicons name="chevron-forward" size={16} color="#684127" />
@@ -983,19 +983,28 @@ const styles = StyleSheet.create({
   },
   heroTop: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
-    alignItems: 'center'
+    alignItems: 'center',
+    gap: 8
+  },
+  heroTitle: {
+    color: '#C9A968',
+    flex: 1,
+    minWidth: 0
   },
   modeTag: {
     backgroundColor: '#C9A968',
     borderRadius: 999,
     paddingHorizontal: 8,
-    paddingVertical: 3
+    paddingVertical: 3,
+    flexShrink: 0
   },
   heroBreakdown: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 12,
     paddingTop: 6,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: 'rgba(201, 169, 104, 0.35)'
@@ -1016,9 +1025,20 @@ const styles = StyleSheet.create({
   analyticsGrid: { gap: 8 },
   analyticsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 8
+  },
+  analyticsLabel: {
+    flex: 1,
+    minWidth: 140
+  },
+  analyticsValue: {
+    flexShrink: 0,
+    paddingLeft: 8,
+    paddingRight: 2,
+    textAlign: 'right'
   },
   searchRow: {
     flexDirection: 'row',
@@ -1031,7 +1051,8 @@ const styles = StyleSheet.create({
     borderColor: '#D6CBBF',
     borderRadius: 10,
     paddingHorizontal: 10,
-    height: 42,
+    paddingVertical: 8,
+    minHeight: 42,
     fontSize: 13,
     color: '#211C18',
     backgroundColor: '#FAF8F3'
@@ -1069,21 +1090,44 @@ const styles = StyleSheet.create({
   walletDirTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center'
+    alignItems: 'flex-start',
+    gap: 8
+  },
+  walletDirIdentity: {
+    flex: 1,
+    minWidth: 0
   },
   statusBadge: {
     borderRadius: 999,
     paddingHorizontal: 8,
-    paddingVertical: 3
+    paddingVertical: 3,
+    flexShrink: 0
   },
   statusActive: { backgroundColor: '#DCFCE7' },
   statusFrozen: { backgroundColor: '#FEE2E2' },
   walletDirBottom: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
-    alignItems: 'center'
+    alignItems: 'center',
+    gap: 8
   },
-  availRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  walletDirMeta: {
+    flex: 1,
+    minWidth: 0
+  },
+  availRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    flexShrink: 0,
+    paddingLeft: 8,
+    paddingRight: 2
+  },
+  availAmount: {
+    color: '#3B2115',
+    flexShrink: 0
+  },
   listRow: {
     paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -1103,6 +1147,8 @@ const styles = StyleSheet.create({
   },
   rowAmount: {
     flexShrink: 0,
+    paddingLeft: 8,
+    paddingRight: 2,
     textAlign: 'right'
   },
   adjBtnRow: { flexDirection: 'row', gap: 8, marginTop: 6 },

@@ -11,12 +11,9 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { formatCurrencyINR, formatDynamicConvenienceFeeCopy } from '@quickcut/shared';
-import { AppText, Button, TrimlyLogo } from '@quickcut/ui';
-import {
-  ANIMATION_COLORS,
-  ANIMATION_DURATIONS,
-  triggerTrimlyHaptic
-} from './animationConfig';
+import { AppText, Button } from '@quickcut/ui';
+import { TrimlyLogo } from '../Brand';
+import { ANIMATION_COLORS, ANIMATION_DURATIONS, triggerTrimlyHaptic } from './animationConfig';
 
 export interface ReceiptPrinterAnimationPayload {
   eventId: string;
@@ -151,7 +148,9 @@ export function ReceiptPrinterAnimation({
       `Service Amount: ${formatCurrencyINR(payload.serviceAmountPaise, 2)}`,
       feeCopy.label,
       payload.discountPaise ? `Discount: -${formatCurrencyINR(payload.discountPaise, 2)}` : null,
-      payload.walletUsedPaise ? `Wallet Used: ${formatCurrencyINR(payload.walletUsedPaise, 2)}` : null,
+      payload.walletUsedPaise
+        ? `Wallet Used: ${formatCurrencyINR(payload.walletUsedPaise, 2)}`
+        : null,
       `Total: ${formatCurrencyINR(payload.totalAmountPaise, 2)}`,
       `Paid Online: ${formatCurrencyINR(payload.amountPaidPaise, 2)}`,
       payload.remainingAtSalonPaise
@@ -178,7 +177,11 @@ export function ReceiptPrinterAnimation({
           <View style={styles.printerUnit}>
             <View style={styles.printerHead}>
               <View style={styles.slot} />
-              <AppText variant="micro" weight="800" style={{ color: ANIMATION_COLORS.gold, letterSpacing: 1 }}>
+              <AppText
+                variant="micro"
+                weight="800"
+                style={{ color: ANIMATION_COLORS.gold, letterSpacing: 1 }}
+              >
                 TRIMLY RECEIPT PRINTER
               </AppText>
             </View>
@@ -192,7 +195,12 @@ export function ReceiptPrinterAnimation({
               >
                 <View style={styles.receiptHeader}>
                   <TrimlyLogo variant="transparent" size={30} accessibilityLabel="Trimly" />
-                  <AppText variant="subheading" weight="800" style={{ color: ANIMATION_COLORS.brown }} align="center">
+                  <AppText
+                    variant="subheading"
+                    weight="800"
+                    style={{ color: ANIMATION_COLORS.brown }}
+                    align="center"
+                  >
                     {payload.salonName}
                   </AppText>
                   <Animated.View style={[styles.statusBadge, { opacity: checkOpacity }]}>
@@ -207,7 +215,9 @@ export function ReceiptPrinterAnimation({
 
                 <View style={styles.section}>
                   <ReceiptRow label="Transaction Ref" value={payload.transactionRef} selectable />
-                  {payload.bookingId ? <ReceiptRow label="Booking ID" value={payload.bookingId} selectable /> : null}
+                  {payload.bookingId ? (
+                    <ReceiptRow label="Booking ID" value={payload.bookingId} selectable />
+                  ) : null}
                   <ReceiptRow label="Date & Time" value={payload.dateTimeLabel} />
                   <ReceiptRow label="Details" value={payload.serviceDetails} />
                   <ReceiptRow label="Method" value={payload.paymentMethod} />
@@ -216,10 +226,15 @@ export function ReceiptPrinterAnimation({
                 <View style={styles.dotted} />
 
                 <View style={styles.section}>
-                  <ReceiptRow label="Service amount" value={formatCurrencyINR(payload.serviceAmountPaise, 2)} />
+                  <ReceiptRow
+                    label="Service amount"
+                    value={formatCurrencyINR(payload.serviceAmountPaise, 2)}
+                  />
                   <ReceiptRow
                     label="Convenience fee"
-                    value={feeCopy.isFree ? 'FREE' : formatCurrencyINR(payload.convenienceFeePaise, 2)}
+                    value={
+                      feeCopy.isFree ? 'FREE' : formatCurrencyINR(payload.convenienceFeePaise, 2)
+                    }
                     highlight={feeCopy.isFree && isVerified}
                   />
                   {feeCopy.explanation ? (
@@ -235,9 +250,16 @@ export function ReceiptPrinterAnimation({
                     />
                   ) : null}
                   {payload.walletUsedPaise ? (
-                    <ReceiptRow label="Wallet used" value={formatCurrencyINR(payload.walletUsedPaise, 2)} />
+                    <ReceiptRow
+                      label="Wallet used"
+                      value={formatCurrencyINR(payload.walletUsedPaise, 2)}
+                    />
                   ) : null}
-                  <ReceiptRow label="Total amount" value={formatCurrencyINR(payload.totalAmountPaise, 2)} bold />
+                  <ReceiptRow
+                    label="Total amount"
+                    value={formatCurrencyINR(payload.totalAmountPaise, 2)}
+                    bold
+                  />
                   <ReceiptRow
                     label={isVerified ? 'Paid now' : 'Amount'}
                     value={formatCurrencyINR(payload.amountPaidPaise, 2)}
@@ -262,7 +284,12 @@ export function ReceiptPrinterAnimation({
             {onViewBooking && payload.bookingId ? (
               <Button label="View Booking" variant="primary" fullWidth onPress={onViewBooking} />
             ) : null}
-            <Button label="Share Receipt (Text)" variant="outline" fullWidth onPress={() => void handleShare()} />
+            <Button
+              label="Share Receipt (Text)"
+              variant="outline"
+              fullWidth
+              onPress={() => void handleShare()}
+            />
             <TouchableOpacity onPress={onDone} style={styles.doneBtn} accessibilityRole="button">
               <AppText variant="caption" weight="700" style={{ color: ANIMATION_COLORS.gold }}>
                 Done
@@ -360,11 +387,22 @@ const styles = StyleSheet.create({
   receiptHeader: { alignItems: 'center', gap: 4 },
   statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
   dotted: { borderTopWidth: 1.2, borderStyle: 'dashed', borderColor: ANIMATION_COLORS.gold },
-  dottedBottom: { borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: ANIMATION_COLORS.paperBorder, marginTop: 4 },
+  dottedBottom: {
+    borderTopWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: ANIMATION_COLORS.paperBorder,
+    marginTop: 4
+  },
   section: { gap: 6 },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
   paperMuted: { color: ANIMATION_COLORS.textSecondary },
   feeNote: { fontStyle: 'italic', lineHeight: 16, color: ANIMATION_COLORS.textSecondary },
   actions: { gap: 8 },
-  doneBtn: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 22, minHeight: 44, justifyContent: 'center' }
+  doneBtn: {
+    alignSelf: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 22,
+    minHeight: 44,
+    justifyContent: 'center'
+  }
 });

@@ -1,10 +1,16 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
-import { TrimlyLogo } from '@quickcut/ui';
+import { TrimlyLogo } from '../../Brand';
 import { type AnimationProps, useLinearLoop } from './shared';
 
 // 21. Scissors Cutting (Exclusive Trimly Animation)
-export function ScissorsCutting({ size, goldColor, primaryColor, active, reducedMotion }: AnimationProps) {
+export function ScissorsCutting({
+  size,
+  goldColor,
+  primaryColor,
+  active,
+  reducedMotion
+}: AnimationProps) {
   const snip = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!active || reducedMotion) {
@@ -13,8 +19,18 @@ export function ScissorsCutting({ size, goldColor, primaryColor, active, reduced
     }
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(snip, { toValue: 1, duration: 300, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-        Animated.timing(snip, { toValue: 0, duration: 240, easing: Easing.in(Easing.cubic), useNativeDriver: true }),
+        Animated.timing(snip, {
+          toValue: 1,
+          duration: 300,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true
+        }),
+        Animated.timing(snip, {
+          toValue: 0,
+          duration: 240,
+          easing: Easing.in(Easing.cubic),
+          useNativeDriver: true
+        }),
         Animated.delay(120)
       ])
     );
@@ -107,7 +123,13 @@ export function ScissorsCutting({ size, goldColor, primaryColor, active, reduced
 }
 
 // 22. Moving Salon Comb (Exclusive Trimly Animation)
-export function MovingComb({ size, goldColor, primaryColor, active, reducedMotion }: AnimationProps) {
+export function MovingComb({
+  size,
+  goldColor,
+  primaryColor,
+  active,
+  reducedMotion
+}: AnimationProps) {
   const sweep = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!active || reducedMotion) {
@@ -116,8 +138,18 @@ export function MovingComb({ size, goldColor, primaryColor, active, reducedMotio
     }
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(sweep, { toValue: 1, duration: 850, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-        Animated.timing(sweep, { toValue: 0, duration: 850, easing: Easing.inOut(Easing.sin), useNativeDriver: true })
+        Animated.timing(sweep, {
+          toValue: 1,
+          duration: 850,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true
+        }),
+        Animated.timing(sweep, {
+          toValue: 0,
+          duration: 850,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true
+        })
       ])
     );
     loop.start();
@@ -128,14 +160,40 @@ export function MovingComb({ size, goldColor, primaryColor, active, reducedMotio
   const combSpineH = Math.max(6, Math.round(size * 0.12));
   const toothH = Math.max(10, Math.round(size * 0.24));
   const toothW = Math.max(2, Math.round(combW / 15));
-  const shiftX = sweep.interpolate({ inputRange: [0, 1], outputRange: [-size * 0.12, size * 0.12] });
-  const tilt = sweep.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['-6deg', '0deg', '6deg'] });
+  const shiftX = sweep.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-size * 0.12, size * 0.12]
+  });
+  const tilt = sweep.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: ['-6deg', '0deg', '6deg']
+  });
 
   return (
     <View style={[styles.center, { width: Math.round(size * 1.15), height: size }]}>
-      <Animated.View style={{ width: combW, alignItems: 'center', transform: [{ translateX: shiftX }, { rotate: tilt }] }}>
-        <View style={{ width: combW, height: combSpineH, borderRadius: combSpineH / 2, backgroundColor: goldColor }} />
-        <View style={{ width: combW - 4, flexDirection: 'row', justifyContent: 'space-between', marginTop: -1 }}>
+      <Animated.View
+        style={{
+          width: combW,
+          alignItems: 'center',
+          transform: [{ translateX: shiftX }, { rotate: tilt }]
+        }}
+      >
+        <View
+          style={{
+            width: combW,
+            height: combSpineH,
+            borderRadius: combSpineH / 2,
+            backgroundColor: goldColor
+          }}
+        />
+        <View
+          style={{
+            width: combW - 4,
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            marginTop: -1
+          }}
+        >
           {Array.from({ length: 9 }).map((_, i) => (
             <View
               key={`th-${i}`}
@@ -166,8 +224,18 @@ export function RotatingTrimlyLogo({ size, goldColor, active, reducedMotion }: A
     }
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 1.07, duration: 850, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0.96, duration: 850, easing: Easing.inOut(Easing.sin), useNativeDriver: true })
+        Animated.timing(pulse, {
+          toValue: 1.07,
+          duration: 850,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true
+        }),
+        Animated.timing(pulse, {
+          toValue: 0.96,
+          duration: 850,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true
+        })
       ])
     );
     loop.start();
@@ -191,14 +259,24 @@ export function RotatingTrimlyLogo({ size, goldColor, active, reducedMotion }: A
         }}
       />
       <Animated.View style={{ transform: [{ scale: pulse }] }}>
-        <TrimlyLogo variant="transparent" size={Math.round(size * 0.68)} accessibilityLabel="Trimly" />
+        <TrimlyLogo
+          variant="transparent"
+          size={Math.round(size * 0.68)}
+          accessibilityLabel="Trimly"
+        />
       </Animated.View>
     </View>
   );
 }
 
 // 24. Rotating Barber Pole (Trimly brown, cream & gold stripes)
-export function BarberPole({ size, goldColor, primaryColor, active, reducedMotion }: AnimationProps) {
+export function BarberPole({
+  size,
+  goldColor,
+  primaryColor,
+  active,
+  reducedMotion
+}: AnimationProps) {
   const scroll = useLinearLoop(1200, active, reducedMotion, 0);
   const poleW = Math.max(22, Math.round(size * 0.42));
   const poleH = Math.max(48, Math.round(size * 0.86));
@@ -208,7 +286,16 @@ export function BarberPole({ size, goldColor, primaryColor, active, reducedMotio
 
   return (
     <View style={[styles.center, { width: size, height: size }]}>
-      <View style={{ width: poleW + 8, height: capH, borderRadius: 4, backgroundColor: goldColor, borderWidth: 1, borderColor: primaryColor }} />
+      <View
+        style={{
+          width: poleW + 8,
+          height: capH,
+          borderRadius: 4,
+          backgroundColor: goldColor,
+          borderWidth: 1,
+          borderColor: primaryColor
+        }}
+      />
       <View
         style={{
           width: poleW,
@@ -235,7 +322,16 @@ export function BarberPole({ size, goldColor, primaryColor, active, reducedMotio
           ))}
         </Animated.View>
       </View>
-      <View style={{ width: poleW + 8, height: capH, borderRadius: 4, backgroundColor: goldColor, borderWidth: 1, borderColor: primaryColor }} />
+      <View
+        style={{
+          width: poleW + 8,
+          height: capH,
+          borderRadius: 4,
+          backgroundColor: goldColor,
+          borderWidth: 1,
+          borderColor: primaryColor
+        }}
+      />
     </View>
   );
 }
@@ -250,9 +346,19 @@ export function GoldenLogoReveal({ size, goldLightColor, active, reducedMotion }
     }
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(reveal, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+        Animated.timing(reveal, {
+          toValue: 1,
+          duration: 900,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true
+        }),
         Animated.delay(550),
-        Animated.timing(reveal, { toValue: 0.35, duration: 600, easing: Easing.inOut(Easing.quad), useNativeDriver: true })
+        Animated.timing(reveal, {
+          toValue: 0.35,
+          duration: 600,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true
+        })
       ])
     );
     loop.start();
@@ -264,9 +370,18 @@ export function GoldenLogoReveal({ size, goldLightColor, active, reducedMotion }
   const sheenX = reveal.interpolate({ inputRange: [0, 1], outputRange: [-size * 0.9, size * 0.9] });
 
   return (
-    <View style={[styles.center, { width: size, height: size, overflow: 'hidden', borderRadius: size * 0.22 }]}>
+    <View
+      style={[
+        styles.center,
+        { width: size, height: size, overflow: 'hidden', borderRadius: size * 0.22 }
+      ]}
+    >
       <Animated.View style={{ opacity, transform: [{ scale }] }}>
-        <TrimlyLogo variant="transparent" size={Math.round(size * 0.88)} accessibilityLabel="Trimly" />
+        <TrimlyLogo
+          variant="transparent"
+          size={Math.round(size * 0.88)}
+          accessibilityLabel="Trimly"
+        />
       </Animated.View>
       <Animated.View
         pointerEvents="none"

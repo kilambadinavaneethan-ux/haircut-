@@ -42,6 +42,8 @@ export interface ThemeProviderProps {
   customDarkTheme?: UITheme;
   /** Optional isolated storage namespace so Customer theme never conflicts with other apps. */
   storageNamespace?: string;
+  /** Optional lock keeping an app permanently English-only and migrating any saved 'ta' to 'en'. */
+  forceEnglish?: boolean;
 }
 
 function resolveMode(
@@ -67,7 +69,8 @@ export function ThemeProvider({
   defaultPreference,
   customLightTheme,
   customDarkTheme,
-  storageNamespace
+  storageNamespace,
+  forceEnglish = false
 }: ThemeProviderProps) {
   const effectiveStorage = React.useMemo(
     () => (storageNamespace ? createExpoSupabaseStorage(storageNamespace) : storage),
@@ -99,6 +102,15 @@ export function ThemeProvider({
             mode?: unknown;
             language?: unknown;
           };
+          const migratedPref: ThemePreference =
+            value.themePreference === 'system' ||
+            value.themePreference === 'light' ||
+            value.themePreference === 'dark'
+              ? value.themePreference
+              : value.mode === 'dark' || value.mode === 'light'
+                ? value.mode
+                : fallbackPref;
+
           if (
             value.themePreference === 'system' ||
             value.themePreference === 'light' ||
@@ -108,7 +120,25 @@ export function ThemeProvider({
           } else if (value.mode === 'dark' || value.mode === 'light') {
             setThemePreference(value.mode);
           }
-          setLanguage(value.language === 'ta' ? 'ta' : 'en');
+
+          if (forceEnglish) {
+            setLanguage('en');
+            if (value.language === 'ta') {
+              // Safely migrate previously saved Tamil preference to English while preserving theme
+              void Promise.resolve(
+                effectiveStorage.setItem(
+                  'preferences',
+                  JSON.stringify({
+                    mode: resolveMode(migratedPref, readSystemScheme()),
+                    themePreference: migratedPref,
+                    language: 'en'
+                  })
+                )
+              ).catch(() => undefined);
+            }
+          } else {
+            setLanguage(value.language === 'ta' ? 'ta' : 'en');
+          }
         }
       } catch {
         /* Use device defaults */
@@ -117,7 +147,7 @@ export function ThemeProvider({
     return () => {
       alive = false;
     };
-  }, [effectiveStorage]);
+  }, [effectiveStorage, fallbackPref, forceEnglish]);
 
   // Listen immediately to live OS theme changes + foreground resume (Android/iOS)
   useEffect(() => {
@@ -172,8 +202,13 @@ export function ThemeProvider({
       nextPref = patch.mode;
     }
 
-    const nextLang: Language =
-      patch.language === 'ta' ? 'ta' : patch.language === 'en' ? 'en' : language;
+    const nextLang: Language = forceEnglish
+      ? 'en'
+      : patch.language === 'ta'
+        ? 'ta'
+        : patch.language === 'en'
+          ? 'en'
+          : language;
     if (nextLang !== language) {
       setLanguage(nextLang);
     }
@@ -209,14 +244,16 @@ export function ThemeProvider({
   const display: Display = {
     mode: resolvedMode,
     themePreference,
-    language
+    language: forceEnglish ? 'en' : language
   };
 
   const activeTheme =
     resolvedMode === 'dark' ? (customDarkTheme ?? darkTheme) : (customLightTheme ?? lightTheme);
 
+  const effectiveLang: Language = forceEnglish ? 'en' : language;
+
   return (
-    <Preferences.Provider value={{ display, change, t: key => translate(key, language) }}>
+    <Preferences.Provider value={{ display, change, t: key => translate(key, effectiveLang) }}>
       <ThemeContext.Provider value={activeTheme}>
         <TabMeasurementProvider>
           {children}

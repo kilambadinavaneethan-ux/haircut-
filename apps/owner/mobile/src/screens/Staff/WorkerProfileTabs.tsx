@@ -222,11 +222,23 @@ export function WorkerProfileTabs({
               <AppText variant="body" weight="700" style={{ flex: 1 }}>{sk.service_name}</AppText>
               <StatusPill label={`${sk.completed_count} done`} tone="neutral" />
             </View>
-            <AppText variant="caption" color="secondary">
-              {sk.avg_rating != null
-                ? `Rating: ${sk.avg_rating.toFixed(1)}★${sk.performance_pct != null ? ` · ${Math.round(sk.performance_pct)}%` : ''}`
-                : 'Verified service count recorded · No individual service rating yet'}
-            </AppText>
+            {sk.avg_rating != null ? (
+              <View style={styles.inlineRatingRow}>
+                <AppText variant="caption" color="secondary">
+                  Rating: {sk.avg_rating.toFixed(1)}
+                </AppText>
+                <Ionicons name="star" size={12} color={theme.colors.accent} />
+                {sk.performance_pct != null ? (
+                  <AppText variant="caption" color="secondary">
+                    · {Math.round(sk.performance_pct)}%
+                  </AppText>
+                ) : null}
+              </View>
+            ) : (
+              <AppText variant="caption" color="secondary">
+                Verified service count recorded · No individual service rating yet
+              </AppText>
+            )}
           </Card>
         ))}
       </View>
@@ -290,9 +302,14 @@ export function WorkerProfileTabs({
               <AppText variant="caption" color="secondary">
                 Visits: {item.verified_completed_services}
               </AppText>
-              <AppText variant="caption" color="secondary">
-                Rating: {item.rating_during_employment != null ? `${item.rating_during_employment.toFixed(1)}★` : '—'}
-              </AppText>
+              <View style={styles.inlineRatingRow}>
+                <AppText variant="caption" color="secondary">
+                  Rating: {item.rating_during_employment != null ? item.rating_during_employment.toFixed(1) : '—'}
+                </AppText>
+                {item.rating_during_employment != null ? (
+                  <Ionicons name="star" size={12} color={theme.colors.accent} />
+                ) : null}
+              </View>
             </View>
           </Card>
         ))}
@@ -330,7 +347,10 @@ export function WorkerProfileTabs({
             const pct = totalDist > 0 ? (cnt / totalDist) * 100 : 0;
             return (
               <View key={star} style={styles.distRow}>
-                <AppText variant="caption" weight="700" style={{ width: 28 }}>{star}★</AppText>
+                <View style={styles.distStarLabel}>
+                  <AppText variant="caption" weight="700">{star}</AppText>
+                  <Ionicons name="star" size={11} color={theme.colors.accent} />
+                </View>
                 <View style={{ flex: 1 }}>
                   <ProgressBar value={pct} color={theme.colors.accent} />
                 </View>
@@ -355,7 +375,10 @@ export function WorkerProfileTabs({
         reviews.map(rv => (
           <Card key={rv.id} style={styles.reviewCard}>
             <View style={styles.skillHeader}>
-              <AppText variant="body" weight="800" color="accent">{rv.rating}.0 ★</AppText>
+              <View style={styles.inlineRatingRow}>
+                <AppText variant="body" weight="800" color="accent">{rv.rating}.0</AppText>
+                <Ionicons name="star" size={14} color={theme.colors.accent} />
+              </View>
               <AppText variant="micro" color="muted">
                 Verified Customer · {formatDateLabel(rv.created_at)}
               </AppText>
@@ -381,14 +404,30 @@ const styles = StyleSheet.create({
   metricHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   barTrack: { height: 6, borderRadius: 999, overflow: 'hidden' },
   barFill: { height: 6, borderRadius: 999 },
-  repeatGrid: { flexDirection: 'row', gap: 8, marginBottom: 4 },
-  repeatBox: { flex: 1, borderWidth: 1, borderRadius: 12, padding: 10, alignItems: 'center', gap: 2 },
+  repeatGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
+  repeatBox: {
+    flex: 1,
+    minWidth: 72,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 10,
+    alignItems: 'center',
+    gap: 2
+  },
   tagsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   skillCard: { gap: 4, padding: 12 },
-  skillHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  skillHeader: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8
+  },
+  inlineRatingRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 3 },
   histCard: { gap: 6, padding: 12 },
   histHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  histStatsRow: { flexDirection: 'row', gap: 16 },
+  histStatsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, alignItems: 'center' },
   distRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  distStarLabel: { flexDirection: 'row', alignItems: 'center', gap: 2, minWidth: 28 },
   reviewCard: { gap: 6, padding: 12 }
 });

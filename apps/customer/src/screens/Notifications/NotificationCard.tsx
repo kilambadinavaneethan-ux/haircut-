@@ -24,7 +24,7 @@ const CARD_PALETTE = {
     borderUnread: '#7A5D36',
     title: '#FFF9F0',
     body: '#C9BDB2',
-    muted: '#9A8D82',
+    muted: '#C9BDB3',
     gold: '#E5B967',
     iconReadBg: '#312620',
     iconUnreadBg: '#E5B967',
@@ -42,8 +42,8 @@ const CARD_PALETTE = {
     borderRead: '#E6DDD2',
     borderUnread: '#DFC085',
     title: '#281B16',
-    body: '#766B63',
-    muted: '#92857C',
+    body: '#60554F',
+    muted: '#71675F',
     gold: '#B68A3A',
     iconReadBg: '#F3ECE2',
     iconUnreadBg: '#E5B967',
@@ -57,7 +57,16 @@ const CARD_PALETTE = {
   }
 } as const;
 
+const categoryTints = {
+  queue: '#FBE7DD',
+  appointments: '#EEE8F7',
+  wallet: '#DDF4E9',
+  payments: '#E2EDFC',
+  offers: '#FFE8BA',
+  updates: '#F3EAE0'
+} as const;
 interface NotificationCardProps {
+  animationsEnabled: boolean;
   item: EnrichedNotification;
   language: Language;
   selected: boolean;
@@ -74,6 +83,7 @@ interface NotificationCardProps {
 }
 
 export function NotificationCard({
+  animationsEnabled,
   item,
   language,
   selected,
@@ -102,11 +112,11 @@ export function NotificationCard({
       translateX.stopAnimation();
       Animated.timing(translateX, {
         toValue: 0,
-        duration: 140,
+        duration: animationsEnabled ? 140 : 0,
         useNativeDriver: true
       }).start();
     }
-  }, [isSwipedOpen, resetSignal, item.id, translateX]);
+  }, [animationsEnabled, isSwipedOpen, resetSignal, item.id, translateX]);
 
   // Hard reset to 0 when recycled across different notification IDs
   useEffect(() => {
@@ -116,6 +126,11 @@ export function NotificationCard({
 
   const snapBack = () => {
     isDraggingRef.current = false;
+    if (!animationsEnabled) {
+      translateX.setValue(0);
+      onSwipeClose(item.id);
+      return;
+    }
     Animated.spring(translateX, {
       toValue: 0,
       speed: 26,
@@ -142,7 +157,7 @@ export function NotificationCard({
             isDraggingRef.current = false;
             Animated.timing(translateX, {
               toValue: -220,
-              duration: 160,
+              duration: animationsEnabled ? 160 : 0,
               useNativeDriver: true
             }).start(() => {
               translateX.setValue(0);
@@ -162,7 +177,16 @@ export function NotificationCard({
           snapBack();
         }
       }),
-    [item, multiSelectMode, onSwipeClose, onSwipeDelete, onSwipeStart, onSwipeToggleRead, translateX]
+    [
+      animationsEnabled,
+      item,
+      multiSelectMode,
+      onSwipeClose,
+      onSwipeDelete,
+      onSwipeStart,
+      onSwipeToggleRead,
+      translateX
+    ]
   );
 
   // Opacity stays strictly 0 at rest — gold & red panels ONLY appear during an active swipe!
@@ -179,11 +203,7 @@ export function NotificationCard({
   });
 
   const cardBg = !item.read ? colors.unreadBg : colors.readBg;
-  const borderColor = selected
-    ? colors.gold
-    : !item.read
-      ? colors.borderUnread
-      : colors.borderRead;
+  const borderColor = selected ? colors.gold : !item.read ? colors.borderUnread : colors.borderRead;
 
   return (
     <View style={styles.container}>
@@ -223,10 +243,7 @@ export function NotificationCard({
       {/* Fully opaque foreground card seated cleanly above swipe layers */}
       <Animated.View
         {...panResponder.panHandlers}
-        style={[
-          styles.foregroundWrap,
-          { transform: [{ translateX }] }
-        ]}
+        style={[styles.foregroundWrap, { transform: [{ translateX }] }]}
       >
         <Pressable
           onPress={() => onPress(item)}
@@ -239,7 +256,7 @@ export function NotificationCard({
             {
               backgroundColor: cardBg,
               borderColor,
-              borderWidth: selected ? 1.8 : 1,
+              borderWidth: selected ? 1.8 : StyleSheet.hairlineWidth,
               transform: [{ scale: pressed ? 0.992 : 1 }]
             }
           ]}
@@ -251,35 +268,33 @@ export function NotificationCard({
               {
                 backgroundColor: selected
                   ? colors.iconUnreadBg
-                  : !item.read
-                    ? colors.iconUnreadBg
-                    : colors.iconReadBg
+                  : isDark
+                    ? colors.iconReadBg
+                    : categoryTints[item.category]
               }
             ]}
           >
             <Ionicons
               name={selected ? 'checkmark' : item.icon}
               size={20}
-              color={
-                selected || !item.read ? colors.iconUnreadFg : colors.iconReadFg
-              }
+              color={selected ? colors.iconUnreadFg : colors.iconReadFg}
             />
           </View>
 
           {/* CENTRE: Title, description, salon pill, timestamp */}
           <View style={styles.bodyCol}>
             <AppText
-              variant="caption"
+              variant="body"
               weight={!item.read ? '800' : '600'}
               numberOfLines={2}
-              style={{ color: colors.title, lineHeight: 19 }}
+              style={{ color: colors.title, lineHeight: 22 }}
             >
               {item.title}
             </AppText>
 
             {item.message ? (
               <AppText
-                variant="micro"
+                variant="caption"
                 numberOfLines={3}
                 style={{ color: colors.body, lineHeight: 18 }}
               >
@@ -398,7 +413,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 999,
-    maxWidth: 190
+    maxWidth: '100%'
   },
   rightCol: {
     alignItems: 'center',

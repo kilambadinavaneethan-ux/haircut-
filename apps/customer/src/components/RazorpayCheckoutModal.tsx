@@ -4,7 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { formatCurrencyINR, isStaging, TEST_PAYMENT_BANNER } from '@quickcut/shared';
-import { AppText, TrimlyLogo, useTheme } from '@quickcut/ui';
+import { AppText, useTheme } from '@quickcut/ui';
+import { TrimlyLogo } from './Brand';
 
 export interface RazorpaySuccessPayload {
   razorpay_payment_id: string;

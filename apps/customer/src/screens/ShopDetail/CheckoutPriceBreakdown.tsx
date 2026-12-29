@@ -5,7 +5,6 @@ import {
   calculateWalletDeduction,
   type CustomerWallet,
   type DualPaymentBreakdown,
-  formatCompactRupees,
   formatCurrencyINR,
   getAvailableWalletBalancePaise,
   type Language,
@@ -15,6 +14,7 @@ import {
 } from '@quickcut/shared';
 import { AppText, Button, ModalSheet, useTheme } from '@quickcut/ui';
 
+const exactINR = (paise: number) => formatCurrencyINR(paise, 2);
 const FEE_INFO_TITLE_EN = 'Why a convenience fee?';
 const FEE_INFO_DESC_EN =
   'This small fee helps us maintain and improve Trimly. Thank you for supporting us.';
@@ -65,7 +65,7 @@ export function CheckoutPriceBreakdown({
       ? language === 'ta'
         ? 'தள்ளுபடி'
         : 'Waived'
-      : formatCompactRupees(breakdown.convenienceFeePaise);
+      : exactINR(breakdown.convenienceFeePaise);
 
   const availableWalletPaise = getAvailableWalletBalancePaise(wallet);
   const walletBreakdown = calculateWalletDeduction(
@@ -159,7 +159,7 @@ export function CheckoutPriceBreakdown({
                     {service.name}
                   </AppText>
                   <AppText variant="caption" weight="600">
-                    {formatCompactRupees(Math.round(service.price * 100))}
+                    {exactINR(Math.round(service.price * 100))}
                   </AppText>
                 </View>
               ))}
@@ -172,7 +172,7 @@ export function CheckoutPriceBreakdown({
               {language === 'ta' ? 'சேவைத் தொகை' : 'Service amount'}
             </AppText>
             <AppText variant="caption" weight="600">
-              {formatCompactRupees(breakdown.finalServicePaise)}
+              {exactINR(breakdown.finalServicePaise)}
             </AppText>
           </View>
 
@@ -196,7 +196,7 @@ export function CheckoutPriceBreakdown({
               {language === 'ta' ? 'மொத்தத் தொகை' : 'Total payable'}
             </AppText>
             <AppText variant="body" weight="800" color="primary">
-              {formatCompactRupees(breakdown.grossTotalPaise)}
+              {exactINR(breakdown.grossTotalPaise)}
             </AppText>
           </View>
 
@@ -206,7 +206,7 @@ export function CheckoutPriceBreakdown({
                 {language === 'ta' ? 'Trimly கிரெடிட்ஸ்' : 'Trimly Credits applied'}
               </AppText>
               <AppText variant="caption" weight="700" color="success">
-                -{formatCompactRupees(breakdown.walletCreditsUsedPaise)}
+                -{exactINR(breakdown.walletCreditsUsedPaise)}
               </AppText>
             </View>
           ) : null}
@@ -217,7 +217,7 @@ export function CheckoutPriceBreakdown({
                 {language === 'ta' ? 'Trimly பணம்' : 'Trimly Cash applied'}
               </AppText>
               <AppText variant="caption" weight="700" color="success">
-                -{formatCompactRupees(breakdown.walletCashUsedPaise)}
+                -{exactINR(breakdown.walletCashUsedPaise)}
               </AppText>
             </View>
           ) : null}
@@ -237,7 +237,7 @@ export function CheckoutPriceBreakdown({
               weight="800"
               style={{ color: isDark ? theme.colors.accent : theme.colors.ink }}
             >
-              {formatCompactRupees(
+              {exactINR(
                 breakdown.totalWalletUsedPaise > 0
                   ? breakdown.razorpayDuePaise
                   : breakdown.payOnlineNowPaise
@@ -250,7 +250,7 @@ export function CheckoutPriceBreakdown({
               {language === 'ta' ? 'சலூனில் செலுத்த வேண்டியது' : 'Pay at salon'}
             </AppText>
             <AppText variant="caption" weight="600">
-              {formatCompactRupees(breakdown.payAtSalonPaise)}
+              {exactINR(breakdown.payAtSalonPaise)}
             </AppText>
           </View>
 
@@ -360,11 +360,7 @@ export function CheckoutPriceBreakdown({
             <AppText variant="caption" color="secondary">
               {language === 'ta' ? 'தற்போதைய வசதிக் கட்டணம்' : 'Current convenience fee'}
             </AppText>
-            <AppText
-              variant="body"
-              weight="800"
-              color={isFree || isWaived ? 'success' : 'primary'}
-            >
+            <AppText variant="body" weight="800" color={isFree || isWaived ? 'success' : 'primary'}>
               {feeValueLabel}
             </AppText>
           </View>
@@ -425,6 +421,7 @@ const styles = StyleSheet.create({
     paddingRight: 8
   },
   lineRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

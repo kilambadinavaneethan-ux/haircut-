@@ -11,10 +11,11 @@ import { AppProviders } from './src/app/AppProviders';
 import { RootNavigator } from './src/app/RootNavigator';
 
 export interface CustomerAppProps {
+  onHomeVisibilityChange?: (visible: boolean) => void;
   onBack?: () => void;
 }
 
-export default function CustomerApp({ onBack }: CustomerAppProps) {
+export default function CustomerApp({ onBack, onHomeVisibilityChange }: CustomerAppProps) {
   if (getTrimlyEnvValidation().valid) {
     ensureCustomerSupabaseStorage();
   }
@@ -26,7 +27,7 @@ export default function CustomerApp({ onBack }: CustomerAppProps) {
       <EnvironmentGuard>
         <AppProviders>
           <TrimlyPopupProvider>
-            <RootNavigator onBack={onBack} />
+            <RootNavigator onBack={onBack} onHomeVisibilityChange={onHomeVisibilityChange} />
           </TrimlyPopupProvider>
         </AppProviders>
       </EnvironmentGuard>

@@ -8,7 +8,7 @@ import {
   signOutSession,
   subscribeToAuthChanges
 } from '../services/authService';
-import { unlinkDevice, requestNotificationPermissions } from '../services/notifications';
+import { unlinkDevice } from '../services/notifications';
 import { fetchUserProfile } from '../services/profileService';
 
 export function useAuthSession() {
@@ -41,7 +41,6 @@ export function useAuthSession() {
 
   useEffect(() => {
     let isMounted = true;
-    requestNotificationPermissions();
 
     if (AppState.currentState === 'active') {
       setAuthAutoRefreshActive(true);

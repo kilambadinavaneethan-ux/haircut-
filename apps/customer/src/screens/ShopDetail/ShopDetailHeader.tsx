@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { FlatList, Share, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   type Barber,
@@ -8,16 +8,12 @@ import {
   getSalonTypeBadge,
   type ShopOpenEvaluation
 } from '@quickcut/shared';
-import {
-  AppText,
-  ErrorBanner,
-  FullscreenImageViewer,
-  SalonCoverPhoto,
-  SalonLogo,
-  useTheme
-} from '@quickcut/ui';
+import { AppText, ErrorBanner, FullscreenImageViewer, SalonLogo, useTheme } from '@quickcut/ui';
 import { formatCompactDistance, formatShortTime12h } from '../../utils/discoveryFilters';
-import type { ShopWithQueueInfo } from '../../utils/geo';
+import { SalonCoverPhoto } from '../../components/SalonMedia';
+import { SalonImage } from '../../components/Editorial';
+import { FavouriteHeartButton } from '../Favourites/FavouriteHeartButton';
+import { hasValidCoordinates, openShopDirections, type ShopWithQueueInfo } from '../../utils/geo';
 import { ShopBarbersQueueSection } from './ShopBarbersQueueSection';
 
 export type ShopDetailTabKey = 'services' | 'reviews' | 'analysis' | 'info';
@@ -193,6 +189,7 @@ export function ShopDetailCompactHeader({
         accessibilityRole="button"
         accessibilityLabel={favourite ? 'Remove from favourites' : 'Save to favourites'}
         accessibilityState={{ selected: favourite }}
+        hitSlop={8}
         style={styles.compactIconBtn}
       >
         <Ionicons
@@ -243,9 +240,28 @@ export function ShopDetailHeader({
 }: ShopDetailHeaderProps) {
   const theme = useTheme();
   const [queueExpanded, setQueueExpanded] = useState(false);
-  const [coverViewerOpen, setCoverViewerOpen] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const approvedCoverUrl = getApprovedSalonCoverUrl(shop);
 
+  // Additional published photos must use the same shop-scoped public bucket.
+  const galleryRoot = approvedCoverUrl?.match(
+    /^https:\/\/[^/]+\/storage\/v1\/object\/public\/salon-covers\//
+  )?.[0];
+  const galleryPrefix = galleryRoot ? galleryRoot + shop.id + '/' : null;
+  const gallery = galleryPrefix
+    ? [
+        ...new Set(
+          (shop.photos ?? []).filter(
+            url =>
+              typeof url === 'string' &&
+              url.startsWith(galleryPrefix) &&
+              url !== approvedCoverUrl &&
+              /^\d+\.(webp|jpg|jpeg|png)$/i.test(url.slice(galleryPrefix.length)) &&
+              !url.endsWith('/' + shop.pending_cover_photo_path)
+          )
+        )
+      ]
+    : [];
   const typeLabel = getSalonTypeBadge(shop.salon_type, 'en').shortLabel;
   const distText = formatCompactDistance(distanceKm, distanceUnit);
 
@@ -279,7 +295,7 @@ export function ShopDetailHeader({
       <TouchableOpacity
         activeOpacity={approvedCoverUrl ? 0.92 : 1}
         disabled={!approvedCoverUrl}
-        onPress={() => approvedCoverUrl && setCoverViewerOpen(true)}
+        onPress={() => approvedCoverUrl && setSelectedImage(approvedCoverUrl)}
         accessibilityRole={approvedCoverUrl ? 'button' : 'none'}
         accessibilityLabel={approvedCoverUrl ? 'View full shop cover photo' : undefined}
       >
@@ -291,7 +307,7 @@ export function ShopDetailHeader({
           coverUrl={shop.cover_photo_url}
           coverPath={shop.cover_photo_path}
           coverStatus={shop.cover_photo_status}
-          height={188}
+          height={approvedCoverUrl ? 222 : 158}
           logoSize={68}
           borderRadius={18}
         >
@@ -321,7 +337,7 @@ export function ShopDetailHeader({
             <View style={styles.coverRightActions}>
               {approvedCoverUrl ? (
                 <TouchableOpacity
-                  onPress={() => setCoverViewerOpen(true)}
+                  onPress={() => setSelectedImage(approvedCoverUrl)}
                   activeOpacity={0.8}
                   accessibilityRole="button"
                   accessibilityLabel="Expand shop photo"
@@ -344,34 +360,30 @@ export function ShopDetailHeader({
                 </TouchableOpacity>
               ) : null}
               <TouchableOpacity
-                onPress={() => onToggleFavourite(shop.id)}
-                activeOpacity={0.8}
                 accessibilityRole="button"
-                accessibilityLabel={favourite ? 'Remove from favourites' : 'Save to favourites'}
-                accessibilityState={{ selected: favourite }}
-                style={[
-                  styles.coverIconBtn,
-                  theme.mode === 'dark'
-                    ? {
-                        backgroundColor: 'rgba(36, 25, 20, 0.88)',
-                        borderWidth: 1,
-                        borderColor: 'rgba(228, 186, 104, 0.4)'
-                      }
-                    : null
-                ]}
+                accessibilityLabel="Share salon"
+                onPress={() =>
+                  void Share.share({
+                    message:
+                      shop.name +
+                      ' · ' +
+                      shop.address +
+                      (hasValidCoordinates(shop)
+                        ? '\nhttps://www.google.com/maps/search/?api=1&query=' +
+                          shop.latitude +
+                          ',' +
+                          shop.longitude
+                        : '')
+                  }).catch(() => undefined)
+                }
+                style={[styles.coverIconBtn, { backgroundColor: theme.colors.surface }]}
               >
-                <Ionicons
-                  name={favourite ? 'heart' : 'heart-outline'}
-                  size={20}
-                  color={
-                    favourite
-                      ? theme.colors.status.danger.solid
-                      : theme.mode === 'dark'
-                        ? '#FFF8EF'
-                        : '#211C18'
-                  }
-                />
+                <Ionicons name="share-outline" size={20} color={theme.colors.text} />
               </TouchableOpacity>
+              <FavouriteHeartButton
+                isFavourite={favourite}
+                onPress={() => onToggleFavourite(shop.id)}
+              />
             </View>
           </View>
         </SalonCoverPhoto>
@@ -385,17 +397,56 @@ export function ShopDetailHeader({
       </View>
 
       <FullscreenImageViewer
-        visible={coverViewerOpen}
-        uri={approvedCoverUrl}
+        visible={!!selectedImage}
+        uri={selectedImage}
         title={shop.name}
-        onClose={() => setCoverViewerOpen(false)}
+        onClose={() => setSelectedImage(null)}
       />
 
+      {gallery.length ? (
+        <FlatList
+          horizontal
+          data={gallery}
+          keyExtractor={uri => uri}
+          showsHorizontalScrollIndicator={false}
+          renderItem={({ item }) => (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="View salon photo"
+              onPress={() => setSelectedImage(item)}
+            >
+              <SalonImage
+                uri={item}
+                label={shop.name}
+                style={{ width: 112, height: 76, borderRadius: 14, marginRight: 8 }}
+              />
+            </TouchableOpacity>
+          )}
+        />
+      ) : null}
       {/* Salon Address */}
       <AppText variant="caption" color="secondary" numberOfLines={2} style={styles.addressText}>
         {shop.address}
       </AppText>
 
+      {hasValidCoordinates(shop) ? (
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={{
+            minHeight: 48,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            alignSelf: 'flex-start'
+          }}
+          onPress={() => openShopDirections(shop)}
+        >
+          <Ionicons name="navigate-outline" size={18} color={theme.colors.link} />
+          <AppText variant="caption" weight="600" style={{ color: theme.colors.link }}>
+            Directions
+          </AppText>
+        </TouchableOpacity>
+      ) : null}
       {/* Open Status · Type · Distance */}
       <View style={styles.row3}>
         <View
@@ -513,9 +564,9 @@ const styles = StyleSheet.create({
     gap: 8
   },
   coverIconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: 'rgba(255, 255, 255, 0.92)',
     alignItems: 'center',
     justifyContent: 'center'

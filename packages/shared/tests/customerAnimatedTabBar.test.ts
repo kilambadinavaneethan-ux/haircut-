@@ -20,7 +20,9 @@ function hexToLum(hex: string): number {
     const v = parseInt(s, 16) / 255;
     return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
   };
-  return 0.2126 * toLin(c.slice(0, 2)) + 0.7152 * toLin(c.slice(2, 4)) + 0.0722 * toLin(c.slice(4, 6));
+  return (
+    0.2126 * toLin(c.slice(0, 2)) + 0.7152 * toLin(c.slice(2, 4)) + 0.0722 * toLin(c.slice(4, 6))
+  );
 }
 
 function contrastRatio(fg: string, bg: string): number {
@@ -191,7 +193,7 @@ test('Smart Navigation 6 interactions (shrink, pill, swipe, icons, shortcuts, co
   assert.ok(profileScreen.includes('smartNav.reportScrollY'));
 
   const liveQueue = read('apps/customer/src/screens/LiveQueue/LiveQueueScreen.tsx');
-  assert.ok(liveQueue.includes('<CollapsibleScreenHeader'));
+  assert.ok(liveQueue.includes('<QueueHeader'));
   assert.ok(liveQueue.includes('smartNav.reportScrollY'));
 
   const rootNav = read('apps/customer/src/app/RootNavigator.tsx');

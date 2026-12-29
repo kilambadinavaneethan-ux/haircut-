@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   TextInput,
   TouchableOpacity,
   View
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { formatCurrencyINR, type WalletGiftCard, type WalletSettings } from '@quickcut/shared';
 import { AppText, Button, ErrorBanner, useTheme } from '@quickcut/ui';
@@ -29,6 +32,7 @@ export function GiftCardsModal({
   onRedeemed
 }: GiftCardsModalProps) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const [codeInput, setCodeInput] = useState('');
   const [redeeming, setRedeeming] = useState(false);
   const [loadingCards, setLoadingCards] = useState(false);
@@ -78,7 +82,20 @@ export function GiftCardsModal({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <TouchableOpacity style={styles.dismissArea} activeOpacity={1} onPress={onClose} />
-        <View accessibilityViewIsModal style={[styles.sheet, { backgroundColor: theme.colors.background }]}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.kavWrap}
+        >
+        <View
+          accessibilityViewIsModal
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: theme.colors.background,
+              paddingBottom: Math.max(insets.bottom, 16) + 8
+            }
+          ]}
+        >
           <View style={[styles.handle, { backgroundColor: theme.colors.borderStrong }]} />
           <View style={styles.headerRow}>
             <AppText variant="heading" weight="800">
@@ -93,7 +110,12 @@ export function GiftCardsModal({
             </TouchableOpacity>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+          <ScrollView
+            automaticallyAdjustKeyboardInsets
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.content}
+          >
             {/* Original Trimly Gift Card Preview */}
             <View style={styles.previewCard}>
               <View style={styles.previewBadge}>
@@ -234,6 +256,7 @@ export function GiftCardsModal({
             </View>
           </ScrollView>
         </View>
+        </KeyboardAvoidingView>
       </View>
     </Modal>
   );
@@ -247,6 +270,11 @@ const styles = StyleSheet.create({
   },
   dismissArea: {
     flex: 1
+  },
+  kavWrap: {
+    width: '100%',
+    flexShrink: 1,
+    justifyContent: 'flex-end'
   },
   sheet: {
     backgroundColor: '#FAF8F3',

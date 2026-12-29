@@ -27,17 +27,29 @@ export function EmptyState({
   const { t } = usePreferences();
 
   return (
-    <Card muted style={[styles.card, style]}>
+    <Card
+      muted
+      style={[
+        styles.card,
+        {
+          paddingVertical: theme.spacing['2xl'],
+          paddingHorizontal: theme.spacing.lg
+        },
+        style
+      ]}
+    >
       <View
         style={[
           styles.iconCircle,
           {
             backgroundColor: theme.colors.surface,
-            borderColor: theme.colors.border
+            borderColor: theme.colors.borderSubtle,
+            borderRadius: theme.radius.full,
+            marginBottom: theme.spacing.md
           }
         ]}
       >
-        <Ionicons name={icon} size={26} color={theme.colors.ink} />
+        <Ionicons name={icon} size={theme.iconSizes.xl} color={theme.colors.ink} />
       </View>
 
       <AppText variant="subheading" weight="700" color="primary" align="center">
@@ -45,7 +57,12 @@ export function EmptyState({
       </AppText>
 
       {subtitle ? (
-        <AppText variant="caption" color="secondary" align="center" style={styles.subtitle}>
+        <AppText
+          variant="caption"
+          color="secondary"
+          align="center"
+          style={[styles.subtitle, { marginTop: theme.spacing.xs }]}
+        >
           {t(subtitle)}
         </AppText>
       ) : null}
@@ -56,7 +73,7 @@ export function EmptyState({
           onPress={onAction}
           variant="primary"
           size="sm"
-          style={styles.actionBtn}
+          style={[styles.actionBtn, { marginTop: theme.spacing.lg }]}
         />
       ) : null}
     </Card>
@@ -65,24 +82,19 @@ export function EmptyState({
 
 const styles = StyleSheet.create({
   card: {
-    alignItems: 'center',
-    paddingVertical: 24,
-    paddingHorizontal: 18
+    alignItems: 'center'
   },
   iconCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    borderWidth: 1,
+    width: 56,
+    height: 56,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12
+    justifyContent: 'center'
   },
   subtitle: {
-    marginTop: 6,
     maxWidth: 280
   },
   actionBtn: {
-    marginTop: 14
+    minWidth: 140
   }
 });

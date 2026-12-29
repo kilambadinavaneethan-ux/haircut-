@@ -6,16 +6,9 @@ import {
   calculateCustomWalletAllocation,
   type CustomerWallet
 } from '@quickcut/shared';
-import {
-  AppText,
-  Button,
-  ErrorBanner,
-  FilterChips,
-  Input,
-  StatusPill,
-  usePreferences
-} from '@quickcut/ui';
+import { AppText, Button, ErrorBanner, Input, StatusPill, usePreferences } from '@quickcut/ui';
 import { TrimlyLoader } from '../../components/loading';
+import { AppointmentChoices } from './AppointmentChoices';
 import { BookingTypeSheet } from '../../components/BookingTypeSheet';
 import { StylistSelectorSheet } from '../../components/StylistSelectorSheet';
 import { type BookingMode, useShopDetail } from '../../hooks/useShopDetail';
@@ -86,8 +79,7 @@ export function ShopDetailModal({
   const { display } = usePreferences();
   const lang = display.language;
   const [activeTab, setActiveTab] = useState<ShopDetailTabKey>('services');
-  const [bookingPaymentMode, setBookingPaymentMode] =
-    useState<BookingPaymentMode>('pay_at_salon');
+  const [bookingPaymentMode, setBookingPaymentMode] = useState<BookingPaymentMode>('pay_at_salon');
   const [useWallet, setUseWallet] = useState(false);
   const [customWalletText, setCustomWalletText] = useState('');
   const [priceBreakdownExpanded, setPriceBreakdownExpanded] = useState(false);
@@ -163,7 +155,7 @@ export function ShopDetailModal({
 
   const effectiveFee = fee == null ? null : feesEnabled ? fee : 0;
   const blockedFromBooking =
-    (bookingMode === 'live_queue' && (hasActiveTicket || !openEvaluation.isOpen));
+    bookingMode === 'live_queue' && (hasActiveTicket || !openEvaluation.isOpen);
   const showCheckoutPricing =
     !blockedFromBooking && multiSummary.serviceCount > 0 && effectiveFee != null;
 
@@ -352,7 +344,7 @@ export function ShopDetailModal({
           {bookingMode === 'appointment' ? (
             <View style={styles.sectionBlock}>
               <AppText variant="body" weight="700">
-                Choose Date & Time Slot
+                {lang === 'ta' ? 'தேதி மற்றும் நேரம்' : 'Choose Date & Time Slot'}
               </AppText>
 
               {availabilityNotice ? (
@@ -364,7 +356,11 @@ export function ShopDetailModal({
               ) : null}
 
               {loadingServices ? (
-                <TrimlyLoader type="section" context="appointments" message="Checking available dates..." />
+                <TrimlyLoader
+                  type="section"
+                  context="appointments"
+                  message="Checking available dates..."
+                />
               ) : catalogError ? (
                 <ErrorBanner
                   message="Unable to load available dates. Please try again."
@@ -377,8 +373,8 @@ export function ShopDetailModal({
                 </AppText>
               ) : (
                 <>
-                  <FilterChips
-                    scrollable
+                  <AppointmentChoices
+                    kind="date"
                     options={dateOptions.map(d => ({ key: d.date, label: d.label }))}
                     value={appointmentDate}
                     onChange={setAppointmentDate}
@@ -389,8 +385,9 @@ export function ShopDetailModal({
                       No open slots on this date for the selected duration. Try another date.
                     </AppText>
                   ) : (
-                    <FilterChips
-                      scrollable
+                    <AppointmentChoices
+                      key={appointmentDate}
+                      kind="time"
                       options={appointmentSlots
                         .filter(s => s.available)
                         .map(s => ({ key: s.startIso, label: s.label }))}

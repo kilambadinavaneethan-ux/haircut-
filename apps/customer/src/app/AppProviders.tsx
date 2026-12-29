@@ -68,6 +68,7 @@ export function AppProviders({ children }: AppProvidersProps) {
         customLightTheme={customerLightTheme}
         customDarkTheme={customerDarkTheme}
         storageNamespace="trimly-customer-display"
+        forceEnglish
       >
         <CustomerErrorBoundary>
           <AnimationProvider>

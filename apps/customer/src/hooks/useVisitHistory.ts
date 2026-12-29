@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSyncExternalStore, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getAppEnvironment } from '@quickcut/shared';
 import {
   type CustomerAppointmentItem,
@@ -38,7 +38,7 @@ interface CachedHistorySnapshot {
 const historyCacheByKey = new Map<string, CachedHistorySnapshot>();
 
 function getHistoryCacheKey(customerId: string): string {
-  let envTag = 'unknown';
+  let envTag: string;
   try {
     envTag = String(getAppEnvironment());
   } catch {
@@ -47,17 +47,40 @@ function getHistoryCacheKey(customerId: string): string {
   return `${envTag}::${customerId}`;
 }
 
+const listeners = new Set<() => void>();
+function subscribeHistory(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+function notifyHistory() {
+  listeners.forEach(listener => listener());
+}
+export function useCachedVisits(customerId: string) {
+  const key = getHistoryCacheKey(customerId);
+  return useSyncExternalStore(
+    subscribeHistory,
+    () => historyCacheByKey.get(key)?.history,
+    () => undefined
+  );
+}
+
 /** Clears cached visit history on logout or account switch to protect privacy. */
 export function clearVisitHistoryCache(customerId?: string): void {
   if (!customerId) {
     historyCacheByKey.clear();
+    notifyHistory();
     return;
   }
   historyCacheByKey.delete(getHistoryCacheKey(customerId));
+  notifyHistory();
 }
 
 export function useVisitHistory(customerId: string, refreshKey = 0) {
-  const initialCache = customerId ? historyCacheByKey.get(getHistoryCacheKey(customerId)) : undefined;
+  const initialCache = customerId
+    ? historyCacheByKey.get(getHistoryCacheKey(customerId))
+    : undefined;
 
   const [activeQueueEntries, setActiveQueueEntries] = useState<HistoryQueueSource[]>(
     initialCache?.activeQueueEntries ?? []
@@ -72,7 +95,9 @@ export function useVisitHistory(customerId: string, refreshKey = 0) {
   const [loading, setLoading] = useState<boolean>(Boolean(customerId) && !initialCache);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [hasMoreHistory, setHasMoreHistory] = useState<boolean>(initialCache?.hasMoreHistory ?? true);
+  const [hasMoreHistory, setHasMoreHistory] = useState<boolean>(
+    initialCache?.hasMoreHistory ?? true
+  );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const fetchingMoreRef = useRef(false);
   const inFlightRef = useRef(false);
@@ -159,6 +184,7 @@ export function useVisitHistory(customerId: string, refreshKey = 0) {
             historyOffset: nextHistory.length,
             cachedAt: Date.now()
           });
+          notifyHistory();
         }
       } finally {
         if (seq === reqSeqRef.current) {

@@ -1,10 +1,10 @@
 import type { Language } from '@quickcut/shared';
 
 export const TRIMLY_COLORS = {
-  darkBrown: '#3B2115',
+  darkBrown: '#3D2118',
   darkBrownDeep: '#28150C',
   darkBrownCard: '#4E2E1F',
-  gold: '#C9A968',
+  gold: '#E7BB68',
   goldSoft: 'rgba(201, 169, 104, 0.18)',
   goldBorder: 'rgba(201, 169, 104, 0.42)',
   cream: '#FAF8F3',
@@ -17,80 +17,53 @@ export const TRIMLY_COLORS = {
 } as const;
 
 export const SEARCH_PLACEHOLDERS: readonly string[] = [
-  'Search salons, services or stylists',
-  'Search for a salon',
   'Search for a haircut',
+  'Search for a beard stylist',
   'Search for a facial',
-  'Search for a stylist',
   'Search for bridal makeup',
-  'Search for beard trimming'
+  'Find a salon near you',
+  'Find a professional stylist'
 ];
 
-export type PromoBannerAction = 'live_queue' | 'appointments' | 'fastest' | 'nearby';
-
-export interface PromoBannerItem {
-  id: string;
-  titleEn: string;
-  titleTa: string;
-  subtitleEn: string;
-  subtitleTa: string;
-  ctaEn: string;
-  ctaTa: string;
-  icon: 'flash-outline' | 'sparkles-outline' | 'navigate-outline' | 'calendar-outline';
-  accent: string;
-  action: PromoBannerAction;
-}
-
-export const PROMO_BANNERS: readonly PromoBannerItem[] = [
+export const PROMO_BANNERS = [
   {
-    id: 'skip-wait',
-    titleEn: 'Skip the Waiting',
-    titleTa: 'காத்திருப்பைத் தவிருங்கள்',
-    subtitleEn: 'Join a live salon queue from anywhere.',
-    subtitleTa: 'எங்கிருந்தும் நேரடி சலூன் வரிசையில் சேருங்கள்.',
-    ctaEn: 'Explore Live Queues',
-    ctaTa: 'நேரடி வரிசைகள்',
-    icon: 'flash-outline',
-    accent: '#C9A968',
-    action: 'fastest'
+    photo: 'crop',
+    action: 'nearby',
+    en: ['A Fresh Look Awaits', 'Discover your next favourite hairstyle.', 'Explore Salons'],
+    ta: ['புதிய தோற்றம்', 'உங்களுக்குப் பிடித்த ஸ்டைலைக் கண்டறியுங்கள்.', 'சலூன்களைப் பார்']
   },
   {
-    id: 'your-style',
-    titleEn: 'Your Style. Your Time.',
-    titleTa: 'உங்கள் ஸ்டைல். உங்கள் நேரம்.',
-    subtitleEn: 'Book your favourite stylist with ease.',
-    subtitleTa: 'உங்களுக்குப் பிடித்த சேவையாளரை முன்பதிவு செய்யுங்கள்.',
-    ctaEn: 'Browse Salons',
-    ctaTa: 'சலூன்களைப் பார்',
-    icon: 'sparkles-outline',
-    accent: '#D4B475',
-    action: 'nearby'
+    photo: 'barber',
+    action: 'fastest',
+    en: ['Skip the Waiting', 'Join a live salon queue from anywhere.', 'Join Queue'],
+    ta: ['காத்திருக்க வேண்டாம்', 'வீட்டிலிருந்தே வரிசையில் சேருங்கள்.', 'வரிசையில் சேர்']
   },
   {
-    id: 'discover-nearby',
-    titleEn: 'Discover Nearby Salons',
-    titleTa: 'அருகிலுள்ள சலூன்களைக் கண்டறியுங்கள்',
-    subtitleEn: 'Find a salon with a shorter wait.',
-    subtitleTa: 'குறைந்த காத்திருப்பு நேரமுள்ள சலூனைத் தேர்ந்தெடுக்கவும்.',
-    ctaEn: 'Shortest Wait',
-    ctaTa: 'குறைந்த காத்திருப்பு',
-    icon: 'navigate-outline',
-    accent: '#C9A968',
-    action: 'fastest'
+    photo: 'facial',
+    action: 'beauty',
+    en: ['Your Perfect Glow', 'Discover beauty and skincare services.', 'Explore Beauty'],
+    ta: ['உங்கள் அழகு', 'முகப் பராமரிப்பு சேவைகளைத் தேடுங்கள்.', 'சேவைகள்']
   },
   {
-    id: 'plan-look',
-    titleEn: 'Plan Your Perfect Look',
-    titleTa: 'சிறந்த தோற்றத்தைத் திட்டமிடுங்கள்',
-    subtitleEn: 'Book an appointment in advance.',
-    subtitleTa: 'முன்கூட்டியே நேரத்தை முன்பதிவு செய்யுங்கள்.',
-    ctaEn: 'Book Appointment',
-    ctaTa: 'முன்பதிவு செய்யுங்கள்',
-    icon: 'calendar-outline',
-    accent: '#D4B475',
-    action: 'appointments'
+    photo: 'bridal',
+    action: 'appointments',
+    en: ['Plan Your Perfect Look', 'Make your special day beautiful.', 'Book Appointment'],
+    ta: ['முன்பே திட்டமிடுங்கள்', 'உங்களுக்கு ஏற்ற நேரத்தைத் தேர்வு செய்யுங்கள்.', 'முன்பதிவு செய்']
+  },
+  {
+    photo: 'stylist',
+    action: 'stylists',
+    en: ['Meet Your Stylist', 'Find a professional near you.', 'Explore Stylists'],
+    ta: ['உங்கள் ஸ்டைலிஸ்ட்', 'அருகிலுள்ள நிபுணர்களைக் கண்டறியுங்கள்.', 'நிபுணர்கள்']
+  },
+  {
+    photo: 'wallet',
+    action: 'wallet',
+    en: ['Discover Your Rewards', 'Explore your Trimly Wallet and rewards.', 'View Wallet'],
+    ta: ['உங்கள் வெகுமதிகள்', 'ட்ரிம்லி வாலட்டையும் வெகுமதிகளையும் பாருங்கள்.', 'வாலட்']
   }
-];
+] as const;
+export type PromoBannerAction = (typeof PROMO_BANNERS)[number]['action'];
 
 export interface HomeServiceCategoryItem {
   id: string;
@@ -114,49 +87,91 @@ export const HOME_SERVICE_CATEGORIES: readonly HomeServiceCategoryItem[] = [
     labelEn: 'Haircut',
     labelTa: 'முடி வெட்டு',
     icon: 'cut-outline',
-    keywords: ['haircut', 'hair cut', 'cut', 'fade', 'trim', 'layer', 'step', 'bob']
+    keywords: [
+      'haircut',
+      'hair cut',
+      'buzz cut',
+      'crew cut',
+      'scissor cut',
+      'undercut',
+      'fade',
+      'hair trim',
+      'layer',
+      'step',
+      'bob',
+      'முடி வெட்டு',
+      'முடிவெட்டு',
+      'ஹேர்கட்',
+      'ஃபேட்'
+    ]
   },
   {
     id: 'beard',
     labelEn: 'Beard',
     labelTa: 'தாடி',
     icon: 'man-outline',
-    keywords: ['beard', 'shave', 'mustache', 'trimming']
+    keywords: ['beard', 'shave', 'mustache', 'moustache', 'தாடி', 'மீசை', 'ஷேவிங்']
   },
   {
     id: 'styling',
     labelEn: 'Hair Styling',
     labelTa: 'சிகை அலங்காரம்',
     icon: 'sparkles-outline',
-    keywords: ['styling', 'blow dry', 'blowdry', 'curls', 'straightening', 'style']
+    keywords: [
+      'styling',
+      'blow dry',
+      'blowdry',
+      'curls',
+      'straightening',
+      'style',
+      'சிகை அலங்காரம்',
+      'ஸ்டைலிங்'
+    ]
   },
   {
     id: 'facial',
     labelEn: 'Facial',
     labelTa: 'ஃபேஷியல்',
     icon: 'happy-outline',
-    keywords: ['facial', 'cleanup', 'clean up', 'de-tan', 'detan', 'glow', 'skin']
-  },
-  {
-    id: 'colour',
-    labelEn: 'Hair Colour',
-    labelTa: 'முடி வண்ணம்',
-    icon: 'color-palette-outline',
-    keywords: ['colour', 'color', 'highlight', 'dye', 'balayage', 'henna']
+    keywords: [
+      'facial',
+      'cleanup',
+      'clean up',
+      'de-tan',
+      'detan',
+      'glow',
+      'skin care',
+      'skincare',
+      'ஃபேஷியல்'
+    ]
   },
   {
     id: 'spa',
     labelEn: 'Hair Spa',
     labelTa: 'ஹேர் ஸ்பா',
     icon: 'water-outline',
-    keywords: ['spa', 'keratin', 'smoothing', 'massage', 'wash', 'oil']
+    keywords: ['spa', 'keratin', 'smoothing', 'massage', 'wash', 'oil', 'ஸ்பா', 'மசாஜ்']
   },
   {
     id: 'makeup',
     labelEn: 'Makeup',
     labelTa: 'மேக்கப்',
     icon: 'flower-outline',
-    keywords: ['makeup', 'bridal', 'threading', 'eyebrow', 'waxing', 'manicure', 'pedicure']
+    keywords: ['makeup', 'make-up', 'make up', 'ஒப்பனை', 'மேக்கப்']
+  },
+  {
+    id: 'colour',
+    labelEn: 'Hair Colour',
+    labelTa: 'முடி வண்ணம்',
+    icon: 'color-palette-outline',
+    keywords: ['colour', 'color', 'highlight', 'dye', 'balayage', 'henna', 'கலர்', 'சாயம்']
+  },
+  {
+    id: 'bridal',
+    labelEn: 'Bridal',
+    labelTa: 'மணப்பெண்',
+    icon: 'flower-outline',
+    keywords: ['bridal', 'bride', 'wedding', 'மணப்பெண்']
   },
   {
     id: 'more',

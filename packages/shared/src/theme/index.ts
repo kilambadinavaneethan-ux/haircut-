@@ -205,6 +205,27 @@ export const RADIUS = {
   full: 9999
 } as const;
 
+export const ICON_SIZES = {
+  xs: 14,
+  sm: 16,
+  md: 20,
+  lg: 24,
+  xl: 28,
+  '2xl': 32
+} as const;
+
+export const COMPONENT_HEIGHTS = {
+  touchMin: 48,
+  buttonSm: 40,
+  buttonMd: 48,
+  buttonLg: 52,
+  input: 48,
+  searchBar: 48,
+  chip: 36,
+  header: 56,
+  tabBar: 68
+} as const;
+
 export const SHADOWS = {
   sm: {
     shadowColor: '#000000',
@@ -285,10 +306,18 @@ export const ANIMATION = {
   fast: 150,
   normal: 250,
   slow: 400,
+  press: 100,
+  feedback: 150,
+  transition: 200,
+  modal: 250,
   durations: {
     fast: 150,
     normal: 250,
-    slow: 400
+    slow: 400,
+    press: 100,
+    feedback: 150,
+    transition: 200,
+    modal: 250
   }
 } as const;
 
@@ -297,6 +326,8 @@ export type SemanticColors = ThemeColors;
 export type TypographyScale = typeof TYPOGRAPHY;
 export type SpacingScale = typeof SPACING;
 export type RadiusScale = typeof RADIUS;
+export type IconSizeScale = typeof ICON_SIZES;
+export type ComponentHeightScale = typeof COMPONENT_HEIGHTS;
 export type ShadowTokens = typeof SHADOWS;
 export type AnimationTokens = typeof ANIMATION;
 
@@ -305,6 +336,8 @@ export interface QuickCutTheme {
   typography: TypographyScale;
   spacing: SpacingScale;
   radius: RadiusScale;
+  iconSizes: IconSizeScale;
+  componentHeights: ComponentHeightScale;
   shadows: ShadowTokens;
   animation: AnimationTokens;
   isDark: boolean;
@@ -319,6 +352,8 @@ export function getTheme(mode: ColorScheme = 'dark'): QuickCutTheme {
     typography: TYPOGRAPHY,
     spacing: SPACING,
     radius: RADIUS,
+    iconSizes: ICON_SIZES,
+    componentHeights: COMPONENT_HEIGHTS,
     shadows: SHADOWS,
     animation: ANIMATION,
     isDark: mode === 'dark'
@@ -330,6 +365,8 @@ export const THEME = {
   typography: TYPOGRAPHY,
   spacing: SPACING,
   radius: RADIUS,
+  iconSizes: ICON_SIZES,
+  componentHeights: COMPONENT_HEIGHTS,
   shadows: SHADOWS,
   animation: ANIMATION,
   getTheme

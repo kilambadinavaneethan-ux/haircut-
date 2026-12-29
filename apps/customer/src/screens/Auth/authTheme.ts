@@ -25,8 +25,8 @@ export const AUTH_COLORS = {
   creamTabBg: '#EFE7D8',
   white: '#FFFFFF',
   primaryText: '#241B17',
-  secondaryText: '#786D65',
-  mutedText: '#9C9087',
+  secondaryText: '#71675F',
+  mutedText: '#71675F',
   borderNeutral: '#E4DACB',
   borderStrong: '#D3C4AF',
   successGreen: '#287A47',
@@ -38,12 +38,45 @@ export const AUTH_COLORS = {
   warningAmber: '#B7791F'
 } as const;
 
+export const AUTH_LIGHT = {
+  ...AUTH_COLORS,
+  field: '#FFFFFF',
+  action: '#3D2118',
+  onAction: '#FAF8F4',
+  link: '#684333',
+  creamBg: '#FAF8F4',
+  creamTabBg: '#F3EAE0',
+  premiumGold: '#E7BB68'
+};
+export type AuthPalette = { [K in keyof typeof AUTH_LIGHT]: string };
+export const AUTH_DARK: AuthPalette = {
+  ...AUTH_LIGHT,
+  creamBg: '#100E0D',
+  creamSurface: '#211C19',
+  creamTabBg: '#2B211D',
+  primaryText: '#FFF9F2',
+  secondaryText: '#C9BDB3',
+  mutedText: '#C9BDB3',
+  borderNeutral: '#493A32',
+  borderStrong: '#684D3F',
+  field: '#211C19',
+  action: '#E7BB68',
+  onAction: '#241B17',
+  link: '#F3DCAA',
+  errorRed: '#FFB7AB',
+  errorBg: '#421F20',
+  errorBorder: '#75403F',
+  successGreen: '#72D6A0',
+  successBg: '#143228',
+  successBorder: '#285944'
+};
+
 export const AUTH_TIMINGS = {
   splashBgMs: 250,
   splashLogoRevealMs: 700,
   splashBrandMs: 450,
   splashTaglineMs: 400,
-  splashTransitionMs: 500,
+  splashTransitionMs: 220,
   buttonPressMs: 115,
   inputTransitionMs: 175,
   tabSwitchMs: 270,
@@ -55,8 +88,8 @@ export const AUTH_TIMINGS = {
 export const AUTH_COPY = {
   brandName: 'Trimly',
   splashTagline: 'Less waiting. More styling.',
-  signInTitle: 'Welcome back!',
-  signInSubtitle: 'Your next great look is just a tap away.',
+  signInTitle: 'Looking good starts here.',
+  signInSubtitle: 'Discover your favourite salon and skip the wait.',
   signUpTitle: 'Create your account',
   signUpSubtitle: 'Discover salons. Skip queues. Look your best.',
   forgotTitle: 'Forgot your password?',
@@ -97,15 +130,14 @@ export function computePasswordStrength(password: string): PasswordStrengthResul
   }
 }
 
-export type AuthGenderOption = 'male' | 'female' | 'other' | 'prefer_not_to_say';
+export type AuthGenderOption = 'male' | 'female' | 'other';
 
 export const AUTH_GENDER_OPTIONS: ReadonlyArray<{
   value: AuthGenderOption;
   label: string;
-  icon: 'male-outline' | 'female-outline' | 'transgender-outline' | 'remove-circle-outline';
+  icon: 'male-outline' | 'female-outline' | 'transgender-outline';
 }> = [
   { value: 'male', label: 'Male', icon: 'male-outline' },
   { value: 'female', label: 'Female', icon: 'female-outline' },
-  { value: 'other', label: 'Other', icon: 'transgender-outline' },
-  { value: 'prefer_not_to_say', label: 'Prefer not to say', icon: 'remove-circle-outline' }
+  { value: 'other', label: 'Other', icon: 'transgender-outline' }
 ];

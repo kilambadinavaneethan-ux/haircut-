@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   AppState,
   Linking,
+  Modal,
   Platform,
   StyleSheet,
   Switch,
@@ -11,7 +12,9 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BRAND, getSupabaseClient } from '@quickcut/shared';
-import { AppText, SegmentedControl, showConfirmDialog, TrimlyLogo, useTheme, trimlyAlert } from '@quickcut/ui';
+import { AppText, SegmentedControl, showConfirmDialog, useTheme, trimlyAlert } from '@quickcut/ui';
+import { Wordmark } from '../../components/Brand';
+import { CustomerOnboarding } from '../Auth/CustomerOnboarding';
 import { useTrimlyAnimationsOptional } from '../../components/animations';
 import { TrimlyButtonLoader } from '../../components/loading';
 import { NavigationPreferencesSection } from '../../components/navigation';
@@ -623,6 +626,8 @@ interface AboutQuickCutViewProps {
 }
 
 export function AboutQuickCutView({ appVersion, onOpenGuide }: AboutQuickCutViewProps) {
+  const [replaying, setReplaying] = useState(false);
+  const closeReplay = useCallback(() => setReplaying(false), []);
   return (
     <View style={{ gap: 12 }}>
       <View
@@ -630,40 +635,54 @@ export function AboutQuickCutView({ appVersion, onOpenGuide }: AboutQuickCutView
           alignItems: 'center',
           paddingVertical: 20,
           paddingHorizontal: 16,
-          backgroundColor: '#381B15',
+          backgroundColor: '#3D2118',
+          backgroundImage: 'linear-gradient(135deg, #684333 0%, #3D2118 70%)',
           borderRadius: 16,
           borderWidth: 1,
           borderColor: 'rgba(201, 169, 104, 0.4)',
           gap: 8
         }}
       >
-        <TrimlyLogo variant="transparent" size={64} accessibilityLabel={BRAND.name} />
-        <AppText variant="heading" weight="800" style={{ color: '#FFFFFF' }}>
-          {BRAND.name}
-        </AppText>
+        <Wordmark width={182} light />
         <AppText variant="caption" weight="600" style={{ color: '#C9A968' }}>
           {BRAND.tagline}
         </AppText>
       </View>
 
       <SettingsSection>
-      <SettingsRow
-        icon="shield-checkmark-outline"
-        title="Privacy policy"
-        onPress={() => onOpenGuide('privacy')}
-      />
-      <SettingsRow
-        icon="document-text-outline"
-        title="Legal information"
-        onPress={() => onOpenGuide('legal')}
-      />
-      <SettingsRow
-        icon="information-circle-outline"
-        title="App version"
-        trailingText={appVersion.label}
-        isLast
-      />
-    </SettingsSection>
+        <SettingsRow
+          icon="play-circle-outline"
+          title="Replay Introduction"
+          onPress={() => setReplaying(true)}
+        />
+        <SettingsRow
+          icon="shield-checkmark-outline"
+          title="Privacy policy"
+          onPress={() => onOpenGuide('privacy')}
+        />
+        <SettingsRow
+          icon="document-text-outline"
+          title="Legal information"
+          onPress={() => onOpenGuide('legal')}
+        />
+        <SettingsRow
+          icon="information-circle-outline"
+          title="App version"
+          trailingText={appVersion.label}
+          isLast
+        />
+      </SettingsSection>
+      {replaying && (
+        <Modal
+          visible
+          statusBarTranslucent
+          navigationBarTranslucent
+          presentationStyle="fullScreen"
+          onRequestClose={closeReplay}
+        >
+          <CustomerOnboarding replay onFinish={closeReplay} />
+        </Modal>
+      )}
       <AppText variant="micro" color="muted" align="center" style={{ marginTop: 4 }}>
         © {new Date().getFullYear()} {BRAND.name}. All rights reserved.
       </AppText>

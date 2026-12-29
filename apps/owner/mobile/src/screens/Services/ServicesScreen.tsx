@@ -403,12 +403,14 @@ const styles = StyleSheet.create({
   },
   headerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10
   },
   headerText: {
     flex: 1,
+    minWidth: 0,
     gap: 2
   },
   searchBarWrap: {

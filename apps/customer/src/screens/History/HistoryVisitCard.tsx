@@ -1,13 +1,14 @@
 import React from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { AppText, SalonLogo, StatusPill, useTheme } from '@quickcut/ui';
+import { AppText, SalonLogo, StatusPill, useTheme, usePreferences } from '@quickcut/ui';
 import {
   formatHistoryDateTime,
   formatRecordCurrency,
   getHistoryStatusPresentation,
   type UnifiedBookingRecord
 } from '../../utils/historyUi';
+import { SalonImage } from '../../components/Editorial';
 import { Review } from './Review';
 
 interface HistoryVisitCardProps {
@@ -22,6 +23,7 @@ export const HistoryVisitCard = React.memo(function HistoryVisitCard({
   onRatePress
 }: HistoryVisitCardProps) {
   const theme = useTheme();
+  const ta = usePreferences().display.language === 'ta';
   const statusBadge = getHistoryStatusPresentation(record.displayStatus);
   const priceText = formatRecordCurrency(record.totalAmountPaise);
   const dateText = formatHistoryDateTime(record.timestampIso, record.shopTimezone);
@@ -46,15 +48,37 @@ export const HistoryVisitCard = React.memo(function HistoryVisitCard({
     >
       {/* Row 1: Salon Logo + name + Status pill + Chevron */}
       <View style={styles.topRow}>
-        <SalonLogo
-          name={record.shopName}
-          uri={(record as { shopLogoUrl?: string | null }).shopLogoUrl ?? null}
-          size={44}
-        />
-        <AppText variant="body" weight="700" style={styles.shopName}>
-          {record.shopName}
-        </AppText>
+        {record.shopCoverUrl ? (
+          <SalonImage
+            uri={record.shopCoverUrl}
+            label={record.shopName}
+            style={{ width: 64, height: 64, borderRadius: 16 }}
+          />
+        ) : (
+          <SalonLogo name={record.shopName} uri={record.shopLogoUrl ?? null} size={52} />
+        )}
+        <View style={styles.shopName}>
+          <AppText variant="body" weight="700">
+            {record.shopName}
+          </AppText>
 
+          {record.barberName ? (
+            <View style={styles.byline}>
+              {record.stylistPhoto ? (
+                <SalonImage
+                  uri={record.stylistPhoto}
+                  label={record.barberName}
+                  style={{ width: 24, height: 24, borderRadius: 12 }}
+                />
+              ) : (
+                <Ionicons name="cut-outline" size={15} color={theme.colors.textSecondary} />
+              )}
+              <AppText variant="caption" color="secondary" style={{ flexShrink: 1 }}>
+                {record.barberName}
+              </AppText>
+            </View>
+          ) : null}
+        </View>
         <View style={styles.topRight}>
           <StatusPill label={statusBadge.label} tone={statusBadge.tone} icon={statusBadge.icon} />
           <Ionicons name="chevron-forward" size={16} color={theme.colors.textMuted} />
@@ -64,9 +88,8 @@ export const HistoryVisitCard = React.memo(function HistoryVisitCard({
       {/* Row 2: Service name + Price */}
       <View style={styles.middleRow}>
         <AppText
-          variant="caption"
+          variant="body"
           weight="600"
-          color="secondary"
 
           style={styles.serviceName}
         >
@@ -81,14 +104,19 @@ export const HistoryVisitCard = React.memo(function HistoryVisitCard({
       </View>
 
       {/* Row 3: Date/time (+ duration on upcoming) + Rating / View Details */}
-      <View style={styles.bottomRow}>
+      {record.paymentStatusText ? (
+        <AppText variant="caption" color="secondary">
+          {ta ? 'கட்டணம்' : 'Payment'} · {record.paymentStatusText}
+        </AppText>
+      ) : null}
+      <View style={[styles.bottomRow, { borderTopColor: theme.colors.border }]}>
         <AppText variant="micro" color="muted" style={styles.dateText}>
           {dateLine}
         </AppText>
 
         {isUpcoming ? (
           <AppText variant="micro" weight="700" color="ink">
-            View Details
+            {ta ? 'விவரங்கள்' : 'View Details'}
           </AppText>
         ) : record.canRate && onRatePress ? (
           <Review review={record.review} onPress={() => onRatePress(record)} />
@@ -100,12 +128,13 @@ export const HistoryVisitCard = React.memo(function HistoryVisitCard({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 14,
+    borderRadius: 20,
     borderWidth: 1,
     paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 6
+    paddingVertical: 16,
+    gap: 10
   },
+  byline: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
   topRow: {
     flexWrap: 'wrap',
     flexDirection: 'row',
@@ -140,6 +169,8 @@ const styles = StyleSheet.create({
     flexShrink: 0
   },
   bottomRow: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 10,
     flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',

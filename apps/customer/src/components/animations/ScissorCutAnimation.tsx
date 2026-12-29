@@ -1,7 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import {
+  Animated,
+  Easing,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  View
+} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { AppText, Button, TrimlyLogo } from '@quickcut/ui';
+import { AppText, Button } from '@quickcut/ui';
+import { TrimlyLogo } from '../Brand';
 import {
   ANIMATION_COLORS,
   ANIMATION_DURATIONS,
@@ -180,7 +189,12 @@ export function ScissorCutAnimation({
             <View style={styles.topRow}>
               <TrimlyLogo variant="transparent" size={28} accessibilityLabel="Trimly" />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <AppText variant="subheading" weight="800" style={{ color: ANIMATION_COLORS.white }} numberOfLines={2}>
+                <AppText
+                  variant="subheading"
+                  weight="800"
+                  style={{ color: ANIMATION_COLORS.white }}
+                  numberOfLines={2}
+                >
                   {payload.salonName}
                 </AppText>
                 <AppText variant="micro" style={{ color: ANIMATION_COLORS.gold }}>
@@ -204,7 +218,12 @@ export function ScissorCutAnimation({
                   duration={680}
                 />
               </Animated.View>
-              <AppText variant="heading" weight="800" style={{ color: ANIMATION_COLORS.brown }} align="center">
+              <AppText
+                variant="heading"
+                weight="800"
+                style={{ color: ANIMATION_COLORS.brown }}
+                align="center"
+              >
                 Looking sharp!
               </AppText>
               <AppText variant="caption" style={styles.paperMuted} align="center">
@@ -255,7 +274,12 @@ export function ScissorCutAnimation({
           </View>
 
           <View style={styles.actions}>
-            <Button label="Rate Your Experience" variant="primary" fullWidth onPress={onRateExperience} />
+            <Button
+              label="Rate Your Experience"
+              variant="primary"
+              fullWidth
+              onPress={onRateExperience}
+            />
             <Button label="View Receipt" variant="outline" fullWidth onPress={onViewReceipt} />
             <TouchableOpacity onPress={onDone} style={styles.doneBtn} accessibilityRole="button">
               <AppText variant="caption" weight="700" style={{ color: ANIMATION_COLORS.gold }}>
@@ -353,5 +377,11 @@ const styles = StyleSheet.create({
     gap: 2
   },
   actions: { marginTop: 8, gap: 8 },
-  doneBtn: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 22, minHeight: 44, justifyContent: 'center' }
+  doneBtn: {
+    alignSelf: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 22,
+    minHeight: 44,
+    justifyContent: 'center'
+  }
 });

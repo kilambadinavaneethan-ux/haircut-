@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '../components/AppText';
 import { Button } from '../components/Button';
@@ -184,7 +185,11 @@ function PlaygroundBody({
             <ContentReveal visible>
               <Card muted>
                 <AppText variant="body" weight="700">Kaveri Grooming Studio</AppText>
-                <AppText variant="caption" color="secondary">4.8 ★ · 1.2 km · Ready in 10 min</AppText>
+                <View style={styles.ratingRow}>
+                  <AppText variant="caption" color="secondary">4.8</AppText>
+                  <Ionicons name="star" size={12} color={theme.colors.accent} />
+                  <AppText variant="caption" color="secondary">· 1.2 km · Ready in 10 min</AppText>
+                </View>
               </Card>
             </ContentReveal>
           )}
@@ -382,6 +387,7 @@ const styles = StyleSheet.create({
   scroll: { padding: 16, gap: 14, paddingBottom: 40 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   card: { gap: 10 },
+  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   rowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   switchRow: {
     flexDirection: 'row',

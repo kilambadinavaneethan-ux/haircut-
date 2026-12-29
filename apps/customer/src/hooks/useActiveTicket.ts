@@ -10,10 +10,11 @@ import { LIVE_QUEUE_POLL_INTERVAL_MS } from '../constants/customer';
 import {
   type CustomerAppointmentItem,
   fetchActiveQueueEntry,
-  fetchNextUpcomingAppointment,
+  fetchUpcomingAppointments,
   fetchPendingCheckoutOrder,
   fetchQueueEntryById,
   type PendingPaymentOrder,
+  type QueueSyncState,
   subscribeToCustomerQueue,
   tryRefreshCustomerSession
 } from '../services/queueService';
@@ -33,9 +34,10 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
   const [recentTerminalEntry, setRecentTerminalEntry] = useState<QueueEntryWithDetails | null>(
     null
   );
-  const [upcomingAppointment, setUpcomingAppointment] = useState<CustomerAppointmentItem | null>(
-    null
-  );
+  const [upcomingAppointments, setUpcomingAppointments] = useState<CustomerAppointmentItem[]>([]);
+  const upcomingAppointment = upcomingAppointments[0] ?? null;
+  const [connection, setConnection] = useState<QueueSyncState>('updating');
+  const [syncing, setSyncing] = useState(false);
   const [pendingOrder, setPendingOrder] = useState<PendingPaymentOrder | null>(null);
   const [loadingTicket, setLoadingTicket] = useState(false);
   const [checkingPayment, setCheckingPayment] = useState(false);
@@ -47,6 +49,7 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
 
   const requestSeqRef = useRef(0);
   const inFlightRef = useRef(false);
+  const reloadRequested = useRef(false);
   const lastCustomerIdRef = useRef<string | undefined>(undefined);
   const prevActiveEntryRef = useRef<QueueEntryWithDetails | null>(null);
   const pendingTerminalIdRef = useRef<string | null>(null);
@@ -56,7 +59,10 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
       const targetCustomerId = customerId;
       const silent = options?.silent ?? false;
 
-      if (silent && inFlightRef.current) return;
+      if (silent && inFlightRef.current) {
+        reloadRequested.current = true;
+        return;
+      }
 
       const reqSeq = ++requestSeqRef.current;
 
@@ -64,7 +70,7 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
         prevActiveEntryRef.current = null;
         setActiveQueueEntry(null);
         setRecentTerminalEntry(null);
-        setUpcomingAppointment(null);
+        setUpcomingAppointments([]);
         setPendingOrder(null);
         setTicketError(false);
         setErrorKind(null);
@@ -74,6 +80,7 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
       }
 
       inFlightRef.current = true;
+      setSyncing(true);
       if (!silent) {
         setLoadingTicket(true);
       }
@@ -82,13 +89,22 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
         const [entry, pending, nextAppt] = await Promise.all([
           fetchActiveQueueEntry(targetCustomerId),
           fetchPendingCheckoutOrder(targetCustomerId),
-          fetchNextUpcomingAppointment(targetCustomerId)
+          fetchUpcomingAppointments(targetCustomerId)
         ]);
         return { entry, pending, nextAppt };
       };
 
       try {
-        let { entry, pending, nextAppt } = await executeLoad();
+        const snapshot = await executeLoad().catch(async (err: unknown) => {
+          if (
+            reqSeq === requestSeqRef.current &&
+            classifyQueueFetchError(err).kind === 'session_expired' &&
+            (await tryRefreshCustomerSession())
+          )
+            return executeLoad();
+          throw err;
+        });
+        let { entry, pending, nextAppt } = snapshot;
         if (reqSeq !== requestSeqRef.current) return;
 
         // If no ticket yet and a pending checkout exists, try silent background verification once
@@ -108,7 +124,6 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
         setErrorKind(null);
         setErrorMessage(null);
         setPaymentActionError(null);
-        setLastSyncedAt(Date.now());
 
         const prevEntry = prevActiveEntryRef.current;
         if (entry) {
@@ -122,11 +137,13 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
             pendingTerminalIdRef.current = unresolvedId;
             try {
               const resolved = await fetchQueueEntryById(unresolvedId);
+              if (reqSeq !== requestSeqRef.current) return;
               if (
                 resolved &&
                 (resolved.status === 'completed' ||
                   resolved.status === 'cancelled' ||
-                  resolved.status === 'no_show')
+                  resolved.status === 'no_show' ||
+                  String(resolved.status) === 'expired')
               ) {
                 pendingTerminalIdRef.current = null;
                 setRecentTerminalEntry(resolved);
@@ -134,41 +151,27 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
             } catch {
               // Keep pendingTerminalIdRef intact so next reconnect/foreground retries
             }
+            if (reqSeq !== requestSeqRef.current) return;
+            if (pendingTerminalIdRef.current) {
+              setTicketError(true);
+              setErrorMessage('Could not confirm the final ticket status. Please refresh.');
+            }
           }
         }
 
+        if (!pendingTerminalIdRef.current) setLastSyncedAt(Date.now());
         setActiveQueueEntry(prev =>
           prev === entry || (prev && entry && JSON.stringify(prev) === JSON.stringify(entry))
             ? prev
             : entry
         );
-        setUpcomingAppointment(nextAppt);
+        setUpcomingAppointments(prev =>
+          JSON.stringify(prev) === JSON.stringify(nextAppt) ? prev : nextAppt
+        );
         setPendingOrder(entry ? null : pending);
       } catch (err: unknown) {
         if (reqSeq !== requestSeqRef.current) return;
-        let classified = classifyQueueFetchError(err);
-
-        if (classified.kind === 'session_expired') {
-          const refreshedOk = await tryRefreshCustomerSession();
-          if (refreshedOk) {
-            try {
-              const { entry, pending, nextAppt } = await executeLoad();
-              if (reqSeq !== requestSeqRef.current) return;
-              setTicketError(false);
-              setErrorKind(null);
-              setErrorMessage(null);
-              setLastSyncedAt(Date.now());
-              prevActiveEntryRef.current = entry;
-              if (entry) setRecentTerminalEntry(null);
-              setActiveQueueEntry(entry);
-              setUpcomingAppointment(nextAppt);
-              setPendingOrder(entry ? null : pending);
-              return;
-            } catch (retryErr: unknown) {
-              classified = classifyQueueFetchError(retryErr);
-            }
-          }
-        }
+        const classified = classifyQueueFetchError(err);
 
         logSafeDiagnostic({
           operation: 'useActiveTicket.loadActiveTicket',
@@ -182,9 +185,15 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
         setErrorKind(classified.kind);
         setErrorMessage(classified.message);
       } finally {
-        inFlightRef.current = false;
-        if (reqSeq === requestSeqRef.current && !silent) {
+        if (reqSeq === requestSeqRef.current) {
+          inFlightRef.current = false;
+          setSyncing(false);
           setLoadingTicket(false);
+          // A change can arrive after the query has read its snapshot.
+          if (reloadRequested.current) {
+            reloadRequested.current = false;
+            void loadActiveTicket({ silent: true });
+          }
         }
       }
     },
@@ -235,7 +244,11 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
       pendingTerminalIdRef.current = null;
       setActiveQueueEntry(null);
       setRecentTerminalEntry(null);
-      setUpcomingAppointment(null);
+      setUpcomingAppointments([]);
+      setLastSyncedAt(null);
+      setPaymentActionError(null);
+      setConnection('updating');
+      setSyncing(false);
       setPendingOrder(null);
       setTicketError(false);
       setErrorKind(null);
@@ -248,11 +261,18 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
       return;
     }
 
-    const unsubscribe = subscribeToCustomerQueue(customerId, () => {
-      loadActiveTicket({ silent: true });
-    });
-
+    let disposed = false;
     let appActive = AppState.currentState === 'active';
+    let reconnecting = false;
+    const refresh = () => {
+      if (!disposed && appActive) void loadActiveTicket({ silent: true });
+    };
+    const unsubscribe = subscribeToCustomerQueue(customerId, refresh, connected => {
+      if (disposed) return;
+      setConnection(connected ? 'live' : 'reconnecting');
+      if (connected && reconnecting) refresh();
+      reconnecting = !connected;
+    });
     const appStateSub = AppState.addEventListener('change', nextState => {
       const becameActive = nextState === 'active' && !appActive;
       appActive = nextState === 'active';
@@ -261,20 +281,35 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
       }
     });
 
-    const interval = setInterval(() => {
-      if (!appActive || !autoRefreshEnabled) return;
-      loadActiveTicket({ silent: true });
-    }, LIVE_QUEUE_POLL_INTERVAL_MS);
-
     return () => {
+      disposed = true;
+      requestSeqRef.current++;
+      inFlightRef.current = false;
+      reloadRequested.current = false;
       unsubscribe();
       appStateSub.remove();
-      clearInterval(interval);
     };
-  }, [customerId, autoRefreshEnabled, loadActiveTicket]);
+  }, [customerId, loadActiveTicket]);
+
+  // Retain a fallback for disconnected channels and unverified payments. Normal
+  // queue changes arrive via Realtime, not a second ticket poll from the screen.
+  useEffect(() => {
+    if (
+      !customerId ||
+      !autoRefreshEnabled ||
+      (connection === 'live' && !ticketError && !pendingOrder)
+    )
+      return;
+    const interval = setInterval(() => {
+      if (AppState.currentState === 'active' && !inFlightRef.current) {
+        void loadActiveTicket({ silent: true });
+      }
+    }, LIVE_QUEUE_POLL_INTERVAL_MS);
+    return () => clearInterval(interval);
+  }, [customerId, autoRefreshEnabled, connection, ticketError, pendingOrder, loadActiveTicket]);
 
   const ticketState: ActiveTicketViewState = (() => {
-    if (loadingTicket && !activeQueueEntry && !pendingOrder) return 'loading';
+    if (loadingTicket && !lastSyncedAt && !activeQueueEntry && !pendingOrder) return 'loading';
     if (activeQueueEntry) return 'active';
     if (pendingOrder) return 'payment_pending';
     if (ticketError) {
@@ -285,7 +320,18 @@ export function useActiveTicket(customerId: string | undefined, autoRefreshEnabl
     return 'empty';
   })();
 
+  const customerSync: QueueSyncState =
+    errorKind === 'network_error'
+      ? 'offline'
+      : ticketError || connection === 'reconnecting'
+        ? 'reconnecting'
+        : syncing || !lastSyncedAt
+          ? 'updating'
+          : connection;
+
   return {
+    customerSync,
+    upcomingAppointments,
     ticketState,
     ticketError,
     errorKind,

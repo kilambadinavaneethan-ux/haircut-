@@ -53,14 +53,18 @@ test('Floating Side Menu creates all 8 components with exact Style No. 8 specs &
   assert.equal(cfg.getFloatingMenuWidth(400), 320);
   assert.equal(cfg.getFloatingMenuWidth(800), 360);
 
-  // All 3 required sections and 13 items present
+  // All 3 required sections and 12 English-only items present (language switcher removed)
   assert.deepEqual(
     cfg.FLOATING_MENU_SECTIONS.map(s => s.id),
     ['activity', 'wallet', 'preferences']
   );
   assert.equal(
     cfg.FLOATING_MENU_SECTIONS.reduce((sum, s) => sum + s.items.length, 0),
-    13
+    12
+  );
+  assert.equal(
+    cfg.FLOATING_MENU_SECTIONS.flatMap(s => s.items).some(i => i.key === 'language'),
+    false
   );
 });
 

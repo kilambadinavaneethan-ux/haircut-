@@ -1,7 +1,11 @@
+import { useCachedVisits } from '../../hooks/useVisitHistory';
+import { visitDiscovery } from '../../utils/visitDiscovery';
+import { TrimlyAnimatedLogo, useTrimlyAnimationsOptional } from '../../components/animations';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
-  Easing,
+  type NativeSyntheticEvent,
+  type NativeScrollEvent,
   FlatList,
   RefreshControl,
   ScrollView,
@@ -10,27 +14,20 @@ import {
   View
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import {
   evaluateShopBookingAvailability,
-  MAP_LOCATE_COLORS,
   QueueEntryWithDetails,
-  type SalonFilterCategory,
-  SHADOWS
+  type SalonFilterCategory
 } from '@quickcut/shared';
 import {
   useTabBarHeight,
-  useResponsiveLayout,
   AppText,
+  Button,
   EmptyState,
   ErrorBanner,
-  FilterChips,
-  SearchBar,
   usePreferences,
   useTheme
 } from '@quickcut/ui';
-import { SALON_CATEGORY_OPTIONS, ShopViewMode } from '../../constants/customer';
 import {
   customerHomeT,
   type HomeServiceCategoryItem,
@@ -43,34 +40,37 @@ import { HomeSkeletonLoader } from '../../components/HomeSkeletonLoader';
 import { LocationPickerSheet } from '../../components/LocationPickerSheet';
 import { useSmartNavigation } from '../../components/navigation';
 import { ShopCard } from '../../components/ShopCard';
-import { ShopsMap, type ShopsMapHandle } from '../../components/ShopsMap';
+import { MapDiscovery } from '../../components/map/MapDiscovery';
+import type { ShopViewMode } from '../../constants/customer';
 import { ActiveQueueHomeCard } from '../../components/home/ActiveQueueHomeCard';
-import { CustomerAvatar } from '../../components/CustomerAvatar';
-import { CustomerHomeHeader } from '../../components/home/CustomerHomeHeader';
+import { HomeChrome } from '../../components/home/HomeChrome';
+import { HomeSurface, type HomeSurfaceHandle } from '../../components/home/HomeSurface';
+import { homeShelves, liveQueueSalons, type Shelf } from '../../utils/homeShelves';
 import { HomeSalonHorizontalCard } from '../../components/home/HomeSalonHorizontalCard';
 import { PromoBannerCarousel } from '../../components/home/PromoBannerCarousel';
-import { ServiceCategoryGrid } from '../../components/home/ServiceCategoryGrid';
+import { Lookbook } from '../../components/Lookbook';
+import { HOME_SERVICE_CATEGORIES } from '../../constants/homeRedesign';
+import { matchesCategory, ServiceCategoryGrid } from '../../components/home/ServiceCategoryGrid';
 import {
   getFastestAvailableSalons,
   type SavedDiscoveryLocation
 } from '../../services/customerDiscoveryLocationService';
 import {
+  DEFAULT_DISCOVERY_FILTERS,
   type DiscoveryFiltersState,
   resolveSalonPrimaryAction
 } from '../../utils/discoveryFilters';
-import {
-  Coordinates,
-  hasValidCoordinates,
-  openShopDirections,
-  ShopWithQueueInfo
-} from '../../utils/geo';
+import { Coordinates, openShopDirections, ShopWithQueueInfo } from '../../utils/geo';
 
 interface DiscoverScreenProps {
+  onOpenWallet: () => void;
+  onOpenHistory: () => void;
   onBack?: () => void;
   isMenuOpen?: boolean;
   menuAnimationsActive?: boolean;
   menuHapticsEnabled?: boolean;
   onPressMenu?: () => void;
+  customerId: string;
   customerName?: string;
   profilePhotoUri?: string | null;
   onProfilePhotoError?: () => void;
@@ -79,6 +79,10 @@ interface DiscoverScreenProps {
   loadingShops: boolean;
   refreshing: boolean;
   errorMessage: string | null;
+  mapNavigationHeight: number;
+  onMapNavigationOffset: (offset: number | undefined) => void;
+  mapActive: boolean;
+  mapPoll: boolean;
   shopViewMode: ShopViewMode;
   onChangeViewMode: (next: ShopViewMode) => void;
   searchQuery: string;
@@ -92,26 +96,21 @@ interface DiscoverScreenProps {
   priceCapOptions: readonly number[];
   favourites: readonly string[];
   onToggleFavourite?: (shopId: string) => void;
-  selectedShopId: string | null;
-  onSelectShop: (shopId: string) => void;
   userLocation: Coordinates | null;
   displayLocation?: SavedDiscoveryLocation | null;
   recentLocations?: readonly SavedDiscoveryLocation[];
   onSelectManualLocation?: (loc: SavedDiscoveryLocation) => void;
   onClearRecentLocations?: () => void;
   locatingLocation?: boolean;
-  isCenteredOnUser?: boolean;
   distancesMap: Record<string, number>;
   distanceUnit?: 'km' | 'mi';
   activeQueueEntry: QueueEntryWithDetails | null;
   upcomingAppointment?: {
     id: string;
+    shop_id?: string;
     appointment_start: string;
     shop?: { name?: string | null } | null;
   } | null;
-  mapRef: React.RefObject<ShopsMapHandle | null>;
-  onMapReady: () => void;
-  onMapUserPan?: () => void;
   onLocateMe: () => void;
   onRefresh: () => void;
   onOpenShopDetail: (shop: ShopWithQueueInfo, mode?: 'live_queue' | 'appointment') => void;
@@ -122,8 +121,6 @@ interface DiscoverScreenProps {
   onOpenNotifications?: () => void;
 }
 
-const COMPACT_CARD_HEIGHT_ALLOWANCE = 166;
-
 function extractInitials(name?: string): string {
   const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return 'T';
@@ -133,10 +130,13 @@ function extractInitials(name?: string): string {
 
 export function DiscoverScreen({
   onBack,
+  onOpenWallet,
+  onOpenHistory,
   isMenuOpen = false,
   menuAnimationsActive = true,
   menuHapticsEnabled = true,
   onPressMenu,
+  customerId,
   customerName,
   profilePhotoUri,
   onProfilePhotoError,
@@ -145,6 +145,10 @@ export function DiscoverScreen({
   loadingShops,
   refreshing,
   errorMessage,
+  mapNavigationHeight,
+  onMapNavigationOffset,
+  mapActive,
+  mapPoll,
   shopViewMode,
   onChangeViewMode,
   searchQuery,
@@ -158,22 +162,16 @@ export function DiscoverScreen({
   priceCapOptions,
   favourites,
   onToggleFavourite,
-  selectedShopId,
-  onSelectShop,
   userLocation,
   displayLocation = null,
   recentLocations = [],
   onSelectManualLocation,
   onClearRecentLocations,
   locatingLocation = false,
-  isCenteredOnUser = false,
   distancesMap,
   distanceUnit = 'km',
   activeQueueEntry,
   upcomingAppointment = null,
-  mapRef,
-  onMapReady,
-  onMapUserPan,
   onLocateMe,
   onRefresh,
   onOpenShopDetail,
@@ -189,68 +187,54 @@ export function DiscoverScreen({
   const insets = useSafeAreaInsets();
   const tabHeight = useTabBarHeight();
   const smartNav = useSmartNavigation();
-  const { height, stack, short } = useResponsiveLayout();
-  const [overlayHeight, setOverlayHeight] = useState(0);
-  const [carouselHeight, setCarouselHeight] = useState(COMPACT_CARD_HEIGHT_ALLOWANCE);
   const [filterSheetVisible, setFilterSheetVisible] = useState(false);
   const [locationSheetVisible, setLocationSheetVisible] = useState(false);
   const [bookingChoiceShop, setBookingChoiceShop] = useState<ShopWithQueueInfo | null>(null);
   const [selectedServiceCategory, setSelectedServiceCategory] =
     useState<HomeServiceCategoryItem | null>(null);
-  const [showAllMode, setShowAllMode] = useState<'none' | 'nearby' | 'fastest'>('none');
+  const [showAllMode, setShowAllMode] = useState<'none' | 'nearby' | 'fastest' | 'stylists'>(
+    'none'
+  );
 
-  const locatePulseAnim = useRef(new Animated.Value(0)).current;
+  const [offscreen, setOffscreen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [identity, setIdentity] = useState(104);
+  const [searchHeight, setSearchHeight] = useState(64);
+  const headerHeight = insets.top + identity + searchHeight;
+  const [surfaceHeight, setSurfaceHeight] = useState(headerHeight + 356);
+  const surface = useRef<HomeSurfaceHandle>(null);
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const onBanner = React.useCallback(
+    (action: PromoBannerAction) => surface.current?.activate(action),
+    []
+  );
+  const pauseAt = Math.max(identity, surfaceHeight - insets.top - searchHeight - 24);
+  const wasOffscreen = useRef(false);
+  const trackScroll = useMemo(
+    () =>
+      Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+        useNativeDriver: true,
+        listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+          const y = event.nativeEvent.contentOffset.y;
+          const next = y > pauseAt - (wasOffscreen.current ? 24 : 0);
+          if (next !== wasOffscreen.current) {
+            wasOffscreen.current = next;
+            setOffscreen(next);
+          }
+          smartNav.reportScrollY(y, 'home');
+        }
+      }),
+    [scrollY, pauseAt, smartNav]
+  );
 
-  useEffect(() => {
-    if (!locatingLocation) {
-      locatePulseAnim.stopAnimation();
-      locatePulseAnim.setValue(0);
-      return;
-    }
-
-    const loop = Animated.loop(
-      Animated.timing(locatePulseAnim, {
-        toValue: 1,
-        duration: 1300,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true
-      })
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [locatingLocation, locatePulseAnim]);
-
-  const locateRingScale = locatePulseAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.85, 2.2]
-  });
-
-  const locateRingOpacity = locatePulseAnim.interpolate({
-    inputRange: [0, 0.3, 1],
-    outputRange: [0.65, 0.45, 0]
-  });
-
-  const locateIconScale = locatePulseAnim.interpolate({
-    inputRange: [0, 0.5, 1],
-    outputRange: [1, 1.18, 1]
-  });
-
-  const topOverlayOffset = insets.top + (onBack ? 38 : 8);
-  const topMapPadding =
-    topOverlayOffset +
-    (overlayHeight || (errorMessage && (shopViewMode === 'map' || shops.length > 0) ? 168 : 114));
-  const hasMappableShops = filteredShops.some(hasValidCoordinates);
-  const rightControlsBottom =
-    Math.max(insets.bottom, 8) +
-    tabHeight +
-    (shopViewMode === 'map' && hasMappableShops ? carouselHeight + 16 : 16);
-
+  const resultsRef = useRef<FlatList<ShopWithQueueInfo>>(null);
   const handlePrimaryActionPress = (shop: ShopWithQueueInfo) => {
     const openEval = evaluateShopBookingAvailability(shop, { queueLength: shop.queueLength });
     const action = resolveSalonPrimaryAction({
       shop,
       openEval,
       hasActiveTicket: Boolean(activeQueueEntry),
+      preferAppointment: filters.appointmentsOnly,
       activeTicketShopId: activeQueueEntry?.shop_id ?? null
     });
 
@@ -278,20 +262,34 @@ export function DiscoverScreen({
     [filteredShops, userLocation, distancesMap]
   );
 
+  const visits = useCachedVisits(customerId);
+  const { recent, recommended } = useMemo(
+    () => visitDiscovery(visits ?? [], filteredShops),
+    [visits, filteredShops]
+  );
+  const refreshMotion = useTrimlyAnimationsOptional()?.animationsActive;
   const favouriteSalons = useMemo(
     () => filteredShops.filter(s => favourites.includes(s.id)),
     [filteredShops, favourites]
   );
 
+  const liveShops = useMemo(() => liveQueueSalons(fastestSalons.map(x => x.shop)), [fastestSalons]);
+  const shelves = useMemo(
+    () => homeShelves(nearbySalons, liveShops, favouriteSalons, recent, Boolean(userLocation)),
+    [nearbySalons, liveShops, favouriteSalons, recent, userLocation]
+  );
+
   const categoryMatchedSalons = useMemo(() => {
     if (!selectedServiceCategory || selectedServiceCategory.id === 'more') return [];
-    return filteredShops.filter(shop => {
-      const names = (shop.serviceNames ?? []).map(n => n.toLowerCase());
-      return selectedServiceCategory.keywords.some(kw => names.some(svc => svc.includes(kw)));
-    });
+    return filteredShops.filter(shop => matchesCategory(shop, selectedServiceCategory));
   }, [filteredShops, selectedServiceCategory]);
 
   const handleSelectServiceCategory = (category: HomeServiceCategoryItem) => {
+    if (category.id === 'for-you') {
+      clearExpandedState();
+      return;
+    }
+    setShowAllMode('none');
     if (category.id === 'more' || selectedServiceCategory?.id === category.id) {
       setSelectedServiceCategory(null);
       return;
@@ -299,23 +297,34 @@ export function DiscoverScreen({
     setSelectedServiceCategory(category);
   };
 
+  const beauty = HOME_SERVICE_CATEGORIES.find(c => c.id === 'facial')!;
+  const offers = useMemo(() => filteredShops.filter(s => s.offer_label?.trim()), [filteredShops]);
+  const enabled = useMemo(() => {
+    const actions: PromoBannerAction[] = [];
+    if (filteredShops.length) actions.push('nearby');
+    if (liveShops.length) actions.push('fastest');
+    if (filteredShops.some(s => matchesCategory(s, beauty))) actions.push('beauty');
+    if (filteredShops.some(s => s.supports_appointments)) actions.push('appointments');
+    if (filteredShops.some(s => s.barberNames?.length)) actions.push('stylists');
+    actions.push('wallet');
+    return actions;
+  }, [filteredShops, liveShops, beauty]);
   const handleBannerAction = (action: PromoBannerAction) => {
-    if (action === 'live_queue') {
-      onNavigateToLiveQueue();
+    if (action === 'wallet') {
+      onOpenWallet();
       return;
     }
-    if (action === 'fastest') {
-      setShowAllMode('fastest');
+    if (action === 'beauty') {
+      handleSelectServiceCategory(beauty);
       return;
     }
     if (action === 'appointments') {
-      onChangeFilters({ ...filters, appointmentsOnly: true });
-      setShowAllMode('nearby');
+      clearExpandedState();
+      onChangeFilters({ ...DEFAULT_DISCOVERY_FILTERS, appointmentsOnly: true });
       return;
     }
-    setShowAllMode('nearby');
+    setShowAllMode(action);
   };
-
   const isExpandedResults =
     searchQuery.trim().length > 0 ||
     activeFilterCount > 0 ||
@@ -324,11 +333,34 @@ export function DiscoverScreen({
     showAllMode !== 'none';
 
   const expandedList = useMemo(() => {
+    if (filters.appointmentsOnly) return nearbySalons;
     if (selectedServiceCategory) return categoryMatchedSalons;
-    if (showAllMode === 'fastest') return fastestSalons.map(item => item.shop);
+    if (showAllMode === 'fastest') return liveShops;
+    if (showAllMode === 'stylists') return nearbySalons.filter(s => s.barberNames?.length);
     return nearbySalons;
-  }, [categoryMatchedSalons, fastestSalons, nearbySalons, selectedServiceCategory, showAllMode]);
+  }, [
+    filters.appointmentsOnly,
+    categoryMatchedSalons,
+    liveShops,
+    nearbySalons,
+    selectedServiceCategory,
+    showAllMode
+  ]);
 
+  useEffect(() => {
+    resultsRef.current?.scrollToOffset({ offset: 0, animated: false });
+    scrollY.setValue(0);
+    wasOffscreen.current = false;
+    setOffscreen(false);
+    if (isExpandedResults) onBanner('nearby');
+  }, [
+    isExpandedResults,
+    selectedServiceCategory?.id,
+    showAllMode,
+    shopViewMode,
+    scrollY,
+    onBanner
+  ]);
   const clearExpandedState = () => {
     setSelectedServiceCategory(null);
     setShowAllMode('none');
@@ -391,521 +423,409 @@ export function DiscoverScreen({
   );
 
   // =========================================================================
-  // MAP VIEW (Preserved interactive map experience)
-  // =========================================================================
+  // The Map and its List share a catalogue and one mounted camera.
   if (shopViewMode === 'map') {
     return (
-      <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-        <ShopsMap
-          mapRef={mapRef}
-          shops={filteredShops}
-          selectedShopId={selectedShopId}
-          userLocation={userLocation}
-          distancesMap={distancesMap}
-          distanceUnit={distanceUnit}
-          hasActiveTicket={Boolean(activeQueueEntry)}
-          activeTicketShopId={activeQueueEntry?.shop_id ?? null}
-          onCarouselHeight={setCarouselHeight}
-          topPadding={topMapPadding}
-          bottomInset={insets.bottom}
-          onMapReady={onMapReady}
-          onUserPan={onMapUserPan}
-          onSelectShop={onSelectShop}
-          onPressCard={shop => onOpenShopDetail(shop, 'live_queue')}
-          onPressDirections={openShopDirections}
-          onPressJoinQueue={handlePrimaryActionPress}
-          onSwitchToList={() => onChangeViewMode('list')}
-        />
-
-        <View
-          pointerEvents="box-none"
-          onLayout={e => setOverlayHeight(Math.ceil(e.nativeEvent.layout.height))}
-          style={[
-            styles.topOverlay,
-            { top: topOverlayOffset, left: 16 + insets.left, right: 16 + insets.right }
-          ]}
-        >
-          <View style={styles.searchRow}>
-            <SearchBar
-              value={searchQuery}
-              onChangeText={onChangeSearchQuery}
-              placeholder="Search salons, services or stylists"
-              accessibilityLabel="Search salons, services or stylists"
-              style={[styles.searchBar, theme.shadows.md]}
-            />
-
-            <TouchableOpacity
-              onPress={onNavigateToProfile}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityLabel="Open profile and settings"
-              style={theme.shadows.md}
-            >
-              <CustomerAvatar
-                name={customerName}
-                photoUri={profilePhotoUri}
-                size="md"
-                onImageError={onProfilePhotoError}
-              />
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.categoryRow}>
-            <View style={styles.categoryChipsWrap}>
-              <FilterChips
-                options={SALON_CATEGORY_OPTIONS}
-                value={salonCategory}
-                onChange={onChangeSalonCategory}
-                scrollable
-                style={styles.categoryChipsContent}
-                chipStyle={[theme.shadows.sm, styles.compactCategoryChip]}
-              />
-            </View>
-
-            <TouchableOpacity
-              onPress={() => setFilterSheetVisible(true)}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityLabel={
-                activeFilterCount > 0
-                  ? `Filters and sort (${activeFilterCount} active)`
-                  : 'Filters and sort'
-              }
-              style={[
-                styles.filterIconBtn,
-                {
-                  backgroundColor:
-                    activeFilterCount > 0 ? theme.colors.accent : theme.colors.mapControls,
-                  borderColor:
-                    activeFilterCount > 0 ? theme.colors.accent : theme.colors.border
-                },
-                theme.shadows.sm
-              ]}
-            >
-              <Ionicons
-                name="options-outline"
-                size={19}
-                color={
-                  activeFilterCount > 0
-                    ? theme.colors.accentForeground
-                    : theme.mode === 'dark'
-                      ? theme.colors.text
-                      : theme.colors.ink
-                }
-              />
-              {activeFilterCount > 0 ? (
-                <View style={[styles.filterBadge, { backgroundColor: theme.colors.accent }]}>
-                  <AppText
-                    variant="micro"
-                    weight="800"
-                    style={{ color: theme.colors.onAccent, fontSize: 10, lineHeight: 12 }}
-                  >
-                    {activeFilterCount}
-                  </AppText>
-                </View>
-              ) : null}
-            </TouchableOpacity>
-          </View>
-
-          {errorMessage ? <ErrorBanner message={errorMessage} onRetry={onRefresh} /> : null}
-        </View>
-
-        <View
-          pointerEvents="box-none"
-          style={[
-            styles.rightControls,
-            (short || stack) && { flexDirection: 'row' },
-            {
-              right: 16 + insets.right,
-              bottom: Math.min(
-                rightControlsBottom,
-                Math.max(0, height - topMapPadding - (short || stack ? 52 : 110))
-              )
-            }
-          ]}
-        >
-          <TouchableOpacity
-            onPress={() => onChangeViewMode('list')}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityLabel="Switch to list view"
-            style={[
-              styles.circleControlBtn,
-              {
-                backgroundColor: theme.colors.mapControls,
-                borderColor: theme.colors.border
-              },
-              theme.shadows.md
-            ]}
-          >
-            <Ionicons
-              name="list-outline"
-              size={21}
-              color={theme.mode === 'dark' ? theme.colors.accent : theme.colors.ink}
-            />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={onLocateMe}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel="Current location"
-            accessibilityState={{ busy: locatingLocation, selected: isCenteredOnUser }}
-            style={[
-              styles.locateButton,
-              {
-                backgroundColor: theme.colors.mapControls,
-                borderColor: theme.colors.border
-              }
-            ]}
-          >
-            {locatingLocation ? (
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  styles.locatePulseRing,
-                  {
-                    opacity: locateRingOpacity,
-                    transform: [{ scale: locateRingScale }]
-                  }
-                ]}
-              />
-            ) : null}
-            <Animated.View
-              style={locatingLocation ? { transform: [{ scale: locateIconScale }] } : undefined}
-            >
-              <MaterialIcons
-                name={locatingLocation ? 'location-searching' : 'my-location'}
-                size={21}
-                color={
-                  locatingLocation || isCenteredOnUser
-                    ? theme.colors.accent
-                    : theme.mode === 'dark'
-                      ? theme.colors.textSecondary
-                      : MAP_LOCATE_COLORS.inactive
-                }
-              />
-            </Animated.View>
-          </TouchableOpacity>
-        </View>
-
-        {renderModals()}
-      </View>
+      <MapDiscovery
+        key={customerId}
+        navigationHeight={mapNavigationHeight}
+        onNavigationOffset={onMapNavigationOffset}
+        active={mapActive}
+        poll={mapPoll}
+        motion={menuAnimationsActive}
+        shops={shops}
+        initialLocation={userLocation}
+        displayLocation={displayLocation}
+        recent={recentLocations}
+        onLocation={onSelectManualLocation}
+        category={salonCategory}
+        filters={filters}
+        query={searchQuery}
+        name={customerName}
+        photo={profilePhotoUri}
+        onPhotoError={onProfilePhotoError}
+        onProfile={onNavigateToProfile}
+        activeShopId={activeQueueEntry?.shop_id}
+        appointmentShopId={upcomingAppointment?.shop_id}
+        favourites={favourites}
+        onFavourite={onToggleFavourite}
+        onDetail={onOpenShopDetail}
+        onQueue={onNavigateToLiveQueue}
+        onExit={() => onChangeViewMode('list')}
+        unit={distanceUnit}
+      />
     );
   }
 
-  // =========================================================================
-  // HOME DISCOVERY VIEW (Default redesigned Trimly Customer Home)
-  // =========================================================================
+  const ta = language === 'ta';
+  function renderShelf(group: Shelf) {
+    const mode = group.id === 'nearby' || group.id === 'fastest' ? group.id : null;
+    return (
+      <View key={group.id} style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <AppText
+            variant="subheading"
+            weight="700"
+            style={{ color: theme.colors.text, flexShrink: 1 }}
+          >
+            {ta ? group.ta : group.en}
+          </AppText>
+          {mode && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={() => setShowAllMode(mode)}
+              style={{ minHeight: 48, minWidth: 48, justifyContent: 'center' }}
+            >
+              <AppText variant="caption" weight="700" style={{ color: theme.colors.link }}>
+                {customerHomeT('see_all', language)}
+              </AppText>
+            </TouchableOpacity>
+          )}
+        </View>
+        <FlatList
+          horizontal
+          initialNumToRender={3}
+          windowSize={5}
+          data={mode ? group.shops.slice(0, 10) : group.shops}
+          keyExtractor={item => item.id}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.horizontalList}
+          ItemSeparatorComponent={ShelfGap}
+          renderItem={({ item }) => (
+            <HomeSalonHorizontalCard
+              shop={item}
+              distanceKm={distancesMap[item.id] ?? null}
+              distanceUnit={distanceUnit}
+              isFavourite={favourites.includes(item.id)}
+              language={language}
+              onPress={() => onOpenShopDetail(item, 'live_queue')}
+              onToggleFavourite={onToggleFavourite ? () => onToggleFavourite(item.id) : undefined}
+            />
+          )}
+        />
+      </View>
+    );
+  }
+  const loading = loadingShops && shops.length === 0;
+  const pausePromos =
+    !menuAnimationsActive ||
+    pickerOpen ||
+    offscreen ||
+    isMenuOpen ||
+    locationSheetVisible ||
+    filterSheetVisible ||
+    Boolean(bookingChoiceShop);
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <CustomerHomeHeader
-        area={displayLocation?.area || (userLocation ? 'Current Location' : 'Choose Location')}
-        cityDistrict={
-          displayLocation?.cityDistrict ||
-          (userLocation ? 'Nearby salons ready' : 'Tap to set your area')
-        }
-        initials={extractInitials(customerName)}
-        customerName={customerName}
-        photoUri={profilePhotoUri}
-        hasActiveNotification={Boolean(activeQueueEntry || upcomingAppointment)}
-        unreadNotificationCount={unreadNotificationCount}
-        newNotificationTick={newNotificationTick}
-        searchQuery={searchQuery}
-        activeFilterCount={activeFilterCount}
-        language={language}
-        onBack={onBack}
-        isMenuOpen={isMenuOpen}
-        menuAnimationsActive={menuAnimationsActive}
-        menuHapticsEnabled={menuHapticsEnabled}
-        onPressMenu={onPressMenu}
-        onPressLocation={() => setLocationSheetVisible(true)}
-        onPressNotifications={onOpenNotifications ?? onNavigateToLiveQueue}
-        onPressProfile={onNavigateToProfile}
-        onChangeSearchQuery={onChangeSearchQuery}
-        onOpenFilters={() => setFilterSheetVisible(true)}
-        onOpenMapView={() => onChangeViewMode('map')}
+      <HomeSurface
+        ref={surface}
+        height={surfaceHeight}
+        headerHeight={headerHeight}
+        offset={scrollY}
+        motion={Boolean(refreshMotion)}
       />
-
-      {loadingShops && shops.length === 0 ? (
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            paddingBottom: Math.max(insets.bottom, 8) + tabHeight + 36
-          }}
-        >
-          <HomeSkeletonLoader />
-        </ScrollView>
-      ) : (
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          scrollEventThrottle={16}
-          onScroll={e => {
-            smartNav.reportScrollY(e.nativeEvent.contentOffset.y, 'home');
-          }}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={theme.mode === 'dark' ? '#E4BA68' : TRIMLY_COLORS.darkBrown}
+      <Animated.FlatList<ShopWithQueueInfo>
+        ref={resultsRef}
+        data={isExpandedResults ? expandedList : []}
+        keyExtractor={item => item.id}
+        initialNumToRender={4}
+        windowSize={7}
+        keyboardShouldPersistTaps="handled"
+        renderItem={({ item }) => (
+          <View style={styles.sectionPad}>
+            <ShopCard
+              shop={item}
+              distanceKm={distancesMap[item.id] ?? null}
+              distanceUnit={distanceUnit}
+              hasActiveTicket={Boolean(activeQueueEntry)}
+              activeTicketShopId={activeQueueEntry?.shop_id ?? null}
+              preferAppointment={filters.appointmentsOnly}
+              isFavourite={favourites.includes(item.id)}
+              onToggleFavourite={onToggleFavourite ? () => onToggleFavourite(item.id) : undefined}
+              showMissingCoordsTag
+              showStylists={showAllMode === 'stylists'}
+              onPressCard={shop =>
+                onOpenShopDetail(shop, filters.appointmentsOnly ? 'appointment' : 'live_queue')
+              }
+              onPressDirections={openShopDirections}
+              onPressJoinQueue={handlePrimaryActionPress}
             />
-          }
-          contentContainerStyle={[
-            styles.homeScrollContent,
-            { paddingBottom: Math.max(insets.bottom, 8) + tabHeight + 44 }
-          ]}
-        >
-          {errorMessage ? (
-            <View style={styles.sectionPad}>
-              <ErrorBanner message={errorMessage} onRetry={onRefresh} />
-            </View>
-          ) : null}
-
-          {!isExpandedResults ? (
-            <>
-              {/* 3. Promotional Banner Carousel */}
-              <PromoBannerCarousel language={language} onPressBanner={handleBannerAction} />
-
-              {/* 4. Active Booking or Live Queue Card */}
-              <ActiveQueueHomeCard
-                activeQueueEntry={activeQueueEntry}
-                upcomingAppointment={upcomingAppointment}
-                language={language}
-                onPressViewQueue={onNavigateToLiveQueue}
-              />
-
-              {/* 5. Service Categories */}
+          </View>
+        )}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={trackScroll}
+        automaticallyAdjustContentInsets={false}
+        contentInsetAdjustmentBehavior="never"
+        refreshControl={
+          <RefreshControl
+            progressViewOffset={headerHeight}
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={theme.mode === 'dark' ? '#E4BA68' : TRIMLY_COLORS.darkBrown}
+          />
+        }
+        contentContainerStyle={[
+          styles.homeScrollContent,
+          { paddingBottom: Math.max(insets.bottom, 8) + tabHeight + 44 }
+        ]}
+        ListHeaderComponent={
+          <View style={{ gap: 20 }}>
+            <View
+              style={{ paddingTop: headerHeight + 8, gap: 14 }}
+              onLayout={e => {
+                const h = Math.ceil(e.nativeEvent.layout.height);
+                if (h > 0) setSurfaceHeight(h);
+              }}
+            >
               <ServiceCategoryGrid
                 shops={shops}
-                selectedCategoryId={null}
+                selectedCategoryId={selectedServiceCategory?.id ?? null}
                 language={language}
+                motionActive={menuAnimationsActive}
+                onPickerVisibilityChange={setPickerOpen}
                 onSelectCategory={handleSelectServiceCategory}
               />
-
-              {/* 6. Nearby Salons */}
-              {nearbySalons.length > 0 ? (
-                <View style={styles.section}>
-                  <View style={styles.sectionHeader}>
-                    <AppText
-                      variant="subheading"
-                      weight="800"
-                      style={{ color: theme.colors.text }}
-                    >
-                      {customerHomeT('nearby_salons', language)}
-                    </AppText>
-                    <TouchableOpacity onPress={() => setShowAllMode('nearby')} hitSlop={8}>
-                      <AppText
-                        variant="caption"
-                        weight="700"
-                        style={{ color: theme.colors.link }}
-                      >
-                        {customerHomeT('see_all', language)}
-                      </AppText>
-                    </TouchableOpacity>
+              {!isExpandedResults && (
+                <>
+                  <View style={styles.sectionPad}>
+                    <Button
+                      label={ta ? 'நேரம் முன்பதிவு செய்' : 'Book an Appointment'}
+                      icon="calendar-outline"
+                      fullWidth
+                      onPress={() => handleBannerAction('appointments')}
+                    />
                   </View>
-
-                  <FlatList
-                    horizontal
-                    data={nearbySalons.slice(0, 10)}
-                    keyExtractor={item => `nearby-${item.id}`}
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.horizontalList}
-                    ItemSeparatorComponent={() => <View style={styles.hGap} />}
-                    renderItem={({ item }) => (
-                      <HomeSalonHorizontalCard
-                        shop={item}
-                        distanceKm={distancesMap[item.id] ?? null}
-                        distanceUnit={distanceUnit}
-                        isFavourite={favourites.includes(item.id)}
-                        language={language}
-                        onPress={() => onOpenShopDetail(item, 'live_queue')}
-                        onToggleFavourite={
-                          onToggleFavourite ? () => onToggleFavourite(item.id) : undefined
-                        }
-                      />
-                    )}
+                  <ActiveQueueHomeCard
+                    activeQueueEntry={activeQueueEntry}
+                    upcomingAppointment={upcomingAppointment}
+                    shops={shops}
+                    language={language}
+                    onPressViewQueue={onNavigateToLiveQueue}
+                    onPressAppointment={activeQueueEntry ? onOpenHistory : onNavigateToLiveQueue}
                   />
-                </View>
-              ) : null}
-
-              {/* 7. Fastest Available Salons (Travel + Wait) */}
-              {fastestSalons.length > 0 ? (
-                <View style={styles.section}>
-                  <View style={styles.sectionHeader}>
-                    <AppText
-                      variant="subheading"
-                      weight="800"
-                      style={{ color: theme.colors.text }}
-                    >
-                      {customerHomeT('fastest_available_salons', language)}
+                  <PromoBannerCarousel
+                    language={language}
+                    enabled={enabled}
+                    paused={pausePromos}
+                    onActiveChange={onBanner}
+                    onPressBanner={handleBannerAction}
+                  />
+                </>
+              )}
+            </View>
+            {refreshing && refreshMotion ? (
+              <TrimlyAnimatedLogo size={34} style={{ alignSelf: 'center' }} />
+            ) : null}
+            {errorMessage ? (
+              <View style={styles.sectionPad}>
+                <ErrorBanner message={errorMessage} onRetry={onRefresh} />
+              </View>
+            ) : null}
+            {!isExpandedResults ? (
+              <>
+                {loading ? <HomeSkeletonLoader /> : null}
+                {shelves.filter(s => s.id !== 'saved' && s.id !== 'recent').map(renderShelf)}
+                {recommended.length > 0 && (
+                  <View style={styles.section}>
+                    <AppText variant="subheading" weight="700" style={styles.sectionPad}>
+                      {language === 'ta' ? 'நீங்கள் தேர்ந்தெடுத்த சேவைகள்' : 'Based on your past services'}
                     </AppText>
-                    <TouchableOpacity onPress={() => setShowAllMode('fastest')} hitSlop={8}>
-                      <AppText
-                        variant="caption"
-                        weight="700"
-                        style={{ color: theme.colors.link }}
-                      >
-                        {customerHomeT('see_all', language)}
-                      </AppText>
-                    </TouchableOpacity>
-                  </View>
-
-                  <FlatList
-                    horizontal
-                    data={fastestSalons.slice(0, 10)}
-                    keyExtractor={item => `fastest-${item.shop.id}`}
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.horizontalList}
-                    ItemSeparatorComponent={() => <View style={styles.hGap} />}
-                    renderItem={({ item }) => (
-                      <HomeSalonHorizontalCard
-                        shop={item.shop}
-                        distanceKm={distancesMap[item.shop.id] ?? null}
-                        distanceUnit={distanceUnit}
-                        isFavourite={favourites.includes(item.shop.id)}
-                        travelMinutes={item.travelMinutes}
-                        totalMinutes={item.totalMinutes}
-                        language={language}
-                        onPress={() => onOpenShopDetail(item.shop, 'live_queue')}
-                        onToggleFavourite={
-                          onToggleFavourite ? () => onToggleFavourite(item.shop.id) : undefined
-                        }
-                      />
-                    )}
-                  />
-                </View>
-              ) : null}
-
-              {/* 8. Favourite Salons */}
-              {favouriteSalons.length > 0 ? (
-                <View style={styles.section}>
-                  <View style={styles.sectionHeader}>
-                    <AppText
-                      variant="subheading"
-                      weight="800"
-                      style={{ color: theme.colors.text }}
+                    <ScrollView
+                      horizontal
+                      contentContainerStyle={[styles.horizontalList, { gap: 10 }]}
+                      showsHorizontalScrollIndicator={false}
                     >
-                      {customerHomeT('favourite_salons', language)}
-                    </AppText>
+                      {recommended.map(({ shop, service }) => (
+                        <TouchableOpacity
+                          key={shop.id}
+                          accessibilityRole="button"
+                          style={{
+                            padding: 16,
+                            width: 204,
+                            minHeight: 72,
+                            borderRadius: 18,
+                            gap: 6,
+                            backgroundColor: theme.colors.surfaceMuted
+                          }}
+                          onPress={() => onOpenShopDetail(shop, 'live_queue')}
+                        >
+                          <AppText variant="caption" color="secondary">
+                            {service}
+                          </AppText>
+                          <AppText weight="700">{shop.name} →</AppText>
+                        </TouchableOpacity>
+                      ))}
+                    </ScrollView>
                   </View>
-
-                  <FlatList
-                    horizontal
-                    data={favouriteSalons}
-                    keyExtractor={item => `fav-${item.id}`}
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.horizontalList}
-                    ItemSeparatorComponent={() => <View style={styles.hGap} />}
-                    renderItem={({ item }) => (
-                      <HomeSalonHorizontalCard
-                        shop={item}
-                        distanceKm={distancesMap[item.id] ?? null}
-                        distanceUnit={distanceUnit}
-                        isFavourite
-                        language={language}
-                        onPress={() => onOpenShopDetail(item, 'live_queue')}
-                        onToggleFavourite={
-                          onToggleFavourite ? () => onToggleFavourite(item.id) : undefined
-                        }
-                      />
-                    )}
-                  />
-                </View>
-              ) : null}
-
-              {nearbySalons.length === 0 && !errorMessage ? (
-                <View style={styles.sectionPad}>
-                  <EmptyState
-                    icon="storefront-outline"
-                    title="No Salons Found"
-                    subtitle="Try changing your location or filters to discover nearby salons."
-                    actionLabel={customerHomeT('choose_your_location', language)}
-                    onAction={() => setLocationSheetVisible(true)}
-                  />
-                </View>
-              ) : null}
-            </>
-          ) : (
-            <>
-              {/* Keep service category grid accessible when browsing category results */}
-              {selectedServiceCategory ? (
-                <ServiceCategoryGrid
+                )}
+                <Lookbook
+                  customerId={customerId}
                   shops={shops}
-                  selectedCategoryId={selectedServiceCategory.id}
-                  language={language}
-                  onSelectCategory={handleSelectServiceCategory}
+                  onSelectSalon={shop => onOpenShopDetail(shop, 'live_queue')}
                 />
-              ) : null}
-
-              <View style={styles.section}>
-                <View style={styles.sectionHeader}>
-                  <AppText
-                    variant="subheading"
-                    weight="800"
-                    style={{ color: theme.colors.text }}
-                  >
-                    {selectedServiceCategory
-                      ? `${language === 'ta' ? selectedServiceCategory.labelTa : selectedServiceCategory.labelEn} (${expandedList.length})`
-                      : showAllMode === 'fastest'
-                        ? `${customerHomeT('fastest_available_salons', language)} (${expandedList.length})`
-                        : `${customerHomeT('nearby_salons', language)} (${expandedList.length})`}
-                  </AppText>
-                  <TouchableOpacity onPress={clearExpandedState} hitSlop={8}>
-                    <AppText
-                      variant="caption"
-                      weight="700"
-                      style={{ color: theme.colors.link }}
-                    >
-                      {language === 'ta' ? 'முகப்பு' : 'Back to Overview'}
+                {shelves.filter(s => s.id === 'saved' || s.id === 'recent').map(renderShelf)}
+                {offers.length ? (
+                  <View style={styles.section}>
+                    <AppText variant="subheading" weight="700" style={styles.sectionPad}>
+                      {language === 'ta' ? 'சலுகைகள்' : 'Salon offers'}
                     </AppText>
-                  </TouchableOpacity>
-                </View>
-
-                {expandedList.length === 0 ? (
+                    <FlatList
+                      horizontal
+                      data={offers}
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.horizontalList}
+                      ItemSeparatorComponent={() => <View style={styles.hGap} />}
+                      keyExtractor={item => item.id}
+                      renderItem={({ item }) => (
+                        <TouchableOpacity
+                          onPress={() => onOpenShopDetail(item, 'live_queue')}
+                          style={{
+                            width: 240,
+                            padding: 16,
+                            gap: 6,
+                            backgroundColor: theme.colors.accentSoft,
+                            borderRadius: 18
+                          }}
+                        >
+                          <AppText weight="700">{item.offer_label}</AppText>
+                          <AppText variant="caption">{item.name} →</AppText>
+                        </TouchableOpacity>
+                      )}
+                    />
+                  </View>
+                ) : null}
+                {!loading && nearbySalons.length === 0 && !errorMessage ? (
                   <View style={styles.sectionPad}>
                     <EmptyState
                       icon="storefront-outline"
-                      title="No Salons Found"
-                      subtitle="Try adjusting your category, search or filter selection."
-                      actionLabel="Reset Filters"
-                      onAction={clearExpandedState}
+                      title={ta ? 'சலூன்கள் கிடைக்கவில்லை' : 'No Salons Found'}
+                      subtitle={
+                        ta
+                          ? 'இடம் அல்லது வடிகட்டிகளை மாற்றிப் பாருங்கள்.'
+                          : 'Try changing your location or filters to discover nearby salons.'
+                      }
+                      actionLabel={customerHomeT('choose_your_location', language)}
+                      onAction={() => setLocationSheetVisible(true)}
                     />
                   </View>
-                ) : (
-                  <View style={styles.verticalResultsList}>
-                    {expandedList.map(item => (
-                      <ShopCard
-                        key={item.id}
-                        shop={item}
-                        distanceKm={distancesMap[item.id] ?? null}
-                        distanceUnit={distanceUnit}
-                        hasActiveTicket={Boolean(activeQueueEntry)}
-                        activeTicketShopId={activeQueueEntry?.shop_id ?? null}
-                        showMissingCoordsTag
-                        onPressCard={shop => onOpenShopDetail(shop, 'live_queue')}
-                        onPressDirections={openShopDirections}
-                        onPressJoinQueue={handlePrimaryActionPress}
-                      />
-                    ))}
+                ) : null}
+              </>
+            ) : (
+              <>
+                <View style={styles.section}>
+                  <View style={styles.sectionHeader}>
+                    <AppText
+                      variant="subheading"
+                      weight="800"
+                      style={{ color: theme.colors.text, flexShrink: 1 }}
+                    >
+                      {filters.appointmentsOnly
+                        ? `${ta ? 'முன்பதிவு செய்யும் சலூன்கள்' : 'Salons taking appointments'} (${expandedList.length})`
+                        : selectedServiceCategory
+                          ? `${language === 'ta' ? selectedServiceCategory.labelTa : selectedServiceCategory.labelEn} (${expandedList.length})`
+                          : showAllMode === 'stylists'
+                            ? language === 'ta'
+                              ? 'ஸ்டைலிஸ்ட்கள்'
+                              : 'Salons with stylists'
+                            : showAllMode === 'fastest'
+                              ? `${ta ? 'குறைந்த காத்திருப்பு நேரம்' : 'Shortest waiting time'} (${expandedList.length})`
+                              : `${customerHomeT('nearby_salons', language)} (${expandedList.length})`}
+                    </AppText>
+                    <TouchableOpacity
+                      onPress={clearExpandedState}
+                      accessibilityRole="button"
+                      style={{ minHeight: 48, justifyContent: 'center' }}
+                    >
+                      <AppText variant="caption" weight="700" style={{ color: theme.colors.link }}>
+                        {language === 'ta' ? 'முகப்பு' : 'Back to Overview'}
+                      </AppText>
+                    </TouchableOpacity>
                   </View>
-                )}
-              </View>
-            </>
-          )}
-        </ScrollView>
-      )}
+
+                  {expandedList.length === 0 ? (
+                    <View style={styles.sectionPad}>
+                      <EmptyState
+                        icon="storefront-outline"
+                        title={ta ? 'சலூன்கள் கிடைக்கவில்லை' : 'No Salons Found'}
+                        subtitle={
+                          ta
+                            ? 'வகை, தேடல் அல்லது வடிகட்டிகளை மாற்றிப் பாருங்கள்.'
+                            : 'Try adjusting your category, search or filter selection.'
+                        }
+                        actionLabel={ta ? 'வடிகட்டிகளை நீக்கு' : 'Reset Filters'}
+                        onAction={clearExpandedState}
+                      />
+                    </View>
+                  ) : null}
+                </View>
+              </>
+            )}
+          </View>
+        }
+      />
+      <HomeChrome
+        inset={insets.top}
+        identityHeight={identity}
+        offset={scrollY}
+        onMeasureIdentity={setIdentity}
+        onMeasureSearch={setSearchHeight}
+        motion={Boolean(refreshMotion)}
+        header={{
+          area:
+            displayLocation?.area ||
+            (userLocation
+              ? ta
+                ? 'தற்போதைய இடம்'
+                : 'Current Location'
+              : ta
+                ? 'இடத்தைத் தேர்ந்தெடுக்கவும்'
+                : 'Choose Location'),
+          cityDistrict:
+            displayLocation?.cityDistrict ||
+            (userLocation
+              ? ta
+                ? 'அருகிலுள்ள சலூன்கள்'
+                : 'Nearby salons'
+              : ta
+                ? 'பகுதியைத் தேர்ந்தெடுக்கவும்'
+                : 'Tap to set your area'),
+          initials: extractInitials(customerName),
+          customerName: customerName,
+          photoUri: profilePhotoUri,
+          hasActiveNotification: Boolean(activeQueueEntry || upcomingAppointment),
+          unreadNotificationCount: unreadNotificationCount,
+          newNotificationTick: newNotificationTick,
+          searchQuery: searchQuery,
+          activeFilterCount: activeFilterCount,
+          language: language,
+          onBack: onBack,
+          isMenuOpen: isMenuOpen,
+          menuAnimationsActive: menuAnimationsActive,
+          menuHapticsEnabled: menuHapticsEnabled,
+          onPressMenu: onPressMenu,
+          onPressLocation: () => setLocationSheetVisible(true),
+          onPressNotifications: onOpenNotifications ?? onNavigateToLiveQueue,
+          onPressProfile: onNavigateToProfile,
+          onChangeSearchQuery: onChangeSearchQuery,
+          onOpenFilters: () => setFilterSheetVisible(true),
+          onOpenMapView: () => onChangeViewMode('map')
+        }}
+      />
 
       {renderModals()}
     </View>
   );
 }
 
+function ShelfGap() {
+  return <View style={styles.hGap} />;
+}
 const styles = StyleSheet.create({
   container: {
     flex: 1
   },
   homeScrollContent: {
-    paddingTop: 14,
     gap: 18
   },
   section: {
@@ -927,104 +847,5 @@ const styles = StyleSheet.create({
   },
   hGap: {
     width: 12
-  },
-  verticalResultsList: {
-    paddingHorizontal: 16,
-    gap: 10
-  },
-  topOverlay: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    gap: 8
-  },
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10
-  },
-  searchBar: {
-    flex: 1,
-    minHeight: 50,
-    borderRadius: 16
-  },
-  profileAvatarBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  categoryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8
-  },
-  categoryChipsWrap: {
-    flex: 1,
-    minWidth: 0,
-    overflow: 'hidden'
-  },
-  categoryChipsContent: {
-    paddingRight: 10,
-    gap: 6
-  },
-  compactCategoryChip: {
-    paddingHorizontal: 11
-  },
-  filterIconBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative'
-  },
-  filterBadge: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-    minWidth: 17,
-    height: 17,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 3
-  },
-  rightControls: {
-    position: 'absolute',
-    right: 16,
-    alignItems: 'center',
-    gap: 10
-  },
-  circleControlBtn: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  locateButton: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'visible',
-    ...SHADOWS.md
-  },
-  locatePulseRing: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    borderRadius: 23,
-    borderWidth: 2,
-    borderColor: MAP_LOCATE_COLORS.active
   }
 });

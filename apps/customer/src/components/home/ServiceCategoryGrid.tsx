@@ -1,152 +1,298 @@
-import React from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  View
+} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { Language } from '@quickcut/shared';
-import { useResponsiveLayout, AppText, useTheme } from '@quickcut/ui';
+import { useResponsiveLayout, AppText, useTheme, ModalSheet } from '@quickcut/ui';
 import {
-  customerHomeT,
   HOME_SERVICE_CATEGORIES,
-  type HomeServiceCategoryItem,
-  TRIMLY_COLORS
+  TRIMLY_COLORS,
+  type HomeServiceCategoryItem
 } from '../../constants/homeRedesign';
 import type { ShopWithQueueInfo } from '../../utils/geo';
+import { photos, servicePhoto } from '../Editorial';
+import { TrimlyLogo } from '../Brand';
 
 interface ServiceCategoryGridProps {
   shops: readonly ShopWithQueueInfo[];
   selectedCategoryId: string | null;
   language?: Language;
+  motionActive?: boolean;
+  onPickerVisibilityChange?: (open: boolean) => void;
   onSelectCategory: (category: HomeServiceCategoryItem) => void;
 }
+
+const categories: readonly HomeServiceCategoryItem[] = [
+  {
+    id: 'for-you',
+    labelEn: 'For You',
+    labelTa: 'உங்களுக்காக',
+    icon: 'sparkles-outline',
+    keywords: []
+  },
+  ...HOME_SERVICE_CATEGORIES
+];
+const tiles: Record<string, number> = {
+  haircut: photos.crop,
+  beard: photos.beard,
+  styling: photos.layer,
+  facial: photos.facial,
+  colour: photos.colour,
+  spa: photos.spa,
+  makeup: photos.bridal,
+  bridal: photos.braid,
+  more: photos.tools
+};
+
+export function matchesCategory(shop: ShopWithQueueInfo, category: HomeServiceCategoryItem) {
+  if (category.id === 'for-you') return true;
+  return (
+    shop.serviceNames?.some(name => {
+      const normalized = name.trim().toLowerCase();
+      return category.id.startsWith('service:')
+        ? normalized === category.keywords[0]
+        : category.keywords.some(keyword => normalized.includes(keyword));
+    }) ?? false
+  );
+}
+
+const gap = 6;
+const underlineWidth = 34;
 
 export function ServiceCategoryGrid({
   shops,
   selectedCategoryId,
   language = 'en',
+  motionActive = false,
+  onPickerVisibilityChange,
   onSelectCategory
 }: ServiceCategoryGridProps) {
   const theme = useTheme();
-  const { columns, tablet, gutter } = useResponsiveLayout();
-  const count = columns(language === 'ta' ? 94 : 76, 6, tablet ? 6 : 4);
-  const itemWidthPct = (100 / count + '%') as `${number}%`;
-
-  // Show categories that match real salon services when catalog is loaded;
-  // always keep Haircut, Beard, Hair Styling, Facial, and More visible as core anchors.
-  const allServiceNames = shops.flatMap(s => s.serviceNames ?? []).map(n => n.toLowerCase());
-  const visibleCategories = HOME_SERVICE_CATEGORIES.filter(cat => {
-    if (cat.id === 'more' || allServiceNames.length === 0) return true;
-    const hasRealMatch = cat.keywords.some(kw => allServiceNames.some(svc => svc.includes(kw)));
-    return (
-      hasRealMatch ||
-      cat.id === 'haircut' ||
-      cat.id === 'beard' ||
-      cat.id === 'styling' ||
-      cat.id === 'facial'
+  const { gutter, usableWidth, fontScale, compact, tablet } = useResponsiveLayout();
+  const ta = language === 'ta';
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    onPickerVisibilityChange?.(true);
+    return () => onPickerVisibilityChange?.(false);
+  }, [open, onPickerVisibilityChange]);
+  const [limit, setLimit] = useState(24);
+  const catalog = useMemo(() => {
+    if (!open) return [];
+    const names = new Map<string, string>();
+    shops.forEach(s =>
+      s.serviceNames?.forEach(name => {
+        const key = name.trim().toLowerCase();
+        if (key && !names.has(key)) names.set(key, name.trim());
+      })
     );
-  });
+    return Array.from(names.entries()).sort((a, b) => a[1].localeCompare(b[1]));
+  }, [shops, open]);
+  const diameter = tablet ? 68 : compact ? 54 : 60;
 
-  if (visibleCategories.length === 0) return null;
+  const itemWidth = Math.max(diameter + 10, Math.ceil((ta ? 99 : 77) * Math.max(1, fontScale)));
+  const [width, setWidth] = useState(usableWidth);
+  const selectedId = selectedCategoryId?.startsWith('service:')
+    ? 'more'
+    : (selectedCategoryId ?? 'for-you');
+  const index = Math.max(
+    0,
+    categories.findIndex(c => c.id === selectedId)
+  );
+  const stride = itemWidth + gap;
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const x = useRef(new Animated.Value(index * stride)).current;
+  const previousIndex = useRef(index);
+  useEffect(() => {
+    const changed = previousIndex.current !== index;
+    previousIndex.current = index;
+    const center = gutter + index * stride + itemWidth / 2;
+    const maxOffset = Math.max(0, gutter * 2 + categories.length * stride - gap - width);
+    const offset = Math.min(maxOffset, Math.max(0, center - width / 2));
+    scroll.current?.scrollTo({ x: offset, animated: motionActive && changed });
+    if (!motionActive || !changed) {
+      x.setValue(index * stride);
+      return;
+    }
+    const animation = Animated.timing(x, {
+      toValue: index * stride,
+      duration: 220,
+      isInteraction: false,
+      useNativeDriver: true
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [index, stride, width, itemWidth, gutter, x, motionActive]);
 
+  const dark = theme.mode === 'dark';
+  const ink = dark ? TRIMLY_COLORS.gold : TRIMLY_COLORS.darkBrown;
   return (
-    <View style={[styles.section, { paddingHorizontal: gutter }]}>
-      <View style={styles.headerRow}>
-        <AppText variant="subheading" weight="800" style={{ color: theme.colors.text }}>
-          {customerHomeT('service_categories', language)}
-        </AppText>
-        {selectedCategoryId ? (
-          <TouchableOpacity
-            onPress={() => {
-              const moreCat = HOME_SERVICE_CATEGORIES.find(c => c.id === 'more');
-              if (moreCat) onSelectCategory(moreCat);
-            }}
-            hitSlop={8}
-          >
-            <AppText variant="caption" weight="700" style={{ color: theme.colors.ink }}>
-              {language === 'ta' ? 'அனைத்தும்' : 'Show All'}
-            </AppText>
-          </TouchableOpacity>
-        ) : null}
-      </View>
-
-      <View style={styles.grid}>
-        {visibleCategories.map(cat => {
-          const isSelected = selectedCategoryId === cat.id;
-          return (
-            <TouchableOpacity
-              key={cat.id}
-              style={[styles.item, { width: itemWidthPct }]}
-              onPress={() => onSelectCategory(cat)}
-              activeOpacity={0.82}
-            >
-              <View
-                style={[
-                  styles.iconBox,
+    <View>
+      <ScrollView
+        ref={scroll}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        onLayout={e => {
+          if (e.nativeEvent.layout.width > 0) setWidth(e.nativeEvent.layout.width);
+        }}
+        contentContainerStyle={{ paddingHorizontal: gutter }}
+      >
+        <View style={styles.strip}>
+          {categories.map((cat, i) => {
+            const selected = i === index;
+            const label = ta ? cat.labelTa : cat.labelEn;
+            const more = cat.id === 'more';
+            const first = i === 0;
+            return (
+              <Pressable
+                key={cat.id}
+                accessibilityRole="button"
+                accessibilityLabel={label}
+                accessibilityState={{ selected }}
+                onPress={() => {
+                  if (more) {
+                    setLimit(24);
+                    setOpen(true);
+                  } else onSelectCategory(cat);
+                }}
+                style={({ pressed }) => [
+                  styles.item,
                   {
-                    backgroundColor: theme.colors.surface,
-                    borderColor: theme.colors.border
-                  },
-                  isSelected
-                    ? [
-                        styles.iconBoxActive,
-                        theme.mode === 'dark'
-                          ? { backgroundColor: '#332721', borderColor: '#E4BA68' }
-                          : null
-                      ]
-                    : null
+                    width: itemWidth,
+                    opacity: pressed ? 0.78 : 1,
+                    transform: [{ scale: pressed && motionActive ? 0.97 : 1 }]
+                  }
                 ]}
               >
-                <Ionicons
-                  name={cat.icon}
-                  size={22}
-                  color={isSelected ? '#E4BA68' : theme.mode === 'dark' ? '#E4BA68' : TRIMLY_COLORS.darkBrown}
-                />
-              </View>
-              <AppText
-                variant="micro"
-                weight={isSelected ? '800' : '600'}
-                align="center"
-
-                style={{ color: isSelected ? theme.colors.ink : theme.colors.text }}
-              >
-                {language === 'ta' ? cat.labelTa : cat.labelEn}
-              </AppText>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+                <View
+                  style={[
+                    styles.frame,
+                    {
+                      width: diameter,
+                      height: diameter,
+                      borderRadius: diameter / 2,
+                      borderColor: selected ? TRIMLY_COLORS.gold : 'rgba(255,255,255,.38)',
+                      backgroundColor: first ? TRIMLY_COLORS.darkBrown : theme.colors.surface
+                    }
+                  ]}
+                >
+                  {first ? (
+                    <TrimlyLogo size={Math.round(diameter * 0.64)} accessibilityLabel="" />
+                  ) : (
+                    <Image
+                      accessible={false}
+                      fadeDuration={motionActive ? 140 : 0}
+                      style={styles.pic}
+                      source={tiles[cat.id] ?? photos.tools}
+                    />
+                  )}
+                  {more && (
+                    <View style={styles.more}>
+                      <Ionicons name="grid-outline" color={TRIMLY_COLORS.white} size={22} />
+                    </View>
+                  )}
+                </View>
+                <View
+                  style={[
+                    styles.label,
+                    { backgroundColor: dark ? 'rgba(34,19,12,.82)' : 'rgba(255,249,242,.88)' }
+                  ]}
+                >
+                  <AppText
+                    align="center"
+                    weight={selected ? '700' : '500'}
+                    variant="caption"
+                    style={{ fontSize: 12, color: selected ? ink : theme.colors.text }}
+                  >
+                    {label}
+                  </AppText>
+                </View>
+              </Pressable>
+            );
+          })}
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.underline,
+              {
+                left: (itemWidth - underlineWidth) / 2,
+                backgroundColor: ink,
+                transform: [{ translateX: x }]
+              }
+            ]}
+          />
+        </View>
+      </ScrollView>
+      <ModalSheet
+        visible={open}
+        onClose={() => setOpen(false)}
+        title={ta ? 'அனைத்து சேவைகள்' : 'All services'}
+      >
+        {!catalog.length ? (
+          <AppText color="secondary">
+            {ta ? 'சேவைகள் இல்லை' : 'No services available here yet.'}
+          </AppText>
+        ) : null}
+        {catalog.slice(0, limit).map(([key, name]) => (
+          <TouchableOpacity
+            key={key}
+            style={styles.row}
+            accessibilityRole="button"
+            accessibilityState={{ selected: selectedCategoryId === 'service:' + key }}
+            onPress={() => {
+              setOpen(false);
+              onSelectCategory({
+                id: 'service:' + key,
+                labelEn: name,
+                labelTa: name,
+                keywords: [key],
+                icon: 'grid-outline'
+              });
+            }}
+          >
+            <Image
+              source={servicePhoto(name) ?? photos.tools}
+              accessible={false}
+              style={styles.thumb}
+            />
+            <AppText style={{ flex: 1 }}>{name}</AppText>
+            <Ionicons name="chevron-forward" size={16} color={theme.colors.textSecondary} />
+          </TouchableOpacity>
+        ))}
+        {limit < catalog.length ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={styles.row}
+            onPress={() => setLimit(n => n + 24)}
+          >
+            <AppText weight="700">{ta ? 'மேலும்' : 'Show more'}</AppText>
+          </TouchableOpacity>
+        ) : null}
+      </ModalSheet>
     </View>
   );
 }
-
 const styles = StyleSheet.create({
-  section: {
-    paddingHorizontal: 16,
-    gap: 12
-  },
-  headerRow: {
-    flexWrap: 'wrap',
-    gap: 6,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between'
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    rowGap: 12
-  },
-  item: { paddingHorizontal: 3, alignItems: 'center', gap: 6 },
-  iconBox: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    backgroundColor: TRIMLY_COLORS.white,
-    borderWidth: 1,
-    borderColor: TRIMLY_COLORS.border,
+  strip: { flexDirection: 'row', gap, paddingTop: 3, paddingBottom: 8 },
+  item: { gap: 5, alignItems: 'center' },
+  frame: { alignItems: 'center', justifyContent: 'center', borderWidth: 2, overflow: 'hidden' },
+  pic: { width: '100%', height: '100%' },
+  label: { maxWidth: '100%', paddingHorizontal: 5, paddingVertical: 2, borderRadius: 10 },
+  underline: { position: 'absolute', bottom: 0, width: underlineWidth, height: 3, borderRadius: 2 },
+  more: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(31,17,12,.54)',
     alignItems: 'center',
     justifyContent: 'center'
   },
-  iconBoxActive: {
-    backgroundColor: TRIMLY_COLORS.darkBrown,
-    borderColor: TRIMLY_COLORS.gold
-  }
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, minHeight: 56 },
+  thumb: { width: 42, height: 42, borderRadius: 12 }
 });

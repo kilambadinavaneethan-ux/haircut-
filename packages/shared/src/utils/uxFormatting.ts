@@ -152,6 +152,7 @@ export function formatFriendlyDateTime(
     hour12: true
   })
     .format(date)
+    .replace(/[\u00a0\u202f]/g, ' ')
     .toUpperCase();
 
   const targetDay = dayFmt.format(date);
@@ -168,6 +169,79 @@ export function formatFriendlyDateTime(
     year: 'numeric'
   }).format(date);
   return `${datePart}, ${timeStr}`;
+}
+
+/**
+ * Formats past timestamps relatively for scannable activity feeds and history:
+ * "Just now", "5 minutes ago", "2 hours ago", "Yesterday", "Monday, 10:00 AM", or "28 Dec 2026".
+ * Future timestamps (> 1 minute ahead) fall back to `formatFriendlyDateTime`.
+ */
+export function formatRelativeTimestamp(
+  isoOrDate: string | number | Date,
+  nowMs: number = Date.now(),
+  timeZone = 'Asia/Kolkata'
+): string {
+  const date = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
+  if (Number.isNaN(date.getTime())) return '';
+
+  const diffMs = nowMs - date.getTime();
+  if (diffMs < -60_000) {
+    return formatFriendlyDateTime(date, nowMs, timeZone);
+  }
+  if (diffMs < 60_000) {
+    return 'Just now';
+  }
+
+  const diffMin = Math.floor(diffMs / 60_000);
+  if (diffMin < 60) {
+    return diffMin === 1 ? '1 minute ago' : `${diffMin} minutes ago`;
+  }
+
+  const dayFmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  });
+  const targetDay = dayFmt.format(date);
+  const todayDay = dayFmt.format(new Date(nowMs));
+
+  const parseDayMs = (yyyyMmDd: string) => {
+    const [y, m, d] = yyyyMmDd.split('-').map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
+  const dayDiff = Math.round((parseDayMs(todayDay) - parseDayMs(targetDay)) / 86_400_000);
+  const diffHr = Math.floor(diffMs / 3_600_000);
+
+  if (dayDiff === 0 || (dayDiff === 1 && diffHr < 6)) {
+    return diffHr === 1 ? '1 hour ago' : `${diffHr} hours ago`;
+  }
+  if (dayDiff === 1) {
+    return 'Yesterday';
+  }
+  if (dayDiff > 1 && dayDiff < 7) {
+    const weekday = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      weekday: 'long'
+    }).format(date);
+    const timeStr = new Intl.DateTimeFormat('en-IN', {
+      timeZone,
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true
+    })
+      .format(date)
+      .replace(/[\u00a0\u202f]/g, ' ')
+      .toUpperCase();
+    return `${weekday}, ${timeStr}`;
+  }
+
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  }).format(date);
 }
 
 /**

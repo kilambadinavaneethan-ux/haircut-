@@ -1,3 +1,4 @@
+import { ProfessionalAvatar } from './SalonMedia';
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -7,7 +8,7 @@ import {
   type StaffService,
   type StylistPreferenceGender
 } from '@quickcut/shared';
-import { AppText, Avatar, ModalSheet, useTheme } from '@quickcut/ui';
+import { AppText, ModalSheet, useTheme } from '@quickcut/ui';
 import { getStylistPreferenceLabel } from '../utils/salonBookingUi';
 
 interface StylistSelectorSheetProps {
@@ -252,7 +253,7 @@ export function StylistSelectorSheet({
                       }
                     ]}
                   >
-                    <Avatar name={name} size="sm" variant="ink" />
+                    <ProfessionalAvatar stylist={stylist} size="sm" />
                     <View style={styles.optionBody}>
                       <AppText variant="body" weight="700">
                         {name}

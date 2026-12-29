@@ -3,6 +3,8 @@ import type Ionicons from '@expo/vector-icons/Ionicons';
 import {
   ANIMATION,
   COLORS,
+  COMPONENT_HEIGHTS,
+  ICON_SIZES,
   LIGHT_DERIVED_COLORS,
   LIGHT_SHADOWS,
   RADIUS,
@@ -72,6 +74,8 @@ export interface UITheme {
   typography: typeof TYPOGRAPHY;
   spacing: typeof SPACING;
   radius: typeof RADIUS;
+  iconSizes: typeof ICON_SIZES;
+  componentHeights: typeof COMPONENT_HEIGHTS;
   shadows: typeof LIGHT_SHADOWS;
   animation: typeof ANIMATION;
 }
@@ -153,6 +157,8 @@ function buildTheme(mode: UITheme['mode']): UITheme {
     typography: TYPOGRAPHY,
     spacing: SPACING,
     radius: RADIUS,
+    iconSizes: ICON_SIZES,
+    componentHeights: COMPONENT_HEIGHTS,
     shadows: LIGHT_SHADOWS,
     animation: ANIMATION
   };

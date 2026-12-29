@@ -1,219 +1,322 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  AccessibilityInfo,
-  AppState,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View
-} from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { Animated, AppState, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import type { Language } from '@quickcut/shared';
-import { useResponsiveLayout, AppText, useTheme } from '@quickcut/ui';
-import { PROMO_BANNERS, type PromoBannerAction, TRIMLY_COLORS } from '../../constants/homeRedesign';
+import { AppText, useResponsiveLayout, useTheme } from '@quickcut/ui';
+import { PROMO_BANNERS, type PromoBannerAction } from '../../constants/homeRedesign';
+import { useTrimlyAnimationsOptional } from '../animations';
+import { TrimlyLogo } from '../Brand';
+import { photos } from '../Editorial';
 
-interface PromoBannerCarouselProps {
-  language?: Language;
+interface Props {
+  language: Language;
+  enabled: readonly PromoBannerAction[];
+  paused: boolean;
   onPressBanner: (action: PromoBannerAction) => void;
+  onActiveChange: (action: PromoBannerAction) => void;
 }
 
-export function PromoBannerCarousel({ language = 'en', onPressBanner }: PromoBannerCarouselProps) {
-  const theme = useTheme();
-  const { usableWidth, stack } = useResponsiveLayout();
-  const [viewport, setViewport] = useState(usableWidth);
-  const cardWidth = Math.max(1, viewport - 32);
-  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const previousWidth = useRef(cardWidth);
-  useEffect(() => {
-    if (previousWidth.current !== cardWidth) {
-      previousWidth.current = cardWidth;
-      scrollRef.current?.scrollTo({ x: activeIndex * cardWidth, animated: false });
-    }
-  }, [activeIndex, cardWidth]);
-  const [isInteracting, setIsInteracting] = useState(false);
-  const [isAppActive, setIsAppActive] = useState(AppState.currentState === 'active');
-  const [reducedMotion, setReducedMotion] = useState(false);
+const GAP = 12;
+const ROTATION_MS = 5600;
+const tones = {
+  nearby: { base: '#321912', accent: '#E7BB68' },
+  fastest: { base: '#53290E', accent: '#FFD08B' },
+  beauty: { base: '#592E2C', accent: '#FFD7CA' },
+  appointments: { base: '#412634', accent: '#EDD8F7' },
+  stylists: { base: '#30251B', accent: '#D6E6BE' },
+  wallet: { base: '#392013', accent: '#F7CF7B' }
+};
 
-  useEffect(() => {
-    let active = true;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then(enabled => {
-        if (active) setReducedMotion(Boolean(enabled));
-      })
-      .catch(() => undefined);
-    const sub = AppState.addEventListener('change', state => {
-      setIsAppActive(state === 'active');
-    });
-    return () => {
-      active = false;
-      sub.remove();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (reducedMotion || isInteracting || !isAppActive || PROMO_BANNERS.length <= 1) {
-      return;
-    }
-    const timer = setInterval(() => {
-      setActiveIndex(prev => {
-        const next = (prev + 1) % PROMO_BANNERS.length;
-        scrollRef.current?.scrollTo({ x: next * cardWidth, animated: true });
-        return next;
-      });
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [cardWidth, isAppActive, isInteracting, reducedMotion]);
-
-  const handleMomentumEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const idx = Math.round(e.nativeEvent.contentOffset.x / cardWidth);
-    if (idx >= 0 && idx < PROMO_BANNERS.length) {
-      setActiveIndex(idx);
-    }
-    setIsInteracting(false);
-  };
-
+function WalletArtwork({ size }: { size: number }) {
   return (
-    <View style={styles.wrapper} onLayout={e => setViewport(e.nativeEvent.layout.width)}>
-      <ScrollView
-        ref={scrollRef}
-        horizontal
-        snapToInterval={cardWidth}
-        showsHorizontalScrollIndicator={false}
-        onScrollBeginDrag={() => setIsInteracting(true)}
-        onMomentumScrollEnd={handleMomentumEnd}
-        decelerationRate="fast"
-        contentContainerStyle={styles.scrollContent}
-      >
-        {PROMO_BANNERS.map(banner => (
-          <TouchableOpacity
-            key={banner.id}
-            style={[styles.card, { width: cardWidth }]}
-            onPress={() => onPressBanner(banner.action)}
-            activeOpacity={0.9}
-          >
-            <View style={styles.cardAccentOrb} />
-            <View style={styles.textCol}>
-              <AppText variant="subheading" weight="800" style={{ color: TRIMLY_COLORS.white }}>
-                {language === 'ta' ? banner.titleTa : banner.titleEn}
-              </AppText>
-              <AppText variant="caption" style={{ color: '#E7DAC6' }}>
-                {language === 'ta' ? banner.subtitleTa : banner.subtitleEn}
-              </AppText>
-              <View style={styles.ctaPill}>
-                <AppText
-                  variant="micro"
-                  weight="800"
-                  style={{ flexShrink: 1, color: TRIMLY_COLORS.darkBrown }}
-                >
-                  {language === 'ta' ? banner.ctaTa : banner.ctaEn}
-                </AppText>
-                <Ionicons name="arrow-forward" size={12} color={TRIMLY_COLORS.darkBrown} />
-              </View>
-            </View>
-            {!stack ? (
-              <View style={styles.iconCircle}>
-                <Ionicons name={banner.icon} size={28} color={TRIMLY_COLORS.gold} />
-              </View>
-            ) : null}
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
-
-      <View style={styles.dotsRow}>
-        {PROMO_BANNERS.map((banner, idx) => (
-          <View
-            key={banner.id}
-            style={[
-              styles.dot,
-              idx === activeIndex
-                ? [
-                    styles.dotActive,
-                    { backgroundColor: theme.mode === 'dark' ? '#E4BA68' : TRIMLY_COLORS.darkBrown }
-                  ]
-                : [
-                    styles.dotInactive,
-                    { backgroundColor: theme.mode === 'dark' ? '#49372C' : '#D4C7B8' }
-                  ]
-            ]}
-          />
-        ))}
+    <View style={[styles.wallet, { width: size, height: size * 0.71 }]}>
+      <View style={styles.card} />
+      <View style={styles.pocket}>
+        <View style={styles.stitch} />
+        <TrimlyLogo size={size * 0.32} tintColor="#592A14" accessibilityLabel="" />
+      </View>
+      <View style={styles.clasp}>
+        <View style={styles.stud} />
       </View>
     </View>
   );
 }
 
+function Indicator({
+  selected,
+  motion,
+  color
+}: {
+  selected: boolean;
+  motion: boolean;
+  color: string;
+}) {
+  const scale = useRef(new Animated.Value(selected ? 2.8 : 1)).current;
+  useEffect(() => {
+    const target = selected ? 2.8 : 1;
+    if (!motion) {
+      scale.setValue(target);
+      return;
+    }
+    const change = Animated.timing(scale, {
+      toValue: target,
+      duration: 210,
+      useNativeDriver: true,
+      isInteraction: false
+    });
+    change.start();
+    return () => change.stop();
+  }, [selected, motion, scale]);
+  return (
+    <Animated.View
+      style={[
+        styles.dot,
+        { backgroundColor: color, opacity: selected ? 1 : 0.35, transform: [{ scaleX: scale }] }
+      ]}
+    />
+  );
+}
+
+export function PromoBannerCarousel({
+  language,
+  enabled,
+  paused,
+  onPressBanner,
+  onActiveChange
+}: Props) {
+  const theme = useTheme();
+  const { gutter, usableWidth, fontScale } = useResponsiveLayout();
+  const activeDot = theme.mode === 'dark' ? '#E7BB68' : '#684333';
+  const motion = useTrimlyAnimationsOptional()?.animationsActive ?? false;
+  const [width, setWidth] = useState(usableWidth);
+  const [index, setIndex] = useState(0);
+  const [active, setActive] = useState(AppState.currentState === 'active');
+  const [touching, setTouching] = useState(false);
+  const scroll = useRef<React.ElementRef<typeof ScrollView>>(null);
+  const progress = useRef(new Animated.Value(0)).current;
+  const cursor = useRef(0);
+  const forward = useRef(true);
+  const banners = PROMO_BANNERS.filter(b => enabled.includes(b.action));
+  const count = banners.length;
+  const signature = banners.map(b => b.action).join('|');
+  const selected = banners[index]?.action;
+  const cardWidth = count === 1 ? width - gutter * 2 : Math.min(540, Math.round(width * 0.84));
+  const stride = cardWidth + GAP;
+  const minHeight = Math.max(202, Math.min(276, cardWidth * 0.62));
+  const largeText = fontScale > 1.2;
+  const photoWidth = Math.min(minHeight, cardWidth * (largeText ? 0.8 : 0.61));
+  const canPlay = motion && !paused && active && !touching && count > 1;
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => setActive(state === 'active'));
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
+    cursor.current = 0;
+    forward.current = true;
+    setIndex(0);
+    scroll.current?.scrollTo({ x: 0, animated: false });
+  }, [signature, width]);
+  useEffect(() => {
+    if (selected) onActiveChange(selected);
+  }, [selected, onActiveChange]);
+
+  // Move one snap at a time, reversing at each end instead of flashing back to the start.
+  useEffect(() => {
+    progress.setValue(0);
+    if (!canPlay) return;
+    const animation = Animated.timing(progress, {
+      toValue: 1,
+      duration: ROTATION_MS,
+      useNativeDriver: true,
+      isInteraction: false
+    });
+    animation.start(({ finished }) => {
+      if (!finished) return;
+      if (index === 0) forward.current = true;
+      if (index === count - 1) forward.current = false;
+      const next = index + (forward.current ? 1 : -1);
+      scroll.current?.scrollTo({ x: next * stride, animated: true });
+    });
+    return () => animation.stop();
+  }, [canPlay, count, index, stride, progress, signature]);
+
+  const followScroll = (offset: number) => {
+    const next = Math.max(0, Math.min(count - 1, Math.round(offset / stride)));
+    if (cursor.current === next) return;
+    cursor.current = next;
+    setIndex(next);
+  };
+  if (!count) return null;
+  return (
+    <View
+      style={{ gap: 11 }}
+      onLayout={e => {
+        if (e.nativeEvent.layout.width > 0) setWidth(e.nativeEvent.layout.width);
+      }}
+    >
+      <ScrollView
+        horizontal
+        ref={scroll}
+        snapToInterval={stride}
+        decelerationRate="fast"
+        disableIntervalMomentum
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{
+          paddingLeft: gutter,
+          paddingRight: Math.max(gutter, width - gutter - cardWidth),
+          gap: GAP
+        }}
+        scrollEventThrottle={48}
+        onScroll={e => followScroll(e.nativeEvent.contentOffset.x)}
+        onTouchStart={() => setTouching(true)}
+        onTouchCancel={() => setTouching(false)}
+        onTouchEnd={() => setTouching(false)}
+        onScrollBeginDrag={() => setTouching(true)}
+        onScrollEndDrag={() => setTouching(false)}
+        onMomentumScrollEnd={e => {
+          followScroll(e.nativeEvent.contentOffset.x);
+          setTouching(false);
+        }}
+      >
+        {banners.map((banner, i) => {
+          const [headline, copy, cta] = language === 'ta' ? banner.ta : banner.en;
+          const tone = tones[banner.action];
+          const scale =
+            canPlay && i === index
+              ? progress.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.025, 1] })
+              : 1;
+          return (
+            <TouchableOpacity
+              key={banner.action}
+              accessibilityRole="button"
+              accessibilityLabel={headline + '. ' + copy + ' ' + cta}
+              activeOpacity={0.92}
+              onPress={() => onPressBanner(banner.action)}
+              style={[styles.banner, { width: cardWidth, minHeight, backgroundColor: tone.base }]}
+            >
+              <View pointerEvents="none" style={[styles.photoFrame, { width: photoWidth }]}>
+                {banner.photo === 'wallet' ? (
+                  <Animated.View style={[styles.illustration, { transform: [{ scale }] }]}>
+                    <WalletArtwork size={Math.round(Math.min(157, cardWidth * 0.365))} />
+                  </Animated.View>
+                ) : (
+                  <>
+                    <Animated.Image
+                      accessible={false}
+                      resizeMode="cover"
+                      fadeDuration={0}
+                      source={photos[banner.photo]}
+                      style={[styles.image, { transform: [{ scale }] }]}
+                    />
+                    <View
+                      style={[
+                        StyleSheet.absoluteFill,
+                        {
+                          experimental_backgroundImage: `linear-gradient(90deg, ${tone.base} 0%, ${tone.base}A8 34%, ${tone.base}20 61%, ${tone.base}00 100%)`
+                        }
+                      ]}
+                    />
+                  </>
+                )}
+                {largeText && (
+                  <View style={[StyleSheet.absoluteFill, { backgroundColor: tone.base + 'A8' }]} />
+                )}
+              </View>
+              <View style={{ padding: cardWidth < 300 ? 14 : 18 }}>
+                <View
+                  style={{
+                    width: largeText ? '100%' : banner.photo === 'wallet' ? '54%' : '60%',
+                    gap: 6
+                  }}
+                >
+                  <AppText variant="heading" weight="700" style={styles.text}>
+                    {headline}
+                  </AppText>
+                  <AppText variant="caption" style={styles.text}>
+                    {copy}
+                  </AppText>
+                </View>
+                <View style={[styles.cta, { backgroundColor: tone.accent }]}>
+                  <AppText variant="caption" weight="700" style={styles.buttonText}>
+                    {cta} →
+                  </AppText>
+                </View>
+              </View>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+      {count > 1 ? (
+        <View style={styles.dots}>
+          {banners.map((b, i) => (
+            <Indicator key={b.action} selected={i === index} motion={motion} color={activeDot} />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
 const styles = StyleSheet.create({
-  wrapper: {
-    gap: 8
-  },
-  scrollContent: {
-    paddingHorizontal: 16
-  },
-  card: {
-    backgroundColor: TRIMLY_COLORS.darkBrown,
-    borderRadius: 18,
-    padding: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: TRIMLY_COLORS.goldBorder
-  },
-  cardAccentOrb: {
-    position: 'absolute',
-    right: -28,
-    top: -28,
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: TRIMLY_COLORS.goldSoft
-  },
-  textCol: {
-    flex: 1,
-    gap: 5
-  },
-  ctaPill: {
+  banner: { borderRadius: 22, overflow: 'hidden', justifyContent: 'center' },
+  text: { color: '#FFF9F2' },
+  buttonText: { color: '#3D2118', flexShrink: 1 },
+  photoFrame: { position: 'absolute', right: 0, top: 0, bottom: 0, overflow: 'hidden' },
+  image: { width: '100%', height: '100%' },
+  cta: {
     alignSelf: 'flex-start',
-    marginTop: 4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: TRIMLY_COLORS.gold,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 5
+    maxWidth: '100%',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    minHeight: 48,
+    justifyContent: 'center',
+    marginTop: 14,
+    borderRadius: 16
   },
-  iconCircle: {
-    width: 58,
-    height: 58,
-    borderRadius: 20,
-    backgroundColor: TRIMLY_COLORS.darkBrownCard,
+  dots: { flexDirection: 'row', gap: 12, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  illustration: { flex: 1, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 12 },
+  wallet: { backgroundColor: '#945526', borderRadius: 14, transform: [{ rotate: '-12deg' }] },
+  card: {
+    position: 'absolute',
+    width: '79%',
+    height: '74%',
+    left: '8%',
+    top: '-17%',
+    borderRadius: 9,
+    backgroundColor: '#F5D084',
+    borderColor: '#FFF2CE',
     borderWidth: 1,
-    borderColor: TRIMLY_COLORS.goldBorder,
+    transform: [{ rotate: '-11deg' }],
+    experimental_backgroundImage: 'linear-gradient(140deg, #FBE7B1 0%, #D9943A 85%)'
+  },
+  pocket: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: '#E3AC5C',
+    backgroundColor: '#E7BB68',
+    experimental_backgroundImage: 'linear-gradient(130deg, #FFEDAE 0%, #E7BB68 48%, #AF682A 100%)',
     alignItems: 'center',
     justifyContent: 'center'
   },
-  dotsRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
+  stitch: {
+    ...StyleSheet.absoluteFill,
+    margin: 5,
+    borderWidth: 1,
+    borderRadius: 9,
+    borderStyle: 'dashed',
+    borderColor: '#916039'
+  },
+  clasp: {
+    position: 'absolute',
+    right: -4,
+    top: '35%',
+    height: '30%',
+    width: '24%',
+    borderRadius: 8,
+    backgroundColor: '#512B19',
     alignItems: 'center',
-    gap: 6
+    justifyContent: 'center'
   },
-  dot: {
-    height: 6,
-    borderRadius: 3
-  },
-  dotActive: {
-    width: 18,
-    backgroundColor: TRIMLY_COLORS.darkBrown
-  },
-  dotInactive: {
-    width: 6,
-    backgroundColor: '#D4C7B8'
-  }
+  stud: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#FFE5A6' }
 });

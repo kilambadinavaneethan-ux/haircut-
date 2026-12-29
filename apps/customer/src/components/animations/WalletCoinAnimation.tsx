@@ -1,7 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import {
+  Animated,
+  Easing,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  View
+} from 'react-native';
 import { formatCurrencyINR } from '@quickcut/shared';
-import { AppText, Button, TrimlyLogo } from '@quickcut/ui';
+import { AppText, Button } from '@quickcut/ui';
+import { TrimlyLogo } from '../Brand';
 import {
   ANIMATION_COLORS,
   ANIMATION_DURATIONS,
@@ -64,9 +73,7 @@ export function WalletCoinAnimation({
 
   // Derive first-paint value directly so reduced-motion mounts NEVER flash ₹0.00
   const displayedBalance =
-    payload && displayState.eventId === payload.eventId
-      ? displayState.value
-      : initialBal;
+    payload && displayState.eventId === payload.eventId ? displayState.value : initialBal;
 
   useEffect(() => {
     if (!visible || !payload) {
@@ -234,7 +241,12 @@ export function WalletCoinAnimation({
               </View>
             </View>
 
-            <AppText variant="heading" weight="800" style={{ color: ANIMATION_COLORS.brown }} align="center">
+            <AppText
+              variant="heading"
+              weight="800"
+              style={{ color: ANIMATION_COLORS.brown }}
+              align="center"
+            >
               {title}
             </AppText>
             <AppText variant="caption" style={styles.paperMuted} align="center">
@@ -253,19 +265,25 @@ export function WalletCoinAnimation({
               ]}
             >
               <View style={styles.balRow}>
-                <AppText variant="caption" style={styles.paperMuted}>Previous balance</AppText>
+                <AppText variant="caption" style={styles.paperMuted}>
+                  Previous balance
+                </AppText>
                 <AppText variant="caption" weight="700" style={styles.paperText}>
                   {formatCurrencyINR(payload.previousBalancePaise, 2)}
                 </AppText>
               </View>
               <View style={styles.balRow}>
-                <AppText variant="caption" style={styles.paperMuted}>Added</AppText>
+                <AppText variant="caption" style={styles.paperMuted}>
+                  Added
+                </AppText>
                 <AppText variant="caption" weight="800" style={{ color: ANIMATION_COLORS.success }}>
                   +{formatCurrencyINR(payload.addedPaise, 2)}
                 </AppText>
               </View>
               <View style={[styles.balRow, styles.balTotal]}>
-                <AppText variant="body" weight="800" style={styles.paperText}>New balance</AppText>
+                <AppText variant="body" weight="800" style={styles.paperText}>
+                  New balance
+                </AppText>
                 <AppText variant="heading" weight="800" style={{ color: ANIMATION_COLORS.brown }}>
                   {formatCurrencyINR(displayedBalance, 2)}
                 </AppText>
@@ -274,7 +292,9 @@ export function WalletCoinAnimation({
 
             <Button label="Done" variant="primary" fullWidth onPress={onDone} />
             <TouchableOpacity onPress={onDone} style={styles.skipBtn} accessibilityRole="button">
-              <AppText variant="micro" style={styles.paperMuted}>Skip</AppText>
+              <AppText variant="micro" style={styles.paperMuted}>
+                Skip
+              </AppText>
             </TouchableOpacity>
           </View>
         </ScrollView>

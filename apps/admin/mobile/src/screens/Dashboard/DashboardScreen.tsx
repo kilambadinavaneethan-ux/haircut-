@@ -1145,7 +1145,8 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'baseline',
-    justifyContent: 'space-between'
+    justifyContent: 'space-between',
+    gap: 8
   },
   onInkMuted: {
     opacity: 0.82

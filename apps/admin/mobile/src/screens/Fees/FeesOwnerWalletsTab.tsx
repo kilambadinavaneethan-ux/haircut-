@@ -173,10 +173,10 @@ export function FeesOwnerWalletsTab({ adminScope }: { adminScope?: string | null
               { label: 'Direct Collections (info)', val: totals.total_salon_collections_paise }
             ].map(item => (
               <View key={item.label} style={[styles.metricRow, { borderBottomColor: theme.colors.borderSubtle }]}>
-                <AppText variant="caption" color="secondary">
+                <AppText variant="caption" color="secondary" style={styles.metricLabel}>
                   {item.label}
                 </AppText>
-                <AppText variant="caption" weight="800">
+                <AppText variant="caption" weight="800" style={styles.metricValue}>
                   {formatCurrencyINR(item.val, 2)}
                 </AppText>
               </View>
@@ -207,10 +207,12 @@ export function FeesOwnerWalletsTab({ adminScope }: { adminScope?: string | null
           requests.map(r => (
             <View key={r.id} style={[styles.itemBox, { borderColor: theme.colors.border }]}>
               <View style={styles.rowBetween}>
-                <AppText variant="caption" weight="800">
+                <AppText variant="caption" weight="800" style={styles.flexLabel}>
                   {r.shop_name}
                 </AppText>
-                <StatusPill label={r.status.toUpperCase()} tone={r.status === 'completed' ? 'success' : r.status === 'failed' ? 'danger' : 'warning'} />
+                <View style={styles.statusWrap}>
+                  <StatusPill label={r.status.toUpperCase()} tone={r.status === 'completed' ? 'success' : r.status === 'failed' ? 'danger' : 'warning'} />
+                </View>
               </View>
               <AppText variant="caption">
                 {formatCurrencyINR(r.amount_paise, 2)} · {r.settlement_mode}
@@ -240,10 +242,12 @@ export function FeesOwnerWalletsTab({ adminScope }: { adminScope?: string | null
           wallets.map(w => (
             <View key={w.shop_id} style={[styles.itemBox, { borderColor: theme.colors.border }]}>
               <View style={styles.rowBetween}>
-                <AppText variant="caption" weight="800" style={{ flex: 1 }}>
+                <AppText variant="caption" weight="800" style={styles.flexLabel}>
                   {w.shop_name}
                 </AppText>
-                <StatusPill label={w.withdrawal_restricted ? 'RESTRICTED' : w.merchant_status.toUpperCase()} tone={w.withdrawal_restricted ? 'danger' : w.merchant_status === 'verified' || w.merchant_status === 'active' ? 'success' : 'warning'} />
+                <View style={styles.statusWrap}>
+                  <StatusPill label={w.withdrawal_restricted ? 'RESTRICTED' : w.merchant_status.toUpperCase()} tone={w.withdrawal_restricted ? 'danger' : w.merchant_status === 'verified' || w.merchant_status === 'active' ? 'success' : 'warning'} />
+                </View>
               </View>
               <FormattedIdentifier kind="wallet" label="Wallet" value={w.shop_id} />
               <AppText variant="micro" color="secondary">
@@ -273,10 +277,16 @@ const styles = StyleSheet.create({
   metricRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
     paddingVertical: 5,
     borderBottomWidth: StyleSheet.hairlineWidth
   },
+  metricLabel: { flex: 1, minWidth: 0 },
+  metricValue: { flexShrink: 0, paddingLeft: 8, paddingRight: 2, textAlign: 'right' },
   itemBox: { borderWidth: 1, borderRadius: 12, padding: 10, gap: 6 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  btnRow: { flexDirection: 'row', gap: 8 }
+  flexLabel: { flex: 1, minWidth: 0 },
+  statusWrap: { flexShrink: 0 },
+  btnRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }
 });

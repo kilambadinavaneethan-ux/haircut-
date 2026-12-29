@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
+  formatCurrencyINR,
   filterServicesByAudience,
   type SalonType,
   Service,
@@ -12,6 +13,7 @@ import {
   AppText,
   EmptyState,
   ModalSheet,
+  useResponsiveLayout,
   useTheme
 } from '@quickcut/ui';
 import { TrimlyLoader } from '../../components/loading';
@@ -39,6 +41,7 @@ export function ShopServicesSection({
   onToggleService
 }: ShopServicesSectionProps) {
   const theme = useTheme();
+  const { stack } = useResponsiveLayout();
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
 
   const audienceOptions = useMemo(() => getAvailableServiceAudiences(services), [services]);
@@ -123,6 +126,7 @@ export function ShopServicesSection({
           {displayedServices.map((service, index) => {
             const isSelected = selectedServiceIds.includes(service.id);
             const isLast = index === displayedServices.length - 1;
+            const price = formatCurrencyINR(Math.round(service.price * 100), 2);
             const durationText = `${service.avg_minutes} minutes`;
             const metaLine =
               service.supports_live_queue === false
@@ -136,7 +140,7 @@ export function ShopServicesSection({
                 onPress={() => onToggleService(service.id)}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: isSelected }}
-                accessibilityLabel={`${service.name}, ₹${service.price}, ${durationText}`}
+                accessibilityLabel={`${service.name}, ${price}, ${durationText}`}
                 style={[
                   styles.serviceRow,
                   {
@@ -164,14 +168,26 @@ export function ShopServicesSection({
                   <AppText variant="body" weight="600" style={styles.serviceName}>
                     {service.name}
                   </AppText>
-                  <AppText variant="caption" color="muted">
+                  {service.service_description?.trim() ? (
+                    <AppText variant="caption" color="secondary">
+                      {service.service_description}
+                    </AppText>
+                  ) : null}
+                  <AppText variant="caption" color="secondary">
                     {metaLine}
                   </AppText>
+                  {stack ? (
+                    <AppText variant="caption" weight="700">
+                      {price}
+                    </AppText>
+                  ) : null}
                 </View>
 
-                <AppText variant="body" weight="700" color={isSelected ? 'ink' : 'primary'}>
-                  ₹{service.price}
-                </AppText>
+                {!stack ? (
+                  <AppText variant="body" weight="700" color={isSelected ? 'ink' : 'primary'}>
+                    {price}
+                  </AppText>
+                ) : null}
               </TouchableOpacity>
             );
           })}
@@ -244,7 +260,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 999,
     borderWidth: 1,
-    minHeight: 44
+    minHeight: 48
   },
   listContainer: {
     borderRadius: 14,
@@ -254,8 +270,8 @@ const styles = StyleSheet.create({
   serviceRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 14,
+    gap: 8,
+    paddingHorizontal: 10,
     paddingVertical: 11,
     minHeight: 64
   },

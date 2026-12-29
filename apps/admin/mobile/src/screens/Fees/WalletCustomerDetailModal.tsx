@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   TextInput,
   TouchableOpacity,
   View
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   type AdminWalletCapabilities,
@@ -17,7 +20,7 @@ import {
   type Language,
   type WalletLedgerEntry
 } from '@quickcut/shared';
-import { AppText, Button, ErrorBanner, showConfirmDialog, trimlyAlert } from '@quickcut/ui';
+import { AppText, Button, ErrorBanner, showConfirmDialog, trimlyAlert, useTheme } from '@quickcut/ui';
 import {
   type CustomerWalletDirectoryItem,
   fetchWalletRecentLedgerForCustomer,
@@ -43,6 +46,8 @@ export function WalletCustomerDetailModal({
   onClose,
   onUpdated
 }: WalletCustomerDetailModalProps) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const [ledger, setLedger] = useState<WalletLedgerEntry[]>([]);
   const [loadingLedger, setLoadingLedger] = useState(false);
   const [activeAction, setActiveAction] = useState<
@@ -181,12 +186,31 @@ export function WalletCustomerDetailModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+      <KeyboardAvoidingView
+        style={[
+          styles.backdrop,
+          {
+            paddingTop: insets.top,
+            paddingLeft: insets.left,
+            paddingRight: insets.right
+          }
+        ]}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
         <TouchableOpacity style={styles.dismiss} activeOpacity={1} onPress={onClose} />
-        <View accessibilityViewIsModal style={styles.sheet}>
-          <View style={styles.handle} />
+        <View
+          accessibilityViewIsModal
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: theme.colors.background,
+              paddingBottom: Math.max(insets.bottom, 20)
+            }
+          ]}
+        >
+          <View style={[styles.handle, { backgroundColor: theme.colors.borderStrong }]} />
           <View style={styles.headerRow}>
-            <View>
+            <View style={styles.headerText}>
               <AppText variant="heading" weight="800">
                 {walletItem.customer_name}
               </AppText>
@@ -194,18 +218,34 @@ export function WalletCustomerDetailModal({
                 {walletItem.customer_code || walletItem.customer_id.slice(0, 8)} • {maskedPhone}
               </AppText>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Ionicons name="close" size={20} color="#211C18" />
+            <TouchableOpacity
+              onPress={onClose}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Close wallet details"
+              style={[
+                styles.closeBtn,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border
+                }
+              ]}
+            >
+              <Ionicons name="close" size={20} color={theme.colors.text} />
             </TouchableOpacity>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.content}
+          >
             {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
 
             {/* Wallet Summary Card */}
             <View style={styles.summaryCard}>
               <View style={styles.summaryTop}>
-                <AppText variant="caption" style={{ color: '#C9A968' }} weight="800">
+                <AppText variant="caption" style={{ color: '#C9A968', flex: 1, minWidth: 0 }} weight="800">
                   AVAILABLE BALANCE
                 </AppText>
                 <View style={styles.statusPill}>
@@ -234,13 +274,16 @@ export function WalletCustomerDetailModal({
             <View style={styles.actionsRow}>
               {capabilities.canFreezeUnfreeze ? (
                 <TouchableOpacity
-                  style={styles.actionChip}
+                  style={[
+                    styles.actionChip,
+                    { backgroundColor: theme.colors.surface, borderColor: theme.colors.accent }
+                  ]}
                   onPress={() => setActiveAction(activeAction === 'freeze' ? 'none' : 'freeze')}
                 >
                   <Ionicons
                     name={isFrozen ? 'lock-open-outline' : 'lock-closed-outline'}
                     size={15}
-                    color="#3B2115"
+                    color={theme.colors.text}
                   />
                   <AppText variant="micro" weight="700">
                     {isFrozen ? 'Unfreeze' : 'Freeze'}
@@ -250,10 +293,13 @@ export function WalletCustomerDetailModal({
 
               {capabilities.canIssuePromoCredits ? (
                 <TouchableOpacity
-                  style={styles.actionChip}
+                  style={[
+                    styles.actionChip,
+                    { backgroundColor: theme.colors.surface, borderColor: theme.colors.accent }
+                  ]}
                   onPress={() => setActiveAction(activeAction === 'credits' ? 'none' : 'credits')}
                 >
-                  <Ionicons name="sparkles-outline" size={15} color="#3B2115" />
+                  <Ionicons name="sparkles-outline" size={15} color={theme.colors.text} />
                   <AppText variant="micro" weight="700">
                     Issue Credits
                   </AppText>
@@ -262,12 +308,15 @@ export function WalletCustomerDetailModal({
 
               {capabilities.canRequestAdjustment ? (
                 <TouchableOpacity
-                  style={styles.actionChip}
+                  style={[
+                    styles.actionChip,
+                    { backgroundColor: theme.colors.surface, borderColor: theme.colors.accent }
+                  ]}
                   onPress={() =>
                     setActiveAction(activeAction === 'adjustment' ? 'none' : 'adjustment')
                   }
                 >
-                  <Ionicons name="swap-vertical-outline" size={15} color="#3B2115" />
+                  <Ionicons name="swap-vertical-outline" size={15} color={theme.colors.text} />
                   <AppText variant="micro" weight="700">
                     Adjustment
                   </AppText>
@@ -277,7 +326,12 @@ export function WalletCustomerDetailModal({
 
             {/* Freeze / Unfreeze Form */}
             {activeAction === 'freeze' ? (
-              <View style={styles.formBox}>
+              <View
+                style={[
+                  styles.formBox,
+                  { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+                ]}
+              >
                 <AppText variant="subheading" weight="700">
                   {isFrozen ? 'Unfreeze Wallet' : 'Freeze Wallet'}
                 </AppText>
@@ -286,13 +340,23 @@ export function WalletCustomerDetailModal({
                     {(['block_spend', 'block_recharge', 'block_both'] as const).map(rt => (
                       <TouchableOpacity
                         key={rt}
-                        style={[styles.choicePill, freezeType === rt ? styles.choiceActive : null]}
+                        style={[
+                          styles.choicePill,
+                          {
+                            backgroundColor:
+                              freezeType === rt ? theme.colors.ink : theme.colors.background,
+                            borderColor:
+                              freezeType === rt ? theme.colors.ink : theme.colors.borderStrong
+                          }
+                        ]}
                         onPress={() => setFreezeType(rt)}
                       >
                         <AppText
                           variant="micro"
                           weight="700"
-                          style={{ color: freezeType === rt ? '#FFFFFF' : '#3B2115' }}
+                          style={{
+                            color: freezeType === rt ? theme.colors.onInk : theme.colors.text
+                          }}
                         >
                           {rt.replace('_', ' ')}
                         </AppText>
@@ -304,13 +368,29 @@ export function WalletCustomerDetailModal({
                   value={freezeReason}
                   onChangeText={setFreezeReason}
                   placeholder="Reason (required)"
-                  style={styles.input}
+                  placeholderTextColor={theme.colors.textMuted}
+                  style={[
+                    styles.input,
+                    {
+                      borderColor: theme.colors.borderStrong,
+                      color: theme.colors.text,
+                      backgroundColor: theme.colors.background
+                    }
+                  ]}
                 />
                 <TextInput
                   value={freezeNotes}
                   onChangeText={setFreezeNotes}
                   placeholder="Administrator notes (optional)"
-                  style={styles.input}
+                  placeholderTextColor={theme.colors.textMuted}
+                  style={[
+                    styles.input,
+                    {
+                      borderColor: theme.colors.borderStrong,
+                      color: theme.colors.text,
+                      backgroundColor: theme.colors.background
+                    }
+                  ]}
                 />
                 <Button
                   label={submitting ? 'Saving...' : isFrozen ? 'Confirm Unfreeze' : 'Confirm Freeze'}
@@ -323,7 +403,12 @@ export function WalletCustomerDetailModal({
 
             {/* Issue Promotional Credits Form */}
             {activeAction === 'credits' ? (
-              <View style={styles.formBox}>
+              <View
+                style={[
+                  styles.formBox,
+                  { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+                ]}
+              >
                 <AppText variant="subheading" weight="700">
                   Issue Promotional Credits
                 </AppText>
@@ -332,20 +417,44 @@ export function WalletCustomerDetailModal({
                   onChangeText={setCreditRupees}
                   keyboardType="decimal-pad"
                   placeholder="Amount (₹)"
-                  style={styles.input}
+                  placeholderTextColor={theme.colors.textMuted}
+                  style={[
+                    styles.input,
+                    {
+                      borderColor: theme.colors.borderStrong,
+                      color: theme.colors.text,
+                      backgroundColor: theme.colors.background
+                    }
+                  ]}
                 />
                 <TextInput
                   value={creditCampaign}
                   onChangeText={setCreditCampaign}
                   placeholder="Campaign / Reason"
-                  style={styles.input}
+                  placeholderTextColor={theme.colors.textMuted}
+                  style={[
+                    styles.input,
+                    {
+                      borderColor: theme.colors.borderStrong,
+                      color: theme.colors.text,
+                      backgroundColor: theme.colors.background
+                    }
+                  ]}
                 />
                 <TextInput
                   value={creditExpiryDays}
                   onChangeText={setCreditExpiryDays}
                   keyboardType="number-pad"
                   placeholder="Expiry days (e.g. 30)"
-                  style={styles.input}
+                  placeholderTextColor={theme.colors.textMuted}
+                  style={[
+                    styles.input,
+                    {
+                      borderColor: theme.colors.borderStrong,
+                      color: theme.colors.text,
+                      backgroundColor: theme.colors.background
+                    }
+                  ]}
                 />
                 <Button
                   label={submitting ? 'Issuing...' : `Issue ₹${creditRupees || '0'} Credits`}
@@ -358,7 +467,12 @@ export function WalletCustomerDetailModal({
 
             {/* Request Adjustment Form (Dual-control) */}
             {activeAction === 'adjustment' ? (
-              <View style={styles.formBox}>
+              <View
+                style={[
+                  styles.formBox,
+                  { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+                ]}
+              >
                 <AppText variant="subheading" weight="700">
                   Request Financial Adjustment
                 </AppText>
@@ -366,13 +480,23 @@ export function WalletCustomerDetailModal({
                   {(['credit', 'debit'] as const).map(dir => (
                     <TouchableOpacity
                       key={dir}
-                      style={[styles.choicePill, adjDirection === dir ? styles.choiceActive : null]}
+                      style={[
+                        styles.choicePill,
+                        {
+                          backgroundColor:
+                            adjDirection === dir ? theme.colors.ink : theme.colors.background,
+                          borderColor:
+                            adjDirection === dir ? theme.colors.ink : theme.colors.borderStrong
+                        }
+                      ]}
                       onPress={() => setAdjDirection(dir)}
                     >
                       <AppText
                         variant="micro"
                         weight="700"
-                        style={{ color: adjDirection === dir ? '#FFFFFF' : '#3B2115' }}
+                        style={{
+                          color: adjDirection === dir ? theme.colors.onInk : theme.colors.text
+                        }}
                       >
                         {dir.toUpperCase()}
                       </AppText>
@@ -384,19 +508,43 @@ export function WalletCustomerDetailModal({
                   onChangeText={setAdjRupees}
                   keyboardType="decimal-pad"
                   placeholder="Amount (₹)"
-                  style={styles.input}
+                  placeholderTextColor={theme.colors.textMuted}
+                  style={[
+                    styles.input,
+                    {
+                      borderColor: theme.colors.borderStrong,
+                      color: theme.colors.text,
+                      backgroundColor: theme.colors.background
+                    }
+                  ]}
                 />
                 <TextInput
                   value={adjReason}
                   onChangeText={setAdjReason}
                   placeholder="Reason (required)"
-                  style={styles.input}
+                  placeholderTextColor={theme.colors.textMuted}
+                  style={[
+                    styles.input,
+                    {
+                      borderColor: theme.colors.borderStrong,
+                      color: theme.colors.text,
+                      backgroundColor: theme.colors.background
+                    }
+                  ]}
                 />
                 <TextInput
                   value={adjRef}
                   onChangeText={setAdjRef}
                   placeholder="Supporting reference (optional)"
-                  style={styles.input}
+                  placeholderTextColor={theme.colors.textMuted}
+                  style={[
+                    styles.input,
+                    {
+                      borderColor: theme.colors.borderStrong,
+                      color: theme.colors.text,
+                      backgroundColor: theme.colors.background
+                    }
+                  ]}
                 />
                 <Button
                   label={submitting ? 'Submitting...' : 'Submit for Approval'}
@@ -414,15 +562,21 @@ export function WalletCustomerDetailModal({
                   RECENT WALLET TRANSACTIONS
                 </AppText>
                 {loadingLedger ? (
-                  <ActivityIndicator size="small" color="#3B2115" />
+                  <ActivityIndicator size="small" color={theme.colors.accent} />
                 ) : ledger.length === 0 ? (
                   <AppText variant="caption" color="secondary">
                     No transactions recorded yet.
                   </AppText>
                 ) : (
                   ledger.map(entry => (
-                    <View key={entry.id} style={styles.txnRow}>
-                      <View style={{ flex: 1 }}>
+                    <View
+                      key={entry.id}
+                      style={[
+                        styles.txnRow,
+                        { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+                      ]}
+                    >
+                      <View style={styles.txnText}>
                         <AppText variant="caption" weight="700">
                           {entry.description}
                         </AppText>
@@ -431,7 +585,7 @@ export function WalletCustomerDetailModal({
                           {entry.status.toUpperCase()}
                         </AppText>
                       </View>
-                      <AppText variant="caption" weight="800">
+                      <AppText variant="caption" weight="800" style={styles.txnAmount}>
                         {entry.direction === 'credit' ? '+' : '-'}
                         {formatCurrencyINR(entry.amount_paise, 2)}
                       </AppText>
@@ -442,7 +596,7 @@ export function WalletCustomerDetailModal({
             ) : null}
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -455,37 +609,38 @@ const styles = StyleSheet.create({
   },
   dismiss: { flex: 1 },
   sheet: {
-    backgroundColor: '#FAF8F3',
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
     paddingHorizontal: 18,
     paddingTop: 10,
-    paddingBottom: 24,
-    maxHeight: '88%'
+    maxHeight: '90%'
   },
   handle: {
     alignSelf: 'center',
     width: 42,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#D6CBBF',
     marginBottom: 12
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
     marginBottom: 12
   },
+  headerText: {
+    flex: 1,
+    minWidth: 0
+  },
   closeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: '#FFFFFF',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#EAE2D6'
+    flexShrink: 0
   },
   content: { gap: 14, paddingBottom: 12 },
   summaryCard: {
@@ -499,17 +654,21 @@ const styles = StyleSheet.create({
   summaryTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center'
+    alignItems: 'center',
+    gap: 8
   },
   statusPill: {
     backgroundColor: '#C9A968',
     borderRadius: 999,
     paddingHorizontal: 8,
-    paddingVertical: 3
+    paddingVertical: 3,
+    flexShrink: 0
   },
   splitMetrics: {
     flexDirection: 'row',
-    justifyContent: 'space-between'
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 6
   },
   actionsRow: {
     flexDirection: 'row',
@@ -520,18 +679,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#C9A968',
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 8
   },
   formBox: {
-    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#EAE2D6',
     padding: 14,
     gap: 10
   },
@@ -541,36 +696,37 @@ const styles = StyleSheet.create({
     gap: 6
   },
   choicePill: {
-    backgroundColor: '#FAF8F3',
     borderWidth: 1,
-    borderColor: '#D6CBBF',
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 6
   },
-  choiceActive: {
-    backgroundColor: '#3B2115',
-    borderColor: '#3B2115'
-  },
   input: {
     borderWidth: 1,
-    borderColor: '#D6CBBF',
     borderRadius: 10,
     paddingHorizontal: 12,
-    height: 42,
-    fontSize: 13,
-    color: '#211C18',
-    backgroundColor: '#FAF8F3'
+    paddingVertical: 8,
+    minHeight: 42,
+    fontSize: 13
   },
   section: { gap: 8 },
   txnRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    gap: 8,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#EAE2D6',
     padding: 12
+  },
+  txnText: {
+    flex: 1,
+    minWidth: 0
+  },
+  txnAmount: {
+    flexShrink: 0,
+    paddingLeft: 8,
+    paddingRight: 2,
+    textAlign: 'right'
   }
 });

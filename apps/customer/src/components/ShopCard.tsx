@@ -1,13 +1,20 @@
 import React, { useMemo, useRef } from 'react';
 import { PanResponder, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { evaluateShopBookingAvailability, getApprovedSalonLogoUrl } from '@quickcut/shared';
+import {
+  evaluateShopBookingAvailability,
+  getApprovedSalonCoverUrl,
+  getApprovedSalonLogoUrl
+} from '@quickcut/shared';
 import { useResponsiveLayout, AppText, Button, Card, SalonLogo, useTheme } from '@quickcut/ui';
 import {
   buildCompactPreviewSummary,
   formatCompactDistance,
   resolveSalonPrimaryAction
 } from '../utils/discoveryFilters';
+import { SalonCoverPhoto } from './SalonMedia';
+import { SalonImage } from './Editorial';
+import { FavouriteHeartButton } from '../screens/Favourites/FavouriteHeartButton';
 import { hasValidCoordinates, ShopWithQueueInfo } from '../utils/geo';
 
 interface ShopCardProps {
@@ -15,9 +22,13 @@ interface ShopCardProps {
   distanceKm: number | null;
   distanceUnit?: 'km' | 'mi';
   isSelected?: boolean;
+  showStylists?: boolean;
+  isFavourite?: boolean;
+  onToggleFavourite?: () => void;
   cardWidth?: number;
   hasActiveTicket?: boolean;
   activeTicketShopId?: string | null;
+  preferAppointment?: boolean;
   showMissingCoordsTag?: boolean;
   onPressCard?: (shop: ShopWithQueueInfo) => void;
   onPressDirections: (shop: ShopWithQueueInfo) => void;
@@ -29,9 +40,13 @@ export function ShopCard({
   distanceKm,
   distanceUnit = 'km',
   isSelected = false,
+  showStylists = false,
+  isFavourite = false,
+  onToggleFavourite,
   cardWidth,
   hasActiveTicket = false,
   activeTicketShopId = null,
+  preferAppointment,
   showMissingCoordsTag = false,
   onPressCard,
   onPressDirections,
@@ -45,9 +60,15 @@ export function ShopCard({
     shop,
     openEval,
     hasActiveTicket,
-    activeTicketShopId
+    activeTicketShopId,
+    preferAppointment
   });
   const compactDist = formatCompactDistance(distanceKm, distanceUnit);
+  const cover = getApprovedSalonCoverUrl(shop);
+  const { rating_avg: rating, rating_count: reviews } = shop as ShopWithQueueInfo & {
+    rating_avg?: number;
+    rating_count?: number;
+  };
   const missingCoords = !hasValidCoordinates(shop);
 
   const onSwipeUpRef = useRef(onPressCard);
@@ -79,7 +100,7 @@ export function ShopCard({
           : theme.colors.textMuted;
 
   return (
-    <View {...(stack && cardWidth ? {} : panResponder.panHandlers)}>
+    <View {...(!stack && cardWidth ? panResponder.panHandlers : {})}>
       <Card
         onPress={onPressCard ? () => onPressCard(shop) : undefined}
         highlighted={isSelected}
@@ -93,28 +114,73 @@ export function ShopCard({
           cardWidth !== undefined && { width: cardWidth }
         ]}
       >
-        <View {...(stack && cardWidth ? panResponder.panHandlers : {})} style={styles.handleRow}>
-          <View style={[styles.dragHandle, { backgroundColor: theme.colors.borderStrong }]} />
-        </View>
-
+        {cardWidth ? (
+          <View {...(stack ? panResponder.panHandlers : {})} style={styles.handleRow}>
+            <View style={[styles.dragHandle, { backgroundColor: theme.colors.borderStrong }]} />
+          </View>
+        ) : (
+          <SalonCoverPhoto
+            name={shop.name}
+            logoUrl={shop.logo_url}
+            logoPath={shop.logo_path}
+            logoStatus={shop.logo_status}
+            coverUrl={shop.cover_photo_url}
+            coverPath={shop.cover_photo_path}
+            coverStatus={shop.cover_photo_status}
+            height={cover ? 166 : 120}
+            logoSize={44}
+            borderRadius={16}
+            style={{ marginBottom: cover ? 16 : 4 }}
+          >
+            {onToggleFavourite ? (
+              <FavouriteHeartButton
+                isFavourite={isFavourite}
+                onPress={onToggleFavourite}
+                style={{ position: 'absolute', top: 8, right: 8 }}
+              />
+            ) : null}
+          </SalonCoverPhoto>
+        )}
         {/* Row 1: Salon Logo + Name + Distance */}
         <View style={styles.row1}>
-          <SalonLogo name={shop.name} uri={getApprovedSalonLogoUrl(shop)} size={50} />
-          <AppText variant="subheading" weight="700" style={styles.shopName}>
+          {cardWidth ? (
+            cover ? (
+              <SalonImage
+                uri={cover}
+                label={shop.name}
+                style={{ width: 68, height: 56, borderRadius: 14 }}
+              />
+            ) : (
+              <SalonLogo name={shop.name} uri={getApprovedSalonLogoUrl(shop)} size={50} />
+            )
+          ) : null}
+          <AppText variant="subheading" weight="700" numberOfLines={2} style={styles.shopName}>
             {shop.name}
           </AppText>
 
           {compactDist ? (
-            <AppText variant="caption" color="accent" weight="700">
+            <AppText variant="caption" color="accent" weight="700" style={styles.distanceText}>
               {compactDist}
             </AppText>
           ) : showMissingCoordsTag && missingCoords ? (
-            <AppText variant="micro" color="muted">
+            <AppText variant="micro" color="muted" style={styles.distanceText}>
               Location not set
             </AppText>
           ) : null}
         </View>
 
+        {rating && rating > 0 && rating <= 5 ? (
+          <View style={styles.ratingRow}>
+            <Ionicons name="star" size={12} color={theme.colors.accent} />
+            <AppText variant="caption" weight="600">
+              {rating.toFixed(1)}
+              {reviews ? ` (${reviews})` : ''}
+            </AppText>
+          </View>
+        ) : null}
+        {showStylists && shop.barberNames?.length ? (
+          <AppText variant="caption">{shop.barberNames.join(' · ')}</AppText>
+        ) : null}
         {/* Row 2: Salon Type + Open/Closed Status */}
         <View style={styles.row2}>
           <View style={[styles.statusDot, { backgroundColor: dotColor }]} />
@@ -246,7 +312,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8
   },
-  shopName: { flexGrow: 1, flexBasis: 106 },
+  shopName: { flexGrow: 1, flexShrink: 1, flexBasis: 106, minWidth: 0 },
+  distanceText: { flexShrink: 0 },
+  ratingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4
+  },
   row2: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -290,8 +362,8 @@ const styles = StyleSheet.create({
     marginTop: 2
   },
   directionsIconBtn: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center'

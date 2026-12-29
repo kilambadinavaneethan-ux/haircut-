@@ -1,12 +1,13 @@
+import { ProfessionalAvatar } from '../../components/SalonMedia';
 import React from 'react';
-import { Image, Modal, ScrollView, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   type FavouriteAlertPreference,
   type FavouriteStylistItem,
   getStylistAvailabilityInfo
 } from '@quickcut/shared';
-import { AppText, Avatar, Button, useTheme } from '@quickcut/ui';
+import { AppText, Button, useTheme } from '@quickcut/ui';
 import type { ShopWithQueueInfo } from '../../utils/geo';
 import { FavouriteHeartButton } from './FavouriteHeartButton';
 
@@ -34,7 +35,6 @@ export function StylistDetailSheet({
 
   const { barber, shop, serviceNames, estimatedWaitMinutes } = item;
   const displayName = barber.display_name || barber.name;
-  const avatarUrl = (barber as { avatar_url?: string | null }).avatar_url;
   const avail = getStylistAvailabilityInfo(barber, shop);
   const alertsEnabled = Boolean(alertPref?.is_enabled);
 
@@ -53,11 +53,7 @@ export function StylistDetailSheet({
 
           <View style={styles.headerRow}>
             <View style={styles.identityRow}>
-              {avatarUrl ? (
-                <Image source={{ uri: avatarUrl }} style={styles.avatar} />
-              ) : (
-                <Avatar name={displayName} size="lg" variant="ink" />
-              )}
+              <ProfessionalAvatar stylist={barber} size="lg" />
               <View style={styles.headerMeta}>
                 <AppText variant="heading" weight="800" color="primary" numberOfLines={1}>
                   {displayName}

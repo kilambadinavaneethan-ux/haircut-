@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, type StyleProp, type ViewStyle } from 'react-native';
-import { TrimlyLogo, type TrimlyLogoVariant } from '@quickcut/ui';
+import { type TrimlyLogoVariant } from '@quickcut/ui';
+import { TrimlyLogo } from '../Brand';
 import { ANIMATION_SPRINGS } from './animationConfig';
 
 export interface TrimlyAnimatedLogoProps {
@@ -12,7 +13,7 @@ export interface TrimlyAnimatedLogoProps {
 }
 
 /**
- * Animates the EXACT original uploaded golden T-shaped scissors logo
+ * Animates the customer scissors asset
  * without distorting, cropping, or redrawing its silhouette.
  */
 export function TrimlyAnimatedLogo({
@@ -31,7 +32,7 @@ export function TrimlyAnimatedLogo({
       opacity.setValue(1);
       return;
     }
-    Animated.parallel([
+    const entrance = Animated.parallel([
       Animated.timing(opacity, {
         toValue: 1,
         duration: 280,
@@ -41,16 +42,14 @@ export function TrimlyAnimatedLogo({
         toValue: 1,
         ...ANIMATION_SPRINGS.gentle
       })
-    ]).start();
+    ]);
+    entrance.start();
+    return () => entrance.stop();
   }, [animate, opacity, scale]);
 
   return (
     <Animated.View style={[style, { opacity, transform: [{ scale }] }]}>
-      <TrimlyLogo
-        variant={variant}
-        size={size}
-        accessibilityLabel={accessibilityLabel}
-      />
+      <TrimlyLogo variant={variant} size={size} accessibilityLabel={accessibilityLabel} />
     </Animated.View>
   );
 }

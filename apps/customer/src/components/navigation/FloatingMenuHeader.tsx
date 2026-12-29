@@ -3,7 +3,8 @@ import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { Language } from '@quickcut/shared';
-import { AppText, TrimlyLogo } from '@quickcut/ui';
+import { AppText } from '@quickcut/ui';
+import { TrimlyLogo, Wordmark } from '../Brand';
 import { CustomerAvatar } from '../CustomerAvatar';
 import { triggerTrimlyHaptic } from '../animations/animationConfig';
 import { DRAWER_THEMES, type DrawerThemeTokens } from './FloatingDrawerExtras';
@@ -49,10 +50,7 @@ export function FloatingMenuHeader({
     <View style={styles.wrap}>
       <View style={styles.brandRow}>
         <View style={styles.brandLeft}>
-          <TrimlyLogo variant="transparent" size={26} accessibilityLabel="Trimly" />
-          <AppText variant="subheading" weight="800" style={{ color: palette.textPrimary }}>
-            Trimly
-          </AppText>
+          <Wordmark width={104} light={palette.isDark} />
         </View>
         <View style={styles.brandRight}>
           {onPressToggleTheme ? (
@@ -106,7 +104,7 @@ export function FloatingMenuHeader({
           <AppText
             variant="subheading"
             weight="800"
-            numberOfLines={1}
+            numberOfLines={2}
             style={{ color: palette.textPrimary }}
           >
             {customerName || 'Trimly Customer'}
@@ -169,9 +167,9 @@ const styles = StyleSheet.create({
     gap: 8
   },
   circleBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center'
@@ -201,9 +199,5 @@ const styles = StyleSheet.create({
     minWidth: 0,
     gap: 2
   },
-  idRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5
-  }
+  idRow: { minHeight: 48, flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', gap: 5 }
 });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Modal } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform } from 'react-native';
 import { Profile } from '@quickcut/shared';
 import { AppText, Input, Button, Screen, SectionCard, trimlyAlert } from '@quickcut/ui';
 import { useAccountAccess, actions, ADMIN_SCOPES, type AdminScope } from '../../../../governance';
@@ -20,6 +20,10 @@ export function AccountAccess({
         if (!a.busy) onClose();
       }}
     >
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
       <Screen scroll>
         <SectionCard title={target.full_name || 'Account access'}>
           <AppText selectable>{target.id}</AppText>
@@ -96,6 +100,7 @@ export function AccountAccess({
           <Button disabled={a.busy} label="Close" onPress={onClose} />
         </SectionCard>
       </Screen>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

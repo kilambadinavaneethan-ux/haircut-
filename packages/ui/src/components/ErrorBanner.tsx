@@ -23,13 +23,21 @@ export function ErrorBanner({ message, onRetry, retryLabel = 'Retry', style }: E
         {
           backgroundColor: theme.colors.status.danger.bg,
           borderColor: theme.colors.status.danger.border,
-          borderRadius: theme.radius.md
+          borderRadius: theme.radius.md,
+          paddingHorizontal: theme.spacing.md,
+          paddingVertical: theme.spacing.sm,
+          gap: theme.spacing.sm
         },
         style
       ]}
     >
-      <Ionicons name="alert-circle-outline" size={18} color={theme.colors.status.danger.text} />
-      <AppText variant="caption" weight="600" color="danger" style={styles.msg}>
+      <Ionicons
+        name="alert-circle-outline"
+        size={theme.iconSizes.md}
+        color={theme.colors.status.danger.text}
+        style={styles.icon}
+      />
+      <AppText variant="caption" weight="600" color="danger" align="left" style={styles.msg}>
         {t(message)}
       </AppText>
       {onRetry ? (
@@ -42,7 +50,9 @@ export function ErrorBanner({ message, onRetry, retryLabel = 'Retry', style }: E
             styles.retryBtn,
             {
               backgroundColor: theme.colors.ink,
-              borderRadius: theme.radius.sm
+              borderRadius: theme.radius.sm,
+              minHeight: theme.componentHeights.touchMin,
+              paddingHorizontal: theme.spacing.md
             }
           ]}
         >
@@ -59,18 +69,19 @@ const styles = StyleSheet.create({
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
     borderWidth: 1
   },
+  icon: {
+    flexShrink: 0
+  },
   msg: {
-    flex: 1
+    flex: 1,
+    minWidth: 0
   },
   retryBtn: {
-    minHeight: 44,
-    minWidth: 56,
-    paddingHorizontal: 12,
+    minHeight: 48,
+    minWidth: 64,
+    flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center'
   }

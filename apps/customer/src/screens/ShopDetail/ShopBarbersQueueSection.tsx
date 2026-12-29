@@ -1,3 +1,4 @@
+import { ProfessionalAvatar } from '../../components/SalonMedia';
 import React from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -8,16 +9,7 @@ import {
   type SalonFacilities,
   type StaffService
 } from '@quickcut/shared';
-import {
-  AppText,
-  Avatar,
-  Card,
-  DetailRow,
-  EmptyState,
-  StatCard,
-  StatusPill,
-  useTheme
-} from '@quickcut/ui';
+import { AppText, Card, DetailRow, EmptyState, StatCard, StatusPill, useTheme } from '@quickcut/ui';
 import { formatTime12h, type ShopWithQueueInfo } from '../../utils/geo';
 import { FavouriteHeartButton } from '../Favourites/FavouriteHeartButton';
 
@@ -63,7 +55,7 @@ export function ShopStylistsSection({
         return (
           <Card key={stylist.id} style={styles.stylistCard}>
             <View style={styles.barberRow}>
-              <Avatar name={stylist.display_name || stylist.name} size="md" variant="ink" />
+              <ProfessionalAvatar stylist={stylist} size="md" />
               <View style={styles.barberMeta}>
                 <AppText variant="body" weight="700">
                   {stylist.display_name || stylist.name}
@@ -148,7 +140,7 @@ export function ShopBarbersQueueSection({
           <Card muted style={styles.barbersCard}>
             {barbers.map(stylist => (
               <View key={stylist.id} style={styles.barberRow}>
-                <Avatar name={stylist.display_name || stylist.name} size="sm" variant="ink" />
+                <ProfessionalAvatar stylist={stylist} size="sm" />
                 <View style={styles.barberMeta}>
                   <AppText variant="body" weight="600">
                     {stylist.display_name || stylist.name}
@@ -254,8 +246,8 @@ export function ShopInfoSection({
         </AppText>
         <AppText variant="caption" color="secondary" style={styles.policyBody}>
           • Arrive at least 5 minutes before your estimated turn or appointment slot.{'\n'}• Present
-          your QR code pass upon arrival to check in.{'\n'}• One Trimly convenience fee applies
-          per booking even with multiple services.
+          your QR code pass upon arrival to check in.{'\n'}• One Trimly convenience fee applies per
+          booking even with multiple services.
         </AppText>
       </Card>
     </View>

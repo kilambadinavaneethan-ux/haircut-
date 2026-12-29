@@ -1,7 +1,7 @@
+import { ProfessionalAvatar, SalonCoverPhoto } from '../../components/SalonMedia';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   FlatList,
-  Image,
   Linking,
   Modal,
   Platform,
@@ -31,12 +31,10 @@ import {
 } from '@quickcut/shared';
 import {
   AppText,
-  Avatar,
   Button,
   EmptyState,
   ErrorBanner,
   LoadingSkeleton,
-  SalonCoverPhoto,
   SearchBar,
   usePreferences,
   useTheme
@@ -110,7 +108,8 @@ export function FavouritesScreen({
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState<FavouriteFiltersState>(DEFAULT_FAVOURITE_FILTERS);
   const [filterSheetVisible, setFilterSheetVisible] = useState(false);
-  const [selectedStylist, setSelectedStylist] = useState<FavouriteStylistItem<ShopWithQueueInfo> | null>(null);
+  const [selectedStylist, setSelectedStylist] =
+    useState<FavouriteStylistItem<ShopWithQueueInfo> | null>(null);
   const [selectedMapShopId, setSelectedMapShopId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [bookAgainBusyId, setBookAgainBusyId] = useState<string | null>(null);
@@ -130,7 +129,15 @@ export function FavouritesScreen({
         startingPriceMap,
         serviceNamesMap
       }),
-    [savedSalons, searchQuery, filters, favouriteSalonIds, distancesMap, startingPriceMap, serviceNamesMap]
+    [
+      savedSalons,
+      searchQuery,
+      filters,
+      favouriteSalonIds,
+      distancesMap,
+      startingPriceMap,
+      serviceNamesMap
+    ]
   );
 
   const filteredStylists = useMemo(
@@ -205,7 +212,7 @@ export function FavouritesScreen({
           coverUrl={shop.cover_photo_url}
           coverPath={shop.cover_photo_path}
           coverStatus={shop.cover_photo_status}
-          height={132}
+          height={hasCover ? 168 : 136}
           logoSize={48}
         >
           <View style={styles.coverTopRight}>
@@ -239,36 +246,50 @@ export function FavouritesScreen({
                 color={salonAlert?.is_enabled ? '#C9A968' : theme.colors.textSecondary}
               />
             </TouchableOpacity>
-            <FavouriteHeartButton
-              isFavourite
-              onPress={() => onToggleFavouriteSalon(shop.id)}
-            />
+            <FavouriteHeartButton isFavourite onPress={() => onToggleFavouriteSalon(shop.id)} />
           </View>
         </SalonCoverPhoto>
 
         <View style={[styles.cardBody, hasCover && { paddingTop: 28 }]}>
           <View style={styles.cardTitleRow}>
-            <AppText variant="subheading" weight="800" color="primary" numberOfLines={1} style={{ flex: 1 }}>
+            <AppText
+              variant="subheading"
+              weight="800"
+              color="primary"
+              numberOfLines={1}
+              style={{ flex: 1 }}
+            >
               {shop.name}
             </AppText>
             {typeof startingPaise === 'number' && startingPaise > 0 ? (
               <AppText variant="caption" weight="800" style={{ color: theme.colors.ink }}>
-                From {formatCurrencyINR(startingPaise)}
+                From {formatCurrencyINR(startingPaise, 2)}
               </AppText>
             ) : null}
           </View>
 
-          <AppText variant="caption" color="secondary" numberOfLines={1}>
-            {[
-              typeof shopExtras.rating_avg === 'number' && shopExtras.rating_avg > 0
-                ? `★ ${shopExtras.rating_avg.toFixed(1)}${shopExtras.rating_count ? ` (${shopExtras.rating_count})` : ''}`
-                : null,
-              shop.salon_type ? getSalonTypeBadge(shop.salon_type, lang).label : null,
-              distLabel
-            ]
-              .filter(Boolean)
-              .join(' · ') || 'Trimly Salon'}
-          </AppText>
+          {(() => {
+            const hasRating = typeof shopExtras.rating_avg === 'number' && shopExtras.rating_avg > 0;
+            const ratingText = hasRating
+              ? `${shopExtras.rating_avg!.toFixed(1)}${shopExtras.rating_count ? ` (${shopExtras.rating_count})` : ''}`
+              : null;
+            const metaText =
+              [
+                ratingText,
+                shop.salon_type ? getSalonTypeBadge(shop.salon_type, lang).label : null,
+                distLabel
+              ]
+                .filter(Boolean)
+                .join(' · ') || 'Trimly Salon';
+            return (
+              <View style={styles.metaRow}>
+                {hasRating ? <Ionicons name="star" size={12} color={theme.colors.accent} /> : null}
+                <AppText variant="caption" color="secondary" numberOfLines={1} style={styles.metaText}>
+                  {metaText}
+                </AppText>
+              </View>
+            );
+          })()}
 
           {shop.address ? (
             <AppText variant="caption" color="muted" numberOfLines={1}>
@@ -322,7 +343,6 @@ export function FavouritesScreen({
   const renderStylistCard = ({ item }: { item: FavouriteStylistItem<ShopWithQueueInfo> }) => {
     const { barber, shop, estimatedWaitMinutes } = item;
     const displayName = barber.display_name || barber.name;
-    const avatarUrl = (barber as { avatar_url?: string | null }).avatar_url;
     const avail = getStylistAvailabilityInfo(barber, shop);
 
     return (
@@ -333,11 +353,7 @@ export function FavouritesScreen({
         ]}
       >
         <View style={styles.stylistTopRow}>
-          {avatarUrl ? (
-            <Image source={{ uri: avatarUrl }} style={styles.stylistAvatar} />
-          ) : (
-            <Avatar name={displayName} size="md" variant="ink" />
-          )}
+          <ProfessionalAvatar stylist={barber} size="md" />
           <View style={{ flex: 1, gap: 2 }}>
             <AppText variant="subheading" weight="800" color="primary" numberOfLines={1}>
               {displayName}
@@ -351,10 +367,7 @@ export function FavouritesScreen({
               {shop ? shop.name : 'Salon unavailable'}
             </AppText>
           </View>
-          <FavouriteHeartButton
-            isFavourite
-            onPress={() => onToggleFavouriteStylist(item)}
-          />
+          <FavouriteHeartButton isFavourite onPress={() => onToggleFavouriteStylist(item)} />
         </View>
 
         <View style={styles.stylistBottomRow}>
@@ -388,7 +401,10 @@ export function FavouritesScreen({
         <View
           style={[
             styles.header,
-            { backgroundColor: theme.colors.background, borderBottomColor: theme.colors.borderSubtle }
+            {
+              backgroundColor: theme.colors.background,
+              borderBottomColor: theme.colors.borderSubtle
+            }
           ]}
         >
           <TouchableOpacity
@@ -453,9 +469,7 @@ export function FavouritesScreen({
                 weight="800"
                 style={{
                   color:
-                    activeTab === 'salons'
-                      ? theme.colors.activeTabText
-                      : theme.colors.textSecondary
+                    activeTab === 'salons' ? theme.colors.activeTabText : theme.colors.textSecondary
                 }}
               >
                 Salons ({savedSalons.length})
@@ -508,9 +522,7 @@ export function FavouritesScreen({
                       ? theme.colors.activeTabBackground
                       : theme.colors.elevatedSurface,
                   borderColor:
-                    activeFilterCount > 0
-                      ? theme.colors.activeTabBackground
-                      : theme.colors.border
+                    activeFilterCount > 0 ? theme.colors.activeTabBackground : theme.colors.border
                 }
               ]}
             >
@@ -565,7 +577,9 @@ export function FavouritesScreen({
               styles.listContent,
               { paddingBottom: Math.max(insets.bottom, 16) + 64 }
             ]}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void handleRefreshPress()} />}
+            refreshControl={
+              <RefreshControl refreshing={refreshing} onRefresh={() => void handleRefreshPress()} />
+            }
             ListEmptyComponent={
               savedSalons.length === 0 ? (
                 <EmptyState
@@ -600,7 +614,9 @@ export function FavouritesScreen({
               styles.listContent,
               { paddingBottom: Math.max(insets.bottom, 16) + 64 }
             ]}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void handleRefreshPress()} />}
+            refreshControl={
+              <RefreshControl refreshing={refreshing} onRefresh={() => void handleRefreshPress()} />
+            }
             ListEmptyComponent={
               favouriteStylists.length === 0 ? (
                 <EmptyState
@@ -775,9 +791,9 @@ const styles = StyleSheet.create({
     gap: 8
   },
   bellBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center'
@@ -791,6 +807,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4
+  },
+  metaText: {
+    flex: 1,
+    minWidth: 0
   },
   statusGroup: {
     gap: 2,

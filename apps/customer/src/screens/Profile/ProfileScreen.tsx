@@ -25,12 +25,12 @@ import {
   AppText,
   ErrorBanner,
   showConfirmDialog,
-  TrimlyLogo,
   useTabBarHeight,
   usePreferences,
   useTheme,
   trimlyAlert
 } from '@quickcut/ui';
+import { TrimlyLogo } from '../../components/Brand';
 import { CustomerAvatar } from '../../components/CustomerAvatar';
 import { CollapsibleScreenHeader, useSmartNavigation } from '../../components/navigation';
 import { useLocalProfilePhoto } from '../../hooks/useLocalProfilePhoto';
@@ -61,6 +61,7 @@ import { SettingsRow, SettingsSection } from './SettingsPrimitives';
 import { ThemeSelectorCard } from './ThemeSelectorCard';
 
 interface ProfileScreenProps {
+  active: boolean;
   profile: Profile | null;
   email?: string;
   googleAvatarUrl?: string | null;
@@ -97,6 +98,7 @@ type FeedbackNotice = {
 };
 
 export function ProfileScreen({
+  active,
   profile,
   email,
   googleAvatarUrl,
@@ -135,6 +137,10 @@ export function ProfileScreen({
   const appVersion = useMemo(() => getCustomerAppVersionInfo(), []);
 
   const [route, setRoute] = useState<SettingsRouteKey>(initialRoute ?? 'main');
+  const [walletHidden, setWalletHidden] = useState(true);
+  useEffect(() => {
+    setWalletHidden(true);
+  }, [active, route, profile?.id]);
 
   useEffect(() => {
     if (initialRoute) {
@@ -403,15 +409,12 @@ export function ProfileScreen({
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={16}
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          {
-            useNativeDriver: true,
-            listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
-              smartNav.reportScrollY(e.nativeEvent.contentOffset.y, 'profile');
-            }
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+          useNativeDriver: true,
+          listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
+            smartNav.reportScrollY(e.nativeEvent.contentOffset.y, 'profile');
           }
-        )}
+        })}
       >
         {notice ? (
           notice.kind === 'error' ? (
@@ -470,17 +473,18 @@ export function ProfileScreen({
 
         {route === 'main' ? (
           <>
-            {/* 1. Fresha-Inspired Minimal Profile Header */}
-            <View style={styles.freshaHeader}>
+            {/* Customer identity */}
+            <View style={[styles.identityHeader, { backgroundColor: theme.colors.surface }]}>
               <View style={styles.profileMeta}>
-                <AppText variant="title" weight="800" color="primary">
+                <AppText variant="title" weight="700" color="primary">
                   {displayName}
                 </AppText>
                 <View style={styles.idRow}>
                   <AppText variant="caption" color="secondary">
                     {customerCode
-                      ? `Personal profile • ${customerCode}`
-                      : accountEmail || (language === 'ta' ? 'தனிப்பட்ட சுயவிவரம்' : 'Personal profile')}
+                      ? `${language === 'ta' ? 'வாடிக்கையாளர் எண்' : 'Customer ID'} · ${customerCode}`
+                      : accountEmail ||
+                        (language === 'ta' ? 'தனிப்பட்ட சுயவிவரம்' : 'Personal profile')}
                   </AppText>
                   {customerCode ? (
                     <TouchableOpacity
@@ -520,7 +524,7 @@ export function ProfileScreen({
                 onPress={() => setPhotoSheetVisible(true)}
                 activeOpacity={0.8}
                 accessibilityRole="button"
-                accessibilityLabel="Change profile photo"
+                accessibilityLabel={language === 'ta' ? 'படத்தை மாற்று' : 'Change profile photo'}
                 style={styles.avatarTapWrap}
               >
                 <CustomerAvatar
@@ -541,8 +545,6 @@ export function ProfileScreen({
               accessibilityRole="button"
               accessibilityLabel="Open Trimly Wallet"
             >
-              <View pointerEvents="none" style={styles.walletGradientGlowTop} />
-              <View pointerEvents="none" style={styles.walletGradientGlowBottom} />
               <TrimlyLogo
                 variant="watermark"
                 size={116}
@@ -583,7 +585,7 @@ export function ProfileScreen({
                     context="wallet"
                     size={22}
                     showMessage={false}
-                    colorOverride="#C9A968"
+                    colorOverride="#E7BB68"
                     darkModeOverride
                   />
                   <AppText variant="caption" style={{ color: '#DCCCB8' }}>
@@ -607,16 +609,30 @@ export function ProfileScreen({
                 </View>
               ) : (
                 <View style={styles.walletBalanceBlock}>
-                  <AppText variant="display" weight="800" style={{ color: '#FFFFFF' }}>
-                    {formatCurrencyINR(availableWalletPaise, 2)}
-                  </AppText>
-                  <AppText variant="caption" style={{ color: '#C9A968' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    <AppText variant="display" weight="800" style={{ color: '#FFFFFF', flexShrink: 1 }}>
+                      {walletHidden ? '₹•••••' : formatCurrencyINR(availableWalletPaise, 2)}
+                    </AppText>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={walletHidden ? 'Show wallet balance' : 'Hide wallet balance'}
+                      hitSlop={10}
+                      onPress={event => {
+                        event.stopPropagation();
+                        setWalletHidden(value => !value);
+                      }}
+                    >
+                      <Ionicons name={walletHidden ? 'eye-outline' : 'eye-off-outline'} size={20} color="#E7BB68" />
+                    </TouchableOpacity>
+                  </View>
+                  <AppText variant="caption" style={{ color: '#E7BB68' }}>
                     {translate('wallet.available_balance', language)}
                   </AppText>
                   <AppText variant="caption" weight="600" style={styles.walletSplitLine}>
-                    Cash {formatCurrencyINR(cashPaise, 2)} | Credits{' '}
-                    {formatCurrencyINR(creditsPaise, 2)}
-                    {wallet?.frozen_paise
+                    {walletHidden
+                      ? 'Cash •••• | Credits ••••'
+                      : `Cash ${formatCurrencyINR(cashPaise, 2)} | Credits ${formatCurrencyINR(creditsPaise, 2)}`}
+                    {!walletHidden && wallet?.frozen_paise
                       ? `  |  Reserved ${formatCurrencyINR(wallet.frozen_paise, 2)}`
                       : ''}
                   </AppText>
@@ -632,6 +648,52 @@ export function ProfileScreen({
               )}
             </TouchableOpacity>
 
+            <View style={styles.shortcuts}>
+              {(
+                [
+                  [
+                    'heart-outline',
+                    language === 'ta' ? 'பிடித்தவை' : 'Favourites',
+                    totalFavouritesCount,
+                    onOpenFavourites ?? onNavigateToHome
+                  ],
+                  [
+                    'calendar-outline',
+                    language === 'ta' ? 'வரவிருப்பவை' : 'Upcoming',
+                    upcomingAppointmentsCount,
+                    onNavigateToLiveQueue
+                  ]
+                ] as const
+              ).map(([icon, label, count, open]) =>
+                open && count > 0 ? (
+                  <TouchableOpacity
+                    key={icon}
+                    accessibilityRole="button"
+                    onPress={open}
+                    activeOpacity={0.76}
+                    style={[
+                      styles.shortcut,
+                      {
+                        backgroundColor:
+                          theme.mode === 'dark'
+                            ? theme.colors.surface
+                            : icon === 'heart-outline'
+                              ? '#FBE7DD'
+                              : '#EEE8F7'
+                      }
+                    ]}
+                  >
+                    <Ionicons name={icon} size={20} color={theme.colors.text} />
+                    <AppText variant="caption" weight="600" style={{ flex: 1 }}>
+                      {label}
+                    </AppText>
+                    <AppText variant="subheading" weight="700">
+                      {count}
+                    </AppText>
+                  </TouchableOpacity>
+                ) : null
+              )}
+            </View>
             {/* GROUP 1 — MY ACTIVITY */}
             <SettingsSection title={language === 'ta' ? 'எனது செயல்பாடுகள்' : 'My Activity'}>
               <SettingsRow
@@ -650,7 +712,9 @@ export function ProfileScreen({
                 title={language === 'ta' ? 'எனது முன்பதிவுகள்' : 'My Appointments'}
                 badge={
                   upcomingAppointmentsCount > 0
-                    ? `${upcomingAppointmentsCount} Upcoming`
+                    ? language === 'ta'
+                      ? `வரவிருப்பவை ${upcomingAppointmentsCount}`
+                      : `${upcomingAppointmentsCount} Upcoming`
                     : undefined
                 }
                 onPress={() => onNavigateToLiveQueue?.()}
@@ -703,19 +767,6 @@ export function ProfileScreen({
                 onPress={() => {
                   setNotice(null);
                   setRoute('preferences');
-                }}
-              />
-              <SettingsRow
-                icon="language-outline"
-                title={language === 'ta' ? 'மொழி' : 'Language'}
-                subtitle={language === 'ta' ? 'தமிழ்' : 'English'}
-                onPress={() => {
-                  const nextLang = language === 'en' ? 'ta' : 'en';
-                  change({ language: nextLang });
-                  showNotice(
-                    'success',
-                    nextLang === 'ta' ? 'தமிழ் மொழி தேர்ந்தெடுக்கப்பட்டது.' : 'Language set to English.'
-                  );
                 }}
               />
               <SettingsRow
@@ -991,8 +1042,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth
   },
   backButton: {
-    width: 40,
-    height: 40,
+    width: 48,
+    height: 48,
     marginLeft: -8,
     borderRadius: 20,
     alignItems: 'center',
@@ -1045,8 +1096,8 @@ const styles = StyleSheet.create({
   },
   idRow: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', gap: 6 },
   copyIconBtn: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center'
@@ -1056,7 +1107,20 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: 999
   },
-  freshaHeader: {
+  shortcuts: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  shortcut: {
+    flexGrow: 1,
+    flexBasis: 152,
+    flexDirection: 'row',
+    gap: 8,
+    padding: 12,
+    alignItems: 'center',
+    minHeight: 52,
+    borderRadius: 16
+  },
+  identityHeader: {
+    padding: 16,
+    borderRadius: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1071,7 +1135,7 @@ const styles = StyleSheet.create({
     height: 60,
     borderRadius: 30,
     borderWidth: 2,
-    borderColor: '#C9A968'
+    borderColor: '#E7BB68'
   },
   cameraBadge: {
     position: 'absolute',
@@ -1080,17 +1144,16 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#C9A968',
+    backgroundColor: '#E7BB68',
     borderWidth: 2,
     borderColor: '#FAF8F3',
     alignItems: 'center',
     justifyContent: 'center'
   },
   walletCard: {
-    backgroundColor: '#3B2115',
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderColor: 'rgba(201, 169, 104, 0.55)',
+    backgroundColor: '#3D2118',
+    backgroundImage: 'linear-gradient(120deg, #684333 0%, #3D2118 58%, #28130F 100%)',
+    borderRadius: 22,
     padding: 18,
     marginBottom: 14,
     gap: 12,
@@ -1100,24 +1163,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.16,
     shadowRadius: 12,
     elevation: 4
-  },
-  walletGradientGlowTop: {
-    position: 'absolute',
-    top: -40,
-    left: -30,
-    width: 180,
-    height: 140,
-    borderRadius: 90,
-    backgroundColor: 'rgba(201, 169, 104, 0.14)'
-  },
-  walletGradientGlowBottom: {
-    position: 'absolute',
-    bottom: -45,
-    right: -25,
-    width: 200,
-    height: 140,
-    borderRadius: 90,
-    backgroundColor: 'rgba(104, 65, 39, 0.45)'
   },
   walletWatermark: {
     position: 'absolute',
@@ -1154,7 +1199,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2
   },
   viewWalletPill: {
-    backgroundColor: '#C9A968',
+    backgroundColor: '#E7BB68',
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 6
@@ -1190,7 +1235,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6
   },
   walletRetryBtn: {
-    backgroundColor: '#C9A968',
+    backgroundColor: '#E7BB68',
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 6

@@ -97,6 +97,17 @@ function normalizeSettings(raw: unknown): CustomerSettings {
   };
 }
 
+// Map defaults differ from the legacy Home default when settings have never been saved.
+export async function savedMapRadius(): Promise<number | null> {
+  try {
+    const value = await customerSupabaseStorage.getItem(SETTINGS_STORAGE_KEY);
+    const radius = value && JSON.parse(value)?.nearbyRadiusKm;
+    return typeof radius === 'number' ? normalizeRadius(radius) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function loadCustomerSettings(): Promise<CustomerSettings> {
   try {
     const serialized = await customerSupabaseStorage.getItem(SETTINGS_STORAGE_KEY);

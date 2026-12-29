@@ -24,6 +24,8 @@ import { type TabShortcutAction, TabShortcutMenu } from './TabShortcutMenu';
 import { useTabBarAnimation } from './useTabBarAnimation';
 
 export interface AnimatedBottomTabBarProps {
+  bottomOverride?: number;
+  onBarHeight?: (height: number) => void;
   activeTab: CustomerTabKey;
   onSelectTab: (tab: CustomerTabKey) => void;
   onReselectTab?: (tab: CustomerTabKey) => void;
@@ -43,6 +45,8 @@ export interface AnimatedBottomTabBarProps {
  *   08 — Hold for Shortcuts (480ms long press contextual floating menu)
  */
 export function AnimatedBottomTabBar({
+  bottomOverride,
+  onBarHeight,
   activeTab,
   onSelectTab,
   onReselectTab,
@@ -149,7 +153,10 @@ export function AnimatedBottomTabBar({
     setShortcutTab(key);
   };
 
-  const bottomOffset = Math.max(insets.bottom, 10) + 4;
+  React.useLayoutEffect(() => {
+    onBarHeight?.(barHeight);
+  }, [barHeight, onBarHeight]);
+  const bottomOffset = bottomOverride ?? (Math.max(insets.bottom, 10) + 4);
 
   return (
     <>

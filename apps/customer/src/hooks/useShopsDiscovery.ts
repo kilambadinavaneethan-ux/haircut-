@@ -170,6 +170,7 @@ export function useShopsDiscovery(
   const prevShopsTabActiveRef = useRef(isShopsTabActive);
 
   const shopIds = useRef<string[]>([]);
+  const browsingMap = shopViewMode === 'map';
   const scoped = filters.sortBy === 'nearest' ? effectiveLocation : null;
   const sync = useCallback(
     async (full: boolean) => {
@@ -211,6 +212,7 @@ export function useShopsDiscovery(
   );
   const loadShops = useCallback(() => sync(true), [sync]);
   useEffect(() => {
+    if (browsingMap) return;
     const gen = generation;
     setShops([]);
     setSelectedShopId(null);
@@ -219,17 +221,18 @@ export function useShopsDiscovery(
     return () => {
       gen.current++;
     };
-  }, [userId, loadShops]);
+  }, [userId, loadShops, browsingMap]);
   useEffect(() => {
     const wasActive = prevShopsTabActiveRef.current;
     prevShopsTabActiveRef.current = isShopsTabActive;
-    if (userId && !wasActive && isShopsTabActive) void loadShops();
-  }, [userId, isShopsTabActive, loadShops]);
+    if (!browsingMap && userId && !wasActive && isShopsTabActive) void loadShops();
+  }, [userId, isShopsTabActive, loadShops, browsingMap]);
   useEffect(() => {
     if (
       !userId ||
       loadingShops ||
       !autoRefreshQueue ||
+      (shopViewMode === 'map' && !isDetailModalVisible) ||
       (!isShopsTabActive && !isDetailModalVisible)
     )
       return;
@@ -253,6 +256,7 @@ export function useShopsDiscovery(
     };
   }, [
     autoRefreshQueue,
+    shopViewMode,
     failures,
     isDetailModalVisible,
     isShopsTabActive,

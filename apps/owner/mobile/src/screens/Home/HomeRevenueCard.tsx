@@ -1,6 +1,13 @@
 import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { AppText, Card, SectionCard, SegmentedControl, useTheme } from '@quickcut/ui';
+import {
+  AppText,
+  Card,
+  SectionCard,
+  SegmentedControl,
+  useResponsiveLayout,
+  useTheme
+} from '@quickcut/ui';
 import { DashboardStats, StatsPeriod } from '../../utils/stats';
 
 interface HomeRevenueCardProps {
@@ -18,6 +25,8 @@ const PERIOD_OPTIONS = [
 
 export function HomeRevenueCard({ period, onChangePeriod, stats }: HomeRevenueCardProps) {
   const theme = useTheme();
+  const layout = useResponsiveLayout();
+  const fontScale = Math.max(1, layout.fontScale);
   const maxDayRevenue = useMemo(() => Math.max(...stats.bars.map(b => b.revenue), 1), [stats.bars]);
 
   return (
@@ -61,7 +70,9 @@ export function HomeRevenueCard({ period, onChangePeriod, stats }: HomeRevenueCa
         </AppText>
 
         {stats.unknown > 0 && (
-          <AppText>{stats.unknown} unknown prices excluded. Reconcile these visits.</AppText>
+          <AppText variant="caption" color="warning">
+            {stats.unknown} unknown prices excluded. Reconcile these visits.
+          </AppText>
         )}
         <AppText variant="caption">
           Average wait {stats.avgWaitTime ?? '—'} min · Service {stats.avgServiceTime ?? '—'} min
@@ -70,12 +81,18 @@ export function HomeRevenueCard({ period, onChangePeriod, stats }: HomeRevenueCa
           {stats.walkinCount} walk-in · {stats.onlineCount} online · {stats.cancelledCount}{' '}
           cancelled · {stats.noShowCount} absent
         </AppText>
-        <ScrollView horizontal contentContainerStyle={styles.chartRow}>
+        <ScrollView
+          horizontal
+          contentContainerStyle={[styles.chartRow, { height: 84 + Math.ceil(36 * fontScale) }]}
+        >
           {stats.bars.map(bar => {
             const heightPct =
               bar.revenue > 0 ? Math.max(10, Math.round((bar.revenue / maxDayRevenue) * 100)) : 4;
             return (
-              <View key={bar.key} style={styles.chartCol}>
+              <View
+                key={bar.key}
+                style={[styles.chartCol, { minWidth: Math.ceil(54 * fontScale) }]}
+              >
                 <AppText variant="micro" color="muted" numberOfLines={1}>
                   {bar.revenue > 0 ? `₹${bar.revenue}` : ''}
                 </AppText>
@@ -155,10 +172,12 @@ const styles = StyleSheet.create({
   },
   periodMetricsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8
   },
   metricBox: {
     flex: 1,
+    minWidth: 88,
     gap: 2
   },
   chartRow: {
@@ -168,7 +187,7 @@ const styles = StyleSheet.create({
     height: 120
   },
   chartCol: {
-    width: 54,
+    minWidth: 54,
     alignItems: 'center',
     gap: 4,
     height: '100%',
@@ -189,16 +208,18 @@ const styles = StyleSheet.create({
   },
   topSvcRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 8,
-    gap: 10
+    gap: 8
   },
   topSvcLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    flex: 1
+    flex: 1,
+    minWidth: 0
   },
   rankBadge: {
     width: 22,

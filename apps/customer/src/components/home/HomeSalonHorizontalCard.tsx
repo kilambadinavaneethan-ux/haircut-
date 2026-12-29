@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   evaluateShopBookingAvailability,
@@ -7,10 +7,13 @@ import {
   getApprovedSalonCoverUrl,
   type Language
 } from '@quickcut/shared';
-import { useResponsiveLayout, AppText, SalonCoverPhoto, SalonTypeBadge, useTheme } from '@quickcut/ui';
-import { TRIMLY_COLORS } from '../../constants/homeRedesign';
+import { useResponsiveLayout, AppText, SalonTypeBadge, useTheme } from '@quickcut/ui';
+import { SalonCoverPhoto } from '../SalonMedia';
+import { FavouriteHeartButton } from '../../screens/Favourites/FavouriteHeartButton';
+
 import { formatCompactDistance } from '../../utils/discoveryFilters';
 import type { ShopWithQueueInfo } from '../../utils/geo';
+import { homeRating } from '../../utils/homeShelves';
 
 interface HomeSalonHorizontalCardProps {
   shop: ShopWithQueueInfo;
@@ -37,285 +40,189 @@ export function HomeSalonHorizontalCard({
 }: HomeSalonHorizontalCardProps) {
   const theme = useTheme();
   const { contentWidth, fontScale } = useResponsiveLayout();
-  const cardWidth = Math.min(contentWidth, Math.round(244 * Math.min(1.4, Math.max(1, fontScale))));
+  const cardWidth = Math.min(contentWidth, Math.round(270 * Math.min(1.4, Math.max(1, fontScale))));
   const availability = evaluateShopBookingAvailability(shop, {
     queueLength: shop.queueLength
   });
   const distText = formatCompactDistance(distanceKm, distanceUnit);
   const hasCover = Boolean(getApprovedSalonCoverUrl(shop));
-  const rating =
-    typeof (shop as unknown as { rating?: number | null }).rating === 'number'
-      ? (shop as unknown as { rating?: number | null }).rating
-      : null;
+  const rating = homeRating(shop);
+  const count = (shop as ShopWithQueueInfo & { rating_count?: number }).rating_count;
 
-  const waitLabel =
-    shop.stale || shop.estimatedWaitMinutes < 0
-      ? language === 'ta'
-        ? 'இணைப்பு இல்லை'
-        : 'Queue offline'
-      : shop.estimatedWaitMinutes === 0
-        ? language === 'ta'
-          ? 'உடனடி சேவை'
+  const ta = language === 'ta';
+  const status =
+    availability.reason === 'paused'
+      ? ta
+        ? 'இடைநிறுத்தம்'
+        : 'Paused'
+      : availability.reason === 'queue_full'
+        ? ta
+          ? 'வரிசை நிரம்பியது'
+          : 'Queue full'
+        : availability.reason === 'no_barbers'
+          ? ta
+            ? 'இப்போது கிடைக்கவில்லை'
+            : 'Unavailable'
+          : availability.isOpen
+            ? ta
+              ? 'திறந்துள்ளது'
+              : 'Open'
+            : ta
+              ? 'மூடப்பட்டது'
+              : 'Closed';
+  const hasQueue = availability.isOpen && shop.supports_live_queue !== false;
+  const knownWait =
+    !shop.stale &&
+    shop.queueLength != null &&
+    Number.isFinite(shop.estimatedWaitMinutes) &&
+    shop.estimatedWaitMinutes >= 0;
+  const travel =
+    typeof totalMinutes === 'number' &&
+    typeof travelMinutes === 'number' &&
+    Number.isFinite(travelMinutes) &&
+    travelMinutes >= 0
+      ? ta
+        ? travelMinutes + ' நிமி பயணம் · '
+        : travelMinutes + 'm travel · '
+      : '';
+  const waitLabel = !knownWait
+    ? ta
+      ? 'நேரம் கிடைக்கவில்லை'
+      : 'Wait unavailable'
+    : travel +
+      (shop.estimatedWaitMinutes === 0
+        ? ta
+          ? 'காத்திருப்பு இல்லை'
           : 'No wait'
-        : `${shop.estimatedWaitMinutes} min wait`;
-
+        : Math.ceil(shop.estimatedWaitMinutes) + (ta ? ' நிமி காத்திருப்பு' : ' min wait'));
+  const price =
+    typeof shop.minPrice === 'number' && Number.isFinite(shop.minPrice) && shop.minPrice > 0
+      ? formatCurrencyINR(Math.round(shop.minPrice * 100), 2)
+      : null;
+  const badge = availability.isOpen ? theme.colors.status.success : theme.colors.status.danger;
   return (
-    <TouchableOpacity
+    <View
       style={[
         styles.card,
         {
           width: cardWidth,
           backgroundColor: theme.colors.surface,
-          borderColor: theme.colors.border
+          borderColor: theme.colors.borderSubtle
         }
       ]}
-      onPress={onPress}
-      activeOpacity={0.86}
     >
-      <SalonCoverPhoto
-        name={shop.name}
-        logoUrl={shop.logo_url}
-        logoPath={shop.logo_path}
-        logoStatus={shop.logo_status}
-        coverUrl={shop.cover_photo_url}
-        coverPath={shop.cover_photo_path}
-        coverStatus={shop.cover_photo_status}
-        height={118}
-        logoSize={46}
-      >
-        <View style={styles.topOverlay}>
-          <View
-            style={[
-              styles.statusPill,
-              availability.isOpen
-                ? {
-                    backgroundColor:
-                      theme.mode === 'dark' ? 'rgba(20, 83, 45, 0.88)' : '#DCFCE7',
-                    borderColor:
-                      theme.mode === 'dark' ? 'rgba(112, 207, 145, 0.45)' : 'transparent',
-                    borderWidth: theme.mode === 'dark' ? 1 : 0
-                  }
-                : {
-                    backgroundColor:
-                      theme.mode === 'dark' ? 'rgba(127, 29, 29, 0.88)' : '#FEE2E2',
-                    borderColor:
-                      theme.mode === 'dark' ? 'rgba(255, 133, 133, 0.45)' : 'transparent',
-                    borderWidth: theme.mode === 'dark' ? 1 : 0
-                  }
-            ]}
-          >
-            <AppText
-              variant="micro"
-              weight="700"
-              style={{
-                color: availability.isOpen
-                  ? theme.mode === 'dark'
-                    ? '#70CF91'
-                    : '#14532D'
-                  : theme.mode === 'dark'
-                    ? '#FF8585'
-                    : '#7F1D1D'
-              }}
-            >
-              {availability.isOpen
-                ? language === 'ta'
-                  ? 'திறந்துள்ளது'
-                  : 'Open'
-                : language === 'ta'
-                  ? 'மூடப்பட்டது'
-                  : 'Closed'}
+      <TouchableOpacity accessibilityRole="button" activeOpacity={0.86} onPress={onPress}>
+        <SalonCoverPhoto
+          name={shop.name}
+          logoUrl={shop.logo_url}
+          logoPath={shop.logo_path}
+          logoStatus={shop.logo_status}
+          coverUrl={shop.cover_photo_url}
+          coverPath={shop.cover_photo_path}
+          coverStatus={shop.cover_photo_status}
+          height={hasCover ? Math.round(cardWidth * 0.6) : 132}
+          logoSize={46}
+        >
+          <View style={[styles.badge, { backgroundColor: theme.colors.surface }]}>
+            <View style={[styles.dot, { backgroundColor: badge.solid }]} />
+            <AppText variant="micro" weight="700" style={{ color: badge.text, flexShrink: 1 }}>
+              {status}
             </AppText>
           </View>
-
-          {onToggleFavourite ? (
-            <TouchableOpacity
-              onPress={onToggleFavourite}
-              style={[
-                styles.favBtn,
-                {
-                  backgroundColor:
-                    theme.mode === 'dark'
-                      ? 'rgba(36, 25, 20, 0.88)'
-                      : 'rgba(255, 255, 255, 0.92)',
-                  borderColor:
-                    theme.mode === 'dark' ? 'rgba(228, 186, 104, 0.4)' : 'transparent',
-                  borderWidth: theme.mode === 'dark' ? 1 : 0
-                }
-              ]}
-              hitSlop={8}
-              accessibilityLabel={isFavourite ? 'Remove favourite' : 'Add favourite'}
-            >
-              <Ionicons
-                name={isFavourite ? 'heart' : 'heart-outline'}
-                size={16}
-                color={
-                  isFavourite
-                    ? theme.mode === 'dark'
-                      ? '#FF8585'
-                      : '#DC2626'
-                    : theme.mode === 'dark'
-                      ? '#FFF8EF'
-                      : TRIMLY_COLORS.darkBrown
-                }
-              />
-            </TouchableOpacity>
-          ) : null}
-        </View>
-      </SalonCoverPhoto>
-
-      <View style={[styles.body, hasCover && styles.bodyWithOverlap]}>
-        <View style={styles.titleRow}>
-          <AppText
-            variant="body"
-            weight="800"
-            numberOfLines={2}
-            style={[styles.title, { color: theme.colors.text }]}
-          >
+        </SalonCoverPhoto>
+        <View style={[styles.body, hasCover && styles.withLogo]}>
+          <AppText variant="body" weight="700" numberOfLines={2}>
             {shop.name}
           </AppText>
-          {rating && rating > 0 ? (
-            <View style={[styles.ratingPill, { backgroundColor: theme.colors.accentSoft }]}>
-              <Ionicons name="star" size={11} color={theme.mode === 'dark' ? '#E4BA68' : TRIMLY_COLORS.darkBrown} />
-              <AppText variant="micro" weight="800" style={{ color: theme.mode === 'dark' ? '#E4BA68' : TRIMLY_COLORS.darkBrown }}>
-                {rating.toFixed(1)}
+          <View style={styles.meta}>
+            {rating > 0 && (
+              <View style={styles.meta}>
+                <Ionicons name="star" size={14} color={theme.colors.ink} />
+                <AppText variant="caption" weight="700">
+                  {rating.toFixed(1)} ({count})
+                </AppText>
+              </View>
+            )}
+            {distText && (
+              <View style={styles.meta}>
+                <Ionicons name="location-outline" size={14} color={theme.colors.textSecondary} />
+                <AppText variant="caption" color="secondary">
+                  {distText}
+                </AppText>
+              </View>
+            )}
+            <SalonTypeBadge salonType={shop.salon_type} compact />
+          </View>
+          {hasQueue && (
+            <View style={styles.line}>
+              <Ionicons name="time-outline" size={15} color={theme.colors.textSecondary} />
+              <AppText variant="caption" style={{ flexShrink: 1 }} color="secondary">
+                {waitLabel}
               </AppText>
             </View>
-          ) : null}
-        </View>
-
-        <View style={styles.badgeRow}>
-          <SalonTypeBadge salonType={shop.salon_type} compact />
-          {distText ? (
-            <AppText variant="micro" weight="600" style={{ color: theme.colors.textSecondary }}>
-              • {distText}
+          )}
+          <View style={[styles.footer, { borderColor: theme.colors.borderSubtle }]}>
+            <AppText variant="caption" weight="700" color="ink" style={{ flexShrink: 1 }}>
+              {price
+                ? ta
+                  ? price + ' முதல்'
+                  : 'From ' + price
+                : ta
+                  ? 'சேவைகளைப் பார்'
+                  : 'View services'}
             </AppText>
-          ) : null}
-        </View>
-
-        <View style={styles.footerRow}>
-          <View style={[styles.waitBadge, { backgroundColor: theme.colors.surfaceMuted }]}>
-            <Ionicons name="time-outline" size={12} color={theme.colors.ink} />
-            <AppText
-              variant="micro"
-              weight="700"
-
-              style={{ flexShrink: 1, color: theme.colors.ink }}
-            >
-              {typeof totalMinutes === 'number' && typeof travelMinutes === 'number'
-                ? `${travelMinutes}m travel • ${shop.estimatedWaitMinutes}m wait`
-                : waitLabel}
-            </AppText>
+            <Ionicons name="arrow-forward" size={17} color={theme.colors.ink} />
           </View>
-
-          {typeof shop.minPrice === 'number' && shop.minPrice > 0 ? (
-            <AppText variant="caption" weight="800" style={{ color: theme.colors.ink }}>
-              {formatCurrencyINR(shop.minPrice * 100)}+
-            </AppText>
-          ) : null}
         </View>
-      </View>
-    </TouchableOpacity>
+      </TouchableOpacity>
+      {onToggleFavourite && (
+        <View style={styles.heart}>
+          <FavouriteHeartButton
+            isFavourite={isFavourite}
+            onPress={onToggleFavourite}
+            accessibilityLabel={
+              (ta
+                ? isFavourite
+                  ? 'பிடித்தவற்றிலிருந்து நீக்கு'
+                  : 'பிடித்தவற்றில் சேர்'
+                : isFavourite
+                  ? 'Remove favourite'
+                  : 'Add favourite') +
+              ' · ' +
+              shop.name
+            }
+          />
+        </View>
+      )}
+    </View>
   );
 }
-
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: TRIMLY_COLORS.white,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: TRIMLY_COLORS.border,
-    overflow: 'hidden'
-  },
-  mediaWrap: {
-    height: 112,
-    backgroundColor: TRIMLY_COLORS.darkBrown
-  },
-  photo: {
-    width: '100%',
-    height: '100%'
-  },
-  photoPlaceholder: {
-    flex: 1,
-    backgroundColor: TRIMLY_COLORS.darkBrown,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  monogramBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: TRIMLY_COLORS.darkBrownDeep,
-    borderWidth: 1.5,
-    borderColor: TRIMLY_COLORS.gold,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  topOverlay: {
+  card: { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  badge: {
     position: 'absolute',
-    top: 8,
-    left: 8,
-    right: 8,
+    top: 12,
+    left: 10,
+    maxWidth: '65%',
+    borderRadius: 17,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between'
+    gap: 5
   },
-  statusPill: { flexShrink: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
-  statusOpen: {
-    backgroundColor: '#DCFCE7'
-  },
-  statusClosed: {
-    backgroundColor: '#FEE2E2'
-  },
-  favBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: 'rgba(255, 255, 255, 0.92)',
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  body: {
-    padding: 12,
-    gap: 6
-  },
-  bodyWithOverlap: {
-    paddingTop: 26
-  },
-  titleRow: {
+  heart: { position: 'absolute', right: 8, top: 8 },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  body: { paddingHorizontal: 14, paddingVertical: 12, gap: 7 },
+  withLogo: { paddingTop: 28 },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  footer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 10,
     gap: 6
-  },
-  title: {
-    flex: 1
-  },
-  ratingPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: TRIMLY_COLORS.goldSoft,
-    borderRadius: 999,
-    paddingHorizontal: 6,
-    paddingVertical: 2
-  },
-  badgeRow: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', gap: 6 },
-  footerRow: {
-    flexWrap: 'wrap',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 6,
-    marginTop: 2
-  },
-  waitBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: TRIMLY_COLORS.cream,
-    borderRadius: 8,
-    paddingHorizontal: 7,
-    paddingVertical: 4,
-    flexShrink: 1
   }
 });

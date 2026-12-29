@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   TextInput,
   TouchableOpacity,
   View
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { Language } from '@quickcut/shared';
@@ -48,6 +51,7 @@ export function LocationPickerSheet({
   onClearRecent
 }: LocationPickerSheetProps) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<SavedDiscoveryLocation[]>([]);
@@ -94,7 +98,20 @@ export function LocationPickerSheet({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <TouchableOpacity style={styles.backdropDismiss} activeOpacity={1} onPress={onClose} />
-        <View accessibilityViewIsModal style={[styles.sheet, { backgroundColor: theme.colors.background }]}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.kavWrap}
+        >
+        <View
+          accessibilityViewIsModal
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: theme.colors.background,
+              paddingBottom: Math.max(insets.bottom, 16) + 8
+            }
+          ]}
+        >
           <View style={[styles.handle, { backgroundColor: theme.colors.borderStrong }]} />
           <View style={styles.headerRow}>
             <AppText variant="heading" weight="800" style={{ color: theme.colors.text }}>
@@ -197,6 +214,7 @@ export function LocationPickerSheet({
           <ScrollView
             style={styles.scroll}
             contentContainerStyle={styles.scrollContent}
+            automaticallyAdjustKeyboardInsets
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
@@ -317,6 +335,7 @@ export function LocationPickerSheet({
             ) : null}
           </ScrollView>
         </View>
+        </KeyboardAvoidingView>
       </View>
     </Modal>
   );
@@ -330,6 +349,11 @@ const styles = StyleSheet.create({
   },
   backdropDismiss: {
     flex: 1
+  },
+  kavWrap: {
+    width: '100%',
+    flexShrink: 1,
+    justifyContent: 'flex-end'
   },
   sheet: {
     backgroundColor: TRIMLY_COLORS.cream,

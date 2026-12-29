@@ -114,6 +114,6 @@ describe('Trimly Customer Dynamic Loading Animation System', () => {
       path.join(customerRoot, 'components/loading/animations/TrimlyBrandAnimations.tsx'),
       'utf8'
     );
-    assert.ok(brandSrc.includes('<TrimlyLogo variant="transparent"'));
+    assert.match(brandSrc, /<TrimlyLogo\s+variant="transparent"/);
   });
 });

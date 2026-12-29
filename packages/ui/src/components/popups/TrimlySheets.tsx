@@ -3,10 +3,13 @@ import {
   Image,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   TextInput,
+  useWindowDimensions,
   View
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { POPUP_THEME } from '@quickcut/shared';
 import { useTheme } from '../../theme';
@@ -225,46 +228,66 @@ export function TrimlySelectionSheet({
             onChangeText={setQuery}
             placeholder="Search..."
             placeholderTextColor={pal.textSecondary}
+            autoCorrect={false}
+            returnKeyType="search"
+            accessibilityLabel="Search options"
             style={[styles.searchInput, { color: pal.text }]}
           />
+          {query.length > 0 ? (
+            <Pressable
+              onPress={() => setQuery('')}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              style={styles.clearSearchBtn}
+            >
+              <Ionicons name="close-circle" size={18} color={pal.textSecondary} />
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
       <View style={styles.listStack}>
-        {filtered.map(opt => {
-          const active = opt.key === selectedKey;
-          return (
-            <Pressable
-              key={opt.key}
-              accessibilityRole="button"
-              onPress={() => {
-                onSelect(opt.key);
-                onClose();
-              }}
-              style={[
-                styles.selectRow,
-                {
-                  borderColor: active ? pal.gold : pal.border,
-                  backgroundColor: active ? pal.secondarySurface : pal.surface
-                }
-              ]}
-            >
-              {opt.icon ? (
-                <Ionicons name={opt.icon} size={20} color={active ? pal.primary : pal.textSecondary} />
-              ) : null}
-              <View style={styles.flexText}>
-                <AppText variant="body" weight={active ? '800' : '600'} color="primary">
-                  {opt.label}
-                </AppText>
-                {opt.subtitle ? (
-                  <AppText variant="caption" color="secondary">
-                    {opt.subtitle}
-                  </AppText>
+        {filtered.length === 0 ? (
+          <AppText variant="caption" color="secondary" align="center" style={styles.emptySearchText}>
+            No matching options
+          </AppText>
+        ) : (
+          filtered.map(opt => {
+            const active = opt.key === selectedKey;
+            return (
+              <Pressable
+                key={opt.key}
+                accessibilityRole="button"
+                onPress={() => {
+                  onSelect(opt.key);
+                  onClose();
+                }}
+                style={[
+                  styles.selectRow,
+                  {
+                    borderColor: active ? pal.gold : pal.border,
+                    backgroundColor: active ? pal.secondarySurface : pal.surface
+                  }
+                ]}
+              >
+                {opt.icon ? (
+                  <Ionicons name={opt.icon} size={20} color={active ? pal.primary : pal.textSecondary} />
                 ) : null}
-              </View>
-              {active ? <Ionicons name="checkmark-circle" size={20} color={pal.gold} /> : null}
-            </Pressable>
-          );
-        })}
+                <View style={styles.flexText}>
+                  <AppText variant="body" weight={active ? '800' : '600'} color="primary">
+                    {opt.label}
+                  </AppText>
+                  {opt.subtitle ? (
+                    <AppText variant="caption" color="secondary">
+                      {opt.subtitle}
+                    </AppText>
+                  ) : null}
+                </View>
+                {active ? <Ionicons name="checkmark-circle" size={20} color={pal.gold} /> : null}
+              </Pressable>
+            );
+          })
+        )}
       </View>
     </ModalSheet>
   );
@@ -289,39 +312,71 @@ export function TrimlyQRCodeModal({
   onClose,
   footer
 }: TrimlyQRCodeModalProps) {
+  const { width } = useWindowDimensions();
+  const qrBoxSize = Math.max(200, Math.min(288, width - 48));
+  const qrImageSize = qrBoxSize - 32;
+
   return (
     <Modal visible={visible} transparent={false} animationType="fade" onRequestClose={onClose}>
-      <View style={[styles.qrBackdrop, { backgroundColor: POPUP_THEME.light.primaryDark }]}>
-        <TrimlyLogo variant="transparent" size={56} accessibilityLabel="Trimly" />
-        <AppText variant="heading" weight="800" style={{ color: POPUP_THEME.light.background }}>
-          {title}
-        </AppText>
-        {subtitle ? (
-          <AppText variant="caption" style={{ color: POPUP_THEME.light.gold }}>
-            {subtitle}
+      <SafeAreaView
+        edges={['top', 'bottom', 'left', 'right']}
+        style={[styles.qrBackdrop, { backgroundColor: POPUP_THEME.light.primaryDark }]}
+      >
+        <ScrollView
+          contentContainerStyle={styles.qrScrollContent}
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+        >
+          <TrimlyLogo variant="transparent" size={56} accessibilityLabel="Trimly" />
+          <AppText
+            variant="heading"
+            weight="800"
+            align="center"
+            style={{ color: POPUP_THEME.light.background }}
+          >
+            {title}
           </AppText>
-        ) : null}
-        {/* Always pure white background for scannable QR even in dark mode */}
-        <View style={[styles.qrWhiteBox, { backgroundColor: POPUP_THEME.light.surface }]}>
-          {qrImageUri ? (
-            <Image
-              source={{ uri: qrImageUri }}
-              style={styles.qrImage}
-              resizeMode="contain"
-              fadeDuration={0}
-            />
-          ) : (
-            <Ionicons name="qr-code-outline" size={64} color={POPUP_THEME.light.textSecondary} />
-          )}
-        </View>
-        {statusLabel ? (
-          <AppText variant="caption" weight="700" style={{ color: POPUP_THEME.light.goldLight }}>
-            {statusLabel}
-          </AppText>
-        ) : null}
-        {footer}
-        <Button label="Close" variant="outline" onPress={onClose} />
-      </View>
+          {subtitle ? (
+            <AppText variant="caption" align="center" style={{ color: POPUP_THEME.light.gold }}>
+              {subtitle}
+            </AppText>
+          ) : null}
+          {/* Always pure white background for scannable QR even in dark mode */}
+          <View
+            style={[
+              styles.qrWhiteBox,
+              {
+                width: qrBoxSize,
+                height: qrBoxSize,
+                backgroundColor: POPUP_THEME.light.surface
+              }
+            ]}
+          >
+            {qrImageUri ? (
+              <Image
+                source={{ uri: qrImageUri }}
+                style={{ width: qrImageSize, height: qrImageSize }}
+                resizeMode="contain"
+                fadeDuration={0}
+              />
+            ) : (
+              <Ionicons name="qr-code-outline" size={64} color={POPUP_THEME.light.textSecondary} />
+            )}
+          </View>
+          {statusLabel ? (
+            <AppText
+              variant="caption"
+              weight="700"
+              align="center"
+              style={{ color: POPUP_THEME.light.goldLight }}
+            >
+              {statusLabel}
+            </AppText>
+          ) : null}
+          {footer}
+          <Button label="Close" variant="outline" onPress={onClose} />
+        </ScrollView>
+      </SafeAreaView>
     </Modal>
   );
 }
@@ -460,10 +515,25 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 12,
-    minHeight: 44,
+    minHeight: 48,
     marginBottom: 12
   },
-  searchInput: { flex: 1, fontSize: 15, paddingVertical: 6 },
+  searchInput: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 15,
+    lineHeight: 20,
+    paddingVertical: 10
+  },
+  clearSearchBtn: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  emptySearchText: {
+    paddingVertical: 20
+  },
   selectRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -475,7 +545,10 @@ const styles = StyleSheet.create({
     minHeight: 48
   },
   qrBackdrop: {
-    flex: 1,
+    flex: 1
+  },
+  qrScrollContent: {
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 14,
@@ -489,7 +562,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 16
   },
-  qrImage: { width: 256, height: 256 },
   pickerWrap: { gap: 8 },
   chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pickerChip: {

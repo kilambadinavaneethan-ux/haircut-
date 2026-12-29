@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Modal,
+  Animated,
   RefreshControl,
   ScrollView,
   SectionList,
@@ -84,6 +85,17 @@ export function NotificationsScreen({
   const isTa = language === 'ta';
   const isDark = theme.mode === 'dark';
   const insets = useSafeAreaInsets();
+  const badgeScale = React.useRef(new Animated.Value(1)).current;
+  React.useEffect(() => {
+    badgeScale.setValue(1);
+    if (!animationsEnabled || unreadCount < 1 || !visible) return;
+    const highlight = Animated.sequence([
+      Animated.timing(badgeScale, { toValue: 1.12, duration: 110, useNativeDriver: true }),
+      Animated.timing(badgeScale, { toValue: 1, duration: 145, useNativeDriver: true })
+    ]);
+    highlight.start();
+    return () => highlight.stop();
+  }, [animationsEnabled, badgeScale, unreadCount, visible]);
 
   const [filter, setFilter] = useState<NotificationFilterKey>('all');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -151,16 +163,13 @@ export function NotificationsScreen({
   return (
     <Modal
       visible={visible}
-      animationType="slide"
+      animationType={animationsEnabled ? 'slide' : 'none'}
       presentationStyle="fullScreen"
       statusBarTranslucent={false}
       onRequestClose={onClose}
     >
       <SafeAreaView
-        style={[
-          styles.container,
-          { backgroundColor: isDark ? '#100E0D' : '#FAF8F4' }
-        ]}
+        style={[styles.container, { backgroundColor: isDark ? '#100E0D' : '#FAF8F4' }]}
         edges={['top', 'left', 'right']}
       >
         {/* Header */}
@@ -184,39 +193,25 @@ export function NotificationsScreen({
 
           <View style={styles.titleCol}>
             <View style={styles.titleRow}>
-              <AppText variant="subheading" weight="800" style={{ color: isDark ? '#FFF9F0' : '#281B16' }}>
+              <AppText
+                variant="subheading"
+                weight="800"
+                style={{ color: isDark ? '#FFF9F0' : '#281B16' }}
+              >
                 {isTa ? 'அறிவிப்புகள்' : 'Notifications'}
               </AppText>
               {badgeText ? (
-                <View style={styles.unreadPill}>
+                <Animated.View
+                  style={[styles.unreadPill, { transform: [{ scale: badgeScale }] }]}
+                  accessibilityLiveRegion="polite"
+                >
                   <AppText variant="micro" weight="800" style={{ color: '#21130D' }}>
                     {badgeText}
                   </AppText>
-                </View>
+                </Animated.View>
               ) : null}
             </View>
           </View>
-
-          {unreadCount > 0 ? (
-            <TouchableOpacity
-              onPress={() => {
-                closeAllSwipes();
-                void onMarkAllRead();
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={isTa ? 'அனைத்தும் படித்ததாக குறி' : 'Mark all as read'}
-              style={styles.markAllBtn}
-            >
-              <AppText
-                variant="micro"
-                weight="700"
-                numberOfLines={1}
-                style={{ color: isDark ? '#E5B967' : '#B68A3A' }}
-              >
-                {isTa ? 'அனைத்தும் படித்தேன்' : 'Mark all as read'}
-              </AppText>
-            </TouchableOpacity>
-          ) : null}
 
           <TouchableOpacity
             onPress={() => {
@@ -231,14 +226,24 @@ export function NotificationsScreen({
           </TouchableOpacity>
         </View>
 
+        {unreadCount > 0 && !multiSelectMode ? (
+          <TouchableOpacity
+            onPress={() => {
+              closeAllSwipes();
+              void onMarkAllRead();
+            }}
+            accessibilityRole="button"
+            style={styles.markAllBtn}
+          >
+            <Ionicons name="checkmark-done" size={19} color={theme.colors.text} />
+            <AppText variant="caption" weight="600" style={{ flexShrink: 1 }}>
+              {isTa ? 'அனைத்தையும் படித்ததாக குறி' : 'Mark all as read'}
+            </AppText>
+          </TouchableOpacity>
+        ) : null}
         {/* Multi-select Bar */}
         {multiSelectMode ? (
-          <View
-            style={[
-              styles.selectionBar,
-              { backgroundColor: '#3B2118' }
-            ]}
-          >
+          <View style={[styles.selectionBar, { backgroundColor: '#3B2118' }]}>
             <AppText variant="caption" weight="700" style={{ color: '#FAF7F2', flex: 1 }}>
               {selectedIds.length} {isTa ? 'தேர்ந்தெடுக்கப்பட்டன' : 'selected'}
             </AppText>
@@ -296,16 +301,8 @@ export function NotificationsScreen({
                 style={[
                   styles.filterChip,
                   {
-                    backgroundColor: active
-                      ? '#E4BA68'
-                      : isDark
-                        ? '#2A1E18'
-                        : '#FFFFFF',
-                    borderColor: active
-                      ? '#E4BA68'
-                      : isDark
-                        ? '#44332A'
-                        : '#E2D6C5'
+                    backgroundColor: active ? theme.colors.ink : theme.colors.surface,
+                    borderColor: active ? theme.colors.ink : theme.colors.border
                   }
                 ]}
               >
@@ -313,7 +310,7 @@ export function NotificationsScreen({
                   variant="micro"
                   weight={active ? '800' : '600'}
                   style={{
-                    color: active ? '#21130D' : isDark ? '#E8DDD5' : '#3B2118'
+                    color: active ? theme.colors.onInk : theme.colors.text
                   }}
                 >
                   {isTa ? tab.labelTa : tab.labelEn}
@@ -388,6 +385,7 @@ export function NotificationsScreen({
             )}
             renderItem={({ item }) => (
               <NotificationCard
+                animationsEnabled={animationsEnabled}
                 item={item}
                 language={language}
                 selected={selectedIds.includes(item.id)}
@@ -421,12 +419,7 @@ export function NotificationsScreen({
 
         {/* Undo Snackbar */}
         {pendingUndo ? (
-          <View
-            style={[
-              styles.undoBar,
-              { bottom: Math.max(insets.bottom, 12) + 12 }
-            ]}
-          >
+          <View style={[styles.undoBar, { bottom: Math.max(insets.bottom, 12) + 12 }]}>
             <AppText variant="caption" weight="600" style={{ color: '#FFF9F0', flex: 1 }}>
               {pendingUndo.label}
             </AppText>
@@ -449,9 +442,7 @@ export function NotificationsScreen({
             <View style={{ gap: 10 }}>
               {menuItem.actionTarget !== 'none' ? (
                 <Button
-                  label={
-                    (isTa ? menuItem.actionLabelTa : menuItem.actionLabelEn) ?? 'Open'
-                  }
+                  label={(isTa ? menuItem.actionLabelTa : menuItem.actionLabelEn) ?? 'Open'}
                   variant="primary"
                   icon="open-outline"
                   fullWidth
@@ -511,14 +502,14 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1
   },
   iconBtn: {
-    width: 40,
-    height: 40,
+    width: 48,
+    height: 48,
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center'
   },
   titleCol: { flex: 1 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   unreadPill: {
     backgroundColor: '#E4BA68',
     paddingHorizontal: 8,
@@ -526,28 +517,33 @@ const styles = StyleSheet.create({
     borderRadius: 999
   },
   markAllBtn: {
+    alignSelf: 'flex-end',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 48,
+    marginRight: 6,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999
   },
   selectionBar: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     paddingHorizontal: 16,
     paddingVertical: 10
   },
-  selAction: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4
-  },
+  selAction: { minHeight: 48, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4 },
   filterRow: {
     paddingHorizontal: 14,
     paddingVertical: 10,
     gap: 8
   },
   filterChip: {
+    minHeight: 48,
+    justifyContent: 'center',
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 999,

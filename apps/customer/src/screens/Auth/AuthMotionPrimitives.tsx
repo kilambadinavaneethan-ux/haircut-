@@ -1,3 +1,4 @@
+import { useTheme } from '@quickcut/ui';
 import { useResponsiveLayout } from '@quickcut/ui';
 import React, {
   ComponentRef,
@@ -26,7 +27,9 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { FocusableInputHandle, IoniconName } from '@quickcut/ui';
 import {
-  AUTH_COLORS,
+  AUTH_LIGHT,
+  AUTH_DARK,
+  type AuthPalette,
   AUTH_TIMINGS,
   computePasswordStrength,
   TRIMLY_AUTH_LOGO_TRANSPARENT
@@ -58,6 +61,7 @@ export function CustomerBrandMark({
   sweepActive = false,
   reducedMotion = false
 }: CustomerBrandMarkProps) {
+  const { styles } = useAuthStyles();
   const sweepAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -68,7 +72,7 @@ export function CustomerBrandMark({
     sweepAnim.setValue(0);
     const anim = Animated.timing(sweepAnim, {
       toValue: 1,
-      duration: 680,
+      duration: 350,
       easing: Easing.inOut(Easing.cubic),
       useNativeDriver: true
     });
@@ -132,6 +136,7 @@ export function AuthSegmentedTabs({
   reducedMotion = false,
   disabled = false
 }: AuthSegmentedTabsProps) {
+  const { styles } = useAuthStyles();
   const [trackWidth, setTrackWidth] = useState(0);
   const slideAnim = useRef(new Animated.Value(mode === 'signin' ? 0 : 1)).current;
 
@@ -270,6 +275,7 @@ export const FloatingLabelInput = forwardRef<FocusableInputHandle, FloatingLabel
     },
     ref
   ) {
+    const { styles, palette } = useAuthStyles();
     const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
     const [focused, setFocused] = useState(false);
     const [secure, setSecure] = useState(isPassword);
@@ -296,11 +302,11 @@ export const FloatingLabelInput = forwardRef<FocusableInputHandle, FloatingLabel
 
     const hasError = Boolean(errorText);
     const borderColor = hasError
-      ? AUTH_COLORS.errorRed
+      ? palette.errorRed
       : focused
-        ? AUTH_COLORS.darkChocolate
-        : AUTH_COLORS.borderNeutral;
-    const bgColor = hasError ? AUTH_COLORS.errorBg : focused ? AUTH_COLORS.white : '#FFFEFC';
+        ? palette.link
+        : palette.borderNeutral;
+    const bgColor = hasError ? palette.errorBg : palette.field;
 
     const labelTranslateY = labelAnim.interpolate({
       inputRange: [0, 1],
@@ -329,13 +335,7 @@ export const FloatingLabelInput = forwardRef<FocusableInputHandle, FloatingLabel
           <Ionicons
             name={leftIcon}
             size={19}
-            color={
-              hasError
-                ? AUTH_COLORS.errorRed
-                : focused
-                  ? AUTH_COLORS.darkChocolate
-                  : AUTH_COLORS.secondaryText
-            }
+            color={hasError ? palette.errorRed : focused ? palette.link : palette.secondaryText}
             style={styles.leftIcon}
           />
 
@@ -346,10 +346,10 @@ export const FloatingLabelInput = forwardRef<FocusableInputHandle, FloatingLabel
                 staticLabel ? styles.staticLabel : styles.floatingLabel,
                 {
                   color: hasError
-                    ? AUTH_COLORS.errorRed
+                    ? palette.errorRed
                     : focused
-                      ? AUTH_COLORS.darkChocolate
-                      : AUTH_COLORS.secondaryText,
+                      ? palette.link
+                      : palette.secondaryText,
                   transform: staticLabel
                     ? []
                     : [{ translateY: labelTranslateY }, { scale: labelScale }]
@@ -377,8 +377,8 @@ export const FloatingLabelInput = forwardRef<FocusableInputHandle, FloatingLabel
                 onSubmitEditing={onSubmitEditing}
                 editable={editable}
                 accessibilityLabel={label}
-                placeholderTextColor={AUTH_COLORS.mutedText}
-                selectionColor={AUTH_COLORS.darkChocolate}
+                placeholderTextColor={palette.mutedText}
+                selectionColor={palette.link}
                 style={[styles.textInput, prefixText ? { paddingLeft: 4 } : null]}
               />
             </View>
@@ -395,7 +395,7 @@ export const FloatingLabelInput = forwardRef<FocusableInputHandle, FloatingLabel
               <Ionicons
                 name={secure ? 'eye-outline' : 'eye-off-outline'}
                 size={20}
-                color={AUTH_COLORS.secondaryText}
+                color={palette.secondaryText}
               />
             </TouchableOpacity>
           ) : rightSlot ? (
@@ -405,7 +405,7 @@ export const FloatingLabelInput = forwardRef<FocusableInputHandle, FloatingLabel
 
         {errorText ? (
           <View style={styles.inlineMsgRow}>
-            <Ionicons name="alert-circle-outline" size={14} color={AUTH_COLORS.errorRed} />
+            <Ionicons name="alert-circle-outline" size={14} color={palette.errorRed} />
             <Text style={styles.inlineErrorText}>{errorText}</Text>
           </View>
         ) : helperText ? (
@@ -421,6 +421,7 @@ export const FloatingLabelInput = forwardRef<FocusableInputHandle, FloatingLabel
 /* -------------------------------------------------------------------------- */
 
 export function PasswordStrengthMeter({ password }: { password: string }) {
+  const { styles, palette } = useAuthStyles();
   const strength = computePasswordStrength(password);
   if (!password) return null;
 
@@ -433,7 +434,7 @@ export function PasswordStrengthMeter({ password }: { password: string }) {
             style={[
               styles.strengthBar,
               {
-                backgroundColor: seg <= strength.level ? strength.color : AUTH_COLORS.borderNeutral
+                backgroundColor: seg <= strength.level ? strength.color : palette.borderNeutral
               }
             ]}
           />
@@ -465,6 +466,7 @@ export function AuthSubmitButton({
   disabled = false,
   reducedMotion = false
 }: AuthSubmitButtonProps) {
+  const { styles, palette } = useAuthStyles();
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const spinAnim = useRef(new Animated.Value(0)).current;
   const checkScale = useRef(new Animated.Value(0)).current;
@@ -530,7 +532,7 @@ export function AuthSubmitButton({
   });
 
   const isBusy = state === 'loading' || state === 'success';
-  const btnBg = state === 'success' ? AUTH_COLORS.successGreen : AUTH_COLORS.darkChocolate;
+  const btnBg = state === 'success' ? palette.successGreen : palette.action;
 
   return (
     <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
@@ -560,13 +562,13 @@ export function AuthSubmitButton({
           </View>
         ) : state === 'success' ? (
           <Animated.View style={[styles.submitInner, { transform: [{ scale: checkScale }] }]}>
-            <Ionicons name="checkmark-circle" size={22} color={AUTH_COLORS.white} />
+            <Ionicons name="checkmark-circle" size={22} color={palette.onAction} />
             <Text style={styles.submitText}>Welcome to Trimly</Text>
           </Animated.View>
         ) : (
           <View style={styles.submitInner}>
             <Text style={styles.submitText}>{label}</Text>
-            <Ionicons name="arrow-forward" size={18} color={AUTH_COLORS.softGold} />
+            <Ionicons name="arrow-forward" size={18} color={palette.onAction} />
           </View>
         )}
       </Pressable>
@@ -589,6 +591,7 @@ export function SocialAuthButtons({
   onApplePress,
   disabled = false
 }: SocialAuthButtonsProps) {
+  const { styles, palette } = useAuthStyles();
   if (!onGooglePress && !onApplePress) return null;
 
   return (
@@ -625,7 +628,7 @@ export function SocialAuthButtons({
             accessibilityLabel="Continue with Apple"
             style={[styles.appleBtn, disabled ? { opacity: 0.6 } : null]}
           >
-            <Ionicons name="logo-apple" size={20} color={AUTH_COLORS.white} />
+            <Ionicons name="logo-apple" size={20} color={palette.white} />
             <Text style={styles.appleText}>Continue with Apple</Text>
           </TouchableOpacity>
         ) : null}
@@ -634,277 +637,286 @@ export function SocialAuthButtons({
   );
 }
 
-const styles = StyleSheet.create({
-  brandMarkWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden'
-  },
-  lightSweep: {
-    position: 'absolute',
-    backgroundColor: 'rgba(255, 244, 214, 0.35)',
-    borderRadius: 12
-  },
-  segmentTrack: {
-    flexDirection: 'row',
-    backgroundColor: AUTH_COLORS.creamTabBg,
-    borderRadius: 16,
-    padding: 4,
-    minHeight: 48,
-    position: 'relative',
-    marginBottom: 18
-  },
-  segmentIndicator: {
-    position: 'absolute',
-    top: 4,
-    bottom: 4,
-    left: 4,
-    backgroundColor: AUTH_COLORS.darkChocolate,
-    borderRadius: 12,
-    shadowColor: '#28130F',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.14,
-    shadowRadius: 5,
-    elevation: 2
-  },
-  segmentBtn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 1
-  },
-  segmentText: {
-    flexShrink: 1,
-    textAlign: 'center',
-    paddingVertical: 6,
-    fontSize: 14,
-    fontWeight: '700',
-    letterSpacing: 0.2
-  },
-  segmentTextActive: {
-    color: AUTH_COLORS.white
-  },
-  segmentTextInactive: {
-    color: AUTH_COLORS.darkChocolate
-  },
-  fieldWrap: {
-    marginBottom: 13
-  },
-  inputShell: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 56,
-    borderRadius: 16,
-    paddingHorizontal: 14
-  },
-  leftIcon: {
-    marginRight: 10
-  },
-  inputBody: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingTop: 12,
-    paddingBottom: 4
-  },
-  staticLabel: { fontSize: 12, fontWeight: '600' },
-  floatingLabel: {
-    position: 'absolute',
-    left: 0,
-    top: 18,
-    fontSize: 14,
-    fontWeight: '600',
-    transformOrigin: 'left center'
-  },
-  inputRow: {
-    flexDirection: 'row',
-    alignItems: 'center'
-  },
-  prefixText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: AUTH_COLORS.primaryText,
-    paddingTop: 4,
-    marginRight: 2
-  },
-  textInput: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: '500',
-    color: AUTH_COLORS.primaryText,
-    paddingTop: 4,
-    paddingBottom: 2,
-    paddingHorizontal: 0,
-    minHeight: 28
-  },
-  rightBtn: {
-    marginLeft: 8,
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  inlineMsgRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginTop: 5,
-    marginLeft: 4
-  },
-  inlineErrorText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: AUTH_COLORS.errorRed,
-    flex: 1
-  },
-  inlineHelperText: {
-    fontSize: 11.5,
-    color: AUTH_COLORS.secondaryText,
-    marginTop: 4,
-    marginLeft: 4
-  },
-  strengthWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: -6,
-    marginBottom: 12,
-    paddingHorizontal: 4
-  },
-  strengthBars: {
-    flex: 1,
-    flexDirection: 'row',
-    gap: 5
-  },
-  strengthBar: {
-    flex: 1,
-    height: 4,
-    borderRadius: 2
-  },
-  strengthLabel: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    minWidth: 44,
-    textAlign: 'right'
-  },
-  submitBtn: {
-    minHeight: 56,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#28130F',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    elevation: 4
-  },
-  submitInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 9
-  },
-  submitText: {
-    flexShrink: 1,
-    textAlign: 'center',
-    paddingVertical: 6,
-    fontSize: 16,
-    fontWeight: '700',
-    color: AUTH_COLORS.creamBg,
-    letterSpacing: 0.25
-  },
-  loaderRingHost: {
-    width: 26,
-    height: 26,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  loaderRing: {
-    position: 'absolute',
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 2,
-    borderColor: 'rgba(226, 183, 104, 0.24)',
-    borderTopColor: AUTH_COLORS.premiumGold
-  },
-  loaderMiniLogo: {
-    width: 14,
-    height: 14
-  },
-  socialSection: {
-    marginTop: 18
-  },
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 14
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: AUTH_COLORS.borderNeutral
-  },
-  dividerLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: AUTH_COLORS.secondaryText
-  },
-  socialStack: {
-    gap: 10
-  },
-  googleBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    minHeight: 52,
-    borderRadius: 15,
-    backgroundColor: AUTH_COLORS.white,
-    borderWidth: 1,
-    borderColor: AUTH_COLORS.borderStrong,
-    shadowColor: '#241B17',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
-    elevation: 1
-  },
-  googleBadge: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: '#F6F8FC',
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  googleG: {
-    fontSize: 14,
-    fontWeight: '900',
-    color: '#4285F4'
-  },
-  googleText: {
-    flexShrink: 1,
-    textAlign: 'center',
-    paddingVertical: 6,
-    fontSize: 14.5,
-    fontWeight: '700',
-    color: AUTH_COLORS.primaryText
-  },
-  appleBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    minHeight: 52,
-    borderRadius: 15,
-    backgroundColor: '#141414'
-  },
-  appleText: {
-    flexShrink: 1,
-    textAlign: 'center',
-    paddingVertical: 6,
-    fontSize: 14.5,
-    fontWeight: '700',
-    color: AUTH_COLORS.white
-  }
-});
+const createStyles = (palette: AuthPalette) =>
+  StyleSheet.create({
+    brandMarkWrap: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden'
+    },
+    lightSweep: {
+      position: 'absolute',
+      backgroundColor: 'rgba(255, 244, 214, 0.35)',
+      borderRadius: 12
+    },
+    segmentTrack: {
+      flexDirection: 'row',
+      backgroundColor: palette.creamTabBg,
+      borderRadius: 16,
+      padding: 4,
+      minHeight: 48,
+      position: 'relative',
+      marginBottom: 18
+    },
+    segmentIndicator: {
+      position: 'absolute',
+      top: 4,
+      bottom: 4,
+      left: 4,
+      backgroundColor: palette.action,
+      borderRadius: 12,
+      shadowColor: '#28130F',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.14,
+      shadowRadius: 5,
+      elevation: 2
+    },
+    segmentBtn: {
+      minHeight: 48,
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      zIndex: 1
+    },
+    segmentText: {
+      flexShrink: 1,
+      textAlign: 'center',
+      paddingVertical: 6,
+      fontSize: 14,
+      fontWeight: '700',
+      letterSpacing: 0.2
+    },
+    segmentTextActive: {
+      color: palette.onAction
+    },
+    segmentTextInactive: {
+      color: palette.link
+    },
+    fieldWrap: {
+      marginBottom: 13
+    },
+    inputShell: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minHeight: 56,
+      borderRadius: 16,
+      paddingHorizontal: 14
+    },
+    leftIcon: {
+      marginRight: 10
+    },
+    inputBody: {
+      flex: 1,
+      justifyContent: 'center',
+      paddingTop: 12,
+      paddingBottom: 4
+    },
+    staticLabel: { fontSize: 12, fontWeight: '600' },
+    floatingLabel: {
+      position: 'absolute',
+      left: 0,
+      top: 18,
+      fontSize: 14,
+      fontWeight: '600',
+      transformOrigin: 'left center'
+    },
+    inputRow: {
+      flexDirection: 'row',
+      alignItems: 'center'
+    },
+    prefixText: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: palette.primaryText,
+      paddingTop: 4,
+      marginRight: 2
+    },
+    textInput: {
+      flex: 1,
+      fontSize: 15,
+      fontWeight: '500',
+      color: palette.primaryText,
+      paddingTop: 4,
+      paddingBottom: 2,
+      paddingHorizontal: 0,
+      minHeight: 28
+    },
+    rightBtn: {
+      marginLeft: 8,
+      minWidth: 48,
+      minHeight: 48,
+      alignItems: 'center',
+      justifyContent: 'center'
+    },
+    inlineMsgRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      marginTop: 5,
+      marginLeft: 4
+    },
+    inlineErrorText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: palette.errorRed,
+      flex: 1
+    },
+    inlineHelperText: {
+      fontSize: 11.5,
+      color: palette.secondaryText,
+      marginTop: 4,
+      marginLeft: 4
+    },
+    strengthWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginTop: -6,
+      marginBottom: 12,
+      paddingHorizontal: 4
+    },
+    strengthBars: {
+      flex: 1,
+      flexDirection: 'row',
+      gap: 5
+    },
+    strengthBar: {
+      flex: 1,
+      height: 4,
+      borderRadius: 2
+    },
+    strengthLabel: {
+      fontSize: 11.5,
+      fontWeight: '700',
+      minWidth: 44,
+      textAlign: 'right'
+    },
+    submitBtn: {
+      minHeight: 56,
+      borderRadius: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: '#28130F',
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.2,
+      shadowRadius: 12,
+      elevation: 4
+    },
+    submitInner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 9
+    },
+    submitText: {
+      flexShrink: 1,
+      textAlign: 'center',
+      paddingVertical: 6,
+      fontSize: 16,
+      fontWeight: '700',
+      color: palette.onAction,
+      letterSpacing: 0.25
+    },
+    loaderRingHost: {
+      width: 26,
+      height: 26,
+      alignItems: 'center',
+      justifyContent: 'center'
+    },
+    loaderRing: {
+      position: 'absolute',
+      width: 26,
+      height: 26,
+      borderRadius: 13,
+      borderWidth: 2,
+      borderColor: 'rgba(226, 183, 104, 0.24)',
+      borderTopColor: palette.premiumGold
+    },
+    loaderMiniLogo: {
+      width: 14,
+      height: 14
+    },
+    socialSection: {
+      marginTop: 18
+    },
+    dividerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      marginBottom: 14
+    },
+    dividerLine: {
+      flex: 1,
+      height: 1,
+      backgroundColor: palette.borderNeutral
+    },
+    dividerLabel: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: palette.secondaryText
+    },
+    socialStack: {
+      gap: 10
+    },
+    googleBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 10,
+      minHeight: 52,
+      borderRadius: 15,
+      backgroundColor: palette.field,
+      borderWidth: 1,
+      borderColor: palette.borderStrong,
+      shadowColor: '#241B17',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.05,
+      shadowRadius: 3,
+      elevation: 1
+    },
+    googleBadge: {
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      backgroundColor: '#F6F8FC',
+      alignItems: 'center',
+      justifyContent: 'center'
+    },
+    googleG: {
+      fontSize: 14,
+      fontWeight: '900',
+      color: '#4285F4'
+    },
+    googleText: {
+      flexShrink: 1,
+      textAlign: 'center',
+      paddingVertical: 6,
+      fontSize: 14.5,
+      fontWeight: '700',
+      color: palette.primaryText
+    },
+    appleBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 10,
+      minHeight: 52,
+      borderRadius: 15,
+      backgroundColor: '#141414'
+    },
+    appleText: {
+      flexShrink: 1,
+      textAlign: 'center',
+      paddingVertical: 6,
+      fontSize: 14.5,
+      fontWeight: '700',
+      color: palette.white
+    }
+  });
+
+const lightStyles = createStyles(AUTH_LIGHT);
+const darkStyles = createStyles(AUTH_DARK);
+function useAuthStyles() {
+  const dark = useTheme().mode === 'dark';
+  return { styles: dark ? darkStyles : lightStyles, palette: dark ? AUTH_DARK : AUTH_LIGHT };
+}

@@ -1,6 +1,7 @@
 import { useResponsiveLayout } from '@quickcut/ui';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { getSupabaseClient, sanitizeDiagnosticText } from '@quickcut/shared';
 import { AppText, Button, Card, Input, ModalSheet, useTheme, trimlyAlert } from '@quickcut/ui';
 
@@ -188,11 +189,23 @@ export function SalonPerformanceModal({
               <View style={{ gap: 10 }}>
                 {reviews.map(rev => (
                   <View key={rev.id} style={[styles.revCard, { borderColor: theme.colors.border }]}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                      <AppText variant="body" weight="700">
-                        {'★'.repeat(rev.rating)}
-                        {'☆'.repeat(5 - rev.rating)}
-                      </AppText>
+                    <View style={styles.revHeader}>
+                      <View
+                        style={styles.starsRow}
+                        accessibilityLabel={`${rev.rating} out of 5 stars`}
+                      >
+                        {[1, 2, 3, 4, 5].map(idx => {
+                          const filled = idx <= Math.max(0, Math.min(5, Math.round(rev.rating)));
+                          return (
+                            <Ionicons
+                              key={idx}
+                              name={filled ? 'star' : 'star-outline'}
+                              size={14}
+                              color={filled ? theme.colors.accent : theme.colors.textMuted}
+                            />
+                          );
+                        })}
+                      </View>
                       <AppText variant="micro" color="secondary">
                         {new Date(rev.created_at).toLocaleDateString()}
                       </AppText>
@@ -218,7 +231,7 @@ export function SalonPerformanceModal({
                           value={replyDrafts[rev.id] ?? ''}
                           onChangeText={t => setReplyDrafts(prev => ({ ...prev, [rev.id]: t }))}
                         />
-                        <View style={{ flexDirection: 'row', gap: 8 }}>
+                        <View style={styles.replyActions}>
                           <Button
                             label="Post Reply"
                             size="sm"
@@ -256,5 +269,14 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   cell: { padding: 10, borderRadius: 10, gap: 2 },
   revCard: { paddingTop: 8, borderTopWidth: 1 },
+  revHeader: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6
+  },
+  starsRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  replyActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   replyBox: { marginTop: 6, padding: 8, borderRadius: 8 }
 });

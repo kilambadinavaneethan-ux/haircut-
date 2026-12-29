@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import type { QueueEntryWithDetails } from '@quickcut/shared';
 import {
   getNotificationPermissionStatus,
+  getNotificationsModule,
   isWithinSilentHours,
   requestNotificationPermissions
 } from '../../services/notifications';
@@ -10,23 +11,6 @@ import { resolveLiveQueueNotificationState } from './animationConfig';
 
 const LIVE_QUEUE_NOTIF_ID = 'trimly-live-queue-active';
 const LIVE_QUEUE_CHANNEL_ID = 'trimly-live-queue';
-
-interface ExpoNotifsApi {
-  scheduleNotificationAsync?: (req: Record<string, unknown>) => Promise<string>;
-  dismissNotificationAsync?: (identifier: string) => Promise<void>;
-  setNotificationChannelAsync?: (id: string, ch: Record<string, unknown>) => Promise<void>;
-  AndroidImportance?: { DEFAULT?: number; LOW?: number };
-}
-
-function getNotificationsModule(): ExpoNotifsApi | null {
-  if (Platform.OS === 'web') return null;
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return require('expo-notifications') as ExpoNotifsApi;
-  } catch {
-    return null;
-  }
-}
 
 export async function dismissLiveQueueNotification(): Promise<void> {
   const api = getNotificationsModule();

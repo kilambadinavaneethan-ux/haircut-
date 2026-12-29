@@ -1,3 +1,4 @@
+import { useTheme } from '@quickcut/ui';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -18,7 +19,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { mapSupabaseAuthError, validateEmail } from '@quickcut/shared';
 import { sendPasswordResetEmail } from '../../services/authService';
 import {
-  AUTH_COLORS,
+  AUTH_LIGHT,
+  AUTH_DARK,
+  type AuthPalette,
   AUTH_COPY,
   AUTH_TIMINGS,
   TRIMLY_AUTH_LOGO_TRANSPARENT
@@ -40,6 +43,7 @@ export function ForgotPasswordSheet({
   reducedMotion = false,
   onClose
 }: ForgotPasswordSheetProps) {
+  const { styles, palette } = useAuthStyles();
   const insets = useSafeAreaInsets();
   const [email, setEmail] = useState(initialEmail);
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -141,7 +145,7 @@ export function ForgotPasswordSheet({
                 accessibilityRole="button"
                 accessibilityLabel="Back to Sign In"
               >
-                <Ionicons name="arrow-back" size={20} color={AUTH_COLORS.darkChocolate} />
+                <Ionicons name="arrow-back" size={20} color={palette.link} />
               </TouchableOpacity>
               <View style={styles.logoBadge}>
                 <Image
@@ -162,7 +166,7 @@ export function ForgotPasswordSheet({
                 <Ionicons
                   name={sent ? 'mail-open-outline' : 'lock-closed-outline'}
                   size={28}
-                  color={AUTH_COLORS.darkChocolate}
+                  color={palette.link}
                 />
               </View>
 
@@ -173,11 +177,7 @@ export function ForgotPasswordSheet({
 
               {sent ? (
                 <View style={styles.sentCard}>
-                  <Ionicons
-                    name="checkmark-circle"
-                    size={20}
-                    color={AUTH_COLORS.successGreen}
-                  />
+                  <Ionicons name="checkmark-circle" size={20} color={palette.successGreen} />
                   <Text style={styles.sentText}>
                     Check your inbox and spam folder for the recovery link.
                   </Text>
@@ -217,7 +217,7 @@ export function ForgotPasswordSheet({
                 activeOpacity={0.75}
                 accessibilityRole="button"
               >
-                <Ionicons name="arrow-back-outline" size={16} color={AUTH_COLORS.darkChocolate} />
+                <Ionicons name="arrow-back-outline" size={16} color={palette.link} />
                 <Text style={styles.returnText}>Return to Sign In</Text>
               </TouchableOpacity>
             </ScrollView>
@@ -228,124 +228,132 @@ export function ForgotPasswordSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(24, 11, 8, 0.56)',
-    justifyContent: 'flex-end'
-  },
-  backdropTap: {
-    flex: 1
-  },
-  kavWrap: {
-    justifyContent: 'flex-end'
-  },
-  sheet: {
-    backgroundColor: AUTH_COLORS.creamBg,
-    borderTopLeftRadius: 34,
-    borderTopRightRadius: 34,
-    paddingHorizontal: 24,
-    paddingTop: 10,
-    maxHeight: '88%'
-  },
-  handle: {
-    alignSelf: 'center',
-    width: 42,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: AUTH_COLORS.borderStrong,
-    marginBottom: 14
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10
-  },
-  backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: AUTH_COLORS.creamSurface,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  logoBadge: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: AUTH_COLORS.darkChocolate,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  logoImg: {
-    width: 28,
-    height: 28
-  },
-  topSpacer: {
-    width: 40
-  },
-  scrollBody: {
-    paddingTop: 8,
-    paddingBottom: 8
-  },
-  lockCircle: {
-    alignSelf: 'center',
-    width: 62,
-    height: 62,
-    borderRadius: 31,
-    backgroundColor: AUTH_COLORS.goldSubtle,
-    borderWidth: 1,
-    borderColor: AUTH_COLORS.goldMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16
-  },
-  heading: {
-    fontSize: 23,
-    fontWeight: '800',
-    color: AUTH_COLORS.primaryText,
-    textAlign: 'center',
-    marginBottom: 8
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: AUTH_COLORS.secondaryText,
-    textAlign: 'center',
-    marginBottom: 20,
-    paddingHorizontal: 8
-  },
-  sentCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: AUTH_COLORS.successBg,
-    borderWidth: 1,
-    borderColor: AUTH_COLORS.successBorder,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginBottom: 16
-  },
-  sentText: {
-    flex: 1,
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '600',
-    color: AUTH_COLORS.successGreen
-  },
-  returnBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: 18,
-    paddingVertical: 10
-  },
-  returnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: AUTH_COLORS.darkChocolate
-  }
-});
+const createStyles = (palette: AuthPalette) =>
+  StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(24, 11, 8, 0.56)',
+      justifyContent: 'flex-end'
+    },
+    backdropTap: {
+      flex: 1
+    },
+    kavWrap: {
+      justifyContent: 'flex-end'
+    },
+    sheet: {
+      backgroundColor: palette.creamBg,
+      borderTopLeftRadius: 34,
+      borderTopRightRadius: 34,
+      paddingHorizontal: 24,
+      paddingTop: 10,
+      maxHeight: '88%'
+    },
+    handle: {
+      alignSelf: 'center',
+      width: 42,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: palette.borderStrong,
+      marginBottom: 14
+    },
+    topRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 10
+    },
+    backBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: palette.creamSurface,
+      alignItems: 'center',
+      justifyContent: 'center'
+    },
+    logoBadge: {
+      width: 42,
+      height: 42,
+      borderRadius: 14,
+      backgroundColor: palette.darkChocolate,
+      alignItems: 'center',
+      justifyContent: 'center'
+    },
+    logoImg: {
+      width: 28,
+      height: 28
+    },
+    topSpacer: {
+      width: 40
+    },
+    scrollBody: {
+      paddingTop: 8,
+      paddingBottom: 8
+    },
+    lockCircle: {
+      alignSelf: 'center',
+      width: 62,
+      height: 62,
+      borderRadius: 31,
+      backgroundColor: palette.goldSubtle,
+      borderWidth: 1,
+      borderColor: palette.goldMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 16
+    },
+    heading: {
+      fontSize: 23,
+      fontWeight: '800',
+      color: palette.primaryText,
+      textAlign: 'center',
+      marginBottom: 8
+    },
+    subtitle: {
+      fontSize: 14,
+      lineHeight: 21,
+      color: palette.secondaryText,
+      textAlign: 'center',
+      marginBottom: 20,
+      paddingHorizontal: 8
+    },
+    sentCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: palette.successBg,
+      borderWidth: 1,
+      borderColor: palette.successBorder,
+      borderRadius: 14,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      marginBottom: 16
+    },
+    sentText: {
+      flex: 1,
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: '600',
+      color: palette.successGreen
+    },
+    returnBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      marginTop: 18,
+      paddingVertical: 10
+    },
+    returnText: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: palette.link
+    }
+  });
+
+const lightStyles = createStyles(AUTH_LIGHT);
+const darkStyles = createStyles(AUTH_DARK);
+function useAuthStyles() {
+  const dark = useTheme().mode === 'dark';
+  return { styles: dark ? darkStyles : lightStyles, palette: dark ? AUTH_DARK : AUTH_LIGHT };
+}

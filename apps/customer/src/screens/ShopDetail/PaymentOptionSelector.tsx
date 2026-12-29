@@ -1,18 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
-import {
-  AccessibilityInfo,
-  Animated,
-  Platform,
-  StyleSheet,
-  TouchableOpacity,
-  Vibration,
-  View
-} from 'react-native';
+import { useTrimlyAnimationsOptional } from '../../components/animations';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Platform, StyleSheet, TouchableOpacity, Vibration, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   type BookingPaymentMode,
   type DualPaymentBreakdown,
-  formatCompactRupees,
+  formatCurrencyINR,
   type Language
 } from '@quickcut/shared';
 import { AppText, useTheme } from '@quickcut/ui';
@@ -57,6 +50,7 @@ function CompactRadioCard({
   onPress
 }: CompactRadioCardProps) {
   const theme = useTheme();
+  const animation = useTrimlyAnimationsOptional();
   const dotScale = useRef(new Animated.Value(selected ? 1 : 0)).current;
   const cardScale = useRef(new Animated.Value(1)).current;
 
@@ -86,7 +80,7 @@ function CompactRadioCard({
         })
       ]).start();
     }
-    if (Platform.OS !== 'web') {
+    if (!reducedMotion && animation?.preferences.hapticsEnabled && Platform.OS !== 'web') {
       try {
         Vibration.vibrate(8);
       } catch {
@@ -126,7 +120,7 @@ function CompactRadioCard({
         onPress={handlePress}
         accessibilityRole="radio"
         accessibilityState={{ checked: selected, disabled: !enabled }}
-        accessibilityLabel={`${title}, ${amountNowLabel}. ${enabled ? subtitle : disabledReason ?? ''}`}
+        accessibilityLabel={`${title}, ${amountNowLabel}. ${enabled ? subtitle : (disabledReason ?? '')}`}
         style={[
           styles.card,
           {
@@ -143,8 +137,7 @@ function CompactRadioCard({
               style={[
                 styles.radioOuter,
                 {
-                  borderColor:
-                    selected && enabled ? theme.colors.accent : theme.colors.borderStrong
+                  borderColor: selected && enabled ? theme.colors.accent : theme.colors.borderStrong
                 }
               ]}
             >
@@ -189,15 +182,10 @@ function CompactRadioCard({
             </View>
 
             <View style={styles.titleCol}>
-              <AppText
-                variant="caption"
-                weight="800"
-                color={enabled ? 'primary' : 'secondary'}
-                numberOfLines={1}
-              >
+              <AppText variant="caption" weight="800" color={enabled ? 'primary' : 'secondary'}>
                 {title}
               </AppText>
-              <AppText variant="micro" color="secondary" numberOfLines={2}>
+              <AppText variant="micro" color="secondary">
                 {enabled ? subtitle : disabledReason || FULL_ONLINE_UNAVAILABLE_COPY}
               </AppText>
             </View>
@@ -228,35 +216,20 @@ export function PaymentOptionSelector({
 }: PaymentOptionSelectorProps) {
   const theme = useTheme();
   const isDark = theme.mode === 'dark';
-  const [reducedMotion, setReducedMotion] = useState(false);
-
-  useEffect(() => {
-    let alive = true;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then(v => {
-        if (alive && v) setReducedMotion(true);
-      })
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, []);
-
+  const reducedMotion = !useTrimlyAnimationsOptional()?.animationsActive;
   const formatNowLabel = (paise: number) => {
     const nowText = language === 'ta' ? 'இப்போது' : 'now';
-    return `${formatCompactRupees(paise)} ${nowText}`;
+    return `${formatCurrencyINR(paise, 2)} ${nowText}`;
   };
 
-  const payAtSalonAmount = formatCompactRupees(payAtSalonBreakdown.payAtSalonPaise);
+  const payAtSalonAmount = formatCurrencyINR(payAtSalonBreakdown.payAtSalonPaise, 2);
   const payAtSalonSubtitle =
     language === 'ta'
       ? `${payAtSalonAmount} தொகையை நேரடியாக சலூனில் செலுத்தவும்.`
       : `Pay ${payAtSalonAmount} directly at the salon.`;
 
   const fullOnlineSubtitle =
-    language === 'ta'
-      ? 'சலூனில் செலுத்த எதுவும் இல்லை.'
-      : 'Nothing to pay at the salon.';
+    language === 'ta' ? 'சலூனில் செலுத்த எதுவும் இல்லை.' : 'Nothing to pay at the salon.';
 
   const sanitizedDisabledReason =
     fullOnlineDisabledReason && /bank verification|merchant|kyc/i.test(fullOnlineDisabledReason)
@@ -322,13 +295,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   row: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10
   },
   left: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 180,
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 9
@@ -359,6 +335,6 @@ const styles = StyleSheet.create({
   },
   amountNow: {
     textAlign: 'right',
-    flexShrink: 0
+    flexShrink: 1
   }
 });

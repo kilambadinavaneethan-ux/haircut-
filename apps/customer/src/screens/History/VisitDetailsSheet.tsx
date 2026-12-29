@@ -1,3 +1,4 @@
+import { SalonImage } from '../../components/Editorial';
 import React, { useEffect, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -272,6 +273,13 @@ export function VisitDetailsSheet({
       }
     >
       <View style={styles.bodyStack}>
+        {record.shopCoverUrl ? (
+          <SalonImage
+            uri={record.shopCoverUrl}
+            label={record.shopName}
+            style={{ width: '100%', aspectRatio: 2.8, borderRadius: 18 }}
+          />
+        ) : null}
         <View style={styles.statusRow}>
           <StatusPill label={badge.label} tone={badge.tone} icon={badge.icon} />
           {record.ticketNumber != null ? (

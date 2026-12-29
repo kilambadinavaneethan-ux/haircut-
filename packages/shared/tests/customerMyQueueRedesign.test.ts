@@ -1,3 +1,10 @@
+import {
+  appointmentTime,
+  appointmentPass,
+  combinedSync,
+  queuePhotos,
+  ticketDisplay
+} from '../../../apps/customer/src/screens/LiveQueue/queuePresentation';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -272,7 +279,99 @@ test('evaluateQrPassState and canLeaveQueueEntry handle verified, expired QR, an
   assert.ok(formatEstimatedStartTime(10, nowSameDayMs, 'Asia/Kolkata'));
 });
 
-test('My Queue redesign UI contracts implement compact header, 3-col ticket, full-screen QR modal, and live sync', () => {
+test('Queue presentation uses server snapshots, never a local countdown', () => {
+  const entry = makeQueueEntry();
+  const sample = Date.parse('2026-12-15T06:00:00Z');
+  assert.equal(ticketDisplay(entry, 3, 12, sample).headline, '12');
+  assert.equal(
+    ticketDisplay(entry, 3, 12, sample).start,
+    formatEstimatedStartTime(12, sample, 'Asia/Kolkata')
+  );
+  assert.equal(ticketDisplay(entry, 2, 3, sample).tone, 'approaching');
+  assert.equal(ticketDisplay(entry, 1, 0, sample).headline, '< 5');
+  assert.equal(ticketDisplay(entry, 0, 0, sample).headline, "You're next!");
+  assert.equal(ticketDisplay(entry, -1, -1, null).numeric, false);
+  assert.equal(ticketDisplay(entry, 1, NaN, sample).start, null);
+  assert.equal(
+    ticketDisplay({ ...entry, status: 'called' }, 0, 0, sample).headline,
+    'Ready for check-in'
+  );
+  assert.equal(
+    ticketDisplay({ ...entry, checked_in_at: entry.created_at }, 2, 8, sample).banner.key,
+    'verified'
+  );
+  for (const status of ['in_service', 'cancelled', 'skipped', 'no_show', 'completed'] as const) {
+    const model = ticketDisplay({ ...entry, status }, 2, 12, sample);
+    assert.equal(model.numeric, false);
+    assert.equal(model.banner.key, status);
+  }
+});
+test('Live requires healthy customer and shop channels, offline takes precedence', () => {
+  assert.equal(combinedSync('live', 'live'), 'live');
+  assert.equal(combinedSync('reconnecting', 'live'), 'reconnecting');
+  assert.equal(combinedSync('updating', 'offline'), 'offline');
+  assert.equal(combinedSync('live', 'updating'), 'updating');
+  assert.equal(combinedSync('live', 'reconnecting'), 'reconnecting');
+});
+test('Only use salon gallery photos under the approved shop prefix', () => {
+  const shop = makeQueueEntry().shop!;
+  const root = 'https://example.org/storage/v1/object/public/salon-covers/';
+  const cover = root + shop.id + '/cover.webp';
+  const photo = root + shop.id + '/1.jpg';
+  assert.deepEqual(queuePhotos(undefined), []);
+  assert.deepEqual(
+    queuePhotos({ ...shop, cover_photo_status: 'pending', cover_photo_url: cover }),
+    []
+  );
+  assert.deepEqual(
+    queuePhotos({
+      ...shop,
+      cover_photo_status: 'approved',
+      cover_photo_url: cover,
+      photos: [root + 'other/1.jpg', photo]
+    }),
+    [photo, cover]
+  );
+});
+test('Appointment clock uses the salon day and only a confirmed, current pass is eligible', () => {
+  const now = Date.parse('2026-12-15T18:00:00Z');
+  const appointment = {
+    id: 'visit',
+    shop_id: 'shop',
+    qr_code_token: 'test-only',
+    appointment_status: 'confirmed',
+    appointment_start: '2026-12-15T19:00:00Z',
+    appointment_end: '2026-12-15T19:30:00Z',
+    appointment_date: '2026-12-16',
+    shop: { timezone: 'Asia/Kolkata' }
+  } as Parameters<typeof appointmentPass>[0];
+  assert.equal(appointmentTime(appointment, now).day, 'Tomorrow');
+  assert.equal(appointmentTime(appointment, now).remaining, 'In 1h');
+  assert.equal(appointmentTime(appointment, now + 3600000).remaining, '');
+  assert.equal(appointmentPass(appointment, now), true);
+  assert.equal(appointmentPass(appointment, Date.parse(appointment.appointment_end)), false);
+  assert.equal(appointmentPass({ ...appointment, qr_code_token: '' }, now), false);
+  for (const appointment_status of [
+    'checked_in',
+    'in_service',
+    'pending_payment',
+    'cancelled',
+    'expired',
+    'no_show'
+  ]) {
+    assert.equal(appointmentPass({ ...appointment, appointment_status }, now), false);
+  }
+});
+test('Completion animation is tied to the same persisted event as the global cut', () => {
+  const completion = readRepoFile('apps/customer/src/screens/LiveQueue/QueueCompletion.tsx');
+  assert.ok(completion.includes("entry.status === 'completed'"));
+  assert.ok(completion.includes("claimAnimationEventOnce('scissor:' + entry.id"));
+  assert.ok(completion.includes('cut.stop()'));
+  const screen = readRepoFile('apps/customer/src/screens/LiveQueue/LiveQueueScreen.tsx');
+  assert.ok(screen.includes('focused && foreground'));
+  assert.ok(screen.includes('animations?.animationsActive'));
+});
+test('My Queue cinematic ticket, check-in sheet, and live sync', () => {
   const screenSrc = readRepoFile('apps/customer/src/screens/LiveQueue/LiveQueueScreen.tsx');
   const heroSrc = readRepoFile('apps/customer/src/screens/LiveQueue/LiveTicketHero.tsx');
   const qrModalSrc = readRepoFile('apps/customer/src/screens/LiveQueue/QrCheckinModal.tsx');
@@ -282,37 +381,33 @@ test('My Queue redesign UI contracts implement compact header, 3-col ticket, ful
   const queueSvcSrc = readRepoFile('apps/customer/src/services/queueService.ts');
   const rootNavSrc = readRepoFile('apps/customer/src/app/RootNavigator.tsx');
 
-  // Simplified header without Back to Barbershops
-  assert.ok(screenSrc.includes('My Queue'));
-  assert.equal(screenSrc.includes('Back to Barbershops'), false);
-  assert.ok(screenSrc.includes('Refresh queue status'));
-
-  // Empty queue state
-  assert.ok(screenSrc.includes("You're not in a queue"));
-  assert.ok(screenSrc.includes('Find a nearby barbershop to get started'));
-  assert.ok(screenSrc.includes('Explore Barbershops'));
-
-  // Ticket hero compact 3 columns, no hours or convenience fee clutter inside ticket
-  assert.ok(heroSrc.includes('#{entry.queue_number}'));
-  assert.ok(heroSrc.includes('Token'));
-  assert.ok(heroSrc.includes('Ahead'));
-  assert.ok(heroSrc.includes('Est. Wait'));
-  assert.ok(heroSrc.includes('#3B2118'));
-  assert.ok(heroSrc.includes('#241914'));
-  assert.equal(heroSrc.includes('Convenience fee FREE'), false);
+  const kit = readRepoFile('apps/customer/src/screens/LiveQueue/QueueKit.tsx');
+  const appts = readRepoFile('apps/customer/src/screens/LiveQueue/QueueAppointments.tsx');
+  assert.ok(kit.includes('My Queue') && kit.includes('Refresh queue status'));
+  assert.ok(screenSrc.includes('Ready for a fresh look?'));
+  assert.ok(screenSrc.includes('Explore Nearby Salons'));
+  assert.ok(screenSrc.includes('Book an Appointment'));
+  for (const label of [
+    '#{entry.queue_number}',
+    'Ticket no.',
+    'Ahead',
+    'Status',
+    'Estimated waiting time'
+  ])
+    assert.ok(heroSrc.includes(label));
   assert.equal(heroSrc.includes('opening_time'), false);
-
-  // Full-screen QR modal with white quiet zone & verified check-in replacement
-  assert.ok(screenSrc.includes('Show Check-in QR'));
-  assert.ok(screenSrc.includes('Checked In'));
-  assert.ok(screenSrc.includes('Directions to shop'));
-  assert.ok(screenSrc.includes('View booking details'));
-  assert.ok(screenSrc.includes('Leave Queue'));
-  assert.ok(qrModalSrc.includes('presentationStyle="fullScreen"'));
+  for (const action of ['Show Check-in QR', 'Directions', 'Booking Details', 'Leave Queue'])
+    assert.ok(screenSrc.includes(action));
+  assert.ok(screenSrc.includes("qrPassState.status === 'ready'"));
+  assert.ok(
+    qrModalSrc.includes('<ModalSheet') && qrModalSrc.includes("qrState.status === 'ready'")
+  );
   assert.ok(qrModalSrc.includes('Show this QR code to your barber'));
   assert.ok(qrDisplaySrc.includes('lightTheme.colors.surface'));
   assert.ok(qrDisplaySrc.includes('const border = 4;'));
-
+  assert.ok(appts.includes('snapToInterval'));
+  assert.ok(screenSrc.includes('QueueCompletion'));
+  assert.ok(screenSrc.includes('tabBarHeight + Math.max(insets.bottom'));
   // 5-step tracker & real-time sync on both queue_entries and queue_entry_services
   assert.ok(trackerSrc.includes('resolveQueueProgressSteps'));
   assert.ok(queueSvcSrc.includes("table: 'queue_entry_services'"));
@@ -323,7 +418,7 @@ test('My Queue redesign UI contracts implement compact header, 3-col ticket, ful
   // RootNavigator hides duplicate brandHeader when on My Queue
   assert.ok(rootNavSrc.includes("currentTab !== 'live_queue'"));
   assert.ok(rootNavSrc.includes('upcomingAppointment={upcomingAppointment}'));
-  assert.ok(screenSrc.includes('UPCOMING APPOINTMENT'));
+  assert.ok(appts.includes('UPCOMING APPOINTMENT'));
   assert.ok(queueSvcSrc.includes('fetchNextUpcomingAppointment'));
 
   // Staff app upcoming appointments: window filter prevents old expired limit(25) truncation & hides customer PII cleanly

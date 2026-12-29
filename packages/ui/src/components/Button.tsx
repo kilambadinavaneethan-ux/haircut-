@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
+  Animated,
   StyleProp,
   StyleSheet,
   TouchableOpacity,
@@ -10,6 +12,10 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { IoniconName, usePreferences, useTheme } from '../theme';
 import { AppText } from './AppText';
+
+const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
+const PRESS_SCALE = 0.97;
+const DOUBLE_TAP_GUARD_MS = 250;
 
 export type ButtonVariant = 'primary' | 'accent' | 'outline' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
@@ -44,6 +50,57 @@ export function Button({
   const theme = useTheme();
   const label = usePreferences().t(sourceLabel);
   const isDisabled = disabled || loading;
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const reduceMotionRef = useRef(false);
+  const lastPressAtRef = useRef(0);
+
+  useEffect(() => {
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then(enabled => {
+        if (mounted) reduceMotionRef.current = enabled;
+      })
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', enabled => {
+      reduceMotionRef.current = enabled;
+      if (enabled) scaleAnim.setValue(1);
+    });
+    return () => {
+      mounted = false;
+      sub?.remove?.();
+    };
+  }, [scaleAnim]);
+
+  const animateScale = useCallback(
+    (toValue: number) => {
+      if (reduceMotionRef.current) return;
+      Animated.timing(scaleAnim, {
+        toValue,
+        duration: theme.animation.press,
+        useNativeDriver: true
+      }).start();
+    },
+    [scaleAnim, theme.animation.press]
+  );
+
+  const handlePressIn = useCallback(() => {
+    if (isDisabled) return;
+    animateScale(PRESS_SCALE);
+  }, [animateScale, isDisabled]);
+
+  const handlePressOut = useCallback(() => {
+    animateScale(1);
+  }, [animateScale]);
+
+  const handlePress = useCallback(() => {
+    if (isDisabled || !onPress) return;
+    const now = Date.now();
+    if (now - lastPressAtRef.current < DOUBLE_TAP_GUARD_MS) {
+      return;
+    }
+    lastPressAtRef.current = now;
+    onPress();
+  }, [isDisabled, onPress]);
 
   const palette = {
     primary: {
@@ -74,11 +131,14 @@ export function Button({
   }[variant];
 
   const paddingVertical = size === 'sm' ? 9 : size === 'lg' ? 14 : 11;
-  const paddingHorizontal = size === 'sm' ? 12 : size === 'lg' ? 20 : 16;
+  const paddingHorizontal = size === 'sm' ? theme.spacing.md : size === 'lg' ? theme.spacing.xl : theme.spacing.lg;
+  const iconSize = size === 'sm' ? theme.iconSizes.sm : size === 'lg' ? theme.iconSizes.md : 17;
 
   return (
-    <TouchableOpacity
-      onPress={onPress}
+    <AnimatedTouchable
+      onPress={handlePress}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
       disabled={isDisabled}
       activeOpacity={0.85}
       accessibilityRole="button"
@@ -90,8 +150,11 @@ export function Button({
           backgroundColor: palette.bg,
           borderColor: palette.border,
           borderRadius: theme.radius.md,
+          minHeight: theme.componentHeights.touchMin,
+          minWidth: theme.componentHeights.touchMin,
           paddingVertical,
-          paddingHorizontal
+          paddingHorizontal,
+          transform: [{ scale: scaleAnim }]
         },
         fullWidth && styles.fullWidth,
         isDisabled && styles.disabled,
@@ -102,7 +165,7 @@ export function Button({
         <ActivityIndicator size="small" color={palette.fg} />
       ) : (
         <View style={styles.contentRow}>
-          {icon ? <Ionicons name={icon} size={17} color={palette.fg} /> : null}
+          {icon ? <Ionicons name={icon} size={iconSize} color={palette.fg} /> : null}
           <AppText
             variant={size === 'sm' ? 'caption' : 'body'}
             weight="700"
@@ -110,10 +173,10 @@ export function Button({
           >
             {label}
           </AppText>
-          {iconRight ? <Ionicons name={iconRight} size={17} color={palette.fg} /> : null}
+          {iconRight ? <Ionicons name={iconRight} size={iconSize} color={palette.fg} /> : null}
         </View>
       )}
-    </TouchableOpacity>
+    </AnimatedTouchable>
   );
 }
 

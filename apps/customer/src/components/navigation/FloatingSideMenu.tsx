@@ -104,17 +104,13 @@ export function FloatingSideMenu({
     wallet: false,
     preferences: false
   });
-  const [prefSheet, setPrefSheet] = useState<'appearance' | 'language' | null>(null);
+  const [prefSheet, setPrefSheet] = useState<'appearance' | null>(null);
 
   if (!visible) return null;
 
   const handleSelect = (key: FloatingMenuItemKey) => {
     if (key === 'appearance') {
       setPrefSheet('appearance');
-      return;
-    }
-    if (key === 'language') {
-      setPrefSheet('language');
       return;
     }
     if (navLockRef.current) return;
@@ -279,10 +275,8 @@ export function FloatingSideMenu({
         <FloatingQuickPreferenceSheet
           mode={prefSheet}
           themePreference={display.themePreference}
-          language={language}
           onClose={() => setPrefSheet(null)}
           onSelectTheme={next => change({ themePreference: next })}
-          onSelectLanguage={next => change({ language: next })}
         />
       </View>
     </Modal>

@@ -22,7 +22,23 @@ interface EstimatedWaitRpcResponse {
 export interface EstimatedWaitStatus {
   peopleAhead: number;
   estimatedMinutes: number;
+  estimateUnavailable: boolean;
 }
+
+export type QueueSyncState = 'updating' | 'live' | 'reconnecting' | 'offline';
+
+export type QueueTicket = QueueEntryWithDetails & {
+  payment_order_id?: string | null;
+  booking_payment_status?: string | null;
+  service_paid_online_paise?: number | null;
+  amount_due_at_salon_paise?: number | null;
+  salon_collected_paise?: number | null;
+  payment_order?: {
+    status: string;
+    wallet_cash_used_paise: number;
+    wallet_credits_used_paise: number;
+  };
+};
 
 export interface PendingPaymentOrder {
   id: string;
@@ -49,9 +65,7 @@ function isQueueStatusEnumMismatch(err: unknown): boolean {
   return code === '22P02' || /invalid input value for enum queue_status/i.test(msg);
 }
 
-export async function fetchActiveQueueEntry(
-  customerId: string
-): Promise<QueueEntryWithDetails | null> {
+export async function fetchActiveQueueEntry(customerId: string): Promise<QueueTicket | null> {
   const supabase = getSupabaseClient();
   const runQuery = (statuses: readonly string[], barberSelect: string) =>
     supabase
@@ -63,7 +77,7 @@ export async function fetchActiveQueueEntry(
       .limit(1)
       .maybeSingle();
 
-  let { data, error } = await runQuery(FULL_ACTIVE_STATUSES, 'id,name,display_name');
+  let { data, error } = await runQuery(FULL_ACTIVE_STATUSES, '*');
 
   if (error && isMissingTableOrColumnError(error)) {
     const fallbackCols = await runQuery(FULL_ACTIVE_STATUSES, 'name');
@@ -96,23 +110,28 @@ export async function fetchActiveQueueEntry(
     });
     throw error;
   }
-  const entry = (data as unknown as QueueEntryWithDetails) || null;
+  const entry = (data as unknown as QueueTicket) || null;
   if (!entry) return null;
 
+  await Promise.all([attachQueueEntryServices([entry]), attachWalletOrder(entry, customerId)]);
+  return entry;
+}
+
+async function attachWalletOrder(entry: QueueTicket, customerId: string) {
   try {
-    const { data: svcRows } = await supabase
-      .from('queue_entry_services')
-      .select('*')
-      .eq('queue_entry_id', entry.id)
-      .order('sequence_number', { ascending: true });
-    if (Array.isArray(svcRows) && svcRows.length > 0) {
-      entry.services_list = svcRows as QueueEntryService[];
+    const query = getSupabaseClient()
+      .from('payment_orders')
+      .select('status,wallet_cash_used_paise,wallet_credits_used_paise')
+      .eq('customer_id', customerId);
+    const { data, error } = await query
+      .eq(entry.payment_order_id ? 'id' : 'queue_id', entry.payment_order_id ?? entry.id)
+      .maybeSingle();
+    if (!error && data) {
+      entry.payment_order = data as unknown as QueueTicket['payment_order'];
     }
   } catch {
-    // Optional multi-service stage details unavailable in legacy snapshot
+    // Optional on older deployments. Never infer wallet usage from the total.
   }
-
-  return entry;
 }
 
 export async function fetchQueueEntryById(entryId: string): Promise<QueueEntryWithDetails | null> {
@@ -137,7 +156,7 @@ export async function fetchShopBarbersForQueue(shopId: string): Promise<Barber[]
   try {
     const { data, error } = await getSupabaseClient()
       .from('barbers')
-      .select('id,shop_id,name,display_name,is_active')
+      .select('*')
       .eq('shop_id', shopId)
       .eq('is_active', true);
     if (error || !Array.isArray(data)) return [];
@@ -147,8 +166,19 @@ export async function fetchShopBarbersForQueue(shopId: string): Promise<Barber[]
   }
 }
 
+type BookingImages = {
+  logo_url?: string | null;
+  logo_path?: string | null;
+  logo_status?: string | null;
+  cover_photo_url?: string | null;
+  cover_photo_path?: string | null;
+  cover_photo_status?: string | null;
+};
+const SHOP_IMAGES =
+  'logo_url,logo_path,logo_status,cover_photo_url,cover_photo_path,cover_photo_status';
+
 export interface CustomerAppointmentItem extends Appointment {
-  shop?: { name: string; address: string; timezone?: string | null } | null;
+  shop?: ({ name: string; address: string; timezone?: string | null } & BookingImages) | null;
   barber?: { name: string; display_name?: string | null } | null;
   appointment_services?: AppointmentService[];
 }
@@ -166,10 +196,12 @@ function isMissingTableOrColumnError(err: unknown): boolean {
 }
 
 export async function fetchCustomerAppointments(
-  customerId: string
+  customerId: string,
+  strict = false
 ): Promise<CustomerAppointmentItem[]> {
   const supabase = getSupabaseClient();
   const selects = [
+    `*, shop:shops(name,address,timezone,${SHOP_IMAGES}), barber:barbers(name,display_name)`,
     '*, shop:shops(name,address,timezone), barber:barbers(name,display_name)',
     '*, shop:shops(name,address), barber:barbers(name)',
     '*'
@@ -211,6 +243,7 @@ export async function fetchCustomerAppointments(
         dbCode: code || undefined,
         sanitizedMessage: sanitizeDiagnosticText(lastError)
       });
+      if (strict) throw lastError;
     }
     return [];
   }
@@ -248,8 +281,12 @@ export async function fetchCustomerAppointments(
 export async function fetchNextUpcomingAppointment(
   customerId: string
 ): Promise<CustomerAppointmentItem | null> {
-  const appointments = await fetchCustomerAppointments(customerId);
-  const upcoming = appointments
+  return (await fetchUpcomingAppointments(customerId))[0] ?? null;
+}
+
+export async function fetchUpcomingAppointments(customerId: string) {
+  const appointments = await fetchCustomerAppointments(customerId, true);
+  return appointments
     .filter(appt => {
       if (
         appt.appointment_status !== 'confirmed' &&
@@ -264,8 +301,6 @@ export async function fetchNextUpcomingAppointment(
     .sort(
       (a, b) => (Date.parse(a.appointment_start) || 0) - (Date.parse(b.appointment_start) || 0)
     );
-
-  return upcoming[0] ?? null;
 }
 
 export async function cancelCustomerAppointment(appointmentId: string): Promise<void> {
@@ -339,8 +374,8 @@ export async function fetchEstimatedWait(
     target_queue_entry_id: activeEntry.id
   });
 
+  if (rpcError) throw rpcError;
   if (
-    rpcError ||
     !rpcData ||
     !['waiting', 'called', 'no_active_barbers'].includes(rpcData.status ?? '') ||
     rpcData.people_ahead == null ||
@@ -350,10 +385,18 @@ export async function fetchEstimatedWait(
     !Number.isFinite(rpcData.estimated_minutes)
   )
     throw new Error('Live wait unavailable');
-  return { peopleAhead: rpcData.people_ahead, estimatedMinutes: rpcData.estimated_minutes };
+  return {
+    peopleAhead: rpcData.people_ahead,
+    estimatedMinutes: rpcData.estimated_minutes,
+    estimateUnavailable: rpcData.status === 'no_active_barbers'
+  };
 }
 
-export function subscribeToShopQueue(shopId: string, onQueueChange: () => void): () => void {
+export function subscribeToShopQueue(
+  shopId: string,
+  onQueueChange: (servicesChanged: boolean) => void,
+  onConnected?: (connected: boolean) => void
+): () => void {
   const supabase = getSupabaseClient();
   const channel = supabase
     .channel(`shop-queue-${shopId}`)
@@ -366,7 +409,7 @@ export function subscribeToShopQueue(shopId: string, onQueueChange: () => void):
         filter: `shop_id=eq.${shopId}`
       },
       () => {
-        onQueueChange();
+        onQueueChange(false);
       }
     )
     .on(
@@ -378,10 +421,10 @@ export function subscribeToShopQueue(shopId: string, onQueueChange: () => void):
         filter: `shop_id=eq.${shopId}`
       },
       () => {
-        onQueueChange();
+        onQueueChange(true);
       }
     )
-    .subscribe();
+    .subscribe(status => onConnected?.(status === 'SUBSCRIBED'));
 
   return () => {
     supabase.removeChannel(channel);
@@ -390,7 +433,8 @@ export function subscribeToShopQueue(shopId: string, onQueueChange: () => void):
 
 export function subscribeToCustomerQueue(
   customerId: string,
-  onQueueChange: () => void
+  onQueueChange: () => void,
+  onConnected?: (connected: boolean) => void
 ): () => void {
   const supabase = getSupabaseClient();
   const channel = supabase
@@ -419,7 +463,7 @@ export function subscribeToCustomerQueue(
         onQueueChange();
       }
     )
-    .subscribe();
+    .subscribe(status => onConnected?.(status === 'SUBSCRIBED'));
 
   return () => {
     supabase.removeChannel(channel);
@@ -542,6 +586,11 @@ const QUEUE_RICH_SELECT = `
   service:services(name, avg_minutes)
 `;
 
+const QUEUE_WITH_IMAGES = QUEUE_RICH_SELECT.replace(
+  'shops(name, address, timezone)',
+  `shops(name,address,timezone,${SHOP_IMAGES})`
+);
+
 const QUEUE_CORE_SELECT = `
   id,
   queue_number,
@@ -567,7 +616,7 @@ export async function fetchActiveQueueBookingsForHistory(
 ): Promise<QueueEntryWithDetails[]> {
   const supabase = getSupabaseClient();
   const statusSets = [FULL_ACTIVE_STATUSES, LEGACY_ACTIVE_STATUSES] as const;
-  const selectSets = [QUEUE_RICH_SELECT, QUEUE_CORE_SELECT] as const;
+  const selectSets = [QUEUE_WITH_IMAGES, QUEUE_RICH_SELECT, QUEUE_CORE_SELECT] as const;
 
   for (const statuses of statusSets) {
     for (const selectClause of selectSets) {
@@ -642,7 +691,7 @@ export async function fetchVisitHistory(
 ): Promise<QueueEntryWithDetails[]> {
   const { offset = 0, limit = 25 } = options;
   const supabase = getSupabaseClient();
-  const selectSets = [QUEUE_RICH_SELECT, QUEUE_CORE_SELECT] as const;
+  const selectSets = [QUEUE_WITH_IMAGES, QUEUE_RICH_SELECT, QUEUE_CORE_SELECT] as const;
   let lastError: unknown = null;
 
   for (const selectClause of selectSets) {

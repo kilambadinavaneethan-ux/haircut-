@@ -1,9 +1,20 @@
-import React from 'react';
-import { Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import React, { useEffect, useReducer } from 'react';
+import { StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { type QueueEntryWithDetails } from '@quickcut/shared';
-import { useResponsiveLayout, AppText, Button, StatusPill, useTheme } from '@quickcut/ui';
+import {
+  getAppointmentGraceCutoffMs,
+  isAppointmentPastDue,
+  type QueueEntryWithDetails
+} from '@quickcut/shared';
+import {
+  AppText,
+  Button,
+  ModalSheet,
+  useIsAppActive,
+  useResponsiveLayout,
+  useTheme
+} from '@quickcut/ui';
+import { TrimlyLogo } from '../../components/Brand';
 import { QRCodeDisplay } from '../../components/QRCodeDisplay';
 import type { CustomerAppointmentItem } from '../../services/queueService';
 import { formatHistoryDateTime } from '../../utils/historyUi';
@@ -19,216 +30,152 @@ interface QrCheckinModalProps {
   onClose: () => void;
 }
 
-export function QrCheckinModal({
-  visible,
-  entry = null,
-  appointment = null,
+function appointmentPass(appointment: CustomerAppointmentItem): QrPassState {
+  const status = appointment.appointment_status;
+  if (status === 'checked_in' || status === 'in_service') {
+    return {
+      status: 'verified',
+      badgeLabel: 'Checked In',
+      description: 'The salon has verified your arrival.',
+      verifiedAtText: null
+    };
+  }
+  if (
+    status === 'expired' ||
+    isAppointmentPastDue(appointment, appointment.shop?.timezone || 'Asia/Kolkata')
+  ) {
+    return {
+      status: 'expired',
+      badgeLabel: 'QR Expired',
+      description: 'This appointment’s check-in window has closed.',
+      verifiedAtText: null
+    };
+  }
+  if (status !== 'confirmed') {
+    return {
+      status: 'inactive',
+      badgeLabel: 'Check-in unavailable',
+      description: 'Check your appointment status before visiting the salon.',
+      verifiedAtText: null
+    };
+  }
+  return {
+    status: 'ready',
+    badgeLabel: 'Appointment Pass',
+    description: 'Show this QR code to your barber when you arrive.',
+    verifiedAtText: null
+  };
+}
+
+export function QrCheckinModal(props: QrCheckinModalProps) {
+  if (!props.visible || (!props.entry && !props.appointment)) return null;
+  return <PassSheet {...props} />;
+}
+
+function PassSheet({
+  entry,
+  appointment,
   qrPayload,
-  refreshing = false,
+  refreshing,
   onRefresh,
   onClose
 }: QrCheckinModalProps) {
   const theme = useTheme();
   const { usableWidth } = useResponsiveLayout();
-  const qrSize = Math.min(230, Math.max(1, Math.floor(usableWidth - 44 - 4 * theme.spacing.md)));
+  const qrSize = Math.min(248, Math.max(1, Math.floor(usableWidth - 48 - 4 * theme.spacing.md)));
+  const qrState = appointment ? appointmentPass(appointment) : evaluateQrPassState(entry!);
+  const ready = qrState.status === 'ready' && !!qrPayload;
+  const verified = qrState.status === 'verified';
+  const active = useIsAppActive();
+  const [, recheck] = useReducer((n: number) => n + 1, 0);
+  const cutoff = appointment ? getAppointmentGraceCutoffMs(appointment) : null;
+  const minutesLeft = cutoff == null ? null : Math.ceil((cutoff - Date.now()) / 60000);
 
-  if (!entry && !appointment) return null;
+  // Re-check the existing date/window rules while a pass stays open. No network polling.
+  useEffect(() => {
+    if (!active || !ready) return;
+    const timer = setInterval(recheck, 60_000);
+    const remaining = cutoff == null ? 0 : cutoff - Date.now();
+    const expiry =
+      remaining > 0 && remaining < 2_147_483_647 ? setTimeout(recheck, remaining + 1) : null;
+    return () => {
+      clearInterval(timer);
+      if (expiry != null) clearTimeout(expiry);
+    };
+  }, [active, ready, cutoff]);
 
-  const qrState: QrPassState = appointment
-    ? appointment.appointment_status === 'checked_in' ||
-      appointment.appointment_status === 'in_service'
-      ? {
-          status: 'verified',
-          badgeLabel: 'Checked In',
-          description: 'Appointment check-in verified by staff',
-          verifiedAtText: null
-        }
-      : {
-          status: 'ready',
-          badgeLabel: 'Appointment Pass',
-          description: 'Show this QR code to your barber when you arrive.',
-          verifiedAtText: null
-        }
-    : evaluateQrPassState(entry!);
-
-  const shopName = appointment?.shop?.name || entry?.shop?.name || 'Trimly Salon';
-  const subtitleText = appointment
+  const subtitle = appointment
     ? formatHistoryDateTime(
         appointment.appointment_start,
         appointment.shop?.timezone || 'Asia/Kolkata'
       )
-    : `Ticket #${entry?.queue_number ?? ''}`;
-
-  const statusTone =
-    qrState.status === 'verified'
-      ? 'success'
-      : qrState.status === 'expired'
-        ? 'danger'
-        : qrState.status === 'inactive'
-          ? 'neutral'
-          : 'accent';
+    : `Ticket #${entry?.queue_number}`;
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle="fullScreen"
-      onRequestClose={onClose}
-    >
-      <SafeAreaView
-        style={[styles.container, { backgroundColor: theme.colors.background }]}
-        edges={['top', 'bottom', 'left', 'right']}
-      >
-        <View
-          style={[
-            styles.headerBar,
-            {
-              borderBottomColor: theme.colors.borderSubtle
-            }
-          ]}
-        >
-          <View style={styles.headerText}>
-            <AppText variant="subheading" weight="800" numberOfLines={1}>
-              {shopName}
+    <ModalSheet visible onClose={onClose}>
+      <View style={styles.body}>
+        <View style={styles.identity}>
+          <TrimlyLogo size={48} borderRadius={16} backgroundColor="#3D2118" />
+          <View style={styles.title}>
+            <AppText variant="subheading" weight="700">
+              {appointment?.shop?.name || entry?.shop?.name || 'Trimly Salon'}
             </AppText>
-            <AppText variant="caption" weight="700" color="secondary" numberOfLines={1}>
-              {subtitleText}
+            <AppText variant="caption" color="secondary">
+              {subtitle}
             </AppText>
           </View>
-
-          <TouchableOpacity
-            onPress={onClose}
-            activeOpacity={0.75}
-            accessibilityRole="button"
-            accessibilityLabel="Close QR pass"
-            style={[
-              styles.closeButton,
-              {
-                backgroundColor: theme.colors.surfaceMuted,
-                borderColor: theme.colors.border
-              }
-            ]}
-          >
-            <Ionicons name="close" size={22} color={theme.colors.text} />
-          </TouchableOpacity>
         </View>
-
-        <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
-          <View style={styles.centerBody}>
-            <StatusPill
-              label={qrState.badgeLabel}
-              tone={statusTone}
-              icon={
-                qrState.status === 'verified'
-                  ? 'checkmark-circle-outline'
-                  : qrState.status === 'expired'
-                    ? 'time-outline'
-                    : 'qr-code-outline'
-              }
-            />
-
-            {qrState.status === 'verified' ? (
-              <View
-                style={[
-                  styles.verifiedCard,
-                  {
-                    backgroundColor: theme.colors.status.success.bg,
-                    borderColor: theme.colors.status.success.border
-                  }
-                ]}
-              >
-                <Ionicons
-                  name="checkmark-circle"
-                  size={48}
-                  color={theme.colors.status.success.text}
-                />
-                <AppText variant="heading" weight="800" color="success" align="center">
-                  Checked In Successfully
-                </AppText>
-                <AppText variant="body" color="secondary" align="center">
-                  {qrState.description}
-                </AppText>
-              </View>
-            ) : (
-              <QRCodeDisplay value={qrPayload} size={qrSize} label="Scan at Salon Desk" />
-            )}
-
-            <AppText variant="body" weight="600" color="secondary" align="center">
-              {qrState.status === 'verified'
-                ? 'No further scan needed — your barber has your booking.'
-                : qrState.status === 'expired'
-                  ? qrState.description
-                  : 'Show this QR code to your barber'}
-            </AppText>
-          </View>
-
-          <View style={styles.footer}>
-            {qrState.status !== 'verified' ? (
-              <Button
-                label="Refresh Check-in Status"
-                variant="outline"
-                icon="refresh-outline"
-                loading={refreshing}
-                fullWidth
-                onPress={onRefresh}
+        <View style={styles.pass} accessibilityLiveRegion="polite">
+          {ready ? (
+            <QRCodeDisplay value={qrPayload} size={qrSize} label={qrState.badgeLabel} />
+          ) : (
+            <>
+              <Ionicons
+                name={verified ? 'checkmark-circle' : 'alert-circle-outline'}
+                size={48}
+                color={
+                  verified ? theme.colors.status.success.text : theme.colors.status.warning.text
+                }
               />
-            ) : null}
-
-            <Button label="Close" variant="primary" fullWidth onPress={onClose} />
-          </View>
-        </ScrollView>
-      </SafeAreaView>
-    </Modal>
+              <AppText variant="heading" weight="700" align="center">
+                {qrState.status === 'ready' ? 'Pass unavailable' : qrState.badgeLabel}
+              </AppText>
+            </>
+          )}
+          <AppText color="secondary" align="center">
+            {qrState.status === 'ready' && !qrPayload
+              ? 'Refresh to check your pass.'
+              : qrState.description}
+          </AppText>
+          {ready && minutesLeft != null && minutesLeft > 0 && minutesLeft <= 60 && (
+            <AppText variant="caption" align="center">
+              Check-in window closes in{' '}
+              {minutesLeft === 1 ? 'under a minute' : minutesLeft + ' min'}
+            </AppText>
+          )}
+        </View>
+        <View style={styles.actions}>
+          {!verified && (
+            <Button
+              label="Refresh Check-in Status"
+              variant="outline"
+              icon="refresh-outline"
+              loading={refreshing}
+              fullWidth
+              onPress={onRefresh}
+            />
+          )}
+          <Button label="Close" fullWidth onPress={onClose} />
+        </View>
+      </View>
+    </ModalSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1
-  },
-  headerBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth
-  },
-  headerText: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2
-  },
-  closeButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  centerBody: {
-    flexGrow: 1,
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 16
-  },
-  verifiedCard: {
-    width: '100%',
-    borderRadius: 16,
-    borderWidth: 1,
-    paddingHorizontal: 20,
-    paddingVertical: 28,
-    alignItems: 'center',
-    gap: 8
-  },
-  footer: {
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 16,
-    gap: 10
-  }
+  body: { gap: 24, paddingTop: 8 },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  title: { flex: 1, gap: 4 },
+  pass: { alignItems: 'center', gap: 16 },
+  actions: { gap: 8 }
 });
