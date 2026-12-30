@@ -1,3 +1,4 @@
+import console from 'node:console';
 import { readFile, writeFile } from 'node:fs/promises';
 import { render, origin, paths, indexable, config } from '../build/render.js';
 

@@ -13,7 +13,7 @@ interface CachedNotificationsState {
 const cacheByKey = new Map<string, CachedNotificationsState>();
 
 function cacheKey(userId: string): string {
-  let env = 'default';
+  let env: string;
   try {
     env = String(getAppEnvironment());
   } catch {
@@ -112,10 +112,7 @@ export async function deleteCustomerNotifications(
 }
 
 export async function clearAllCustomerNotifications(userId: string): Promise<void> {
-  const { error } = await getSupabaseClient()
-    .from('notifications')
-    .delete()
-    .eq('user_id', userId);
+  const { error } = await getSupabaseClient().from('notifications').delete().eq('user_id', userId);
   if (error) throw error;
 }
 
