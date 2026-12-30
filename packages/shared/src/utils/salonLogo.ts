@@ -34,11 +34,7 @@ export const SALON_COVER_QUALITY_SEQUENCE = [
 export const SALON_COMBINED_MAX_ACTIVE_BYTES =
   SALON_LOGO_MAX_UPLOAD_BYTES + SALON_COVER_MAX_UPLOAD_BYTES; // 60,000 bytes
 
-export const SALON_LOGO_ALLOWED_MIME_TYPES = [
-  'image/webp',
-  'image/jpeg',
-  'image/png'
-] as const;
+export const SALON_LOGO_ALLOWED_MIME_TYPES = ['image/webp', 'image/jpeg', 'image/png'] as const;
 
 export const SALON_INPUT_MIME_TYPES = [
   'image/webp',

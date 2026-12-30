@@ -787,7 +787,12 @@ export function FeesSettlementsTab({
                         {new Date(e.created_at).toLocaleString('en-IN')}
                       </AppText>
                     </View>
-                    <AppText variant="caption" weight="800" color="primary" style={styles.ledgerAmount}>
+                    <AppText
+                      variant="caption"
+                      weight="800"
+                      color="primary"
+                      style={styles.ledgerAmount}
+                    >
                       {formatInr(Math.abs(e.amount_paise))}
                     </AppText>
                   </View>

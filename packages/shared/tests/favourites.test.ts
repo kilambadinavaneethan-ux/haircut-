@@ -81,10 +81,7 @@ test('getFavouriteSalonQueueDisplay handles open, no waiting, paused, closed, an
   assert.equal(noWait.isOpen, true);
   assert.equal(noWait.queueSummary, 'No waiting');
 
-  const paused = getFavouriteSalonQueueDisplay(
-    makeShop({ is_accepting_queue: false }),
-    midday
-  );
+  const paused = getFavouriteSalonQueueDisplay(makeShop({ is_accepting_queue: false }), midday);
   assert.equal(paused.isPaused, true);
   assert.equal(paused.queueSummary, 'Queue temporarily paused');
 
@@ -92,10 +89,7 @@ test('getFavouriteSalonQueueDisplay handles open, no waiting, paused, closed, an
   assert.equal(closed.isOpen, false);
   assert.ok(closed.statusHeadline.includes('Opens at'));
 
-  const suspended = getFavouriteSalonQueueDisplay(
-    makeShop({ status: 'suspended' }),
-    midday
-  );
+  const suspended = getFavouriteSalonQueueDisplay(makeShop({ status: 'suspended' }), midday);
   assert.equal(suspended.isSuspended, true);
   assert.equal(suspended.statusHeadline, 'Currently unavailable');
 });
@@ -126,8 +120,22 @@ test('getStylistAvailabilityInfo returns Green/Orange/Grey/Red states accurately
 
 test('filterAndSortFavouriteSalons supports search, filters, and sort orders', () => {
   const midday = new Date('2026-12-16T12:00:00+05:30');
-  const s1 = makeShop({ id: 's1', name: 'Alpha Studio', salon_type: 'men', waiting_count: 4, estimated_wait_minutes: 25, rating_avg: 4.5 });
-  const s2 = makeShop({ id: 's2', name: 'Zeta Salon', salon_type: 'women', waiting_count: 0, estimated_wait_minutes: 0, rating_avg: 4.9 });
+  const s1 = makeShop({
+    id: 's1',
+    name: 'Alpha Studio',
+    salon_type: 'men',
+    waiting_count: 4,
+    estimated_wait_minutes: 25,
+    rating_avg: 4.5
+  });
+  const s2 = makeShop({
+    id: 's2',
+    name: 'Zeta Salon',
+    salon_type: 'women',
+    waiting_count: 0,
+    estimated_wait_minutes: 0,
+    rating_avg: 4.9
+  });
 
   const searchRes = filterAndSortFavouriteSalons([s1, s2], {
     query: 'Haircut',
@@ -135,18 +143,28 @@ test('filterAndSortFavouriteSalons supports search, filters, and sort orders', (
     serviceNamesMap: { s1: ['Haircut'], s2: ['Facial'] },
     now: midday
   });
-  assert.deepEqual(searchRes.map(s => s.id), ['s1']);
+  assert.deepEqual(
+    searchRes.map(s => s.id),
+    ['s1']
+  );
 
   const womenNoWait = filterAndSortFavouriteSalons([s1, s2], {
     query: '',
     filters: { salonType: 'women', availability: 'no_waiting', sortBy: 'highest_rated' },
     now: midday
   });
-  assert.deepEqual(womenNoWait.map(s => s.id), ['s2']);
+  assert.deepEqual(
+    womenNoWait.map(s => s.id),
+    ['s2']
+  );
 
   assert.equal(countActiveFavouriteFilters(DEFAULT_FAVOURITE_FILTERS), 0);
   assert.equal(
-    countActiveFavouriteFilters({ salonType: 'women', availability: 'no_waiting', sortBy: 'nearest' }),
+    countActiveFavouriteFilters({
+      salonType: 'women',
+      availability: 'no_waiting',
+      sortBy: 'nearest'
+    }),
     3
   );
 });
@@ -175,15 +193,25 @@ test('filterAndSortFavouriteStylists filters by name, salon, or specialisation',
     filters: DEFAULT_FAVOURITE_FILTERS,
     now: midday
   });
-  assert.deepEqual(res.map(r => r.barber.id), ['b2']);
+  assert.deepEqual(
+    res.map(r => r.barber.id),
+    ['b2']
+  );
 });
 
 test('filterValidMapSalons excludes null, NaN, and (0,0) coordinates', () => {
   const valid = makeShop({ id: 'v1', latitude: 12.97, longitude: 77.59 });
   const zero = makeShop({ id: 'z1', latitude: 0, longitude: 0 });
-  const missing = makeShop({ id: 'm1', latitude: null as unknown as number, longitude: null as unknown as number });
+  const missing = makeShop({
+    id: 'm1',
+    latitude: null as unknown as number,
+    longitude: null as unknown as number
+  });
   const res = filterValidMapSalons([valid, zero, missing]);
-  assert.deepEqual(res.map(s => s.id), ['v1']);
+  assert.deepEqual(
+    res.map(s => s.id),
+    ['v1']
+  );
 });
 
 test('English & Tamil Favourites translations resolve cleanly without raw keys', () => {
@@ -199,7 +227,9 @@ test('English & Tamil Favourites translations resolve cleanly without raw keys',
 });
 
 test('Favourites SQL migration, Profile badge, and Screen wiring contracts are in place', () => {
-  const sql = readRepoFile('supabase/migrations/20261216000007_customer_favourites_stylists_alerts.sql');
+  const sql = readRepoFile(
+    'supabase/migrations/20261216000007_customer_favourites_stylists_alerts.sql'
+  );
   assert.ok(sql.includes('customer_favourite_stylists'));
   assert.ok(sql.includes('customer_favourite_alerts'));
   assert.ok(sql.includes('ENABLE ROW LEVEL SECURITY'));

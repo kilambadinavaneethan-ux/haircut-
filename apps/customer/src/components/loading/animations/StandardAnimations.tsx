@@ -3,7 +3,13 @@ import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { type AnimationProps, clampRealProgress, useLinearLoop } from './shared';
 
 // 01. Bouncing Ball
-export function BouncingBall({ size, goldColor, primaryColor, active, reducedMotion }: AnimationProps) {
+export function BouncingBall({
+  size,
+  goldColor,
+  primaryColor,
+  active,
+  reducedMotion
+}: AnimationProps) {
   const phase = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!active || reducedMotion) {
@@ -12,8 +18,18 @@ export function BouncingBall({ size, goldColor, primaryColor, active, reducedMot
     }
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(phase, { toValue: 1, duration: 420, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-        Animated.timing(phase, { toValue: 0, duration: 420, easing: Easing.in(Easing.quad), useNativeDriver: true })
+        Animated.timing(phase, {
+          toValue: 1,
+          duration: 420,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true
+        }),
+        Animated.timing(phase, {
+          toValue: 0,
+          duration: 420,
+          easing: Easing.in(Easing.quad),
+          useNativeDriver: true
+        })
       ])
     );
     loop.start();
@@ -82,7 +98,13 @@ export function SpinnerArc({ size, goldColor, trackColor, active, reducedMotion 
 }
 
 // 03. Bouncing Dots
-export function BouncingDots({ size, goldColor, primaryColor, active, reducedMotion }: AnimationProps) {
+export function BouncingDots({
+  size,
+  goldColor,
+  primaryColor,
+  active,
+  reducedMotion
+}: AnimationProps) {
   const d0 = useRef(new Animated.Value(0)).current;
   const d1 = useRef(new Animated.Value(0)).current;
   const d2 = useRef(new Animated.Value(0)).current;
@@ -97,8 +119,18 @@ export function BouncingDots({ size, goldColor, primaryColor, active, reducedMot
       Animated.loop(
         Animated.sequence([
           Animated.delay(i * 140),
-          Animated.timing(v, { toValue: 1, duration: 280, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-          Animated.timing(v, { toValue: 0, duration: 280, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+          Animated.timing(v, {
+            toValue: 1,
+            duration: 280,
+            easing: Easing.out(Easing.quad),
+            useNativeDriver: true
+          }),
+          Animated.timing(v, {
+            toValue: 0,
+            duration: 280,
+            easing: Easing.in(Easing.quad),
+            useNativeDriver: true
+          }),
           Animated.delay((2 - i) * 140)
         ])
       )
@@ -122,7 +154,14 @@ export function BouncingDots({ size, goldColor, primaryColor, active, reducedMot
             height: dot,
             borderRadius: dot / 2,
             backgroundColor: colors[i],
-            transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [lift / 2, -lift / 2] }) }]
+            transform: [
+              {
+                translateY: v.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [lift / 2, -lift / 2]
+                })
+              }
+            ]
           }}
         />
       ))}
@@ -131,7 +170,13 @@ export function BouncingDots({ size, goldColor, primaryColor, active, reducedMot
 }
 
 // 04. Pulse Rings
-export function PulseRings({ size, goldColor, primaryColor, active, reducedMotion }: AnimationProps) {
+export function PulseRings({
+  size,
+  goldColor,
+  primaryColor,
+  active,
+  reducedMotion
+}: AnimationProps) {
   const r1 = useLinearLoop(1800, active, reducedMotion, 0.3);
   const r2 = useRef(new Animated.Value(0.65)).current;
 
@@ -144,7 +189,12 @@ export function PulseRings({ size, goldColor, primaryColor, active, reducedMotio
     const loop = Animated.loop(
       Animated.sequence([
         Animated.delay(900),
-        Animated.timing(r2, { toValue: 1, duration: 1800, easing: Easing.out(Easing.cubic), useNativeDriver: true })
+        Animated.timing(r2, {
+          toValue: 1,
+          duration: 1800,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true
+        })
       ])
     );
     loop.start();
@@ -170,13 +220,29 @@ export function PulseRings({ size, goldColor, primaryColor, active, reducedMotio
           }}
         />
       ))}
-      <View style={{ width: core, height: core, borderRadius: core / 2, backgroundColor: primaryColor, borderWidth: 2, borderColor: goldColor }} />
+      <View
+        style={{
+          width: core,
+          height: core,
+          borderRadius: core / 2,
+          backgroundColor: primaryColor,
+          borderWidth: 2,
+          borderColor: goldColor
+        }}
+      />
     </View>
   );
 }
 
 // 05. Indeterminate Progress Bar
-export function IndeterminateBar({ size, goldColor, goldLightColor, trackColor, active, reducedMotion }: AnimationProps) {
+export function IndeterminateBar({
+  size,
+  goldColor,
+  goldLightColor,
+  trackColor,
+  active,
+  reducedMotion
+}: AnimationProps) {
   const progress = useLinearLoop(1250, active, reducedMotion, 0.35);
   const width = Math.max(96, Math.round(size * 2.2));
   const height = Math.max(5, Math.round(size * 0.12));
@@ -184,7 +250,15 @@ export function IndeterminateBar({ size, goldColor, goldLightColor, trackColor, 
   const tx = progress.interpolate({ inputRange: [0, 1], outputRange: [-runnerW, width] });
 
   return (
-    <View style={{ width, height, borderRadius: height / 2, backgroundColor: trackColor, overflow: 'hidden' }}>
+    <View
+      style={{
+        width,
+        height,
+        borderRadius: height / 2,
+        backgroundColor: trackColor,
+        overflow: 'hidden'
+      }}
+    >
       <Animated.View
         style={{
           width: runnerW,
@@ -236,7 +310,14 @@ export function SkeletonShimmer({ size, darkMode, active, reducedMotion }: Anima
 }
 
 // 07. Orbit
-export function Orbit({ size, goldColor, primaryColor, trackColor, active, reducedMotion }: AnimationProps) {
+export function Orbit({
+  size,
+  goldColor,
+  primaryColor,
+  trackColor,
+  active,
+  reducedMotion
+}: AnimationProps) {
   const rot = useLinearLoop(1350, active, reducedMotion, 0.2);
   const spin = rot.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
   const sat = Math.max(5, Math.round(size * 0.2));
@@ -244,18 +325,55 @@ export function Orbit({ size, goldColor, primaryColor, trackColor, active, reduc
 
   return (
     <View style={[styles.center, { width: size, height: size }]}>
-      <View style={{ position: 'absolute', width: size - 4, height: size - 4, borderRadius: size / 2, borderWidth: 1, borderColor: trackColor }} />
-      <View style={{ width: core, height: core, borderRadius: core / 2, backgroundColor: primaryColor }} />
-      <Animated.View style={[StyleSheet.absoluteFill, styles.center, { transform: [{ rotate: spin }] }]}>
-        <View style={{ position: 'absolute', top: 0, width: sat, height: sat, borderRadius: sat / 2, backgroundColor: goldColor }} />
-        <View style={{ position: 'absolute', bottom: 0, width: Math.round(sat * 0.72), height: Math.round(sat * 0.72), borderRadius: sat / 2, backgroundColor: primaryColor }} />
+      <View
+        style={{
+          position: 'absolute',
+          width: size - 4,
+          height: size - 4,
+          borderRadius: size / 2,
+          borderWidth: 1,
+          borderColor: trackColor
+        }}
+      />
+      <View
+        style={{ width: core, height: core, borderRadius: core / 2, backgroundColor: primaryColor }}
+      />
+      <Animated.View
+        style={[StyleSheet.absoluteFill, styles.center, { transform: [{ rotate: spin }] }]}
+      >
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            width: sat,
+            height: sat,
+            borderRadius: sat / 2,
+            backgroundColor: goldColor
+          }}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            bottom: 0,
+            width: Math.round(sat * 0.72),
+            height: Math.round(sat * 0.72),
+            borderRadius: sat / 2,
+            backgroundColor: primaryColor
+          }}
+        />
       </Animated.View>
     </View>
   );
 }
 
 // 08. Equalizer Bars
-export function EqualizerBars({ size, goldColor, primaryColor, active, reducedMotion }: AnimationProps) {
+export function EqualizerBars({
+  size,
+  goldColor,
+  primaryColor,
+  active,
+  reducedMotion
+}: AnimationProps) {
   const b0 = useRef(new Animated.Value(0.45)).current;
   const b1 = useRef(new Animated.Value(0.85)).current;
   const b2 = useRef(new Animated.Value(0.6)).current;
@@ -274,8 +392,18 @@ export function EqualizerBars({ size, goldColor, primaryColor, active, reducedMo
     const loops = refs.map((r, i) =>
       Animated.loop(
         Animated.sequence([
-          Animated.timing(r, { toValue: 1, duration: durations[i], easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-          Animated.timing(r, { toValue: 0.25, duration: durations[i], easing: Easing.inOut(Easing.sin), useNativeDriver: true })
+          Animated.timing(r, {
+            toValue: 1,
+            duration: durations[i],
+            easing: Easing.inOut(Easing.sin),
+            useNativeDriver: true
+          }),
+          Animated.timing(r, {
+            toValue: 0.25,
+            duration: durations[i],
+            easing: Easing.inOut(Easing.sin),
+            useNativeDriver: true
+          })
         ])
       )
     );
@@ -306,11 +434,23 @@ export function EqualizerBars({ size, goldColor, primaryColor, active, reducedMo
 }
 
 // 09. Square Morph
-export function SquareMorph({ size, goldColor, primaryColor, active, reducedMotion }: AnimationProps) {
+export function SquareMorph({
+  size,
+  goldColor,
+  primaryColor,
+  active,
+  reducedMotion
+}: AnimationProps) {
   const phase = useLinearLoop(1400, active, reducedMotion, 0);
   const sq = Math.round(size * 0.62);
-  const rotate = phase.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '90deg', '180deg'] });
-  const scale = phase.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [1, 0.76, 1, 0.76, 1] });
+  const rotate = phase.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: ['0deg', '90deg', '180deg']
+  });
+  const scale = phase.interpolate({
+    inputRange: [0, 0.25, 0.5, 0.75, 1],
+    outputRange: [1, 0.76, 1, 0.76, 1]
+  });
 
   return (
     <View style={[styles.center, { width: size, height: size }]}>
@@ -330,7 +470,16 @@ export function SquareMorph({ size, goldColor, primaryColor, active, reducedMoti
 }
 
 // 10. Liquid Fill (determinate only — uses real progress)
-export function LiquidFill({ size, goldColor, goldLightColor, primaryColor, trackColor, active, reducedMotion, progress }: AnimationProps) {
+export function LiquidFill({
+  size,
+  goldColor,
+  goldLightColor,
+  primaryColor,
+  trackColor,
+  active,
+  reducedMotion,
+  progress
+}: AnimationProps) {
   const pct = clampRealProgress(progress);
   const wave = useLinearLoop(1800, active, reducedMotion, 0);
   const inner = Math.max(36, size);

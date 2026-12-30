@@ -1,9 +1,6 @@
 import React, { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
-import {
-  TEMP_ACCESS_REASON_OPTIONS,
-  type TempAccessReason
-} from '@quickcut/shared';
+import { TEMP_ACCESS_REASON_OPTIONS, type TempAccessReason } from '@quickcut/shared';
 import { AppText, Button, FilterChips, ModalSheet, useTheme, trimlyAlert } from '@quickcut/ui';
 import { submitTempAccessRequest } from '../services/staffAttendanceService';
 

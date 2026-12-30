@@ -682,10 +682,7 @@ export function AuthScreen({
                     reducedMotion={reducedMotion}
                   />
 
-                  <View
-                    onLayout={e => handleFieldLayout('gender', e)}
-                    style={styles.genderSection}
-                  >
+                  <View onLayout={e => handleFieldLayout('gender', e)} style={styles.genderSection}>
                     <Text style={styles.genderLabel}>Gender *</Text>
                     <View style={styles.genderGrid}>
                       {AUTH_GENDER_OPTIONS.map(opt => {

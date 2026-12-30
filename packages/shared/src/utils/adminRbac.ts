@@ -446,7 +446,12 @@ export function getAdminTabsForRole(rawScope: string | null | undefined): readon
         { key: 'home', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
         { key: 'payments', label: 'Payments', icon: 'card-outline', activeIcon: 'card' },
         { key: 'settlements', label: 'Settlements', icon: 'cash-outline', activeIcon: 'cash' },
-        { key: 'reports', label: 'Reports', icon: 'document-text-outline', activeIcon: 'document-text' },
+        {
+          key: 'reports',
+          label: 'Reports',
+          icon: 'document-text-outline',
+          activeIcon: 'document-text'
+        },
         { key: 'profile', label: 'Profile', icon: 'person-outline', activeIcon: 'person' }
       ];
     case 'support_admin':
@@ -460,14 +465,29 @@ export function getAdminTabsForRole(rawScope: string | null | undefined): readon
       return [
         { key: 'home', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
         { key: 'accounts', label: 'Accounts', icon: 'people-outline', activeIcon: 'people' },
-        { key: 'activity', label: 'Activity', icon: 'document-text-outline', activeIcon: 'document-text' },
+        {
+          key: 'activity',
+          label: 'Activity',
+          icon: 'document-text-outline',
+          activeIcon: 'document-text'
+        },
         { key: 'profile', label: 'Profile', icon: 'person-outline', activeIcon: 'person' }
       ];
     case 'analytics_admin':
       return [
         { key: 'home', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
-        { key: 'analytics', label: 'Analytics', icon: 'bar-chart-outline', activeIcon: 'bar-chart' },
-        { key: 'reports', label: 'Reports', icon: 'document-text-outline', activeIcon: 'document-text' },
+        {
+          key: 'analytics',
+          label: 'Analytics',
+          icon: 'bar-chart-outline',
+          activeIcon: 'bar-chart'
+        },
+        {
+          key: 'reports',
+          label: 'Reports',
+          icon: 'document-text-outline',
+          activeIcon: 'document-text'
+        },
         { key: 'profile', label: 'Profile', icon: 'person-outline', activeIcon: 'person' }
       ];
     default:

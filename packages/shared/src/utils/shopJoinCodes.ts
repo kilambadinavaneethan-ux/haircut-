@@ -391,12 +391,18 @@ export async function ownerReleaseStaffFromShop(
   // Safe non-destructive fallback: NEVER execute DELETE FROM barbers!
   type SafeTable = {
     update: (vals: Record<string, unknown>) => {
-      eq: (col: string, val: string) => {
+      eq: (
+        col: string,
+        val: string
+      ) => {
         eq: (col2: string, val2: string) => Promise<{ error: { message?: string } | null }>;
       };
     };
     delete: () => {
-      eq: (col: string, val: string) => {
+      eq: (
+        col: string,
+        val: string
+      ) => {
         eq: (col2: string, val2: string) => Promise<{ error: { message?: string } | null }>;
       };
     };

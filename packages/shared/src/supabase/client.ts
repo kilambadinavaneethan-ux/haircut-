@@ -19,9 +19,13 @@ function resolveSupabaseConfig(options: CreateClientOptions): {
 } {
   const raw = resolveRawProcessEnv();
   const envUrl = raw.EXPO_PUBLIC_SUPABASE_URL || raw.VITE_SUPABASE_URL || raw.SUPABASE_URL;
-  const envAnonKey = raw.EXPO_PUBLIC_SUPABASE_ANON_KEY || raw.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    raw.VITE_SUPABASE_ANON_KEY || raw.VITE_SUPABASE_PUBLISHABLE_KEY ||
-    raw.SUPABASE_ANON_KEY || raw.SUPABASE_PUBLISHABLE_KEY;
+  const envAnonKey =
+    raw.EXPO_PUBLIC_SUPABASE_ANON_KEY ||
+    raw.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    raw.VITE_SUPABASE_ANON_KEY ||
+    raw.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    raw.SUPABASE_ANON_KEY ||
+    raw.SUPABASE_PUBLISHABLE_KEY;
   const url = (options.supabaseUrl || envUrl || '').trim();
   const anonKey = (options.supabaseAnonKey || envAnonKey || '').trim();
 
@@ -45,7 +49,9 @@ function resolveSupabaseConfig(options: CreateClientOptions): {
       EXPO_PUBLIC_SUPABASE_ANON_KEY: anonKey
     });
     if (!check.valid) {
-      throw new Error(`Trimmly Environment Guard Blocked Initialization:\n- ${check.errors.join('\n- ')}`);
+      throw new Error(
+        `Trimmly Environment Guard Blocked Initialization:\n- ${check.errors.join('\n- ')}`
+      );
     }
   }
 

@@ -118,10 +118,26 @@ function trimlySplashShader(x, y, w, h) {
 // Targets to generate
 const targets = [
   { name: 'Root Launcher', dir: path.resolve(__dirname, '../assets'), ring: GOLD },
-  { name: 'Customer (Trimmly)', dir: path.resolve(__dirname, '../apps/customer/assets'), ring: GOLD },
-  { name: 'Staff (Trimmly Staff)', dir: path.resolve(__dirname, '../apps/staff/assets'), ring: GOLD },
-  { name: 'Owner (Trimmly Owner)', dir: path.resolve(__dirname, '../apps/owner/mobile/assets'), ring: GOLD },
-  { name: 'Admin (Trimmly Admin)', dir: path.resolve(__dirname, '../apps/admin/mobile/assets'), ring: GOLD }
+  {
+    name: 'Customer (Trimmly)',
+    dir: path.resolve(__dirname, '../apps/customer/assets'),
+    ring: GOLD
+  },
+  {
+    name: 'Staff (Trimmly Staff)',
+    dir: path.resolve(__dirname, '../apps/staff/assets'),
+    ring: GOLD
+  },
+  {
+    name: 'Owner (Trimmly Owner)',
+    dir: path.resolve(__dirname, '../apps/owner/mobile/assets'),
+    ring: GOLD
+  },
+  {
+    name: 'Admin (Trimmly Admin)',
+    dir: path.resolve(__dirname, '../apps/admin/mobile/assets'),
+    ring: GOLD
+  }
 ];
 
 for (const target of targets) {

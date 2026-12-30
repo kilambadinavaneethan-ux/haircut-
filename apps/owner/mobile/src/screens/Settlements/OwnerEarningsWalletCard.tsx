@@ -115,20 +115,24 @@ export function OwnerEarningsWalletCard({
             {formatCompactRupees(refundDeductions)} / {formatCompactRupees(disputed)}
           </AppText>
         </View>
-        {salonCount > 1 && combinedAvailablePaise !== undefined && combinedPendingPaise !== undefined ? (
+        {salonCount > 1 &&
+        combinedAvailablePaise !== undefined &&
+        combinedPendingPaise !== undefined ? (
           <View style={styles.rowBetween}>
             <AppText variant="caption" color="accent" weight="700">
               Combined ({salonCount} salons)
             </AppText>
             <AppText variant="caption" weight="800">
-              Avail {formatCompactRupees(combinedAvailablePaise)} · Pend {formatCompactRupees(combinedPendingPaise)}
+              Avail {formatCompactRupees(combinedAvailablePaise)} · Pend{' '}
+              {formatCompactRupees(combinedPendingPaise)}
             </AppText>
           </View>
         ) : null}
       </View>
 
       <AppText variant="micro" color="muted">
-        Internal wallet balance is an accounting record only; bank transfers settle after verification and configured hold periods.
+        Internal wallet balance is an accounting record only; bank transfers settle after
+        verification and configured hold periods.
       </AppText>
     </Card>
   );

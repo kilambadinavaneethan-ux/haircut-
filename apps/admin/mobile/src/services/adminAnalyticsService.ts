@@ -7,7 +7,8 @@ import {
   type Shop
 } from '@quickcut/shared';
 
-export type AnalyticsPeriodKey = 'today' | '7d' | '30d' | 'this_year' | 'custom' | '90d' | '1y' | 'all';
+export type AnalyticsPeriodKey =
+  'today' | '7d' | '30d' | 'this_year' | 'custom' | '90d' | '1y' | 'all';
 
 export function resolveAnalyticsDateBounds(
   period: AnalyticsPeriodKey,
@@ -37,7 +38,15 @@ export function resolveAnalyticsDateBounds(
     };
   }
   const days =
-    period === 'today' ? 0 : period === '7d' ? 6 : period === '30d' ? 29 : period === '90d' ? 89 : 364;
+    period === 'today'
+      ? 0
+      : period === '7d'
+        ? 6
+        : period === '30d'
+          ? 29
+          : period === '90d'
+            ? 89
+            : 364;
   const start = new Date(nowIst.getTime() - days * 24 * 60 * 60 * 1000);
   const startDate = start.toISOString().slice(0, 10);
   const labelMap: Record<'today' | '7d' | '30d' | '90d' | '1y', string> = {
@@ -72,7 +81,10 @@ export async function fetchAdminCustomerAnalyticsReport(
     });
 
     if (rpcRes.data && !rpcRes.error) {
-      const d = rpcRes.data as Record<string, Record<string, unknown> | Array<Record<string, unknown>>>;
+      const d = rpcRes.data as Record<
+        string,
+        Record<string, unknown> | Array<Record<string, unknown>>
+      >;
       const demo = (d.demographics ?? {}) as Record<string, unknown>;
       const total = Number(demo.total_customers ?? 0);
       const male = Number(demo.male_count ?? 0);
@@ -110,9 +122,9 @@ export async function fetchAdminCustomerAnalyticsReport(
         };
       });
 
-      const dailyRaw = (Array.isArray(demo.daily_registrations)
-        ? demo.daily_registrations
-        : []) as Array<Record<string, unknown>>;
+      const dailyRaw = (
+        Array.isArray(demo.daily_registrations) ? demo.daily_registrations : []
+      ) as Array<Record<string, unknown>>;
 
       return {
         demographics: {

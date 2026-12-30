@@ -151,326 +151,329 @@ export function HireProfessionalModal({
       }
     >
       <View style={styles.scrollContent}>
-          {confirmMode && worker ? (
-            <View style={styles.stack}>
-              <Card style={styles.confirmCard}>
-                <View style={styles.salonRow}>
-                  <SalonLogo name={activeShop.name} uri={activeShop.logo_url} size={44} />
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <AppText variant="body" weight="800">{activeShop.name}</AppText>
-                    <AppText variant="caption" color="secondary" numberOfLines={2}>
-                      {activeShop.address}
-                    </AppText>
-                  </View>
+        {confirmMode && worker ? (
+          <View style={styles.stack}>
+            <Card style={styles.confirmCard}>
+              <View style={styles.salonRow}>
+                <SalonLogo name={activeShop.name} uri={activeShop.logo_url} size={44} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <AppText variant="body" weight="800">
+                    {activeShop.name}
+                  </AppText>
+                  <AppText variant="caption" color="secondary" numberOfLines={2}>
+                    {activeShop.address}
+                  </AppText>
                 </View>
-                <View style={[styles.divider, { backgroundColor: theme.colors.border }]} />
-                <View style={styles.salonRow}>
-                  {worker.avatar_url ? (
-                    <Image
-                      source={{ uri: worker.avatar_url }}
-                      style={styles.confirmAvatar}
-                      resizeMode="cover"
-                      accessibilityLabel={worker.full_name}
-                    />
-                  ) : (
-                    <Avatar name={worker.full_name} size="md" variant="ink" />
-                  )}
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <AppText variant="body" weight="700">{worker.full_name}</AppText>
-                    <AppText variant="caption" color="accent" weight="700">
-                      {worker.worker_id}
-                    </AppText>
-                  </View>
+              </View>
+              <View style={[styles.divider, { backgroundColor: theme.colors.border }]} />
+              <View style={styles.salonRow}>
+                {worker.avatar_url ? (
+                  <Image
+                    source={{ uri: worker.avatar_url }}
+                    style={styles.confirmAvatar}
+                    resizeMode="cover"
+                    accessibilityLabel={worker.full_name}
+                  />
+                ) : (
+                  <Avatar name={worker.full_name} size="md" variant="ink" />
+                )}
+                <View style={{ flex: 1, gap: 2 }}>
+                  <AppText variant="body" weight="700">
+                    {worker.full_name}
+                  </AppText>
+                  <AppText variant="caption" color="accent" weight="700">
+                    {worker.worker_id}
+                  </AppText>
                 </View>
-              </Card>
-
-              <View style={styles.fieldGroup}>
-                <AppText variant="caption" weight="700" color="secondary">
-                  Proposed Staff Role
-                </AppText>
-                <FilterChips
-                  scrollable
-                  options={ROLE_OPTIONS.map(r => ({ key: r.key, label: r.label }))}
-                  value={proposedRole}
-                  onChange={v =>
-                    setProposedRole(v as 'barber' | 'senior_barber' | 'manager' | 'receptionist')
-                  }
-                />
               </View>
+            </Card>
 
-              <View style={styles.fieldGroup}>
-                <AppText variant="caption" weight="700" color="secondary">
-                  Invitation Expiry
-                </AppText>
-                <FilterChips
-                  scrollable
-                  options={JOINING_EXPIRY_OPTIONS.map(o => ({
-                    key: String(o.hours),
-                    label: o.label
-                  }))}
-                  value={String(validHours)}
-                  onChange={v => setValidHours(Number(v) || 24)}
-                />
-              </View>
-
-              <View style={styles.fieldGroup}>
-                <AppText variant="caption" weight="700" color="secondary">
-                  Message (Optional)
-                </AppText>
-                <TextInput
-                  value={inviteMessage}
-                  onChangeText={setInviteMessage}
-                  placeholder="Share why you'd love them on your team..."
-                  placeholderTextColor={theme.colors.textMuted}
-                  multiline
-                  maxLength={400}
-                  style={[
-                    styles.messageInput,
-                    {
-                      color: theme.colors.text,
-                      borderColor: theme.colors.border,
-                      backgroundColor: theme.colors.surface
-                    }
-                  ]}
-                />
-              </View>
-
-              <View style={styles.actionRow}>
-                <Button
-                  label="Back"
-                  variant="outline"
-                  onPress={() => setConfirmMode(false)}
-                  disabled={sendingInvite}
-                />
-                <Button
-                  label="Confirm & Send"
-                  variant="primary"
-                  icon="send-outline"
-                  loading={sendingInvite}
-                  onPress={() => void handleSendInvite()}
-                  style={styles.flex}
-                />
-              </View>
+            <View style={styles.fieldGroup}>
+              <AppText variant="caption" weight="700" color="secondary">
+                Proposed Staff Role
+              </AppText>
+              <FilterChips
+                scrollable
+                options={ROLE_OPTIONS.map(r => ({ key: r.key, label: r.label }))}
+                value={proposedRole}
+                onChange={v =>
+                  setProposedRole(v as 'barber' | 'senior_barber' | 'manager' | 'receptionist')
+                }
+              />
             </View>
-          ) : (
-            <View style={styles.stack}>
-              {/* Worker ID Search Box */}
-              <View
+
+            <View style={styles.fieldGroup}>
+              <AppText variant="caption" weight="700" color="secondary">
+                Invitation Expiry
+              </AppText>
+              <FilterChips
+                scrollable
+                options={JOINING_EXPIRY_OPTIONS.map(o => ({
+                  key: String(o.hours),
+                  label: o.label
+                }))}
+                value={String(validHours)}
+                onChange={v => setValidHours(Number(v) || 24)}
+              />
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <AppText variant="caption" weight="700" color="secondary">
+                Message (Optional)
+              </AppText>
+              <TextInput
+                value={inviteMessage}
+                onChangeText={setInviteMessage}
+                placeholder="Share why you'd love them on your team..."
+                placeholderTextColor={theme.colors.textMuted}
+                multiline
+                maxLength={400}
                 style={[
-                  styles.searchWrap,
+                  styles.messageInput,
                   {
-                    borderColor: theme.colors.borderStrong,
+                    color: theme.colors.text,
+                    borderColor: theme.colors.border,
                     backgroundColor: theme.colors.surface
                   }
                 ]}
-              >
-                <Ionicons name="search-outline" size={18} color={theme.colors.textMuted} />
-                <TextInput
-                  value={workerIdInput}
-                  onChangeText={text => {
-                    setWorkerIdInput(text);
-                    if (searchError) setSearchError(null);
-                  }}
-                  placeholder="Enter Trimmly Worker ID"
-                  placeholderTextColor={theme.colors.textMuted}
-                  autoCapitalize="characters"
-                  autoCorrect={false}
-                  returnKeyType="search"
-                  onSubmitEditing={() => void handleSearch()}
-                  style={[styles.searchInput, { color: theme.colors.text }]}
-                  accessibilityLabel="Enter Trimmly Worker ID"
-                />
-                {workerIdInput.length > 0 ? (
-                  <Pressable
-                    onPress={() => {
-                      setWorkerIdInput('');
-                      setResult(null);
-                      setSearchError(null);
-                    }}
-                    hitSlop={8}
-                    accessibilityLabel="Clear Worker ID"
-                  >
-                    <Ionicons name="close-circle" size={18} color={theme.colors.textMuted} />
-                  </Pressable>
-                ) : null}
-              </View>
-
-              <Button
-                label="Search Worker"
-                variant="primary"
-                icon="search"
-                loading={searching}
-                disabled={searching || !workerIdInput.trim()}
-                onPress={() => void handleSearch()}
               />
+            </View>
 
-              <AppText variant="micro" color="muted" align="center">
-                Exact ID match only (e.g. TR-ST-100250). Private profiles remain protected.
-              </AppText>
-
-              {searchError ? (
-                <ErrorBanner
-                  message={searchError}
-                  onRetry={() => void handleSearch()}
-                />
+            <View style={styles.actionRow}>
+              <Button
+                label="Back"
+                variant="outline"
+                onPress={() => setConfirmMode(false)}
+                disabled={sendingInvite}
+              />
+              <Button
+                label="Confirm & Send"
+                variant="primary"
+                icon="send-outline"
+                loading={sendingInvite}
+                onPress={() => void handleSendInvite()}
+                style={styles.flex}
+              />
+            </View>
+          </View>
+        ) : (
+          <View style={styles.stack}>
+            {/* Worker ID Search Box */}
+            <View
+              style={[
+                styles.searchWrap,
+                {
+                  borderColor: theme.colors.borderStrong,
+                  backgroundColor: theme.colors.surface
+                }
+              ]}
+            >
+              <Ionicons name="search-outline" size={18} color={theme.colors.textMuted} />
+              <TextInput
+                value={workerIdInput}
+                onChangeText={text => {
+                  setWorkerIdInput(text);
+                  if (searchError) setSearchError(null);
+                }}
+                placeholder="Enter Trimmly Worker ID"
+                placeholderTextColor={theme.colors.textMuted}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                returnKeyType="search"
+                onSubmitEditing={() => void handleSearch()}
+                style={[styles.searchInput, { color: theme.colors.text }]}
+                accessibilityLabel="Enter Trimmly Worker ID"
+              />
+              {workerIdInput.length > 0 ? (
+                <Pressable
+                  onPress={() => {
+                    setWorkerIdInput('');
+                    setResult(null);
+                    setSearchError(null);
+                  }}
+                  hitSlop={8}
+                  accessibilityLabel="Clear Worker ID"
+                >
+                  <Ionicons name="close-circle" size={18} color={theme.colors.textMuted} />
+                </Pressable>
               ) : null}
+            </View>
 
-              {worker && result ? (
-                <View style={styles.stack}>
-                  {result.stats_unavailable ? (
-                    <ErrorBanner
-                      message="Unable to load performance statistics."
-                      onRetry={() => void handleSearch()}
-                    />
-                  ) : null}
+            <Button
+              label="Search Worker"
+              variant="primary"
+              icon="search"
+              loading={searching}
+              disabled={searching || !workerIdInput.trim()}
+              onPress={() => void handleSearch()}
+            />
 
-                  {result.already_member ? (
-                    <Card style={[styles.memberNotice, { borderColor: theme.colors.accentBorder }]}>
-                      <Ionicons name="information-circle" size={18} color={theme.colors.accent} />
-                      <AppText variant="caption" weight="700" style={styles.flex}>
-                        This worker is already a member of your salon.
+            <AppText variant="micro" color="muted" align="center">
+              Exact ID match only (e.g. TR-ST-100250). Private profiles remain protected.
+            </AppText>
+
+            {searchError ? (
+              <ErrorBanner message={searchError} onRetry={() => void handleSearch()} />
+            ) : null}
+
+            {worker && result ? (
+              <View style={styles.stack}>
+                {result.stats_unavailable ? (
+                  <ErrorBanner
+                    message="Unable to load performance statistics."
+                    onRetry={() => void handleSearch()}
+                  />
+                ) : null}
+
+                {result.already_member ? (
+                  <Card style={[styles.memberNotice, { borderColor: theme.colors.accentBorder }]}>
+                    <Ionicons name="information-circle" size={18} color={theme.colors.accent} />
+                    <AppText variant="caption" weight="700" style={styles.flex}>
+                      This worker is already a member of your salon.
+                    </AppText>
+                  </Card>
+                ) : null}
+
+                {/* Premium Dark Brown & Gold Professional Header */}
+                <View style={styles.heroCard}>
+                  <View style={styles.heroTop}>
+                    {worker.avatar_url ? (
+                      <Image
+                        source={{ uri: worker.avatar_url }}
+                        style={styles.heroAvatar}
+                        resizeMode="cover"
+                        accessibilityLabel={worker.full_name}
+                      />
+                    ) : (
+                      <Avatar name={worker.full_name} size="lg" variant="accent" />
+                    )}
+                    <View style={styles.heroMeta}>
+                      <View style={styles.nameRow}>
+                        <AppText
+                          variant="subheading"
+                          weight="800"
+                          style={styles.heroWhite}
+                          numberOfLines={1}
+                        >
+                          {worker.full_name}
+                        </AppText>
+                        {worker.is_verified ? (
+                          <Ionicons name="checkmark-circle" size={16} color="#C9A968" />
+                        ) : null}
+                      </View>
+                      <AppText variant="caption" weight="700" style={styles.heroGold}>
+                        {worker.worker_id} · {formatWorkerRoleLabel(worker.designation)}
                       </AppText>
-                    </Card>
-                  ) : null}
-
-                  {/* Premium Dark Brown & Gold Professional Header */}
-                  <View style={styles.heroCard}>
-                    <View style={styles.heroTop}>
-                      {worker.avatar_url ? (
-                        <Image
-                          source={{ uri: worker.avatar_url }}
-                          style={styles.heroAvatar}
-                          resizeMode="cover"
-                          accessibilityLabel={worker.full_name}
-                        />
-                      ) : (
-                        <Avatar
-                          name={worker.full_name}
-                          size="lg"
-                          variant="accent"
-                        />
-                      )}
-                      <View style={styles.heroMeta}>
-                        <View style={styles.nameRow}>
-                          <AppText
-                            variant="subheading"
-                            weight="800"
-                            style={styles.heroWhite}
-                            numberOfLines={1}
-                          >
-                            {worker.full_name}
+                      <View style={styles.heroBadges}>
+                        <View style={styles.heroPill}>
+                          <AppText variant="micro" weight="700" style={styles.heroGold}>
+                            {ov?.professional_score != null
+                              ? `${Math.round(ov.professional_score)}% Score`
+                              : 'New'}
                           </AppText>
-                          {worker.is_verified ? (
-                            <Ionicons name="checkmark-circle" size={16} color="#C9A968" />
-                          ) : null}
                         </View>
-                        <AppText variant="caption" weight="700" style={styles.heroGold}>
-                          {worker.worker_id} · {formatWorkerRoleLabel(worker.designation)}
-                        </AppText>
-                        <View style={styles.heroBadges}>
-                          <View style={styles.heroPill}>
-                            <AppText variant="micro" weight="700" style={styles.heroGold}>
-                              {ov?.professional_score != null
-                                ? `${Math.round(ov.professional_score)}% Score`
-                                : 'New'}
-                            </AppText>
-                          </View>
-                          <View style={[styles.heroPill, styles.heroRatingPill]}>
-                            {ov?.star_average != null ? (
-                              <>
-                                <AppText variant="micro" weight="700" style={styles.heroWhite}>
-                                  {ov.star_average.toFixed(1)}
-                                </AppText>
-                                <Ionicons name="star" size={11} color="#C9A968" />
-                                <AppText variant="micro" weight="700" style={styles.heroWhite}>
-                                  ({ov.verified_review_count})
-                                </AppText>
-                              </>
-                            ) : (
+                        <View style={[styles.heroPill, styles.heroRatingPill]}>
+                          {ov?.star_average != null ? (
+                            <>
                               <AppText variant="micro" weight="700" style={styles.heroWhite}>
-                                No ratings
+                                {ov.star_average.toFixed(1)}
                               </AppText>
-                            )}
-                          </View>
-                          <View style={styles.heroPill}>
-                            <AppText variant="micro" weight="600" style={styles.heroCream}>
-                              {formatAvailabilityLabel(worker.availability_status)}
+                              <Ionicons name="star" size={11} color="#C9A968" />
+                              <AppText variant="micro" weight="700" style={styles.heroWhite}>
+                                ({ov.verified_review_count})
+                              </AppText>
+                            </>
+                          ) : (
+                            <AppText variant="micro" weight="700" style={styles.heroWhite}>
+                              No ratings
                             </AppText>
-                          </View>
+                          )}
                         </View>
-                      </View>
-                    </View>
-
-                    <View style={styles.statsStrip}>
-                      <View style={styles.statCell}>
-                        <AppText variant="body" weight="800" style={styles.heroWhite}>
-                          {formatMonthsExperience(worker.verified_experience_months)}
-                        </AppText>
-                        <AppText variant="micro" style={styles.heroCream}>Experience</AppText>
-                      </View>
-                      <View style={styles.statDivider} />
-                      <View style={styles.statCell}>
-                        <AppText variant="body" weight="800" style={styles.heroWhite}>
-                          {worker.customers_served}
-                        </AppText>
-                        <AppText variant="micro" style={styles.heroCream}>Customers</AppText>
-                      </View>
-                      <View style={styles.statDivider} />
-                      <View style={styles.statCell}>
-                        <AppText variant="body" weight="800" style={styles.heroWhite}>
-                          {worker.shops_worked}
-                        </AppText>
-                        <AppText variant="micro" style={styles.heroCream}>Shops Worked</AppText>
+                        <View style={styles.heroPill}>
+                          <AppText variant="micro" weight="600" style={styles.heroCream}>
+                            {formatAvailabilityLabel(worker.availability_status)}
+                          </AppText>
+                        </View>
                       </View>
                     </View>
                   </View>
 
-                  {/* 4 Compact Tabs */}
-                  <SegmentedControl
-                    options={[
-                      { key: 'overview', label: 'Overview' },
-                      { key: 'skills', label: 'Skills' },
-                      { key: 'history', label: 'History' },
-                      { key: 'reviews', label: 'Reviews' }
-                    ]}
-                    value={activeTab}
-                    onChange={next => setActiveTab(next as WorkerProfileTabKey)}
-                  />
-
-                  <WorkerProfileTabs
-                    tab={activeTab}
-                    data={result}
-                    requestingAccess={requestingAccess}
-                    onRequestAccess={() => void handleRequestAccess()}
-                  />
-
-                  {/* Primary Action: Invite to Salon / Already Joined / Invitation Pending */}
-                  {result.already_member ? (
-                    <Button
-                      label="Already Joined"
-                      variant="outline"
-                      icon="checkmark-circle-outline"
-                      disabled
-                    />
-                  ) : result.pending_joining_request_id ? (
-                    <Button
-                      label="Invitation Pending"
-                      variant="outline"
-                      icon="time-outline"
-                      disabled
-                    />
-                  ) : (
-                    <Button
-                      label="Invite to Salon"
-                      variant="primary"
-                      icon="send-outline"
-                      onPress={() => setConfirmMode(true)}
-                    />
-                  )}
+                  <View style={styles.statsStrip}>
+                    <View style={styles.statCell}>
+                      <AppText variant="body" weight="800" style={styles.heroWhite}>
+                        {formatMonthsExperience(worker.verified_experience_months)}
+                      </AppText>
+                      <AppText variant="micro" style={styles.heroCream}>
+                        Experience
+                      </AppText>
+                    </View>
+                    <View style={styles.statDivider} />
+                    <View style={styles.statCell}>
+                      <AppText variant="body" weight="800" style={styles.heroWhite}>
+                        {worker.customers_served}
+                      </AppText>
+                      <AppText variant="micro" style={styles.heroCream}>
+                        Customers
+                      </AppText>
+                    </View>
+                    <View style={styles.statDivider} />
+                    <View style={styles.statCell}>
+                      <AppText variant="body" weight="800" style={styles.heroWhite}>
+                        {worker.shops_worked}
+                      </AppText>
+                      <AppText variant="micro" style={styles.heroCream}>
+                        Shops Worked
+                      </AppText>
+                    </View>
+                  </View>
                 </View>
-              ) : null}
-            </View>
-          )}
+
+                {/* 4 Compact Tabs */}
+                <SegmentedControl
+                  options={[
+                    { key: 'overview', label: 'Overview' },
+                    { key: 'skills', label: 'Skills' },
+                    { key: 'history', label: 'History' },
+                    { key: 'reviews', label: 'Reviews' }
+                  ]}
+                  value={activeTab}
+                  onChange={next => setActiveTab(next as WorkerProfileTabKey)}
+                />
+
+                <WorkerProfileTabs
+                  tab={activeTab}
+                  data={result}
+                  requestingAccess={requestingAccess}
+                  onRequestAccess={() => void handleRequestAccess()}
+                />
+
+                {/* Primary Action: Invite to Salon / Already Joined / Invitation Pending */}
+                {result.already_member ? (
+                  <Button
+                    label="Already Joined"
+                    variant="outline"
+                    icon="checkmark-circle-outline"
+                    disabled
+                  />
+                ) : result.pending_joining_request_id ? (
+                  <Button
+                    label="Invitation Pending"
+                    variant="outline"
+                    icon="time-outline"
+                    disabled
+                  />
+                ) : (
+                  <Button
+                    label="Invite to Salon"
+                    variant="primary"
+                    icon="send-outline"
+                    onPress={() => setConfirmMode(true)}
+                  />
+                )}
+              </View>
+            ) : null}
+          </View>
+        )}
       </View>
     </ModalSheet>
   );

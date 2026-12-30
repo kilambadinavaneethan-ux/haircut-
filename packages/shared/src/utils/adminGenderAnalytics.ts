@@ -232,7 +232,10 @@ export function computeCustomerAnalyticsReport(params: {
   const lifetimeBookingCounts = new Map<string, number>();
   for (const qe of queueEntries) {
     if (qe.customer_id) {
-      lifetimeBookingCounts.set(qe.customer_id, (lifetimeBookingCounts.get(qe.customer_id) ?? 0) + 1);
+      lifetimeBookingCounts.set(
+        qe.customer_id,
+        (lifetimeBookingCounts.get(qe.customer_id) ?? 0) + 1
+      );
     }
   }
 
@@ -310,7 +313,13 @@ export function computeCustomerAnalyticsReport(params: {
       durationCount += 1;
     }
     const servicePaise = Math.round(
-      Number(qe.final_price_paise ?? qe.total_price_paise ?? qe.original_price_paise ?? qe.collected_paise ?? 0)
+      Number(
+        qe.final_price_paise ??
+          qe.total_price_paise ??
+          qe.original_price_paise ??
+          qe.collected_paise ??
+          0
+      )
     );
     const feePaise = Math.round(
       Number(qe.fee_paise ?? (qe.platform_fee_inr != null ? qe.platform_fee_inr * 100 : 0))

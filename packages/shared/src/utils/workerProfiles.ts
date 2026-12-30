@@ -5,13 +5,10 @@
 
 export type WorkerAvailabilityStatus = 'open_to_work' | 'open_to_offers' | 'not_looking';
 export type WorkerVerificationStatus =
-  | 'unverified'
-  | 'pending'
-  | 'verified'
-  | 'flagged'
-  | 'suspended';
+  'unverified' | 'pending' | 'verified' | 'flagged' | 'suspended';
 export type JoiningRequestStatus = 'pending' | 'accepted' | 'declined' | 'expired' | 'revoked';
-export type ProfileAccessStatus = 'none' | 'pending' | 'approved' | 'rejected' | 'revoked' | 'expired';
+export type ProfileAccessStatus =
+  'none' | 'pending' | 'approved' | 'rejected' | 'revoked' | 'expired';
 
 export const WORKER_ID_REGEX = /^TR-ST-\d{4,10}$/;
 

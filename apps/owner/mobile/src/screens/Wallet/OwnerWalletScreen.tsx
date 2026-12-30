@@ -144,7 +144,9 @@ export function OwnerWalletScreen({
       setLast4(bundle.merchantAccount?.bank_last4 ?? '');
       setIfsc(bundle.merchantAccount?.ifsc_masked ?? '');
       setSchedule(bundle.merchantAccount?.settlement_schedule ?? 'manual_request');
-      setLastUpdated(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }));
+      setLastUpdated(
+        new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+      );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to load Trimmly Business Wallet.');
     } finally {
@@ -163,7 +165,8 @@ export function OwnerWalletScreen({
   const settled = wallet?.settled_total_paise ?? 0;
   const refunds = wallet?.refund_deductions_paise ?? 0;
   const salonCollections = wallet?.salon_collections_paise ?? 0;
-  const merchantStatus: MerchantVerificationStatus = merchant?.verification_status ?? 'not_configured';
+  const merchantStatus: MerchantVerificationStatus =
+    merchant?.verification_status ?? 'not_configured';
   const walletId = buildOwnerWalletId(activeShop.id);
   const isVerifiedBank = merchantStatus === 'verified' || merchantStatus === 'active';
   const isRestricted = Boolean(wallet?.withdrawal_restricted);
@@ -253,7 +256,10 @@ export function OwnerWalletScreen({
           await loadWallet();
           setViewTab('transactions');
         } catch (err) {
-          trimlyAlert('Withdrawal Failed', err instanceof Error ? err.message : 'Please try again.');
+          trimlyAlert(
+            'Withdrawal Failed',
+            err instanceof Error ? err.message : 'Please try again.'
+          );
         } finally {
           setSubmittingWithdraw(false);
         }
@@ -327,7 +333,11 @@ export function OwnerWalletScreen({
 
       {/* Multi-Salon Switcher */}
       {shops.length > 1 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.salonSwitchRow}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.salonSwitchRow}
+        >
           {shops.map(s => {
             const selected = s.id === activeShop.id;
             return (
@@ -362,7 +372,11 @@ export function OwnerWalletScreen({
         <TrimlyLogo variant="watermark" size={140} opacity={0.1} style={styles.watermark} />
         <View style={styles.heroTopRow}>
           <View style={styles.brandRow}>
-            <TrimlyLogo variant="transparent" size={26} accessibilityLabel="Trimmly Business Wallet" />
+            <TrimlyLogo
+              variant="transparent"
+              size={26}
+              accessibilityLabel="Trimmly Business Wallet"
+            />
             <View>
               <AppText variant="subheading" weight="800" style={{ color: '#FFF8EF' }}>
                 Trimmly Business Wallet
@@ -372,8 +386,16 @@ export function OwnerWalletScreen({
               </AppText>
             </View>
           </View>
-          <TouchableOpacity onPress={handleTogglePrivacy} hitSlop={8} accessibilityLabel="Toggle balance visibility">
-            <Ionicons name={hideBalance ? 'eye-off-outline' : 'eye-outline'} size={20} color="#E4BA68" />
+          <TouchableOpacity
+            onPress={handleTogglePrivacy}
+            hitSlop={8}
+            accessibilityLabel="Toggle balance visibility"
+          >
+            <Ionicons
+              name={hideBalance ? 'eye-off-outline' : 'eye-outline'}
+              size={20}
+              color="#E4BA68"
+            />
           </TouchableOpacity>
         </View>
 
@@ -382,7 +404,11 @@ export function OwnerWalletScreen({
             AVAILABLE BALANCE
           </AppText>
           <ChangeHighlight changeKey={available}>
-            <AppText variant="display" weight="800" style={{ color: '#FFF8EF', fontSize: 32, lineHeight: 38 }}>
+            <AppText
+              variant="display"
+              weight="800"
+              style={{ color: '#FFF8EF', fontSize: 32, lineHeight: 38 }}
+            >
               {displayMoney(available)}
             </AppText>
           </ChangeHighlight>
@@ -393,7 +419,11 @@ export function OwnerWalletScreen({
                 size={12}
                 color={isVerifiedBank ? '#70CF91' : '#FFD180'}
               />
-              <AppText variant="micro" weight="700" style={{ color: isVerifiedBank ? '#70CF91' : '#FFD180' }}>
+              <AppText
+                variant="micro"
+                weight="700"
+                style={{ color: isVerifiedBank ? '#70CF91' : '#FFD180' }}
+              >
                 {merchantStatus.replace(/_/g, ' ').toUpperCase()}
               </AppText>
             </View>
@@ -430,9 +460,16 @@ export function OwnerWalletScreen({
       </View>
 
       {isRestricted ? (
-        <Card style={{ borderColor: theme.colors.status.danger.border, backgroundColor: theme.colors.status.danger.bg, marginBottom: 12 }}>
+        <Card
+          style={{
+            borderColor: theme.colors.status.danger.border,
+            backgroundColor: theme.colors.status.danger.bg,
+            marginBottom: 12
+          }}
+        >
           <AppText variant="caption" weight="700" color="danger">
-            Withdrawals restricted: {wallet?.withdrawal_restriction_reason || 'Contact Trimmly Admin.'}
+            Withdrawals restricted:{' '}
+            {wallet?.withdrawal_restriction_reason || 'Contact Trimmly Admin.'}
           </AppText>
         </Card>
       ) : null}
@@ -463,7 +500,13 @@ export function OwnerWalletScreen({
               { label: 'Total Withdrawn', val: settled, tone: 'primary' as const },
               { label: 'Refund Deductions', val: refunds, tone: 'danger' as const }
             ].map(tile => (
-              <View key={tile.label} style={[styles.tile, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+              <View
+                key={tile.label}
+                style={[
+                  styles.tile,
+                  { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+                ]}
+              >
                 <AppText variant="micro" color="secondary" weight="700">
                   {tile.label}
                 </AppText>
@@ -492,12 +535,23 @@ export function OwnerWalletScreen({
               </AppText>
             </View>
             {combined && combined.salonCount > 1 ? (
-              <View style={[styles.rowBetween, { marginTop: 8, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border }]}>
+              <View
+                style={[
+                  styles.rowBetween,
+                  {
+                    marginTop: 8,
+                    paddingTop: 8,
+                    borderTopWidth: StyleSheet.hairlineWidth,
+                    borderTopColor: theme.colors.border
+                  }
+                ]}
+              >
                 <AppText variant="caption" weight="700" color="accent">
                   Combined ({combined.salonCount} salons)
                 </AppText>
                 <AppText variant="caption" weight="800">
-                  Avail {formatCompactRupees(combined.availablePaise)} · Pend {formatCompactRupees(combined.pendingPaise)}
+                  Avail {formatCompactRupees(combined.availablePaise)} · Pend{' '}
+                  {formatCompactRupees(combined.pendingPaise)}
                 </AppText>
               </View>
             ) : null}
@@ -511,10 +565,13 @@ export function OwnerWalletScreen({
             Withdraw Money
           </AppText>
           <AppText variant="caption" color="secondary">
-            Available: {formatCurrencyINR(available, 2)} · Min {formatCompactRupees(DEFAULT_PLATFORM_PAYMENT_CONTROLS.minSettlementPaise)} · Max {formatCompactRupees(DEFAULT_PLATFORM_PAYMENT_CONTROLS.maxWithdrawalPaise)}
+            Available: {formatCurrencyINR(available, 2)} · Min{' '}
+            {formatCompactRupees(DEFAULT_PLATFORM_PAYMENT_CONTROLS.minSettlementPaise)} · Max{' '}
+            {formatCompactRupees(DEFAULT_PLATFORM_PAYMENT_CONTROLS.maxWithdrawalPaise)}
           </AppText>
           <AppText variant="caption" color="secondary">
-            Destination: {merchant?.bank_name || 'Bank account'} {formatMaskedBankAccount(merchant?.bank_last4)}
+            Destination: {merchant?.bank_name || 'Bank account'}{' '}
+            {formatMaskedBankAccount(merchant?.bank_last4)}
           </AppText>
           <Input
             label="Withdrawal Amount (₹)"
@@ -531,7 +588,8 @@ export function OwnerWalletScreen({
             onPress={() => setWithdrawRupees((available / 100).toFixed(2))}
           />
           <AppText variant="micro" color="muted">
-            Estimated settlement: T+1 to T+3 business days after verification. Pending earnings and direct salon cash cannot be withdrawn.
+            Estimated settlement: T+1 to T+3 business days after verification. Pending earnings and
+            direct salon cash cannot be withdrawn.
           </AppText>
           <HoldToConfirmButton
             label={submittingWithdraw ? 'Submitting...' : 'Hold to Confirm Withdrawal'}
@@ -544,9 +602,9 @@ export function OwnerWalletScreen({
             subtitle="Tap to view payout timelines and verification details"
           >
             <AppText variant="caption" color="secondary">
-              • Full account numbers are never stored in Trimmly.{'\n'}
-              • Withdrawals require a verified bank account (Razorpay Route KYC).{'\n'}
-              • Direct salon collections are excluded from withdrawable online balance.
+              • Full account numbers are never stored in Trimmly.{'\n'}• Withdrawals require a
+              verified bank account (Razorpay Route KYC).{'\n'}• Direct salon collections are
+              excluded from withdrawable online balance.
             </AppText>
           </ExpandableSection>
         </Card>
@@ -568,7 +626,11 @@ export function OwnerWalletScreen({
               }
             ]}
           />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterRow}
+          >
             {LEDGER_TABS.map(t => {
               const active = ledgerFilter === t.key;
               return (
@@ -583,7 +645,11 @@ export function OwnerWalletScreen({
                     }
                   ]}
                 >
-                  <AppText variant="micro" weight="700" style={{ color: active ? '#21130D' : theme.colors.text }}>
+                  <AppText
+                    variant="micro"
+                    weight="700"
+                    style={{ color: active ? '#21130D' : theme.colors.text }}
+                  >
                     {t.label}
                   </AppText>
                 </TouchableOpacity>
@@ -591,7 +657,13 @@ export function OwnerWalletScreen({
             })}
           </ScrollView>
 
-          <Button label="Download CSV Statement" variant="outline" size="sm" icon="download-outline" onPress={() => void handleExportCsv()} />
+          <Button
+            label="Download CSV Statement"
+            variant="outline"
+            size="sm"
+            icon="download-outline"
+            onPress={() => void handleExportCsv()}
+          />
 
           {filteredLedger.length === 0 ? (
             <Card>
@@ -615,7 +687,8 @@ export function OwnerWalletScreen({
                   </AppText>
                 </View>
                 <AppText variant="micro" color="secondary">
-                  {e.entry_type.replace(/_/g, ' ')} · {new Date(e.created_at).toLocaleString('en-IN')}
+                  {e.entry_type.replace(/_/g, ' ')} ·{' '}
+                  {new Date(e.created_at).toLocaleString('en-IN')}
                 </AppText>
                 {e.provider_reference ? (
                   <AppText variant="micro" color="muted">
@@ -639,14 +712,44 @@ export function OwnerWalletScreen({
               tone={isVerifiedBank ? 'success' : 'warning'}
             />
           </View>
-          <Input label="Account Holder Name" value={holderName} onChangeText={setHolderName} placeholder="Salon Legal Name" />
-          <Input label="Bank Name" value={bankName} onChangeText={setBankName} placeholder="e.g. HDFC Bank" />
-          <Input label="Last 4 Digits Only" value={last4} onChangeText={setLast4} maxLength={4} keyboardType="number-pad" placeholder="1234" />
-          <Input label="IFSC (Masked OK)" value={ifsc} onChangeText={setIfsc} autoCapitalize="characters" placeholder="HDFC0XXXXXX" />
+          <Input
+            label="Account Holder Name"
+            value={holderName}
+            onChangeText={setHolderName}
+            placeholder="Salon Legal Name"
+          />
+          <Input
+            label="Bank Name"
+            value={bankName}
+            onChangeText={setBankName}
+            placeholder="e.g. HDFC Bank"
+          />
+          <Input
+            label="Last 4 Digits Only"
+            value={last4}
+            onChangeText={setLast4}
+            maxLength={4}
+            keyboardType="number-pad"
+            placeholder="1234"
+          />
+          <Input
+            label="IFSC (Masked OK)"
+            value={ifsc}
+            onChangeText={setIfsc}
+            autoCapitalize="characters"
+            placeholder="HDFC0XXXXXX"
+          />
           <AppText variant="micro" color="muted">
-            Full sensitive bank account numbers are never stored in Trimmly. Verified onboarding is handled through Razorpay Route once enabled.
+            Full sensitive bank account numbers are never stored in Trimmly. Verified onboarding is
+            handled through Razorpay Route once enabled.
           </AppText>
-          <Button label={savingBank ? 'Saving...' : 'Update Bank Account'} loading={savingBank} disabled={savingBank} onPress={handleSaveBank} fullWidth />
+          <Button
+            label={savingBank ? 'Saving...' : 'Update Bank Account'}
+            loading={savingBank}
+            disabled={savingBank}
+            onPress={handleSaveBank}
+            fullWidth
+          />
         </Card>
       ) : null}
 
@@ -659,12 +762,26 @@ export function OwnerWalletScreen({
             Trimmly customer convenience fees are strictly excluded from salon service revenue.
           </AppText>
           {[
-            { label: 'Online Service Earnings (Settled + Available)', val: settled + available + processing, color: '#2E7D32' },
+            {
+              label: 'Online Service Earnings (Settled + Available)',
+              val: settled + available + processing,
+              color: '#2E7D32'
+            },
             { label: 'Pending Online Earnings', val: pending, color: '#E4BA68' },
-            { label: 'Direct Salon Collections (Cash/UPI)', val: salonCollections, color: '#6B7280' },
+            {
+              label: 'Direct Salon Collections (Cash/UPI)',
+              val: salonCollections,
+              color: '#6B7280'
+            },
             { label: 'Refund Deductions', val: refunds, color: '#DC2626' }
           ].map(row => {
-            const max = Math.max(1, settled + available + processing, pending, salonCollections, refunds);
+            const max = Math.max(
+              1,
+              settled + available + processing,
+              pending,
+              salonCollections,
+              refunds
+            );
             const pct = Math.round((row.val / max) * 100);
             return (
               <View key={row.label} style={{ gap: 4 }}>
@@ -677,7 +794,9 @@ export function OwnerWalletScreen({
                   </AppText>
                 </View>
                 <View style={[styles.barTrack, { backgroundColor: theme.colors.surfaceMuted }]}>
-                  <View style={[styles.barFill, { width: `${pct}%`, backgroundColor: row.color }]} />
+                  <View
+                    style={[styles.barFill, { width: `${pct}%`, backgroundColor: row.color }]}
+                  />
                 </View>
               </View>
             );
@@ -704,20 +823,71 @@ const styles = StyleSheet.create({
     gap: 14
   },
   watermark: { position: 'absolute', right: -18, bottom: -18 },
-  heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10
+  },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
   heroBalanceBlock: { gap: 4 },
-  heroMetaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginTop: 4 },
-  bankBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
+  heroMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 4
+  },
+  bankBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3
+  },
   heroActionsRow: { flexDirection: 'row', gap: 10 },
-  heroPrimaryBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#E4BA68', borderRadius: 12, paddingVertical: 10 },
-  heroSecondaryBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#241914', borderWidth: 1, borderColor: '#E4BA68', borderRadius: 12, paddingVertical: 10 },
+  heroPrimaryBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#E4BA68',
+    borderRadius: 12,
+    paddingVertical: 10
+  },
+  heroSecondaryBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#241914',
+    borderWidth: 1,
+    borderColor: '#E4BA68',
+    borderRadius: 12,
+    paddingVertical: 10
+  },
   tabWrap: { marginBottom: 14 },
   sectionGap: { gap: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: { flexGrow: 1, flexBasis: '47%', borderRadius: 14, borderWidth: 1, padding: 12, gap: 4 },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  searchInput: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, height: 42, fontSize: 13 },
+  rowBetween: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8
+  },
+  searchInput: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 42,
+    fontSize: 13
+  },
   filterRow: { gap: 8, paddingVertical: 2 },
   filterChip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   barTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },

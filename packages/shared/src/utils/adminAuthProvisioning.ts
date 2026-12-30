@@ -79,7 +79,9 @@ export async function provisionAdminAccountWithAuthorizer(
   if (!isValidAdminProvisionScope(params.newScope)) {
     throw new Error('Please select a valid administrator role before creating the account.');
   }
-  const requestedScope: AdminProvisionScope = params.newScope.trim().toLowerCase() as AdminProvisionScope;
+  const requestedScope: AdminProvisionScope = params.newScope
+    .trim()
+    .toLowerCase() as AdminProvisionScope;
 
   const authorizerClient = createIsolatedAuthClient();
   const signupClient = createIsolatedAuthClient();
@@ -214,7 +216,12 @@ export async function provisionAdminAccountWithAuthorizer(
 
     const verifiedProfile = verifiedRow as unknown as Profile | null;
     const savedScope = verifiedProfile?.admin_scope?.trim().toLowerCase() ?? null;
-    if (verifyErr || !verifiedProfile || verifiedProfile.role !== 'admin' || savedScope !== requestedScope) {
+    if (
+      verifyErr ||
+      !verifiedProfile ||
+      verifiedProfile.role !== 'admin' ||
+      savedScope !== requestedScope
+    ) {
       throw new Error(
         `Role verification failed: expected "${requestedScope}", database returned "${savedScope ?? 'none'}". Account was not activated with the requested role.`
       );

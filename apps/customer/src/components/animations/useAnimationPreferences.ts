@@ -16,7 +16,9 @@ let prefWriteChain: Promise<void> = Promise.resolve();
 function persistPrefs(next: CustomerAnimationPreferences): void {
   prefWriteChain = prefWriteChain
     .then(async () => {
-      await Promise.resolve(customerSupabaseStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next)));
+      await Promise.resolve(
+        customerSupabaseStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next))
+      );
     })
     .catch(() => undefined);
 }

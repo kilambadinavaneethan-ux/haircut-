@@ -42,10 +42,7 @@ export function PasswordRequirements({ password }: { password: string }) {
             size={14}
             color={check.met ? theme.colors.status.success.text : theme.colors.textMuted}
           />
-          <AppText
-            variant="micro"
-            color={check.met ? 'success' : 'secondary'}
-          >
+          <AppText variant="micro" color={check.met ? 'success' : 'secondary'}>
             {check.label}
           </AppText>
         </View>

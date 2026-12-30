@@ -91,7 +91,10 @@ describe('Trimmly Premium Pop-Up Design System', () => {
       'apps/admin/mobile/App.tsx'
     ]) {
       const src = fs.readFileSync(path.join(ROOT, appEntry), 'utf8');
-      assert.ok(src.includes('<TrimlyPopupProvider>'), `Missing TrimlyPopupProvider in ${appEntry}`);
+      assert.ok(
+        src.includes('<TrimlyPopupProvider>'),
+        `Missing TrimlyPopupProvider in ${appEntry}`
+      );
     }
   });
 
@@ -129,7 +132,10 @@ describe('Trimmly Premium Pop-Up Design System', () => {
       'apps/owner/src/services/ownerWebQueueService.ts'
     ]) {
       const src = fs.readFileSync(path.join(ROOT, webFile), 'utf8');
-      assert.ok(!/\bwindow\.(alert|confirm|prompt)\s*\(/.test(src), `Leftover browser dialog in ${webFile}`);
+      assert.ok(
+        !/\bwindow\.(alert|confirm|prompt)\s*\(/.test(src),
+        `Leftover browser dialog in ${webFile}`
+      );
       assert.ok(src.includes('webDialog'), `Missing webDialog import in ${webFile}`);
     }
   });

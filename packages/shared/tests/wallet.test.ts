@@ -135,8 +135,18 @@ test('Ledger reconciliation excludes pending/failed entries and verifies exact b
 
 test('Financial reporting separates ₹100 recharge from ₹5 convenience fee revenue and preserves walk-in/multi-service rules', () => {
   const summary = separateWalletFromConvenienceRevenue([
-    { entry_type: 'topup_credit', status: 'completed', amount_paise: 10000, gift_card_component_paise: 0 },
-    { entry_type: 'booking_fee_debit', status: 'completed', amount_paise: 500, gift_card_component_paise: 0 }
+    {
+      entry_type: 'topup_credit',
+      status: 'completed',
+      amount_paise: 10000,
+      gift_card_component_paise: 0
+    },
+    {
+      entry_type: 'booking_fee_debit',
+      status: 'completed',
+      amount_paise: 500,
+      gift_card_component_paise: 0
+    }
   ]);
   assert.equal(summary.verifiedRechargesPaise, 10000);
   assert.equal(summary.walletConvenienceFeesPaise, 500);
@@ -337,7 +347,7 @@ test('Corrective migration removes all public.admin_users refs and FeesWalletsTa
   }
   assert.ok(fixSql.includes('public.has_admin_permission('));
   assert.ok(fixSql.includes('public.get_active_admin_scope()'));
-  assert.ok(fixSql.includes("account_state"));
+  assert.ok(fixSql.includes('account_state'));
   assert.ok(fixSql.includes('v_adj.requested_by = v_uid'));
   assert.equal(/\(\s*'operations_admin'\s*,\s*'wallet\./.test(fixSql), false);
   assert.equal(/\(\s*'account_admin'\s*,\s*'wallet\./.test(fixSql), false);

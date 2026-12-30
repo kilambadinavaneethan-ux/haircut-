@@ -250,9 +250,7 @@ export function useOwnerOpsActions({
         if (barber.user_id || linkedStaff?.id) {
           setStaffList(prev =>
             prev.filter(
-              s =>
-                s.id !== linkedStaff?.id &&
-                (!barber.user_id || s.user_id !== barber.user_id)
+              s => s.id !== linkedStaff?.id && (!barber.user_id || s.user_id !== barber.user_id)
             )
           );
         }

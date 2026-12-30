@@ -95,9 +95,7 @@ export function LogoApprovalsModal({
           Boolean(shop.pending_logo_path) ||
           Boolean(shop.logo_path);
         if (hasLogo) {
-          const effectiveStatus = shop.pending_logo_path
-            ? 'pending'
-            : shop.logo_status || 'none';
+          const effectiveStatus = shop.pending_logo_path ? 'pending' : shop.logo_status || 'none';
           if (effectiveStatus === statusTab) {
             out.push({
               key: `${shop.id}:logo`,
@@ -133,8 +131,7 @@ export function LogoApprovalsModal({
               status: effectiveStatus,
               activePath: shop.cover_photo_path ?? null,
               pendingPath: shop.pending_cover_photo_path ?? null,
-              sizeBytes:
-                shop.pending_cover_photo_size_bytes ?? shop.cover_photo_size_bytes ?? null,
+              sizeBytes: shop.pending_cover_photo_size_bytes ?? shop.cover_photo_size_bytes ?? null,
               width: shop.pending_cover_photo_width ?? shop.cover_photo_width ?? null,
               height: shop.pending_cover_photo_height ?? shop.cover_photo_height ?? null,
               updatedAt: shop.cover_photo_uploaded_at ?? null,
@@ -264,12 +261,7 @@ export function LogoApprovalsModal({
         </View>
 
         {storageStats ? (
-          <View
-            style={[
-              styles.statsStrip,
-              { backgroundColor: '#381B15', borderColor: '#C9A968' }
-            ]}
-          >
+          <View style={[styles.statsStrip, { backgroundColor: '#381B15', borderColor: '#C9A968' }]}>
             <View style={styles.statCell}>
               <AppText variant="micro" style={{ color: '#E8D5A8' }}>
                 LOGOS ({storageStats.salons_with_logo})
@@ -299,11 +291,13 @@ export function LogoApprovalsModal({
 
         {/* Type Tabs: All | Logos | Shop Photos */}
         <View style={styles.tabsRow}>
-          {([
-            { key: 'all', label: 'All' },
-            { key: 'logo', label: 'Logos' },
-            { key: 'cover', label: 'Shop Photos' }
-          ] as const).map(tab => {
+          {(
+            [
+              { key: 'all', label: 'All' },
+              { key: 'logo', label: 'Logos' },
+              { key: 'cover', label: 'Shop Photos' }
+            ] as const
+          ).map(tab => {
             const active = typeTab === tab.key;
             return (
               <TouchableOpacity
@@ -376,7 +370,7 @@ export function LogoApprovalsModal({
           renderItem={({ item }) => {
             const ownerName = ownerMap?.[item.shop.owner_id]?.full_name || 'Salon Owner';
             const submittedUrl = item.pendingPath
-              ? previewUrls[`${item.imageType}:${item.pendingPath}`] ?? null
+              ? (previewUrls[`${item.imageType}:${item.pendingPath}`] ?? null)
               : null;
             const approvedUrl =
               (item.activePath ? previewUrls[`${item.imageType}:${item.activePath}`] : null) ??
@@ -398,7 +392,8 @@ export function LogoApprovalsModal({
                       {item.shop.name}
                     </AppText>
                     <AppText variant="caption" color="secondary">
-                      {item.imageType === 'logo' ? 'Salon Logo' : 'Shop Cover Photo'} · Owner: {ownerName}
+                      {item.imageType === 'logo' ? 'Salon Logo' : 'Shop Cover Photo'} · Owner:{' '}
+                      {ownerName}
                     </AppText>
                   </View>
                   <View style={styles.statusWrap}>
@@ -433,7 +428,11 @@ export function LogoApprovalsModal({
                       {item.imageType === 'logo' ? (
                         <SalonLogo name={item.shop.name} uri={submittedUrl} size={64} />
                       ) : submittedUrl ? (
-                        <Image source={{ uri: submittedUrl }} style={styles.coverThumb} resizeMode="cover" />
+                        <Image
+                          source={{ uri: submittedUrl }}
+                          style={styles.coverThumb}
+                          resizeMode="cover"
+                        />
                       ) : (
                         <View style={styles.coverThumbEmpty} />
                       )}
@@ -456,7 +455,11 @@ export function LogoApprovalsModal({
                     {item.imageType === 'logo' ? (
                       <SalonLogo name={item.shop.name} uri={approvedUrl} size={64} />
                     ) : approvedUrl ? (
-                      <Image source={{ uri: approvedUrl }} style={styles.coverThumb} resizeMode="cover" />
+                      <Image
+                        source={{ uri: approvedUrl }}
+                        style={styles.coverThumb}
+                        resizeMode="cover"
+                      />
                     ) : (
                       <View style={styles.coverThumbEmpty} />
                     )}
@@ -516,7 +519,7 @@ export function LogoApprovalsModal({
                         />
                       </>
                     ) : null}
-                    {(item.activePath || item.pendingPath) ? (
+                    {item.activePath || item.pendingPath ? (
                       <Button
                         label="Remove"
                         variant="ghost"

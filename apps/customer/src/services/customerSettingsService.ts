@@ -85,15 +85,13 @@ function normalizeSettings(raw: unknown): CustomerSettings {
     distanceUnit: obj.distanceUnit === 'mi' ? 'mi' : 'km',
     pushNotificationsEnabled:
       typeof obj.pushNotificationsEnabled === 'boolean' ? obj.pushNotificationsEnabled : true,
-    notifAppointments:
-      typeof obj.notifAppointments === 'boolean' ? obj.notifAppointments : true,
+    notifAppointments: typeof obj.notifAppointments === 'boolean' ? obj.notifAppointments : true,
     notifPayments: typeof obj.notifPayments === 'boolean' ? obj.notifPayments : true,
     notifWallet: typeof obj.notifWallet === 'boolean' ? obj.notifWallet : true,
     notifRewards: typeof obj.notifRewards === 'boolean' ? obj.notifRewards : true,
     notifFavourites: typeof obj.notifFavourites === 'boolean' ? obj.notifFavourites : true,
     notifOffers: typeof obj.notifOffers === 'boolean' ? obj.notifOffers : false,
-    notifAnnouncements:
-      typeof obj.notifAnnouncements === 'boolean' ? obj.notifAnnouncements : true
+    notifAnnouncements: typeof obj.notifAnnouncements === 'boolean' ? obj.notifAnnouncements : true
   };
 }
 

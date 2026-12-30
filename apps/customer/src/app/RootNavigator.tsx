@@ -106,7 +106,9 @@ export function RootNavigator({ onBack, onHomeVisibilityChange }: RootNavigatorP
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const [mapNavigationOffset, setMapNavigationOffset] = useState<number>();
-  const [mapNavigationHeight, setMapNavigationHeight] = useState<number>(TAB_BAR_METRICS.barMinHeight);
+  const [mapNavigationHeight, setMapNavigationHeight] = useState<number>(
+    TAB_BAR_METRICS.barMinHeight
+  );
   const [splashVisible, setSplashVisible] = useState(true);
   const finishSplash = useCallback(() => setSplashVisible(false), []);
   const [introCompleted, setIntroCompleted] = useState<boolean | null>(null);
@@ -1218,7 +1220,15 @@ export function RootNavigator({ onBack, onHomeVisibilityChange }: RootNavigatorP
           errorMessage={discovery.errorMessage}
           mapNavigationHeight={mapNavigationHeight}
           onMapNavigationOffset={setMapNavigationOffset}
-          mapActive={currentTab === 'home' && !detailModalVisible && !notificationsVisible && !favouritesScreenVisible && !giftCardsVisible && !walletScreenVisible && !floatingMenu.isOpen}
+          mapActive={
+            currentTab === 'home' &&
+            !detailModalVisible &&
+            !notificationsVisible &&
+            !favouritesScreenVisible &&
+            !giftCardsVisible &&
+            !walletScreenVisible &&
+            !floatingMenu.isOpen
+          }
           mapPoll={settings.autoRefreshLiveQueue}
           shopViewMode={discovery.shopViewMode}
           onChangeViewMode={discovery.setShopViewMode}

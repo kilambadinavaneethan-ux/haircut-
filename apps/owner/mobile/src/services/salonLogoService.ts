@@ -60,16 +60,15 @@ function uint8ToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-async function readFileBytesAndSize(uri: string): Promise<{ bytes: Uint8Array; sizeBytes: number }> {
+async function readFileBytesAndSize(
+  uri: string
+): Promise<{ bytes: Uint8Array; sizeBytes: number }> {
   const file = new File(uri);
   const bytes = await file.bytes();
   return { bytes, sizeBytes: bytes.length };
 }
 
-async function ensureActiveOwnerSession(
-  action: string,
-  imageType: SalonImageType
-): Promise<void> {
+async function ensureActiveOwnerSession(action: string, imageType: SalonImageType): Promise<void> {
   const supabase = getSupabaseClient();
   const { data, error } = await supabase.auth.getSession();
   if (error || !data?.session?.access_token) {
@@ -362,7 +361,11 @@ export async function uploadOptimizedSalonLogo(
   payload: OptimizedSalonLogoPayload,
   onProgress?: SalonLogoProgressCallback
 ): Promise<{ pending_logo_path: string; size_bytes: number; width: number; height: number }> {
-  const res = await uploadOptimizedSalonImage(shopId, { ...payload, imageType: 'logo' }, onProgress);
+  const res = await uploadOptimizedSalonImage(
+    shopId,
+    { ...payload, imageType: 'logo' },
+    onProgress
+  );
   return {
     pending_logo_path: res.pending_path,
     size_bytes: res.size_bytes,

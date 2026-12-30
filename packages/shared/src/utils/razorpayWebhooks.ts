@@ -137,7 +137,11 @@ export function evaluateWebhookHealth(snapshot: WebhookHealthSnapshot): {
   label: string;
   detail: string;
 } {
-  if (snapshot.failedEvents > 0 || snapshot.reconciliationRequiredEvents > 0 || snapshot.openDisputes > 0) {
+  if (
+    snapshot.failedEvents > 0 ||
+    snapshot.reconciliationRequiredEvents > 0 ||
+    snapshot.openDisputes > 0
+  ) {
     const parts: string[] = [];
     if (snapshot.failedEvents > 0) parts.push(`${snapshot.failedEvents} failed`);
     if (snapshot.reconciliationRequiredEvents > 0) {
@@ -174,7 +178,13 @@ export function evaluateWebhookHealth(snapshot: WebhookHealthSnapshot): {
 export interface StagingWebhookTestScenario {
   id: string;
   title: string;
-  eventType: RazorpayWebhookEventType | 'invalid_signature' | 'duplicate_replay' | 'amount_mismatch' | 'offline_return' | 'maintenance_mode';
+  eventType:
+    | RazorpayWebhookEventType
+    | 'invalid_signature'
+    | 'duplicate_replay'
+    | 'amount_mismatch'
+    | 'offline_return'
+    | 'maintenance_mode';
   source: WebhookSource;
   expectedOutcome: string;
 }
@@ -213,7 +223,8 @@ export const STAGING_WEBHOOK_TEST_SCENARIOS: readonly StagingWebhookTestScenario
     title: 'Wallet Recharge Captured',
     eventType: 'payment.captured',
     source: 'wallet_topup',
-    expectedOutcome: 'Atomically credits deposited cash (NOT platform revenue) + sends notification.'
+    expectedOutcome:
+      'Atomically credits deposited cash (NOT platform revenue) + sends notification.'
   },
   {
     id: 'wh_wallet_duplicate_replay',
@@ -276,14 +287,16 @@ export const STAGING_WEBHOOK_TEST_SCENARIOS: readonly StagingWebhookTestScenario
     title: 'Dispute Won / Lost Lifecycle',
     eventType: 'payment.dispute.won',
     source: 'checkout',
-    expectedOutcome: 'Updates dispute status cleanly with audit trail; never modifies balances blindly.'
+    expectedOutcome:
+      'Updates dispute status cleanly with audit trail; never modifies balances blindly.'
   },
   {
     id: 'wh_app_closed_return',
     title: 'Customer Closes App Mid-Payment',
     eventType: 'offline_return',
     source: 'checkout',
-    expectedOutcome: 'Webhook confirms server-side; Payments screen updates via Realtime + AppState.'
+    expectedOutcome:
+      'Webhook confirms server-side; Payments screen updates via Realtime + AppState.'
   }
 ];
 

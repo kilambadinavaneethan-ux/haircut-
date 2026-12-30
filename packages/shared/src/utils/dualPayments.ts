@@ -32,11 +32,7 @@ export type MerchantVerificationStatus =
   | 'settlement_failed';
 
 export type SettlementScheduleMode =
-  | 'automatic'
-  | 'daily'
-  | 'weekly'
-  | 'manual_request'
-  | 'admin_approved';
+  'automatic' | 'daily' | 'weekly' | 'manual_request' | 'admin_approved';
 
 export type OwnerLedgerEntryType =
   | 'online_service_pending_credit'
@@ -53,12 +49,7 @@ export type OwnerLedgerEntryType =
   | 'admin_adjustment';
 
 export type OwnerSettlementStatus =
-  | 'requested'
-  | 'pending_approval'
-  | 'processing'
-  | 'completed'
-  | 'failed'
-  | 'cancelled';
+  'requested' | 'pending_approval' | 'processing' | 'completed' | 'failed' | 'cancelled';
 
 export interface PlatformPaymentControls {
   onlinePaymentsEnabled: boolean;
@@ -157,8 +148,7 @@ export function resolveEffectivePaymentControls(params: {
 }): EffectivePaymentControls {
   const { platform, salon, merchantStatus = 'not_configured' } = params;
 
-  const payAtSalonEnabled =
-    platform.payAtSalonEnabled && (salon?.payAtSalonEnabled ?? true);
+  const payAtSalonEnabled = platform.payAtSalonEnabled && (salon?.payAtSalonEnabled ?? true);
 
   let fullOnlineUnavailableReason: string | null = null;
   let fullOnlinePaymentEnabled =
@@ -379,12 +369,7 @@ export function buildDualCheckoutButtonLabel(params: {
 }
 
 export type BookingFundingSource =
-  | 'razorpay'
-  | 'trimly_wallet'
-  | 'wallet_plus_razorpay'
-  | 'salon_direct'
-  | 'promo_credits'
-  | 'free';
+  'razorpay' | 'trimly_wallet' | 'wallet_plus_razorpay' | 'salon_direct' | 'promo_credits' | 'free';
 
 export interface CustomWalletAllocationInput extends DualPaymentCalculationInput {
   /** Optional explicit wallet amount requested by customer (integer paise). Null = use max eligible. */
@@ -586,8 +571,7 @@ export function buildWalletCheckoutButtonLabel(params: {
 }): string {
   if (params.busy) return 'Processing...';
   const suffix = params.bookingKind === 'appointment' ? 'Confirm' : 'Join Queue';
-  const longSuffix =
-    params.bookingKind === 'appointment' ? 'Confirm Appointment' : 'Join Queue';
+  const longSuffix = params.bookingKind === 'appointment' ? 'Confirm Appointment' : 'Join Queue';
 
   if (params.razorpayDuePaise > 0) {
     return `Pay ${formatCompactRupees(params.razorpayDuePaise)} & ${longSuffix}`;
@@ -817,10 +801,14 @@ export function calculateDualPaymentRefundAllocation(params: {
   const valid = requested > 0 && requested <= refundableRemaining;
   const totalRefundPaise = Math.min(requested, refundableRemaining);
 
-  const feeTarget = params.includeFeeInRefund !== false
-    ? Math.min(totalRefundPaise, clampPaise(params.convenienceFeePaise))
-    : 0;
-  const serviceTarget = Math.max(0, Math.min(clampPaise(params.serviceAmountPaise), totalRefundPaise - feeTarget));
+  const feeTarget =
+    params.includeFeeInRefund !== false
+      ? Math.min(totalRefundPaise, clampPaise(params.convenienceFeePaise))
+      : 0;
+  const serviceTarget = Math.max(
+    0,
+    Math.min(clampPaise(params.serviceAmountPaise), totalRefundPaise - feeTarget)
+  );
 
   let ownerPendingReversalPaise = 0;
   let ownerAvailableReversalPaise = 0;
@@ -861,20 +849,32 @@ export function validateOwnerSettlementRequest(params: {
   manualRequestsEnabled: boolean;
 }): { allowed: boolean; error: string | null } {
   if (!params.manualRequestsEnabled) {
-    return { allowed: false, error: 'Manual withdrawal requests are currently disabled by Trimmly.' };
+    return {
+      allowed: false,
+      error: 'Manual withdrawal requests are currently disabled by Trimmly.'
+    };
   }
   if (!isMerchantEligibleForOnlineServices(params.merchantStatus, true)) {
-    return { allowed: false, error: 'Complete bank account verification before requesting a settlement.' };
+    return {
+      allowed: false,
+      error: 'Complete bank account verification before requesting a settlement.'
+    };
   }
   const req = Math.round(params.requestedPaise);
   if (!Number.isSafeInteger(req) || req <= 0) {
     return { allowed: false, error: 'Enter a valid settlement amount.' };
   }
   if (req < params.minSettlementPaise) {
-    return { allowed: false, error: `Minimum settlement amount is ${formatCompactRupees(params.minSettlementPaise)}.` };
+    return {
+      allowed: false,
+      error: `Minimum settlement amount is ${formatCompactRupees(params.minSettlementPaise)}.`
+    };
   }
   if (req > params.maxWithdrawalPaise) {
-    return { allowed: false, error: `Maximum withdrawal amount is ${formatCompactRupees(params.maxWithdrawalPaise)}.` };
+    return {
+      allowed: false,
+      error: `Maximum withdrawal amount is ${formatCompactRupees(params.maxWithdrawalPaise)}.`
+    };
   }
   if (req > clampPaise(params.availablePaise)) {
     return { allowed: false, error: 'Requested amount exceeds available online earnings.' };
@@ -967,12 +967,19 @@ export function buildDualPaymentNotifications(params: {
  * Validates that an Admin payment settings update does not leave checkout with zero valid options.
  */
 export function validatePlatformPaymentControlUpdate(
-  next: Pick<PlatformPaymentControls, 'onlinePaymentsEnabled' | 'payAtSalonEnabled' | 'fullOnlinePaymentEnabled' | 'convenienceFeeEnabled'>
+  next: Pick<
+    PlatformPaymentControls,
+    | 'onlinePaymentsEnabled'
+    | 'payAtSalonEnabled'
+    | 'fullOnlinePaymentEnabled'
+    | 'convenienceFeeEnabled'
+  >
 ): { valid: boolean; error: string | null } {
   if (!next.payAtSalonEnabled && !next.fullOnlinePaymentEnabled) {
     return {
       valid: false,
-      error: 'At least one booking payment option (Pay at Salon or Full Online) must remain enabled.'
+      error:
+        'At least one booking payment option (Pay at Salon or Full Online) must remain enabled.'
     };
   }
   if (!next.onlinePaymentsEnabled && next.fullOnlinePaymentEnabled && !next.payAtSalonEnabled) {
@@ -1007,7 +1014,10 @@ export type OwnerEarningsTabKey = (typeof OWNER_EARNINGS_TABS)[number];
  * Reconciles owner wallet balances against immutable ledger entries.
  */
 export function reconcileOwnerWalletLedger(
-  wallet: Pick<OwnerWalletSnapshot, 'pendingPaise' | 'availablePaise' | 'processingPaise' | 'settledTotalPaise'>,
+  wallet: Pick<
+    OwnerWalletSnapshot,
+    'pendingPaise' | 'availablePaise' | 'processingPaise' | 'settledTotalPaise'
+  >,
   entries: readonly { entryType: OwnerLedgerEntryType; amountPaise: number }[]
 ): {
   ledgerPendingPaise: number;

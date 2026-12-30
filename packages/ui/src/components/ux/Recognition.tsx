@@ -76,7 +76,11 @@ export function RecentSearchList({
           </AppText>
         </Pressable>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chipsRow}
+      >
         {items.map(term => (
           <Pressable
             key={term}
@@ -106,7 +110,13 @@ const styles = StyleSheet.create({
     gap: 4
   },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  iconWrap: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  iconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
   badge: { borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1 },
   recentWrap: { gap: 6 },
   recentHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

@@ -100,7 +100,11 @@ export function FloatingWalletCard({
       <View style={styles.walletTop}>
         <View style={styles.walletLabelRow}>
           <Ionicons name="wallet-outline" size={14} color="#E7BA68" />
-          <AppText variant="micro" weight="800" style={{ color: '#E7BA68', letterSpacing: 0.8, flexShrink: 1 }}>
+          <AppText
+            variant="micro"
+            weight="800"
+            style={{ color: '#E7BA68', letterSpacing: 0.8, flexShrink: 1 }}
+          >
             {isTa ? 'டிரிம்லி பணப்பை' : 'TRIMMLY WALLET'}
           </AppText>
           {wallet.isTestMode ? (
@@ -319,11 +323,7 @@ export function FloatingQuickPreferenceSheet({
   onSelectTheme: (next: ThemePreference) => void;
 }) {
   return (
-    <ModalSheet
-      visible={mode !== null}
-      onClose={onClose}
-      title="Appearance & Theme"
-    >
+    <ModalSheet visible={mode !== null} onClose={onClose} title="Appearance & Theme">
       {mode === 'appearance' ? (
         <View style={{ gap: 8 }}>
           {(

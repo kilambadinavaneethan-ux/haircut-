@@ -74,22 +74,124 @@ export interface StagingPersonaSpec {
 }
 
 export const STAGING_TEST_PERSONAS: readonly StagingPersonaSpec[] = [
-  { key: 'cust_male', label: 'Male Customer', role: 'customer', emailAlias: 'customer.male', notes: 'Standard male customer profile' },
-  { key: 'cust_female', label: 'Female Customer', role: 'customer', emailAlias: 'customer.female', notes: 'Standard female customer profile' },
-  { key: 'cust_new', label: 'New Customer', role: 'customer', emailAlias: 'customer.new', notes: 'Zero history, onboarding verification' },
-  { key: 'cust_wallet', label: 'Customer w/ Wallet Balance', role: 'customer', emailAlias: 'customer.wallet', notes: 'Preloaded simulated Trimmly Cash' },
-  { key: 'cust_appt', label: 'Customer w/ Appointments', role: 'customer', emailAlias: 'customer.appointments', notes: 'Upcoming & completed appointments' },
-  { key: 'cust_rewards', label: 'Customer w/ Reward Credits', role: 'customer', emailAlias: 'customer.rewards', notes: 'Eligible reward credits for checkout' },
-  { key: 'owner_single', label: 'Salon Owner', role: 'owner', emailAlias: 'owner.primary', notes: 'Owns 1 active salon' },
-  { key: 'owner_multi', label: 'Multi-Salon Owner', role: 'owner', emailAlias: 'owner.multi', notes: 'Owns 3 salons for switching tests' },
-  { key: 'staff_active', label: 'Staff Member', role: 'staff', emailAlias: 'staff.active', notes: 'Active TR-ST worker profile' },
-  { key: 'staff_former', label: 'Former Staff Member', role: 'staff', emailAlias: 'staff.former', notes: 'Removed from salon, preserved history' },
-  { key: 'admin_super', label: 'Super Admin', role: 'admin', adminScope: 'super_admin', emailAlias: 'admin.super', notes: 'Full platform & Testing Center access' },
-  { key: 'admin_ops', label: 'Operations Admin', role: 'admin', adminScope: 'operations_admin', emailAlias: 'admin.operations', notes: 'Shops, queues & workforce access' },
-  { key: 'admin_finance', label: 'Finance Admin', role: 'admin', adminScope: 'finance_admin', emailAlias: 'admin.finance', notes: 'Fees, wallets & settlements access' },
-  { key: 'admin_support', label: 'Support Admin', role: 'admin', adminScope: 'support_admin', emailAlias: 'admin.support', notes: 'Support tickets & reviews access' },
-  { key: 'admin_account', label: 'Account Admin', role: 'admin', adminScope: 'account_admin', emailAlias: 'admin.account', notes: 'User account provisioning access' },
-  { key: 'admin_analytics', label: 'Analytics Admin', role: 'admin', adminScope: 'analytics_admin', emailAlias: 'admin.analytics', notes: 'Read-only analytics & reports access' }
+  {
+    key: 'cust_male',
+    label: 'Male Customer',
+    role: 'customer',
+    emailAlias: 'customer.male',
+    notes: 'Standard male customer profile'
+  },
+  {
+    key: 'cust_female',
+    label: 'Female Customer',
+    role: 'customer',
+    emailAlias: 'customer.female',
+    notes: 'Standard female customer profile'
+  },
+  {
+    key: 'cust_new',
+    label: 'New Customer',
+    role: 'customer',
+    emailAlias: 'customer.new',
+    notes: 'Zero history, onboarding verification'
+  },
+  {
+    key: 'cust_wallet',
+    label: 'Customer w/ Wallet Balance',
+    role: 'customer',
+    emailAlias: 'customer.wallet',
+    notes: 'Preloaded simulated Trimmly Cash'
+  },
+  {
+    key: 'cust_appt',
+    label: 'Customer w/ Appointments',
+    role: 'customer',
+    emailAlias: 'customer.appointments',
+    notes: 'Upcoming & completed appointments'
+  },
+  {
+    key: 'cust_rewards',
+    label: 'Customer w/ Reward Credits',
+    role: 'customer',
+    emailAlias: 'customer.rewards',
+    notes: 'Eligible reward credits for checkout'
+  },
+  {
+    key: 'owner_single',
+    label: 'Salon Owner',
+    role: 'owner',
+    emailAlias: 'owner.primary',
+    notes: 'Owns 1 active salon'
+  },
+  {
+    key: 'owner_multi',
+    label: 'Multi-Salon Owner',
+    role: 'owner',
+    emailAlias: 'owner.multi',
+    notes: 'Owns 3 salons for switching tests'
+  },
+  {
+    key: 'staff_active',
+    label: 'Staff Member',
+    role: 'staff',
+    emailAlias: 'staff.active',
+    notes: 'Active TR-ST worker profile'
+  },
+  {
+    key: 'staff_former',
+    label: 'Former Staff Member',
+    role: 'staff',
+    emailAlias: 'staff.former',
+    notes: 'Removed from salon, preserved history'
+  },
+  {
+    key: 'admin_super',
+    label: 'Super Admin',
+    role: 'admin',
+    adminScope: 'super_admin',
+    emailAlias: 'admin.super',
+    notes: 'Full platform & Testing Center access'
+  },
+  {
+    key: 'admin_ops',
+    label: 'Operations Admin',
+    role: 'admin',
+    adminScope: 'operations_admin',
+    emailAlias: 'admin.operations',
+    notes: 'Shops, queues & workforce access'
+  },
+  {
+    key: 'admin_finance',
+    label: 'Finance Admin',
+    role: 'admin',
+    adminScope: 'finance_admin',
+    emailAlias: 'admin.finance',
+    notes: 'Fees, wallets & settlements access'
+  },
+  {
+    key: 'admin_support',
+    label: 'Support Admin',
+    role: 'admin',
+    adminScope: 'support_admin',
+    emailAlias: 'admin.support',
+    notes: 'Support tickets & reviews access'
+  },
+  {
+    key: 'admin_account',
+    label: 'Account Admin',
+    role: 'admin',
+    adminScope: 'account_admin',
+    emailAlias: 'admin.account',
+    notes: 'User account provisioning access'
+  },
+  {
+    key: 'admin_analytics',
+    label: 'Analytics Admin',
+    role: 'admin',
+    adminScope: 'analytics_admin',
+    emailAlias: 'admin.analytics',
+    notes: 'Read-only analytics & reports access'
+  }
 ] as const;
 
 export type PaymentSimulationScenario =
@@ -158,7 +260,8 @@ export function computeReleaseReadiness(input: ReleaseReadinessInput): ReleaseRe
   if (input.highPriorityIssues > 0) {
     reasons.push(`${input.highPriorityIssues} non-critical/high-priority issue(s) open.`);
   }
-  if (input.untestedFeatures > 0) reasons.push(`${input.untestedFeatures} feature(s) still untested.`);
+  if (input.untestedFeatures > 0)
+    reasons.push(`${input.untestedFeatures} feature(s) still untested.`);
 
   if (reasons.length > 0) {
     return { status: 'YELLOW', passRatePercent, blockedForProduction: true, reasons };

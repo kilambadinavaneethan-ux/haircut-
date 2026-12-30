@@ -41,10 +41,18 @@ export function TransactionDetailModal({
   const sign = transaction.direction === 'credit' ? '+' : '-';
 
   return (
-    <Modal visible={Boolean(transaction)} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal
+      visible={Boolean(transaction)}
+      animationType="slide"
+      transparent
+      onRequestClose={onClose}
+    >
       <View style={styles.backdrop}>
         <TouchableOpacity style={styles.dismissArea} activeOpacity={1} onPress={onClose} />
-        <View accessibilityViewIsModal style={[styles.sheet, { backgroundColor: theme.colors.background }]}>
+        <View
+          accessibilityViewIsModal
+          style={[styles.sheet, { backgroundColor: theme.colors.background }]}
+        >
           <View style={[styles.handle, { backgroundColor: theme.colors.borderStrong }]} />
           <View style={styles.headerRow}>
             <AppText variant="heading" weight="800">
@@ -52,7 +60,10 @@ export function TransactionDetailModal({
             </AppText>
             <TouchableOpacity
               onPress={onClose}
-              style={[styles.closeBtn, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
+              style={[
+                styles.closeBtn,
+                { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+              ]}
               hitSlop={8}
             >
               <Ionicons name="close" size={20} color={theme.colors.text} />
@@ -98,7 +109,10 @@ export function TransactionDetailModal({
               ]}
             >
               <DetailRow label="Transaction ID" value={transaction.id} />
-              <DetailRow label="Transaction Type" value={transaction.entry_type.replace(/_/g, ' ')} />
+              <DetailRow
+                label="Transaction Type"
+                value={transaction.entry_type.replace(/_/g, ' ')}
+              />
               <DetailRow label="Status" value={transaction.status.toUpperCase()} />
               <DetailRow
                 label="Balance Before"
@@ -117,7 +131,10 @@ export function TransactionDetailModal({
                 value={formatCurrencyINR(transaction.credits_component_paise, 2)}
               />
               {transaction.payment_method ? (
-                <DetailRow label="Payment Method" value={transaction.payment_method.toUpperCase()} />
+                <DetailRow
+                  label="Payment Method"
+                  value={transaction.payment_method.toUpperCase()}
+                />
               ) : null}
               {transaction.related_booking_id ? (
                 <DetailRow label="Booking Reference" value={transaction.related_booking_id} />

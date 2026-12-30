@@ -223,7 +223,13 @@ export function StaffProfessionalsModal({
             value={statusFilter}
             onChange={v => setStatusFilter(v as 'all' | WorkerVerificationStatus)}
           />
-          <Button label="Search" variant="outline" size="sm" icon="search" onPress={() => void load()} />
+          <Button
+            label="Search"
+            variant="outline"
+            size="sm"
+            icon="search"
+            onPress={() => void load()}
+          />
 
           {errorMsg ? <ErrorBanner message={errorMsg} onRetry={() => void load()} /> : null}
 
@@ -243,7 +249,9 @@ export function StaffProfessionalsModal({
                   <Card key={item.id} style={styles.itemCard}>
                     <View style={styles.itemTop}>
                       <View style={styles.itemIdentity}>
-                        <AppText variant="body" weight="700">{item.full_name}</AppText>
+                        <AppText variant="body" weight="700">
+                          {item.full_name}
+                        </AppText>
                         <AppText variant="caption" color="accent" weight="700">
                           {item.worker_id}
                         </AppText>
@@ -256,10 +264,13 @@ export function StaffProfessionalsModal({
                       </View>
                     </View>
                     <AppText variant="micro" color="secondary">
-                      Score: {item.professional_score != null ? `${Math.round(item.professional_score)}%` : '—'} ·{' '}
-                      Reviews: {item.verified_review_count} ·{' '}
-                      Exp: {formatMonthsExperience(item.verified_experience_months)} ·{' '}
-                      Shops: {item.shops_worked} · Pending reqs: {item.pending_requests}
+                      Score:{' '}
+                      {item.professional_score != null
+                        ? `${Math.round(item.professional_score)}%`
+                        : '—'}{' '}
+                      · Reviews: {item.verified_review_count} · Exp:{' '}
+                      {formatMonthsExperience(item.verified_experience_months)} · Shops:{' '}
+                      {item.shops_worked} · Pending reqs: {item.pending_requests}
                     </AppText>
                     {canModify ? (
                       <View style={styles.actionsRight}>

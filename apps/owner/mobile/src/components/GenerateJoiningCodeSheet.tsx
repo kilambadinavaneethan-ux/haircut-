@@ -3,7 +3,16 @@ import { Pressable, Share, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { formatShopJoinCode, StaffJoinCodeRole } from '@quickcut/shared';
-import { AppText, Button, Card, ErrorBanner, Input, ModalSheet, useTheme, trimlyAlert } from '@quickcut/ui';
+import {
+  AppText,
+  Button,
+  Card,
+  ErrorBanner,
+  Input,
+  ModalSheet,
+  useTheme,
+  trimlyAlert
+} from '@quickcut/ui';
 import { generateOwnerJoinCode } from '../services/ownerOperationsService';
 import { formatSwitchCodeDateTime } from './SwitchCodesList';
 
@@ -163,16 +172,28 @@ export function GenerateJoiningCodeSheet({
 
           <View style={[styles.metaBox, { borderColor: theme.colors.border }]}>
             <View style={styles.metaRow}>
-              <AppText variant="caption" color="secondary">Salon</AppText>
-              <AppText variant="body" weight="700">{shopName}</AppText>
+              <AppText variant="caption" color="secondary">
+                Salon
+              </AppText>
+              <AppText variant="body" weight="700">
+                {shopName}
+              </AppText>
             </View>
             <View style={styles.metaRow}>
-              <AppText variant="caption" color="secondary">Role</AppText>
-              <AppText variant="body" weight="700">{generated.roleLabel}</AppText>
+              <AppText variant="caption" color="secondary">
+                Role
+              </AppText>
+              <AppText variant="body" weight="700">
+                {generated.roleLabel}
+              </AppText>
             </View>
             <View style={styles.metaRow}>
-              <AppText variant="caption" color="secondary">Valid for</AppText>
-              <AppText variant="body" weight="700">{generated.validityLabel}</AppText>
+              <AppText variant="caption" color="secondary">
+                Valid for
+              </AppText>
+              <AppText variant="body" weight="700">
+                {generated.validityLabel}
+              </AppText>
             </View>
           </View>
 
@@ -254,7 +275,10 @@ export function GenerateJoiningCodeSheet({
                       setRole(opt.value);
                       setRoleDropdownOpen(false);
                     }}
-                    style={[styles.dropdownOption, { borderBottomColor: theme.colors.borderSubtle }]}
+                    style={[
+                      styles.dropdownOption,
+                      { borderBottomColor: theme.colors.borderSubtle }
+                    ]}
                   >
                     <AppText variant="body" weight={role === opt.value ? '700' : '500'}>
                       {opt.label}
@@ -315,7 +339,10 @@ export function GenerateJoiningCodeSheet({
                       setValidMinutes(opt.minutes);
                       setValidityDropdownOpen(false);
                     }}
-                    style={[styles.dropdownOption, { borderBottomColor: theme.colors.borderSubtle }]}
+                    style={[
+                      styles.dropdownOption,
+                      { borderBottomColor: theme.colors.borderSubtle }
+                    ]}
                   >
                     <AppText variant="body" weight={validMinutes === opt.minutes ? '700' : '500'}>
                       {opt.label}

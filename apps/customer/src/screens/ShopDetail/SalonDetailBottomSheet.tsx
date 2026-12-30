@@ -340,7 +340,9 @@ export function SalonDetailBottomSheet({
   // Fixed footer sits in normal flex flow below the ScrollView (zero physical overlap);
   // scale small breathing room from measured footer height without double blank space.
   const contentBottomPadding =
-    footer && !flowFooter ? Math.max(20, Math.min(36, Math.round((footerHeight || 96) * 0.28))) : 28;
+    footer && !flowFooter
+      ? Math.max(20, Math.min(36, Math.round((footerHeight || 96) * 0.28)))
+      : 28;
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={animateClose}>

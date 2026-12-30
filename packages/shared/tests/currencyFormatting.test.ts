@@ -43,7 +43,9 @@ test('normalizeCurrencyInMessage fixes legacy decimals without touching phones, 
     '₹100.00 added to your Trimmly Wallet.'
   );
   assert.equal(
-    normalizeCurrencyInMessage('Paid ₹123456.75000 for TR-BK-102345 on 27 Dec 2026 OTP 482910 call 9876543210'),
+    normalizeCurrencyInMessage(
+      'Paid ₹123456.75000 for TR-BK-102345 on 27 Dec 2026 OTP 482910 call 9876543210'
+    ),
     'Paid ₹1,23,456.75 for TR-BK-102345 on 27 Dec 2026 OTP 482910 call 9876543210'
   );
   assert.equal(
@@ -103,7 +105,9 @@ test('Notification display normalizes legacy wallet decimals and preserves separ
 });
 
 test('SQL migration 20261227000006 eliminates bare /100.0::text and keeps idempotency', () => {
-  const sql = read('supabase/migrations/20261227000006_fix_wallet_notification_currency_format.sql');
+  const sql = read(
+    'supabase/migrations/20261227000006_fix_wallet_notification_currency_format.sql'
+  );
   const executableSql = sql
     .split('\n')
     .filter(line => !line.trimStart().startsWith('--'))

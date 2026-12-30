@@ -264,9 +264,7 @@ export function sanitizeLocationError(err: unknown): string {
   if (lower.includes('permission') || lower.includes('forbidden')) {
     return 'You do not have permission to perform this action.';
   }
-  return raw && raw.length < 180
-    ? raw
-    : 'Unable to complete verification. Please try again.';
+  return raw && raw.length < 180 ? raw : 'Unable to complete verification. Please try again.';
 }
 
 export const TEMP_ACCESS_REASON_OPTIONS: ReadonlyArray<{
@@ -398,10 +396,7 @@ export interface EffectiveWorkforcePolicy {
   override_mode: SalonOverrideMode;
   effective_enabled: boolean;
   effective_reason:
-    | 'global_master_off'
-    | 'salon_override_disabled'
-    | 'salon_override_enabled'
-    | 'global_master_on';
+    'global_master_off' | 'salon_override_disabled' | 'salon_override_enabled' | 'global_master_on';
   gps_verification_enabled: boolean;
   qr_verification_enabled: boolean;
   qr_fallback_enabled: boolean;
@@ -464,9 +459,11 @@ export function resolveEffectiveWorkforcePolicy(
  * Validates admin workforce master settings before saving.
  * When Master Switch is OFF, unsaved draft inputs are NOT required to block disabling.
  */
-export function validateMasterWorkforceSettings(
-  settings: Partial<WorkforceMasterSettings>
-): { valid: boolean; error?: string; warnsLargeRadius?: boolean } {
+export function validateMasterWorkforceSettings(settings: Partial<WorkforceMasterSettings>): {
+  valid: boolean;
+  error?: string;
+  warnsLargeRadius?: boolean;
+} {
   const enabled = settings.geofencing_enabled ?? true;
   if (!enabled) {
     return { valid: true };

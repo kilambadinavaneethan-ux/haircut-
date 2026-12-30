@@ -55,7 +55,9 @@ export async function moderateSalonImage(
   if (data && typeof data === 'object' && 'error' in data) {
     throw await parseSalonImageEdgeError(
       {
-        message: String((data as { error?: unknown }).error ?? `Unable to moderate salon ${imageType}.`),
+        message: String(
+          (data as { error?: unknown }).error ?? `Unable to moderate salon ${imageType}.`
+        ),
         context: { status: 400, text: async () => JSON.stringify(data) }
       },
       { action: `moderate:${decision}`, imageType }
@@ -110,7 +112,9 @@ export async function updateSalonImageSettings(
   if (data && typeof data === 'object' && 'error' in data) {
     throw await parseSalonImageEdgeError(
       {
-        message: String((data as { error?: unknown }).error ?? 'Unable to update salon image settings.'),
+        message: String(
+          (data as { error?: unknown }).error ?? 'Unable to update salon image settings.'
+        ),
         context: { status: 400, text: async () => JSON.stringify(data) }
       },
       { action: 'update_settings' }

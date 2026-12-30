@@ -688,6 +688,25 @@ dialog .btn {
 .policy {
   white-space: pre-wrap;
   max-width: none;
+  overflow-wrap: anywhere;
+}
+.draft-review nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+.draft-review h2 {
+  font-size: clamp(1.65rem, 3vw, 2.2rem);
+  margin: 2.5rem 0 1rem;
+}
+.draft-review p,
+.draft-review li {
+  max-width: none;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.draft-review li {
+  margin-bottom: 0.8rem;
 }
 .enquiry {
   align-items: start;

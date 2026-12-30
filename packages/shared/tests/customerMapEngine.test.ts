@@ -3,11 +3,22 @@ import { test } from 'node:test';
 import { EventEmitter } from 'node:events';
 import { buildFreeMapHtml, type FreeMapThemeTokens } from '../src/utils/freeMapHtml';
 
-const initialRegion = { latitude: 11.08, longitude: 77.88, latitudeDelta: .1, longitudeDelta: .1 };
+const initialRegion = {
+  latitude: 11.08,
+  longitude: 77.88,
+  latitudeDelta: 0.1,
+  longitudeDelta: 0.1
+};
 const padding = { top: 108, left: 16, right: 52, bottom: 210 };
-const page = (customerDiscovery: boolean) => buildFreeMapHtml({
-  mode: 'discovery', customerDiscovery, initialRegion, theme: {} as FreeMapThemeTokens
-}).split('<script>')[1].split('</script>')[0];
+const page = (customerDiscovery: boolean) =>
+  buildFreeMapHtml({
+    mode: 'discovery',
+    customerDiscovery,
+    initialRegion,
+    theme: {} as FreeMapThemeTokens
+  })
+    .split('<script>')[1]
+    .split('</script>')[0];
 
 // Run the actual embedded script against a deterministic provider spy. In
 // particular, the installed MapLibre version has no supported() function.
@@ -21,15 +32,20 @@ function webview(leaflet = false) {
   const listeners = new EventEmitter();
   const map = {
     touchZoomRotate: { disableRotation() {} },
-    on: listeners.on.bind(listeners), addControl() {}, setPadding() {},
+    on: listeners.on.bind(listeners),
+    addControl() {},
+    setPadding() {},
     project: () => ({ x: 180, y: 300 }),
     unproject: ([x, y]: number[]) => ({ lat: 12 - y / 1000, lng: center + x / 1000 }),
-    getZoom: () => 14, stop: () => listeners.emit('moveend'),
-    easeTo: (options: typeof actions[number]) => actions.push(options),
+    getZoom: () => 14,
+    stop: () => listeners.emit('moveend'),
+    easeTo: (options: (typeof actions)[number]) => actions.push(options),
     setStyle: () => listeners.emit('style.load')
   };
   const win = {
-    innerWidth: 360, innerHeight: 800, addEventListener() {},
+    innerWidth: 360,
+    innerHeight: 800,
+    addEventListener() {},
     ReactNativeWebView: { postMessage: (s: string) => events.push(JSON.parse(s)) }
   };
   const doc = {
@@ -37,7 +53,11 @@ function webview(leaflet = false) {
     getElementById(id: string) {
       if (id === 'qc-credits') return { getBoundingClientRect: () => ({ height: 15 }) };
       assert.equal(id, 'qc-vector-credit');
-      return { remove() { removedVectorCredit = true; } };
+      return {
+        remove() {
+          removedVectorCredit = true;
+        }
+      };
     },
     documentElement: {
       classList: { add() {}, toggle() {} },
@@ -45,19 +65,34 @@ function webview(leaflet = false) {
     }
   };
   const provider = {
-    Map: function () { return map; },
-    AttributionControl: function () { attributionControls++; }
+    Map: function () {
+      return map;
+    },
+    AttributionControl: function () {
+      attributionControls++;
+    }
   };
-  const script = page(true).replace('function customerPins(', 'window.pins = customerPins; function customerPins(');
+  const script = page(true).replace(
+    'function customerPins(',
+    'window.pins = customerPins; function customerPins('
+  );
   const pans: number[][] = [];
   const fallback = {
     map: () => ({
-      ...map, getCenter: () => [0, 0],
+      ...map,
+      getCenter: () => [0, 0],
       project: ([y, x]: number[]) => ({ add: ([dx, dy]: number[]) => [x + dx, y + dy] }),
-      unproject: ([x, y]: number[]) => [y, x], latLngToContainerPoint: map.project,
+      unproject: ([x, y]: number[]) => [y, x],
+      latLngToContainerPoint: map.project,
       panTo: (point: number[]) => pans.push(point)
     }),
-    control: { attribution: () => ({ addTo() { attributionControls++; } }) },
+    control: {
+      attribution: () => ({
+        addTo() {
+          attributionControls++;
+        }
+      })
+    },
     tileLayer: () => ({ addTo: () => listeners })
   };
   const run = new Function('window', 'document', 'maplibregl', 'L', script + '\nreturn window;');
@@ -65,30 +100,53 @@ function webview(leaflet = false) {
   assert.ok(events.some(e => e.type === 'ready'));
   listeners.emit('moveend');
   actions.length = 0;
-  return { api, pins, events, actions, listeners, pans, offsets, attributionControls,
-    removedVectorCredit, pan: () => { center += .2; } };
+  return {
+    api,
+    pins,
+    events,
+    actions,
+    listeners,
+    pans,
+    offsets,
+    attributionControls,
+    removedVectorCredit,
+    pan: () => {
+      center += 0.2;
+    }
+  };
 }
 
 test('Only customer discovery replaces the compact control with linked credits', () => {
-  const html = (customerDiscovery: boolean) => buildFreeMapHtml({
-    mode: 'discovery', customerDiscovery, initialRegion, theme: {} as FreeMapThemeTokens
-  }).split('<script')[0];
+  const html = (customerDiscovery: boolean) =>
+    buildFreeMapHtml({
+      mode: 'discovery',
+      customerDiscovery,
+      initialRegion,
+      theme: {} as FreeMapThemeTokens
+    }).split('<script')[0];
   assert.doesNotMatch(html(false), /id="qc-credits"/);
   const [styles, body] = html(true).split('<body>');
   assert.doesNotMatch(styles, /clip-path:\s*inset\([^;]*--qc-attrib-bottom/);
   assert.match(styles, /#qc-credits\s*\{[^}]*background: transparent/);
   assert.equal(body.match(/id="qc-credits"/g)?.length, 1);
-  assert.deepEqual([...body.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map(m => m.slice(1)), [
-    ['https://openmaptiles.org/', '© OpenMapTiles'],
-    ['https://www.openstreetmap.org/copyright', '© OpenStreetMap']
-  ]);
+  assert.deepEqual(
+    [...body.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map(m => m.slice(1)),
+    [
+      ['https://openmaptiles.org/', '© OpenMapTiles'],
+      ['https://www.openstreetmap.org/copyright', '© OpenStreetMap']
+    ]
+  );
   for (const raster of [false, true]) {
     const map = webview(raster);
     assert.equal(map.attributionControls, 0);
     assert.equal(map.removedVectorCredit, raster);
     assert.ok(map.events.some(e => e.type === 'creditHeight' && e.height === 15));
     for (const bottom of [268, 431, 112]) {
-      map.api.syncDiscovery({ padding: { ...padding, bottom }, shops: [], attributionBottomOffset: 2 });
+      map.api.syncDiscovery({
+        padding: { ...padding, bottom },
+        shops: [],
+        attributionBottomOffset: 2
+      });
       assert.equal(map.offsets.get('--qc-attrib-bottom'), '2px');
       assert.equal(map.offsets.get('--qc-credit-inset'), '36px');
     }
@@ -112,7 +170,10 @@ test('Rapid selections supersede movement, preserve zoom and do not trigger area
   assert.equal(actions.length, 2);
   assert.deepEqual(actions[1].center, [77.9, 11.1]);
   assert.equal(actions[1].zoom, 14);
-  assert.equal(events.some(e => e.type === 'viewport'), false);
+  assert.equal(
+    events.some(e => e.type === 'viewport'),
+    false
+  );
   listeners.emit('movestart', { originalEvent: {} });
   pan();
   listeners.emit('moveend');
@@ -134,7 +195,7 @@ test('Clusters preserve stable IDs, selected state and actual counts in both pro
     assert.equal(group.clusterCount, 2);
     assert.equal(group.identical, true);
     assert.equal(group.isSelected, true);
-    const adjacent = { ...b, latitude: b.latitude + .001 };
+    const adjacent = { ...b, latitude: b.latitude + 0.001 };
     assert.equal(pins([a, adjacent], 10, vector, true).length, 1);
     assert.equal(pins([a, adjacent], 18, vector, true).length, 2);
     assert.equal(pins([a], 10, vector, true)[0].label, '');

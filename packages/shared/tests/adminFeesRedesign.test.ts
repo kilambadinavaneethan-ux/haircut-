@@ -134,44 +134,61 @@ const SAMPLE_SETTLEMENT_ROWS: SettlementShopRow[] = [
 ];
 
 test('Admin Fees, Payments & Settlements Redesign Suite', async t => {
-  await t.test('1. FeesScreen uses 3 compact tabs (Overview | Settlements | Settings) & migration exists', () => {
-    const feesSrc = fs.readFileSync(
-      path.resolve(process.cwd(), 'apps/admin/mobile/src/screens/Fees/FeesScreen.tsx'),
-      'utf8'
-    );
-    assert.equal(feesSrc.includes('FeesOverviewTab'), true);
-    assert.equal(feesSrc.includes('FeesSettlementsTab'), true);
-    assert.equal(feesSrc.includes('FeesSettingsTab'), true);
-    assert.equal(
-      fs.existsSync(
-        path.resolve(process.cwd(), 'supabase/migrations/20261216000001_admin_record_settlement.sql')
-      ),
-      true
-    );
-  });
+  await t.test(
+    '1. FeesScreen uses 3 compact tabs (Overview | Settlements | Settings) & migration exists',
+    () => {
+      const feesSrc = fs.readFileSync(
+        path.resolve(process.cwd(), 'apps/admin/mobile/src/screens/Fees/FeesScreen.tsx'),
+        'utf8'
+      );
+      assert.equal(feesSrc.includes('FeesOverviewTab'), true);
+      assert.equal(feesSrc.includes('FeesSettlementsTab'), true);
+      assert.equal(feesSrc.includes('FeesSettingsTab'), true);
+      assert.equal(
+        fs.existsSync(
+          path.resolve(
+            process.cwd(),
+            'supabase/migrations/20261216000001_admin_record_settlement.sql'
+          )
+        ),
+        true
+      );
+    }
+  );
 
-  await t.test('2. QuickCut revenue excludes outstanding walk-in balances and computes net fees', () => {
-    const rev = computeQuickCutPeriodRevenue(SAMPLE_LEDGER, SAMPLE_ORDERS);
-    assert.equal(rev.onlineReceivedPaise, 500);
-    assert.equal(rev.walkinSettlementsReceivedPaise, 300);
-    assert.equal(rev.refundsCompletedPaise, 500);
-    assert.equal(rev.netFeesReceivedPaise, 300); // 500 + 300 - 500 = 300
-    assert.equal(rev.failedPaymentsCount, 1);
+  await t.test(
+    '2. QuickCut revenue excludes outstanding walk-in balances and computes net fees',
+    () => {
+      const rev = computeQuickCutPeriodRevenue(SAMPLE_LEDGER, SAMPLE_ORDERS);
+      assert.equal(rev.onlineReceivedPaise, 500);
+      assert.equal(rev.walkinSettlementsReceivedPaise, 300);
+      assert.equal(rev.refundsCompletedPaise, 500);
+      assert.equal(rev.netFeesReceivedPaise, 300); // 500 + 300 - 500 = 300
+      assert.equal(rev.failedPaymentsCount, 1);
 
-    const dist = computePaymentDistribution(rev.onlineReceivedPaise, rev.walkinSettlementsReceivedPaise);
-    assert.equal(dist.onlinePct, 63);
-    assert.equal(dist.walkinPct, 37);
+      const dist = computePaymentDistribution(
+        rev.onlineReceivedPaise,
+        rev.walkinSettlementsReceivedPaise
+      );
+      assert.equal(dist.onlinePct, 63);
+      assert.equal(dist.walkinPct, 37);
 
-    const zeroDist = computePaymentDistribution(0, 0);
-    assert.deepEqual(zeroDist, { onlinePct: 0, walkinPct: 0, totalPaise: 0 });
-  });
+      const zeroDist = computePaymentDistribution(0, 0);
+      assert.deepEqual(zeroDist, { onlinePct: 0, walkinPct: 0, totalPaise: 0 });
+    }
+  );
 
   await t.test('3. Date ranges, Indian currency formatting & revenue trend buckets work', () => {
     assert.equal(formatInr(500), '₹5.00');
     assert.equal(formatInr(125000), '₹1,250.00');
     assert.equal(formatInr(12500000), '₹1,25,000.00');
 
-    const thisYear = resolveFeesDateRange('this_year', undefined, undefined, Date.UTC(2026, 11, 16));
+    const thisYear = resolveFeesDateRange(
+      'this_year',
+      undefined,
+      undefined,
+      Date.UTC(2026, 11, 16)
+    );
     assert.equal(thisYear.startDate, '2026-01-01');
     assert.equal(thisYear.endDate, '2026-12-16');
 
@@ -181,62 +198,77 @@ test('Admin Fees, Payments & Settlements Redesign Suite', async t => {
     assert.equal(trend[0].settlementPaise, 300);
   });
 
-  await t.test('4. Settlement statuses map "open (0)" to "No Balance" and filtering/sorting work', () => {
-    const partial = mapSettlementStatusMeta(SAMPLE_SETTLEMENT_ROWS[0]);
-    assert.equal(partial.label, 'Partially Paid');
-    const noBal = mapSettlementStatusMeta(SAMPLE_SETTLEMENT_ROWS[1]);
-    assert.equal(noBal.label, 'No Balance');
+  await t.test(
+    '4. Settlement statuses map "open (0)" to "No Balance" and filtering/sorting work',
+    () => {
+      const partial = mapSettlementStatusMeta(SAMPLE_SETTLEMENT_ROWS[0]);
+      assert.equal(partial.label, 'Partially Paid');
+      const noBal = mapSettlementStatusMeta(SAMPLE_SETTLEMENT_ROWS[1]);
+      assert.equal(noBal.label, 'No Balance');
 
-    const filtered = filterAndSortSettlements(SAMPLE_SETTLEMENT_ROWS, {
-      search: 'Alex Miller',
-      statusFilter: 'partially_paid',
-      sortBy: 'highest_pending'
-    });
-    assert.deepEqual(filtered.map(r => r.shop_id), ['shop-1']);
-  });
+      const filtered = filterAndSortSettlements(SAMPLE_SETTLEMENT_ROWS, {
+        search: 'Alex Miller',
+        statusFilter: 'partially_paid',
+        sortBy: 'highest_pending'
+      });
+      assert.deepEqual(
+        filtered.map(r => r.shop_id),
+        ['shop-1']
+      );
+    }
+  );
 
-  await t.test('5. Record settlement validation rejects invalid/excess amounts & missing reference', () => {
-    const badZero = validateSettlementForm({
-      amountInr: '0',
-      outstandingPaise: 20000,
-      reference: 'REF123',
-      paymentDate: '2026-12-16'
-    });
-    assert.equal(badZero.valid, false);
-    assert.ok(badZero.errors.amount);
+  await t.test(
+    '5. Record settlement validation rejects invalid/excess amounts & missing reference',
+    () => {
+      const badZero = validateSettlementForm({
+        amountInr: '0',
+        outstandingPaise: 20000,
+        reference: 'REF123',
+        paymentDate: '2026-12-16'
+      });
+      assert.equal(badZero.valid, false);
+      assert.ok(badZero.errors.amount);
 
-    const badExceeds = validateSettlementForm({
-      amountInr: '300',
-      outstandingPaise: 20000,
-      reference: 'REF123',
-      paymentDate: '2026-12-16'
-    });
-    assert.equal(badExceeds.valid, false);
-    assert.ok(badExceeds.errors.amount);
+      const badExceeds = validateSettlementForm({
+        amountInr: '300',
+        outstandingPaise: 20000,
+        reference: 'REF123',
+        paymentDate: '2026-12-16'
+      });
+      assert.equal(badExceeds.valid, false);
+      assert.ok(badExceeds.errors.amount);
 
-    const badRef = validateSettlementForm({
-      amountInr: '100',
-      outstandingPaise: 20000,
-      reference: '',
-      paymentDate: '2026-12-16'
-    });
-    assert.equal(badRef.valid, false);
-    assert.ok(badRef.errors.reference);
+      const badRef = validateSettlementForm({
+        amountInr: '100',
+        outstandingPaise: 20000,
+        reference: '',
+        paymentDate: '2026-12-16'
+      });
+      assert.equal(badRef.valid, false);
+      assert.ok(badRef.errors.reference);
 
-    const goodPartial = validateSettlementForm({
-      amountInr: '150',
-      outstandingPaise: 20000,
-      reference: 'UTR998877',
-      paymentDate: '2026-12-16'
-    });
-    assert.equal(goodPartial.valid, true);
-    assert.equal(goodPartial.amountPaise, 15000);
-  });
+      const goodPartial = validateSettlementForm({
+        amountInr: '150',
+        outstandingPaise: 20000,
+        reference: 'UTR998877',
+        paymentDate: '2026-12-16'
+      });
+      assert.equal(goodPartial.valid, true);
+      assert.equal(goodPartial.amountPaise, 15000);
+    }
+  );
 
   await t.test('6. Unified transactions & Tamil/English translations work', () => {
     const txs = buildUnifiedTransactions(SAMPLE_LEDGER, SAMPLE_ORDERS);
-    assert.equal(txs.some(t => t.status === 'Failed' && t.salonName === 'Crown Studio'), true);
-    assert.equal(txs.some(t => t.reference === 'UPI-123456' && t.type === 'Walk-in Settlement'), true);
+    assert.equal(
+      txs.some(t => t.status === 'Failed' && t.salonName === 'Crown Studio'),
+      true
+    );
+    assert.equal(
+      txs.some(t => t.reference === 'UPI-123456' && t.type === 'Walk-in Settlement'),
+      true
+    );
     assert.notEqual(tFees('fees_payments', 'ta'), 'Fees & Payments');
     assert.notEqual(tFees('no_balance_due', 'ta'), 'No balance due');
   });

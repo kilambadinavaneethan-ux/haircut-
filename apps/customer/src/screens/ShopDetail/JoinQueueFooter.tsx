@@ -133,9 +133,7 @@ export function JoinQueueFooter({
     activeBreakdown != null;
 
   const serviceCountLabel =
-    multiSummary.serviceCount === 1
-      ? '1 service'
-      : `${multiSummary.serviceCount} services`;
+    multiSummary.serviceCount === 1 ? '1 service' : `${multiSummary.serviceCount} services`;
   const durationText = `${multiSummary.totalDurationMinutes} min`;
 
   const ctaButtonLabel =

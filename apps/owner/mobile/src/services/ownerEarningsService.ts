@@ -74,15 +74,24 @@ export async function fetchOwnerEarningsBundle(shopId: string): Promise<{
   const supabase = getSupabaseClient() as unknown as {
     from: (t: string) => {
       select: (c: string) => {
-        eq: (k: string, v: string) => {
+        eq: (
+          k: string,
+          v: string
+        ) => {
           maybeSingle: () => Promise<{ data: Record<string, unknown> | null }>;
-          order: (col: string, opts: { ascending: boolean }) => {
+          order: (
+            col: string,
+            opts: { ascending: boolean }
+          ) => {
             limit: (n: number) => Promise<{ data: Array<Record<string, unknown>> | null }>;
           };
         };
       } & Promise<{ data: Array<Record<string, unknown>> | null }>;
     };
-    rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+    rpc: (
+      fn: string,
+      args: Record<string, unknown>
+    ) => Promise<{ data: unknown; error: { message: string } | null }>;
   };
 
   const [walletRes, allWalletsRes, ledgerRes, merchantRes, settlementsRes] = await Promise.all([
@@ -129,7 +138,10 @@ export async function submitOwnerSettlementRequest(
   idempotencyKey: string
 ): Promise<{ status: string; settlement_id?: string }> {
   const supabase = getSupabaseClient() as unknown as {
-    rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+    rpc: (
+      fn: string,
+      args: Record<string, unknown>
+    ) => Promise<{ data: unknown; error: { message: string } | null }>;
   };
   const { data, error } = await supabase.rpc('request_owner_settlement', {
     p_shop_id: shopId,
@@ -151,7 +163,10 @@ export async function updateOwnerBankAccountDisplay(params: {
   settlementSchedule: SettlementScheduleMode;
 }): Promise<SalonMerchantAccountRecord> {
   const supabase = getSupabaseClient() as unknown as {
-    rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+    rpc: (
+      fn: string,
+      args: Record<string, unknown>
+    ) => Promise<{ data: unknown; error: { message: string } | null }>;
   };
   const { data, error } = await supabase.rpc('owner_update_bank_account_display', {
     p_shop_id: params.shopId,
@@ -174,7 +189,16 @@ export function buildOwnerWalletId(shopId: string): string {
 export function buildOwnerStatementCsv(ledger: readonly OwnerLedgerRecord[]): string {
   const escape = (v: string) => `"${v.replace(/"/g, '""')}"`;
   const rows = [
-    ['Transaction ID', 'Date', 'Type', 'Amount (INR)', 'Pending After', 'Available After', 'Provider Ref', 'Description'].join(',')
+    [
+      'Transaction ID',
+      'Date',
+      'Type',
+      'Amount (INR)',
+      'Pending After',
+      'Available After',
+      'Provider Ref',
+      'Description'
+    ].join(',')
   ];
   for (const e of ledger) {
     rows.push(
@@ -194,13 +218,7 @@ export function buildOwnerStatementCsv(ledger: readonly OwnerLedgerRecord[]): st
 }
 
 export type OwnerLedgerFilterTab =
-  | 'all'
-  | 'earnings'
-  | 'pending'
-  | 'withdrawals'
-  | 'refunds'
-  | 'adjustments'
-  | 'direct_collections';
+  'all' | 'earnings' | 'pending' | 'withdrawals' | 'refunds' | 'adjustments' | 'direct_collections';
 
 export function filterOwnerLedgerByTab(
   ledger: readonly OwnerLedgerRecord[],
@@ -218,9 +236,13 @@ export function filterOwnerLedgerByTab(
           : tab === 'pending'
             ? t === 'online_service_pending_credit'
             : tab === 'withdrawals'
-              ? t === 'settlement_reserve' || t === 'settlement_completed' || t === 'settlement_failed_release'
+              ? t === 'settlement_reserve' ||
+                t === 'settlement_completed' ||
+                t === 'settlement_failed_release'
               : tab === 'refunds'
-                ? t === 'refund_reversal_pending' || t === 'refund_reversal_available' || t === 'transfer_reversal_recovery'
+                ? t === 'refund_reversal_pending' ||
+                  t === 'refund_reversal_available' ||
+                  t === 'transfer_reversal_recovery'
                 : tab === 'adjustments'
                   ? t === 'admin_adjustment' || t === 'dispute_hold' || t === 'dispute_release'
                   : t === 'salon_collection_info';

@@ -51,15 +51,58 @@ test('Repeat customer ratio deduplicates multi-service visits and separates wind
   const ratios = calculateStaffRepeatRatios(
     [
       // Customer 1 visited shop-1 twice within 90d (one visit has 2 services sharing visitId)
-      { customerId: 'c1', shopId: 'shop-1', visitId: 'v1', status: 'completed', completedAt: '2026-11-10T00:00:00Z' },
-      { customerId: 'c1', shopId: 'shop-1', visitId: 'v1', status: 'completed', completedAt: '2026-11-10T00:00:00Z' },
-      { customerId: 'c1', shopId: 'shop-1', visitId: 'v2', status: 'completed', completedAt: '2026-12-01T00:00:00Z' },
+      {
+        customerId: 'c1',
+        shopId: 'shop-1',
+        visitId: 'v1',
+        status: 'completed',
+        completedAt: '2026-11-10T00:00:00Z'
+      },
+      {
+        customerId: 'c1',
+        shopId: 'shop-1',
+        visitId: 'v1',
+        status: 'completed',
+        completedAt: '2026-11-10T00:00:00Z'
+      },
+      {
+        customerId: 'c1',
+        shopId: 'shop-1',
+        visitId: 'v2',
+        status: 'completed',
+        completedAt: '2026-12-01T00:00:00Z'
+      },
       // Customer 2 visited shop-1 once (old) and shop-2 once (recent)
-      { customerId: 'c2', shopId: 'shop-1', visitId: 'v3', status: 'completed', completedAt: '2026-01-05T00:00:00Z' },
-      { customerId: 'c2', shopId: 'shop-2', visitId: 'v4', status: 'completed', completedAt: '2026-12-10T00:00:00Z' },
+      {
+        customerId: 'c2',
+        shopId: 'shop-1',
+        visitId: 'v3',
+        status: 'completed',
+        completedAt: '2026-01-05T00:00:00Z'
+      },
+      {
+        customerId: 'c2',
+        shopId: 'shop-2',
+        visitId: 'v4',
+        status: 'completed',
+        completedAt: '2026-12-10T00:00:00Z'
+      },
       // Excluded records
-      { customerId: 'c3', shopId: 'shop-1', visitId: 'v5', status: 'cancelled', completedAt: '2026-12-12T00:00:00Z' },
-      { customerId: 'c4', shopId: 'shop-1', visitId: 'v6', status: 'completed', completedAt: '2026-12-12T00:00:00Z', isTestAccount: true }
+      {
+        customerId: 'c3',
+        shopId: 'shop-1',
+        visitId: 'v5',
+        status: 'cancelled',
+        completedAt: '2026-12-12T00:00:00Z'
+      },
+      {
+        customerId: 'c4',
+        shopId: 'shop-1',
+        visitId: 'v6',
+        status: 'completed',
+        completedAt: '2026-12-12T00:00:00Z',
+        isTestAccount: true
+      }
     ],
     'shop-1',
     now
@@ -150,7 +193,7 @@ test('Soft staff removal sanitizes raw DB errors and eliminates DELETE FROM barb
   // Client fallback never calls .delete() on 'barbers'
   const helperSrc = read('packages/shared/src/utils/shopJoinCodes.ts');
   assert.ok(!helperSrc.includes("from('barbers') as unknown as DeleteTable"));
-  assert.ok(helperSrc.includes("update({ is_active: false })"));
+  assert.ok(helperSrc.includes('update({ is_active: false })'));
 
   // Owner UI has all 5 filters + exact confirmation popup copy
   const staffUi = read('apps/owner/mobile/src/screens/Staff/StaffScreen.tsx');
@@ -167,9 +210,11 @@ test('Soft staff removal sanitizes raw DB errors and eliminates DELETE FROM barb
   assert.ok(removeModal.includes('Remove Staff Member?'));
   assert.ok(removeModal.includes('Remove from Salon'));
   assert.ok(
-    removeModal.includes(
-      'This staff member has active bookings. Please reassign or complete them before removing the staff member.'
-    )
+    removeModal
+      .replace(/\s+/g, ' ')
+      .includes(
+        'This staff member has active bookings. Please reassign or complete them before removing the staff member.'
+      )
   );
   // Staff unassigned screen exposes permanent Worker ID & joining requests
   const emptyScreen = read('apps/staff/src/screens/Unassigned/JoinShopEmptyScreen.tsx');

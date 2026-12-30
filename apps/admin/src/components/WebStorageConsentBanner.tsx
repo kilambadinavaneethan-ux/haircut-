@@ -61,7 +61,7 @@ export function WebStorageConsentBanner({
   };
 
   const doc = activeDoc
-    ? COMPLIANCE_DEFAULT_DOCUMENTS.find(d => d.docType === activeDoc) ?? null
+    ? (COMPLIANCE_DEFAULT_DOCUMENTS.find(d => d.docType === activeDoc) ?? null)
     : null;
 
   return (
@@ -316,7 +316,14 @@ export function WebStorageConsentBanner({
                   <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 4 }}>
                     {s.headingEn}
                   </div>
-                  <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-secondary)', margin: 0 }}>
+                  <p
+                    style={{
+                      fontSize: 13,
+                      lineHeight: 1.5,
+                      color: 'var(--text-secondary)',
+                      margin: 0
+                    }}
+                  >
                     {s.bodyEn}
                   </p>
                 </div>

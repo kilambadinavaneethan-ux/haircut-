@@ -94,8 +94,7 @@ export function useRandomLoader({
     return () => clearTimeout(timer);
   }, [delayMs, visible]);
 
-  const animationId: LoadingAnimationId =
-    animationName ?? lockedAnimRef.current ?? 'spinner_arc';
+  const animationId: LoadingAnimationId = animationName ?? lockedAnimRef.current ?? 'spinner_arc';
 
   return {
     animationId,

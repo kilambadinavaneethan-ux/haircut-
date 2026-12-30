@@ -1,5 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, StyleSheet, TouchableOpacity, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
+  StyleSheet,
+  TouchableOpacity,
+  View
+} from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { Language } from '@quickcut/shared';
@@ -7,13 +14,7 @@ import { AppText } from '@quickcut/ui';
 import { customerHomeT, TRIMLY_COLORS } from '../../constants/homeRedesign';
 
 export type LocationDetectionPhase =
-  | 'detecting'
-  | 'confirmed'
-  | 'prompt'
-  | 'denied'
-  | 'gps_off'
-  | 'timeout'
-  | 'offline';
+  'detecting' | 'confirmed' | 'prompt' | 'denied' | 'gps_off' | 'timeout' | 'offline';
 
 interface LocationDetectionScreenProps {
   phase: LocationDetectionPhase;
@@ -167,8 +168,12 @@ export function LocationDetectionScreen({
         <View style={[styles.roadV, { left: '16%' }]} />
         <View style={[styles.roadV, styles.roadPrimaryV, { left: '49%' }]} />
         <View style={[styles.roadV, { left: '78%' }]} />
-        <View style={[styles.roadDiag, { top: '26%', left: '-12%', transform: [{ rotate: '24deg' }] }]} />
-        <View style={[styles.roadDiag, { top: '56%', left: '10%', transform: [{ rotate: '-18deg' }] }]} />
+        <View
+          style={[styles.roadDiag, { top: '26%', left: '-12%', transform: [{ rotate: '24deg' }] }]}
+        />
+        <View
+          style={[styles.roadDiag, { top: '56%', left: '10%', transform: [{ rotate: '-18deg' }] }]}
+        />
         <View style={[styles.cityBlock, { top: '22%', left: '21%', width: 88, height: 56 }]} />
         <View style={[styles.cityBlock, { top: '47%', left: '55%', width: 92, height: 64 }]} />
         <View style={[styles.cityBlock, { top: '71%', left: '22%', width: 78, height: 48 }]} />
@@ -196,7 +201,12 @@ export function LocationDetectionScreen({
       <View style={styles.copySection}>
         {phase === 'detecting' ? (
           <>
-            <AppText variant="heading" weight="700" align="center" style={{ color: TRIMLY_COLORS.white }}>
+            <AppText
+              variant="heading"
+              weight="700"
+              align="center"
+              style={{ color: TRIMLY_COLORS.white }}
+            >
               {customerHomeT('finding_salons_near_you', language)}
             </AppText>
             <AppText
@@ -207,11 +217,7 @@ export function LocationDetectionScreen({
             >
               Trimmly • {language === 'ta' ? 'அருகிலுள்ள சலூன்கள்' : 'Smart Salon Discovery'}
             </AppText>
-            <TouchableOpacity
-              onPress={onChooseManually}
-              style={styles.linkBtn}
-              activeOpacity={0.8}
-            >
+            <TouchableOpacity onPress={onChooseManually} style={styles.linkBtn} activeOpacity={0.8}>
               <AppText variant="caption" weight="700" style={{ color: TRIMLY_COLORS.gold }}>
                 {customerHomeT('choose_manually', language)}
               </AppText>
@@ -250,10 +256,19 @@ export function LocationDetectionScreen({
 
         {phase === 'prompt' ? (
           <View style={styles.actionCard}>
-            <AppText variant="subheading" weight="700" align="center" style={{ color: TRIMLY_COLORS.white }}>
+            <AppText
+              variant="subheading"
+              weight="700"
+              align="center"
+              style={{ color: TRIMLY_COLORS.white }}
+            >
               {customerHomeT('choose_your_location', language)}
             </AppText>
-            <AppText variant="caption" align="center" style={[styles.actionBody, { color: '#DFD3C3' }]}>
+            <AppText
+              variant="caption"
+              align="center"
+              style={[styles.actionBody, { color: '#DFD3C3' }]}
+            >
               {customerHomeT('location_prompt_desc', language)}
             </AppText>
             <TouchableOpacity
@@ -280,10 +295,19 @@ export function LocationDetectionScreen({
 
         {phase === 'gps_off' ? (
           <View style={styles.actionCard}>
-            <AppText variant="subheading" weight="700" align="center" style={{ color: TRIMLY_COLORS.white }}>
+            <AppText
+              variant="subheading"
+              weight="700"
+              align="center"
+              style={{ color: TRIMLY_COLORS.white }}
+            >
               {customerHomeT('location_services_off', language)}
             </AppText>
-            <AppText variant="caption" align="center" style={[styles.actionBody, { color: '#DFD3C3' }]}>
+            <AppText
+              variant="caption"
+              align="center"
+              style={[styles.actionBody, { color: '#DFD3C3' }]}
+            >
               {customerHomeT('location_prompt_desc', language)}
             </AppText>
             <TouchableOpacity
@@ -310,10 +334,19 @@ export function LocationDetectionScreen({
 
         {phase === 'denied' ? (
           <View style={styles.actionCard}>
-            <AppText variant="subheading" weight="700" align="center" style={{ color: TRIMLY_COLORS.white }}>
+            <AppText
+              variant="subheading"
+              weight="700"
+              align="center"
+              style={{ color: TRIMLY_COLORS.white }}
+            >
               {customerHomeT('choose_your_location', language)}
             </AppText>
-            <AppText variant="caption" align="center" style={[styles.actionBody, { color: '#DFD3C3' }]}>
+            <AppText
+              variant="caption"
+              align="center"
+              style={[styles.actionBody, { color: '#DFD3C3' }]}
+            >
               {customerHomeT('location_permission_denied', language)}
             </AppText>
             <TouchableOpacity
@@ -340,16 +373,17 @@ export function LocationDetectionScreen({
 
         {phase === 'timeout' || phase === 'offline' ? (
           <View style={styles.actionCard}>
-            <AppText variant="subheading" weight="700" align="center" style={{ color: TRIMLY_COLORS.white }}>
+            <AppText
+              variant="subheading"
+              weight="700"
+              align="center"
+              style={{ color: TRIMLY_COLORS.white }}
+            >
               {phase === 'offline'
                 ? customerHomeT('offline_message', language)
                 : customerHomeT('location_timeout', language)}
             </AppText>
-            <TouchableOpacity
-              style={styles.primaryGoldBtn}
-              onPress={onRetry}
-              activeOpacity={0.85}
-            >
+            <TouchableOpacity style={styles.primaryGoldBtn} onPress={onRetry} activeOpacity={0.85}>
               <Ionicons name="refresh" size={18} color={TRIMLY_COLORS.darkBrown} />
               <AppText variant="body" weight="800" style={{ color: TRIMLY_COLORS.darkBrown }}>
                 {customerHomeT('retry', language)}

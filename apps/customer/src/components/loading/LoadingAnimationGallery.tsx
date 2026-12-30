@@ -106,7 +106,9 @@ function GalleryInner({ visible, onClose }: LoadingAnimationGalleryProps) {
             ))}
           </View>
 
-          <View style={[styles.randomCard, { backgroundColor: pal.surface, borderColor: pal.gold }]}>
+          <View
+            style={[styles.randomCard, { backgroundColor: pal.surface, borderColor: pal.gold }]}
+          >
             <TrimlyAnimationView
               key={`rand-${randomPick}-${replayKey}`}
               id={randomPick}

@@ -35,7 +35,10 @@ describe('Trimmly Final 3-Environment System (PROD=wdmnmkhtavqgfgcnxpdd, STAGING
     });
     assert.equal(ok.valid, true);
     assert.equal(KNOWN_PRODUCTION_PROJECT_REF, 'wdmnmkhtavqgfgcnxpdd');
-    assert.equal(getSupabaseProjectRef(`https://${KNOWN_PRODUCTION_PROJECT_REF}.supabase.co`), 'wdmnmkhtavqgfgcnxpdd');
+    assert.equal(
+      getSupabaseProjectRef(`https://${KNOWN_PRODUCTION_PROJECT_REF}.supabase.co`),
+      'wdmnmkhtavqgfgcnxpdd'
+    );
 
     const wrong = validateEnvironmentConfig({
       EXPO_PUBLIC_APP_ENV: 'production',
@@ -122,8 +125,8 @@ describe('Trimmly Final 3-Environment System (PROD=wdmnmkhtavqgfgcnxpdd, STAGING
       () => assertTargetNotProduction('staging', KNOWN_PRODUCTION_PROJECT_REF, 'seed'),
       /SAFETY BLOCK/
     );
-    assert.doesNotThrow(
-      () => assertTargetNotProduction('staging', KNOWN_STAGING_PROJECT_REF, 'seed')
+    assert.doesNotThrow(() =>
+      assertTargetNotProduction('staging', KNOWN_STAGING_PROJECT_REF, 'seed')
     );
 
     const prodConfig = validateEnvironmentConfig({
@@ -141,7 +144,11 @@ describe('Trimmly Final 3-Environment System (PROD=wdmnmkhtavqgfgcnxpdd, STAGING
   it('6. production database reset is blocked by db-guard.mjs', () => {
     assert.throws(() => {
       execFileSync(process.execPath, [path.join(ROOT, 'scripts/db-guard.mjs'), 'reset'], {
-        env: { ...process.env, APP_ENV: 'production', SUPABASE_URL: `https://${KNOWN_PRODUCTION_PROJECT_REF}.supabase.co` },
+        env: {
+          ...process.env,
+          APP_ENV: 'production',
+          SUPABASE_URL: `https://${KNOWN_PRODUCTION_PROJECT_REF}.supabase.co`
+        },
         stdio: 'pipe'
       });
     });
@@ -150,7 +157,11 @@ describe('Trimmly Final 3-Environment System (PROD=wdmnmkhtavqgfgcnxpdd, STAGING
   it('7. production seed operations are blocked by seed-staging.mjs', () => {
     assert.throws(() => {
       execFileSync(process.execPath, [path.join(ROOT, 'scripts/seed-staging.mjs'), 'generate'], {
-        env: { ...process.env, APP_ENV: 'production', SUPABASE_URL: `https://${KNOWN_PRODUCTION_PROJECT_REF}.supabase.co` },
+        env: {
+          ...process.env,
+          APP_ENV: 'production',
+          SUPABASE_URL: `https://${KNOWN_PRODUCTION_PROJECT_REF}.supabase.co`
+        },
         stdio: 'pipe'
       });
     });
@@ -250,15 +261,26 @@ describe('Trimmly Final 3-Environment System (PROD=wdmnmkhtavqgfgcnxpdd, STAGING
 
   it('11. root and individual launchers use consistent single-source app entries and Release Readiness is honest', () => {
     const rootApp = fs.readFileSync(path.join(ROOT, 'App.js'), 'utf8');
-    for (const rel of ['./apps/customer/App', './apps/staff/App', './apps/owner/mobile/App', './apps/admin/mobile/App']) {
+    for (const rel of [
+      './apps/customer/App',
+      './apps/staff/App',
+      './apps/owner/mobile/App',
+      './apps/admin/mobile/App'
+    ]) {
       assert.ok(rootApp.includes(rel), `Root launcher missing ${rel}`);
     }
     assert.ok(rootApp.includes('!isProd && __DEV__'));
 
     const grey = computeReleaseReadiness({
-      totalTests: 0, passedTests: 0, failedTests: 0,
-      criticalIssues: 0, highPriorityIssues: 0,
-      envValid: true, migrationsVerified: false, paymentConfigVerified: false, untestedFeatures: 1
+      totalTests: 0,
+      passedTests: 0,
+      failedTests: 0,
+      criticalIssues: 0,
+      highPriorityIssues: 0,
+      envValid: true,
+      migrationsVerified: false,
+      paymentConfigVerified: false,
+      untestedFeatures: 1
     });
     assert.equal(grey.status, 'GREY');
     assert.equal(grey.blockedForProduction, true);

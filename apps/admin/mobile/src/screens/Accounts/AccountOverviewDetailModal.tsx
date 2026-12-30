@@ -155,13 +155,10 @@ export function AccountOverviewDetailModal({
   const isCurrentAdmin = currentAdminId === account.id;
 
   // Owner real stats
-  const ownerShops =
-    account.role === 'owner' ? shops.filter(s => s.owner_id === account.id) : [];
+  const ownerShops = account.role === 'owner' ? shops.filter(s => s.owner_id === account.id) : [];
   const ownerShopIds = new Set(ownerShops.map(s => s.id));
   const ownerStaffCount =
-    account.role === 'owner'
-      ? barbers.filter(b => ownerShopIds.has(b.shop_id)).length
-      : 0;
+    account.role === 'owner' ? barbers.filter(b => ownerShopIds.has(b.shop_id)).length : 0;
 
   // Staff real stats
   const linkedBarber =
@@ -172,8 +169,7 @@ export function AccountOverviewDetailModal({
     linkedBarber?.shop ||
     linkedStaff?.shop ||
     (linkedStaff?.shop_id ? shops.find(s => s.id === linkedStaff.shop_id) : undefined);
-  const staffCode =
-    linkedBarber?.referral_code || profile?.referral_code || account.accountCode;
+  const staffCode = linkedBarber?.referral_code || profile?.referral_code || account.accountCode;
   const staffReferrals = referralCounts[account.id] || referralCounts[staffCode] || 0;
 
   const updatedRel = formatRelativeTimeShort(account.locationUpdatedAt);
@@ -312,8 +308,14 @@ export function AccountOverviewDetailModal({
           ) : customerStats ? (
             <View style={[styles.detailsBox, { borderColor: theme.colors.borderSubtle }]}>
               <DetailRow label="Total Bookings" value={String(customerStats.totalBookings)} />
-              <DetailRow label="Completed Services" value={String(customerStats.completedBookings)} />
-              <DetailRow label="Cancelled Bookings" value={String(customerStats.cancelledBookings)} />
+              <DetailRow
+                label="Completed Services"
+                value={String(customerStats.completedBookings)}
+              />
+              <DetailRow
+                label="Cancelled Bookings"
+                value={String(customerStats.cancelledBookings)}
+              />
               <DetailRow label="No-Shows" value={String(customerStats.noShowBookings)} />
               <DetailRow
                 label="Current Queue Status"
@@ -333,7 +335,12 @@ export function AccountOverviewDetailModal({
 
           {canSeeWalletStatus ? (
             <>
-              <AppText variant="caption" weight="700" color="secondary" style={styles.sectionHeader}>
+              <AppText
+                variant="caption"
+                weight="700"
+                color="secondary"
+                style={styles.sectionHeader}
+              >
                 TRIMMLY WALLET
               </AppText>
               {loadingWallet ? (
@@ -353,8 +360,7 @@ export function AccountOverviewDetailModal({
                       <DetailRow
                         label="Total Balance"
                         value={formatInr(
-                          (customerWallet?.cash_paise ?? 0) +
-                            (customerWallet?.credits_paise ?? 0)
+                          (customerWallet?.cash_paise ?? 0) + (customerWallet?.credits_paise ?? 0)
                         )}
                       />
                     </>
@@ -415,7 +421,10 @@ export function AccountOverviewDetailModal({
             STAFF INFORMATION
           </AppText>
           <View style={[styles.detailsBox, { borderColor: theme.colors.borderSubtle }]}>
-            <DetailRow label="Assigned Salon" value={staffShop?.name || account.shopName || 'Unassigned'} />
+            <DetailRow
+              label="Assigned Salon"
+              value={staffShop?.name || account.shopName || 'Unassigned'}
+            />
             <DetailRow label="Staff Code" value={staffCode} />
             <DetailRow
               label="Availability"

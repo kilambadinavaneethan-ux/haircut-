@@ -73,9 +73,7 @@ function clamp(v: number): number {
   return Math.max(0, Math.round(v));
 }
 
-export function calculateBookingRefundPlan(
-  input: RefundCalculationInput
-): RefundCalculationResult {
+export function calculateBookingRefundPlan(input: RefundCalculationInput): RefundCalculationResult {
   const paidCash = clamp(input.paidCashPaise);
   const paidCredits = clamp(input.paidCreditsPaise);
   const paidRazorpay = clamp(input.paidRazorpayPaise);
@@ -110,8 +108,8 @@ export function calculateBookingRefundPlan(
   const svcPaid = clamp(input.servicePaidPaise);
   const feePaid = clamp(input.convenienceFeePaidPaise);
 
-  let serviceRefundPaise = 0;
-  let feeRefundPaise = 0;
+  let serviceRefundPaise: number;
+  let feeRefundPaise: number;
 
   if (input.reason === 'partial_service_cancellation') {
     serviceRefundPaise = Math.min(svcPaid, clamp(input.partialServiceRefundPaise ?? 0));
@@ -214,7 +212,9 @@ export function calculateBookingRefundPlan(
     destination,
     destinationLabel,
     requiresConsentForWalletAlternative: Boolean(
-      paidRazorpay > 0 && input.alternativeWalletRefundAllowed && !input.customerConsentedWalletAlternative
+      paidRazorpay > 0 &&
+      input.alternativeWalletRefundAllowed &&
+      !input.customerConsentedWalletAlternative
     ),
     summaryMessage
   };

@@ -274,9 +274,7 @@ export function useCustomerNotifications(userId: string | undefined) {
       setPendingUndo({
         rows: removed,
         label:
-          removed.length === 1
-            ? 'Notification deleted'
-            : `${removed.length} notifications deleted`
+          removed.length === 1 ? 'Notification deleted' : `${removed.length} notifications deleted`
       });
 
       undoTimerRef.current = setTimeout(() => {

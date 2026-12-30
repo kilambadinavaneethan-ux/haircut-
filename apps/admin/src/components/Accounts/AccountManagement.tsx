@@ -28,7 +28,9 @@ const ROLE_FILTERS: Array<'all' | Profile['role']> = ['all', 'customer', 'owner'
 
 export function AccountManagement({ adminId, profiles, onProfileUpdated }: AccountManagementProps) {
   const [roleFilter, setRoleFilter] = useState<'all' | Profile['role']>('all');
-  const [genderFilter, setGenderFilter] = useState<'all' | 'male' | 'female' | 'unspecified'>('all');
+  const [genderFilter, setGenderFilter] = useState<'all' | 'male' | 'female' | 'unspecified'>(
+    'all'
+  );
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'suspended' | 'deactivated'>(
     'all'
   );

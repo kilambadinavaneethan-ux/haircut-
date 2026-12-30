@@ -215,8 +215,7 @@ export function AuthScreen({
   const handleQuickTestLogin = () => {
     if (!__DEV__ || isProd) return;
     const devEmail =
-      process.env.EXPO_PUBLIC_STAGING_TEST_ADMIN_EMAIL?.trim() ||
-      'admin.super@staging.trimly.test';
+      process.env.EXPO_PUBLIC_STAGING_TEST_ADMIN_EMAIL?.trim() || 'admin.super@staging.trimly.test';
     const devPassword = process.env.EXPO_PUBLIC_STAGING_TEST_ADMIN_PASSWORD?.trim() || '';
     setMode('signin');
     setFieldErrors({});

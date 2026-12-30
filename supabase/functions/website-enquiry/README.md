@@ -9,14 +9,14 @@ This is an anonymous contact inbox. It cannot authenticate a visitor, create boo
 3. Register a Turnstile widget for the exact approved host. The website receives the **site key only**. Use action `website_enquiry` and reset the widget after each attempt. The handler checks the response, expected action and hostname using [Cloudflare Siteverify](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/).
 4. Set the following **server-side** values separately for each deployment. Never use frontend prefixes on these secrets.
 
-| Variable | Value |
-| --- | --- |
-| APP_ENV | Existing project environment, exactly development, staging or production. Check all other Edge Functions before changing this shared setting. |
-| WEBSITE_ALLOWED_ORIGINS | Comma-separated exact origins including scheme and port, without trailing slash. No wildcards. |
-| WEBSITE_TURNSTILE_SECRET | Private Turnstile verification key for that widget |
-| WEBSITE_RATE_LIMIT_SECRET | Independent high-entropy random secret of at least 32 characters for challenge fingerprints |
-| WEBSITE_ENQUIRIES_ENABLED | Defaults off. Only the string `true` enables intake. |
-| SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY | Supabase-provided server values. Never expose the service credential to clients or commit it. |
+| Variable                                | Value                                                                                                                                         |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| APP_ENV                                 | Existing project environment, exactly development, staging or production. Check all other Edge Functions before changing this shared setting. |
+| WEBSITE_ALLOWED_ORIGINS                 | Comma-separated exact origins including scheme and port, without trailing slash. No wildcards.                                                |
+| WEBSITE_TURNSTILE_SECRET                | Private Turnstile verification key for that widget                                                                                            |
+| WEBSITE_RATE_LIMIT_SECRET               | Independent high-entropy random secret of at least 32 characters for challenge fingerprints                                                   |
+| WEBSITE_ENQUIRIES_ENABLED               | Defaults off. Only the string `true` enables intake.                                                                                          |
+| SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY | Supabase-provided server values. Never expose the service credential to clients or commit it.                                                 |
 
 Development accepts only local HTTP Supabase (loopback or Kong) with loopback browser origins. Staging requires project `xqkpasezsdcjezwojpbc` and an approved HTTPS origin other than the production apex. Production requires `wdmnmkhtavqgfgcnxpdd` and `https://trimmly.in`. Redirect www before serving the form. Do not use a custom API hostname in SUPABASE_URL.
 

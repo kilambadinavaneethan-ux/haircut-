@@ -1,12 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  Animated,
-  Easing,
-  StyleSheet,
-  TextInput,
-  type TextInputProps,
-  View
-} from 'react-native';
+import { Animated, Easing, StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppText } from '../components/AppText';
 import { useTheme } from '../theme';
@@ -97,11 +90,7 @@ export function AnimatedInput({
       ? theme.colors.accent
       : theme.colors.border;
 
-  const inputBg = focused
-    ? isDark
-      ? '#2E231D'
-      : '#FFFCF6'
-    : theme.colors.inputBackground;
+  const inputBg = focused ? (isDark ? '#2E231D' : '#FFFCF6') : theme.colors.inputBackground;
 
   return (
     <View style={styles.wrap}>
@@ -143,11 +132,7 @@ export function AnimatedInput({
 
         {valid && !error ? (
           <Animated.View style={{ transform: [{ scale: checkScale }] }}>
-            <Ionicons
-              name="checkmark-circle"
-              size={19}
-              color={theme.colors.status.success.solid}
-            />
+            <Ionicons name="checkmark-circle" size={19} color={theme.colors.status.success.solid} />
           </Animated.View>
         ) : null}
 
@@ -156,11 +141,7 @@ export function AnimatedInput({
 
       {error ? (
         <Animated.View style={[styles.errorRow, { opacity: errorOpacity }]}>
-          <Ionicons
-            name="alert-circle-outline"
-            size={13}
-            color={theme.colors.status.danger.text}
-          />
+          <Ionicons name="alert-circle-outline" size={13} color={theme.colors.status.danger.text} />
           <AppText variant="micro" color="danger" style={styles.errorText}>
             {error}
           </AppText>

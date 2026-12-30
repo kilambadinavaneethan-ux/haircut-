@@ -1,16 +1,15 @@
 import React, { useRef, useState } from 'react';
-import {
-  Animated,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View
-} from 'react-native';
+import { Animated, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { Language } from '@quickcut/shared';
-import { AppText, showConfirmDialog, type ThemePreference, usePreferences, useTheme } from '@quickcut/ui';
+import {
+  AppText,
+  showConfirmDialog,
+  type ThemePreference,
+  usePreferences,
+  useTheme
+} from '@quickcut/ui';
 import { triggerTrimlyHaptic } from '../animations/animationConfig';
 import {
   FLOATING_MENU_LAYOUT,
@@ -219,7 +218,9 @@ export function FloatingSideMenu({
               booking={activeBooking}
               palette={palette}
               language={language}
-              onPress={() => handleSelect(activeBooking?.kind === 'queue' ? 'live_queue' : 'bookings')}
+              onPress={() =>
+                handleSelect(activeBooking?.kind === 'queue' ? 'live_queue' : 'bookings')
+              }
             />
 
             {FLOATING_MENU_SECTIONS.map((section, idx) => {
@@ -250,7 +251,12 @@ export function FloatingSideMenu({
           </ScrollView>
 
           {/* Fixed Footer */}
-          <View style={[styles.footer, { borderTopColor: palette.divider, backgroundColor: palette.drawerBg }]}>
+          <View
+            style={[
+              styles.footer,
+              { borderTopColor: palette.divider, backgroundColor: palette.drawerBg }
+            ]}
+          >
             <TouchableOpacity
               onPress={handleLogoutPress}
               activeOpacity={0.82}

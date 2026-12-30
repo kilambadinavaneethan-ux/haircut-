@@ -1,31 +1,40 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
 import type { CustomerAnimationPreferences } from './animationConfig';
-import {
-  QueueTicketAnimation,
-  type QueueTicketAnimationPayload
-} from './QueueTicketAnimation';
+import { QueueTicketAnimation, type QueueTicketAnimationPayload } from './QueueTicketAnimation';
 import {
   ReceiptPrinterAnimation,
   type ReceiptPrinterAnimationPayload
 } from './ReceiptPrinterAnimation';
-import {
-  ScissorCutAnimation,
-  type ScissorCutAnimationPayload
-} from './ScissorCutAnimation';
+import { ScissorCutAnimation, type ScissorCutAnimationPayload } from './ScissorCutAnimation';
 import {
   claimAnimationEventOnce,
   getAnimationEventGuardEpoch,
   setAnimationEventGuardCustomer
 } from './useAnimationEventGuard';
 import { useAnimationPreferencesState } from './useAnimationPreferences';
-import {
-  WalletCoinAnimation,
-  type WalletCoinAnimationPayload
-} from './WalletCoinAnimation';
+import { WalletCoinAnimation, type WalletCoinAnimationPayload } from './WalletCoinAnimation';
 
 type QueuedAnimationItem =
-  | { type: 'queue_ticket'; payload: QueueTicketAnimationPayload; onTrack?: () => void; onDetails?: () => void }
-  | { type: 'scissor_cut'; payload: ScissorCutAnimationPayload; onRate?: () => void; onReceipt?: () => void }
+  | {
+      type: 'queue_ticket';
+      payload: QueueTicketAnimationPayload;
+      onTrack?: () => void;
+      onDetails?: () => void;
+    }
+  | {
+      type: 'scissor_cut';
+      payload: ScissorCutAnimationPayload;
+      onRate?: () => void;
+      onReceipt?: () => void;
+    }
   | { type: 'wallet_coin'; payload: WalletCoinAnimationPayload }
   | { type: 'receipt_print'; payload: ReceiptPrinterAnimationPayload; onViewBooking?: () => void };
 
@@ -105,22 +114,25 @@ export function AnimationProvider({ children }: { children: React.ReactNode }) {
     setAnimationEventGuardCustomer(clean);
   }, []);
 
-  const shiftQueueFor = useCallback((expectedType?: QueuedAnimationItem['type'], expectedId?: string) => {
-    if (expectedType && expectedId) {
-      const key = `${expectedType}:${expectedId}`;
-      if (lastDismissedKeyRef.current === key) return;
-      lastDismissedKeyRef.current = key;
-    }
-    setQueue(prev => {
-      if (prev.length === 0) return prev;
+  const shiftQueueFor = useCallback(
+    (expectedType?: QueuedAnimationItem['type'], expectedId?: string) => {
       if (expectedType && expectedId) {
-        if (prev[0].type !== expectedType || prev[0].payload.eventId !== expectedId) {
-          return prev;
-        }
+        const key = `${expectedType}:${expectedId}`;
+        if (lastDismissedKeyRef.current === key) return;
+        lastDismissedKeyRef.current = key;
       }
-      return prev.slice(1);
-    });
-  }, []);
+      setQueue(prev => {
+        if (prev.length === 0) return prev;
+        if (expectedType && expectedId) {
+          if (prev[0].type !== expectedType || prev[0].payload.eventId !== expectedId) {
+            return prev;
+          }
+        }
+        return prev.slice(1);
+      });
+    },
+    []
+  );
 
   const pushUnique = useCallback((item: QueuedAnimationItem) => {
     setQueue(prev => {

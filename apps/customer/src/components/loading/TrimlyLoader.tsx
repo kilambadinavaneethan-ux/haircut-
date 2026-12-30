@@ -66,16 +66,14 @@ export function TrimlyLoader({
 
   const resolvedSize = size ?? LOADING_SIZES[type];
   const displayMessage = message ?? state.message;
-  const shouldShowMsg = showMessage ?? (type === 'section' || type === 'popup' || type === 'fullscreen');
+  const shouldShowMsg =
+    showMessage ?? (type === 'section' || type === 'popup' || type === 'fullscreen');
 
   return (
     <View
       accessibilityRole="progressbar"
       accessibilityLabel={accessibilityLabel || displayMessage}
-      style={[
-        type === 'section' ? styles.sectionWrap : styles.inlineWrap,
-        style
-      ]}
+      style={[type === 'section' ? styles.sectionWrap : styles.inlineWrap, style]}
     >
       <TrimlyAnimationView
         id={state.animationId}

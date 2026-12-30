@@ -64,7 +64,11 @@ export async function updateMyPrivacySettings(patch: {
       message?: string;
     };
     if (res.success === false || !res.professional_code) {
-      return { success: false, profile: null, message: res.message || 'Could not save privacy settings.' };
+      return {
+        success: false,
+        profile: null,
+        message: res.message || 'Could not save privacy settings.'
+      };
     }
     return { success: true, profile: res as MyProfessionalProfileState };
   } catch (err) {
@@ -121,7 +125,8 @@ export async function acceptIncomingJoiningRequest(
     const res = (data ?? {}) as { success?: boolean; message?: string; shop_name?: string };
     return {
       success: res.success === true,
-      message: res.message || (res.success ? 'Joined salon successfully.' : 'Could not accept request.'),
+      message:
+        res.message || (res.success ? 'Joined salon successfully.' : 'Could not accept request.'),
       shopName: res.shop_name
     };
   } catch (err) {

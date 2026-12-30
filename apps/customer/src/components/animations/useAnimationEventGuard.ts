@@ -24,9 +24,7 @@ const state: GuardState = {
 let opChain: Promise<unknown> = Promise.resolve();
 
 function getStorageKey(scopeKey: string): string {
-  return scopeKey === 'default'
-    ? EVENT_GUARD_KEY_PREFIX
-    : `${EVENT_GUARD_KEY_PREFIX}:${scopeKey}`;
+  return scopeKey === 'default' ? EVENT_GUARD_KEY_PREFIX : `${EVENT_GUARD_KEY_PREFIX}:${scopeKey}`;
 }
 
 function runSerialized<T>(fn: () => Promise<T>): Promise<T> {

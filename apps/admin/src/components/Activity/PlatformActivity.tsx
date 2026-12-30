@@ -269,11 +269,7 @@ export function PlatformActivity({
       )}
 
       {activeViewMode === 'demographics' && (
-        <CustomerDemographicsPanel
-          profiles={profiles}
-          queueEntries={queueEntries}
-          shops={shops}
-        />
+        <CustomerDemographicsPanel profiles={profiles} queueEntries={queueEntries} shops={shops} />
       )}
     </div>
   );

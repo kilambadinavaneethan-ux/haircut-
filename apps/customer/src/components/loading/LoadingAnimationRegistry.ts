@@ -326,13 +326,7 @@ export const LOADING_ANIMATION_MAP: Record<LoadingAnimationId, LoadingAnimationM
   );
 
 export type RotationPoolKey =
-  | 'general'
-  | 'content'
-  | 'location'
-  | 'queue'
-  | 'button'
-  | 'determinate'
-  | 'startup';
+  'general' | 'content' | 'location' | 'queue' | 'button' | 'determinate' | 'startup';
 
 export const LOADING_ANIMATION_POOLS: Record<RotationPoolKey, readonly LoadingAnimationId[]> = {
   general: [

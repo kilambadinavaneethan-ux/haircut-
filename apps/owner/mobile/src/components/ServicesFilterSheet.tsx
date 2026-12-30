@@ -3,12 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText, Button, FilterChips, ModalSheet } from '@quickcut/ui';
 
 export type ServiceSortKey =
-  | 'name_asc'
-  | 'name_desc'
-  | 'price_asc'
-  | 'price_desc'
-  | 'duration_asc'
-  | 'duration_desc';
+  'name_asc' | 'name_desc' | 'price_asc' | 'price_desc' | 'duration_asc' | 'duration_desc';
 
 export type BookingTypeFilter = 'all' | 'live_queue' | 'appointment' | 'both';
 

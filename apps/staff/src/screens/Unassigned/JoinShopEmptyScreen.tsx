@@ -1,10 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import {
-  type MyProfessionalProfileState,
-  type RedeemShopJoinCodeResult
-} from '@quickcut/shared';
+import { type MyProfessionalProfileState, type RedeemShopJoinCodeResult } from '@quickcut/shared';
 import { AppText, Button, Card, ErrorBanner, Screen, useTheme, trimlyAlert } from '@quickcut/ui';
 import { JoinShopCodeForm } from '../../components/JoinShopCodeModal';
 import { StaffJoiningRequestsSheet } from '../../components/StaffJoiningRequestsSheet';
@@ -48,8 +45,7 @@ export function JoinShopEmptyScreen({
 
   const workerId = profProfile?.professional_code || null;
   const pendingCount =
-    (profProfile?.pending_joining_requests ?? 0) +
-    (profProfile?.pending_access_requests ?? 0);
+    (profProfile?.pending_joining_requests ?? 0) + (profProfile?.pending_access_requests ?? 0);
 
   const handleShareWorkerId = () => {
     if (!workerId) return;
@@ -90,7 +86,8 @@ export function JoinShopEmptyScreen({
           Join a Salon
         </AppText>
         <AppText variant="body" color="secondary" align="center" style={styles.subtitle}>
-          Your Trimmly account ({email}) is active. Your permanent Worker ID, ratings and professional history are preserved.
+          Your Trimmly account ({email}) is active. Your permanent Worker ID, ratings and
+          professional history are preserved.
         </AppText>
 
         {stationError ? (
@@ -108,7 +105,8 @@ export function JoinShopEmptyScreen({
             {workerId || 'Loading...'}
           </AppText>
           <AppText variant="micro" color="muted" align="center">
-            Share this ID with any salon owner so they can view your permitted profile and invite you.
+            Share this ID with any salon owner so they can view your permitted profile and invite
+            you.
           </AppText>
           <View style={styles.workerBtns}>
             <Button
@@ -130,11 +128,7 @@ export function JoinShopEmptyScreen({
             />
           </View>
           <Button
-            label={
-              pendingCount > 0
-                ? `Joining Requests (${pendingCount})`
-                : 'Joining Requests'
-            }
+            label={pendingCount > 0 ? `Joining Requests (${pendingCount})` : 'Joining Requests'}
             variant="primary"
             icon="mail-outline"
             onPress={() => setJoiningOpen(true)}

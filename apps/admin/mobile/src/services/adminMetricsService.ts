@@ -247,10 +247,18 @@ export async function fetchCoreDashboardData(): Promise<CoreDashboardBundle> {
             femalePct: Math.round((female / total) * 100),
             unspecifiedPct: Math.round((unspecified / total) * 100)
           }
-        : { total: 0, male: 0, female: 0, unspecified: 0, malePct: 0, femalePct: 0, unspecifiedPct: 0 };
+        : {
+            total: 0,
+            male: 0,
+            female: 0,
+            unspecified: 0,
+            malePct: 0,
+            femalePct: 0,
+            unspecifiedPct: 0
+          };
   } else {
     customerDemographics = computeCustomerDemographics(
-      ((customerGenderRowsRes.data as unknown as Pick<Profile, 'id' | 'role' | 'gender'>[]) || [])
+      (customerGenderRowsRes.data as unknown as Pick<Profile, 'id' | 'role' | 'gender'>[]) || []
     );
   }
 

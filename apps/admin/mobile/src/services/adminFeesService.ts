@@ -1,8 +1,5 @@
 import { getSupabaseClient } from '@quickcut/shared';
-import type {
-  FinancialLedgerItem,
-  FinancialOrderItem
-} from '../screens/Fees/feesUtils';
+import type { FinancialLedgerItem, FinancialOrderItem } from '../screens/Fees/feesUtils';
 
 export interface FeesActivityBundle {
   ledger: FinancialLedgerItem[];
@@ -107,7 +104,8 @@ export async function recordShopSettlementRpc(params: {
   if (error) {
     return {
       ok: false,
-      error: error.message || 'Could not record settlement. Ensure the settlement migration is applied.'
+      error:
+        error.message || 'Could not record settlement. Ensure the settlement migration is applied.'
     };
   }
   return { ok: true };
@@ -133,7 +131,10 @@ export interface AdminWalletTransactionRow {
 
 export async function fetchAdminWalletSummary() {
   const client = getSupabaseClient() as unknown as {
-    rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message?: string } | null }>;
+    rpc: (
+      name: string,
+      args: Record<string, unknown>
+    ) => Promise<{ data: unknown; error: { message?: string } | null }>;
   };
   const { data, error } = await client.rpc('get_admin_wallet_summary', {});
   if (error) throw new Error(error.message || 'Could not load wallet summary');
@@ -145,7 +146,10 @@ export async function searchAdminWalletTransactions(
   limit = 30
 ): Promise<AdminWalletTransactionRow[]> {
   const client = getSupabaseClient() as unknown as {
-    rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message?: string } | null }>;
+    rpc: (
+      name: string,
+      args: Record<string, unknown>
+    ) => Promise<{ data: unknown; error: { message?: string } | null }>;
   };
   const { data, error } = await client.rpc('search_admin_wallet_transactions', {
     p_query: query,
