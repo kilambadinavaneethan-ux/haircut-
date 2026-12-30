@@ -267,10 +267,10 @@ export function AuthScreen({
                 theme.shadows.md
               ]}
             >
-              <TrimlyLogo variant="transparent" size={42} accessibilityLabel="Trimly Admin" />
+              <TrimlyLogo variant="transparent" size={42} accessibilityLabel="Trimmly Admin" />
             </View>
             <AppText variant="title" weight="800" color="primary">
-              Trimly Admin
+              Trimmly Admin
             </AppText>
             <AppText variant="caption" color="secondary" style={styles.subtitle}>
               Platform Operations & Payments Console
@@ -406,7 +406,7 @@ export function AuthScreen({
                 onWrapperLayout={e => onFieldLayout('email', e)}
                 label={isSignUp ? 'New Admin Email *' : 'Admin Email *'}
                 leftIcon="mail-outline"
-                placeholder="admin@quickcut.com"
+                placeholder="admin@example.com"
                 value={email}
                 onChangeText={text => {
                   setEmail(text);
@@ -483,7 +483,7 @@ export function AuthScreen({
                       onWrapperLayout={e => onFieldLayout('authorizerEmail', e)}
                       label="Authorizing Admin Email *"
                       leftIcon="shield-outline"
-                      placeholder="admin@quickcut.com"
+                      placeholder="admin@example.com"
                       value={authorizerEmail}
                       onChangeText={text => {
                         setAuthorizerEmail(text);

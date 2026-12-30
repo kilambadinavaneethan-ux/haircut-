@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Securely configures Razorpay Test Mode credentials exclusively in the
-  Trimly STAGING Supabase project (xqkpasezsdcjezwojpbc).
+  Trimmly STAGING Supabase project (xqkpasezsdcjezwojpbc).
 
 .DESCRIPTION
   - Privately prompts for RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET (hidden input).
@@ -63,7 +63,7 @@ $tempEnvPath = $null
 
 try {
   Write-Host ''
-  Write-Host '=== Trimly Razorpay STAGING Secret Setup ===' -ForegroundColor Yellow
+  Write-Host '=== Trimmly Razorpay STAGING Secret Setup ===' -ForegroundColor Yellow
   Write-Host "Allowed Target : STAGING ($ExpectedStagingRef)" -ForegroundColor Cyan
   Write-Host "Protected Prod : $ForbiddenProductionRef (BLOCKED)" -ForegroundColor Red
   Write-Host 'NOTE: Never paste a previously exposed secret. Rotate it in Razorpay first.' -ForegroundColor Yellow

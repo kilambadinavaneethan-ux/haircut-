@@ -848,7 +848,7 @@ export function AuthScreen({
                         }
                       />
                       <Text style={styles.termsText}>
-                        I agree to Trimly’s <Text style={styles.legalLink}>Terms of Service</Text>{' '}
+                        I agree to Trimmly’s <Text style={styles.legalLink}>Terms of Service</Text>{' '}
                         and <Text style={styles.legalLink}>Privacy Policy</Text>.
                       </Text>
                     </TouchableOpacity>

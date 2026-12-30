@@ -189,7 +189,7 @@ export function ProfileScreen({
   const handleCopyWorkerId = async () => {
     const code = profProfile?.professional_code;
     if (!code) return;
-    trimlyAlert('Trimly Worker ID', code, [
+    trimlyAlert('Trimmly Worker ID', code, [
       { text: 'Share / Copy', onPress: () => void Share.share({ message: code }) },
       { text: 'Close', style: 'cancel' }
     ]);
@@ -200,7 +200,7 @@ export function ProfileScreen({
     if (!code) return;
     try {
       await Share.share({
-        message: `My Trimly Worker ID: ${code} (${displayName})`
+        message: `My Trimmly Worker ID: ${code} (${displayName})`
       });
     } catch {
       trimlyAlert('Share Failed', 'Could not open share sheet for Worker ID.');
@@ -211,7 +211,7 @@ export function ProfileScreen({
     if (!staffReferralCode) return;
     try {
       await Share.share({
-        message: `Join Trimly using my referral code ${staffReferralCode} at ${assignedShop.name}!`
+        message: `Join Trimmly using my referral code ${staffReferralCode} at ${assignedShop.name}!`
       });
     } catch {
       trimlyAlert('Share Failed', 'Could not open share sheet.');

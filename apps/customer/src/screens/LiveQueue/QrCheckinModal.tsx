@@ -118,7 +118,7 @@ function PassSheet({
           <TrimlyLogo size={48} borderRadius={16} backgroundColor="#3D2118" />
           <View style={styles.title}>
             <AppText variant="subheading" weight="700">
-              {appointment?.shop?.name || entry?.shop?.name || 'Trimly Salon'}
+              {appointment?.shop?.name || entry?.shop?.name || 'Trimmly Salon'}
             </AppText>
             <AppText variant="caption" color="secondary">
               {subtitle}

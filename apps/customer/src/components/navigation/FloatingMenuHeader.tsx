@@ -107,7 +107,7 @@ export function FloatingMenuHeader({
             numberOfLines={2}
             style={{ color: palette.textPrimary }}
           >
-            {customerName || 'Trimly Customer'}
+            {customerName || 'Trimmly Customer'}
           </AppText>
 
           {customerCode ? (
@@ -157,6 +157,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4
   },
   brandLeft: {
+    flexShrink: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8

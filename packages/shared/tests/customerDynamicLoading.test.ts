@@ -21,8 +21,8 @@ import {
 
 const ROOT = path.resolve(__dirname, '../../..');
 
-describe('Trimly Customer Dynamic Loading Animation System', () => {
-  it('registers exactly 25 unique animations including 5 Trimly exclusives', () => {
+describe('Trimmly Customer Dynamic Loading Animation System', () => {
+  it('registers exactly 25 unique animations including 5 Trimmly exclusives', () => {
     assert.equal(LOADING_ANIMATION_REGISTRY.length, 25);
     const ids = new Set(LOADING_ANIMATION_REGISTRY.map(a => a.id));
     assert.equal(ids.size, 25);

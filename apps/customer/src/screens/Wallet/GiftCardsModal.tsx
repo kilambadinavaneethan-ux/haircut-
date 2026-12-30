@@ -64,7 +64,7 @@ export function GiftCardsModal({
       const res = await redeemGiftCardCode(trimmed);
       setCodeInput('');
       setSuccessMsg(
-        `${formatCurrencyINR(res.amount_paise, 2)} added to your Trimly Wallet!`
+        `${formatCurrencyINR(res.amount_paise, 2)} added to your Trimmly Wallet!`
       );
       onRedeemed();
       if (customerId) {
@@ -99,7 +99,7 @@ export function GiftCardsModal({
           <View style={[styles.handle, { backgroundColor: theme.colors.borderStrong }]} />
           <View style={styles.headerRow}>
             <AppText variant="heading" weight="800">
-              Trimly Gift Cards
+              Trimmly Gift Cards
             </AppText>
             <TouchableOpacity
               onPress={onClose}
@@ -116,19 +116,19 @@ export function GiftCardsModal({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.content}
           >
-            {/* Original Trimly Gift Card Preview */}
+            {/* Original Trimmly Gift Card Preview */}
             <View style={styles.previewCard}>
               <View style={styles.previewBadge}>
                 <Ionicons name="gift-outline" size={16} color="#C9A968" />
                 <AppText variant="micro" weight="800" style={{ color: '#C9A968' }}>
-                  TRIMLY GIFT CARD
+                  TRIMMLY GIFT CARD
                 </AppText>
               </View>
               <AppText variant="subheading" weight="800" style={{ color: '#FFFFFF' }}>
-                Your Style. Your Time.
+                Your style. Your time.
               </AppText>
               <AppText variant="caption" style={{ color: '#E7DAC6' }}>
-                Redeemable toward Trimly convenience fees across eligible salons.
+                Redeemable toward Trimmly convenience fees across eligible salons.
               </AppText>
             </View>
 
@@ -148,7 +148,7 @@ export function GiftCardsModal({
                   setCodeInput(t.toUpperCase());
                   setErrorMsg(null);
                 }}
-                placeholder="Enter gift card code (e.g. TRIMLY-XXXX)"
+                placeholder="Enter gift card code"
                 placeholderTextColor={theme.colors.textMuted}
                 autoCapitalize="characters"
                 autoCorrect={false}

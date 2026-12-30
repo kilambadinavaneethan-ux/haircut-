@@ -182,7 +182,7 @@ test('Scenarios 7–12 & 22: Zero balance, promo restrictions, FREE fee, custom 
   assert.equal(adminOff.razorpayDuePaise, 18000);
 });
 
-test('Scenarios 17–18: Split refund restores Razorpay, Trimly Cash & Credits accurately', () => {
+test('Scenarios 17–18: Split refund restores Razorpay, Trimmly Cash & Credits accurately', () => {
   const full = resolveWalletRefundSplit({
     requestedRefundPaise: 18500,
     paidCashPaise: 10000,
@@ -218,8 +218,8 @@ test('Migration, Customer WalletCheckoutCard & Admin Wallet Settings contracts',
   assert.ok(sql.includes('FOR UPDATE'));
   assert.ok(sql.includes('SET search_path = public'));
 
-  assert.ok(read('apps/customer/src/screens/ShopDetail/WalletCheckoutCard.tsx').includes('Trimly Wallet'));
+  assert.ok(read('apps/customer/src/screens/ShopDetail/WalletCheckoutCard.tsx').includes('Trimmly Wallet'));
   assert.ok(read('apps/customer/src/screens/ShopDetail/ShopDetailModal.tsx').includes('<WalletCheckoutCard'));
-  assert.ok(read('apps/customer/src/screens/ShopDetail/CheckoutPriceBreakdown.tsx').includes('Trimly Credits applied'));
+  assert.ok(read('apps/customer/src/screens/ShopDetail/CheckoutPriceBreakdown.tsx').includes('Trimmly Credits applied'));
   assert.ok(read('apps/admin/mobile/src/screens/Fees/FeesPaymentControlsTab.tsx').includes('Wallet Booking Settings'));
 });

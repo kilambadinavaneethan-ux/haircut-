@@ -1,5 +1,5 @@
 /**
- * Contextual English & Tamil loading messages for Trimly Customer App.
+ * Contextual English & Tamil loading messages for Trimmly Customer App.
  */
 import type { Language } from '@quickcut/shared';
 import type { LoadingContextKey } from './LoadingAnimationRegistry';
@@ -11,8 +11,8 @@ interface LocalizedPair {
 
 export const LOADING_MESSAGES: Record<LoadingContextKey, readonly LocalizedPair[]> = {
   startup: [
-    { en: 'Welcome to Trimly', ta: 'டிரிம்லிக்கு வரவேற்கிறோம்' },
-    { en: 'Your Style. Your Time.', ta: 'உங்கள் ஸ்டைல். உங்கள் நேரம்.' },
+    { en: 'Welcome to Trimmly', ta: 'டிரிம்லிக்கு வரவேற்கிறோம்' },
+    { en: 'Your style. Your time.', ta: 'உங்கள் ஸ்டைல். உங்கள் நேரம்.' },
     { en: 'Getting things ready...', ta: 'தயாராகிக் கொண்டிருக்கிறது...' }
   ],
   location: [

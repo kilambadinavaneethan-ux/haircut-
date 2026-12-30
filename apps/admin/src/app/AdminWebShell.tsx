@@ -1,3 +1,4 @@
+import { ADMIN_APP_NAME } from '@quickcut/shared';
 import {
   canAccessPage,
   getAllowedMenuItems,
@@ -80,7 +81,7 @@ export function AdminWebShell() {
       logs: 'Audit Logs'
     };
     const label = titles[activeTab] ?? 'Dashboard';
-    document.title = `${label} | Trimly Admin`;
+    document.title = `${label} | ${ADMIN_APP_NAME}`;
   }, [activeTab]);
 
   React.useEffect(() => {
@@ -125,7 +126,7 @@ export function AdminWebShell() {
           }}
         />
         <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: '0.02em' }}>
-          Initializing Trimly Admin Station...
+          Initializing Trimmly Admin Station...
         </div>
       </div>
     );
@@ -340,6 +341,13 @@ export function AdminWebShell() {
                 />
               )}
 
+              {activeTab === 'accounts' && adminScope === 'super_admin' && (
+                <details style={{ marginBottom: 16 }}>
+                  <summary style={{ cursor: 'pointer', padding: 12 }}>Provision an administrator</summary>
+                  <AdminAuthScreen provisioning onLoginSuccess={handleLoginSuccess} />
+                </details>
+              )}
+
               {activeTab === 'accounts' && (
                 <AccountManagement
                   adminId={currentUser.id}
@@ -401,7 +409,7 @@ export function AdminWebShell() {
             gap: 12
           }}
         >
-          <span>© {new Date().getFullYear()} Trimly Admin. All rights reserved.</span>
+          <span>© {new Date().getFullYear()} {ADMIN_APP_NAME}. All rights reserved.</span>
           <span style={{ display: 'inline-flex', gap: 10, flexWrap: 'wrap' }}>
             {([
               ['privacy_policy', 'Privacy'],
@@ -429,7 +437,7 @@ export function AdminWebShell() {
       </div>
 
       <WebStorageConsentBanner
-        portalName="Trimly Admin Console"
+        portalName="Trimmly Admin Console"
         openDocSignal={legalDocOpen}
         onClearDocSignal={() => setLegalDocOpen(null)}
       />

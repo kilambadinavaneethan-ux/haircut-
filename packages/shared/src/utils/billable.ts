@@ -3,7 +3,7 @@ import { QueueEntry, FeeRecord } from '../types/models';
 
 /**
  * Validates whether a given queue entry qualifies as billable for platform fees.
- * Trimly operates with ZERO platform fees (₹0 per service). No entries are billable.
+ * Trimmly operates with ZERO platform fees (₹0 per service). No entries are billable.
  */
 export function isEntryBillable(_entry?: Partial<QueueEntry> | null): boolean {
   return false;
@@ -11,7 +11,7 @@ export function isEntryBillable(_entry?: Partial<QueueEntry> | null): boolean {
 
 /**
  * Calculates platform fee based on billable completions.
- * Trimly operates with ZERO platform fees (₹0.00).
+ * Trimmly operates with ZERO platform fees (₹0.00).
  */
 export function calculatePlatformFee(
   _billableCount: number = 0,

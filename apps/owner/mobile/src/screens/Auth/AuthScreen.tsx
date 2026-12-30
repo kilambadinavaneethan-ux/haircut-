@@ -334,10 +334,10 @@ export function AuthScreen({
               theme.shadows.md
             ]}
           >
-            <TrimlyLogo variant="transparent" size={42} accessibilityLabel="Trimly Partner" />
+            <TrimlyLogo variant="transparent" size={42} accessibilityLabel="Trimmly Owner" />
           </View>
           <AppText variant="title" weight="800">
-            Trimly Partner
+            Trimmly Owner
           </AppText>
           <AppText variant="caption" color="secondary" align="center">
             Salon Management, Live Queue & Revenue
@@ -439,7 +439,7 @@ export function AuthScreen({
                 ref={emailRef}
                 onWrapperLayout={e => onFieldLayout('email', e)}
                 label="Owner Email *"
-                placeholder="owner@quickcut.com"
+                placeholder="owner@example.com"
                 value={email}
                 onChangeText={val => {
                   setEmail(val);
@@ -599,7 +599,7 @@ export function AuthScreen({
                         }
                       />
                       <AppText variant="caption" weight="600" style={styles.termsText}>
-                        I accept the Trimly Partner Terms and Conditions & Privacy Policy.
+                        I accept the Trimmly Owner Terms and Conditions & Privacy Policy.
                       </AppText>
                     </TouchableOpacity>
                     <FieldError message={fieldErrors.terms} />

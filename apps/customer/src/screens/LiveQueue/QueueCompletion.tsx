@@ -118,7 +118,7 @@ function CompletionTicket({ entry, animate }: Pick<QueueCompletionProps, 'entry'
           Looking great!
         </AppText>
         <AppText align="center" style={{ color: colors.muted }}>
-          Your service is complete.{'\n'}Thank you for choosing Trimly.
+          Your service is complete.{'\n'}Thank you for choosing Trimmly.
         </AppText>
       </View>
       <Animated.View

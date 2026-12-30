@@ -25,7 +25,7 @@ import {
 
 const ROOT = path.resolve(__dirname, '../../..');
 
-describe('Trimly Final 3-Environment System (PROD=wdmnmkhtavqgfgcnxpdd, STAGING=xqkpasezsdcjezwojpbc)', () => {
+describe('Trimmly Final 3-Environment System (PROD=wdmnmkhtavqgfgcnxpdd, STAGING=xqkpasezsdcjezwojpbc)', () => {
   it('1. production accepts only wdmnmkhtavqgfgcnxpdd', () => {
     const ok = validateEnvironmentConfig({
       EXPO_PUBLIC_APP_ENV: 'production',
@@ -191,9 +191,9 @@ describe('Trimly Final 3-Environment System (PROD=wdmnmkhtavqgfgcnxpdd, STAGING=
     assert.equal(getAndroidPackageId('customer', 'staging'), 'com.quickcut.customer.staging');
     assert.equal(getAndroidPackageId('customer', 'production'), 'com.quickcut.customer');
 
-    assert.equal(getAppDisplayName('customer', 'development'), 'Trimly Dev');
-    assert.equal(getAppDisplayName('customer', 'staging'), 'Trimly Beta');
-    assert.equal(getAppDisplayName('customer', 'production'), 'Trimly');
+    assert.equal(getAppDisplayName('customer', 'development'), 'Trimmly Dev');
+    assert.equal(getAppDisplayName('customer', 'staging'), 'Trimmly Beta');
+    assert.equal(getAppDisplayName('customer', 'production'), 'Trimmly');
 
     assert.equal(getAppScheme('customer', 'development'), 'quickcut-customer-dev');
     assert.equal(getAppScheme('customer', 'staging'), 'quickcut-customer-staging');

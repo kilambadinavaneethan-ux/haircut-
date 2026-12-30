@@ -93,7 +93,7 @@ export const FLOATING_MENU_SECTIONS: readonly FloatingMenuSectionConfig[] = [
       { key: 'appearance', labelEn: 'Appearance & Motion', labelTa: 'Appearance & Motion', icon: 'color-wand-outline', activeIcon: 'color-wand' },
       { key: 'privacy', labelEn: 'Privacy & Security', labelTa: 'Privacy & Security', icon: 'shield-checkmark-outline', activeIcon: 'shield-checkmark' },
       { key: 'support', labelEn: 'Help & Support', labelTa: 'Help & Support', icon: 'help-circle-outline', activeIcon: 'help-circle' },
-      { key: 'about', labelEn: 'About Trimly', labelTa: 'About Trimly', icon: 'information-circle-outline', activeIcon: 'information-circle' }
+      { key: 'about', labelEn: 'About Trimmly', labelTa: 'About Trimmly', icon: 'information-circle-outline', activeIcon: 'information-circle' }
     ]
   }
 ] as const;

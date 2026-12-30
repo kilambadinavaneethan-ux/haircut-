@@ -20,7 +20,7 @@ export default function OwnerMobileApp({ onBack }: OwnerMobileAppProps) {
   }
   return (
     <TrimlyErrorBoundary
-      appName="Trimly Partner"
+      appName="Trimmly Owner"
       onReportError={(err, stack) => reportTrimlyAppError('owner', 'app_root', err, { stack })}
     >
       <EnvironmentGuard>

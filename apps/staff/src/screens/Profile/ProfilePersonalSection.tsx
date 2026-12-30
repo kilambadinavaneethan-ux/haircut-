@@ -85,7 +85,7 @@ export function ProfilePersonalSection({
       <DetailRow label="Email" icon="mail-outline" value={email} locked />
 
       <DetailRow
-        label="Trimly Worker ID"
+        label="Trimmly Worker ID"
         icon="id-card-outline"
         value={workerId || 'Generating...'}
         actionLabel={workerId ? 'Share' : undefined}

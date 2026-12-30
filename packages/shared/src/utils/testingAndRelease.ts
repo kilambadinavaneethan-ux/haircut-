@@ -1,5 +1,5 @@
 /**
- * Shared pure types & safety helpers for Trimly Staging Testing Center,
+ * Shared pure types & safety helpers for Trimmly Staging Testing Center,
  * Payment Simulation, Synthetic Seed Data, and Release Readiness.
  *
  * Strictly non-production — never contains real secrets or production credentials.
@@ -77,7 +77,7 @@ export const STAGING_TEST_PERSONAS: readonly StagingPersonaSpec[] = [
   { key: 'cust_male', label: 'Male Customer', role: 'customer', emailAlias: 'customer.male', notes: 'Standard male customer profile' },
   { key: 'cust_female', label: 'Female Customer', role: 'customer', emailAlias: 'customer.female', notes: 'Standard female customer profile' },
   { key: 'cust_new', label: 'New Customer', role: 'customer', emailAlias: 'customer.new', notes: 'Zero history, onboarding verification' },
-  { key: 'cust_wallet', label: 'Customer w/ Wallet Balance', role: 'customer', emailAlias: 'customer.wallet', notes: 'Preloaded simulated Trimly Cash' },
+  { key: 'cust_wallet', label: 'Customer w/ Wallet Balance', role: 'customer', emailAlias: 'customer.wallet', notes: 'Preloaded simulated Trimmly Cash' },
   { key: 'cust_appt', label: 'Customer w/ Appointments', role: 'customer', emailAlias: 'customer.appointments', notes: 'Upcoming & completed appointments' },
   { key: 'cust_rewards', label: 'Customer w/ Reward Credits', role: 'customer', emailAlias: 'customer.rewards', notes: 'Eligible reward credits for checkout' },
   { key: 'owner_single', label: 'Salon Owner', role: 'owner', emailAlias: 'owner.primary', notes: 'Owns 1 active salon' },

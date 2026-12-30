@@ -10,7 +10,7 @@ export function TrimlyLogo({
   opacity = variant === 'watermark' ? 0.14 : 1,
   backgroundColor,
   borderRadius = variant === 'appIcon' ? size * 0.23 : 0,
-  accessibilityLabel = 'Trimly',
+  accessibilityLabel = 'Trimmly',
   style,
   imageStyle,
   tintColor
@@ -41,10 +41,10 @@ export function Wordmark({ width = 164, light = true }: { width?: number; light?
           ? require('../../assets/branding/wordmark.png')
           : require('../../assets/branding/wordmark-light.png')
       }
-      style={{ width, maxWidth: '100%', aspectRatio: 2.65 }}
+      style={{ width, maxWidth: '100%', aspectRatio: 1006 / 320 }}
       fadeDuration={0}
       resizeMode="contain"
-      accessibilityLabel="Trimly"
+      accessibilityLabel="Trimmly"
     />
   );
 }

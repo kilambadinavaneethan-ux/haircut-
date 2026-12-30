@@ -1,12 +1,12 @@
 /**
- * Trimly Dual Payment, Automatic Allocation, Owner Earnings Wallet &
+ * Trimmly Dual Payment, Automatic Allocation, Owner Earnings Wallet &
  * Razorpay Route Settlement Engine (Pure Integer Paise — Zero Floats).
  *
  * Business model invariant:
- *   - Trimly earns ONLY the dynamic convenience fee (zero service commission).
+ *   - Trimmly earns ONLY the dynamic convenience fee (zero service commission).
  *   - Shop owner receives 100% of booked service amount (no silent deductions).
  *   - Gateway charges, taxes, refunds & promo funding are tracked separately.
- *   - Gross customer collections are NEVER counted as Trimly revenue.
+ *   - Gross customer collections are NEVER counted as Trimmly revenue.
  */
 
 export type BookingPaymentMode = 'pay_at_salon' | 'pay_full_online';
@@ -169,7 +169,7 @@ export function resolveEffectivePaymentControls(params: {
 
   if (!platform.onlinePaymentsEnabled) {
     fullOnlinePaymentEnabled = false;
-    fullOnlineUnavailableReason = 'Online payments are currently disabled by Trimly.';
+    fullOnlineUnavailableReason = 'Online payments are currently disabled by Trimmly.';
   } else if (!platform.fullOnlinePaymentEnabled || !platform.ownerEarningsWalletEnabled) {
     fullOnlinePaymentEnabled = false;
     fullOnlineUnavailableReason = 'Full online payment is temporarily unavailable.';
@@ -259,7 +259,7 @@ export interface DualPaymentBreakdown {
 
 /**
  * Computes exact balanced integer-paise allocations for Pay at Salon and Full Online modes.
- * Enforces Trimly's invariant: owner keeps 100% of finalServicePaise, Trimly earns fee only.
+ * Enforces Trimmly's invariant: owner keeps 100% of finalServicePaise, Trimmly earns fee only.
  */
 export function calculateDualPaymentBreakdown(
   input: DualPaymentCalculationInput
@@ -322,7 +322,7 @@ export function calculateDualPaymentBreakdown(
 
   const feeExplanation =
     feeDisplayMode === 'paid'
-      ? 'This small fee helps us maintain and improve Trimly. Thank you for supporting us.'
+      ? 'This small fee helps us maintain and improve Trimmly. Thank you for supporting us.'
       : null;
 
   return {
@@ -473,7 +473,7 @@ export function calculateCustomWalletAllocation(
         if (requested > grossOnlineDue) {
           validationError = `Cannot exceed online payable amount (${formatCompactRupees(grossOnlineDue)}).`;
         } else if (requested > availCashRaw + availCreditsRaw) {
-          validationError = 'Amount exceeds your available Trimly Wallet balance.';
+          validationError = 'Amount exceeds your available Trimmly Wallet balance.';
         } else if (requested > maxEligibleWalletPaise) {
           validationError = `Maximum eligible wallet amount is ${formatCompactRupees(maxEligibleWalletPaise)}.`;
         } else if (
@@ -502,7 +502,7 @@ export function calculateCustomWalletAllocation(
     }
   }
 
-  // Credits first (up to maxCreditsEligible), then Trimly Cash
+  // Credits first (up to maxCreditsEligible), then Trimmly Cash
   const walletCreditsUsedPaise = Math.min(desiredTotal, maxCreditsEligible);
   const walletCashUsedPaise = Math.min(
     Math.max(0, desiredTotal - walletCreditsUsedPaise),
@@ -567,7 +567,7 @@ export function calculateCustomWalletAllocation(
     feeDisplayMode,
     feeExplanation:
       feeDisplayMode === 'paid'
-        ? 'This small fee helps us maintain and improve Trimly. Thank you for supporting us.'
+        ? 'This small fee helps us maintain and improve Trimmly. Thank you for supporting us.'
         : null,
     maxEligibleWalletPaise,
     remainingCashAfterPaise,
@@ -829,7 +829,7 @@ export function calculateDualPaymentRefundAllocation(params: {
   else if (params.ownerEarningStage === 'available') ownerAvailableReversalPaise = serviceTarget;
   else if (params.ownerEarningStage === 'settled') transferRecoveryRequiredPaise = serviceTarget;
 
-  // Restore original funding sources in safe priority: Razorpay -> Trimly Cash -> Trimly Credits
+  // Restore original funding sources in safe priority: Razorpay -> Trimmly Cash -> Trimmly Credits
   let rem = totalRefundPaise;
   const razorpayRefundPaise = Math.min(rem, clampPaise(params.razorpayPaidPaise));
   rem -= razorpayRefundPaise;
@@ -861,7 +861,7 @@ export function validateOwnerSettlementRequest(params: {
   manualRequestsEnabled: boolean;
 }): { allowed: boolean; error: string | null } {
   if (!params.manualRequestsEnabled) {
-    return { allowed: false, error: 'Manual withdrawal requests are currently disabled by Trimly.' };
+    return { allowed: false, error: 'Manual withdrawal requests are currently disabled by Trimmly.' };
   }
   if (!isMerchantEligibleForOnlineServices(params.merchantStatus, true)) {
     return { allowed: false, error: 'Complete bank account verification before requesting a settlement.' };

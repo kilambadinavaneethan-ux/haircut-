@@ -381,7 +381,7 @@ export function useShopDetail({
         await Notifications.scheduleNotificationAsync({
           content: {
             title: `${shop.name} is opening`,
-            body: 'You can now join the queue from Trimly.',
+            body: 'You can now join the queue from Trimmly.',
             data: { shopId: shop.id }
           },
           trigger: {

@@ -21,7 +21,7 @@ declare const __DEV__: boolean | undefined;
 
 function logWorkerDevDiagnostic(op: string, err: unknown): void {
   if (typeof __DEV__ !== 'undefined' && __DEV__) {
-    console.warn(`[Trimly Worker Search] ${op}:`, sanitizeDiagnosticText(err));
+    console.warn(`[Trimmly Worker Search] ${op}:`, sanitizeDiagnosticText(err));
   }
 }
 

@@ -1,5 +1,5 @@
 /**
- * Trimly Business Constants & Configurations
+ * Trimmly Business Constants & Configurations
  */
 import { BRAND } from './brand';
 

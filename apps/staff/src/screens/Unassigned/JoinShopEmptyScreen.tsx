@@ -53,8 +53,8 @@ export function JoinShopEmptyScreen({
 
   const handleShareWorkerId = () => {
     if (!workerId) return;
-    void Share.share({ message: `My Trimly Worker ID: ${workerId}` }).catch(() => {
-      trimlyAlert('Trimly Worker ID', workerId);
+    void Share.share({ message: `My Trimmly Worker ID: ${workerId}` }).catch(() => {
+      trimlyAlert('Trimmly Worker ID', workerId);
     });
   };
 
@@ -90,7 +90,7 @@ export function JoinShopEmptyScreen({
           Join a Salon
         </AppText>
         <AppText variant="body" color="secondary" align="center" style={styles.subtitle}>
-          Your Trimly account ({email}) is active. Your permanent Worker ID, ratings and professional history are preserved.
+          Your Trimmly account ({email}) is active. Your permanent Worker ID, ratings and professional history are preserved.
         </AppText>
 
         {stationError ? (
@@ -102,7 +102,7 @@ export function JoinShopEmptyScreen({
         {/* Permanent Worker ID Card */}
         <Card style={styles.workerCard}>
           <AppText variant="micro" color="accent" weight="800" style={styles.userIdLabel}>
-            YOUR PERMANENT TRIMLY WORKER ID
+            YOUR PERMANENT TRIMMLY WORKER ID
           </AppText>
           <AppText variant="heading" weight="800" selectable align="center">
             {workerId || 'Loading...'}

@@ -1,8 +1,8 @@
-# Trimly – Men's, Women's & Unisex Smart Salon Upgrade Plan
+# Trimmly – Men's, Women's & Unisex Smart Salon Upgrade Plan
 
 ## 1. Product Identity & Scope
 
-Upgrade **Trimly** into **Trimly – Smart Salon Booking & Queue Management** supporting:
+Upgrade **Trimmly** into **Trimmly – Smart Salon Booking & Queue Management** supporting:
 
 - **Men's Salons** (`men`)
 - **Women's Salons / Beauty Parlours** (`women`)

@@ -300,7 +300,7 @@ export function TextShimmer({ size, goldColor, primaryColor, darkMode, active, r
           color: darkMode ? goldColor : primaryColor
         }}
       >
-        Trimly
+        Trimmly
       </AppText>
       <View style={{ width: Math.round(fontSize * 2.1), height: 2.5, borderRadius: 2, backgroundColor: goldColor, marginTop: 2 }} />
     </Animated.View>

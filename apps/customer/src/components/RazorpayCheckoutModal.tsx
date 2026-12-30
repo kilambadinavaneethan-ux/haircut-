@@ -3,7 +3,7 @@ import { Modal, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
-import { formatCurrencyINR, isStaging, TEST_PAYMENT_BANNER } from '@quickcut/shared';
+import { BRAND_NAME, formatCurrencyINR, isStaging, TEST_PAYMENT_BANNER } from '@quickcut/shared';
 import { AppText, useTheme } from '@quickcut/ui';
 import { TrimlyLogo } from './Brand';
 
@@ -66,7 +66,7 @@ export function RazorpayCheckoutModal({
       key: keyId.trim(),
       amount: Math.round(amountPaise),
       currency: 'INR',
-      name: 'Trimly',
+      name: BRAND_NAME,
       description,
       order_id: orderId,
       prefill: {
@@ -87,7 +87,7 @@ export function RazorpayCheckoutModal({
 <html>
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Trimly Payment</title>
+  <title>Trimmly Payment</title>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <style>
     body, .card, .btn { box-sizing:border-box; overflow-wrap:anywhere; }
@@ -130,7 +130,7 @@ export function RazorpayCheckoutModal({
 </head>
 <body>
   <div class="card">
-    <div style="font-weight:800;font-size:18px;">Trimly Secure Checkout</div>
+    <div style="font-weight:800;font-size:18px;">Trimmly Secure Checkout</div>
     <div class="amount">${(amountPaise / 100).toFixed(2)} INR</div>
     <div class="hint">Opening Razorpay Checkout...</div>
     <button class="btn" id="retryBtn" onclick="openCheckout()">Open Payment Options</button>
@@ -212,11 +212,11 @@ export function RazorpayCheckoutModal({
       <SafeAreaView style={[styles.root, { backgroundColor: theme.colors.background }]}>
         <View style={styles.header}>
           <View style={styles.brandRow}>
-            <TrimlyLogo variant="transparent" size={24} accessibilityLabel="Trimly Checkout" />
+            <TrimlyLogo variant="transparent" size={24} accessibilityLabel="Trimmly Checkout" />
             <View style={{ flex: 1 }}>
               <View style={styles.titleRow}>
                 <AppText variant="subheading" weight="800" style={{ color: '#FFFDF8' }}>
-                  Trimly Pay
+                  Trimmly Pay
                 </AppText>
                 {staging ? (
                   <View style={styles.betaBadge}>

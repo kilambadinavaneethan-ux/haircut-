@@ -252,7 +252,7 @@ export function AccountOverviewDetailModal({
       </AppText>
       <View style={[styles.detailsBox, { borderColor: theme.colors.borderSubtle }]}>
         <DetailRow label="Full Name" value={account.fullName} />
-        <DetailRow label="Trimly ID" value={account.accountCode} />
+        <DetailRow label="Trimmly ID" value={account.accountCode} />
         <DetailRow label="Account Type" value={roleVisual.label} />
         {account.role === 'customer' || profile?.gender ? (
           <DetailRow label="Gender" value={genderLabel} />
@@ -334,7 +334,7 @@ export function AccountOverviewDetailModal({
           {canSeeWalletStatus ? (
             <>
               <AppText variant="caption" weight="700" color="secondary" style={styles.sectionHeader}>
-                TRIMLY WALLET
+                TRIMMLY WALLET
               </AppText>
               {loadingWallet ? (
                 <ActivityIndicator size="small" color={theme.colors.accent} style={styles.loader} />

@@ -11,7 +11,6 @@ import {
   splitShopAppointments
 } from '@quickcut/shared';
 import {
-  getCurrentOwnerSession,
   OwnerSessionUser,
   signOutOwner,
   subscribeToOwnerAuth
@@ -71,6 +70,7 @@ export function useOwnerWebDashboard() {
   const [clockTick, setClockTick] = useState(() => Date.now());
   const processingApptRef = useRef<string | null>(null);
 
+  const activeOwner = useRef<string | null>(null);
   const activeShop = shops.find(shop => shop.id === activeShopId) || shops[0] || null;
 
   const showToast = useCallback((text: string, type: 'success' | 'error' = 'success') => {
@@ -85,31 +85,36 @@ export function useOwnerWebDashboard() {
   }, []);
 
   useEffect(() => {
-    const checkSession = async () => {
-      try {
-        const user = await getCurrentOwnerSession();
-        setSessionUser(user);
-      } catch (err) {
-        console.warn('Session check error:', err);
-      } finally {
-        setAuthLoading(false);
+    // INITIAL_SESSION and subsequent sign-ins go through the same role check.
+    return subscribeToOwnerAuth(user => {
+      const next = user?.id ?? null;
+      if (activeOwner.current !== next) {
+        activeOwner.current = next;
+        setShops([]);
+        setActiveShopId(null);
+        setServices([]);
+        setBarbers([]);
+        setStaff([]);
+        setStaffServices([]);
+        setAppointments([]);
+        setLiveQueue([]);
+        setAllQueueEntries([]);
+        setServiceToEdit(null);
+        setServiceToDelete(null);
+        setSubmitShopModalOpen(false);
+        setWalkinModalOpen(false);
+        setServiceModalOpen(false);
       }
-    };
-
-    checkSession();
-
-    const unsubscribe = subscribeToOwnerAuth(user => {
       setSessionUser(user);
       setAuthLoading(false);
     });
-
-    return unsubscribe;
   }, []);
 
   const loadOwnerShops = useCallback(async () => {
     if (!sessionUser) return;
     try {
       const loadedShops = await fetchOwnerShops(sessionUser.id);
+      if (activeOwner.current !== sessionUser.id) return;
       setShops(loadedShops);
       if (loadedShops.length > 0 && !activeShopId) {
         setActiveShopId(loadedShops[0].id);
@@ -129,6 +134,7 @@ export function useOwnerWebDashboard() {
     if (!activeShop) return;
     try {
       const bundle = await fetchShopDetailsBundle(activeShop.id);
+      if (!activeOwner.current || activeOwner.current !== activeShop.owner_id) return;
       setServices(bundle.services);
       setBarbers(bundle.barbers);
       setStaff(bundle.staff);

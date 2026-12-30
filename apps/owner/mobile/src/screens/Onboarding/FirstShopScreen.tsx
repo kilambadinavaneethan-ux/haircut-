@@ -170,7 +170,7 @@ export function FirstShopScreen({
             <View />
           )}
           <AppText variant="subheading" weight="800">
-            Trimly Partner
+            Trimmly Owner
           </AppText>
           <Button label="Sign Out" variant="ghost" size="sm" onPress={onSignOut} />
         </View>

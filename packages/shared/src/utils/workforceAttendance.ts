@@ -1,5 +1,5 @@
 /**
- * Trimly GPS Geofencing, Smart Attendance, Dynamic QR & Fraud Prevention Utilities.
+ * Trimmly GPS Geofencing, Smart Attendance, Dynamic QR & Fraud Prevention Utilities.
  * Pure, testable logic shared across Staff, Owner, and Admin apps.
  * Note: Authoritative distance checks always run server-side inside PostgreSQL.
  */
@@ -56,7 +56,7 @@ export const DEFAULT_GEOFENCE_SETTINGS: GeofenceSettings = {
 };
 
 export const LOCATION_PERMISSION_DISCLOSURE =
-  'Trimly uses your location to verify that you are at your assigned salon during working hours. Location verification helps manage attendance and customer assignments.';
+  'Trimmly uses your location to verify that you are at your assigned salon during working hours. Location verification helps manage attendance and customer assignments.';
 
 export function haversineDistanceMeters(
   lat1: number,

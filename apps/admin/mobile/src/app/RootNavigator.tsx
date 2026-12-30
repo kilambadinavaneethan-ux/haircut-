@@ -140,10 +140,10 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
     return (
       <View style={[styles.centerContainer, { backgroundColor: '#381B15' }]}>
         <StatusBar style="light" />
-        <TrimlyLogo variant="transparent" size={76} accessibilityLabel="Trimly Admin" />
+        <TrimlyLogo variant="transparent" size={76} accessibilityLabel="Trimmly Admin" />
         <ActivityIndicator size="small" color="#C9A968" />
         <AppText variant="body" style={{ color: '#FAF8F3' }}>
-          Loading Trimly Admin...
+          Loading Trimmly Admin...
         </AppText>
       </View>
     );
@@ -228,7 +228,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
 
         <View style={styles.topBrandCol}>
           <AppText variant="subheading" weight="800" color="ink">
-            Trimly Admin
+            Trimmly Admin
           </AppText>
           <AdminRoleBadge scope={adminUser.adminScope} compact />
         </View>

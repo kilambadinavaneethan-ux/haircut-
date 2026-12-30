@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Trimly Staff",
+    "name": "Trimmly Staff",
     "slug": "quickcut-staff",
     "version": "1.0.0",
     "scheme": "quickcut-staff",
@@ -19,7 +19,7 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Trimly uses your location to verify that you are at your assigned salon during working hours. Location verification helps manage attendance and customer assignments."
+        "NSLocationWhenInUseUsageDescription": "Trimmly uses your location to verify that you are at your assigned salon during working hours. Location verification helps manage attendance and customer assignments."
       }
     },
     "android": {

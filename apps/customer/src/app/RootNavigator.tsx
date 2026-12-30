@@ -375,7 +375,7 @@ export function RootNavigator({ onBack, onHomeVisibilityChange }: RootNavigatorP
     void anim.enqueueQueueTicket(
       {
         eventId: activeQueueEntry.id,
-        salonName: activeQueueEntry.shop?.name || 'Trimly Salon',
+        salonName: activeQueueEntry.shop?.name || 'Trimmly Salon',
         queueNumber: activeQueueEntry.queue_number,
         servicesLabel,
         stylistName,
@@ -405,7 +405,7 @@ export function RootNavigator({ onBack, onHomeVisibilityChange }: RootNavigatorP
     void anim.enqueueScissorCut(
       {
         eventId: recentTerminalEntry.id,
-        salonName: recentTerminalEntry.shop?.name || 'Trimly Salon',
+        salonName: recentTerminalEntry.shop?.name || 'Trimmly Salon',
         queueNumber: recentTerminalEntry.queue_number,
         servicesLabel: recentTerminalEntry.service?.name || 'Service Complete'
       },
@@ -1273,7 +1273,7 @@ export function RootNavigator({ onBack, onHomeVisibilityChange }: RootNavigatorP
             >
               <View style={styles.brandLogoRow}>
                 <AppText variant="heading" weight="800">
-                  Trimly
+                  Trimmly
                 </AppText>
               </View>
               <AppText variant="caption" color="secondary" weight="600">
@@ -1587,7 +1587,7 @@ export function RootNavigator({ onBack, onHomeVisibilityChange }: RootNavigatorP
         backdropOpacity={floatingMenu.backdropOpacity}
         panHandlers={floatingMenu.panHandlers as Record<string, unknown>}
         activeKey={floatingActiveKey}
-        customerName={profile?.full_name || sessionUser.email || 'Trimly Customer'}
+        customerName={profile?.full_name || sessionUser.email || 'Trimmly Customer'}
         customerCode={(profile as { customer_code?: string | null } | null)?.customer_code ?? null}
         photoUri={localProfilePhoto.photoUri}
         versionLabel={appVersionInfo.label}
@@ -1608,7 +1608,7 @@ export function RootNavigator({ onBack, onHomeVisibilityChange }: RootNavigatorP
                 kind: 'queue',
                 headline: `Ticket #${activeQueueEntry.queue_number}`,
                 subtitle: `${Math.max(0, activeQueueEntry.people_ahead ?? 0)} ahead · ${
-                  activeQueueEntry.shop?.name || 'Trimly Salon'
+                  activeQueueEntry.shop?.name || 'Trimmly Salon'
                 }`
               }
             : upcomingAppointment

@@ -147,7 +147,7 @@ export function HireProfessionalModal({
       subtitle={
         confirmMode
           ? `Invite ${worker?.full_name ?? ''} to ${activeShop.name}`
-          : 'Find a Trimly professional by permanent Worker ID'
+          : 'Find a Trimmly professional by permanent Worker ID'
       }
     >
       <View style={styles.scrollContent}>
@@ -271,14 +271,14 @@ export function HireProfessionalModal({
                     setWorkerIdInput(text);
                     if (searchError) setSearchError(null);
                   }}
-                  placeholder="Enter Trimly Worker ID"
+                  placeholder="Enter Trimmly Worker ID"
                   placeholderTextColor={theme.colors.textMuted}
                   autoCapitalize="characters"
                   autoCorrect={false}
                   returnKeyType="search"
                   onSubmitEditing={() => void handleSearch()}
                   style={[styles.searchInput, { color: theme.colors.text }]}
-                  accessibilityLabel="Enter Trimly Worker ID"
+                  accessibilityLabel="Enter Trimmly Worker ID"
                 />
                 {workerIdInput.length > 0 ? (
                   <Pressable

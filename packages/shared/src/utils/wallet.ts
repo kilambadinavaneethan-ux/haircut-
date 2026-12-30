@@ -134,7 +134,7 @@ export function getAvailableWalletBalancePaise(wallet: Pick<CustomerWallet, 'cas
 }
 
 /**
- * Priority: 1. Eligible promotional Trimly Credits, 2. Trimly Cash.
+ * Priority: 1. Eligible promotional Trimmly Credits, 2. Trimmly Cash.
  * Free mode (or zero fee) never deducts from wallet.
  */
 export function calculateWalletDeduction(

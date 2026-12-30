@@ -173,7 +173,7 @@ test('Soft staff removal sanitizes raw DB errors and eliminates DELETE FROM barb
   );
   // Staff unassigned screen exposes permanent Worker ID & joining requests
   const emptyScreen = read('apps/staff/src/screens/Unassigned/JoinShopEmptyScreen.tsx');
-  assert.ok(emptyScreen.includes('YOUR PERMANENT TRIMLY WORKER ID'));
+  assert.ok(emptyScreen.includes('YOUR PERMANENT TRIMMLY WORKER ID'));
   assert.ok(emptyScreen.includes('StaffJoiningRequestsSheet'));
   assert.ok(emptyScreen.includes('StaffPrivacySettingsSheet'));
 });

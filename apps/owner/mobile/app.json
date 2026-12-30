@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Trimly Partner",
+    "name": "Trimmly Owner",
     "slug": "quickcut-owner-mobile",
     "version": "1.0.0",
     "scheme": "quickcut-owner",
@@ -19,7 +19,7 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Trimly Partner uses your current location while you are setting your salon pin on the map."
+        "NSLocationWhenInUseUsageDescription": "Trimmly Owner uses your current location while you are setting your salon pin on the map."
       }
     },
     "android": {

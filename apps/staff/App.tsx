@@ -20,7 +20,7 @@ export default function StaffApp({ onBack }: StaffAppProps) {
   }
   return (
     <TrimlyErrorBoundary
-      appName="Trimly Staff"
+      appName="Trimmly Staff"
       onReportError={(err, stack) => reportTrimlyAppError('staff', 'app_root', err, { stack })}
     >
       <EnvironmentGuard>

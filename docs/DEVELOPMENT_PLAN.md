@@ -1,4 +1,4 @@
-# QuickCut Development Plan
+# Trimmly Development Plan
 
 Baseline: `e73c025` -> `e1ce551` on `feat/quickcut-production-upgrade`.
 Target: Complete production-ready upgrade across all 20 phases while preserving working functionality, Expo SDK 58 / React Native 0.88 / React 19.3 compatibility, and sequential execution on 8 GB RAM Windows hardware.

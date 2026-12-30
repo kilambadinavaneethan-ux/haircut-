@@ -79,7 +79,7 @@ export function StaffJoiningRequestsSheet({
     }
     showConfirmDialog({
       title: `Join ${req.shop_name}?`,
-      message: `Accepting will move your active assignment from ${currentShopName} to ${req.shop_name} as ${formatWorkerRoleLabel(req.proposed_role)}. Your Trimly Worker ID, ratings, and previous employment history are preserved.`,
+      message: `Accepting will move your active assignment from ${currentShopName} to ${req.shop_name} as ${formatWorkerRoleLabel(req.proposed_role)}. Your Trimmly Worker ID, ratings, and previous employment history are preserved.`,
       confirmLabel: 'Accept & Join',
       cancelLabel: 'Cancel',
       onConfirm: async () => {

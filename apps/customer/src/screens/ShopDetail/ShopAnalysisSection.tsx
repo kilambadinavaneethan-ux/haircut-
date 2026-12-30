@@ -42,7 +42,7 @@ export function ShopAnalysisSection({ shopId }: ShopAnalysisSectionProps) {
       <View style={styles.centerBox}>
         <TrimlyLoader type="inline" context="reviews" size={32} showMessage={false} colorOverride="#C9A968" />
         <AppText variant="caption" color="secondary">
-          Loading Trimly Analysis...
+          Loading Trimmly Analysis...
         </AppText>
       </View>
     );
@@ -119,11 +119,11 @@ export function ShopAnalysisSection({ shopId }: ShopAnalysisSectionProps) {
         })}
       </View>
 
-      {/* Trimly Score Hero Card */}
+      {/* Trimmly Score Hero Card */}
       <View style={styles.heroCard}>
         <View style={styles.heroLeft}>
           <AppText variant="micro" weight="800" style={styles.heroEyebrow}>
-            TRIMLY SCORE
+            TRIMMLY SCORE
           </AppText>
           <AppText variant="heading" weight="800" style={styles.heroClass}>
             {analysis.classification}
@@ -245,7 +245,7 @@ export function ShopAnalysisSection({ shopId }: ShopAnalysisSectionProps) {
               <AppText variant="caption" weight="700" style={{ width: 85, textAlign: 'right' }}>Nearby Avg</AppText>
             </View>
             <View style={styles.compRow}>
-              <AppText variant="caption" style={{ flex: 1 }}>Trimly Score</AppText>
+              <AppText variant="caption" style={{ flex: 1 }}>Trimmly Score</AppText>
               <AppText variant="caption" weight="700" style={{ width: 70, textAlign: 'right' }}>
                 {scorePct !== null ? `${scorePct}%` : '—'}
               </AppText>
@@ -292,13 +292,13 @@ export function ShopAnalysisSection({ shopId }: ShopAnalysisSectionProps) {
       >
         <Ionicons name="information-circle-outline" size={16} color={theme.colors.ink} />
         <AppText variant="caption" weight="700" style={{ color: theme.colors.ink }}>
-          How is the Trimly Score calculated?
+          How is the Trimmly Score calculated?
         </AppText>
       </TouchableOpacity>
       {showExplainer ? (
         <Card>
           <AppText variant="caption" color="secondary">
-            The Trimly Score combines verified customer ratings (service, hygiene, staff behaviour, value),
+            The Trimmly Score combines verified customer ratings (service, hygiene, staff behaviour, value),
             price transparency, waiting-time accuracy, booking reliability, repeat customer ratio, and
             recommendation rate over a rolling {analysis.periodDays}-day window. Missing metrics are never
             penalized as zero.

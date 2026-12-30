@@ -90,7 +90,7 @@ export function AdminSidebar({
             >
               <img
                 src="/trimly-logo-transparent.png"
-                alt="Trimly Admin"
+                alt="Trimmly Admin"
                 style={{ width: 26, height: 26, objectFit: 'contain' }}
               />
             </div>
@@ -103,7 +103,7 @@ export function AdminSidebar({
                   letterSpacing: '-0.01em'
                 }}
               >
-                Trimly Admin
+                Trimmly Admin
               </div>
               <div style={{ fontSize: 11, color: 'var(--text-sidebar-muted)', fontWeight: 500 }}>
                 Platform Governance

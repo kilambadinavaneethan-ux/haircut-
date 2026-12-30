@@ -426,7 +426,7 @@ export function buildCustomerDemographicsCsv(
   dateRangeLabel: string
 ): string {
   const lines: string[] = [
-    'Trimly Super Admin - Customer Demographics & Analytics Report',
+    'Trimmly Admin - Customer Demographics & Analytics Report',
     `Date Range,${dateRangeLabel.replace(/,/g, ' ')}`,
     '',
     'Section,Metric,Value,Percentage',

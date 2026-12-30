@@ -418,7 +418,7 @@ const FEES_TRANSLATIONS: Record<string, { en: string; ta: string }> = {
   wallets: { en: 'Wallets', ta: 'பணப்பைகள்' },
   webhooks: { en: 'Razorpay', ta: 'ரேசர்பே' },
   settings: { en: 'Settings', ta: 'அமைப்புகள்' },
-  quickcut_fees_received: { en: 'Trimly Fees Received', ta: 'டிரிம்லி பெற்ற கட்டணம்' },
+  quickcut_fees_received: { en: 'Trimmly Fees Received', ta: 'டிரிம்லி பெற்ற கட்டணம்' },
   no_payment_activity: {
     en: 'No payment activity during this period.',
     ta: 'இந்த காலகட்டத்தில் கட்டண செயல்பாடு இல்லை.'

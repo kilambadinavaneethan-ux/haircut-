@@ -38,9 +38,9 @@ export interface ScissorCutAnimationProps {
 }
 
 /**
- * Signature Trimly Brand Animation (1,200–1,800 ms):
+ * Signature Trimmly Brand Animation (1,200–1,800 ms):
  * - Measures the dashed track width via `onLayout` and bounds the EXACT original
- *   golden Trimly T-scissors logo travel cleanly inside the line.
+ *   golden Trimmly T-scissors logo travel cleanly inside the line.
  * - Reserves a dedicated landing lane for the detached lower stub so it never
  *   collides with the "Rate Your Experience" button.
  * - Synchronizes check reveal + golden particle burst strictly AFTER the cut completes.
@@ -187,7 +187,7 @@ export function ScissorCutAnimation({
         <ScrollView contentContainerStyle={styles.scrollWrap} showsVerticalScrollIndicator={false}>
           <View style={styles.upperTicket}>
             <View style={styles.topRow}>
-              <TrimlyLogo variant="transparent" size={28} accessibilityLabel="Trimly" />
+              <TrimlyLogo variant="transparent" size={28} accessibilityLabel="Trimmly" />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <AppText
                   variant="subheading"
@@ -227,12 +227,12 @@ export function ScissorCutAnimation({
                 Looking sharp!
               </AppText>
               <AppText variant="caption" style={styles.paperMuted} align="center">
-                Your service is complete. Thank you for choosing Trimly.
+                Your service is complete. Thank you for choosing Trimmly.
               </AppText>
             </View>
           </View>
 
-          {/* Measured horizontal dotted cutting line + bounded original golden Trimly scissors logo */}
+          {/* Measured horizontal dotted cutting line + bounded original golden Trimmly scissors logo */}
           <View
             style={styles.cutTrack}
             onLayout={e => {
@@ -248,7 +248,7 @@ export function ScissorCutAnimation({
               ]}
             >
               <View style={styles.logoHalo}>
-                <TrimlyLogo variant="transparent" size={32} accessibilityLabel="Trimly Scissors" />
+                <TrimlyLogo variant="transparent" size={32} accessibilityLabel="Trimmly Scissors" />
               </View>
             </Animated.View>
           </View>

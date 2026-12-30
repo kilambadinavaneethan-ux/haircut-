@@ -1,5 +1,5 @@
 /**
- * Centralized registry of all 25 Trimly Customer App loading animations.
+ * Centralized registry of all 25 Trimmly Customer App loading animations.
  * Customer App ONLY — does not modify Owner, Staff, Admin, or Web apps.
  */
 
@@ -255,7 +255,7 @@ export const LOADING_ANIMATION_REGISTRY: readonly LoadingAnimationMeta[] = [
     id: 'text_shimmer',
     index: 19,
     name: 'Text Shimmer',
-    description: 'Luminous sweeping sheen across Trimly wordmark',
+    description: 'Luminous sweeping sheen across Trimmly wordmark',
     isTrimlyExclusive: false,
     isDeterminate: false,
     supportsSmall: false
@@ -290,7 +290,7 @@ export const LOADING_ANIMATION_REGISTRY: readonly LoadingAnimationMeta[] = [
   {
     id: 'rotating_trimly_logo',
     index: 23,
-    name: 'Rotating Trimly Logo',
+    name: 'Rotating Trimmly Logo',
     description: 'Original golden T-scissors logo with gentle rotation',
     isTrimlyExclusive: true,
     isDeterminate: false,
@@ -308,8 +308,8 @@ export const LOADING_ANIMATION_REGISTRY: readonly LoadingAnimationMeta[] = [
   {
     id: 'golden_logo_reveal',
     index: 25,
-    name: 'Golden Trimly Logo Reveal',
-    description: 'Original Trimly logo reveal with golden sheen',
+    name: 'Golden Trimmly Logo Reveal',
+    description: 'Original Trimmly logo reveal with golden sheen',
     isTrimlyExclusive: true,
     isDeterminate: false,
     supportsSmall: false

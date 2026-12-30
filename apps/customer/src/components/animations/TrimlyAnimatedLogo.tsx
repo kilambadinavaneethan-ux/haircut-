@@ -21,7 +21,7 @@ export function TrimlyAnimatedLogo({
   variant = 'transparent',
   animate = true,
   style,
-  accessibilityLabel = 'Trimly'
+  accessibilityLabel = 'Trimmly'
 }: TrimlyAnimatedLogoProps) {
   const scale = useRef(new Animated.Value(animate ? 0.78 : 1)).current;
   const opacity = useRef(new Animated.Value(animate ? 0 : 1)).current;

@@ -100,7 +100,7 @@ test('Owner Wallet ID formatting, CSV export & all 7 ledger filter tabs', () => 
 
 test('Owner Mobile, Owner Web, Admin Owner Wallets & SQL migration contracts are wired', () => {
   const mobileWallet = read('apps/owner/mobile/src/screens/Wallet/OwnerWalletScreen.tsx');
-  assert.ok(mobileWallet.includes('Trimly Business Wallet'));
+  assert.ok(mobileWallet.includes('Trimmly Business Wallet'));
   assert.ok(mobileWallet.includes('Withdraw Money'));
   assert.ok(mobileWallet.includes('Transaction History'));
   assert.ok(mobileWallet.includes('Download CSV Statement'));
@@ -116,14 +116,14 @@ test('Owner Mobile, Owner Web, Admin Owner Wallets & SQL migration contracts are
   assert.ok(ownerHome.includes('Owner Wallet'));
 
   const ownerProfile = read('apps/owner/mobile/src/screens/Profile/ProfileScreen.tsx');
-  assert.ok(ownerProfile.includes('Trimly Business Wallet'));
+  assert.ok(ownerProfile.includes('Trimmly Business Wallet'));
 
   const ownerWeb = read('apps/owner/src/app/OwnerWebShell.tsx');
   assert.ok(ownerWeb.includes("id: 'wallet'"));
   assert.ok(ownerWeb.includes('<OwnerWalletWebTab'));
 
   const webWallet = read('apps/owner/src/screens/Dashboard/OwnerWalletWebTab.tsx');
-  assert.ok(webWallet.includes('Trimly Business Wallet'));
+  assert.ok(webWallet.includes('Trimmly Business Wallet'));
   assert.ok(webWallet.includes('Download CSV Statement'));
 
   const adminFees = read('apps/admin/mobile/src/screens/Fees/FeesScreen.tsx');

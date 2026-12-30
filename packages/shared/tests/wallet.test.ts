@@ -29,7 +29,7 @@ test('Wallet balance & zero-balance initialization', () => {
   assert.equal(getAvailableWalletBalancePaise({ cash_paise: 10000, credits_paise: 300 }), 10300);
 });
 
-test('Wallet deduction priority: promotional Trimly Credits first, Trimly Cash second', () => {
+test('Wallet deduction priority: promotional Trimmly Credits first, Trimmly Cash second', () => {
   // Cash: ₹100 (10000), Credits: ₹3 (300), Fee: ₹5 (500) -> 300 credits + 200 cash
   const combined = calculateWalletDeduction(10000, 300, 500, 'sandbox');
   assert.equal(combined.canPay, true);
@@ -155,7 +155,7 @@ test('Financial reporting separates ₹100 recharge from ₹5 convenience fee re
 });
 
 test('English & Tamil wallet translations resolve without raw keys', () => {
-  assert.equal(translate('wallet.title', 'en'), 'Trimly Wallet');
+  assert.equal(translate('wallet.title', 'en'), 'Trimmly Wallet');
   assert.equal(translate('wallet.title', 'ta'), 'டிரிம்லி பணப்பை');
   assert.equal(translate('wallet.available_balance', 'ta'), 'இருப்புத் தொகை');
   assert.equal(translate('wallet.add_money', 'ta'), 'பணம் சேர்க்கவும்');
@@ -308,7 +308,7 @@ test('Admin Wallet SQL migration and UI wiring contracts are in place', () => {
   const accountModal = readRepoFile(
     'apps/admin/mobile/src/screens/Accounts/AccountOverviewDetailModal.tsx'
   );
-  assert.ok(accountModal.includes('TRIMLY WALLET'));
+  assert.ok(accountModal.includes('TRIMMLY WALLET'));
   assert.ok(accountModal.includes('getAdminWalletCapabilities'));
 });
 

@@ -60,7 +60,7 @@ function createPng(width, height, colorFn) {
   return Buffer.concat([signature, ihdrChunk, idatChunk, iendChunk]);
 }
 
-// Trimly Theme Colors: Dark Brown (#3C2415), Premium Gold (#C8A96E), Cream (#FAF7F2)
+// Trimmly Theme Colors: Dark Brown (#3C2415), Premium Gold (#C8A96E), Cream (#FAF7F2)
 const DARK_BROWN = [60, 36, 21, 255];
 const DEEP_ESPRESSO = [42, 24, 13, 255];
 const GOLD = [200, 169, 110, 255];
@@ -118,10 +118,10 @@ function trimlySplashShader(x, y, w, h) {
 // Targets to generate
 const targets = [
   { name: 'Root Launcher', dir: path.resolve(__dirname, '../assets'), ring: GOLD },
-  { name: 'Customer (Trimly)', dir: path.resolve(__dirname, '../apps/customer/assets'), ring: GOLD },
-  { name: 'Staff (Trimly Staff)', dir: path.resolve(__dirname, '../apps/staff/assets'), ring: GOLD },
-  { name: 'Owner (Trimly Partner)', dir: path.resolve(__dirname, '../apps/owner/mobile/assets'), ring: GOLD },
-  { name: 'Admin (Trimly Admin)', dir: path.resolve(__dirname, '../apps/admin/mobile/assets'), ring: GOLD }
+  { name: 'Customer (Trimmly)', dir: path.resolve(__dirname, '../apps/customer/assets'), ring: GOLD },
+  { name: 'Staff (Trimmly Staff)', dir: path.resolve(__dirname, '../apps/staff/assets'), ring: GOLD },
+  { name: 'Owner (Trimmly Owner)', dir: path.resolve(__dirname, '../apps/owner/mobile/assets'), ring: GOLD },
+  { name: 'Admin (Trimmly Admin)', dir: path.resolve(__dirname, '../apps/admin/mobile/assets'), ring: GOLD }
 ];
 
 for (const target of targets) {
@@ -131,7 +131,7 @@ for (const target of targets) {
 
   const shader = trimlyIconShader(target.ring);
 
-  console.log(`Generating Trimly monogram assets in ${target.dir}...`);
+  console.log(`Generating Trimmly monogram assets in ${target.dir}...`);
 
   fs.writeFileSync(path.join(target.dir, 'icon.png'), createPng(512, 512, shader));
   fs.writeFileSync(path.join(target.dir, 'adaptive-icon.png'), createPng(512, 512, shader));

@@ -26,9 +26,9 @@ export function ProvisionReceiptModal({
 
   const receiptMessage = receipt
     ? [
-        `Trimly Account Credentials`,
+        `Trimmly Account Credentials`,
         `Name: ${receipt.name}`,
-        receipt.accountCode ? `Trimly ID: ${receipt.accountCode}` : '',
+        receipt.accountCode ? `Trimmly ID: ${receipt.accountCode}` : '',
         `Role: ${receipt.role.toUpperCase()}`,
         `Gender: ${genderLabel}`,
         `Email: ${receipt.email}`,
@@ -71,7 +71,7 @@ export function ProvisionReceiptModal({
       {receipt ? (
         <>
           <DetailRow label="Full Name" value={receipt.name} />
-          {receipt.accountCode ? <DetailRow label="Trimly ID" value={receipt.accountCode} /> : null}
+          {receipt.accountCode ? <DetailRow label="Trimmly ID" value={receipt.accountCode} /> : null}
           <DetailRow label="Account Type" value={receipt.role.toUpperCase()} />
           <DetailRow label="Gender" value={genderLabel} />
           <DetailRow label="Email" value={receipt.email} selectable />

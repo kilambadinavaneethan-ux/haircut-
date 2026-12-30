@@ -454,7 +454,7 @@ export function TrimlyLoadingDialog({
   return (
     <TrimlyDialog visible={visible} dismissable={false}>
       <View style={styles.content}>
-        <TrimlyLogo variant="transparent" size={52} accessibilityLabel="Trimly" />
+        <TrimlyLogo variant="transparent" size={52} accessibilityLabel="Trimmly" />
         <ActivityIndicator size="large" color={pal.gold} />
         <AppText variant="body" weight="700" color="primary" align="center">
           {message}

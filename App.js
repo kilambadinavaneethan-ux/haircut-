@@ -11,6 +11,8 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import {
+  APP_NAMES,
+  BRAND_NAME,
   getCurrentAppEnvironment,
   getEnvironmentBadgeMeta,
   teardownActiveSupabaseClient
@@ -42,7 +44,7 @@ function loadSelectedApp(appKey) {
 }
 
 /**
- * Trimly Monorepo Unified Root Entry Point
+ * Trimmly Monorepo Unified Root Entry Point
  *
  * Each application is a complete, standalone mobile app:
  * - 📱 Customer App (apps/customer)
@@ -171,10 +173,10 @@ export default function RootMonorepoApp() {
               source={require('./assets/trimly-logo-transparent.png')}
               style={{ width: 62, height: 62 }}
               resizeMode="contain"
-              accessibilityLabel="Trimly"
+              accessibilityLabel={BRAND_NAME}
             />
           </View>
-          <Text style={styles.brandTitle}>Trimly</Text>
+          <Text style={styles.brandTitle}>{BRAND_NAME}</Text>
           {envBadge.label ? (
             <View style={{ backgroundColor: envBadge.color || '#D97706', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, marginTop: 6 }}>
               <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800', letterSpacing: 0.8 }}>
@@ -182,7 +184,7 @@ export default function RootMonorepoApp() {
               </Text>
             </View>
           ) : null}
-          <Text style={styles.brandSubtitle}>Your Style. Your Time. • Select an application:</Text>
+          <Text style={styles.brandSubtitle}>Your style. Your time. • Select an application:</Text>
         </View>
 
         {/* Option 1: Customer App */}
@@ -196,11 +198,11 @@ export default function RootMonorepoApp() {
               source={require('./assets/trimly-icon.png')}
               style={styles.cardLogoImage}
               resizeMode="cover"
-              accessibilityLabel="Trimly Customer"
+              accessibilityLabel={APP_NAMES.customer}
             />
           </View>
           <View style={styles.cardDetails}>
-            <Text style={styles.cardTitle}>Trimly (Customer App)</Text>
+            <Text style={styles.cardTitle}>{APP_NAMES.customer}</Text>
             <Text style={styles.cardDesc}>
               Barbershop discovery, live queue wait-times, and personal QR arrival pass.
             </Text>
@@ -221,11 +223,11 @@ export default function RootMonorepoApp() {
               source={require('./assets/trimly-icon.png')}
               style={styles.cardLogoImage}
               resizeMode="cover"
-              accessibilityLabel="Trimly Staff"
+              accessibilityLabel={APP_NAMES.staff}
             />
           </View>
           <View style={styles.cardDetails}>
-            <Text style={styles.cardTitle}>Trimly Staff</Text>
+            <Text style={styles.cardTitle}>{APP_NAMES.staff}</Text>
             <Text style={styles.cardDesc}>
               Manage shop queue, call next customer, QR arrival pass scanner, and walk-ins.
             </Text>
@@ -246,11 +248,11 @@ export default function RootMonorepoApp() {
               source={require('./assets/trimly-icon.png')}
               style={styles.cardLogoImage}
               resizeMode="cover"
-              accessibilityLabel="Trimly Partner"
+              accessibilityLabel={APP_NAMES.owner}
             />
           </View>
           <View style={styles.cardDetails}>
-            <Text style={styles.cardTitle}>Trimly Partner</Text>
+            <Text style={styles.cardTitle}>{APP_NAMES.owner}</Text>
             <Text style={styles.cardDesc}>
               Monitor live shop queue, add services & pricing, and track 100% of revenue.
             </Text>
@@ -271,11 +273,11 @@ export default function RootMonorepoApp() {
               source={require('./assets/trimly-icon.png')}
               style={styles.cardLogoImage}
               resizeMode="cover"
-              accessibilityLabel="Trimly Admin"
+              accessibilityLabel={APP_NAMES.admin}
             />
           </View>
           <View style={styles.cardDetails}>
-            <Text style={styles.cardTitle}>Trimly Admin</Text>
+            <Text style={styles.cardTitle}>{APP_NAMES.admin}</Text>
             <Text style={styles.cardDesc}>
               Approve barbershops, provision accounts, audit platform actions, and review tickets.
             </Text>
@@ -322,7 +324,7 @@ export default function RootMonorepoApp() {
             <View style={styles.cardDetails}>
               <Text style={styles.cardTitle}>Micro-Interaction Playground</Text>
               <Text style={styles.cardDesc}>
-                Test all 11 Trimly animations with synthetic data, Light/Dark &amp; reduced motion.
+                Test all 11 Trimmly animations with synthetic data, Light/Dark &amp; reduced motion.
               </Text>
               <View style={styles.badgeRow}>
                 <Text style={[styles.badgeStaff, { color: '#E4BA68' }]}>

@@ -103,7 +103,7 @@ declare const __DEV__: boolean | undefined;
 
 function logPerfDevDiagnostic(op: string, err: unknown): void {
   if (typeof __DEV__ !== 'undefined' && __DEV__) {
-    console.warn(`[Trimly Staff Performance] ${op}:`, sanitizeDiagnosticText(err));
+    console.warn(`[Trimmly Staff Performance] ${op}:`, sanitizeDiagnosticText(err));
   }
 }
 
@@ -255,7 +255,7 @@ export function MyPerformanceScreen({
   const handleCopyWorkerId = () => {
     const code = data?.professional_code;
     if (!code) return;
-    trimlyAlert('Trimly Worker ID', code, [
+    trimlyAlert('Trimmly Worker ID', code, [
       { text: 'Share / Copy', onPress: () => void Share.share({ message: code }) },
       { text: 'Close', style: 'cancel' }
     ]);

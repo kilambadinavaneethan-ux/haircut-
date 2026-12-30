@@ -20,7 +20,7 @@ export type TrimlyLogoVariant = 'transparent' | 'appIcon' | 'watermark' | 'monoc
 export interface TrimlyLogoProps {
   /** Square display size in dp. Defaults to 48. */
   size?: number;
-  /** Which official Trimly logo asset variant to display. */
+  /** Which official Trimmly logo asset variant to display. */
   variant?: TrimlyLogoVariant;
   /** Optional container background color (e.g. '#381B15' behind the transparent logo). */
   backgroundColor?: string;
@@ -28,7 +28,7 @@ export interface TrimlyLogoProps {
   opacity?: number;
   /** Optional border radius when backgroundColor is provided or variant is 'appIcon'. */
   borderRadius?: number;
-  /** Accessibility label for screen readers. Defaults to 'Trimly'. */
+  /** Accessibility label for screen readers. Defaults to 'Trimmly'. */
   accessibilityLabel?: string;
   /** Optional tint color (useful for the monochrome silhouette variant). */
   tintColor?: string;
@@ -39,13 +39,13 @@ export interface TrimlyLogoProps {
 }
 
 /**
- * Reusable official Trimly brand logo component backed by the centralized
+ * Reusable official Trimmly brand logo component backed by the centralized
  * master assets synced into packages/ui/src/assets via `npm run brand:generate`.
  *
  * Variants:
  * - transparent: Golden T-scissors on transparent background (use on dark brown surfaces).
  * - appIcon:     Golden T-scissors on solid #381B15 dark brown background (for light surfaces / cards).
- * - watermark:   Subtle low-opacity transparent golden T-scissors for cards like Trimly Wallet.
+ * - watermark:   Subtle low-opacity transparent golden T-scissors for cards like Trimmly Wallet.
  * - monochrome:  White silhouette on transparent background (notifications / monochrome contexts).
  */
 export function TrimlyLogo({
@@ -54,7 +54,7 @@ export function TrimlyLogo({
   backgroundColor,
   opacity,
   borderRadius,
-  accessibilityLabel = 'Trimly',
+  accessibilityLabel = 'Trimmly',
   tintColor,
   style,
   imageStyle

@@ -85,7 +85,7 @@ export function StaffModals({
               }}
             >
               Remove <strong>&quot;{confirmDeleteId.name}&quot;</strong> from your shop? Their
-              Trimly staff account will not be deleted — they will leave this shop and can join
+              Trimmly staff account will not be deleted — they will leave this shop and can join
               another shop anytime.
             </p>
 
@@ -153,7 +153,7 @@ export function StaffModals({
                   Generate Staff Login Account
                 </h3>
                 <p style={{ fontSize: 13, color: THEME.colors.textSecondary, margin: '4px 0 0 0' }}>
-                  Create secure login credentials so your staff can log directly into the Trimly
+                  Create secure login credentials so your staff can log directly into the Trimmly
                   Staff App.
                 </p>
               </div>
@@ -222,7 +222,7 @@ export function StaffModals({
                 <input
                   ref={inviteFieldRefs.email}
                   type="email"
-                  placeholder="marcus.barber@quickcut.com"
+                  placeholder="marcus.barber@example.com"
                   value={inviteEmail}
                   onChange={e => onChangeInviteEmail(e.target.value)}
                   style={{
@@ -392,7 +392,7 @@ export function StaffModals({
                 Staff Account Created Successfully
               </h3>
               <p style={{ fontSize: 13, color: THEME.colors.textSecondary, margin: '4px 0 0 0' }}>
-                Hand these login credentials to your staff member to access the Trimly Staff App:
+                Hand these login credentials to your staff member to access the Trimmly Staff App:
               </p>
             </div>
 

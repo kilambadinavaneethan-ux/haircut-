@@ -273,7 +273,7 @@ export function ProvisionAccountModal({
             <input
               ref={fieldRefs.email}
               type="email"
-              placeholder="jordan@quickcut.com"
+              placeholder="jordan@example.com"
               value={email}
               onChange={e => onEmailChange(e.target.value)}
               style={{

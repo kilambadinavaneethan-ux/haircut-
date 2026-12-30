@@ -39,7 +39,7 @@ function boot(
   return app;
 }
 
-test('a fresh installation waits for both reads, then introduces Trimly before auth', async () => {
+test('a fresh installation waits for both reads, then introduces Trimmly before auth', async () => {
   const app = boot();
   assert.equal(app.startupRoute(true, false, null), 'pending');
   assert.equal(app.startupRoute(false, false, null), 'pending');

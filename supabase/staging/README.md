@@ -1,4 +1,4 @@
-# Trimly Staging Database Bootstrap Guide (`xqkpasezsdcjezwojpbc`)
+# Trimmly Staging Database Bootstrap Guide (`xqkpasezsdcjezwojpbc`)
 
 **Target project**: `xqkpasezsdcjezwojpbc` (`https://xqkpasezsdcjezwojpbc.supabase.co`)
 

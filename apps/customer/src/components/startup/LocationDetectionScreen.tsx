@@ -205,7 +205,7 @@ export function LocationDetectionScreen({
               align="center"
               style={[styles.subCopy, { color: TRIMLY_COLORS.gold }]}
             >
-              Trimly • {language === 'ta' ? 'அருகிலுள்ள சலூன்கள்' : 'Smart Salon Discovery'}
+              Trimmly • {language === 'ta' ? 'அருகிலுள்ள சலூன்கள்' : 'Smart Salon Discovery'}
             </AppText>
             <TouchableOpacity
               onPress={onChooseManually}

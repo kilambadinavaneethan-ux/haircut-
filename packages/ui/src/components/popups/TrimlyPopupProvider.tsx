@@ -53,7 +53,7 @@ export function getActivePopupBridge(): PopupServiceApi | null {
 }
 
 /**
- * Drop-in Trimly-themed replacement for `Alert.alert(title, message, buttons, options)`.
+ * Drop-in Trimmly-themed replacement for `Alert.alert(title, message, buttons, options)`.
  * Renders inside `TrimlyPopupProvider` when mounted; falls back to native `Alert.alert`
  * only if called outside a provider (e.g. headless utility or test).
  * Does NOT monkey-patch React Native `Alert`.

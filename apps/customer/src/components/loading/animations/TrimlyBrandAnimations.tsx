@@ -3,7 +3,7 @@ import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { TrimlyLogo } from '../../Brand';
 import { type AnimationProps, useLinearLoop } from './shared';
 
-// 21. Scissors Cutting (Exclusive Trimly Animation)
+// 21. Scissors Cutting (Exclusive Trimmly Animation)
 export function ScissorsCutting({
   size,
   goldColor,
@@ -122,7 +122,7 @@ export function ScissorsCutting({
   );
 }
 
-// 22. Moving Salon Comb (Exclusive Trimly Animation)
+// 22. Moving Salon Comb (Exclusive Trimmly Animation)
 export function MovingComb({
   size,
   goldColor,
@@ -212,7 +212,7 @@ export function MovingComb({
   );
 }
 
-// 23. Rotating Trimly Logo (Uses exact original golden T-scissors logo!)
+// 23. Rotating Trimmly Logo (Uses exact original golden T-scissors logo!)
 export function RotatingTrimlyLogo({ size, goldColor, active, reducedMotion }: AnimationProps) {
   const rot = useLinearLoop(2600, active, reducedMotion, 0);
   const pulse = useRef(new Animated.Value(1)).current;
@@ -262,14 +262,14 @@ export function RotatingTrimlyLogo({ size, goldColor, active, reducedMotion }: A
         <TrimlyLogo
           variant="transparent"
           size={Math.round(size * 0.68)}
-          accessibilityLabel="Trimly"
+          accessibilityLabel="Trimmly"
         />
       </Animated.View>
     </View>
   );
 }
 
-// 24. Rotating Barber Pole (Trimly brown, cream & gold stripes)
+// 24. Rotating Barber Pole (Trimmly brown, cream & gold stripes)
 export function BarberPole({
   size,
   goldColor,
@@ -336,7 +336,7 @@ export function BarberPole({
   );
 }
 
-// 25. Golden Trimly Logo Reveal (Uses exact original golden T-scissors logo!)
+// 25. Golden Trimmly Logo Reveal (Uses exact original golden T-scissors logo!)
 export function GoldenLogoReveal({ size, goldLightColor, active, reducedMotion }: AnimationProps) {
   const reveal = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -380,7 +380,7 @@ export function GoldenLogoReveal({ size, goldLightColor, active, reducedMotion }
         <TrimlyLogo
           variant="transparent"
           size={Math.round(size * 0.88)}
-          accessibilityLabel="Trimly"
+          accessibilityLabel="Trimmly"
         />
       </Animated.View>
       <Animated.View

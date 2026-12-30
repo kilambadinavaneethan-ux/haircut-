@@ -8,7 +8,7 @@ function read(rel: string): string {
   return fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
 }
 
-test('All 11 centralized Customer App animation modules exist and preserve exact Trimly branding', () => {
+test('All 11 centralized Customer App animation modules exist and preserve exact Trimmly branding', () => {
   const files = [
     'apps/customer/src/components/animations/animationConfig.ts',
     'apps/customer/src/components/animations/useAnimationEventGuard.ts',
@@ -41,7 +41,7 @@ test('All 11 centralized Customer App animation modules exist and preserve exact
 test('Signature Scissors Cut, Queue Ticket, Wallet Coin & Receipt Printer honor strict event rules', () => {
   const scissor = read('apps/customer/src/components/animations/ScissorCutAnimation.tsx');
   assert.ok(scissor.includes('Looking sharp!'));
-  assert.ok(scissor.includes('Your service is complete. Thank you for choosing Trimly.'));
+  assert.ok(scissor.includes('Your service is complete. Thank you for choosing Trimmly.'));
   assert.ok(scissor.includes('TrimlyLogo'));
   assert.ok(scissor.includes('Rate Your Experience'));
   assert.ok(scissor.includes('View Receipt'));
@@ -99,7 +99,7 @@ test('Wallet & Razorpay recharge trigger coin drop and verified receipt in order
   const addMoney = read('apps/customer/src/screens/Wallet/AddMoneyModal.tsx');
   assert.ok(addMoney.includes('enqueueWalletCoin'));
   assert.ok(addMoney.includes('enqueueReceiptPrint'));
-  assert.ok(addMoney.includes('Deposited Trimly Cash (Not platform revenue)'));
+  assert.ok(addMoney.includes('Deposited Trimmly Cash (Not platform revenue)'));
 
   const walletScreen = read('apps/customer/src/screens/Wallet/WalletScreen.tsx');
   assert.ok(walletScreen.includes('enqueueWalletCoin'));

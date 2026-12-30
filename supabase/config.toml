@@ -54,3 +54,7 @@ verify_jwt = false # Route checks Auth or webhook HMAC itself.
 
 [functions.system-health]
 verify_jwt = false # Route checks admin JWT or x-cron-secret itself.
+
+[functions.website-enquiry]
+# Anonymous intake only. The handler verifies origin, Turnstile and request limits.
+verify_jwt = false

@@ -1,12 +1,13 @@
 /**
- * Official Trimly Customer Authentication Design System Tokens.
- * Sampled directly from the official attached Trimly logo images:
+ * Official Trimmly Customer Authentication Design System Tokens.
+ * Sampled directly from the official attached Trimmly logo images:
  *   - Image 1 (transparent): #E1B768 gold on pure alpha
  *   - Image 2 (original):    #371A14 dark chocolate background, #E2B768 gold mark
  *
  * Customer App only — does not alter Owner, Staff, Admin, or shared @quickcut/ui themes.
  */
 import type { ImageSourcePropType } from 'react-native';
+import { BRAND } from '@quickcut/shared';
 
 export const TRIMLY_AUTH_LOGO_TRANSPARENT: ImageSourcePropType = require('../../../assets/branding/trimly-logo-transparent.png');
 export const TRIMLY_AUTH_LOGO_ORIGINAL: ImageSourcePropType = require('../../../assets/branding/trimly-logo-original.png');
@@ -86,8 +87,8 @@ export const AUTH_TIMINGS = {
 } as const;
 
 export const AUTH_COPY = {
-  brandName: 'Trimly',
-  splashTagline: 'Less waiting. More styling.',
+  brandName: BRAND.name,
+  splashTagline: BRAND.tagline,
   signInTitle: 'Looking good starts here.',
   signInSubtitle: 'Discover your favourite salon and skip the wait.',
   signUpTitle: 'Create your account',

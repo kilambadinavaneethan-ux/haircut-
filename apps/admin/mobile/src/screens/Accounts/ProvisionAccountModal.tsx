@@ -154,7 +154,7 @@ export function ProvisionAccountModal({
         visible={visible}
         onClose={creating ? () => undefined : onClose}
         title={translate('create_account', lang)}
-        subtitle="Create a new Trimly user account."
+        subtitle="Create a new Trimmly user account."
         footer={
           <View style={styles.actions}>
             <Button

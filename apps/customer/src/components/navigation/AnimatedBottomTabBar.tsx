@@ -38,7 +38,7 @@ export interface AnimatedBottomTabBarProps {
 }
 
 /**
- * Trimly Customer App Smart Floating Capsule Bottom Navigation Bar
+ * Trimmly Customer App Smart Floating Capsule Bottom Navigation Bar
  *   01 — Shrinks on Scroll (compact 72% centered bar with circular active pill)
  *   02 — Floating Pill (Style 01 Sliding Pill + Style 05 Expanding Label)
  *   05 — Animated Navigation Icons (per-tab subtle motion)

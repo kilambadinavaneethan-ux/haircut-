@@ -43,7 +43,7 @@ test('SETTINGS_ROUTE_TITLES and getCustomerAppVersionInfo match app manifest', (
     notifications: 'Notifications',
     preferences: 'App Preferences',
     support: 'Help & Support',
-    about: 'About Trimly',
+    about: 'About Trimmly',
     account: 'Account Management'
   });
 
@@ -84,7 +84,7 @@ test('Customer Settings redesign UI contracts remove clutter, hide bottom nav, a
   assert.ok(rootNav.includes('AnimatedBottomTabBar'));
   assert.ok(rootNav.includes('WalletScreen'));
 
-  // ProfileScreen: Fresha-inspired header, Trimly Wallet card, 5 grouped menu cards, no duplicate My Queue, safe-area padding
+  // ProfileScreen: Fresha-inspired header, Trimmly Wallet card, 5 grouped menu cards, no duplicate My Queue, safe-area padding
   assert.equal(profileScreen.includes('Got an idea?'), false);
   assert.equal(profileScreen.includes('DisplaySettings'), false);
   assert.equal(profileScreen.includes('title="My Queue"'), false);
@@ -99,7 +99,7 @@ test('Customer Settings redesign UI contracts remove clutter, hide bottom nav, a
     assert.ok(readRepoFile(`apps/customer/src/${file}.tsx`).includes('[hidden, setHidden] = useState(true)'));
   }
   assert.ok(profileScreen.includes('BackHandler.addEventListener'));
-  assert.ok(profileScreen.includes('Trimly v{appVersion.version}'));
+  assert.ok(profileScreen.includes('Trimmly v{appVersion.version}'));
   assert.ok(profileScreen.includes('<ThemeSelectorCard'));
   assert.ok(profileScreen.includes("language === 'ta' ? 'வெளியேறு' : 'Logout'"));
   assert.ok(profileScreen.includes("language === 'ta' ? 'கணக்கை நீக்கு' : 'Delete Account'"));
@@ -129,7 +129,7 @@ test('Customer Settings redesign UI contracts remove clutter, hide bottom nav, a
   assert.ok(sections.includes('Live queue auto-refresh'));
   assert.ok(sections.includes('Sync shops and wait times'));
   assert.ok(sections.includes('Send feedback'));
-  assert.ok(sections.includes('Contact Trimly team'));
+  assert.ok(sections.includes('Contact Trimmly team'));
   assert.ok(sections.includes('FAQs'));
 
   // Modals support FAQs and Legal topics without emoji hacks

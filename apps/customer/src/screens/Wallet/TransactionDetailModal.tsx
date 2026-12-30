@@ -109,11 +109,11 @@ export function TransactionDetailModal({
                 value={formatCurrencyINR(transaction.balance_after_paise, 2)}
               />
               <DetailRow
-                label="Trimly Cash Component"
+                label="Trimmly Cash Component"
                 value={formatCurrencyINR(transaction.cash_component_paise, 2)}
               />
               <DetailRow
-                label="Trimly Credits Component"
+                label="Trimmly Credits Component"
                 value={formatCurrencyINR(transaction.credits_component_paise, 2)}
               />
               {transaction.payment_method ? (

@@ -93,7 +93,7 @@ export function OwnerWalletWebTab({ activeShop, shops }: { activeShop: Shop; sho
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `trimly-owner-wallet-${activeShop.id.slice(0, 8)}.csv`;
+    a.download = `trimmly-owner-wallet-${activeShop.id.slice(0, 8)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -121,8 +121,8 @@ export function OwnerWalletWebTab({ activeShop, shops }: { activeShop: Shop; sho
       >
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-            <img src="/trimly-logo-transparent.png" alt="Trimly" style={{ width: 28, height: 28 }} />
-            <span style={{ fontSize: 18, fontWeight: 800 }}>Trimly Business Wallet</span>
+            <img src="/trimly-logo-transparent.png" alt="Trimmly" style={{ width: 28, height: 28 }} />
+            <span style={{ fontSize: 18, fontWeight: 800 }}>Trimmly Business Wallet</span>
             <span style={{ fontSize: 12, color: '#E4BA68', fontWeight: 700 }}>{walletId}</span>
           </div>
           <div style={{ fontSize: 12, color: '#E4BA68', fontWeight: 700, letterSpacing: 0.8 }}>

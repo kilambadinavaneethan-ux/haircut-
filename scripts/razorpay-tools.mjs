@@ -1,5 +1,5 @@
 /**
- * Trimly Razorpay Local Verification & Staging Diagnostics CLI
+ * Trimmly Razorpay Local Verification & Staging Diagnostics CLI
  *
  * Commands:
  *   node scripts/razorpay-tools.mjs check-staging
@@ -41,7 +41,7 @@ async function verifySignatureImpl(body, hex, secret) {
 }
 
 async function runWebhookVerify() {
-  console.log('=== Trimly Razorpay Webhook Signature Verification Check ===');
+  console.log('=== Trimmly Razorpay Webhook Signature Verification Check ===');
   const checkoutSigSrc = fs.readFileSync('supabase/functions/checkout/signature.ts', 'utf8');
   const walletSigSrc = fs.readFileSync('supabase/functions/wallet-topup/signature.ts', 'utf8');
   assert.equal(
@@ -82,7 +82,7 @@ async function runWebhookVerify() {
 }
 
 function runCheckStaging() {
-  console.log('=== Trimly Razorpay Staging Preflight Check ===');
+  console.log('=== Trimmly Razorpay Staging Preflight Check ===');
   const linkedRef = readLinkedRef();
   if (linkedRef === PROD_REF) {
     console.error(`BLOCKED: Linked project is PRODUCTION (${PROD_REF}).`);
@@ -107,7 +107,7 @@ function runCheckStaging() {
 }
 
 async function runReconcileStaging() {
-  console.log('=== Trimly Staging Payment Reconciliation Trigger ===');
+  console.log('=== Trimmly Staging Payment Reconciliation Trigger ===');
   const linkedRef = readLinkedRef();
   if (linkedRef !== STAGING_REF) {
     console.error(`BLOCKED: Expected staging ref ${STAGING_REF}, found '${linkedRef || 'none'}'.`);

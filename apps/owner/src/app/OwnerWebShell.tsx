@@ -1,3 +1,4 @@
+import { OWNER_APP_NAME } from '@quickcut/shared';
 import React from 'react';
 import type { LegalDocType } from '@quickcut/shared';
 import { THEME } from '../theme';
@@ -105,7 +106,7 @@ export function OwnerWebShell() {
       settings: 'Shop Settings'
     };
     const label = titles[activeTab] ?? 'Dashboard';
-    document.title = `${label} | Trimly Owner`;
+    document.title = `${label} | ${OWNER_APP_NAME}`;
   }, [activeTab]);
 
   React.useEffect(() => {
@@ -156,12 +157,12 @@ export function OwnerWebShell() {
         >
           <img
             src="/trimly-logo-transparent.png"
-            alt="Trimly Partner"
+            alt="Trimmly Owner"
             style={{ width: 32, height: 32, objectFit: 'contain' }}
           />
         </div>
         <p style={{ color: THEME.colors.textSecondary, fontSize: 14, fontWeight: 500 }}>
-          Initializing Trimly Partner Portal...
+          Initializing Trimmly Owner Portal...
         </p>
       </div>
     );
@@ -504,7 +505,7 @@ export function OwnerWebShell() {
             gap: 12
           }}
         >
-          <span>© {new Date().getFullYear()} Trimly Partner. All rights reserved.</span>
+          <span>© {new Date().getFullYear()} {OWNER_APP_NAME}. All rights reserved.</span>
           <span style={{ display: 'inline-flex', gap: 10, flexWrap: 'wrap' }}>
             {([
               ['privacy_policy', 'Privacy'],
@@ -532,7 +533,7 @@ export function OwnerWebShell() {
       </div>
 
       <WebStorageConsentBanner
-        portalName="Trimly Owner Portal"
+        portalName="Trimmly Owner Portal"
         openDocSignal={legalDocOpen}
         onClearDocSignal={() => setLegalDocOpen(null)}
       />

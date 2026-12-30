@@ -155,8 +155,8 @@ export function AddMoneyModal({
       const serverPrevBalance = Math.max(0, roundedNewBalance - active.amountPaise);
       setStatusMsg(
         alreadyCaptured
-          ? `Payment already confirmed. ${formatCurrencyINR(active.amountPaise, 2)} is in your Trimly Wallet.`
-          : `Payment successful! ${formatCurrencyINR(active.amountPaise, 2)} added to your Trimly Wallet.`
+          ? `Payment already confirmed. ${formatCurrencyINR(active.amountPaise, 2)} is in your Trimmly Wallet.`
+          : `Payment successful! ${formatCurrencyINR(active.amountPaise, 2)} added to your Trimmly Wallet.`
       );
       onOrderCreated?.();
 
@@ -169,14 +169,14 @@ export function AddMoneyModal({
           previousBalancePaise: serverPrevBalance,
           addedPaise: active.amountPaise,
           newBalancePaise: roundedNewBalance,
-          componentLabel: 'Trimly Cash'
+          componentLabel: 'Trimmly Cash'
         });
         void anim.enqueueReceiptPrint({
           eventId: `topup_receipt:${payload.razorpay_payment_id}`,
-          salonName: 'Trimly Wallet Recharge',
+          salonName: 'Trimmly Wallet Recharge',
           transactionRef: payload.razorpay_payment_id,
           dateTimeLabel: new Date().toLocaleString('en-IN'),
-          serviceDetails: 'Deposited Trimly Cash (Not platform revenue)',
+          serviceDetails: 'Deposited Trimmly Cash (Not platform revenue)',
           serviceAmountPaise: active.amountPaise,
           convenienceFeePaise: 0,
           totalAmountPaise: active.amountPaise,
@@ -244,7 +244,7 @@ export function AddMoneyModal({
             <View style={{ flex: 1, minWidth: 0 }}>
               <View style={styles.titleRow}>
                 <AppText variant="heading" weight="800">
-                  Add Money to Trimly Wallet
+                  Add Money to Trimmly Wallet
                 </AppText>
                 {staging ? (
                   <View style={styles.betaBadge}>
@@ -316,7 +316,7 @@ export function AddMoneyModal({
                 <AppText variant="caption" style={{ color: theme.colors.text, flex: 1 }}>
                   Wallet recharge is temporarily unavailable.{' '}
                   {settings.operating_mode === 'free'
-                    ? 'Trimly is currently in Free Mode (₹0 booking fee).'
+                    ? 'Trimmly is currently in Free Mode (₹0 booking fee).'
                     : ''}
                 </AppText>
               </View>
@@ -529,7 +529,7 @@ export function AddMoneyModal({
           keyId={checkoutSession.keyId}
           orderId={checkoutSession.orderId}
           amountPaise={checkoutSession.amountPaise}
-          description="Trimly Wallet Recharge"
+          description="Trimmly Wallet Recharge"
           preferredMethod={selectedMethod}
           onSuccess={payload => void handleCheckoutSuccess(payload)}
           onFailure={handleCheckoutFailure}

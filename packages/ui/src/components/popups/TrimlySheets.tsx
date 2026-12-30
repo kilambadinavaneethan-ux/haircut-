@@ -21,7 +21,7 @@ import { ModalSheet, type ModalSheetProps } from '../ModalSheet';
 import { TrimlyLogo } from '../TrimlyLogo';
 
 /**
- * Aliased & enhanced bottom sheet matching the Trimly Popup Design System.
+ * Aliased & enhanced bottom sheet matching the Trimmly Popup Design System.
  */
 export type TrimlyBottomSheetProps = ModalSheetProps;
 export const TrimlyBottomSheet = ModalSheet;
@@ -327,7 +327,7 @@ export function TrimlyQRCodeModal({
           showsVerticalScrollIndicator={false}
           bounces={false}
         >
-          <TrimlyLogo variant="transparent" size={56} accessibilityLabel="Trimly" />
+          <TrimlyLogo variant="transparent" size={56} accessibilityLabel="Trimmly" />
           <AppText
             variant="heading"
             weight="800"

@@ -320,8 +320,8 @@ export function useStaffQueue({
                 text: 'Share Receipt',
                 onPress: () => {
                   const receipt = [
-                    `Trimly Digital Receipt`,
-                    `Shop: ${assignedShop?.name || 'Trimly Salon'}`,
+                    `Trimmly Digital Receipt`,
+                    `Shop: ${assignedShop?.name || 'Trimmly Salon'}`,
                     `Ticket: #${entry.queue_number}`,
                     `Service: ${entry.service?.name || 'Haircut'}`,
                     `Service Amount: ₹${(servicePaise / 100).toFixed(2)}`,

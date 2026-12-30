@@ -24,7 +24,7 @@ function ErrorFallback({ message, onReset }: { message: string | null; onReset: 
           Something went wrong
         </AppText>
         <AppText variant="caption" color="secondary" align="center">
-          {message || 'Trimly hit an unexpected error.'}
+          {message || 'Trimmly hit an unexpected error.'}
         </AppText>
         <Button label="Try Again" variant="primary" onPress={onReset} />
       </Card>
@@ -44,7 +44,7 @@ class CustomerErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: unknown) {
-    console.error('[Trimly Customer] Uncaught UI error:', error);
+    console.error('[Trimmly Customer] Uncaught UI error:', error);
   }
 
   private handleReset = () => {

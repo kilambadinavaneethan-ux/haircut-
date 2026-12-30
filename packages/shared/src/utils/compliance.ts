@@ -1,5 +1,6 @@
+import { BRAND_NAME } from '../constants/brand';
 /**
- * Trimly Pre-Launch Privacy, Legal, Accessibility & Compliance Core (EN / TA)
+ * Trimmly Pre-Launch Privacy, Legal, Accessibility & Compliance Core (EN / TA)
  *
  * IMPORTANT:
  * - Policy templates below are DRAFT informational templates pending review by
@@ -59,7 +60,7 @@ export interface LegalBusinessDetails {
 
 /** Configurable placeholders only — replace with verified legal details before launch. */
 export const TRIMLY_LEGAL_BUSINESS_DETAILS: LegalBusinessDetails = {
-  brandName: 'Trimly',
+  brandName: BRAND_NAME,
   legalEntityName: '[To be configured — Registered Legal Entity Name]',
   supportEmail: '[To be configured — Official Support Email]',
   supportPhone: '[To be configured — Official Support Phone]',
@@ -187,9 +188,9 @@ export interface AssetLicenseEntry {
 
 export const ASSET_LICENSE_INVENTORY: readonly AssetLicenseEntry[] = [
   {
-    asset: 'Trimly Golden T-Shaped Scissors Logo',
+    asset: 'Trimmly Golden T-Shaped Scissors Logo',
     location: 'packages/ui & app assets',
-    ownerOrSource: 'Original Trimly brand asset uploaded by founder',
+    ownerOrSource: 'Original Trimmly brand asset uploaded by founder',
     licenseStatus: 'proprietary_owned',
     license: 'Proprietary — All rights reserved (verify trademark filing)'
   },
@@ -395,7 +396,7 @@ export function formatCustomerDataExport(input: CustomerDataExportInput) {
     format: 'trimly-customer-data-export-v1',
     exported_at: input.exportedAt ?? new Date().toISOString(),
     notice:
-      'Contains personal records scoped strictly to your authenticated Trimly account. Passwords, payment gateway secrets, and other users’ data are excluded.',
+      'Contains personal records scoped strictly to your authenticated Trimmly account. Passwords, payment gateway secrets, and other users’ data are excluded.',
     profile: redactSensitiveExportFields(input.profile),
     consents: input.consents,
     bookings: input.bookings,
@@ -434,14 +435,14 @@ export const COMPLIANCE_DEFAULT_DOCUMENTS: readonly LegalDocumentDraft[] = [
     effectiveAt: null,
     titleEn: 'Privacy Policy (Draft — Pending Legal Review)',
     titleTa: 'தனியுரிமைக் கொள்கை (வரைவு — சட்ட மதிப்பாய்வு நிலுவையில்)',
-    summaryEn: 'How Trimly collects, uses, stores, protects, and deletes your personal data under India’s DPDP Act, 2023 & Rules, 2025.',
-    summaryTa: 'இந்தியாவின் DPDP சட்டம் 2023 மற்றும் விதிகள் 2025-ன் கீழ் Trimly உங்கள் தனிப்பட்ட தரவை எவ்வாறு கையாளுகிறது.',
+    summaryEn: 'How Trimmly collects, uses, stores, protects, and deletes your personal data under India’s DPDP Act, 2023 & Rules, 2025.',
+    summaryTa: 'இந்தியாவின் DPDP சட்டம் 2023 மற்றும் விதிகள் 2025-ன் கீழ் Trimmly உங்கள் தனிப்பட்ட தரவை எவ்வாறு கையாளுகிறது.',
     sections: [
       {
         headingEn: '1. Data We Collect',
         headingTa: '1. நாங்கள் சேகரிக்கும் தரவு',
         bodyEn:
-          'We collect only necessary data: name, email, optional phone number, optional gender preference, profile photo (optional), booking and queue history, reviews for completed visits, payment order references (no card numbers stored by Trimly), wallet ledger records, and foreground GPS location when discovering nearby salons. Staff attendance GPS applies ONLY when the Super Admin enables workplace location verification and only during active check-in / salon operations — never outside working periods.',
+          'We collect only necessary data: name, email, optional phone number, optional gender preference, profile photo (optional), booking and queue history, reviews for completed visits, payment order references (no card numbers stored by Trimmly), wallet ledger records, and foreground GPS location when discovering nearby salons. Staff attendance GPS applies ONLY when the Super Admin enables workplace location verification and only during active check-in / salon operations — never outside working periods.',
         bodyTa:
           'தேவையான தரவை மட்டுமே சேகரிக்கிறோம்: பெயர், மின்னஞ்சல், விருப்பத் தொலைபேசி எண், விருப்பப் பாலினத் தேர்வு, சுயவிவரப் புகைப்படம் (விருப்பம்), முன்பதிவு மற்றும் வரிசை வரலாறு, முடிந்த சேவைகளுக்கான மதிப்புரைகள், கட்டணக் குறிப்பு எண்கள், பணப்பைப் பதிவுகள் மற்றும் அருகிலுள்ள சலூன்களைக் கண்டறியும்போது முன்புற GPS இடம். பணியாளர் வருகை GPS சூப்பர் நிர்வாகி இயக்கும்போது மற்றும் பணி நேரத்தில் மட்டுமே பொருந்தும்.'
       },
@@ -465,9 +466,9 @@ export const COMPLIANCE_DEFAULT_DOCUMENTS: readonly LegalDocumentDraft[] = [
         headingEn: '4. Minors & Consent Withdrawal',
         headingTa: '4. சிறார் பாதுகாப்பு மற்றும் ஒப்புதல் விலக்கல்',
         bodyEn:
-          'Trimly accounts are intended for users aged 18+. Optional marketing and diagnostics consents are separate, unchecked by default, and can be withdrawn anytime inside Privacy Preferences without affecting essential bookings.',
+          'Trimmly accounts are intended for users aged 18+. Optional marketing and diagnostics consents are separate, unchecked by default, and can be withdrawn anytime inside Privacy Preferences without affecting essential bookings.',
         bodyTa:
-          'Trimly கணக்குகள் 18 வயதிற்கு மேற்பட்டவர்களுக்கானது. விருப்பச் சந்தைப்படுத்தல் ஒப்புதல்கள் தனித்தனியாகவும், முன்னதாகத் தேர்வு செய்யப்படாமலும் இருக்கும்; எப்போது வேண்டுமானாலும் விலக்கிக் கொள்ளலாம்.'
+          'Trimmly கணக்குகள் 18 வயதிற்கு மேற்பட்டவர்களுக்கானது. விருப்பச் சந்தைப்படுத்தல் ஒப்புதல்கள் தனித்தனியாகவும், முன்னதாகத் தேர்வு செய்யப்படாமலும் இருக்கும்; எப்போது வேண்டுமானாலும் விலக்கிக் கொள்ளலாம்.'
       }
     ]
   },
@@ -487,15 +488,15 @@ export const COMPLIANCE_DEFAULT_DOCUMENTS: readonly LegalDocumentDraft[] = [
         headingEn: '1. Role Responsibilities',
         headingTa: '1. பங்குப் பொறுப்புகள்',
         bodyEn:
-          'Trimly connects customers with independent salons. Customers must provide accurate booking details and arrive on time. Salon Owners are responsible for service quality, licensing, truthful pricing, hygiene, and honoring confirmed bookings. Staff must operate queues honestly and never misuse customer details.',
+          'Trimmly connects customers with independent salons. Customers must provide accurate booking details and arrive on time. Salon Owners are responsible for service quality, licensing, truthful pricing, hygiene, and honoring confirmed bookings. Staff must operate queues honestly and never misuse customer details.',
         bodyTa:
-          'Trimly வாடிக்கையாளர்களைச் சுயாதீன சலூன்களுடன் இணைக்கிறது. வாடிக்கையாளர்கள் சரியான தகவல்களுடன் குறித்த நேரத்தில் வர வேண்டும். சலூன் உரிமையாளர்கள் சேவைத் தரம், உரிமம் மற்றும் நேர்மையான விலைக்குப் பொறுப்பு.'
+          'Trimmly வாடிக்கையாளர்களைச் சுயாதீன சலூன்களுடன் இணைக்கிறது. வாடிக்கையாளர்கள் சரியான தகவல்களுடன் குறித்த நேரத்தில் வர வேண்டும். சலூன் உரிமையாளர்கள் சேவைத் தரம், உரிமம் மற்றும் நேர்மையான விலைக்குப் பொறுப்பு.'
       },
       {
         headingEn: '2. Queues, Wait Times & No-Shows',
         headingTa: '2. வரிசைகள் மற்றும் காத்திருப்பு நேரம்',
         bodyEn:
-          'All wait times shown in Trimly are live estimates based on active chairs and average service durations — not guaranteed appointment times. Repeated unexcused no-shows may trigger temporary booking restrictions.',
+          'All wait times shown in Trimmly are live estimates based on active chairs and average service durations — not guaranteed appointment times. Repeated unexcused no-shows may trigger temporary booking restrictions.',
         bodyTa:
           'காட்டப்படும் காத்திருப்பு நேரங்கள் மதிப்பீடுகள் மட்டுமே; உறுதியான சேவை நேரங்கள் அல்ல. தொடர்ந்து வராமல் இருப்பதால் தற்காலிக முன்பதிவுக் கட்டுப்பாடுகள் ஏற்படலாம்.'
       },
@@ -525,9 +526,9 @@ export const COMPLIANCE_DEFAULT_DOCUMENTS: readonly LegalDocumentDraft[] = [
         headingEn: '1. Zero Advertising Cookies',
         headingTa: '1. விளம்பர குக்கீகள் இல்லை',
         bodyEn:
-          'Trimly Web Dashboards (Owner & Admin) currently use ZERO third-party advertising cookies or analytics trackers. Only essential browser localStorage keys are used for authentication tokens, portal preferences, and remembering your consent choice.',
+          'Trimmly Web Dashboards (Owner & Admin) currently use ZERO third-party advertising cookies or analytics trackers. Only essential browser localStorage keys are used for authentication tokens, portal preferences, and remembering your consent choice.',
         bodyTa:
-          'Trimly இணையத் தளங்கள் மூன்றாம் தரப்பு விளம்பர குக்கீகளைப் பயன்படுத்தவில்லை. உள்நுழைவு டோக்கன் மற்றும் அமைப்புகளுக்காக மட்டுமே அவசியமான localStorage பயன்படுத்தப்படுகிறது.'
+          'Trimmly இணையத் தளங்கள் மூன்றாம் தரப்பு விளம்பர குக்கீகளைப் பயன்படுத்தவில்லை. உள்நுழைவு டோக்கன் மற்றும் அமைப்புகளுக்காக மட்டுமே அவசியமான localStorage பயன்படுத்தப்படுகிறது.'
       },
       {
         headingEn: '2. Native Mobile Apps',
@@ -555,9 +556,9 @@ export const COMPLIANCE_DEFAULT_DOCUMENTS: readonly LegalDocumentDraft[] = [
         headingEn: '1. Refund Destination Rules (India / RBI Alignment)',
         headingTa: '1. பணம் திரும்பும் வழிமுறைகள்',
         bodyEn:
-          'IMPORTANT: Trimly does NOT force Razorpay/online card/UPI payments into wallet-only credits. Refunds for Razorpay payments return to the ORIGINAL payment source by default (typically 5–7 business days after gateway initiation). Trimly Cash refunds return to Trimly Cash. Promotional Trimly Credits restore to credits per promo rules. Mixed payments refund proportionally to each original source. Any alternative wallet refund for an externally funded payment requires explicit customer opt-in AND legal/provider approval.',
+          'IMPORTANT: Trimmly does NOT force Razorpay/online card/UPI payments into wallet-only credits. Refunds for Razorpay payments return to the ORIGINAL payment source by default (typically 5–7 business days after gateway initiation). Trimmly Cash refunds return to Trimmly Cash. Promotional Trimmly Credits restore to credits per promo rules. Mixed payments refund proportionally to each original source. Any alternative wallet refund for an externally funded payment requires explicit customer opt-in AND legal/provider approval.',
         bodyTa:
-          'முக்கியம்: Razorpay ஆன்லைன் கட்டணங்கள் கட்டாயமாகப் பணப்பைக்கு மட்டுமே மாற்றப்படாது; இயல்புநிலையில் அவை அசல் கட்டண வழிமுறைக்கே (5–7 வேலை நாட்கள்) திரும்பும். Trimly ரொக்கம் பணப்பை ரொக்கத்திற்கே திரும்பும். சலுகை வரவுகள் விதிகளின்படி மீட்டமைக்கப்படும்.'
+          'முக்கியம்: Razorpay ஆன்லைன் கட்டணங்கள் கட்டாயமாகப் பணப்பைக்கு மட்டுமே மாற்றப்படாது; இயல்புநிலையில் அவை அசல் கட்டண வழிமுறைக்கே (5–7 வேலை நாட்கள்) திரும்பும். Trimmly ரொக்கம் பணப்பை ரொக்கத்திற்கே திரும்பும். சலுகை வரவுகள் விதிகளின்படி மீட்டமைக்கப்படும்.'
       },
       {
         headingEn: '2. Cancellation, Salon Fault & Failed Payments',
@@ -576,10 +577,10 @@ export const COMPLIANCE_DEFAULT_DOCUMENTS: readonly LegalDocumentDraft[] = [
     requiresReconsent: false,
     isLegalReviewed: false,
     effectiveAt: null,
-    titleEn: 'Trimly Wallet Policy (Draft — Pending RBI / Legal Review)',
-    titleTa: 'Trimly பணப்பைக் கொள்கை (வரைவு — RBI சட்ட மதிப்பாய்வு நிலுவையில்)',
-    summaryEn: 'Critical disclosures on Trimly Cash, Trimly Credits, Owner Business Wallet, and RBI PPI regulatory status.',
-    summaryTa: 'Trimly ரொக்கம், சலுகை வரவுகள் மற்றும் உரிமையாளர் பணப்பை குறித்த முக்கிய அறிவிப்புகள்.',
+    titleEn: 'Trimmly Wallet Policy (Draft — Pending RBI / Legal Review)',
+    titleTa: 'Trimmly பணப்பைக் கொள்கை (வரைவு — RBI சட்ட மதிப்பாய்வு நிலுவையில்)',
+    summaryEn: 'Critical disclosures on Trimmly Cash, Trimmly Credits, Owner Business Wallet, and RBI PPI regulatory status.',
+    summaryTa: 'Trimmly ரொக்கம், சலுகை வரவுகள் மற்றும் உரிமையாளர் பணப்பை குறித்த முக்கிய அறிவிப்புகள்.',
     sections: [
       {
         headingEn: '1. Regulatory Notice — Mandatory Legal Sign-Off',
@@ -593,9 +594,9 @@ export const COMPLIANCE_DEFAULT_DOCUMENTS: readonly LegalDocumentDraft[] = [
         headingEn: '2. Cash vs Promotional Credits',
         headingTa: '2. ரொக்கம் மற்றும் சலுகை வரவுகள்',
         bodyEn:
-          'Trimly Cash tracks eligible deposited or refunded balance; Trimly Credits track non-transferable promotional rewards. Refunds of Trimly Cash never convert to expiring promotional credits. No peer-to-peer transfers or unapproved cash withdrawals are permitted.',
+          'Trimmly Cash tracks eligible deposited or refunded balance; Trimmly Credits track non-transferable promotional rewards. Refunds of Trimmly Cash never convert to expiring promotional credits. No peer-to-peer transfers or unapproved cash withdrawals are permitted.',
         bodyTa:
-          'Trimly ரொக்கம் திரும்பப்பெற்ற அல்லது சேர்க்கப்பட்ட தொகையைக் குறிக்கும்; சலுகை வரவுகள் மாற்ற முடியாத வெகுமதிகள் மட்டுமே. ரொக்கம் ஒருபோதும் காலாவதியாகும் சலுகை வரவாக மாற்றப்படாது.'
+          'Trimmly ரொக்கம் திரும்பப்பெற்ற அல்லது சேர்க்கப்பட்ட தொகையைக் குறிக்கும்; சலுகை வரவுகள் மாற்ற முடியாத வெகுமதிகள் மட்டுமே. ரொக்கம் ஒருபோதும் காலாவதியாகும் சலுகை வரவாக மாற்றப்படாது.'
       }
     ]
   }

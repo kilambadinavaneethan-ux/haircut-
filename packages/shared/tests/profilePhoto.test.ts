@@ -23,7 +23,7 @@ function readRepoFile(relPath: string): string {
   return fs.readFileSync(path.join(REPO_ROOT, relPath), 'utf8');
 }
 
-test('extractTrimlyInitials produces Trimly brand initials cleanly', () => {
+test('extractTrimlyInitials produces Trimmly brand initials cleanly', () => {
   assert.equal(extractTrimlyInitials('Navaneethan S.S'), 'NS');
   assert.equal(extractTrimlyInitials('Rahul Sharma'), 'RS');
   assert.equal(extractTrimlyInitials('Priya Kumar'), 'PK');

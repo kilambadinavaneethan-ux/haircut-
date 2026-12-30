@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
   type AdminProvisionScope,
+  getSupabaseClient,
   getAdminProvisionScopeLabel,
   isValidAdminProvisionScope,
   mapSupabaseAuthError,
@@ -19,11 +20,11 @@ import { signInWebAdmin, signUpWebAdmin } from '../../services/adminWebAuthServi
 import { AdminAuthForm, type AdminWebAuthField } from './AdminAuthForm';
 
 interface AdminAuthScreenProps {
+  provisioning?: boolean;
   onLoginSuccess: (user: User, profile: Profile) => void;
 }
 
-export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
-  const [isSignUp, setIsSignUp] = useState(false);
+export function AdminAuthScreen({ onLoginSuccess, provisioning: isSignUp = false }: AdminAuthScreenProps) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -129,18 +130,16 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
 
         const scopeLabel = getAdminProvisionScopeLabel(result.assignedScope);
 
-        if (result.user && result.profile) {
-          onLoginSuccess(result.user, result.profile);
-          return;
-        }
-
-        setIsSignUp(false);
+        setPassword('');
+        setConfirmPassword('');
+        setAuthorizerPassword('');
+        setAdminScope(null);
         setFieldErrors({});
         setHasAttemptedSubmit(false);
         setSuccessMessage(
           result.pendingEmailConfirmation
-            ? `${scopeLabel} account created successfully! Confirm your email link, then sign in below.`
-            : `${scopeLabel} account created successfully. Please sign in below.`
+            ? `${scopeLabel} account created successfully! The new administrator must confirm their email.`
+            : `${scopeLabel} account created successfully.`
         );
       } else {
         const result = await signInWebAdmin(email, password);
@@ -154,31 +153,37 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
     }
   };
 
-  const handleQuickTestLogin = async () => {
-    setErrorMessage(null);
-    setSuccessMessage(null);
-    setIsSignUp(false);
-    setEmail('admin@quickcut.com');
-    setPassword('Password123!');
-    setTwoFactorCode('481920');
-    setLoading(true);
-    try {
-      const result = await signInWebAdmin('admin@quickcut.com', 'Password123!');
-      onLoginSuccess(result.user, result.profile);
-    } catch (err: unknown) {
-      setErrorMessage(
-        err instanceof Error
-          ? err.message
-          : 'Quick test sign-in failed. Verify admin@quickcut.com exists.'
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
+  const stagingFile = useRef<HTMLInputElement>(null);
+  const [account, setAccount] = useState('');
+  const canImport = import.meta.env.DEV && !isSignUp &&
+    ['localhost', '127.0.0.1'].includes(window.location.hostname) &&
+    import.meta.env.VITE_SUPABASE_URL === 'https://xqkpasezsdcjezwojpbc.supabase.co';
 
-  const fillDevAuthorizer = () => {
-    setAuthorizerEmail('admin@quickcut.com');
-    setAuthorizerPassword('Password123!');
+  const fillAdmin = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!canImport || !account || !file || loading) return;
+    try {
+      if (file.size > 2_000_000) throw new Error();
+      const data = JSON.parse(await file.text());
+      if (data?.stagingProjectRef !== 'xqkpasezsdcjezwojpbc' || !Array.isArray(data.accounts))
+        throw new Error();
+      const address = 'admin.' + account + '@staging.trimly.test';
+      const match = data.accounts.find((a: {role?: string; email?: string}) =>
+        a?.role === 'admin' && a.email === address);
+      if (typeof match?.password !== 'string' || !match.password) throw new Error();
+      if (!input.isConnected || input.dataset.account !== account || submitLockRef.current) return;
+      setEmail(address);
+      setPassword(match.password);
+      setTwoFactorCode('');
+      setFieldErrors({});
+      setHasAttemptedSubmit(false);
+      setErrorMessage(null);
+      setSuccessMessage(null);
+    } catch {
+      setErrorMessage('Unable to find the selected staging admin. Check the file or enter your details manually.');
+    }
   };
 
   return (
@@ -225,7 +230,7 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
           >
             <img
               src="/trimly-logo-transparent.png"
-              alt="Trimly Admin"
+              alt="Trimmly Admin"
               style={{ width: 38, height: 38, objectFit: 'contain' }}
             />
           </div>
@@ -237,67 +242,11 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
               letterSpacing: '-0.02em'
             }}
           >
-            Trimly Admin
+            Trimmly Admin
           </h1>
           <p style={{ fontSize: 13, color: 'var(--text-sidebar-muted)', marginTop: 4 }}>
-            Platform Governance & Master Security Console
+            {isSignUp ? 'Provision an administrator' : 'Platform Governance & Master Security Console'}
           </p>
-        </div>
-
-        <div
-          style={{
-            display: 'flex',
-            background: 'var(--bg-sidebar)',
-            borderRadius: 8,
-            padding: 3,
-            marginBottom: 22,
-            border: '1px solid var(--border-sidebar)'
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => {
-              setIsSignUp(false);
-              setFieldErrors({});
-              setHasAttemptedSubmit(false);
-              setErrorMessage(null);
-              setSuccessMessage(null);
-            }}
-            style={{
-              flex: 1,
-              padding: '8px 12px',
-              borderRadius: 6,
-              fontSize: 12.5,
-              fontWeight: 700,
-              background: !isSignUp ? 'var(--bg-sidebar-chip)' : 'transparent',
-              color: !isSignUp ? 'var(--text-inverse)' : 'var(--text-sidebar-muted)',
-              border: !isSignUp ? '1px solid var(--border-dark)' : '1px solid transparent'
-            }}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setIsSignUp(true);
-              setFieldErrors({});
-              setHasAttemptedSubmit(false);
-              setErrorMessage(null);
-              setSuccessMessage(null);
-            }}
-            style={{
-              flex: 1,
-              padding: '8px 12px',
-              borderRadius: 6,
-              fontSize: 12.5,
-              fontWeight: 700,
-              background: isSignUp ? 'var(--bg-sidebar-chip)' : 'transparent',
-              color: isSignUp ? 'var(--text-inverse)' : 'var(--text-sidebar-muted)',
-              border: isSignUp ? '1px solid var(--border-dark)' : '1px solid transparent'
-            }}
-          >
-            Create Account
-          </button>
         </div>
 
         {errorMessage && (
@@ -411,11 +360,6 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
               );
             }
           }}
-          onFillDevAuthorizer={() => {
-            fillDevAuthorizer();
-            updateError('authorizerEmail', null);
-            updateError('authorizerPassword', null);
-          }}
           twoFactorCode={twoFactorCode}
           onChangeTwoFactorCode={setTwoFactorCode}
           fieldErrors={fieldErrors}
@@ -424,7 +368,33 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
           onSubmit={handleAuth}
         />
 
-        {import.meta.env.DEV ? (
+        {!isSignUp && (
+          <button type="button" disabled={loading} style={{ marginTop: 16, background: 'transparent', color: 'var(--accent-gold)' }}
+            onClick={async () => {
+              setErrorMessage(null);
+              setSuccessMessage(null);
+              if (validateEmail(email)) {
+                setErrorMessage('Enter a valid email address first.');
+                emailRef.current?.focus();
+                return;
+              }
+              setLoading(true);
+              try {
+                const { error } = await getSupabaseClient().auth.resetPasswordForEmail(email.trim(), {
+                  redirectTo: window.location.origin + '/reset-password'
+                });
+                if (error) throw error;
+                setSuccessMessage('If an account exists, check your email for a reset link.');
+              } catch {
+                setErrorMessage('Unable to send a reset link right now. Try again later.');
+              } finally {
+                setLoading(false);
+              }
+            }}>
+            Forgot password?
+          </button>
+        )}
+        {canImport ? (
           <div
             style={{
               marginTop: 22,
@@ -433,10 +403,33 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
               textAlign: 'center'
             }}
           >
+            <p style={{ fontSize: 13, marginBottom: 10 }}>
+              Choose a staging admin and open staging-test-credentials.local.json locally.
+            </p>
+            <select aria-label="Staging admin" value={account} disabled={loading}
+              style={{ padding: 8, margin: 6 }}
+              onChange={event => {
+                setAccount(event.target.value);
+                setEmail('');
+                setPassword('');
+                setTwoFactorCode('');
+                setErrorMessage(null);
+                setFieldErrors({});
+                setHasAttemptedSubmit(false);
+              }}>
+              <option value="">Select staging admin</option>
+              <option value="support">Support</option>
+              <option value="operations">Operations</option>
+              <option value="finance">Finance</option>
+              <option value="account">Account</option>
+              <option value="analytics">Analytics</option>
+              <option value="super">Super Admin</option>
+            </select>
+            <input type="file" hidden accept=".json" data-account={account} ref={stagingFile} onChange={fillAdmin} />
             <button
               type="button"
-              disabled={loading}
-              onClick={() => void handleQuickTestLogin()}
+              disabled={loading || !account}
+              onClick={() => stagingFile.current?.click()}
               style={{
                 background: 'transparent',
                 border: '1px solid var(--border-dark)',
@@ -447,7 +440,7 @@ export function AdminAuthScreen({ onLoginSuccess }: AdminAuthScreenProps) {
                 fontWeight: 700
               }}
             >
-              Quick Test Login (admin@quickcut.com)
+              Fill staging email and password
             </button>
           </div>
         ) : null}

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Trimly",
+    "name": "Trimmly",
     "slug": "quickcut-customer",
     "version": "1.0.0",
     "scheme": "quickcut-customer",
@@ -19,7 +19,7 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Trimly uses your current location to show nearby salons and center the map on you."
+        "NSLocationWhenInUseUsageDescription": "Trimmly uses your current location to show nearby salons and center the map on you."
       }
     },
     "android": {

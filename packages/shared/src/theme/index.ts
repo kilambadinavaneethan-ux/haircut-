@@ -1,5 +1,5 @@
 /**
- * Trimly Salon Design System
+ * Trimmly Salon Design System
  *
  * Aesthetic: Premium Barbershop — warm, masculine, sophisticated.
  * Materials & Palette: Matte obsidian black, warm aged gold, rich dark espresso, clean vintage cream.
@@ -373,7 +373,7 @@ export const THEME = {
 } as const;
 
 /**
- * Trimly Premium Pop-Up Design System Tokens (Light & Dark).
+ * Trimmly Premium Pop-Up Design System Tokens (Light & Dark).
  * Matches brand specification without altering existing screen tokens.
  */
 export const POPUP_THEME = {

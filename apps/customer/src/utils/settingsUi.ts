@@ -18,7 +18,7 @@ export const SETTINGS_ROUTE_TITLES: Record<SettingsRouteKey, string> = {
   notifications: 'Notifications',
   preferences: 'App Preferences',
   support: 'Help & Support',
-  about: 'About Trimly',
+  about: 'About Trimmly',
   account: 'Account Management'
 };
 
@@ -49,7 +49,7 @@ export function resolveSettingsBackAction(
 export function getCustomerAppVersionInfo(): CustomerAppVersionInfo {
   const version = appManifest?.expo?.version || '1.0.0';
   const versionCode = appManifest?.expo?.android?.versionCode ?? 1;
-  const name = appManifest?.expo?.name || 'Trimly';
+  const name = appManifest?.expo?.name || 'Trimmly';
   return {
     name,
     version,

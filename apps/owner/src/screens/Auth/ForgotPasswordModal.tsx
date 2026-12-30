@@ -36,13 +36,13 @@ export function ForgotPasswordModal({ visible, initialEmail, onClose }: ForgotPa
 
     setResetLoading(true);
     try {
-      await sendOwnerPasswordReset(resetEmail.trim(), window.location.origin);
+      await sendOwnerPasswordReset(resetEmail.trim(), window.location.origin + "/reset-password");
       setResetMessage({
         type: 'success',
-        text: 'A password reset link has been dispatched to your email address.'
+        text: 'If an account exists, check your email for a reset link.'
       });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to send reset email';
+      const msg = 'Unable to send a reset link right now. Try again later.';
       setResetMessage({ type: 'error', text: msg });
     } finally {
       setResetLoading(false);
@@ -137,7 +137,7 @@ export function ForgotPasswordModal({ visible, initialEmail, onClose }: ForgotPa
             </label>
             <input
               type="email"
-              placeholder="owner@quickcut.com"
+              placeholder="owner@example.com"
               value={resetEmail}
               onChange={e => setResetEmail(e.target.value)}
               style={{ width: '100%', boxSizing: 'border-box' }}

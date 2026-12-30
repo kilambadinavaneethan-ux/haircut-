@@ -1,10 +1,10 @@
 /**
- * Trimly Refund Eligibility, Destination Rules & Owner Reversal Engine
+ * Trimmly Refund Eligibility, Destination Rules & Owner Reversal Engine
  * (Pure Integer Paise — Zero Floats — Never Refunds More Than Collected).
  *
  * Core invariants:
- *   - Trimly Cash refunds strictly to Trimly Cash (never converted to expiring promo credits).
- *   - Trimly Credits restore to Trimly Credits per existing credit rules.
+ *   - Trimmly Cash refunds strictly to Trimmly Cash (never converted to expiring promo credits).
+ *   - Trimmly Credits restore to Trimmly Credits per existing credit rules.
  *   - Razorpay refunds preserve original-source refund by default.
  *   - Alternative wallet refund for Razorpay requires explicit opt-in consent & provider/legal flag.
  *   - Mixed payments return each component to its original funding source.
@@ -155,7 +155,7 @@ export function calculateBookingRefundPlan(
   }
 
   // Clamp component refunds strictly to original funding sources (never exceed collected!)
-  // Priority on partial refunds: external Razorpay first, then Trimly Cash, then Credits.
+  // Priority on partial refunds: external Razorpay first, then Trimmly Cash, then Credits.
   let remaining = totalRefundPaise;
   const rawRazorpay = Math.min(remaining, paidRazorpay);
   remaining -= rawRazorpay;
@@ -168,7 +168,7 @@ export function calculateBookingRefundPlan(
   );
   let razorpayToOriginalPaise = rawRazorpay;
   if (canRedirectRzpToWallet && rawRazorpay > 0) {
-    // Only redirect to Trimly Cash (never expiring promo credits!) with explicit consent.
+    // Only redirect to Trimmly Cash (never expiring promo credits!) with explicit consent.
     cashToWalletPaise += rawRazorpay;
     razorpayToOriginalPaise = 0;
   }
@@ -185,14 +185,14 @@ export function calculateBookingRefundPlan(
 
   const destinationLabel =
     destination === 'trimly_wallet'
-      ? 'Trimly Wallet'
+      ? 'Trimmly Wallet'
       : destination === 'razorpay_original'
         ? 'Original Payment Method (Razorpay)'
-        : 'Original Sources (Trimly Wallet + Razorpay)';
+        : 'Original Sources (Trimmly Wallet + Razorpay)';
 
   const summaryMessage =
     destination === 'trimly_wallet'
-      ? 'Your eligible refund will be credited to your Trimly Wallet. You can use it for future bookings.'
+      ? 'Your eligible refund will be credited to your Trimmly Wallet. You can use it for future bookings.'
       : destination === 'razorpay_original'
         ? 'Your eligible refund will be returned to your original payment method via Razorpay.'
         : 'Each payment component will be refunded back to its original funding source.';

@@ -30,16 +30,16 @@ import { TransactionDetailModal } from './TransactionDetailModal';
 
 const WALLET_FAQS: ReadonlyArray<{ q: string; a: string }> = [
   {
-    q: 'What is Trimly Wallet?',
-    a: 'Trimly Wallet holds your Trimly Cash and promotional Trimly Credits in one place so you can pay Trimly convenience fees quickly during booking.'
+    q: 'What is Trimmly Wallet?',
+    a: 'Trimmly Wallet holds your Trimmly Cash and promotional Trimmly Credits in one place so you can pay Trimmly convenience fees quickly during booking.'
   },
   {
-    q: 'What is Trimly Cash?',
-    a: 'Trimly Cash is your customer-funded balance from verified wallet top-ups, redeemed gift cards, and eligible cash reversals. Trimly Cash does not expire automatically.'
+    q: 'What is Trimmly Cash?',
+    a: 'Trimmly Cash is your customer-funded balance from verified wallet top-ups, redeemed gift cards, and eligible cash reversals. Trimmly Cash does not expire automatically.'
   },
   {
-    q: 'What are Trimly Credits?',
-    a: 'Trimly Credits are promotional or referral rewards issued under active Trimly reward campaigns. They are used first toward eligible convenience fees.'
+    q: 'What are Trimmly Credits?',
+    a: 'Trimmly Credits are promotional or referral rewards issued under active Trimmly reward campaigns. They are used first toward eligible convenience fees.'
   },
   {
     q: 'How do I add money?',
@@ -47,23 +47,23 @@ const WALLET_FAQS: ReadonlyArray<{ q: string; a: string }> = [
   },
   {
     q: 'How do I pay booking fees using my wallet?',
-    a: 'When booking a live queue ticket or appointment at a salon, choose Trimly Wallet as your payment option for the convenience fee. Service charges are still paid directly to the salon.'
+    a: 'When booking a live queue ticket or appointment at a salon, choose Trimmly Wallet as your payment option for the convenience fee. Service charges are still paid directly to the salon.'
   },
   {
     q: 'What happens if my booking is cancelled?',
-    a: 'For an eligible cancelled booking, Trimly restores the exact Trimly Cash and Trimly Credits allocation used for that convenience fee.'
+    a: 'For an eligible cancelled booking, Trimmly restores the exact Trimmly Cash and Trimmly Credits allocation used for that convenience fee.'
   },
   {
     q: 'Do promotional credits expire?',
-    a: 'Yes. Promotional Trimly Credits carry an expiry date shown on your wallet screen. Customer-funded Trimly Cash does not expire automatically.'
+    a: 'Yes. Promotional Trimmly Credits carry an expiry date shown on your wallet screen. Customer-funded Trimmly Cash does not expire automatically.'
   },
   {
     q: 'Can I withdraw wallet money?',
-    a: 'No. Trimly Wallet balances cannot be withdrawn to a bank account or transferred to another customer.'
+    a: 'No. Trimmly Wallet balances cannot be withdrawn to a bank account or transferred to another customer.'
   },
   {
     q: 'How do I redeem a gift card?',
-    a: 'Open Gift Cards from your wallet screen, enter your gift card code, and confirm to add its value to your Trimly Wallet.'
+    a: 'Open Gift Cards from your wallet screen, enter your gift card code, and confirm to add its value to your Trimmly Wallet.'
   },
   {
     q: 'What should I do if money was deducted but my balance was not updated?',
@@ -182,7 +182,7 @@ export function WalletScreen({
         previousBalancePaise: entry.balance_before_paise,
         addedPaise: entry.amount_paise,
         newBalancePaise: entry.balance_after_paise,
-        componentLabel: entry.credits_component_paise > 0 ? 'Promotional Credits' : 'Trimly Cash'
+        componentLabel: entry.credits_component_paise > 0 ? 'Promotional Credits' : 'Trimmly Cash'
       });
     }
   }, [anim, transactions, wallet, loadingWallet, walletError]);
@@ -343,7 +343,7 @@ export function WalletScreen({
           <TrimlyLogo variant="watermark" size={140} opacity={0.12} style={styles.cardWatermark} />
           <View style={styles.cardTopRow}>
             <View style={styles.cardBrandRow}>
-              <TrimlyLogo variant="transparent" size={24} accessibilityLabel="Trimly Wallet" />
+              <TrimlyLogo variant="transparent" size={24} accessibilityLabel="Trimmly Wallet" />
               <AppText variant="subheading" weight="800" style={{ color: '#FFFFFF' }}>
                 {translate('wallet.title', language)}
               </AppText>

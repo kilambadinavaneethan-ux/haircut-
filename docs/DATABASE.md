@@ -1,6 +1,6 @@
-# Trimly Database Reference
+# Trimmly Database Reference
 
-Trimly uses Supabase PostgreSQL 17 with Row Level Security (RLS), `SECURITY DEFINER` RPCs with explicit `search_path = public, pg_temp`, and atomic row locking.
+Trimmly uses Supabase PostgreSQL 17 with Row Level Security (RLS), `SECURITY DEFINER` RPCs with explicit `search_path = public, pg_temp`, and atomic row locking.
 
 ---
 

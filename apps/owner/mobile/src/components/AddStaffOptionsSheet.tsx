@@ -48,7 +48,7 @@ export function AddStaffOptionsSheet({
               Search Worker by ID
             </AppText>
             <AppText variant="caption" color="secondary">
-              Find a Trimly professional and view their experience, ratings and skills before inviting them.
+              Find a Trimmly professional and view their experience, ratings and skills before inviting them.
             </AppText>
           </View>
           <Ionicons name="chevron-forward" size={18} color={theme.colors.accent} />
@@ -90,7 +90,7 @@ export function AddStaffOptionsSheet({
               Generate Joining Code
             </AppText>
             <AppText variant="caption" color="secondary">
-              Invite an existing Trimly staff member to join this salon.
+              Invite an existing Trimmly staff member to join this salon.
             </AppText>
           </View>
           <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />

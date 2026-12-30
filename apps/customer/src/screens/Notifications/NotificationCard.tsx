@@ -15,7 +15,7 @@ import type { EnrichedNotification } from '../../utils/notificationCenter';
 const SWIPE_TRIGGER = 82;
 const MAX_SWIPE_DISTANCE = 108;
 
-/** Trimly Notification Card palette — 100% opaque foreground colors (zero bleed-through). */
+/** Trimmly Notification Card palette — 100% opaque foreground colors (zero bleed-through). */
 const CARD_PALETTE = {
   dark: {
     readBg: '#211C19',

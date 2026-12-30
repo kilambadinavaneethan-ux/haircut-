@@ -1,5 +1,5 @@
 import { createClient, SupabaseClient, SupportedStorage } from '@supabase/supabase-js';
-import { validateEnvironmentConfig } from '../config/environment';
+import { resolveRawProcessEnv, validateEnvironmentConfig } from '../config/environment';
 import { Database } from '../types/database';
 
 export type { SupportedStorage };
@@ -12,32 +12,16 @@ export interface CreateClientOptions {
   persistSession?: boolean;
 }
 
-/**
- * Resolves Supabase URL and anon key using static property lookups so Expo Metro
- * (EXPO_PUBLIC_*) and Vite (`define` on process.env.VITE_*) inline them at bundle time.
- * Fails loudly when required environment variables are missing.
- */
+/** Resolve only public client configuration before creating a session. */
 function resolveSupabaseConfig(options: CreateClientOptions): {
   url: string;
   anonKey: string;
 } {
-  const envUrl =
-    typeof process !== 'undefined' && process.env
-      ? process.env.EXPO_PUBLIC_SUPABASE_URL ||
-        process.env.VITE_SUPABASE_URL ||
-        process.env.SUPABASE_URL
-      : undefined;
-
-  const envAnonKey =
-    typeof process !== 'undefined' && process.env
-      ? process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ||
-        process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-        process.env.VITE_SUPABASE_ANON_KEY ||
-        process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
-        process.env.SUPABASE_ANON_KEY ||
-        process.env.SUPABASE_PUBLISHABLE_KEY
-      : undefined;
-
+  const raw = resolveRawProcessEnv();
+  const envUrl = raw.EXPO_PUBLIC_SUPABASE_URL || raw.VITE_SUPABASE_URL || raw.SUPABASE_URL;
+  const envAnonKey = raw.EXPO_PUBLIC_SUPABASE_ANON_KEY || raw.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    raw.VITE_SUPABASE_ANON_KEY || raw.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    raw.SUPABASE_ANON_KEY || raw.SUPABASE_PUBLISHABLE_KEY;
   const url = (options.supabaseUrl || envUrl || '').trim();
   const anonKey = (options.supabaseAnonKey || envAnonKey || '').trim();
 
@@ -54,27 +38,14 @@ function resolveSupabaseConfig(options: CreateClientOptions): {
   }
 
   // Enforce cross-environment isolation when explicit env config vars are present.
-  if (typeof process !== 'undefined' && process.env && (process.env.EXPO_PUBLIC_APP_ENV || process.env.VITE_APP_ENV || process.env.APP_ENV)) {
+  if (raw.EXPO_PUBLIC_APP_ENV || raw.VITE_APP_ENV || raw.APP_ENV) {
     const check = validateEnvironmentConfig({
-      APP_ENV: process.env.APP_ENV,
-      EXPO_PUBLIC_APP_ENV: process.env.EXPO_PUBLIC_APP_ENV,
-      VITE_APP_ENV: process.env.VITE_APP_ENV,
+      ...raw,
       EXPO_PUBLIC_SUPABASE_URL: url,
-      EXPO_PUBLIC_SUPABASE_ANON_KEY: anonKey,
-      EXPO_PUBLIC_PAYMENT_MODE: process.env.EXPO_PUBLIC_PAYMENT_MODE,
-      VITE_PAYMENT_MODE: process.env.VITE_PAYMENT_MODE,
-      EXPO_PUBLIC_PRODUCTION_PROJECT_REF: process.env.EXPO_PUBLIC_PRODUCTION_PROJECT_REF,
-      VITE_PRODUCTION_PROJECT_REF: process.env.VITE_PRODUCTION_PROJECT_REF,
-      PRODUCTION_PROJECT_REF: process.env.PRODUCTION_PROJECT_REF,
-      EXPO_PUBLIC_STAGING_PROJECT_REF: process.env.EXPO_PUBLIC_STAGING_PROJECT_REF,
-      VITE_STAGING_PROJECT_REF: process.env.VITE_STAGING_PROJECT_REF,
-      STAGING_PROJECT_REF: process.env.STAGING_PROJECT_REF,
-      EXPO_PUBLIC_RAZORPAY_KEY_ID: process.env.EXPO_PUBLIC_RAZORPAY_KEY_ID,
-      VITE_RAZORPAY_KEY_ID: process.env.VITE_RAZORPAY_KEY_ID,
-      RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: anonKey
     });
     if (!check.valid) {
-      throw new Error(`Trimly Environment Guard Blocked Initialization:\n- ${check.errors.join('\n- ')}`);
+      throw new Error(`Trimmly Environment Guard Blocked Initialization:\n- ${check.errors.join('\n- ')}`);
     }
   }
 
@@ -299,7 +270,7 @@ export function createIsolatedAuthClient(
 }
 
 /**
- * Shared typed RPC invoker across all Trimly apps so newly added SQL functions
+ * Shared typed RPC invoker across all Trimmly apps so newly added SQL functions
  * execute cleanly without duplicating client type assertions.
  */
 export async function callSupabaseRpc<TData = unknown>(

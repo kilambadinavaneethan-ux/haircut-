@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Generates and synchronizes all official Trimly brand assets across the monorepo
+  Generates and synchronizes all official Trimmly brand assets across the monorepo
   from the authoritative master images in brand-assets/source/.
 
 .DESCRIPTION
@@ -19,7 +19,7 @@
     - packages/ui/src/assets/ (for shared TrimlyLogo component)
     - Existing local Android native res/ folders (if present)
 
-  Note: Never applies the 10 KB salon-logo compression limit to Trimly platform brand assets.
+  Note: Never applies the 10 KB salon-logo compression limit to Trimmly platform brand assets.
 #>
 
 $ErrorActionPreference = 'Stop'
@@ -167,7 +167,7 @@ function New-WhiteMonochromeFromAlpha {
   return $out
 }
 
-Write-Host 'Loading master Trimly brand logos...' -ForegroundColor Cyan
+Write-Host 'Loading master Trimmly brand logos...' -ForegroundColor Cyan
 $transBmp = New-Object System.Drawing.Bitmap($TransparentMaster)
 $darkBmp  = New-Object System.Drawing.Bitmap($DarkMaster)
 
@@ -177,7 +177,7 @@ try {
     $transBmp.Width, $transBmp.Height, $bounds.Left, $bounds.Right, $bounds.Width, $bounds.Top, $bounds.Bottom, $bounds.Height)
   Write-Host ("Dark master: {0}x{1}, target bg: #381B15" -f $darkBmp.Width, $darkBmp.Height)
 
-  # 1. Core official Trimly brand assets
+  # 1. Core official Trimmly brand assets
   $icon1024 = New-ResizedOpaqueSquare -src $darkBmp -size 1024 -bgColor $BrandBrown
   Save-Png $icon1024 (Join-Path $GeneratedDir 'trimly-icon.png')
   Save-Png $icon1024 (Join-Path $GeneratedDir 'trimly-logo.png')
@@ -337,7 +337,7 @@ try {
     Write-Host "Updated local Android native resources -> $resRel" -ForegroundColor Green
   }
 
-  Write-Host "`nDone! All Trimly brand assets generated and synchronized." -ForegroundColor Cyan
+  Write-Host "`nDone! All Trimmly brand assets generated and synchronized." -ForegroundColor Cyan
 } finally {
   $transBmp.Dispose()
   $darkBmp.Dispose()

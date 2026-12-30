@@ -1,6 +1,7 @@
 import type { User } from '@supabase/supabase-js';
 import {
   type AdminProvisionScope,
+  createIsolatedAuthClient,
   getAdminProvisionScopeLabel,
   getSupabaseClient,
   isValidAdminProvisionScope,
@@ -17,7 +18,7 @@ function verifyAdminProfileAccess(profile: Profile | null): {
   if (!profile || profile.role !== 'admin') {
     return {
       allowed: false,
-      reason: 'Only authorized Trimly administrators can access this console.'
+      reason: 'Only authorized Trimmly administrators can access this console.'
     };
   }
   const state = profile.account_state ?? 'active';
@@ -54,7 +55,7 @@ export async function getInitialWebAdminSession(): Promise<{
   if (profErr || !profileData) return null;
   const profile = profileData as unknown as Profile;
   if (!verifyAdminProfileAccess(profile).allowed) {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: 'local' });
     return null;
   }
 
@@ -82,6 +83,12 @@ export async function signUpWebAdmin(params: {
     throw new Error('Please select a valid administrator role before creating the account.');
   }
 
+  const current = await getInitialWebAdminSession();
+  if (current?.profile.admin_scope !== 'super_admin') {
+    throw new Error('Only a signed-in Super Admin may provision an administrator.');
+  }
+  // The provisioning helper signs into the new account to verify it. Keep that session isolated.
+  const targetClient = createIsolatedAuthClient();
   const result = await provisionAdminAccountWithAuthorizer({
     newFullName: params.fullName,
     newEmail: params.email,
@@ -90,11 +97,10 @@ export async function signUpWebAdmin(params: {
     newScope: params.scope,
     authorizerEmail: params.authorizerEmail,
     authorizerPassword: params.authorizerPassword,
-    targetClient: getSupabaseClient()
-  });
+    targetClient
+  }).finally(() => targetClient.auth.signOut({ scope: 'local' }));
 
   if (result.profile && !verifyAdminProfileAccess(result.profile).allowed) {
-    await getSupabaseClient().auth.signOut();
     throw new Error(
       `Account created as "${result.assignedScope}", but role verification failed.`
     );

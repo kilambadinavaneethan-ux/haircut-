@@ -1,4 +1,4 @@
-import { BRAND } from '../constants/brand';
+import { BRAND, WALLET_NAME, CASH_NAME, CREDITS_NAME } from '../constants/brand';
 
 export type Language = 'en' | 'ta';
 
@@ -62,8 +62,8 @@ export const TRANSLATIONS: Record<string, { en: string; ta: string }> = {
     ta: 'வசதிக் கட்டணம் சரிபார்க்கப்படுகிறது...'
   },
   convenience_fee_note: {
-    en: 'Sorry for the extra charge! This small fee helps us maintain and improve Trimly. Thank you for supporting us. ❤️',
-    ta: 'கூடுதல் கட்டணத்திற்கு மன்னிக்கவும்! இந்தச் சிறிய கட்டணம் Trimly செயலியைப் பராமரிக்கவும் மேம்படுத்தவும் உதவுகிறது. உங்கள் ஆதரவுக்கு நன்றி. ❤️'
+    en: 'Sorry for the extra charge! This small fee helps us maintain and improve Trimmly. Thank you for supporting us. ❤️',
+    ta: 'கூடுதல் கட்டணத்திற்கு மன்னிக்கவும்! இந்தச் சிறிய கட்டணம் Trimmly செயலியைப் பராமரிக்கவும் மேம்படுத்தவும் உதவுகிறது. உங்கள் ஆதரவுக்கு நன்றி. ❤️'
   },
   total_amount: { en: 'Total Amount', ta: 'மொத்தத் தொகை' },
   any_qualified_stylist: { en: 'Any Qualified Stylist', ta: 'தகுதியான எந்த சேவையாளரும்' },
@@ -202,11 +202,11 @@ export const TRANSLATIONS: Record<string, { en: string; ta: string }> = {
   'brand.owner_app': { en: BRAND.ownerApp, ta: BRAND.ownerAppTamil },
   'brand.staff_app': { en: BRAND.staffApp, ta: BRAND.staffAppTamil },
   'brand.admin_app': { en: BRAND.adminApp, ta: BRAND.adminAppTamil },
-  'wallet.title': { en: 'Trimly Wallet', ta: 'டிரிம்லி பணப்பை' },
+  'wallet.title': { en: WALLET_NAME, ta: 'டிரிம்லி பணப்பை' },
   'wallet.available_balance': { en: 'Available Balance', ta: 'இருப்புத் தொகை' },
   'wallet.add_money': { en: 'Add Money', ta: 'பணம் சேர்க்கவும்' },
-  'wallet.cash': { en: 'Trimly Cash', ta: 'டிரிம்லி பணம்' },
-  'wallet.credits': { en: 'Trimly Credits', ta: 'டிரிம்லி சலுகைத் தொகை' },
+  'wallet.cash': { en: CASH_NAME, ta: 'டிரிம்லி பணம்' },
+  'wallet.credits': { en: CREDITS_NAME, ta: 'டிரிம்லி சலுகைத் தொகை' },
   'wallet.activity': { en: 'Wallet Activity', ta: 'பணப்பை பரிவர்த்தனைகள்' },
   'wallet.payment_history': { en: 'Payment History', ta: 'பணப் பரிவர்த்தனை வரலாறு' },
   'wallet.refund': { en: 'Refund', ta: 'பணத்திருப்பம்' },
@@ -324,7 +324,7 @@ export const TRANSLATIONS: Record<string, { en: string; ta: string }> = {
   'salon_logo.status_rejected': { en: 'Rejected', ta: 'நிராகரிக்கப்பட்டது' },
   'salon_cover.title': { en: 'Shop Cover Photo', ta: 'கடை முகப்பு புகைப்படம்' },
   'salon_cover.helper': {
-    en: 'Upload a clear photo of your salon entrance or interior. Trimly automatically optimizes it to 50 KB or less.',
+    en: 'Upload a clear photo of your salon entrance or interior. Trimmly automatically optimizes it to 50 KB or less.',
     ta: 'உங்கள் சலூன் நுழைவு அல்லது உட்புறத்தின் தெளிவான புகைப்படத்தை பதிவேற்றவும். டிரிம்லி தானாகவே 50 KB அல்லது அதற்கு குறைவாக சுருக்கும்.'
   },
   'salon_cover.upload': { en: 'Upload Shop Photo', ta: 'புகைப்படம் பதிவேற்று' },
@@ -344,11 +344,11 @@ export const TRANSLATIONS: Record<string, { en: string; ta: string }> = {
   'salon_images.settings_title': { en: 'Storage & Image Settings', ta: 'சேமிப்பகம் & பட அமைப்புகள்' },
   'worker.search_title': { en: 'Search Worker by ID', ta: 'ஐடி மூலம் பணியாளரைத் தேடு' },
   'worker.search_desc': {
-    en: 'Find a Trimly professional and view their experience, ratings and skills before inviting them.',
+    en: 'Find a Trimmly professional and view their experience, ratings and skills before inviting them.',
     ta: 'அழைப்பதற்கு முன் டிரிம்லி நிபுணரின் அனுபவம், மதிப்பீடுகள் மற்றும் திறன்களைப் பார்க்கவும்.'
   },
   'worker.search_placeholder': {
-    en: 'Enter Trimly Worker ID',
+    en: 'Enter Trimmly Worker ID',
     ta: 'டிரிம்லி பணியாளர் ஐடியை உள்ளிடவும்'
   },
   'worker.search_btn': { en: 'Search Worker', ta: 'பணியாளரைத் தேடு' },
@@ -385,8 +385,8 @@ export const TRANSLATIONS: Record<string, { en: string; ta: string }> = {
     ta: 'இருப்பிட அணுகல் தேவை'
   },
   'attendance.permission_rationale': {
-    en: 'Trimly uses your location to verify that you are at your assigned salon during working hours. Location verification helps manage attendance and customer assignments.',
-    ta: 'வேலை நேரங்களில் நீங்கள் உங்கள் சலூனில் இருக்கிறீர்களா என்பதைச் சரிபார்க்க Trimly உங்கள் இருப்பிடத்தைப் பயன்படுத்துகிறது.'
+    en: 'Trimmly uses your location to verify that you are at your assigned salon during working hours. Location verification helps manage attendance and customer assignments.',
+    ta: 'வேலை நேரங்களில் நீங்கள் உங்கள் சலூனில் இருக்கிறீர்களா என்பதைச் சரிபார்க்க Trimmly உங்கள் இருப்பிடத்தைப் பயன்படுத்துகிறது.'
   },
   'attendance.missing_shop_gps': {
     en: 'Salon location has not been configured.',
@@ -409,8 +409,8 @@ export const TRANSLATIONS: Record<string, { en: string; ta: string }> = {
   'health.maintenance': { en: 'Maintenance', ta: 'பராமரிப்பு' },
   'health.run_check': { en: 'Run Full Health Check', ta: 'முழு சோதனை இயக்கு' },
   'health.server_unreachable': {
-    en: 'Unable to connect to Trimly servers.',
-    ta: 'Trimly சேவையகங்களுடன் இணைக்க முடியவில்லை.'
+    en: 'Unable to connect to Trimmly servers.',
+    ta: 'Trimmly சேவையகங்களுடன் இணைக்க முடியவில்லை.'
   },
   'health.copy_report': { en: 'Copy Diagnostic Report', ta: 'கண்டறிதல் அறிக்கை நகலெடு' },
   'health.insufficient_data': { en: 'Insufficient data', ta: 'போதுமான தரவு இல்லை' }

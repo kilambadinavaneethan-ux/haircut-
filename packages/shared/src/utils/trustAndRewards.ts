@@ -1,4 +1,4 @@
-// Trimly Trust, Analysis, Feedback Rewards & Professional Performance Utilities
+// Trimmly Trust, Analysis, Feedback Rewards & Professional Performance Utilities
 
 export const POSITIVE_FEEDBACK_TAGS = [
   'Professional service',
@@ -132,7 +132,7 @@ export interface SalonMetricInputs {
 }
 
 /**
- * Weighted Trimly Score over available metrics.
+ * Weighted Trimmly Score over available metrics.
  * Missing metrics are excluded and remaining weights are proportionally normalized.
  * Never assigns 0 or 100 to missing metrics.
  */

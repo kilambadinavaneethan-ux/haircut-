@@ -1,5 +1,5 @@
 /**
- * Trimly Staging-Only Synthetic Data Generator, Verifier & Safe Manifest Reset.
+ * Trimmly Staging-Only Synthetic Data Generator, Verifier & Safe Manifest Reset.
  *
  * MODES:
  * - generate (default): DRY-RUN preview only (zero DB writes).
@@ -227,7 +227,7 @@ async function upsertChunks(admin, table, rows, onConflict) {
 }
 
 async function runDryRun() {
-  console.log('=== Trimly Staging Synthetic Seed Plan (DRY-RUN — Zero DB Writes) ===');
+  console.log('=== Trimmly Staging Synthetic Seed Plan (DRY-RUN — Zero DB Writes) ===');
   console.log(
     JSON.stringify(
       {
@@ -267,7 +267,7 @@ async function runApply() {
   const admin = makeAdminClient();
   const operationId = crypto.randomUUID();
 
-  console.log(`=== Applying Trimly Staging Batch ${target.batchId} on ${target.hostname} (op=${operationId.slice(0, 8)}) ===`);
+  console.log(`=== Applying Trimmly Staging Batch ${target.batchId} on ${target.hostname} (op=${operationId.slice(0, 8)}) ===`);
 
   // Fail-closed server-side environment & persistent lease acquisition
   const { data: acqData, error: acqErr } = await admin.rpc('staging_acquire_seed_batch', {
@@ -574,7 +574,7 @@ async function runApply() {
 
 async function runVerify() {
   const admin = makeAdminClient();
-  console.log(`=== Verifying Trimly Staging Batch ${target.batchId} on ${target.hostname} ===`);
+  console.log(`=== Verifying Trimmly Staging Batch ${target.batchId} on ${target.hostname} ===`);
 
   const { data: summary, error: sumErr } = await admin.rpc('get_staging_testing_center_summary', {
     p_batch_id: target.batchId
@@ -685,7 +685,7 @@ async function runVerify() {
 }
 
 async function runReset() {
-  console.log(`=== Trimly Staging Manifest-Only Reset (${target.batchId}) ===`);
+  console.log(`=== Trimmly Staging Manifest-Only Reset (${target.batchId}) ===`);
   console.log(`Target: ${target.hostname} (authoritative manifest: public.staging_seed_records)`);
 
   if (process.env.ALLOW_STAGING_SEED !== 'yes') {

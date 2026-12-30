@@ -1119,7 +1119,7 @@ export function WorkforceControlScreen({
                   Privacy-first aggregated reporting
                 </AppText>
                 <AppText variant="micro" color="secondary">
-                  Trimly Admin displays aggregate verification metrics only — no live employee
+                  Trimmly Admin displays aggregate verification metrics only — no live employee
                   tracking map or off-duty location history.
                 </AppText>
               </Card>

@@ -44,7 +44,7 @@ function PlaygroundBody({
   const [stepIdx, setStepIdx] = useState(2);
   const [showSkeleton, setShowSkeleton] = useState(true);
   const [inputVal, setInputVal] = useState('TR-ST-100251');
-  const [passwordVal, setPasswordVal] = useState('Trimly');
+  const [passwordVal, setPasswordVal] = useState('Trimmly');
   const [shakeKey, setShakeKey] = useState(0);
   const [particleKey, setParticleKey] = useState(0);
   const [holdStatus, setHoldStatus] = useState('Idle');

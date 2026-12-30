@@ -495,7 +495,7 @@ export function normalizeAndClassifyBookings(params: {
       displayStatus: status,
       shopId: entry.shop_id,
       ...bookingMedia(entry.shop ?? linkedAppt?.shop, entry.barber ?? linkedAppt?.barber),
-      shopName: entry.shop?.name || linkedAppt?.shop?.name || 'Trimly Salon',
+      shopName: entry.shop?.name || linkedAppt?.shop?.name || 'Trimmly Salon',
       shopAddress: entry.shop?.address || linkedAppt?.shop?.address || null,
       shopTimezone: shopTz,
       serviceName,
@@ -637,7 +637,7 @@ export function normalizeAndClassifyBookings(params: {
       displayStatus,
       shopId: appt.shop_id,
       ...bookingMedia(appt.shop, appt.barber),
-      shopName: appt.shop?.name || 'Trimly Salon',
+      shopName: appt.shop?.name || 'Trimmly Salon',
       shopAddress: appt.shop?.address || null,
       shopTimezone: shopTz,
       serviceName,
@@ -715,7 +715,7 @@ export function normalizeAndClassifyBookings(params: {
       tab = 'upcoming';
     }
 
-    const serviceName = order.service?.name || 'Trimly Booking Fee';
+    const serviceName = order.service?.name || 'Trimmly Booking Fee';
     const record: UnifiedBookingRecord = {
       uniqueKey: `order:${order.id}`,
       recordId: order.id,
@@ -723,7 +723,7 @@ export function normalizeAndClassifyBookings(params: {
       tab,
       displayStatus,
       shopId: order.shop_id,
-      shopName: order.shop?.name || 'Trimly Salon',
+      shopName: order.shop?.name || 'Trimmly Salon',
       shopAddress: order.shop?.address || null,
       shopTimezone: shopTz,
       serviceName,

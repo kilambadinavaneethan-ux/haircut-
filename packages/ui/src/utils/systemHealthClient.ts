@@ -20,7 +20,7 @@ function getQueue(appName: MonitoredAppName): BoundedErrorQueue {
 }
 
 /**
- * Lightweight batched client error reporter shared across all four Trimly apps.
+ * Lightweight batched client error reporter shared across all four Trimmly apps.
  * Never throws, redacts sensitive data, and guards against reporting loops.
  */
 export function reportTrimlyAppError(

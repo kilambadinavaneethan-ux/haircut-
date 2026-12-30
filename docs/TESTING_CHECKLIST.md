@@ -1,6 +1,6 @@
-# Trimly Testing Checklist (Staging `xqkpasezsdcjezwojpbc`)
+# Trimmly Testing Checklist (Staging `xqkpasezsdcjezwojpbc`)
 
-Verify all items on **Trimly Beta** (`xqkpasezsdcjezwojpbc`) before promoting any update to Production (`wdmnmkhtavqgfgcnxpdd`).
+Verify all items on **Trimmly Beta** (`xqkpasezsdcjezwojpbc`) before promoting any update to Production (`wdmnmkhtavqgfgcnxpdd`).
 
 ## Customer App
 - [ ] Registration, mandatory gender selection, login & logout
@@ -10,7 +10,7 @@ Verify all items on **Trimly Beta** (`xqkpasezsdcjezwojpbc`) before promoting an
 - [ ] Queue joining, appointment booking, holiday exclusion & cancellation
 - [ ] Wallet balance, test payment simulation & reward credits
 - [ ] Reviews & ratings, profile & local photo storage
-- [ ] Dynamic loading animations (25 animations) & Trimly popups
+- [ ] Dynamic loading animations (25 animations) & Trimmly popups
 
 ## Owner App
 - [ ] Salon registration, multi-salon switching, logo & cover compression

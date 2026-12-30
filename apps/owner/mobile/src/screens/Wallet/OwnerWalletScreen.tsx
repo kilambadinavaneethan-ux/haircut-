@@ -146,7 +146,7 @@ export function OwnerWalletScreen({
       setSchedule(bundle.merchantAccount?.settlement_schedule ?? 'manual_request');
       setLastUpdated(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }));
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to load Trimly Business Wallet.');
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to load Trimmly Business Wallet.');
     } finally {
       setLoading(false);
     }
@@ -213,7 +213,7 @@ export function OwnerWalletScreen({
     if (isRestricted) {
       trimlyAlert(
         'Withdrawals Restricted',
-        wallet?.withdrawal_restriction_reason || 'Contact Trimly Support for assistance.'
+        wallet?.withdrawal_restriction_reason || 'Contact Trimmly Support for assistance.'
       );
       return;
     }
@@ -317,7 +317,7 @@ export function OwnerWalletScreen({
         </Pressable>
         <View style={{ flex: 1 }}>
           <AppText variant="heading" weight="800">
-            Trimly Business Wallet
+            Trimmly Business Wallet
           </AppText>
           <AppText variant="micro" color="secondary">
             {activeShop.name} · {walletId}
@@ -362,10 +362,10 @@ export function OwnerWalletScreen({
         <TrimlyLogo variant="watermark" size={140} opacity={0.1} style={styles.watermark} />
         <View style={styles.heroTopRow}>
           <View style={styles.brandRow}>
-            <TrimlyLogo variant="transparent" size={26} accessibilityLabel="Trimly Business Wallet" />
+            <TrimlyLogo variant="transparent" size={26} accessibilityLabel="Trimmly Business Wallet" />
             <View>
               <AppText variant="subheading" weight="800" style={{ color: '#FFF8EF' }}>
-                Trimly Business Wallet
+                Trimmly Business Wallet
               </AppText>
               <AppText variant="micro" style={{ color: '#D8C8BD' }}>
                 {activeShop.name} · {walletId}
@@ -432,7 +432,7 @@ export function OwnerWalletScreen({
       {isRestricted ? (
         <Card style={{ borderColor: theme.colors.status.danger.border, backgroundColor: theme.colors.status.danger.bg, marginBottom: 12 }}>
           <AppText variant="caption" weight="700" color="danger">
-            Withdrawals restricted: {wallet?.withdrawal_restriction_reason || 'Contact Trimly Admin.'}
+            Withdrawals restricted: {wallet?.withdrawal_restriction_reason || 'Contact Trimmly Admin.'}
           </AppText>
         </Card>
       ) : null}
@@ -544,7 +544,7 @@ export function OwnerWalletScreen({
             subtitle="Tap to view payout timelines and verification details"
           >
             <AppText variant="caption" color="secondary">
-              • Full account numbers are never stored in Trimly.{'\n'}
+              • Full account numbers are never stored in Trimmly.{'\n'}
               • Withdrawals require a verified bank account (Razorpay Route KYC).{'\n'}
               • Direct salon collections are excluded from withdrawable online balance.
             </AppText>
@@ -644,7 +644,7 @@ export function OwnerWalletScreen({
           <Input label="Last 4 Digits Only" value={last4} onChangeText={setLast4} maxLength={4} keyboardType="number-pad" placeholder="1234" />
           <Input label="IFSC (Masked OK)" value={ifsc} onChangeText={setIfsc} autoCapitalize="characters" placeholder="HDFC0XXXXXX" />
           <AppText variant="micro" color="muted">
-            Full sensitive bank account numbers are never stored in Trimly. Verified onboarding is handled through Razorpay Route once enabled.
+            Full sensitive bank account numbers are never stored in Trimmly. Verified onboarding is handled through Razorpay Route once enabled.
           </AppText>
           <Button label={savingBank ? 'Saving...' : 'Update Bank Account'} loading={savingBank} disabled={savingBank} onPress={handleSaveBank} fullWidth />
         </Card>
@@ -656,7 +656,7 @@ export function OwnerWalletScreen({
             Owner Earnings Analytics
           </AppText>
           <AppText variant="micro" color="secondary">
-            Trimly customer convenience fees are strictly excluded from salon service revenue.
+            Trimmly customer convenience fees are strictly excluded from salon service revenue.
           </AppText>
           {[
             { label: 'Online Service Earnings (Settled + Available)', val: settled + available + processing, color: '#2E7D32' },

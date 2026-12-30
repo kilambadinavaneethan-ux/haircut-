@@ -118,7 +118,7 @@ export function SwitchCodesCard({ shopId, shopName }: SwitchCodesCardProps) {
     const formatted = formatShopJoinCode(generated.code);
     try {
       await Share.share({
-        message: `Trimly Staff Switch Code for ${shopName}: ${formatted} (expires ${formatSwitchCodeDateTime(
+        message: `Trimmly Staff Switch Code for ${shopName}: ${formatted} (expires ${formatSwitchCodeDateTime(
           generated.expiresAt
         )}). Enter this one-time code in the Staff App.`
       });

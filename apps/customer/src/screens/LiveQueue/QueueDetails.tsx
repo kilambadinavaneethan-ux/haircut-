@@ -55,10 +55,10 @@ function PaymentInfo({ entry }: { entry: QueueTicket }) {
         <Item label="Online order" value={formatPaymentStatusLabel(order.status)} />
       ) : null}
       {wallet && wallet.wallet_cash_used_paise > 0 && (
-        <Item label="Trimly Cash used" value={money(wallet.wallet_cash_used_paise)} />
+        <Item label="Trimmly Cash used" value={money(wallet.wallet_cash_used_paise)} />
       )}
       {wallet && wallet.wallet_credits_used_paise > 0 && (
-        <Item label="Trimly Credits used" value={money(wallet.wallet_credits_used_paise)} />
+        <Item label="Trimmly Credits used" value={money(wallet.wallet_credits_used_paise)} />
       )}
       {entry.fee_collected && entry.fee_paise != null && entry.fee_paise > 0 && (
         <Item label="Fee paid" value={money(entry.fee_paise)} />
@@ -202,7 +202,7 @@ export function LeaveSheet({ entry, visible, cancelling, onClose, onConfirm }: L
         <PaymentInfo entry={entry} />
         <AppText color="secondary">
           Your checkout policy determines whether your payment and convenience fee are refundable.
-          Eligible refunds go back to the original payment source. Trimly Credits follow the offer
+          Eligible refunds go back to the original payment source. Trimmly Credits follow the offer
           terms.
         </AppText>
         <View style={styles.actions}>

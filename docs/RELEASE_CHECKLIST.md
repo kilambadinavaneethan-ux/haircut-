@@ -1,4 +1,4 @@
-# Trimly Release Readiness & Promotion Checklist
+# Trimmly Release Readiness & Promotion Checklist
 
 ## Branch Flow
 - `feat/quickcut-production-upgrade` → Daily development & staging verification

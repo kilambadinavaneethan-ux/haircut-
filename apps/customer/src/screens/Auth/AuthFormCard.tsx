@@ -313,7 +313,7 @@ export function AuthFormCard({
                   }
                 />
                 <AppText variant="caption" weight="600" style={styles.termsText}>
-                  I accept the Trimly Terms and Conditions & Privacy Policy. *
+                  I accept the Trimmly Terms and Conditions & Privacy Policy. *
                 </AppText>
               </TouchableOpacity>
               <FieldError message={fieldErrors.terms} />
@@ -340,7 +340,7 @@ export function AuthFormCard({
                   color={marketingConsentAccepted ? theme.colors.ink : theme.colors.textMuted}
                 />
                 <AppText variant="micro" color="secondary" style={styles.termsText}>
-                  Optional: Send me offers and updates from Trimly (you can withdraw anytime).
+                  Optional: Send me offers and updates from Trimmly (you can withdraw anytime).
                 </AppText>
               </TouchableOpacity>
             ) : null}

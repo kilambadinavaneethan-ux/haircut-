@@ -1,3 +1,4 @@
+import { ACTIVE_SUPPORT_EMAIL } from '@quickcut/shared';
 import React, { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -58,7 +59,7 @@ const GUIDE_TOPICS: Record<GuideTopicKey, GuideTopicContent> = {
       {
         icon: 'notifications-outline',
         heading: 'Turn alerts',
-        body: 'When Queue turn alerts are enabled, Trimly notifies you as your chair turn approaches.'
+        body: 'When Queue turn alerts are enabled, Trimmly notifies you as your chair turn approaches.'
       }
     ]
   },
@@ -69,7 +70,7 @@ const GUIDE_TOPICS: Record<GuideTopicKey, GuideTopicContent> = {
       {
         icon: 'card-outline',
         heading: 'How do convenience fees work?',
-        body: 'When enabled, Trimly charges one small convenience fee per booking. Haircut charges are paid directly at the salon.'
+        body: 'When enabled, Trimmly charges one small convenience fee per booking. Haircut charges are paid directly at the salon.'
       },
       {
         icon: 'calendar-outline',
@@ -85,7 +86,7 @@ const GUIDE_TOPICS: Record<GuideTopicKey, GuideTopicContent> = {
   },
   privacy: {
     title: 'Privacy Policy',
-    subtitle: 'How Trimly handles your account and location data',
+    subtitle: 'How Trimmly handles your account and location data',
     points: [
       {
         icon: 'shield-checkmark-outline',
@@ -100,7 +101,7 @@ const GUIDE_TOPICS: Record<GuideTopicKey, GuideTopicContent> = {
       {
         icon: 'lock-closed-outline',
         heading: 'No third-party ad sales',
-        body: 'Trimly never sells your contact details or personal queue history to third-party advertisers.'
+        body: 'Trimmly never sells your contact details or personal queue history to third-party advertisers.'
       }
     ]
   },
@@ -204,10 +205,10 @@ export function FeedbackModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const isContact = mode === 'contact';
-  const title = isContact ? 'Contact Trimly Team' : 'Send Feedback';
+  const title = isContact ? 'Contact Trimmly Team' : 'Send Feedback';
   const subtitle = isContact
-    ? 'Reach our support team at support@quickcut.com'
-    : 'Share suggestions or report an issue with Trimly';
+    ? `Reach our support team at ${ACTIVE_SUPPORT_EMAIL}`
+    : 'Share suggestions or report an issue with Trimmly';
 
   const handleClose = () => {
     setErrorMsg(null);
@@ -223,17 +224,17 @@ export function FeedbackModal({
     setErrorMsg(null);
 
     const subject = encodeURIComponent(
-      isContact ? 'Trimly Customer Support Request' : 'Trimly Customer Feedback'
+      isContact ? 'Trimmly Customer Support Request' : 'Trimmly Customer Feedback'
     );
     const body = encodeURIComponent(
-      `${trimmed}\n\n---\nAccount: ${userEmail || 'Trimly Customer'}`
+      `${trimmed}\n\n---\nAccount: ${userEmail || 'Trimmly Customer'}`
     );
-    const mailUrl = `mailto:support@quickcut.com?subject=${subject}&body=${body}`;
+    const mailUrl = `mailto:${ACTIVE_SUPPORT_EMAIL}?subject=${subject}&body=${body}`;
 
     Linking.canOpenURL(mailUrl)
       .then(async supported => {
         if (!supported) {
-          setErrorMsg('No email app found. Write directly to support@quickcut.com.');
+          setErrorMsg(`No email app found. Write directly to ${ACTIVE_SUPPORT_EMAIL}.`);
           return;
         }
         await Linking.openURL(mailUrl);
@@ -241,12 +242,12 @@ export function FeedbackModal({
         onClose();
         onSuccessMessage?.(
           isContact
-            ? 'Email composer opened for support@quickcut.com.'
+            ? `Email composer opened for ${ACTIVE_SUPPORT_EMAIL}.`
             : 'Feedback ready in your email app.'
         );
       })
       .catch(() => {
-        setErrorMsg('Unable to open email app. Write directly to support@quickcut.com.');
+        setErrorMsg(`Unable to open email app. Write directly to ${ACTIVE_SUPPORT_EMAIL}.`);
       });
   };
 
@@ -276,7 +277,7 @@ export function FeedbackModal({
           placeholder={
             isContact
               ? 'Describe how our team can help you...'
-              : 'Tell us what would make Trimly better...'
+              : 'Tell us what would make Trimmly better...'
           }
           value={message}
           onChangeText={val => {
@@ -289,7 +290,7 @@ export function FeedbackModal({
           style={styles.multilineInput}
         />
         <AppText variant="caption" color="muted">
-          Support email: support@quickcut.com
+          Support email: {ACTIVE_SUPPORT_EMAIL}
         </AppText>
       </View>
     </ModalSheet>

@@ -320,7 +320,7 @@ export function SystemHealthScreen({ bottomInset, onBack }: SystemHealthScreenPr
           })
           .catch(() => {});
       } catch (err) {
-        setError(sanitizeLocationError(err) || 'Unable to connect to Trimly servers.');
+        setError(sanitizeLocationError(err) || 'Unable to connect to Trimmly servers.');
       } finally {
         setLoading(false);
       }
@@ -496,7 +496,7 @@ export function SystemHealthScreen({ bottomInset, onBack }: SystemHealthScreenPr
       failingServices: (bundle?.services ?? []).filter(s => s.status !== 'healthy'),
       topErrors: bundle?.error_groups ?? []
     });
-    await Share.share({ title: 'Trimly Diagnostic Report', message: text }).catch(() => undefined);
+    await Share.share({ title: 'Trimmly Diagnostic Report', message: text }).catch(() => undefined);
   };
 
   const overallStatus: SystemHealthStatus = bundle?.latest_check?.overall_status ?? 'unknown';
@@ -555,7 +555,7 @@ export function SystemHealthScreen({ bottomInset, onBack }: SystemHealthScreenPr
       {error ? (
         <Card style={[styles.unreachableCard, { borderColor: theme.colors.status.danger.border }]}>
           <AppText variant="body" weight="800" color="danger">
-            Unable to connect to Trimly servers.
+            Unable to connect to Trimmly servers.
           </AppText>
           <AppText variant="caption" color="secondary">
             {error}

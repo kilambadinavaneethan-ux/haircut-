@@ -1,5 +1,5 @@
 /**
- * Persistent shuffled rotation manager for Trimly Customer App loaders.
+ * Persistent shuffled rotation manager for Trimmly Customer App loaders.
  * - Uses per-context shuffled pools so every compatible animation plays once per cycle.
  * - Never immediately repeats the previous animation across cycle boundaries.
  * - Persists state locally using existing customerSupabaseStorage (zero network / Supabase calls).

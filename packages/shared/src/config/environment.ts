@@ -1,5 +1,6 @@
+import { APP_NAMES } from '../constants/brand';
 /**
- * Centralized Typed Environment Configuration & Safety Guards for Trimly.
+ * Centralized Typed Environment Configuration & Safety Guards for Trimmly.
  *
  * FINAL SUPABASE PROJECT MAPPING:
  * - PRODUCTION  = wdmnmkhtavqgfgcnxpdd (existing database with real/existing data — PROTECTED)
@@ -151,14 +152,7 @@ export function getAppDisplayName(
   appKey: Exclude<TrimlyAppKey, 'launcher' | 'owner-web' | 'admin-web'>,
   env: AppEnvironment
 ): string {
-  const base =
-    appKey === 'customer'
-      ? 'Trimly'
-      : appKey === 'owner'
-        ? 'Trimly Owner'
-        : appKey === 'staff'
-          ? 'Trimly Staff'
-          : 'Trimly Admin';
+  const base = APP_NAMES[appKey];
   if (env === 'development') return `${base} Dev`;
   if (env === 'staging') return `${base} Beta`;
   return base;
@@ -191,7 +185,10 @@ export function getAppScheme(
   return prodScheme;
 }
 
-function resolveRawProcessEnv(): RawEnvInput {
+// Vite supplies this allowlisted object at build time. Expo and Node retain their static lookups.
+declare const __TRIMMLY_DASHBOARD_ENV__: RawEnvInput | undefined;
+export function resolveRawProcessEnv(): RawEnvInput {
+  if (typeof __TRIMMLY_DASHBOARD_ENV__ !== 'undefined') return __TRIMMLY_DASHBOARD_ENV__;
   if (typeof process === 'undefined' || !process.env) return {};
   return {
     APP_ENV: process.env.APP_ENV,

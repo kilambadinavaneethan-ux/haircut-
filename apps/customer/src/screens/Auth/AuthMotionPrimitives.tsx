@@ -47,7 +47,7 @@ export function triggerLightHaptic(enabled: boolean): void {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Original Trimly Golden T-Scissors Brand Mark + Constrained Light Sweep     */
+/* Original Trimmly Golden T-Scissors Brand Mark + Constrained Light Sweep     */
 /* -------------------------------------------------------------------------- */
 
 interface CustomerBrandMarkProps {
@@ -97,7 +97,7 @@ export function CustomerBrandMark({
         style={{ width: size, height: size }}
         resizeMode="contain"
         accessibilityRole="image"
-        accessibilityLabel="Trimly"
+        accessibilityLabel="Trimmly"
       />
       {sweepActive && !reducedMotion ? (
         <Animated.View
@@ -563,7 +563,7 @@ export function AuthSubmitButton({
         ) : state === 'success' ? (
           <Animated.View style={[styles.submitInner, { transform: [{ scale: checkScale }] }]}>
             <Ionicons name="checkmark-circle" size={22} color={palette.onAction} />
-            <Text style={styles.submitText}>Welcome to Trimly</Text>
+            <Text style={styles.submitText}>Welcome to Trimmly</Text>
           </Animated.View>
         ) : (
           <View style={styles.submitInner}>

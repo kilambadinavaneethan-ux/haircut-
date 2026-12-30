@@ -64,9 +64,9 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
             { backgroundColor: '#381B15', borderColor: theme.colors.accent }
           ]}
         >
-          <TrimlyLogo variant="transparent" size={40} accessibilityLabel="Trimly Staff" />
+          <TrimlyLogo variant="transparent" size={40} accessibilityLabel="Trimmly Staff" />
         </View>
-        <LoadingState message="Loading Trimly Staff..." />
+        <LoadingState message="Loading Trimmly Staff..." />
       </View>
     );
   }

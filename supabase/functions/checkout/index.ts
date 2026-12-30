@@ -237,7 +237,7 @@ async function reconcileOrderRow(
           charges: payment.fee ?? null
         })
         .throwOnError();
-      // Record dual-payment allocation (owner pending credit vs Trimly gross fee, zero commission)
+      // Record dual-payment allocation (owner pending credit vs Trimmly gross fee, zero commission)
       await db
         .rpc('record_dual_payment_allocation', {
           p_order_id: row.id,
@@ -747,10 +747,10 @@ Deno.serve(async req => {
       reference_id: order.id,
       accept_partial: false,
       description: order.appointment_id
-        ? 'Trimly appointment convenience fee'
+        ? 'Trimmly appointment convenience fee'
         : order.service_id
-          ? 'Trimly convenience fee'
-          : 'Trimly walk-in settlement',
+          ? 'Trimmly convenience fee'
+          : 'Trimmly walk-in settlement',
       expire_by: Math.floor(Date.parse(order.expires_at) / 1000)
     });
     if (!link.id || !link.short_url?.startsWith('https://')) {

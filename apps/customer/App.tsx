@@ -21,7 +21,7 @@ export default function CustomerApp({ onBack, onHomeVisibilityChange }: Customer
   }
   return (
     <TrimlyErrorBoundary
-      appName="Trimly"
+      appName="Trimmly"
       onReportError={(err, stack) => reportTrimlyAppError('customer', 'app_root', err, { stack })}
     >
       <EnvironmentGuard>

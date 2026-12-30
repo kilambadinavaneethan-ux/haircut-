@@ -285,7 +285,7 @@ test('buildPaymentBreakdown formats free, waived, and paid fee summaries consist
       feeSummaryLine: 'Convenience fee: ₹5',
       showFeeNote: true,
       feeNoteText:
-        'Sorry for the extra charge! This small fee helps us maintain and improve Trimly. Thank you for supporting us. ❤️',
+        'Sorry for the extra charge! This small fee helps us maintain and improve Trimmly. Thank you for supporting us. ❤️',
       payAtSalonText: '₹550',
       payNowText: '₹5',
       totalCustomerCostText: '₹555',
@@ -307,7 +307,7 @@ test('buildPaymentBreakdown formats free, waived, and paid fee summaries consist
   assert.equal(taPaid.showFeeNote, true);
   assert.equal(
     taPaid.feeNoteText,
-    'கூடுதல் கட்டணத்திற்கு மன்னிக்கவும்! இந்தச் சிறிய கட்டணம் Trimly செயலியைப் பராமரிக்கவும் மேம்படுத்தவும் உதவுகிறது. உங்கள் ஆதரவுக்கு நன்றி. ❤️'
+    'கூடுதல் கட்டணத்திற்கு மன்னிக்கவும்! இந்தச் சிறிய கட்டணம் Trimmly செயலியைப் பராமரிக்கவும் மேம்படுத்தவும் உதவுகிறது. உங்கள் ஆதரவுக்கு நன்றி. ❤️'
   );
 
   // Credits fully waive convenience fee

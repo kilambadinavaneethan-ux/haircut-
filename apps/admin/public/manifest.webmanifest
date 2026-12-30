@@ -1,6 +1,6 @@
 {
-  "name": "Trimly Admin - Platform Administration",
-  "short_name": "Trimly Admin",
+  "name": "Trimmly Admin",
+  "short_name": "Trimmly Admin",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#381B15",

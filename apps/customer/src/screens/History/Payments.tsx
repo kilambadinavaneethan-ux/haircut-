@@ -114,7 +114,7 @@ export function Payments({ customerId, refreshing }: { customerId: string; refre
 
   return (
     <>
-      <AppText weight="700">Recent Trimly payments &amp; refunds</AppText>
+      <AppText weight="700">Recent Trimmly payments &amp; refunds</AppText>
       {orders.map(order => {
         const pending = order.status === 'pending';
         const refundPending = order.status === 'refund_pending' || order.status === 'refunding';
@@ -123,7 +123,7 @@ export function Payments({ customerId, refreshing }: { customerId: string; refre
         return (
           <Card key={order.id}>
             <AppText weight="700">
-              {order.shop?.name || 'Trimly Salon'} · ₹{(order.amount_paise / 100).toFixed(2)} · {copy.title}
+              {order.shop?.name || 'Trimmly Salon'} · ₹{(order.amount_paise / 100).toFixed(2)} · {copy.title}
             </AppText>
             <AppText variant="caption" color="secondary">
               {copy.subtitle}

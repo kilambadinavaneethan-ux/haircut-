@@ -6,7 +6,7 @@ import { POPUP_THEME } from '../src/index';
 
 const ROOT = path.resolve(__dirname, '../../..');
 
-describe('Trimly Premium Pop-Up Design System', () => {
+describe('Trimmly Premium Pop-Up Design System', () => {
   it('defines exact Light & Dark mode brand popup palettes and durations', () => {
     assert.equal(POPUP_THEME.light.primary, '#3C2117');
     assert.equal(POPUP_THEME.light.primaryDark, '#321A13');

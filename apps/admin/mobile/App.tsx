@@ -20,7 +20,7 @@ export default function AdminMobileApp({ onBack }: AdminMobileAppProps) {
   }
   return (
     <TrimlyErrorBoundary
-      appName="Trimly Admin"
+      appName="Trimmly Admin"
       onReportError={(err, stack) => reportTrimlyAppError('admin', 'app_root', err, { stack })}
     >
       <EnvironmentGuard>

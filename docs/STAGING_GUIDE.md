@@ -1,4 +1,4 @@
-# Trimly Staging (Beta) Guide (`xqkpasezsdcjezwojpbc`)
+# Trimmly Staging (Beta) Guide (`xqkpasezsdcjezwojpbc`)
 
 ## 1. Verify Staging Config
 ```powershell
@@ -9,10 +9,10 @@ npm run env:verify-db
 ## 2. Start Staging Applications
 ```powershell
 npm run staging             # Root launcher (STAGING -> xqkpasezsdcjezwojpbc)
-npm run staging:customer    # Trimly Beta (Customer App)
-npm run staging:owner       # Trimly Owner Beta
-npm run staging:staff       # Trimly Staff Beta
-npm run staging:admin       # Trimly Admin Beta (includes Testing Center)
+npm run staging:customer    # Trimmly Beta (Customer App)
+npm run staging:owner       # Trimmly Owner Beta
+npm run staging:staff       # Trimmly Staff Beta
+npm run staging:admin       # Trimmly Admin Beta (includes Testing Center)
 ```
 
 ## 3. Bootstrap the New Staging Database (`xqkpasezsdcjezwojpbc`)
@@ -37,14 +37,14 @@ npm run seed:staging:reset
 
 ## 5. Admin Testing Center
 Available **only** when `APP_ENV=staging` and role is `super_admin`:
-**Trimly Admin Beta → More → Testing Center**
+**Trimmly Admin Beta → More → Testing Center**
 - Environment Status (live DB, Auth, Storage, Edge Function, Realtime, migration readiness probes)
 - Synthetic Test Data targets & safe batch reset guidance
 - Payment test scenarios (`TEST PAYMENT — No real money will be charged.`)
 - Honest Release Readiness (`GREEN / YELLOW / RED / GREY`)
 
-## 6. Build Trimly Beta APK
+## 6. Build Trimmly Beta APK
 ```powershell
 npm run build:customer:staging
 ```
-Produces an internal Android APK (`com.quickcut.customer.staging`) that installs alongside production `Trimly`.
+Produces an internal Android APK (`com.quickcut.customer.staging`) that installs alongside production `Trimmly`.

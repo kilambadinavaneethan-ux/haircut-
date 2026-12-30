@@ -27,7 +27,7 @@ export interface WalletCoinAnimationPayload {
   previousBalancePaise: number;
   addedPaise: number;
   newBalancePaise: number;
-  componentLabel?: 'Trimly Cash' | 'Promotional Credits';
+  componentLabel?: 'Trimmly Cash' | 'Promotional Credits';
 }
 
 export interface WalletCoinAnimationProps {
@@ -234,9 +234,9 @@ export function WalletCoinAnimation({
                     { opacity: flapOpacity, transform: [{ translateY: flapTranslateY }] }
                   ]}
                 />
-                <TrimlyLogo variant="transparent" size={32} accessibilityLabel="Trimly Wallet" />
+                <TrimlyLogo variant="transparent" size={32} accessibilityLabel="Trimmly Wallet" />
                 <AppText variant="micro" weight="800" style={{ color: ANIMATION_COLORS.gold }}>
-                  {payload.componentLabel || (isRecharge ? 'TRIMLY CASH' : 'PROMO CREDITS')}
+                  {payload.componentLabel || (isRecharge ? 'TRIMMLY CASH' : 'PROMO CREDITS')}
                 </AppText>
               </View>
             </View>

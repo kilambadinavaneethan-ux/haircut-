@@ -136,7 +136,7 @@ export function FeesOverviewTab({
 
   const handleShareReport = async () => {
     const summaryLines = [
-      `Trimly Financial Report (${rangeInfo.label})`,
+      `Trimmly Financial Report (${rangeInfo.label})`,
       `Net Fees Received: ${formatInr(periodRev.netFeesReceivedPaise)}`,
       `Verified Online Fees: ${formatInr(periodRev.onlineReceivedPaise)}`,
       `Verified Walk-in Settlements: ${formatInr(periodRev.walkinSettlementsReceivedPaise)}`,
@@ -148,7 +148,7 @@ export function FeesOverviewTab({
     ].join('\n');
 
     await Share.share({
-      title: `Trimly Financial Report (${rangeInfo.label})`,
+      title: `Trimmly Financial Report (${rangeInfo.label})`,
       message: summaryLines
     }).catch(() => undefined);
   };
@@ -612,7 +612,7 @@ export function FeesOverviewTab({
       >
         {selectedTx ? (
           <View>
-            <DetailRow label="Trimly Txn ID" value={selectedTx.id} />
+            <DetailRow label="Trimmly Txn ID" value={selectedTx.id} />
             {selectedTx.razorpayPaymentId ? (
               <DetailRow label="Razorpay Payment Ref" value={selectedTx.razorpayPaymentId} />
             ) : null}

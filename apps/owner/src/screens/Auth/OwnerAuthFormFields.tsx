@@ -146,8 +146,10 @@ export function OwnerAuthFormFields({
           </span>
           <input
             ref={fieldRefs.email}
+            name="email"
+            autoComplete={isSignUp ? 'email' : 'username'}
             type="email"
-            placeholder="owner@quickcut.com"
+            placeholder="owner@example.com"
             value={email}
             onChange={e => onChangeEmail(e.target.value)}
             style={{
@@ -208,7 +210,9 @@ export function OwnerAuthFormFields({
           <input
             ref={fieldRefs.password}
             type={showPassword ? 'text' : 'password'}
-            placeholder="••••••••"
+            name="password"
+            autoComplete={isSignUp ? 'new-password' : 'current-password'}
+            placeholder={isSignUp ? 'Create a password' : 'Enter your password'}
             value={password}
             onChange={e => onChangePassword(e.target.value)}
             style={{
@@ -277,6 +281,7 @@ export function OwnerAuthFormFields({
               </span>
               <input
                 ref={fieldRefs.confirmPassword}
+                autoComplete="new-password"
                 type={showPassword ? 'text' : 'password'}
                 placeholder="Re-enter password"
                 value={confirmPassword}
@@ -360,7 +365,7 @@ export function OwnerAuthFormFields({
                 onChange={e => onToggleTerms(e.target.checked)}
                 style={{ marginTop: 2 }}
               />
-              <span>I accept the Trimly Partner Terms and Conditions & Privacy Policy.</span>
+              <span>I accept the Trimmly Owner Terms and Conditions & Privacy Policy.</span>
             </label>
             <WebFieldError message={fieldErrors.terms} />
           </div>

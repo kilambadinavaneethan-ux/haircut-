@@ -111,7 +111,7 @@ export function SalonPerformanceModal({
           <View style={styles.heroCard}>
             <View style={{ flex: 1 }}>
               <AppText variant="micro" weight="800" style={{ color: '#C9A968' }}>
-                TRIMLY SCORE
+                TRIMMLY SCORE
               </AppText>
               <AppText variant="heading" weight="800" style={{ color: '#FFFFFF' }}>
                 {scoreRow?.trimly_score != null

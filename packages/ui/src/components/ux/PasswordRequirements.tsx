@@ -6,7 +6,7 @@ import { useTheme } from '../../theme';
 import { AppText } from '../AppText';
 
 /**
- * Dynamic inline password requirements checklist matching Trimly's existing policy.
+ * Dynamic inline password requirements checklist matching Trimmly's existing policy.
  */
 export function PasswordRequirements({ password }: { password: string }) {
   const theme = useTheme();

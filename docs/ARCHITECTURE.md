@@ -1,4 +1,4 @@
-# Trimly Monorepo Architecture
+# Trimmly Monorepo Architecture
 
 ---
 

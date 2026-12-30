@@ -192,11 +192,11 @@ export function RatingBottomSheet({
 
       if (res.rewardStatus === 'issued' && res.creditsAwarded > 0) {
         setSuccessMsg(
-          `Feedback submitted! +${res.creditsAwarded} Trimly Credits added to your wallet.`
+          `Feedback submitted! +${res.creditsAwarded} Trimmly Credits added to your wallet.`
         );
       } else if (res.rewardStatus === 'pending_verification' && res.creditsAwarded > 0) {
         setSuccessMsg(
-          `Feedback submitted! ${res.creditsAwarded} Trimly Credits are pending verification.`
+          `Feedback submitted! ${res.creditsAwarded} Trimmly Credits are pending verification.`
         );
       } else if (res.isUpdate) {
         setSuccessMsg('Your salon review has been updated.');
@@ -254,7 +254,7 @@ export function RatingBottomSheet({
       }
     >
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        {/* Highlighted Trimly Reward Card at the very top */}
+        {/* Highlighted Trimmly Reward Card at the very top */}
         {rewardCtx?.rewardsEnabled && rewardCtx.ruleEnabled ? (
           <View style={styles.rewardCard}>
             <View style={styles.rewardHeaderRow}>
@@ -273,7 +273,7 @@ export function RatingBottomSheet({
                   </AppText>
                 ) : (
                   <AppText variant="body" weight="700" style={styles.rewardTitle}>
-                    Earn {rewardCtx.rewardCredits} Trimly Credits
+                    Earn {rewardCtx.rewardCredits} Trimmly Credits
                   </AppText>
                 )}
               </View>

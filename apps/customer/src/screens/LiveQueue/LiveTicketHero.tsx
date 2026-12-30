@@ -33,7 +33,7 @@ export function LiveTicketHero({
   const c = useQueueColors();
   const logo = getApprovedSalonLogoUrl(entry.shop);
   const [failed, setFailed] = useState<string | null>(null);
-  const title = entry.shop?.name || 'Trimly Salon';
+  const title = entry.shop?.name || 'Trimmly Salon';
   const { banner, numeric, headline, tone, detail } = display;
   const accent = tones[tone][2];
   const narrow = width / fontScale < 350 || entry.queue_number > 999;

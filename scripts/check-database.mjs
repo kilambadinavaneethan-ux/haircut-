@@ -15,10 +15,11 @@ create function auth.role() returns text language sql as $$select 'authenticated
 create table storage.objects(id uuid,bucket_id text,name text,owner uuid);
 create table storage.buckets(id text primary key,name text, public boolean,file_size_limit bigint,allowed_mime_types text[]);
 create function storage.foldername(text) returns text[] language sql as $$select string_to_array($1,'/')$$;`);
-for (const f of fs.readdirSync('supabase/migrations').sort().concat(['fixture.sql'])) {
+const fixture = process.argv.includes('--website') ? 'website.sql' : 'finance.sql';
+for (const f of fs.readdirSync('supabase/migrations').sort().concat([fixture])) {
   const s = fs
     .readFileSync(
-      f === 'fixture.sql' ? 'supabase/tests/finance.sql' : 'supabase/migrations/' + f,
+      f === fixture ? 'supabase/tests/' + fixture : 'supabase/migrations/' + f,
       'utf8'
     )
     .replace(/CREATE EXTENSION IF NOT EXISTS "pgcrypto";/gi, '');

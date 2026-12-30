@@ -331,7 +331,7 @@ export function ProfileScreen({
   const handleSignOutPress = () => {
     showConfirmDialog({
       title: 'Sign Out',
-      message: 'Are you sure you want to sign out of Trimly?',
+      message: 'Are you sure you want to sign out of Trimmly?',
       confirmLabel: 'Sign Out',
       cancelLabel: 'Cancel',
       destructive: true,
@@ -354,7 +354,7 @@ export function ProfileScreen({
   const handleReferAndEarn = async () => {
     try {
       await Share.share({
-        message: `Join me on Trimly — Your Style. Your Time. Discover nearby salons and book live queues easily!`
+        message: `Join me on Trimmly — Your style. Your time. Discover nearby salons and book live queues easily!`
       });
     } catch {
       // User dismissed share
@@ -537,13 +537,13 @@ export function ProfileScreen({
               </TouchableOpacity>
             </View>
 
-            {/* 2. Premium Trimly Wallet Card */}
+            {/* 2. Premium Trimmly Wallet Card */}
             <TouchableOpacity
               style={styles.walletCard}
               onPress={onOpenWallet}
               activeOpacity={0.9}
               accessibilityRole="button"
-              accessibilityLabel="Open Trimly Wallet"
+              accessibilityLabel="Open Trimmly Wallet"
             >
               <TrimlyLogo
                 variant="watermark"
@@ -553,7 +553,7 @@ export function ProfileScreen({
               />
               <View style={styles.walletTopRow}>
                 <View style={styles.walletTitleRow}>
-                  <TrimlyLogo variant="transparent" size={22} accessibilityLabel="Trimly Wallet" />
+                  <TrimlyLogo variant="transparent" size={22} accessibilityLabel="Trimmly Wallet" />
                   <AppText variant="subheading" weight="800" style={{ color: '#FFFFFF' }}>
                     {translate('wallet.title', language)}
                   </AppText>
@@ -640,7 +640,7 @@ export function ProfileScreen({
                     <View style={styles.walletRestrictionBanner}>
                       <Ionicons name="lock-closed-outline" size={13} color="#FDE68A" />
                       <AppText variant="micro" weight="600" style={{ color: '#FDE68A', flex: 1 }}>
-                        Your wallet is temporarily restricted. Please contact Trimly Support.
+                        Your wallet is temporarily restricted. Please contact Trimmly Support.
                       </AppText>
                     </View>
                   ) : null}
@@ -752,7 +752,7 @@ export function ProfileScreen({
                     ? undefined
                     : language === 'ta'
                       ? 'டிரிம்லியைப் பகிரவும்'
-                      : 'Share Trimly with friends'
+                      : 'Share Trimmly with friends'
                 }
                 onPress={() => void handleReferAndEarn()}
                 isLast
@@ -826,7 +826,7 @@ export function ProfileScreen({
               />
               <SettingsRow
                 icon="information-circle-outline"
-                title={language === 'ta' ? 'டிரிம்லி பற்றி' : 'About Trimly'}
+                title={language === 'ta' ? 'டிரிம்லி பற்றி' : 'About Trimmly'}
                 onPress={() => {
                   setNotice(null);
                   setRoute('about');
@@ -859,7 +859,7 @@ export function ProfileScreen({
 
             {/* App Version Footer */}
             <AppText variant="caption" color="muted" align="center" style={styles.versionFooter}>
-              Trimly v{appVersion.version}
+              Trimmly v{appVersion.version}
             </AppText>
           </>
         ) : null}

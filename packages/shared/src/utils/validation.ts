@@ -719,7 +719,7 @@ export function mapSupabaseAuthError(
       : 'Authentication service is temporarily unavailable. Please try again shortly.';
   }
 
-  // Known safe business errors written by Trimly services
+  // Known safe business errors written by Trimmly services
   if (
     rawMessage &&
     !lower.includes('postgres') &&

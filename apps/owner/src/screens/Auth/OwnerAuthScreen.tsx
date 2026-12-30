@@ -100,16 +100,19 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
     setHasAttemptedSubmit(true);
 
     if (!isSignUp) {
+      // Password managers can fill an input without firing React's change handler.
+      const loginEmail = (emailRef.current?.value ?? email).trim();
+      const loginPassword = passwordRef.current?.value ?? password;
       const nextErrors: Partial<Record<OwnerWebAuthField, string>> = {};
-      const emailErr = validateEmail(email);
+      const emailErr = validateEmail(loginEmail);
       if (emailErr) nextErrors.email = emailErr;
-      if (!password) nextErrors.password = translate('validation.password_required', 'en');
+      if (!loginPassword) nextErrors.password = translate('validation.password_required', 'en');
       setFieldErrors(nextErrors);
       if (Object.keys(nextErrors).length > 0) {
         focusField(nextErrors.email ? 'email' : 'password');
         return;
       }
-      await executeOwnerSignIn(email.trim(), password);
+      await executeOwnerSignIn(loginEmail, loginPassword);
       return;
     }
 
@@ -170,15 +173,39 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
     }
   };
 
-  const handleQuickTestLogin = () => {
-    const devEmail = 'owner.alex@quickcut.com';
-    const devPassword = 'Password123!';
-    setEmail(devEmail);
-    setPassword(devPassword);
+  const stagingFile = useRef<HTMLInputElement>(null);
+  const canImportOwner = import.meta.env.DEV && !isSignUp &&
+    ['localhost', '127.0.0.1'].includes(window.location.hostname) &&
+    import.meta.env.VITE_SUPABASE_URL === 'https://xqkpasezsdcjezwojpbc.supabase.co';
+
+  const fillStagingOwner = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!canImportOwner || !file || loading) return;
+    const stagingEmail = 'owner.primary@staging.trimly.test';
+    try {
+      if (file.size > 2_000_000) throw new Error();
+      const data = JSON.parse(await file.text());
+      if (data?.stagingProjectRef !== 'xqkpasezsdcjezwojpbc' || !Array.isArray(data.accounts))
+        throw new Error();
+      const owner = data.accounts.find((a: { role?: string; email?: string }) =>
+        a?.role === 'owner' && a.email === stagingEmail);
+      if (typeof owner?.password !== 'string' || !owner.password || !input.isConnected)
+        throw new Error();
+      setShowPassword(false);
+      setEmail(stagingEmail);
+      setPassword(owner.password);
+    } catch {
+      setSuccessMessage(null);
+      setErrorMessage('Could not find the primary staging owner in this file. Check the file or enter your details manually.');
+      return;
+    }
     setFieldErrors({});
+    setErrorMessage(null);
+    setSuccessMessage(null);
     setHasAttemptedSubmit(false);
-    setIsSignUp(false);
-    void executeOwnerSignIn(devEmail, devPassword);
+    focusField('password');
   };
 
   return (
@@ -211,7 +238,7 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
           >
             <img
               src="/trimly-logo-transparent.png"
-              alt="Trimly Partner"
+              alt="Trimmly Owner"
               style={{ width: 42, height: 42, objectFit: 'contain' }}
             />
           </div>
@@ -224,7 +251,7 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
               margin: 0
             }}
           >
-            Trimly Partner
+            Trimmly Owner
           </h1>
           <p
             style={{
@@ -436,14 +463,15 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
           />
         </div>
 
-        {import.meta.env.DEV && (
+        {canImportOwner && (
           <div style={{ marginTop: 24, textAlign: 'center' }}>
             <p style={{ fontSize: 12, color: THEME.colors.textMuted, marginBottom: 8 }}>
-              Development Quick Login (1-Tap):
+              Choose staging-test-credentials.local.json from your project folder to fill both fields locally. The file stays on this device.
             </p>
+            <input hidden type="file" accept=".json" ref={stagingFile} onChange={fillStagingOwner} />
             <button
               type="button"
-              onClick={handleQuickTestLogin}
+              onClick={() => stagingFile.current?.click()}
               disabled={loading}
               style={{
                 backgroundColor: THEME.colors.card,
@@ -458,7 +486,7 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
                 boxShadow: THEME.shadows.card
               }}
             >
-              Quick Test Login (owner.alex@quickcut.com)
+              Fill staging email and password
             </button>
           </div>
         )}

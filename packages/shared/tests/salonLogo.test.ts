@@ -38,7 +38,7 @@ test('extractSalonInitials handles English and Tamil salon names cleanly', () =>
   assert.equal(extractSalonInitials('Crown & Blade Barbershop'), 'CB');
   assert.equal(extractSalonInitials('Friends Salon'), 'FS');
   assert.equal(extractSalonInitials('Royal Salon'), 'RS');
-  assert.equal(extractSalonInitials('Trimly'), 'TR');
+  assert.equal(extractSalonInitials('Trimmly'), 'TR');
   assert.equal(extractSalonInitials('டிரிம்லி சலூன்'), 'டச');
   assert.equal(extractSalonInitials(''), 'T');
   assert.equal(SALON_LOGO_COLORS.background, '#381B15');

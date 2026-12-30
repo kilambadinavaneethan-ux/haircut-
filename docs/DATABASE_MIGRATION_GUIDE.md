@@ -1,4 +1,4 @@
-# Trimly Database Migration Guide
+# Trimmly Database Migration Guide
 
 ## Authoritative Project Separation
 - **STAGING** (`xqkpasezsdcjezwojpbc`): Test all new migrations here first.

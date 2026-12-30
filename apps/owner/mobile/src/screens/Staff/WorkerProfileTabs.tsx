@@ -208,7 +208,7 @@ export function WorkerProfileTabs({
           <Ionicons name="cut-outline" size={24} color={theme.colors.textMuted} />
           <AppText variant="body" weight="700">No Verified Service Data Yet</AppText>
           <AppText variant="caption" color="secondary" align="center">
-            Skill counts appear automatically after completed Trimly services.
+            Skill counts appear automatically after completed Trimmly services.
           </AppText>
         </Card>
       );
@@ -272,7 +272,7 @@ export function WorkerProfileTabs({
           <Ionicons name="briefcase-outline" size={24} color={theme.colors.textMuted} />
           <AppText variant="body" weight="700">No Verified History Yet</AppText>
           <AppText variant="caption" color="secondary" align="center">
-            Verified Trimly salon assignments will appear here automatically.
+            Verified Trimmly salon assignments will appear here automatically.
           </AppText>
         </Card>
       );

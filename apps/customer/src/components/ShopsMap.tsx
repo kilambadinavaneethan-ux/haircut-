@@ -454,7 +454,7 @@ export function ShopsMap({
       }
       if (msg.type === 'mapFallback') {
         if (__DEV__) {
-          console.warn('[Trimly Map] Dark tile fallback active:', msg.reason || 'unknown');
+          console.warn('[Trimmly Map] Dark tile fallback active:', msg.reason || 'unknown');
         }
         return;
       }

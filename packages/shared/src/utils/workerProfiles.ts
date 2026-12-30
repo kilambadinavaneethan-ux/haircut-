@@ -1,5 +1,5 @@
 /**
- * Trimly Worker ID, Professional Profile, Verified Experience, Repeat Ratios
+ * Trimmly Worker ID, Professional Profile, Verified Experience, Repeat Ratios
  * and Direct Joining Request Types & Pure Helpers.
  */
 
@@ -16,14 +16,14 @@ export type ProfileAccessStatus = 'none' | 'pending' | 'approved' | 'rejected' |
 export const WORKER_ID_REGEX = /^TR-ST-\d{4,10}$/;
 
 /**
- * Strips extra whitespace and uppercases a Trimly Worker ID.
+ * Strips extra whitespace and uppercases a Trimmly Worker ID.
  */
 export function normalizeWorkerId(input: string): string {
   return (input || '').replace(/\s+/g, '').toUpperCase();
 }
 
 /**
- * Strictly validates the permanent Trimly Worker ID format (e.g. TR-ST-100250).
+ * Strictly validates the permanent Trimmly Worker ID format (e.g. TR-ST-100250).
  */
 export function isValidWorkerId(input: string): boolean {
   return WORKER_ID_REGEX.test(normalizeWorkerId(input));
@@ -68,7 +68,7 @@ export function calculateVerifiedExperience(
       totalMonths: 0,
       years: 0,
       months: 0,
-      label: 'New to Trimly',
+      label: 'New to Trimmly',
       shopsWorked: distinctShops.size
     };
   }

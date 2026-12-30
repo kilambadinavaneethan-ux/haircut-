@@ -1,5 +1,5 @@
 /**
- * Centralized Trimly Micro-Interaction Configuration
+ * Centralized Trimmly Micro-Interaction Configuration
  * Single source of truth for durations, springs, easing, particles & motion speed multipliers.
  * Never alters payment verification, backend processes, or required security hold durations.
  */

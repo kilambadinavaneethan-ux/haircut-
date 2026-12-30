@@ -95,8 +95,8 @@ export function PrivacyLegalView({
       trimlyAlert(
         isTa ? 'அமைப்புகளைத் திறக்க முடியவில்லை' : 'Unable to Open Settings',
         isTa
-          ? 'தயவுசெய்து உங்கள் தொலைபேசி அமைப்புகள் → செயலிகள் → Trimly-க்குச் செல்லவும்.'
-          : 'Please open device Settings → Apps → Trimly to manage permissions.'
+          ? 'தயவுசெய்து உங்கள் தொலைபேசி அமைப்புகள் → செயலிகள் → Trimmly-க்குச் செல்லவும்.'
+          : 'Please open device Settings → Apps → Trimmly to manage permissions.'
       );
     });
   };
@@ -130,7 +130,7 @@ export function PrivacyLegalView({
               privacyRequests: []
             });
       await Share.share({
-        title: 'Trimly Personal Data Export',
+        title: 'Trimmly Personal Data Export',
         message: JSON.stringify(payload, null, 2)
       });
     } catch {
@@ -293,7 +293,7 @@ export function PrivacyLegalView({
         />
         <SettingsRow
           icon="information-circle-outline"
-          title={isTa ? 'டிரிம்லி பற்றி' : 'About Trimly'}
+          title={isTa ? 'டிரிம்லி பற்றி' : 'About Trimmly'}
           subtitle={isTa ? 'நிறுவன விவரங்கள் & பதிப்பு' : 'Business details & version'}
           onPress={onOpenAbout}
         />

@@ -203,7 +203,7 @@ const keyFormat = anonKey.startsWith('sb_publishable_')
         ? 'custom'
         : 'missing';
 
-console.log(`Trimly Environment Check (${resolvedTarget})`);
+console.log(`Trimmly Environment Check (${resolvedTarget})`);
 console.log(`  Source file : ${candidateFile} (${exists ? 'found' : 'missing'})`);
 console.log(`  Project ref : ${ref || 'unknown'}`);
 console.log(`  Key format  : ${keyFormat}`);

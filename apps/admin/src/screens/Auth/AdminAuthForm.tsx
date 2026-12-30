@@ -39,7 +39,6 @@ interface AdminAuthFormProps {
   onChangeAuthorizerEmail: (value: string) => void;
   authorizerPassword: string;
   onChangeAuthorizerPassword: (value: string) => void;
-  onFillDevAuthorizer?: () => void;
   twoFactorCode: string;
   onChangeTwoFactorCode: (value: string) => void;
   fieldErrors: Partial<Record<AdminWebAuthField, string>>;
@@ -83,7 +82,6 @@ export function AdminAuthForm({
   onChangeAuthorizerEmail,
   authorizerPassword,
   onChangeAuthorizerPassword,
-  onFillDevAuthorizer,
   twoFactorCode,
   onChangeTwoFactorCode,
   fieldErrors,
@@ -189,7 +187,7 @@ export function AdminAuthForm({
         <input
           ref={fieldRefs.email}
           type="email"
-          placeholder="admin@quickcut.com"
+          placeholder="admin@example.com"
           value={email}
           onChange={e => onChangeEmail(e.target.value)}
           disabled={loading}
@@ -206,7 +204,7 @@ export function AdminAuthForm({
         <input
           ref={fieldRefs.password}
           type="password"
-          placeholder="••••••••••••"
+          placeholder="Enter password"
           value={password}
           onChange={e => onChangePassword(e.target.value)}
           disabled={loading}
@@ -264,13 +262,13 @@ export function AdminAuthForm({
               Two-Factor Code (2FA)
             </label>
             <span style={{ fontSize: 10, color: 'var(--accent-gold)', fontWeight: 600 }}>
-              Enterprise TOTP
+              Unavailable
             </span>
           </div>
           <input
             type="text"
-            maxLength={6}
-            placeholder="000 000 (Optional for dev)"
+            readOnly maxLength={6}
+            placeholder="Not connected"
             value={twoFactorCode}
             onChange={e => onChangeTwoFactorCode(e.target.value)}
             disabled={loading}
@@ -280,7 +278,7 @@ export function AdminAuthForm({
             }}
           />
           <p style={{ fontSize: 11, color: 'var(--text-sidebar-muted)', marginTop: 4 }}>
-            Hardware security key or authenticator app code.
+            This web form does not verify a second factor. Do not enter a code.
           </p>
         </div>
       ) : (
@@ -306,30 +304,13 @@ export function AdminAuthForm({
             <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-gold)' }}>
               AUTHORIZING SUPER ADMIN
             </span>
-            {import.meta.env.DEV && onFillDevAuthorizer ? (
-              <button
-                type="button"
-                onClick={onFillDevAuthorizer}
-                style={{
-                  background: 'transparent',
-                  border: '1px solid var(--border-dark)',
-                  color: 'var(--accent-gold)',
-                  padding: '3px 8px',
-                  borderRadius: 6,
-                  fontSize: 11,
-                  fontWeight: 600
-                }}
-              >
-                Use Seed Authorizer
-              </button>
-            ) : null}
           </div>
           <div>
             <label style={labelStyle}>Authorizing Admin Email *</label>
             <input
               ref={fieldRefs.authorizerEmail}
               type="email"
-              placeholder="admin@quickcut.com"
+              placeholder="admin@example.com"
               value={authorizerEmail}
               onChange={e => onChangeAuthorizerEmail(e.target.value)}
               disabled={loading}
@@ -345,7 +326,7 @@ export function AdminAuthForm({
             <input
               ref={fieldRefs.authorizerPassword}
               type="password"
-              placeholder="••••••••••••"
+              placeholder="Enter password"
               value={authorizerPassword}
               onChange={e => onChangeAuthorizerPassword(e.target.value)}
               disabled={loading}

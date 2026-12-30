@@ -1,5 +1,5 @@
 /**
- * Trimly Internal System Health, Error Monitoring, Privacy Redaction & Safe Recovery.
+ * Trimmly Internal System Health, Error Monitoring, Privacy Redaction & Safe Recovery.
  * Zero external SaaS dependencies — uses existing Supabase PostgreSQL & Realtime only.
  *
  * Native Crash Limitation:
@@ -475,7 +475,7 @@ export function buildDiagnosticReportText(input: {
   topErrors: ReadonlyArray<{ app_name: string; module_name: string; severity: string; sanitized_message: string; occurrence_count: number }>;
 }): string {
   const lines = [
-    'TRIMLY SYSTEM DIAGNOSTIC REPORT (SANITIZED)',
+    'TRIMMLY SYSTEM DIAGNOSTIC REPORT (SANITIZED)',
     `Generated: ${new Date().toISOString()}`,
     `Overall Status: ${input.overallStatus.toUpperCase()}`,
     `Health Score: ${input.healthScore != null ? `${input.healthScore}%` : 'Insufficient data'}`,

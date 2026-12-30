@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { BRAND } from '@quickcut/shared';
 import { useTrimlyAnimationsOptional } from '../animations/AnimationProvider';
 
 const monogram = require('../../../assets/onboarding/trimly-mark.png');
@@ -13,10 +14,10 @@ interface TrimlySplashScreenProps {
   onComplete: () => void;
 }
 
-// The transparent 1774 x 887 artwork includes both the mark and the lettering.
+// The transparent 2036 x 887 artwork includes both the mark and the lettering.
 // Frame only the lettering so its shape, texture and spacing are the original.
 function Wordmark({ width }: { width: number }) {
-  const unit = width / 882;
+  const unit = width / 1144;
   return (
     <View style={{ width, height: unit * 324, overflow: 'hidden' }}>
       <Image
@@ -27,7 +28,7 @@ function Wordmark({ width }: { width: number }) {
           position: 'absolute',
           left: -710 * unit,
           top: -321 * unit,
-          width: 1774 * unit,
+          width: 2036 * unit,
           height: 887 * unit
         }}
       />
@@ -152,7 +153,7 @@ export function TrimlySplashScreen({ ready, returning, onComplete }: TrimlySplas
   return (
     <Animated.View
       accessible
-      accessibilityLabel="Trimly. Your style. Your time."
+      accessibilityLabel={`${BRAND.name}. ${BRAND.tagline}`}
       style={[styles.root, { opacity }]}
     >
       <StatusBar style="light" />
@@ -172,7 +173,7 @@ export function TrimlySplashScreen({ ready, returning, onComplete }: TrimlySplas
         <Wordmark width={size * 0.99} />
       </Animated.View>
       <Animated.View style={{ opacity: stage(1100, 1500), marginTop: 14 }}>
-        <Text style={styles.tagline}>Your style. Your time.</Text>
+        <Text style={styles.tagline}>{BRAND.tagline}</Text>
       </Animated.View>
     </Animated.View>
   );

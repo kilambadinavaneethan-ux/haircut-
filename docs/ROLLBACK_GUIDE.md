@@ -1,4 +1,4 @@
-# Trimly Rollback & Recovery Guide
+# Trimmly Rollback & Recovery Guide
 
 ## 1. Failed Mobile App Release
 1. Halt rollout immediately in Google Play Console.
@@ -15,5 +15,5 @@
 3. Test the fix on staging (`xqkpasezsdcjezwojpbc`) first before applying to production (`wdmnmkhtavqgfgcnxpdd`).
 
 ## 4. Incident Response
-1. Enable Maintenance Mode in **Trimly Admin → More → System Health & Diagnostics** if required.
+1. Enable Maintenance Mode in **Trimmly Admin → More → System Health & Diagnostics** if required.
 2. Inspect sanitized error logs (zero secrets or PII).

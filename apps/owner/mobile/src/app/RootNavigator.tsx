@@ -101,11 +101,11 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
             { backgroundColor: '#381B15', borderColor: theme.colors.accent }
           ]}
         >
-        <TrimlyLogo variant="transparent" size={44} accessibilityLabel="Trimly Partner" />
+        <TrimlyLogo variant="transparent" size={44} accessibilityLabel="Trimmly Owner" />
         </View>
         <ActivityIndicator size="small" color="#C9A968" style={{ marginTop: 12 }} />
         <AppText variant="caption" style={{ color: '#FAF8F3', marginTop: 8 }}>
-          Loading Trimly Partner App...
+          Loading Trimmly Owner App...
         </AppText>
       </View>
     );

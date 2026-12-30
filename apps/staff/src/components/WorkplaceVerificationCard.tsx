@@ -580,7 +580,7 @@ export function WorkplaceVerificationCard({
           {LOCATION_PERMISSION_DISCLOSURE}
         </AppText>
         <AppText variant="micro" color="muted">
-          Foreground only — Trimly never tracks your location when off duty or logged out.
+          Foreground only — Trimmly never tracks your location when off duty or logged out.
         </AppText>
         <View style={[styles.btnRow, layout.stack && { flexDirection: 'column' }]}>
           <Button

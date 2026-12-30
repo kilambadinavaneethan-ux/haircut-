@@ -1,5 +1,5 @@
 /**
- * Trimly Shared UX Utilities implementing the 5 core design principles:
+ * Trimmly Shared UX Utilities implementing the 5 core design principles:
  *   1. Chunking (phone, Indian currency, IDs, masked bank, dates, durations, distances)
  *   2. Inline Validation (touch-gated, partial-input-safe, dynamic password checklist)
  *   3. Progressive Disclosure helpers
@@ -88,7 +88,7 @@ const LEGACY_INR_TOKEN_RE = /(?:₹|INR\s+|Rs\.?\s*)(-?\d[\d,]*(?:\.\d+)?)/g;
 
 /**
  * Backward-compatible normalizer for legacy notification messages that contain
- * excessive PostgreSQL NUMERIC decimals (e.g. "₹100.0000000000000000 added to your Trimly Wallet.").
+ * excessive PostgreSQL NUMERIC decimals (e.g. "₹100.0000000000000000 added to your Trimmly Wallet.").
  * Strictly matches ONLY explicit currency tokens (₹, INR, Rs.) so phone numbers,
  * booking IDs, dates, OTPs, and transaction references are never modified.
  */
@@ -103,7 +103,7 @@ export function normalizeCurrencyInMessage(message: string | null | undefined): 
 }
 
 /**
- * Formats permanent Trimly IDs for presentation without altering underlying DB values.
+ * Formats permanent Trimmly IDs for presentation without altering underlying DB values.
  */
 export function formatTrimlyIdentifier(
   prefix: 'worker' | 'customer' | 'booking' | 'wallet',

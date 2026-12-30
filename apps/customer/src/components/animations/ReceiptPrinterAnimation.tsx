@@ -138,7 +138,7 @@ export function ReceiptPrinterAnimation({
 
   const buildShareText = () => {
     const lines = [
-      'Trimly Payment Receipt',
+      'Trimmly Payment Receipt',
       `Salon: ${payload.salonName}`,
       `Status: ${payload.status.toUpperCase()}`,
       `Transaction Ref: ${payload.transactionRef}`,
@@ -162,7 +162,7 @@ export function ReceiptPrinterAnimation({
   };
 
   const handleShare = async () => {
-    await Share.share({ message: buildShareText(), title: 'Trimly Receipt' }).catch(() => {});
+    await Share.share({ message: buildShareText(), title: 'Trimmly Receipt' }).catch(() => {});
   };
 
   return (
@@ -182,7 +182,7 @@ export function ReceiptPrinterAnimation({
                 weight="800"
                 style={{ color: ANIMATION_COLORS.gold, letterSpacing: 1 }}
               >
-                TRIMLY RECEIPT PRINTER
+                TRIMMLY RECEIPT PRINTER
               </AppText>
             </View>
 
@@ -194,7 +194,7 @@ export function ReceiptPrinterAnimation({
                 ]}
               >
                 <View style={styles.receiptHeader}>
-                  <TrimlyLogo variant="transparent" size={30} accessibilityLabel="Trimly" />
+                  <TrimlyLogo variant="transparent" size={30} accessibilityLabel="Trimmly" />
                   <AppText
                     variant="subheading"
                     weight="800"

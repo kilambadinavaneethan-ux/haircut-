@@ -365,7 +365,7 @@ export function LocationAttendanceModal({
             setQrError(payload?.message || QR_DISABLED_MESSAGE);
             return;
           }
-          console.warn('[Trimly Attendance QR] generate failed:', {
+          console.warn('[Trimmly Attendance QR] generate failed:', {
             shopId: activeShop.id,
             code
           });
@@ -393,7 +393,7 @@ export function LocationAttendanceModal({
         if (timeoutHandle) clearTimeout(timeoutHandle);
         if (reqId !== qrRequestIdRef.current) return;
         const sanitized = sanitizeLocationError(err);
-        console.warn('[Trimly Attendance QR] exception:', {
+        console.warn('[Trimmly Attendance QR] exception:', {
           shopId: activeShop.id,
           reason: sanitized
         });
@@ -917,7 +917,7 @@ export function LocationAttendanceModal({
                 <Card style={styles.itemCard}>
                   {globalMasterOff ? (
                     <AppText variant="caption" weight="700" color="warning">
-                      Staff location restriction is currently turned OFF globally by Trimly Super
+                      Staff location restriction is currently turned OFF globally by Trimmly Super
                       Admin. Owners cannot override this global setting.
                     </AppText>
                   ) : settingsLocked ? (
@@ -1120,7 +1120,7 @@ export function LocationAttendanceModal({
           }}
         >
           <ScrollView contentContainerStyle={styles.fullScreen}>
-            <TrimlyLogo variant="transparent" size={56} accessibilityLabel="Trimly" />
+            <TrimlyLogo variant="transparent" size={56} accessibilityLabel="Trimmly" />
             <AppText
               variant="heading"
               weight="800"

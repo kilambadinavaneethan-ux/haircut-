@@ -17,7 +17,7 @@ export interface LoadingAnimationGalleryProps {
 }
 
 /**
- * Development-only gallery to visually inspect all 25 Trimly loading animations.
+ * Development-only gallery to visually inspect all 25 Trimmly loading animations.
  * Never exposed in production builds.
  */
 export function LoadingAnimationGallery({ visible, onClose }: LoadingAnimationGalleryProps) {
@@ -155,7 +155,7 @@ function GalleryInner({ visible, onClose }: LoadingAnimationGalleryProps) {
               </AppText>
               {item.isTrimlyExclusive ? (
                 <AppText variant="micro" weight="800" style={{ color: pal.gold }}>
-                  Trimly Exclusive
+                  Trimmly Exclusive
                 </AppText>
               ) : null}
               {item.isDeterminate ? (

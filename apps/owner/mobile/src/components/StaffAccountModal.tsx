@@ -184,7 +184,7 @@ export function StaffAccountModal({
 
         <FormInput
           label="Login Email *"
-          placeholder="staff.sam@quickcut.com"
+          placeholder="staff.sam@example.com"
           value={email}
           onChangeText={val => {
             setEmail(val);

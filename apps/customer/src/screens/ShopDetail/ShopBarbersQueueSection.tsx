@@ -242,11 +242,11 @@ export function ShopInfoSection({
 
       <Card muted>
         <AppText variant="body" weight="700" style={styles.policyTitle}>
-          Trimly Booking & Queue Policy
+          Trimmly Booking & Queue Policy
         </AppText>
         <AppText variant="caption" color="secondary" style={styles.policyBody}>
           • Arrive at least 5 minutes before your estimated turn or appointment slot.{'\n'}• Present
-          your QR code pass upon arrival to check in.{'\n'}• One Trimly convenience fee applies per
+          your QR code pass upon arrival to check in.{'\n'}• One Trimmly convenience fee applies per
           booking even with multiple services.
         </AppText>
       </Card>

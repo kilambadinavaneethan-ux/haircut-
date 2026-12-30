@@ -27,7 +27,7 @@ export interface WalletCheckoutCardProps {
 }
 
 /**
- * Compact Trimly Wallet payment selector rendered inside the main scrollable checkout content.
+ * Compact Trimmly Wallet payment selector rendered inside the main scrollable checkout content.
  * Uses chocolate-brown & gold theme in both Light and Dark Mode; zero nested scrolling.
  */
 export function WalletCheckoutCard({
@@ -72,14 +72,14 @@ export function WalletCheckoutCard({
         onPress={onToggleUseWallet}
         accessibilityRole="checkbox"
         accessibilityState={{ checked: useWallet, disabled }}
-        accessibilityLabel={`Use Trimly Wallet, available ${formatCurrencyIndianPaise(totalBalance, { decimals: 2 })}`}
+        accessibilityLabel={`Use Trimmly Wallet, available ${formatCurrencyIndianPaise(totalBalance, { decimals: 2 })}`}
         style={styles.headerRow}
       >
         <View style={styles.brandCol}>
           <View style={styles.titleRow}>
             <TrimlyLogo variant="transparent" size={19} />
             <AppText variant="caption" weight="800" color="primary">
-              {language === 'ta' ? 'Trimly பணப்பை' : 'Trimly Wallet'}
+              {language === 'ta' ? 'Trimmly பணப்பை' : 'Trimmly Wallet'}
             </AppText>
           </View>
           <AppText variant="micro" color="secondary">

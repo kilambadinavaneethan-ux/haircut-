@@ -13,7 +13,7 @@ import {
 } from './TrimlySheets';
 
 /**
- * Development-only Trimly Popup Preview Gallery.
+ * Development-only Trimmly Popup Preview Gallery.
  * Returns null in production builds (__DEV__ === false).
  */
 export function PopupPreviewGallery() {
@@ -37,10 +37,10 @@ export function PopupPreviewGallery() {
         <Button label="Success Dialog" onPress={() => popup.success('Booking Confirmed', 'Your appointment has been successfully confirmed.', { buttonLabel: 'View Booking' })} />
         <Button label="Error Dialog" variant="outline" onPress={() => popup.error('Unable to Load Profile', 'Something went wrong while loading your profile. Please try again.', { referenceId: 'ERR-DEMO-102', onRetry: () => undefined })} />
         <Button label="Warning Dialog" variant="outline" onPress={() => popup.warning('Large Radius Selected', 'A larger radius allows staff to perform salon operations farther away from the workplace.')} />
-        <Button label="Info Dialog" variant="outline" onPress={() => popup.info('Convenience Fee Info', 'Sorry for the extra charge! This small fee helps us maintain and improve Trimly.')} />
+        <Button label="Info Dialog" variant="outline" onPress={() => popup.info('Convenience Fee Info', 'Sorry for the extra charge! This small fee helps us maintain and improve Trimmly.')} />
         <Button label="Confirm Dialog" variant="primary" onPress={() => popup.confirm({ title: 'Enable Location Restriction?', message: 'Staff members will verify workplace location before operations.', confirmLabel: 'Enable', onConfirm: () => undefined })} />
         <Button label="Destructive Confirm" variant="danger" onPress={() => popup.confirm({ title: 'Remove Staff Member?', message: 'This staff member will lose access to your salon. Their professional history will be preserved.', confirmLabel: 'Remove Staff', destructive: true, icon: 'person-remove-outline', onConfirm: () => undefined })} />
-        <Button label="Long Tamil Text Dialog" variant="outline" onPress={() => popup.info('வசதிக் கட்டணம் தகவல்', 'கூடுதல் கட்டணத்திற்கு மன்னிக்கவும்! இந்தச் சிறிய கட்டணம் Trimly செயலியைப் பராமரிக்கவும் மேம்படுத்தவும் உதவுகிறது. உங்கள் ஆதரவுக்கு நன்றி.')} />
+        <Button label="Long Tamil Text Dialog" variant="outline" onPress={() => popup.info('வசதிக் கட்டணம் தகவல்', 'கூடுதல் கட்டணத்திற்கு மன்னிக்கவும்! இந்தச் சிறிய கட்டணம் Trimmly செயலியைப் பராமரிக்கவும் மேம்படுத்தவும் உதவுகிறது. உங்கள் ஆதரவுக்கு நன்றி.')} />
       </Card>
 
       <Card style={styles.card}>

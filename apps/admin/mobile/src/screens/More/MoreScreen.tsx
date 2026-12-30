@@ -69,7 +69,7 @@ export function MoreScreen({
     {
       key: 'trust_rewards',
       title: 'Trust, Rewards & Analysis',
-      subtitle: 'Trimly Score weights, reward rules, review moderation & fraud',
+      subtitle: 'Trimmly Score weights, reward rules, review moderation & fraud',
       icon: 'ribbon-outline',
       visible: hasAdminPermission(adminScope, 'trust.view')
     },

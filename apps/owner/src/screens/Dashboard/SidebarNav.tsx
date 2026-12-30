@@ -100,7 +100,7 @@ export function SidebarNav({
             >
               <img
                 src="/trimly-logo-transparent.png"
-                alt="Trimly Partner"
+                alt="Trimmly Owner"
                 style={{ width: 26, height: 26, objectFit: 'contain' }}
               />
             </div>
@@ -113,7 +113,7 @@ export function SidebarNav({
                   color: THEME.colors.textInverse
                 }}
               >
-                Trimly Partner
+                Trimmly Owner
               </h1>
               <p
                 style={{ margin: 0, fontSize: 11, color: THEME.colors.brandGold, fontWeight: 600 }}

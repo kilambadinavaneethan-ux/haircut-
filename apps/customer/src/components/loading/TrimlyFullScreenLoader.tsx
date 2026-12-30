@@ -81,7 +81,7 @@ export function TrimlyFullScreenLoader({
     >
       {showLogo && !isLogoAnim ? (
         <View style={[styles.logoBadge, { backgroundColor: pal.primaryDark }]}>
-          <TrimlyLogo variant="transparent" size={44} accessibilityLabel="Trimly" />
+          <TrimlyLogo variant="transparent" size={44} accessibilityLabel="Trimmly" />
         </View>
       ) : null}
 

@@ -18,28 +18,32 @@ export async function getCurrentOwnerSession(): Promise<OwnerSessionUser | null>
   } = await supabase.auth.getSession();
 
   if (!session?.user) return null;
-  return {
-    id: session.user.id,
-    email: session.user.email || ''
-  };
+  const { data, error } = await supabase.from('profiles')
+    .select('role, account_state').eq('id', session.user.id).single();
+  const profile = data as { role: string; account_state: string | null } | null;
+  if (error || !profile || profile.role !== 'owner' || (profile.account_state ?? 'active') !== 'active') {
+    return null;
+  }
+  return { id: session.user.id, email: session.user.email || '' };
 }
 
 export function subscribeToOwnerAuth(
   onUserChange: (user: OwnerSessionUser | null) => void
 ): () => void {
-  const supabase = getSupabaseClient();
-  const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
-    if (session?.user) {
-      onUserChange({
-        id: session.user.id,
-        email: session.user.email || ''
-      });
-    } else {
-      onUserChange(null);
-    }
+  // Never start data queries inside the auth callback or accept a user from another dashboard.
+  let revision = 0;
+  const { data: authListener } = getSupabaseClient().auth.onAuthStateChange((event, session) => {
+    if (event === 'TOKEN_REFRESHED') return;
+    const request = ++revision;
+    if (!session?.user) return onUserChange(null);
+    setTimeout(async () => {
+      if (request !== revision) return;
+      const owner = await getCurrentOwnerSession().catch(() => null);
+      if (request === revision) onUserChange(owner);
+    }, 0);
   });
-
   return () => {
+    revision++;
     authListener.subscription.unsubscribe();
   };
 }
@@ -50,7 +54,11 @@ export async function signInOwnerWithPassword(email: string, password: string): 
     supabase.auth.signInWithPassword({ email: email.trim(), password })
   );
   if (error) throw error;
-  return Boolean(data.user);
+  if (!data.user || !(await getCurrentOwnerSession())) {
+    await supabase.auth.signOut({ scope: 'local' });
+    throw new Error('An active salon owner account is required.');
+  }
+  return true;
 }
 
 export async function signUpOwnerAccount(params: {
@@ -66,6 +74,7 @@ export async function signUpOwnerAccount(params: {
       email: params.email.trim(),
       password: params.password,
       options: {
+        emailRedirectTo: window.location.origin + '/auth/callback',
         data: {
           full_name: params.fullName.trim(),
           phone: normalizedPhone,

@@ -50,7 +50,7 @@ export async function fetchCustomerWalletBundle(customerId: string): Promise<Cus
   } | null>('ensure_customer_wallet', {});
 
   if (error || !data?.wallet) {
-    throw new Error(rpcErrMessage(error, 'Unable to load your Trimly Wallet right now.'));
+    throw new Error(rpcErrMessage(error, 'Unable to load your Trimmly Wallet right now.'));
   }
 
   const { data: grants } = await supabase

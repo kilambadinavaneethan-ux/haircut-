@@ -76,7 +76,7 @@ export class WebErrorBoundary extends React.Component<
             >
               <img
                 src="/trimly-logo-transparent.png"
-                alt="Trimly"
+                alt="Trimmly"
                 style={{ width: 38, height: 38, objectFit: 'contain' }}
               />
             </div>

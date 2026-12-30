@@ -71,7 +71,7 @@ test('Floating Side Menu creates all 8 components with exact Style No. 8 specs &
 test('Floating menu wires themed logout confirmation, copy ID, drag-to-close & preserves bottom nav', () => {
   const menu = read('apps/customer/src/components/navigation/FloatingSideMenu.tsx');
   assert.ok(menu.includes('showConfirmDialog'));
-  assert.ok(menu.includes('Log out of Trimly?'));
+  assert.ok(menu.includes('Log out of Trimmly?'));
   assert.ok(menu.includes("You'll need to sign in again to access your account."));
 
   const header = read('apps/customer/src/components/navigation/FloatingMenuHeader.tsx');

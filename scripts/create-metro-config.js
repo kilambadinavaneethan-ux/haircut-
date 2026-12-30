@@ -34,7 +34,7 @@ function buildBlockList(monorepoRoot) {
 }
 
 /**
- * Shared Metro config factory for the Trimly monorepo.
+ * Shared Metro config factory for the Trimmly monorepo.
  * Guarantees that both the root common launcher and every standalone mobile app:
  *  - watch the same monorepo root (excluding native build folders & stale dist exports),
  *  - resolve @quickcut/shared and @quickcut/ui directly from live TypeScript source,

@@ -34,7 +34,7 @@ export function Finance({ shops }: { shops: Shop[] }) {
   function downloadAllOverview() {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([f.overviewCsv], { type: 'text/csv;charset=utf-8' }));
-    a.download = 'trimly-settlements-overview.csv';
+    a.download = 'trimmly-settlements-overview.csv';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -232,7 +232,7 @@ export function Finance({ shops }: { shops: Shop[] }) {
             </div>
           </div>
           <div>
-            <small>Settled to Trimly</small>
+            <small>Settled to Trimmly</small>
             <div>
               <strong>{rupees(f.overview.total_settled_paise)}</strong>
             </div>

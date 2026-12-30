@@ -1,4 +1,4 @@
-# Trimly Customer Home
+# Trimmly Customer Home
 
 The previous rounded header stopped above a cream page. A separate developer strip interrupted the top edge in Expo Go. A tall appointment card pushed the full-width promotion and service grid further down the page. The carousel gave little indication that there was another card to swipe to.
 
@@ -31,7 +31,7 @@ Paths are relative to the repository root.
 | Copy, palettes and data selection | `apps/customer/src/constants/homeRedesign.ts`, `apps/customer/src/theme/homeSurface.ts`, `apps/customer/src/utils/homeShelves.ts` |
 | Regression tests and evidence | `apps/customer/homeSurface.test.ts`, this report and the four linked previews |
 
-No app dependencies or remote assets were added. The implementation reuses React Native gradients, Animated, local WebP images, the original Trimly mark and the app's theme, navigation and INR helpers. The work stayed local. It required no database, authentication, payment, wallet calculation or booking rule changes.
+No app dependencies or remote assets were added. The implementation reuses React Native gradients, Animated, local WebP images, the original Trimmly mark and the app's theme, navigation and INR helpers. The work stayed local. It required no database, authentication, payment, wallet calculation or booking rule changes.
 
 ## Local validation
 

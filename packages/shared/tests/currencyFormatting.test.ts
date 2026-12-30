@@ -39,8 +39,8 @@ test('formatInrRupees handles excessive decimals, whole, fractional, Indian grou
 
 test('normalizeCurrencyInMessage fixes legacy decimals without touching phones, IDs, dates, or OTPs', () => {
   assert.equal(
-    normalizeCurrencyInMessage('₹100.0000000000000000 added to your Trimly Wallet.'),
-    '₹100.00 added to your Trimly Wallet.'
+    normalizeCurrencyInMessage('₹100.0000000000000000 added to your Trimmly Wallet.'),
+    '₹100.00 added to your Trimmly Wallet.'
   );
   assert.equal(
     normalizeCurrencyInMessage('Paid ₹123456.75000 for TR-BK-102345 on 27 Dec 2026 OTP 482910 call 9876543210'),
@@ -62,8 +62,8 @@ test('Notification display normalizes legacy wallet decimals and preserves separ
     {
       id: 'n1',
       user_id: 'u1',
-      title: 'Trimly Wallet Credited',
-      message: '₹100.0000000000000000 added to your Trimly Wallet.',
+      title: 'Trimmly Wallet Credited',
+      message: '₹100.0000000000000000 added to your Trimmly Wallet.',
       type: 'wallet_update',
       read: false,
       metadata: { event_key: 'wallet_topup:txn-A:captured', topup_id: 'txn-A' },
@@ -72,8 +72,8 @@ test('Notification display normalizes legacy wallet decimals and preserves separ
     {
       id: 'n1-dup',
       user_id: 'u1',
-      title: 'Trimly Wallet Credited',
-      message: '₹100.0000000000000000 added to your Trimly Wallet.',
+      title: 'Trimmly Wallet Credited',
+      message: '₹100.0000000000000000 added to your Trimmly Wallet.',
       type: 'wallet_update',
       read: false,
       metadata: { event_key: 'wallet_topup:txn-A:captured', topup_id: 'txn-A' },
@@ -82,8 +82,8 @@ test('Notification display normalizes legacy wallet decimals and preserves separ
     {
       id: 'n2',
       user_id: 'u1',
-      title: 'Trimly Wallet Credited',
-      message: '₹100.0000000000000000 added to your Trimly Wallet.',
+      title: 'Trimmly Wallet Credited',
+      message: '₹100.0000000000000000 added to your Trimmly Wallet.',
       type: 'wallet_update',
       read: false,
       metadata: { event_key: 'wallet_topup:txn-B:captured', topup_id: 'txn-B' },
@@ -98,8 +98,8 @@ test('Notification display normalizes legacy wallet decimals and preserves separ
   const sections = enrichAndFilterNotifications({ rows, filter: 'all', language: 'en', now });
   const enriched = sections.flatMap(s => s.data);
   assert.equal(enriched.length, 2);
-  assert.equal(enriched[0].message, '₹100.00 added to your Trimly Wallet.');
-  assert.equal(enriched[1].message, '₹100.00 added to your Trimly Wallet.');
+  assert.equal(enriched[0].message, '₹100.00 added to your Trimmly Wallet.');
+  assert.equal(enriched[1].message, '₹100.00 added to your Trimmly Wallet.');
 });
 
 test('SQL migration 20261227000006 eliminates bare /100.0::text and keeps idempotency', () => {

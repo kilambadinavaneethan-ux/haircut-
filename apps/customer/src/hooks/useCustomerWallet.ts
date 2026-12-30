@@ -52,7 +52,7 @@ export function useCustomerWallet(customerId: string | undefined) {
       setHasMore(txns.length === PAGE_SIZE);
     } catch (err) {
       setWalletError(
-        err instanceof Error ? err.message : 'Unable to load your Trimly Wallet right now.'
+        err instanceof Error ? err.message : 'Unable to load your Trimmly Wallet right now.'
       );
     } finally {
       setLoadingWallet(false);

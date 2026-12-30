@@ -172,7 +172,7 @@ export function NotificationsSettingsView({
       Linking.openSettings().catch(() => {
         trimlyAlert(
           'Notifications Disabled',
-          'Open device Settings and allow notifications for Trimly.'
+          'Open device Settings and allow notifications for Trimmly.'
         );
       });
     }
@@ -247,7 +247,7 @@ export function NotificationsSettingsView({
         <SettingsRow
           icon="phone-portrait-outline"
           title="Push notifications"
-          subtitle="Receive alerts when Trimly is in background"
+          subtitle="Receive alerts when Trimmly is in background"
           trailing={
             <Switch
               value={settings.pushNotificationsEnabled !== false}
@@ -599,7 +599,7 @@ export function HelpSupportView({
         title="Send feedback"
         onPress={onOpenFeedback}
       />
-      <SettingsRow icon="mail-outline" title="Contact Trimly team" onPress={onContactTeam} />
+      <SettingsRow icon="mail-outline" title="Contact Trimmly team" onPress={onContactTeam} />
       <SettingsRow
         icon="qr-code-outline"
         title="How check-in works"

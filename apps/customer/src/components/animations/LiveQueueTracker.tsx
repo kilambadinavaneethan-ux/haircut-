@@ -74,7 +74,7 @@ export function useLiveQueueNotificationTracker(params: {
 
     const hasServerEstimate = Number.isFinite(peopleAhead) && peopleAhead >= 0;
     const hasServerMinutes = Number.isFinite(estimatedMinutes) && estimatedMinutes >= 0;
-    const shopName = entry.shop?.name || 'Trimly Salon';
+    const shopName = entry.shop?.name || 'Trimmly Salon';
 
     const state =
       entry.status === 'waiting' && (!hasServerEstimate || !hasServerMinutes)
@@ -116,7 +116,7 @@ export function useLiveQueueNotificationTracker(params: {
       if (Platform.OS === 'android' && api.setNotificationChannelAsync) {
         try {
           await api.setNotificationChannelAsync(LIVE_QUEUE_CHANNEL_ID, {
-            name: 'Trimly Live Queue Status',
+            name: 'Trimmly Live Queue Status',
             importance: api.AndroidImportance?.DEFAULT ?? 3,
             lockscreenVisibility: 1,
             enableVibrate: false,
@@ -134,7 +134,7 @@ export function useLiveQueueNotificationTracker(params: {
         await api.scheduleNotificationAsync({
           identifier: LIVE_QUEUE_NOTIF_ID,
           content: {
-            title: `Trimly • ${shopName} — ${state.headline}`,
+            title: `Trimmly • ${shopName} — ${state.headline}`,
             body: state.body,
             sticky: Platform.OS === 'android',
             autoDismiss: false,

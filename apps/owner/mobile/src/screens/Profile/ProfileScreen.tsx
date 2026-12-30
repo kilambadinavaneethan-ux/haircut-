@@ -170,7 +170,7 @@ export function ProfileScreen({
   const handleShareReferral = async () => {
     try {
       await Share.share({
-        message: `Join ${activeShop.name} on Trimly! Use my owner referral code ${shopReferralCode} when signing up in the Trimly App.`
+        message: `Join ${activeShop.name} on Trimmly! Use my owner referral code ${shopReferralCode} when signing up in the Trimmly App.`
       });
     } catch {
       trimlyAlert('Share Failed', 'Could not open share dialog.');
@@ -250,7 +250,7 @@ export function ProfileScreen({
             <Ionicons name="wallet-outline" size={20} color="#E4BA68" />
             <View style={styles.menuTitleCol}>
               <AppText variant="body" weight="700">
-                Trimly Business Wallet
+                Trimmly Business Wallet
               </AppText>
               <AppText variant="caption" color="secondary" numberOfLines={1}>
                 Earnings, withdrawals, bank & statements
@@ -789,7 +789,7 @@ export function ProfileScreen({
               : legalDetail === 'terms'
                 ? 'Terms & Conditions'
                 : legalDetail === 'about'
-                  ? 'About Trimly'
+                  ? 'About Trimmly'
                   : 'Help & Legal'
         }
       >
@@ -797,12 +797,12 @@ export function ProfileScreen({
           <View style={styles.sheetGap}>
             <AppText variant="body" color="secondary">
               {legalDetail === 'help'
-                ? 'For assistance with salon settings, staff accounts, or settlements, reach out through your registered Trimly Partner email.'
+                ? 'For assistance with salon settings, staff accounts, or settlements, reach out through your registered Trimmly Owner email.'
                 : legalDetail === 'privacy'
-                  ? 'Trimly protects customer, staff, and owner data. Customer names and phone numbers respect each customer’s privacy settings.'
+                  ? 'Trimmly protects customer, staff, and owner data. Customer names and phone numbers respect each customer’s privacy settings.'
                   : legalDetail === 'terms'
-                    ? 'Salon owners retain 100% of service revenue. Walk-in convenience fees collected on behalf of Trimly are settled per your shop schedule.'
-                    : 'Trimly Partner Mobile — Version 1.0.0'}
+                    ? 'Salon owners retain 100% of service revenue. Walk-in convenience fees collected on behalf of Trimmly are settled per your shop schedule.'
+                    : 'Trimmly Owner Mobile — Version 1.0.0'}
             </AppText>
             <Button label="Back" variant="outline" onPress={() => setLegalDetail(null)} />
           </View>
@@ -813,7 +813,7 @@ export function ProfileScreen({
                 { key: 'help', label: 'Help & Support', icon: 'help-circle-outline' },
                 { key: 'privacy', label: 'Privacy Policy', icon: 'shield-outline' },
                 { key: 'terms', label: 'Terms & Conditions', icon: 'document-text-outline' },
-                { key: 'about', label: 'About Trimly (v1.0.0)', icon: 'information-circle-outline' }
+                { key: 'about', label: 'About Trimmly (v1.0.0)', icon: 'information-circle-outline' }
               ] as const
             ).map(item => (
               <Pressable

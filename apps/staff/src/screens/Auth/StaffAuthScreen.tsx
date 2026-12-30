@@ -142,14 +142,14 @@ export function StaffAuthScreen({ onLoginSuccess, onBack }: StaffAuthScreenProps
               theme.shadows.md
             ]}
           >
-            <TrimlyLogo variant="transparent" size={42} accessibilityLabel="Trimly Staff" />
+            <TrimlyLogo variant="transparent" size={42} accessibilityLabel="Trimmly Staff" />
           </View>
           <AppText variant="title" weight="800">
-            Trimly Staff
+            Trimmly Staff
           </AppText>
           <View style={[styles.brandDivider, { backgroundColor: theme.colors.accent }]} />
           <AppText variant="subheading" color="accent" weight="700">
-            Your Style. Your Time.
+            Your style. Your time.
           </AppText>
           <AppText variant="caption" color="secondary" align="center">
             Manage today&apos;s queue, walk-ins, and chair stations
@@ -178,7 +178,7 @@ export function StaffAuthScreen({ onLoginSuccess, onBack }: StaffAuthScreenProps
             <FormInput
               ref={emailRef}
               label="Staff Email"
-              placeholder="staff@quickcut.com"
+              placeholder="staff@example.com"
               value={email}
               onChangeText={text => {
                 setEmail(text);

@@ -59,7 +59,7 @@ export const PROMO_BANNERS = [
   {
     photo: 'wallet',
     action: 'wallet',
-    en: ['Discover Your Rewards', 'Explore your Trimly Wallet and rewards.', 'View Wallet'],
+    en: ['Discover Your Rewards', 'Explore your Trimmly Wallet and rewards.', 'View Wallet'],
     ta: ['உங்கள் வெகுமதிகள்', 'ட்ரிம்லி வாலட்டையும் வெகுமதிகளையும் பாருங்கள்.', 'வாலட்']
   }
 ] as const;

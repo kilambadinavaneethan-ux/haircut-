@@ -87,7 +87,7 @@ export function FloatingWalletCard({
       onPress={onPressWallet}
       activeOpacity={0.88}
       accessibilityRole="button"
-      accessibilityLabel={isTa ? 'டிரிம்லி பணப்பையைத் திற' : 'Open Trimly Wallet'}
+      accessibilityLabel={isTa ? 'டிரிம்லி பணப்பையைத் திற' : 'Open Trimmly Wallet'}
       style={[
         styles.walletCard,
         {
@@ -100,8 +100,8 @@ export function FloatingWalletCard({
       <View style={styles.walletTop}>
         <View style={styles.walletLabelRow}>
           <Ionicons name="wallet-outline" size={14} color="#E7BA68" />
-          <AppText variant="micro" weight="800" style={{ color: '#E7BA68', letterSpacing: 0.8 }}>
-            {isTa ? 'டிரிம்லி பணப்பை' : 'TRIMLY WALLET'}
+          <AppText variant="micro" weight="800" style={{ color: '#E7BA68', letterSpacing: 0.8, flexShrink: 1 }}>
+            {isTa ? 'டிரிம்லி பணப்பை' : 'TRIMMLY WALLET'}
           </AppText>
           {wallet.isTestMode ? (
             <View style={styles.testBadge}>
@@ -386,6 +386,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between'
   },
   walletLabelRow: {
+    flexShrink: 1,
+    flexWrap: 'wrap',
+    marginRight: 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5

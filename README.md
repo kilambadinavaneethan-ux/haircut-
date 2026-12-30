@@ -1,8 +1,12 @@
-# Trimly - Salon Queue & Booking Platform
+# Trimmly - Salon Queue & Booking Platform
 
-Trimly (*Your Style. Your Time.*) is an npm-workspaces monorepo for real-time salon queue management and appointment booking, built with Expo SDK 58 / React Native 0.88, React + Vite web dashboards, TypeScript, and Supabase (PostgreSQL + Auth + RLS + Realtime).
+The [business website](docs/TRIMMLY_WEBSITE_IMPLEMENTATION_PLAN.md) runs locally with `npm run dev:website`. Check the [launch gates](docs/TRIMMLY_WEBSITE_LAUNCH_CHECKLIST.md) before configuring hosting or enabling enquiries.
 
-Applications: **Trimly** (Customer), **Trimly Partner** (Owner), **Trimly Staff** (Staff), **Trimly Admin** (Admin).
+Trimmly (*Your style. Your time.*) is an npm-workspaces monorepo for real-time salon queue management and appointment booking, built with Expo SDK 58 / React Native 0.88, React + Vite web dashboards, TypeScript, and Supabase (PostgreSQL + Auth + RLS + Realtime).
+
+Applications: **Trimmly** (Customer), **Trimmly Owner** (Owner), **Trimmly Staff** (Staff), **Trimmly Admin** (Admin).
+
+The official domain is `trimmly.in`. See the [brand migration report](docs/TRIMMLY_REBRANDING_REPORT.md) for rollout steps and [unpublished copy](docs/TRIMMLY_DRAFTS.md) for email and policy review. Keep existing app identifiers, storage keys, workspace names and verified callback URLs intact.
 
 ---
 

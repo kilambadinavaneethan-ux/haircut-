@@ -90,7 +90,7 @@ export function RemoveStaffModal({
       visible={visible}
       onClose={removing ? () => undefined : onClose}
       title="Remove Staff Member?"
-      subtitle="This staff member will lose access to your salon. Their Trimly account, Worker ID, ratings and professional history will remain available."
+      subtitle="This staff member will lose access to your salon. Their Trimmly account, Worker ID, ratings and professional history will remain available."
     >
       <View style={styles.container}>
         {loadingPreview ? (

@@ -59,7 +59,7 @@ export interface FloatingSideMenuProps {
 }
 
 /**
- * Upgraded Trimly Customer Floating Side Drawer:
+ * Upgraded Trimmly Customer Floating Side Drawer:
  *  - Fixed Header (logo, theme toggle, close) + Profile Card
  *  - Scrollable Content (Mini Wallet, Quick Shortcuts, Active Booking, Collapsible Sections)
  *  - Fixed Footer (Logout + live version)
@@ -130,7 +130,7 @@ export function FloatingSideMenu({
   const handleLogoutPress = () => {
     triggerTrimlyHaptic('light', hapticsEnabled);
     showConfirmDialog({
-      title: language === 'ta' ? 'டிரிம்லியிலிருந்து வெளியேறவா?' : 'Log out of Trimly?',
+      title: language === 'ta' ? 'டிரிம்லியிலிருந்து வெளியேறவா?' : 'Log out of Trimmly?',
       message:
         language === 'ta'
           ? 'உங்கள் கணக்கை அணுக மீண்டும் உள்நுழைய வேண்டும்.'
@@ -259,7 +259,7 @@ export function FloatingSideMenu({
                 { backgroundColor: palette.cardBg, borderColor: palette.border }
               ]}
               accessibilityRole="button"
-              accessibilityLabel="Log out of Trimly"
+              accessibilityLabel="Log out of Trimmly"
             >
               <Ionicons name="log-out-outline" size={18} color={palette.gold} />
               <AppText variant="body" weight="700" style={{ color: palette.textPrimary }}>
@@ -267,7 +267,7 @@ export function FloatingSideMenu({
               </AppText>
             </TouchableOpacity>
             <AppText variant="micro" align="center" style={{ color: palette.textSecondary }}>
-              Trimly {versionLabel}
+              Trimmly {versionLabel}
             </AppText>
           </View>
         </Animated.View>

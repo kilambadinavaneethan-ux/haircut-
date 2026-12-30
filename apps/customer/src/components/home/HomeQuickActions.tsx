@@ -81,7 +81,7 @@ export function HomeQuickActions({
   if (wallet && wallet.credits_paise > 0) {
     actions.push({
       id: 'credits',
-      label: ta ? 'கிரெடிட்ஸ்' : 'Trimly credits',
+      label: ta ? 'கிரெடிட்ஸ்' : 'Trimmly credits',
       value: formatCurrencyINR(wallet.credits_paise, 2),
       tint: palette.accentSoft,
       press: onOpenWallet

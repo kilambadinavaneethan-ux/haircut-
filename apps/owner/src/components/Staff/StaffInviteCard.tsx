@@ -127,7 +127,7 @@ export function StaffInviteCard({
           </label>
           <input
             type="email"
-            placeholder="barber@quickcut.com"
+            placeholder="barber@example.com"
             value={inviteEmail}
             onChange={e => onChangeInviteEmail(e.target.value)}
             style={{ width: '100%', boxSizing: 'border-box' }}

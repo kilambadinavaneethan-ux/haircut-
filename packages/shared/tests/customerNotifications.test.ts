@@ -32,7 +32,7 @@ test('classifyNotificationCategory routes all 6 notification categories accurate
   assert.equal(classifyNotificationCategory('payment_success', '₹185 paid'), 'payments');
   assert.equal(classifyNotificationCategory('wallet_recharge', '₹100 added'), 'wallet');
   assert.equal(classifyNotificationCategory('special_offer', '20% off'), 'offers');
-  assert.equal(classifyNotificationCategory('system_notice', 'Trimly update'), 'updates');
+  assert.equal(classifyNotificationCategory('system_notice', 'Trimmly update'), 'updates');
 });
 
 test('Smart grouping & relative timestamps work accurately in EN & TA', () => {
@@ -99,14 +99,14 @@ test('Notification centre & service contracts enforce Realtime, pagination, and 
   assert.doesNotMatch(card, /unreadBg.*rgba/i);
 });
 
-test('Generic Trimly titles resolve to meaningful event titles & vector icons', () => {
+test('Generic Trimmly titles resolve to meaningful event titles & vector icons', () => {
   const now = new Date('2026-12-27T12:00:00.000Z');
   const rows: CustomerNotificationRow[] = [
-    { id: 'r1', user_id: 'u1', title: 'Trimly', message: 'Refund processed', type: 'queue_update', read: false, metadata: null, created_at: '2026-12-27T09:00:00.000Z' },
-    { id: 'r2', user_id: 'u1', title: 'Trimly', message: 'Ticket cancelled', type: 'queue_update', read: false, metadata: null, created_at: '2026-12-27T08:50:00.000Z' },
-    { id: 'r3', user_id: 'u1', title: 'Trimly', message: 'Payment received', type: 'queue_update', read: false, metadata: null, created_at: '2026-12-27T08:40:00.000Z' },
-    { id: 'r4', user_id: 'u1', title: 'Trimly', message: 'Service completed', type: 'queue_update', read: false, metadata: null, created_at: '2026-12-27T08:30:00.000Z' },
-    { id: 'r5', user_id: 'u1', title: 'Trimly', message: 'Queue ticket confirmed', type: 'queue_update', read: false, metadata: null, created_at: '2026-12-27T08:20:00.000Z' }
+    { id: 'r1', user_id: 'u1', title: 'Trimmly', message: 'Refund processed', type: 'queue_update', read: false, metadata: null, created_at: '2026-12-27T09:00:00.000Z' },
+    { id: 'r2', user_id: 'u1', title: 'Trimmly', message: 'Ticket cancelled', type: 'queue_update', read: false, metadata: null, created_at: '2026-12-27T08:50:00.000Z' },
+    { id: 'r3', user_id: 'u1', title: 'Trimmly', message: 'Payment received', type: 'queue_update', read: false, metadata: null, created_at: '2026-12-27T08:40:00.000Z' },
+    { id: 'r4', user_id: 'u1', title: 'Trimmly', message: 'Service completed', type: 'queue_update', read: false, metadata: null, created_at: '2026-12-27T08:30:00.000Z' },
+    { id: 'r5', user_id: 'u1', title: 'Trimmly', message: 'Queue ticket confirmed', type: 'queue_update', read: false, metadata: null, created_at: '2026-12-27T08:20:00.000Z' }
   ];
   const sections = enrichAndFilterNotifications({ rows, filter: 'all', language: 'en', now });
   const enriched = sections.flatMap(s => s.data);

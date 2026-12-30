@@ -143,7 +143,7 @@ export function QueueTicketAnimation({
             <View style={styles.dispenserSlot}>
               <View style={styles.slotLine} />
               <AppText variant="micro" weight="700" style={styles.dispenserLabel}>
-                TRIMLY QUEUE DISPENSER
+                TRIMMLY QUEUE DISPENSER
               </AppText>
             </View>
 

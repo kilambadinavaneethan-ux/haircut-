@@ -1,4 +1,4 @@
-# Trimly Customer introduction
+# Trimmly Customer introduction
 
 [Five-screen overview](preview/intro-overview.png) · [Splash](preview/intro-splash.png) · [Discover](preview/intro-discover.png) · [Queue](preview/intro-live-queue.png) · [Appointment](preview/intro-appointment.png) · [Welcome](preview/intro-welcome.png)
 
@@ -6,7 +6,7 @@ These are Chrome renders of the actual Customer components using simulated nativ
 
 ## What customers see
 
-On a new installation the native splash hands off to a chocolate gradient, warm glow and the supplied golden scissors. The reveal runs from 0 to 350 ms, a moving reflection follows through 750 ms, then the original lettering rises into place by 1,100 ms. “Your style. Your time.” appears by 1,500 ms. The solid monogram has no separate blades, so the highlight travels over the intact artwork. The React view fades into the ready destination over 170 ms.
+On a new installation the native splash hands off to a chocolate gradient, warm glow and the supplied golden scissors. The reveal runs from 0 to 350 ms, a moving reflection follows through 750 ms, then the Trimmly wordmark rises into place by 1,100 ms. “Your style. Your time.” appears by 1,500 ms. The solid monogram has no separate blades, so the highlight travels over the intact artwork. The React view fades into the ready destination over 170 ms.
 
 Restoration and the local completion check run in parallel. Returning users identified during the first 350 ms see a shorter 620 ms reveal. A late result can finish the full sequence. There is no extra hold timer. Reduced motion shows a static lockup. The splash stays mounted only during initial startup.
 
@@ -17,7 +17,7 @@ Restoration and the local completion check run in parallel. Returning users iden
 | Get Started | Existing registration form |
 | Restored session | Existing Customer flow, including location setup where needed |
 | Logout or completed introduction without a session | Existing login form |
-| Settings → About Trimly → Replay Introduction | Full-screen tour with Close and Done, returning to About with the session intact |
+| Settings → About Trimmly → Replay Introduction | Full-screen tour with Close and Done, returning to About with the session intact |
 
 The device stores `trimly_customer_onboarding_completed_v1` under `getStorageNamespace('customer')`. Development, staging and production keep separate completion states. Existing authenticated customers bypass the tour and receive the new flag. An installation upgraded from the older per-account system while signed out can see this introduction once. Read failure falls back to login. If local storage cannot save completion, the tour may return on another cold start.
 
@@ -36,7 +36,7 @@ All four 810 × 1440 WebP images were generated specifically for this introducti
 | `onboarding-appointment.webp` | Original generated stylist working on long waves |
 | `onboarding-welcome.webp` | Original generated portrait of two happy customers |
 | `trimly-mark.png` | Unchanged transparent Golden T scissors salon monogram-2.png supplied by the user |
-| `trimly-lockup.png` | Unchanged transparent Refined Trimly Golden Scissors Logo-1.png supplied by the user. The splash frames the original lettering. |
+| `trimly-lockup.png` | Verify the transparent lockup shows the supplied golden T scissors and both m letters in Trimmly during splash playback. |
 
 The only new dependency is `expo-splash-screen` 58.0.16, matching Expo SDK 58. No changes were made to Home, authentication rules, production environment files, backend schemas, wallets, payments or other applications.
 
@@ -74,7 +74,7 @@ Set-Location -LiteralPath 'D:\my-first-website\hair cut app'
 npm.cmd run staging:customer
 ```
 
-Scan the Metro QR code. If a session is already restored, use **Profile → About Trimly → Replay Introduction**. Restarting Metro or clearing its cache does not reset completion. Use an isolated fresh test install for the true first launch.
+Scan the Metro QR code. If a session is already restored, use **Profile → About Trimmly → Replay Introduction**. Restarting Metro or clearing its cache does not reset completion. Use an isolated fresh test install for the true first launch.
 
 To reproduce the local bundle checks in a separate PowerShell window without backend access, use the following commands. The placeholder settings are only for this export process.
 

@@ -41,12 +41,12 @@ export function EnvironmentBadge() {
 export function EnvironmentConfigErrorScreen({ errors }: { errors: readonly string[] }) {
   return (
     <SafeAreaView style={styles.errorRoot}>
-      <TrimlyLogo variant="transparent" size={76} accessibilityLabel="Trimly" />
+      <TrimlyLogo variant="transparent" size={76} accessibilityLabel="Trimmly" />
       <AppText variant="heading" weight="800" align="center" style={styles.errorTitle}>
         Configuration Error
       </AppText>
       <AppText variant="body" align="center" style={styles.errorBody}>
-        Trimly stopped safely to prevent connecting to the wrong environment or database.
+        Trimmly stopped safely to prevent connecting to the wrong environment or database.
       </AppText>
       <View style={styles.errorBox}>
         {errors.map((err, idx) => (

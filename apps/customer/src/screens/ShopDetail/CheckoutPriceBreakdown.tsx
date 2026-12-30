@@ -17,10 +17,10 @@ import { AppText, Button, ModalSheet, useTheme } from '@quickcut/ui';
 const exactINR = (paise: number) => formatCurrencyINR(paise, 2);
 const FEE_INFO_TITLE_EN = 'Why a convenience fee?';
 const FEE_INFO_DESC_EN =
-  'This small fee helps us maintain and improve Trimly. Thank you for supporting us.';
+  'This small fee helps us maintain and improve Trimmly. Thank you for supporting us.';
 const FEE_INFO_TITLE_TA = 'வசதிக் கட்டணம் ஏன்?';
 const FEE_INFO_DESC_TA =
-  'இந்தச் சிறிய கட்டணம் Trimly செயலியைப் பராமரிக்கவும் மேம்படுத்தவும் உதவுகிறது. உங்கள் ஆதரவுக்கு நன்றி.';
+  'இந்தச் சிறிய கட்டணம் Trimmly செயலியைப் பராமரிக்கவும் மேம்படுத்தவும் உதவுகிறது. உங்கள் ஆதரவுக்கு நன்றி.';
 
 interface CheckoutPriceBreakdownProps {
   breakdown: DualPaymentBreakdown;
@@ -203,7 +203,7 @@ export function CheckoutPriceBreakdown({
           {breakdown.walletCreditsUsedPaise > 0 ? (
             <View style={styles.lineRow}>
               <AppText variant="caption" color="success">
-                {language === 'ta' ? 'Trimly கிரெடிட்ஸ்' : 'Trimly Credits applied'}
+                {language === 'ta' ? 'Trimmly கிரெடிட்ஸ்' : 'Trimmly Credits applied'}
               </AppText>
               <AppText variant="caption" weight="700" color="success">
                 -{exactINR(breakdown.walletCreditsUsedPaise)}
@@ -214,7 +214,7 @@ export function CheckoutPriceBreakdown({
           {breakdown.walletCashUsedPaise > 0 ? (
             <View style={styles.lineRow}>
               <AppText variant="caption" color="success">
-                {language === 'ta' ? 'Trimly பணம்' : 'Trimly Cash applied'}
+                {language === 'ta' ? 'Trimmly பணம்' : 'Trimmly Cash applied'}
               </AppText>
               <AppText variant="caption" weight="700" color="success">
                 -{exactINR(breakdown.walletCashUsedPaise)}
@@ -282,7 +282,7 @@ export function CheckoutPriceBreakdown({
                           : theme.colors.text
                     }}
                   >
-                    Trimly Wallet
+                    Trimmly Wallet
                   </AppText>
                 </TouchableOpacity>
                 <TouchableOpacity

@@ -23,7 +23,7 @@ test('Full wallet refund restores Cash to Cash and Credits to Credits (never con
   assert.equal(plan.razorpayToOriginalPaise, 0);
   assert.equal(plan.ownerReversalPaise, 18000);
   assert.equal(plan.destination, 'trimly_wallet');
-  assert.equal(plan.destinationLabel, 'Trimly Wallet');
+  assert.equal(plan.destinationLabel, 'Trimmly Wallet');
 });
 
 test('Razorpay payment preserves original-source refund unless explicit opt-in consent given', () => {

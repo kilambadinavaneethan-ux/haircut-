@@ -72,12 +72,12 @@ function ThemeGalleryContent({ onBack }: { onBack?: () => void }) {
               icon="arrow-back"
               variant="surface"
               onPress={onBack}
-              accessibilityLabel="Back to Trimly Apps"
+              accessibilityLabel="Back to Trimmly Apps"
             />
           ) : null}
           <View style={styles.titleCol}>
             <AppText variant="title" weight="800">
-              Trimly UI Gallery
+              Trimmly UI Gallery
             </AppText>
             <AppText variant="caption" color="secondary">
               White-Mixed Theme (Linen + Espresso + Gold)
@@ -127,7 +127,7 @@ function ThemeGalleryContent({ onBack }: { onBack?: () => void }) {
           <View style={[styles.rowWrap, styles.sp]}>
             <Avatar name="Alex Miller" size="sm" variant="ink" />
             <Avatar name="Sam Barber" size="md" variant="accent" />
-            <Avatar name="Trimly" size="lg" variant="subtle" />
+            <Avatar name="Trimmly" size="lg" variant="subtle" />
           </View>
         </SectionCard>
 

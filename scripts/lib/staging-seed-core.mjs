@@ -1,5 +1,5 @@
 /**
- * Pure core helpers for Trimly Staging Synthetic Seeding & Safety Validation.
+ * Pure core helpers for Trimmly Staging Synthetic Seeding & Safety Validation.
  * Contains zero network side effects and never prints credentials or secrets.
  */
 import crypto from 'node:crypto';
@@ -124,7 +124,7 @@ const HOLIDAY_REASONS = [
 const REVIEW_COMMENTS = [
   'Very clean salon and courteous staff. Minimal wait time.',
   'Excellent haircut precision and great attention to detail.',
-  'Smooth Trimly queue check-in and on-time service!',
+  'Smooth Trimmly queue check-in and on-time service!',
   'Comfortable ambiance and fair pricing for the quality.',
   'Friendly stylist listened carefully to my styling preference.'
 ];
@@ -450,7 +450,7 @@ function istTimestamp(dateStr, hour, minute = 0) {
 }
 
 /**
- * Builds the complete, deterministic, constraint-safe synthetic dataset for Trimly staging.
+ * Builds the complete, deterministic, constraint-safe synthetic dataset for Trimmly staging.
  * Guarantees:
  * - Exact target counts across all 12 entity types
  * - 8 Tamil Nadu cities

@@ -419,7 +419,7 @@ test('Staff badges, Notifications & Monorepo wiring contracts (Scenarios 9–16,
   assert.ok(breakdownSrc.includes('Why a convenience fee?'));
   assert.ok(
     breakdownSrc.includes(
-      'This small fee helps us maintain and improve Trimly. Thank you for supporting us.'
+      'This small fee helps us maintain and improve Trimmly. Thank you for supporting us.'
     )
   );
   assert.ok(breakdownSrc.includes('FREE'));

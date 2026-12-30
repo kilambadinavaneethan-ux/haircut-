@@ -526,7 +526,7 @@ export function LiveQueueScreen({
                 : 'Your payment is being verified.'}
             </AppText>
             <AppText variant="body" color="secondary">
-              {pendingOrder.shop?.name || 'Trimly Shop'} ·{' '}
+              {pendingOrder.shop?.name || 'Trimmly Shop'} ·{' '}
               {formatCurrencyINR(pendingOrder.amount_paise)}
             </AppText>
             <AppText variant="caption" color="secondary">
@@ -644,7 +644,7 @@ export function LiveQueueScreen({
         )}
         {campaign && hasContent && (
           <Text style={{ textAlign: 'center', fontSize: 12, color: colors.muted }}>
-            Background photo · Trimly collection
+            Background photo · Trimmly collection
           </Text>
         )}
       </Animated.ScrollView>

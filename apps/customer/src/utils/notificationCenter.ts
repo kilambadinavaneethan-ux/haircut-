@@ -155,7 +155,7 @@ export function getCategoryIcon(category: NotificationCategory): IoniconName {
 
 /**
  * Resolves a meaningful event-specific icon & title when backend rows carry generic
- * titles such as "Trimly" or "QuickCut". Never fabricates amounts or salon details.
+ * titles such as "Trimmly" or "QuickCut". Never fabricates amounts or salon details.
  */
 export function resolveNotificationPresentation(
   row: Pick<CustomerNotificationRow, 'title' | 'message' | 'type' | 'metadata'>,
@@ -163,13 +163,21 @@ export function resolveNotificationPresentation(
   language: Language = 'en'
 ): { title: string; message: string; icon: IoniconName } {
   const isTa = language === 'ta';
-  const rawTitle = normalizeCurrencyInMessage((row.title || '').trim());
-  const rawMsg = normalizeCurrencyInMessage((row.message || '').trim());
+  const isLegacyTopUp =
+    row.type === 'wallet_update' &&
+    row.title === 'Trimly Wallet Credited' &&
+    /^wallet_topup:[0-9a-f-]{36}:captured$/i.test(String(row.metadata?.event_key ?? ''));
+  const title = isLegacyTopUp ? 'Trimmly Wallet Credited' : row.title;
+  const message = isLegacyTopUp
+    ? row.message.replace(/ added to your Trimly Wallet\.$/, ' added to your Trimmly Wallet.')
+    : row.message;
+  const rawTitle = normalizeCurrencyInMessage((title || '').trim());
+  const rawMsg = normalizeCurrencyInMessage((message || '').trim());
   const lowerTitle = rawTitle.toLowerCase();
   const lowerMsg = rawMsg.toLowerCase();
   const lowerType = (row.type || '').toLowerCase();
   const isGenericTitle =
-    !rawTitle || lowerTitle === 'trimly' || lowerTitle === 'quickcut' || lowerTitle === 'notification';
+    !rawTitle || lowerTitle === 'trimmly' || lowerTitle === 'trimly' || lowerTitle === 'quickcut' || lowerTitle === 'notification';
 
   // Specific event detection strictly from real backend fields
   if (lowerMsg.includes('refund processed') || lowerMsg.includes('refund completed') || lowerType.includes('refund_completed')) {
@@ -257,7 +265,7 @@ function getFallbackTitleForCategory(category: NotificationCategory, isTa: boole
       return isTa ? 'சிறப்பு சலுகை' : 'Special Offer';
     case 'updates':
     default:
-      return isTa ? 'Trimly அறிவிப்பு' : 'Trimly Update';
+      return isTa ? 'Trimmly அறிவிப்பு' : 'Trimmly Update';
   }
 }
 

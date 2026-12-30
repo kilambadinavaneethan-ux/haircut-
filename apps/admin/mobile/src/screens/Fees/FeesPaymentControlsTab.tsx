@@ -50,7 +50,7 @@ const SWITCH_ITEMS: ReadonlyArray<{
   { key: 'payAtSalonEnabled', label: 'Pay at Salon', desc: 'Collect convenience fee now, service at salon' },
   { key: 'fullOnlinePaymentEnabled', label: 'Full Online Payment', desc: 'Requires verified salon merchant account' },
   { key: 'convenienceFeeEnabled', label: 'Convenience Fee', desc: 'When OFF, booking fee displays as FREE' },
-  { key: 'customerWalletPaymentsEnabled', label: 'Customer Wallet Payments', desc: 'Allow Trimly Cash payments' },
+  { key: 'customerWalletPaymentsEnabled', label: 'Customer Wallet Payments', desc: 'Allow Trimmly Cash payments' },
   { key: 'partialWalletPaymentsEnabled', label: 'Partial Wallet Payments', desc: 'Allow wallet + Razorpay split payment' },
   { key: 'promoCreditUsageEnabled', label: 'Promotional Credit Usage', desc: 'Fee-only unless service funding enabled' },
   { key: 'ownerEarningsWalletEnabled', label: 'Owner Earnings Wallet', desc: 'Maintain isolated salon owner ledgers' },
@@ -78,7 +78,7 @@ const WALLET_BOOKING_SWITCHES: ReadonlyArray<{
   { key: 'walletRazorpaySplitEnabled', label: 'Wallet + Razorpay Split', desc: 'Allow partial wallet + Razorpay checkout' },
   { key: 'customWalletAmountEnabled', label: 'Custom Wallet Amount', desc: 'Let customers choose exact rupee deduction' },
   { key: 'promoCreditUsageEnabled', label: 'Promotional Credit Payments', desc: 'Fee-only unless service funding enabled' },
-  { key: 'promoCreditsAllowedForServices', label: 'Promo Credits for Services', desc: 'Funded strictly by Trimly promo budget' },
+  { key: 'promoCreditsAllowedForServices', label: 'Promo Credits for Services', desc: 'Funded strictly by Trimmly promo budget' },
   { key: 'walletRefundsEnabled', label: 'Wallet Refunds', desc: 'Restore eligible cash & credits on cancellation' }
 ];
 
@@ -230,7 +230,7 @@ export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | n
 
       <ExpandableSection
         title="Platform Financial Separation"
-        subtitle="Gross collections vs owner earnings vs net Trimly revenue"
+        subtitle="Gross collections vs owner earnings vs net Trimmly revenue"
         badgeText={controls.razorpayRouteEnabled ? 'Route Active' : 'Route Off'}
         defaultExpanded
       >
@@ -243,7 +243,7 @@ export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | n
             {[
               { label: 'Gross Customer Collections', val: overview.gross_customer_collections_paise },
               { label: 'Salon Owner Earnings (Service)', val: overview.total_service_value_paise },
-              { label: 'Trimly Gross Convenience Fees', val: overview.trimly_gross_fees_paise },
+              { label: 'Trimmly Gross Convenience Fees', val: overview.trimly_gross_fees_paise },
               { label: 'Gateway Charges', val: overview.gateway_charges_paise },
               { label: 'Taxes on Gateway Fees', val: overview.taxes_on_gateway_paise },
               { label: 'Refunds Processed', val: overview.refunds_paise },
@@ -386,7 +386,7 @@ export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | n
           <View style={{ flex: 1, gap: 2 }}>
             <AppText variant="caption" weight="700">Automatic Wallet Refunds</AppText>
             <AppText variant="micro" color="secondary">
-              Restore eligible wallet-funded bookings back to Trimly Wallet
+              Restore eligible wallet-funded bookings back to Trimmly Wallet
             </AppText>
           </View>
           <Switch

@@ -12,7 +12,7 @@ export interface CustomerNavTabItem {
 }
 
 /**
- * Single source of truth for Trimly Customer App bottom navigation (4 tabs).
+ * Single source of truth for Trimmly Customer App bottom navigation (4 tabs).
  * Icons use Ionicons with consistent outline (inactive) <-> filled (active) pairing.
  */
 export const CUSTOMER_NAV_TABS: readonly CustomerNavTabItem[] = [

@@ -21,7 +21,7 @@ import {
 
 const ROOT_DIR = path.resolve(__dirname, '../../..');
 
-test('Trimly Score validates weights sum to 100% and normalizes missing metrics without 0/100 penalties', () => {
+test('Trimmly Score validates weights sum to 100% and normalizes missing metrics without 0/100 penalties', () => {
   assert.equal(validateWeightsTotal100(DEFAULT_SALON_SCORE_WEIGHTS as unknown as Record<string, number>), true);
   assert.equal(
     validateWeightsTotal100({ ...DEFAULT_SALON_SCORE_WEIGHTS, service_quality: 40 } as unknown as Record<string, number>),

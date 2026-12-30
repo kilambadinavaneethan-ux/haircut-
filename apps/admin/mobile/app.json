@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Trimly Admin",
+    "name": "Trimmly Admin",
     "slug": "quickcut-admin-mobile",
     "version": "1.0.0",
     "scheme": "quickcut-admin",
@@ -19,7 +19,7 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Trimly Admin uses your current location to center the salon map on your position."
+        "NSLocationWhenInUseUsageDescription": "Trimmly Admin uses your current location to center the salon map on your position."
       }
     },
     "android": {

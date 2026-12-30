@@ -334,8 +334,8 @@ export function SalonLogoManager({
       title: imageType === 'logo' ? 'Remove salon logo?' : 'Remove shop cover photo?',
       message:
         imageType === 'logo'
-          ? 'Your salon will display its Trimly initials until a new logo is approved. Your cover photo will not be affected.'
-          : 'Your salon card will use the Trimly brown background until a new cover photo is approved. Your logo will not be affected.',
+          ? 'Your salon will display its Trimmly initials until a new logo is approved. Your cover photo will not be affected.'
+          : 'Your salon card will use the Trimmly brown background until a new cover photo is approved. Your logo will not be affected.',
       confirmLabel: 'Remove',
       cancelLabel: 'Cancel',
       destructive: true,

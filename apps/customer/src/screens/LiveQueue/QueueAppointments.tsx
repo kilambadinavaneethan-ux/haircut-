@@ -80,7 +80,7 @@ export function QueueAppointments({ items, featured, now, onQr, onHistory }: Pro
                   <SalonPhoto item={item} />
                   <View style={{ flex: 1, gap: 4 }}>
                     <Text style={{ color: c.ink, fontSize: 18, fontWeight: '600' }}>
-                      {item.shop?.name || 'Trimly Salon'}
+                      {item.shop?.name || 'Trimmly Salon'}
                     </Text>
                     <Text style={muted}>
                       {day} · {time}

@@ -18,7 +18,7 @@ interface TopHeaderBarProps {
 const TAB_TITLES: Record<OwnerTabKey, string> = {
   overview: 'Shop Overview',
   queue: 'Live Queue Monitor',
-  wallet: 'Trimly Business Wallet',
+  wallet: 'Trimmly Business Wallet',
   services: 'Services & Pricing',
   staff: 'Barbers & Staff Team',
   settings: 'Shop Settings'

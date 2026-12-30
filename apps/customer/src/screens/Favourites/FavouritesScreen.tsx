@@ -280,7 +280,7 @@ export function FavouritesScreen({
                 distLabel
               ]
                 .filter(Boolean)
-                .join(' · ') || 'Trimly Salon';
+                .join(' · ') || 'Trimmly Salon';
             return (
               <View style={styles.metaRow}>
                 {hasRating ? <Ionicons name="star" size={12} color={theme.colors.accent} /> : null}

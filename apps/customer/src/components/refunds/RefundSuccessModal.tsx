@@ -28,7 +28,7 @@ export function RefundSuccessModal({
   refundAmountPaise,
   previousBalancePaise,
   newBalancePaise,
-  destinationLabel = 'Trimly Wallet',
+  destinationLabel = 'Trimmly Wallet',
   onViewWallet,
   onBookAgain,
   onClose

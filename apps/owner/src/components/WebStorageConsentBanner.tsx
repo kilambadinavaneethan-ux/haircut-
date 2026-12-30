@@ -170,7 +170,7 @@ export function WebStorageConsentBanner({
             </h2>
             <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16 }}>
               Version {COMPLIANCE_STORAGE_CONSENT_VERSION}. No third-party ad or tracking cookies
-              are set by Trimly.
+              are set by Trimmly.
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 18 }}>

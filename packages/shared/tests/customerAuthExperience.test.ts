@@ -9,7 +9,7 @@ function readText(relPath: string): string {
   return fs.readFileSync(path.join(ROOT, relPath), 'utf8');
 }
 
-test('official bundled Trimly customer auth logo assets exist and are valid PNGs', () => {
+test('official bundled Trimmly customer auth logo assets exist and are valid PNGs', () => {
   const files = [
     'apps/customer/assets/branding/trimly-logo-transparent.png',
     'apps/customer/assets/branding/trimly-logo-original.png',
@@ -46,7 +46,7 @@ test('Customer native splash and fallback use the same chocolate background and 
   assert.equal(appJson.expo.android.adaptiveIcon.backgroundColor, '#371A14');
 });
 
-test('customer AuthScreen uses exact Trimly logo, required gender without prefer_not_to_say, no role selector, and no hardcoded password', () => {
+test('customer AuthScreen uses exact Trimmly logo, required gender without prefer_not_to_say, no role selector, and no hardcoded password', () => {
   const authScreen = readText('apps/customer/src/screens/Auth/AuthScreen.tsx');
   const authTheme = readText('apps/customer/src/screens/Auth/authTheme.ts');
   const authService = readText('apps/customer/src/services/authService.ts');
@@ -61,7 +61,8 @@ test('customer AuthScreen uses exact Trimly logo, required gender without prefer
   assert.ok(authTheme.includes("darkChocolate: '#371A14'"));
   assert.ok(authTheme.includes("premiumGold: '#E2B768'"));
   assert.ok(authTheme.includes("creamBg: '#FBF8F2'"));
-  assert.ok(authTheme.includes('Less waiting. More styling.'));
+  assert.ok(authTheme.includes('brandName: BRAND.name'));
+  assert.ok(authTheme.includes('splashTagline: BRAND.tagline'));
 
   // Required gender with 3 options (Male, Female, Other) and no Prefer not to say
   assert.ok(authScreen.includes('requireGender: true'));

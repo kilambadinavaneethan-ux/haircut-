@@ -28,7 +28,7 @@ export interface SalonCoverPhotoProps {
 }
 
 /**
- * Reusable Trimly salon cover photo & logo media header.
+ * Reusable Trimmly salon cover photo & logo media header.
  * Strictly enforces the 4 fallback cases:
  *  - both: cover photo + optional overlapping circular logo (bottom-left)
  *  - logo_only: dark brown background + centered logo (never duplicated)

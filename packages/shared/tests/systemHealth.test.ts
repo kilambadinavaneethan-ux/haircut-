@@ -153,7 +153,7 @@ describe('Internal System Health, Monitoring & Diagnostics', () => {
       failingServices: [{ display_name: 'QR Service', status: 'warning', last_error_summary: 'email=a@b.com failed' }],
       topErrors: []
     });
-    assert.ok(report.includes('TRIMLY SYSTEM DIAGNOSTIC REPORT'));
+    assert.ok(report.includes('TRIMMLY SYSTEM DIAGNOSTIC REPORT'));
     assert.ok(!report.includes('a@b.com'));
   });
 
@@ -197,7 +197,7 @@ describe('Internal System Health, Monitoring & Diagnostics', () => {
       assert.ok(!ui.toLowerCase().includes(banned), `Unexpected external SaaS ${banned}`);
       assert.ok(!fn.toLowerCase().includes(banned), `Unexpected external SaaS ${banned}`);
     }
-    assert.ok(ui.includes('Unable to connect to Trimly servers.'));
+    assert.ok(ui.includes('Unable to connect to Trimmly servers.'));
     assert.ok(ui.includes('Run Full Health Check'));
     assert.ok(ui.includes('Copy Diagnostic Report'));
   });

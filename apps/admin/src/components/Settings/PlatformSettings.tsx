@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  ACTIVE_SUPPORT_EMAIL,
   callSupabaseRpc,
   getSupabaseClient,
   type ServiceAudience,
@@ -24,10 +25,10 @@ export function PlatformSettings({ adminId }: PlatformSettingsProps) {
 
   // Browser-local UI preferences
   const [brandName, setBrandName] = useState(
-    () => localStorage.getItem('qc_setting_brand_name') || 'Trimly'
+    () => localStorage.getItem('qc_setting_brand_name') || 'Trimmly'
   );
   const [supportEmail, setSupportEmail] = useState(
-    () => localStorage.getItem('qc_setting_support_email') || 'support@quickcut.com'
+    () => localStorage.getItem('qc_setting_support_email') || ACTIVE_SUPPORT_EMAIL
   );
   const [savedSuccess, setSavedSuccess] = useState(false);
 
