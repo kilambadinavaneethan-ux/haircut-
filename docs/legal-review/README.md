@@ -6,6 +6,9 @@
 | --- | --- | --- |
 | privacy_policy | [Privacy Policy](privacy-en.md) | 1.1.0 |
 | terms_conditions | [Terms and Conditions](terms-en.md) | 1.1.0 |
+| cancellation_refund_policy | [Cancellation and Refund Policy](refund-en.md) | 1.1.0 |
+| wallet_policy | [Wallet Policy](wallet-en.md) | 1.1.0 |
+| cookie_policy | [Cookie Policy](cookie-en.md) | 1.1.0 |
 
 ## Decisions before approval
 
@@ -31,11 +34,13 @@
 
 - Check the [Digital Personal Data Protection Act](https://www.indiacode.nic.in/bitstream/123456789/22037/1/a2023-22.pdf), [commencement notification](https://www.meity.gov.in/static/uploads/2025/11/cc217843dc3bcb37b2b05bcc3b4e031f.pdf#page=2) and [2025 Rules and corrigendum](https://www.meity.gov.in/documents/act-and-policies/digital-personal-data-protection-rules-2025-gDOxUjMtQWa?pageTitle=Digital-Personal-Data-Protection-Rules-2025%3B). Commencement is phased. Determine which provisions, transitional privacy rules and complaint routes apply on the release date.
 - Check the [Consumer Protection (E-Commerce) Rules](https://consumeraffairs.gov.in/public/upload/files/E%20commerce%20rules_1732703966.pdf#page=9) and amendments for applicability, operator and salon disclosures, cancellation parity, complaint acknowledgement and redress. If rule 4(5) applies, check the 48-hour acknowledgement and one-month redress requirements against the app's 30-day wording. Confirm the [National Consumer Helpline](https://consumerhelpline.gov.in/) reference.
-- Obtain specific advice on wallet classification, payment handling and employment practices. This packet does not certify compliance.
+- Review the [RBI prepaid instrument guidance](https://rbi.org.in/SCRIPTs/FAQDisplay.aspx?Id=126) with payments counsel before enabling funded balances or gift cards. Confirm the issuer and merchant arrangements. Compare the [wallet screen](../../apps/customer/src/screens/Wallet/WalletScreen.tsx) with actual expiry, redemption and closure processes. Do not infer authorisation from the app interface.
+- Check [Cloudflare clearance settings](https://developers.cloudflare.com/cloudflare-challenges/concepts/clearance/) and deployed browser storage. Record the actual cookie names and lifetimes for each enabled feature. Compare the [theme control](../../apps/website/src/components/Chrome.tsx) and enquiry flows against that inventory.
+- Obtain specific advice on payment handling and employment practices. This packet does not certify compliance.
 
 ## English-only publication dependency
 
-For a private website preview, run `npm run review:policies` from the repository root. Open [Privacy Policy](http://127.0.0.1:3014/privacy-policy) or [Terms and Conditions](http://127.0.0.1:3014/terms) on this PC. Stop the server with Ctrl+C and restart it after editing a draft. Keep the preview on this PC. The regular website build does not import these drafts.
+For a private website preview, run `npm run review:policies` from the repository root. Open [Privacy Policy](http://127.0.0.1:3014/privacy-policy), [Terms and Conditions](http://127.0.0.1:3014/terms), [Cancellations and refunds](http://127.0.0.1:3014/refund-policy), [Wallet](http://127.0.0.1:3014/wallet-policy) or [Cookies](http://127.0.0.1:3014/cookie-policy) on this PC. Stop the server with Ctrl+C and restart it after editing a draft. Keep the preview on this PC. The regular website build does not import these drafts.
 
 If the public site says a document is unavailable, check the **website** Pages project separately from the dashboards. Check the [deployment settings](../TRIMMLY_CLOUDFLARE_DEPLOYMENT.md) for the intended environment, including both `VITE_SUPABASE_URL` and the matching `VITE_SUPABASE_PUBLISHABLE_KEY`. They are embedded at build time. A change requires a new approved website build and deployment. Confirm the public policy reader is installed and an approved version is published and effective in that same environment. Never point the live site at test data.
 

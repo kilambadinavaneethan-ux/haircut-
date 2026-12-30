@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { LegalDocType } from '../../../../packages/shared/src/utils/compliance';
+import { policies, routes } from '../routes';
 
 type Policy = {
   doc_type: LegalDocType;
@@ -50,14 +51,17 @@ declare const __LOCAL_POLICY_DRAFTS__: Partial<
 export function PolicyPage({ type }: { type: LegalDocType }) {
   if (import.meta.env.DEV && typeof __LOCAL_POLICY_DRAFTS__ !== 'undefined') {
     const draft = __LOCAL_POLICY_DRAFTS__[type];
-    const privacy = type === 'privacy_policy';
     if (draft)
       return (
         <article className="wrap narrow section draft-review">
           <p className="offline">{draft.notice}</p>
-          <a href={privacy ? '/terms' : '/privacy-policy'} className="under">
-            {privacy ? 'Review terms and conditions' : 'Review privacy policy'} →
-          </a>
+          <nav aria-label="Review other drafts">
+            {Object.entries(policies).map(([path, other]) =>
+              other !== type && __LOCAL_POLICY_DRAFTS__[other] ? (
+                <a key={path} href={path} className="under">{routes[path][0]}</a>
+              ) : null
+            )}
+          </nav>
           {draft.body.split('\n\n').map((block, index) => {
             if (block.startsWith('## ')) return <h2 key={index}>{block.slice(3)}</h2>;
             if (block.startsWith('- '))

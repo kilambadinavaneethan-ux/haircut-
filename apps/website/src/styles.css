@@ -690,6 +690,11 @@ dialog .btn {
   max-width: none;
   overflow-wrap: anywhere;
 }
+.draft-review nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
 .draft-review h2 {
   font-size: clamp(1.65rem, 3vw, 2.2rem);
   margin: 2.5rem 0 1rem;

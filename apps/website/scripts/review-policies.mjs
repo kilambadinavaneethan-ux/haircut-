@@ -22,7 +22,10 @@ const server = await createServer({
   define: {
     __LOCAL_POLICY_DRAFTS__: JSON.stringify({
       privacy_policy: readDraft('privacy'),
-      terms_conditions: readDraft('terms')
+      terms_conditions: readDraft('terms'),
+      cancellation_refund_policy: readDraft('refund'),
+      wallet_policy: readDraft('wallet'),
+      cookie_policy: readDraft('cookie')
     })
   },
   server: {
@@ -35,4 +38,5 @@ const server = await createServer({
 });
 await server.listen();
 console.log('Private drafts only. Restart after editing the review files.');
-console.log('http://127.0.0.1:3014/privacy-policy\nhttp://127.0.0.1:3014/terms');
+for (const path of ['privacy-policy', 'terms', 'refund-policy', 'wallet-policy', 'cookie-policy'])
+  console.log('http://127.0.0.1:3014/' + path);
