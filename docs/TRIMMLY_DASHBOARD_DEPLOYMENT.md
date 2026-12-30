@@ -11,7 +11,7 @@ Follow the [Cloudflare Pages setup](TRIMMLY_CLOUDFLARE_DEPLOYMENT.md) for both p
 | Owner | `owner.trimmly.in` | `npm run build:shared && npm run build:owner` | `apps/owner/dist` |
 | Admin | `admin.trimmly.in` | `npm run build:shared && npm run build:admin` | `apps/admin/dist` |
 
-In each dashboard output, verify `index.html`, `_headers`, `_redirects` and assets. Both callback routes use internal 200 rewrites to index.html. Do not copy the website's top-level 404.html into either dashboard. It would disable [Pages SPA fallback](https://developers.cloudflare.com/pages/configuration/serving-pages/). Verify the HTML robots directive and [static headers](https://developers.cloudflare.com/pages/configuration/headers/) include noindex. Keep Admin out of public navigation and the sitemap. Enforce real permissions at the server.
+In each dashboard output, verify `index.html`, `_headers` and assets. Do not add a `_redirects` rewrite to `/index.html` (Cloudflare Pages turns it into a 308 redirect to `/`, stripping callback paths) and do not copy the website's top-level `404.html` into either dashboard — without `404.html`, [Pages SPA fallback](https://developers.cloudflare.com/pages/configuration/serving-pages/) automatically serves `index.html` with HTTP 200 while preserving `/reset-password` and `/auth/callback`. Verify the HTML robots directive and [static headers](https://developers.cloudflare.com/pages/configuration/headers/) include noindex. Keep Admin out of public navigation and the sitemap. Enforce real permissions at the server.
 
 ## 2. Configure each project separately
 
