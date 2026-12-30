@@ -35,6 +35,10 @@
 
 ## English-only publication dependency
 
+For a private website preview, run `npm run review:policies` from the repository root. Open [Privacy Policy](http://127.0.0.1:3014/privacy-policy) or [Terms and Conditions](http://127.0.0.1:3014/terms) on this PC. Stop the server with Ctrl+C and restart it after editing a draft. Keep the preview on this PC. The regular website build does not import these drafts.
+
+If the public site says a document is unavailable, check the **website** Pages project separately from the dashboards. Check the [deployment settings](../TRIMMLY_CLOUDFLARE_DEPLOYMENT.md) for the intended environment, including both `VITE_SUPABASE_URL` and the matching `VITE_SUPABASE_PUBLISHABLE_KEY`. They are embedded at build time. A change requires a new approved website build and deployment. Confirm the public policy reader is installed and an approved version is published and effective in that same environment. Never point the live site at test data.
+
 The website displays English fields only. The current Admin validator and database constraints require a second language for each draft. Before entering new English-only versions, prepare and test an optional-translation workflow in staging under separate release approval. Preserve existing versions, consent records and review checks. Do not duplicate English into translation fields or enter placeholder text.
 
 ## Controlled handoff

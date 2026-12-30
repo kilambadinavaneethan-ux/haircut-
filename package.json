@@ -77,6 +77,7 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,css,md}\"",
     "clean": "rimraf **/node_modules **/dist **/.expo",
     "dev:website": "npm run dev --workspace=@quickcut/website",
+    "review:policies": "node apps/website/scripts/review-policies.mjs",
     "build:website": "npm run build --workspace=@quickcut/website",
     "preview:website": "npm run preview --workspace=@quickcut/website",
     "typecheck:website": "npm run typecheck --workspace=@quickcut/website",

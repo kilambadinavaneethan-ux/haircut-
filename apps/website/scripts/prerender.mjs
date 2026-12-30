@@ -24,6 +24,11 @@ await writeFile(
     ? 'User-agent: *\nAllow: /\nSitemap: ' + origin + '/sitemap.xml\n'
     : 'User-agent: *\nDisallow: /\n'
 );
+if (!config.url || !config.key) {
+  console.warn(
+    'Policy pages are offline. Set both VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY for the website and rebuild to read published policies.'
+  );
+}
 const challenge = config.enabled ? 'https://challenges.cloudflare.com' : '';
 const headers = [
   '/*',

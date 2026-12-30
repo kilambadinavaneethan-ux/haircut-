@@ -43,12 +43,43 @@ export async function loadPolicy(type: LegalDocType, signal: AbortSignal) {
   const data: unknown = await response.json();
   return isPublic(data, type) ? data : null;
 }
+declare const __LOCAL_POLICY_DRAFTS__: Partial<
+  Record<LegalDocType, { notice: string; body: string }>
+>;
+
 export function PolicyPage({ type }: { type: LegalDocType }) {
+  if (import.meta.env.DEV && typeof __LOCAL_POLICY_DRAFTS__ !== 'undefined') {
+    const draft = __LOCAL_POLICY_DRAFTS__[type];
+    const privacy = type === 'privacy_policy';
+    if (draft)
+      return (
+        <article className="wrap narrow section draft-review">
+          <p className="offline">{draft.notice}</p>
+          <a href={privacy ? '/terms' : '/privacy-policy'} className="under">
+            {privacy ? 'Review terms and conditions' : 'Review privacy policy'} →
+          </a>
+          {draft.body.split('\n\n').map((block, index) => {
+            if (block.startsWith('## ')) return <h2 key={index}>{block.slice(3)}</h2>;
+            if (block.startsWith('- '))
+              return (
+                <ul key={index}>
+                  {block.split('\n').map((item, i) => <li key={i}>{item.slice(2)}</li>)}
+                </ul>
+              );
+            return <p key={index}>{block}</p>;
+          })}
+        </article>
+      );
+  }
+  return <PublishedPolicy key={type} type={type} />;
+}
+
+function PublishedPolicy({ type }: { type: LegalDocType }) {
   const [data, setData] = useState<Policy | null>(null);
-  const [state, setState] = useState('This document is currently unavailable.');
+  const [state, setState] = useState('This document is currently unavailable. Please contact us if you need a copy.');
   const [retry, setRetry] = useState(0);
   useEffect(() => {
-    if (!__SITE__.key) return;
+    if (!__SITE__.url || !__SITE__.key) return;
     const c = new AbortController();
     setState('Checking for the published version…');
     const timeout = setTimeout(() => c.abort(), 10000);
