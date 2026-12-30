@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BRAND, getSupabaseClient } from '@quickcut/shared';
-import { AppText, SegmentedControl, showConfirmDialog, useTheme, trimlyAlert } from '@quickcut/ui';
+import { AppText, SegmentedControl, showConfirmDialog, useTheme, trimlyAlert, openWebsite } from '@quickcut/ui';
 import { Wordmark } from '../../components/Brand';
 import { CustomerOnboarding } from '../Auth/CustomerOnboarding';
 import { useTrimlyAnimationsOptional } from '../../components/animations';
@@ -600,6 +600,8 @@ export function HelpSupportView({
         onPress={onOpenFeedback}
       />
       <SettingsRow icon="mail-outline" title="Contact Trimmly team" onPress={onContactTeam} />
+      <SettingsRow icon="globe-outline" title="Online help centre" onPress={() => void openWebsite('help')} />
+      <SettingsRow icon="open-outline" title="Website contact form" onPress={() => void openWebsite('contact')} />
       <SettingsRow
         icon="qr-code-outline"
         title="How check-in works"
@@ -650,6 +652,7 @@ export function AboutQuickCutView({ appVersion, onOpenGuide }: AboutQuickCutView
       </View>
 
       <SettingsSection>
+        <SettingsRow icon="globe-outline" title="Visit trimmly.in" onPress={() => void openWebsite('home')} />
         <SettingsRow
           icon="play-circle-outline"
           title="Replay Introduction"

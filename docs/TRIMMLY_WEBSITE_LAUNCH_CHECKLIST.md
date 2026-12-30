@@ -1,6 +1,15 @@
 # Trimmly website launch checklist
 
-**Local release candidate. Public launch has not been authorized.** Use the [implementation guide](TRIMMLY_WEBSITE_IMPLEMENTATION_PLAN.md) for local test commands and the [security checklist](TRIMMLY_WEBSITE_SECURITY_CHECKLIST.md) before staging.
+**Public endpoints observed. Production readiness is unverified.** Use the [implementation guide](TRIMMLY_WEBSITE_IMPLEMENTATION_PLAN.md) for local test commands and the [security checklist](TRIMMLY_WEBSITE_SECURITY_CHECKLIST.md) before promotion.
+
+## Public endpoint recheck
+
+Use [Release settings](TRIMMLY_RELEASE_SETTINGS.md) for the current staging decision and the future production gates. The changes below are local until deployed.
+
+- The apex, help, contact, about, partner and delete-account routes returned 200. An unknown path returned 404. The www host redirected with 302 and preserved the tested /help path.
+- Both dashboard sign-in screens rendered in Chrome. Both public bundles referenced the staging API origin. Keep test accounts separate from real accounts. Restrict staging access before sharing with customers. No login, registration or recovery flow was submitted.
+- The public site still has noindex and disallows crawling. Its Owner Login link resolves to /partner#login. Privacy and terms returned unavailable text in initial HTML. Verify the approved rendered documents and intake before enabling indexing. Leave dashboard indexing disabled.
+- Before promoting either dashboard, recheck its build environment, authentication and role isolation. Update packages/shared/src/config/website.ts and its tests in the same release. Stop or retire older staging clients before repointing a shared hostname. Only enable the public Owner Login destination after approving the production dashboard. Keep Admin out of website navigation.
 
 | Status | Scope | Release requirement |
 | --- | --- | --- |
@@ -11,7 +20,7 @@
 | Requires professional legal review | Policies, data retention, contact consent, grievance process, artwork rights, wallet and refund language | Record approvals and effective versions through the existing workflow. Do not enable wallet-only refunds. |
 | Blocked | Public intake, final photography clearance and production Admin assurance | Enquiries require a current reviewed privacy policy, configured backend and staffed inbox. Clear or replace artwork. Resolve and test the Admin second factor before launch. |
 
-## Local verification evidence
+## Original local verification evidence before the public endpoint recheck
 
 - The website build rendered 12 HTML documents including the custom error page. Default indexing is off. Vite preview returned HTTP 200 for home, contact and privacy and 404 for an unknown path.
 - Browser checks exercised 12 routes in light and dark at 320, 375, 390, 430, 768, 1024, 1366, 1440 and 1920 CSS pixels. All 216 layout cases passed. The test checked 41 internal destinations, image decoding, menu and download interactions, ticket progression, appointment preview, FAQ, theme persistence and unavailable submissions. Automated axe checks ran at desktop size in both themes. This is not a WCAG certification.
@@ -25,7 +34,7 @@
 1. Confirm the Trimmly display name, legal entity, registered address, support mailbox, phone, grievance officer name, email and phone, and applicable GSTIN, CIN or registrations. Check the About and Contact pages with verified inputs. Do not publish placeholders.
 2. Confirm rights for the supplied AI hero and all existing image assets or replace them with licensed photos. Keep the artwork gate closed until this review is complete.
 3. Verify approved English policy text, dates, contact handling, deletion instructions and support triage. Ensure withdrawal of a policy stops new intake. Test account deletion in the existing app using authorized synthetic data.
-4. Check the Admin second factor. The existing sign-in form displays a code field but the sign-in service submits only email and password. Verify provider enforcement and complete any necessary MFA integration before granting production access. Warn web users that per-tab session storage can require a fresh sign-in.
+4. The hosted Admin form still has no active second factor. The local web client now verifies TOTP and session assurance. Confirm enrollment, recovery, provider enforcement and server-side permissions before granting production access. Warn web users that per-tab session storage can require a fresh sign-in.
 5. Validate custom host redirects, reset emails, external links, security headers and crawler exclusions on an approved staging deployment. Check low bandwidth and keyboard navigation, Android Chrome and iOS Safari. Review the rollback plan before enabling public indexing.
 
 ## Guides

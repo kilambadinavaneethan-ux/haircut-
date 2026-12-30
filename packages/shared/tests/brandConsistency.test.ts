@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { WEBSITE_LINKS, stagingDashboardUrl } from '../src/config/website';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,6 +11,19 @@ import { resolveNotificationPresentation } from '../../../apps/customer/src/util
 
 const root = path.resolve(__dirname, '../../..');
 const read = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
+
+test('public website links and environment separation for staging dashboards', () => {
+  assert.deepEqual(WEBSITE_LINKS, {
+    home: 'https://trimmly.in', about: 'https://trimmly.in/about',
+    help: 'https://trimmly.in/help', contact: 'https://trimmly.in/contact'
+  });
+  for (const role of ['admin', 'owner'] as const) {
+    assert.equal(stagingDashboardUrl(role, null), null);
+    assert.equal(stagingDashboardUrl(role, { env: 'production', supabaseProjectRef: KNOWN_STAGING_PROJECT_REF }), null);
+    assert.equal(stagingDashboardUrl(role, { env: 'development', supabaseProjectRef: KNOWN_PRODUCTION_PROJECT_REF }), null);
+    assert.equal(stagingDashboardUrl(role, { env: 'staging', supabaseProjectRef: KNOWN_STAGING_PROJECT_REF }), 'https://' + role + '.trimmly.in');
+  }
+});
 
 test('Public names, wallet products and planned destinations', () => {
   assert.equal(BRAND.name, 'Trimmly');

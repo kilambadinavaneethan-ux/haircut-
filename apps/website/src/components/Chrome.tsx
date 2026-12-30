@@ -19,7 +19,7 @@ function Logo() {
 function OwnerLink() {
   return (
     <a href={__SITE__.owner || '/partner#login'}>
-      Owner Login <span aria-hidden="true">↗</span>
+      {__SITE__.owner ? 'Owner Login' : 'Owner access'} <span aria-hidden="true">↗</span>
     </a>
   );
 }

@@ -261,7 +261,9 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
               marginBlockEnd: 0
             }}
           >
-            Barbershop & Live Queue Management Portal
+            {import.meta.env.VITE_SUPABASE_URL === 'https://xqkpasezsdcjezwojpbc.supabase.co'
+              ? 'Staging · Use test accounts only'
+              : 'Barbershop & Live Queue Management Portal'}
           </p>
         </div>
 

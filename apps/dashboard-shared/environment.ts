@@ -4,7 +4,16 @@ import { validateEnvironmentConfig } from '../../packages/shared/src/config/envi
 // Only explicitly public fields may cross from the build process into a dashboard.
 export function dashboardDefines(mode: string) {
   const env = loadEnv(mode, process.cwd(), ['VITE_', 'APP_ENV']);
+  checkReleaseBranch(env.VITE_APP_ENV, process.env);
   return publicDashboardConfig(mode, env, process.env.CF_PAGES === '1');
+}
+
+export function checkReleaseBranch(stage: string | undefined, build: Record<string, string | undefined>) {
+  if (build.CF_PAGES !== '1' || stage !== 'production') return;
+  if (!build.DASHBOARD_PRODUCTION_BRANCH ||
+      build.CF_PAGES_BRANCH !== build.DASHBOARD_PRODUCTION_BRANCH) {
+    throw new Error('Production dashboards require the configured production branch.');
+  }
 }
 
 export function publicDashboardConfig(mode: string, env: Record<string, string>, pagesBuild: boolean) {

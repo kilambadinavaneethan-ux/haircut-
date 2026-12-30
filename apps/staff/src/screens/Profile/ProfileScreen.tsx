@@ -6,6 +6,7 @@ import {
   AppText,
   Avatar,
   Button,
+  WebsiteLink,
   Card,
   DetailRow,
   ErrorBanner,
@@ -525,6 +526,7 @@ export function ProfileScreen({
       {/* 5. ACCOUNT */}
       <View style={styles.sectionGap}>
         <SectionCard title="Account">
+          <WebsiteLink page="help" label="Trimmly help centre" />
           <Pressable
             onPress={onOpenSwitchShop}
             style={[styles.listRow, { borderBottomColor: theme.colors.borderSubtle }]}

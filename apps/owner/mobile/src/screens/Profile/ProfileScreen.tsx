@@ -6,6 +6,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { type Language, Profile, Shop } from '@quickcut/shared';
 import {
   AppText,
+  WebsiteLink,
   Avatar,
   Button,
   Card,
@@ -406,6 +407,7 @@ export function ProfileScreen({
       {/* 5. SUPPORT AND ACCOUNT */}
       <View style={styles.sectionGap}>
         <SectionCard title="Support & Account">
+          <WebsiteLink page="owner" label="Owner web (staging)" />
           <Pressable
             onPress={() => {
               setLegalDetail(null);
@@ -795,6 +797,8 @@ export function ProfileScreen({
       >
         {legalDetail ? (
           <View style={styles.sheetGap}>
+            {legalDetail === 'help' && <WebsiteLink page="contact" label="Contact Trimmly" />}
+            {legalDetail === 'about' && <WebsiteLink page="about" label="About Trimmly online" />}
             <AppText variant="body" color="secondary">
               {legalDetail === 'help'
                 ? 'For assistance with salon settings, staff accounts, or settlements, reach out through your registered Trimmly Owner email.'

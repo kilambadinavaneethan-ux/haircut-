@@ -46,15 +46,23 @@ test('preview branches cannot use production mode or index the site', () => {
     true
   );
 });
+test('owner login is separate from indexing and never opens a staging dashboard', () => {
+  const prod = { VITE_APP_ENV: 'production', VITE_ENABLE_PUBLIC_INDEXING: 'true' };
+  assert.equal(publicConfig(prod).owner, '');
+  assert.equal(publicConfig({VITE_APP_ENV: 'staging', VITE_OWNER_LOGIN_VERIFIED:'true'}).owner, '');
+  const verified = publicConfig({VITE_APP_ENV: 'production', VITE_OWNER_LOGIN_VERIFIED:'true'});
+  assert.equal(verified.owner, 'https://owner.trimmly.in');
+  assert.equal(verified.indexed, false);
+});
 test('clean routes, unique metadata, no admin links or demo network activity', () => {
   assert.equal(new Set(Object.values(routes).map(([title]) => title)).size, 12);
   assert.equal(new Set(Object.values(routes).map(([, description]) => description)).size, 12);
   assert.equal(Object.keys(policies).length, 5);
   for (const path of Object.keys(routes)) assert.equal(resolvePath(path + '/'), path);
   assert.equal(resolvePath('/not-here'), '/404');
-  assert.doesNotMatch(readFileSync('src/components/Chrome.tsx', 'utf8'), /admin/i);
+  assert.doesNotMatch(readFileSync(new URL('../src/components/Chrome.tsx', import.meta.url), 'utf8'), /admin/i);
   assert.doesNotMatch(
-    readFileSync('src/components/Demo.tsx', 'utf8'),
+    readFileSync(new URL('../src/components/Demo.tsx', import.meta.url), 'utf8'),
     /fetch\(|supabase|payment_id/i
   );
 });

@@ -4,12 +4,28 @@ import {
   createIsolatedAuthClient,
   getAdminProvisionScopeLabel,
   getSupabaseClient,
+  getTrimlyEnvValidation,
+  KNOWN_STAGING_PROJECT_REF,
   isValidAdminProvisionScope,
   normalizeAdminSubrole,
   type Profile,
   provisionAdminAccountWithAuthorizer
 } from '@quickcut/shared';
 import { logAdminAction } from '../utils/adminAudit';
+import { verifyAdminSession } from './adminVerification';
+
+async function checkWebSession(userId: string, code = '') {
+  const { auth } = getSupabaseClient();
+  const { config } = getTrimlyEnvValidation();
+  const strict = !config || config.env === 'production' ||
+    config.supabaseProjectRef !== KNOWN_STAGING_PROJECT_REF;
+  try {
+    await verifyAdminSession(auth, userId, strict, code);
+  } catch (error) {
+    await auth.signOut({ scope: 'local' });
+    throw error;
+  }
+}
 
 function verifyAdminProfileAccess(profile: Profile | null): {
   allowed: boolean;
@@ -45,6 +61,11 @@ export async function getInitialWebAdminSession(): Promise<{
   const supabase = getSupabaseClient();
   const { data } = await supabase.auth.getSession();
   if (!data.session?.user) return null;
+  try {
+    await checkWebSession(data.session.user.id);
+  } catch {
+    return null;
+  }
 
   const { data: profileData, error: profErr } = await supabase
     .from('profiles')
@@ -116,7 +137,8 @@ export async function signUpWebAdmin(params: {
 
 export async function signInWebAdmin(
   email: string,
-  password: string
+  password: string,
+  code = ''
 ): Promise<{ user: User; profile: Profile }> {
   const supabase = getSupabaseClient();
   const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
@@ -133,6 +155,7 @@ export async function signInWebAdmin(
     throw new Error(authError?.message || 'Invalid administrator credentials.');
   }
 
+  await checkWebSession(authData.user.id, code);
   const { data: profileData, error: profileError } = await supabase
     .from('profiles')
     .select('*')

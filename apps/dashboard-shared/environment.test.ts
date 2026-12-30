@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { publicDashboardConfig } from './environment';
+import { checkReleaseBranch, publicDashboardConfig } from './environment';
+
+test('Pages previews stay on staging and production requires the approved branch', () => {
+  const preview = { CF_PAGES: '1', CF_PAGES_BRANCH: 'feature' };
+  checkReleaseBranch('staging', preview);
+  assert.throws(() => checkReleaseBranch('production', preview));
+  const config = { ...preview, DASHBOARD_PRODUCTION_BRANCH: 'release' };
+  assert.throws(() => checkReleaseBranch('production', config));
+  checkReleaseBranch('production', { ...config, CF_PAGES_BRANCH: 'release' });
+});
 
 const staging = {
   VITE_APP_ENV: 'staging',

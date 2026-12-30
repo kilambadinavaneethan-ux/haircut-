@@ -262,13 +262,17 @@ export function AdminAuthForm({
               Two-Factor Code (2FA)
             </label>
             <span style={{ fontSize: 10, color: 'var(--accent-gold)', fontWeight: 600 }}>
-              Unavailable
+              Authenticator app
             </span>
           </div>
           <input
             type="text"
-            readOnly maxLength={6}
-            placeholder="Not connected"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            aria-label="Two-factor code"
+            maxLength={6}
+            pattern="[0-9]{6}"
+            placeholder="Six-digit code"
             value={twoFactorCode}
             onChange={e => onChangeTwoFactorCode(e.target.value)}
             disabled={loading}
@@ -278,7 +282,7 @@ export function AdminAuthForm({
             }}
           />
           <p style={{ fontSize: 11, color: 'var(--text-sidebar-muted)', marginTop: 4 }}>
-            This web form does not verify a second factor. Do not enter a code.
+            Required for enrolled accounts and all production administrators.
           </p>
         </div>
       ) : (

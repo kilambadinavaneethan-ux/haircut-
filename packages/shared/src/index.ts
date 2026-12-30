@@ -2,6 +2,7 @@ export type * from './types/database';
 export type * from './types/models';
 export * from './config/environment';
 export * from './constants/brand';
+export * from './config/website';
 export * from './constants/config';
 export * from './utils/waitTime';
 export * from './utils/billable';

@@ -17,6 +17,7 @@ import {
 } from '@quickcut/shared';
 import type { User } from '@supabase/supabase-js';
 import { signInWebAdmin, signUpWebAdmin } from '../../services/adminWebAuthService';
+import { AdminVerificationError } from '../../services/adminVerification';
 import { AdminAuthForm, type AdminWebAuthField } from './AdminAuthForm';
 
 interface AdminAuthScreenProps {
@@ -142,12 +143,15 @@ export function AdminAuthScreen({ onLoginSuccess, provisioning: isSignUp = false
             : `${scopeLabel} account created successfully.`
         );
       } else {
-        const result = await signInWebAdmin(email, password);
+        const result = await signInWebAdmin(email, password, twoFactorCode.trim());
         onLoginSuccess(result.user, result.profile);
       }
     } catch (err: unknown) {
-      setErrorMessage(mapSupabaseAuthError(err, { context: isSignUp ? 'signup' : 'signin' }));
+      setErrorMessage(err instanceof AdminVerificationError
+        ? err.message
+        : mapSupabaseAuthError(err, { context: isSignUp ? 'signup' : 'signin' }));
     } finally {
+      setTwoFactorCode('');
       submitLockRef.current = false;
       setLoading(false);
     }
@@ -245,7 +249,9 @@ export function AdminAuthScreen({ onLoginSuccess, provisioning: isSignUp = false
             Trimmly Admin
           </h1>
           <p style={{ fontSize: 13, color: 'var(--text-sidebar-muted)', marginTop: 4 }}>
-            {isSignUp ? 'Provision an administrator' : 'Platform Governance & Master Security Console'}
+            {import.meta.env.VITE_SUPABASE_URL === 'https://xqkpasezsdcjezwojpbc.supabase.co'
+              ? 'Staging · Use test accounts only'
+              : isSignUp ? 'Provision an administrator' : 'Platform Governance & Master Security Console'}
           </p>
         </div>
 

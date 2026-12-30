@@ -9,6 +9,7 @@ import {
 } from '@quickcut/shared';
 import {
   AppText,
+  WebsiteLink,
   Button,
   Card,
   IoniconName,
@@ -212,6 +213,8 @@ export function MoreScreen({
         ))}
       </Card>
 
+      <WebsiteLink page="home" label="Visit trimmly.in" />
+      <WebsiteLink page="admin" label="Admin web (staging)" />
       <Button
         label="Sign Out"
         icon="log-out-outline"
