@@ -58,7 +58,9 @@ export function PolicyPage({ type }: { type: LegalDocType }) {
           <nav aria-label="Review other drafts">
             {Object.entries(policies).map(([path, other]) =>
               other !== type && __LOCAL_POLICY_DRAFTS__[other] ? (
-                <a key={path} href={path} className="under">{routes[path][0]}</a>
+                <a key={path} href={path} className="under">
+                  {routes[path][0]}
+                </a>
               ) : null
             )}
           </nav>
@@ -67,7 +69,9 @@ export function PolicyPage({ type }: { type: LegalDocType }) {
             if (block.startsWith('- '))
               return (
                 <ul key={index}>
-                  {block.split('\n').map((item, i) => <li key={i}>{item.slice(2)}</li>)}
+                  {block.split('\n').map((item, i) => (
+                    <li key={i}>{item.slice(2)}</li>
+                  ))}
                 </ul>
               );
             return <p key={index}>{block}</p>;
@@ -80,7 +84,9 @@ export function PolicyPage({ type }: { type: LegalDocType }) {
 
 function PublishedPolicy({ type }: { type: LegalDocType }) {
   const [data, setData] = useState<Policy | null>(null);
-  const [state, setState] = useState('This document is currently unavailable. Please contact us if you need a copy.');
+  const [state, setState] = useState(
+    'This document is currently unavailable. Please contact us if you need a copy.'
+  );
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     if (!__SITE__.url || !__SITE__.key) return;

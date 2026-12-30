@@ -470,10 +470,18 @@ function inferAlertTone(title: string, buttons: readonly AlertButton[]): TrimlyD
   if (/error|fail|unable|invalid|denied|oops|blocked|mismatch|wrong|cannot|could not/.test(t)) {
     return 'error';
   }
-  if (/warning|attention|outside|expired|unsaved|offline|disabled|required|caution|missing|limit/.test(t)) {
+  if (
+    /warning|attention|outside|expired|unsaved|offline|disabled|required|caution|missing|limit/.test(
+      t
+    )
+  ) {
     return 'warning';
   }
-  if (/success|saved|updated|completed|sent|copied|removed|deleted|verified|approved|created|reset|submitted|joined|booked|restored|published/.test(t)) {
+  if (
+    /success|saved|updated|completed|sent|copied|removed|deleted|verified|approved|created|reset|submitted|joined|booked|restored|published/.test(
+      t
+    )
+  ) {
     return 'success';
   }
   return 'info';

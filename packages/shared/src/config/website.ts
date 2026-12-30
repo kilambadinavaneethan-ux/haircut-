@@ -14,7 +14,11 @@ export function stagingDashboardUrl(
   role: 'owner' | 'admin',
   config?: Pick<TrimlyEnvConfig, 'env' | 'supabaseProjectRef'> | null
 ) {
-  if (!config || config.env === 'production' ||
-      config.supabaseProjectRef !== KNOWN_STAGING_PROJECT_REF) return null;
+  if (
+    !config ||
+    config.env === 'production' ||
+    config.supabaseProjectRef !== KNOWN_STAGING_PROJECT_REF
+  )
+    return null;
   return PLANNED_URLS[role];
 }

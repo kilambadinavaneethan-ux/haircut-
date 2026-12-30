@@ -114,11 +114,13 @@ export async function fetchApprovedShops(
     const { north, south, east, west } = viewport;
     query = query.gte('latitude', south).lte('latitude', north);
     if (Math.abs(east - west) < 360) {
-      const wrap = (x: number) => (((x + 180) % 360) + 360) % 360 - 180;
-      const left = wrap(west), right = wrap(east);
-      query = left <= right
-        ? query.gte('longitude', left).lte('longitude', right)
-        : query.or(`longitude.gte.${left},longitude.lte.${right}`);
+      const wrap = (x: number) => ((((x + 180) % 360) + 360) % 360) - 180;
+      const left = wrap(west),
+        right = wrap(east);
+      query =
+        left <= right
+          ? query.gte('longitude', left).lte('longitude', right)
+          : query.or(`longitude.gte.${left},longitude.lte.${right}`);
     }
   } else if (center) {
     const lat = radius / 110,

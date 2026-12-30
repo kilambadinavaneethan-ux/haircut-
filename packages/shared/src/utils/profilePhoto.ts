@@ -17,7 +17,8 @@ export function getCustomerProfilePhotoRelativeDir(userId: string): string {
 }
 
 export function buildVersionedAvatarFilename(versionMs: number = Date.now()): string {
-  const safeVersion = Number.isFinite(versionMs) && versionMs > 0 ? Math.floor(versionMs) : Date.now();
+  const safeVersion =
+    Number.isFinite(versionMs) && versionMs > 0 ? Math.floor(versionMs) : Date.now();
   return `avatar-${safeVersion}.jpg`;
 }
 
@@ -53,11 +54,16 @@ export function getGoogleCacheRelativePath(userId: string): string {
   return `profile-photos/customer/${safeId}/google-cache.jpg`;
 }
 
-export function extractGoogleAvatarFromAuthUser(user: {
-  app_metadata?: Record<string, unknown> | null;
-  user_metadata?: Record<string, unknown> | null;
-  identities?: Array<{ provider?: string | null }> | null;
-} | null | undefined): { isGoogleAccount: boolean; googleAvatarUrl: string | null } {
+export function extractGoogleAvatarFromAuthUser(
+  user:
+    | {
+        app_metadata?: Record<string, unknown> | null;
+        user_metadata?: Record<string, unknown> | null;
+        identities?: Array<{ provider?: string | null }> | null;
+      }
+    | null
+    | undefined
+): { isGoogleAccount: boolean; googleAvatarUrl: string | null } {
   if (!user) return { isGoogleAccount: false, googleAvatarUrl: null };
   const isGoogleProvider =
     user.app_metadata?.provider === 'google' ||

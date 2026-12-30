@@ -44,10 +44,7 @@ test('Customer account isolation uses UUID-scoped relative directories and never
     getCustomerProfilePhotoRelativeDir(userA),
     getCustomerProfilePhotoRelativeDir(userB)
   );
-  assert.notEqual(
-    getLocalProfilePhotoStorageKey(userA),
-    getLocalProfilePhotoStorageKey(userB)
-  );
+  assert.notEqual(getLocalProfilePhotoStorageKey(userA), getLocalProfilePhotoStorageKey(userB));
 
   assert.throws(() => sanitizeUserIdForPhotoStorage('rahul@quickcut.com'));
   assert.throws(() => sanitizeUserIdForPhotoStorage(''));
@@ -60,7 +57,12 @@ test('Versioned avatar filename & optimization constants prevent stale caching',
   assert.notEqual(f1, f2);
   assert.equal(PROFILE_PHOTO_MAX_DIMENSION, 512);
   assert.equal(PROFILE_PHOTO_JPEG_QUALITY, 0.8);
-  assert.equal(isLocalOnlyProfilePhotoUri('file:///data/user/0/app/files/profile-photos/customer/abc/avatar-1.jpg'), true);
+  assert.equal(
+    isLocalOnlyProfilePhotoUri(
+      'file:///data/user/0/app/files/profile-photos/customer/abc/avatar-1.jpg'
+    ),
+    true
+  );
   assert.equal(isLocalOnlyProfilePhotoUri('https://example.com/photo.jpg'), false);
 });
 
@@ -155,5 +157,8 @@ test('Google OAuth Sign-In and ProfilePhotoActionSheet contracts are wired', () 
   const sheet = readRepoFile('apps/customer/src/screens/Profile/ProfilePhotoActionSheet.tsx');
   assert.ok(sheet.includes('profile_photo.use_google'));
   assert.ok(sheet.includes('profile_photo.device_only_note'));
-  assert.equal(translate('profile_photo.use_google', 'ta'), 'Google சுயவிவரப் புகைப்படத்தைப் பயன்படுத்து');
+  assert.equal(
+    translate('profile_photo.use_google', 'ta'),
+    'Google சுயவிவரப் புகைப்படத்தைப் பயன்படுத்து'
+  );
 });

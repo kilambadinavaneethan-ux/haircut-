@@ -1,11 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Switch,
-  TouchableOpacity,
-  View
-} from 'react-native';
+import { ActivityIndicator, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type Language } from '@quickcut/shared';
 import {
@@ -116,7 +110,13 @@ export function FeesSettingsTab({
       return { label: 'Live Payment Mode', tone: 'success' as const };
     }
     return { label: 'Walk-in / Free Mode', tone: 'warning' as const };
-  }, [backendHealth.testModeKeys, isMaintenance, onlineFeeEnabled, razorpayReady, walkinFeeEnabled]);
+  }, [
+    backendHealth.testModeKeys,
+    isMaintenance,
+    onlineFeeEnabled,
+    razorpayReady,
+    walkinFeeEnabled
+  ]);
 
   const hasUnsavedChanges = useMemo(() => {
     if (!policy) return true;
@@ -561,7 +561,12 @@ export function FeesSettingsTab({
         subtitle={`${feeHistory.length} recorded changes`}
       >
         {feeHistory.length === 0 ? (
-          <AppText variant="caption" color="secondary" align="center" style={{ paddingVertical: 14 }}>
+          <AppText
+            variant="caption"
+            color="secondary"
+            align="center"
+            style={{ paddingVertical: 14 }}
+          >
             No configuration changes recorded yet.
           </AppText>
         ) : (
@@ -578,10 +583,14 @@ export function FeesSettingsTab({
                 frequency?: string;
                 reason?: string;
               };
-              const prevOnline = prevPol.online_paise != null ? `₹${prevPol.online_paise / 100}` : '—';
-              const nextOnline = nextPol.online_paise != null ? `₹${nextPol.online_paise / 100}` : '—';
-              const prevWalkin = prevPol.walkin_paise != null ? `₹${prevPol.walkin_paise / 100}` : '—';
-              const nextWalkin = nextPol.walkin_paise != null ? `₹${nextPol.walkin_paise / 100}` : '—';
+              const prevOnline =
+                prevPol.online_paise != null ? `₹${prevPol.online_paise / 100}` : '—';
+              const nextOnline =
+                nextPol.online_paise != null ? `₹${nextPol.online_paise / 100}` : '—';
+              const prevWalkin =
+                prevPol.walkin_paise != null ? `₹${prevPol.walkin_paise / 100}` : '—';
+              const nextWalkin =
+                nextPol.walkin_paise != null ? `₹${nextPol.walkin_paise / 100}` : '—';
 
               return (
                 <View

@@ -1,7 +1,13 @@
 import React from 'react';
 import { Image, StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { formatShopTime12h, getSalonTypeBadge, type Language, Shop, ShopStatus } from '@quickcut/shared';
+import {
+  formatShopTime12h,
+  getSalonTypeBadge,
+  type Language,
+  Shop,
+  ShopStatus
+} from '@quickcut/shared';
 import { AppText, Button, Card, SalonTypeBadge, StatusPill, useTheme } from '@quickcut/ui';
 import {
   formatShortShopAddress,
@@ -26,7 +32,10 @@ function getShopTone(status: ShopStatus): 'success' | 'danger' | 'warning' {
   return 'warning';
 }
 
-function getQueueDisplay(shop: Shop, lang: Language): {
+function getQueueDisplay(
+  shop: Shop,
+  lang: Language
+): {
   label: string;
   color: 'success' | 'warning' | 'muted';
 } {
@@ -134,13 +143,7 @@ interface ShopListRowProps {
   onManage: (shop: Shop) => void;
 }
 
-export function ShopListRow({
-  shop,
-  ownerName,
-  lang = 'en',
-  onPress,
-  onManage
-}: ShopListRowProps) {
+export function ShopListRow({ shop, ownerName, lang = 'en', onPress, onManage }: ShopListRowProps) {
   const theme = useTheme();
   const hasCoords = hasValidShopCoordinates(shop);
   const queueInfo = getQueueDisplay(shop, lang);

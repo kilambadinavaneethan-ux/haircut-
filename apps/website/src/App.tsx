@@ -84,7 +84,12 @@ function Page({ path }: { path: string }) {
                   Owner Login ↗
                 </a>
               ) : (
-                <p>Use the Trimmly Owner app to manage your salon. <a className="under" href="/contact">Get help signing in</a></p>
+                <p>
+                  Use the Trimmly Owner app to manage your salon.{' '}
+                  <a className="under" href="/contact">
+                    Get help signing in
+                  </a>
+                </p>
               )}
             </div>
           </section>

@@ -17,7 +17,9 @@ import { verifyAdminSession } from './adminVerification';
 async function checkWebSession(userId: string, code = '') {
   const { auth } = getSupabaseClient();
   const { config } = getTrimlyEnvValidation();
-  const strict = !config || config.env === 'production' ||
+  const strict =
+    !config ||
+    config.env === 'production' ||
     config.supabaseProjectRef !== KNOWN_STAGING_PROJECT_REF;
   try {
     await verifyAdminSession(auth, userId, strict, code);
@@ -122,9 +124,7 @@ export async function signUpWebAdmin(params: {
   }).finally(() => targetClient.auth.signOut({ scope: 'local' }));
 
   if (result.profile && !verifyAdminProfileAccess(result.profile).allowed) {
-    throw new Error(
-      `Account created as "${result.assignedScope}", but role verification failed.`
-    );
+    throw new Error(`Account created as "${result.assignedScope}", but role verification failed.`);
   }
 
   return {

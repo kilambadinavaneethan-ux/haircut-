@@ -4,16 +4,16 @@
 
 The public site is a separate npm workspace in apps/website. The existing React 19, Vite 8, TypeScript and npm toolchain builds three independently served websites. No application sign-in is needed to load the public site. Owner and Admin remain separate sites with separate origin storage, role checks and their own environment validation. There is no Admin link on the marketing site.
 
-| Browser path | Source and behaviour |
-| --- | --- |
-| / | pages/Home, components/Chrome and Demo. Hash anchors lead to the five steps, demos, customers, salons and FAQ. |
-| /about | Mission, vision and reviewed business information when available |
-| /partner | Owner features, login availability and partnership intake |
-| /contact | Enquiries by topic and reply preference |
-| /help | Seven expandable answers |
-| /delete-account | Verified request steps through the customer app |
+| Browser path                                                            | Source and behaviour                                                                                                |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| /                                                                       | pages/Home, components/Chrome and Demo. Hash anchors lead to the five steps, demos, customers, salons and FAQ.      |
+| /about                                                                  | Mission, vision and reviewed business information when available                                                    |
+| /partner                                                                | Owner features, login availability and partnership intake                                                           |
+| /contact                                                                | Enquiries by topic and reply preference                                                                             |
+| /help                                                                   | Seven expandable answers                                                                                            |
+| /delete-account                                                         | Verified request steps through the customer app                                                                     |
 | /privacy-policy, /terms, /refund-policy, /wallet-policy, /cookie-policy | Live, read-only English publication projection from the existing legal workflow when configured. No draft fallback. |
-| Unknown | Dedicated 404.html with a link home |
+| Unknown                                                                 | Dedicated 404.html with a link home                                                                                 |
 
 The original launch kit has one HTML page with embedded images and four hash redirects. The implementation uses its customer journey, salon.webp and simulated ticket 24. No supplied scripts are run at deployment. The current monorepo wordmark and favicon replace the kit's small logo. In-app photos illustrate the customer and stylist sections. The kit labels the hero AI artwork. Confirm provenance and commercial releases, or replace it with cleared photography before production. No depicted person is presented as a verified partner or reviewer.
 

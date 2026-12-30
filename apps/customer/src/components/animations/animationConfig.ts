@@ -70,9 +70,7 @@ export function triggerTrimlyHaptic(style: AnimationHapticStyle, enabled: boolea
     }
     if (haptics.impactAsync && haptics.ImpactFeedbackStyle) {
       const target =
-        style === 'medium'
-          ? haptics.ImpactFeedbackStyle.Medium
-          : haptics.ImpactFeedbackStyle.Light;
+        style === 'medium' ? haptics.ImpactFeedbackStyle.Medium : haptics.ImpactFeedbackStyle.Light;
       void haptics.impactAsync(target);
       return;
     }

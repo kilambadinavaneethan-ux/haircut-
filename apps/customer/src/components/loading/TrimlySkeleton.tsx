@@ -1,5 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, StyleSheet, View, type ViewStyle } from 'react-native';
+import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
+  StyleSheet,
+  View,
+  type ViewStyle
+} from 'react-native';
 import { useTheme } from '@quickcut/ui';
 import { TRIMLY_LOADING_THEME } from './LoadingAnimationRegistry';
 
@@ -88,7 +95,11 @@ export function TrimlyHomeSkeleton() {
   const pal = darkMode ? TRIMLY_LOADING_THEME.dark : TRIMLY_LOADING_THEME.light;
 
   return (
-    <View style={styles.container} accessibilityRole="progressbar" accessibilityLabel="Loading salons">
+    <View
+      style={styles.container}
+      accessibilityRole="progressbar"
+      accessibilityLabel="Loading salons"
+    >
       {/* Location header + search bar placeholder */}
       <View style={styles.headerBlock}>
         <View style={styles.rowBetween}>

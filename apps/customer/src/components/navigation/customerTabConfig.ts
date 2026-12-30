@@ -143,8 +143,7 @@ export function computeTabSlots(params: {
     return [{ x: 0, width: usable }];
   }
 
-  const desiredActive =
-    iconSize + iconLabelGap + Math.max(28, activeLabelWidth) + pillPaddingH * 2;
+  const desiredActive = iconSize + iconLabelGap + Math.max(28, activeLabelWidth) + pillPaddingH * 2;
   const maxActive = Math.max(minTouchWidth, usable - inactiveCount * minTouchWidth);
   const activeWidth = Math.min(maxActive, Math.max(minTouchWidth + 32, Math.round(desiredActive)));
   const inactiveWidth = Math.max(0, (usable - activeWidth) / inactiveCount);

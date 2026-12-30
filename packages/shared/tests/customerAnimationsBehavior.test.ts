@@ -44,7 +44,11 @@ test('Event guard serializes concurrent same-key and different-key claims atomic
   };
 
   const cfg = loadTsModule(readCustomer('components/animations/animationConfig.ts'), {
-    'react-native': { Platform: { OS: 'android' }, Vibration: { vibrate() {} }, AccessibilityInfo: { isReduceMotionEnabled: async () => false } }
+    'react-native': {
+      Platform: { OS: 'android' },
+      Vibration: { vibrate() {} },
+      AccessibilityInfo: { isReduceMotionEnabled: async () => false }
+    }
   });
 
   const guard = loadTsModule(readCustomer('components/animations/useAnimationEventGuard.ts'), {
@@ -81,8 +85,16 @@ test('Event guard serializes concurrent same-key and different-key claims atomic
   const epochA = guard.getAnimationEventGuardEpoch();
   assert.equal(await guard.claimAnimationEventOnce('ticket:q1', epochA), true);
   guard.setAnimationEventGuardCustomer('cust-B');
-  assert.equal(await guard.claimAnimationEventOnce('ticket:q1', epochA), false, 'stale epoch must fail');
-  assert.equal(await guard.hasSeenAnimationEvent('ticket:q1'), false, 'customer B must not inherit customer A history');
+  assert.equal(
+    await guard.claimAnimationEventOnce('ticket:q1', epochA),
+    false,
+    'stale epoch must fail'
+  );
+  assert.equal(
+    await guard.hasSeenAnimationEvent('ticket:q1'),
+    false,
+    'customer B must not inherit customer A history'
+  );
   assert.equal(await guard.claimAnimationEventOnce('ticket:q1'), true);
 
   // Storage failure falls back safely to in-memory dedup
@@ -101,21 +113,57 @@ test('validateWalletTopupVerificationResult rejects malformed, pending, failed, 
   const mod = loadTsModule(walletServiceSrc, {
     '@quickcut/shared': { callSupabaseRpc: async () => ({}), getSupabaseClient: () => ({}) }
   }) as {
-    validateWalletTopupVerificationResult: (data: unknown, expectedTopupId?: string) => Record<string, unknown> | null;
+    validateWalletTopupVerificationResult: (
+      data: unknown,
+      expectedTopupId?: string
+    ) => Record<string, unknown> | null;
   };
 
   assert.equal(mod.validateWalletTopupVerificationResult(null, 't1'), null);
   assert.equal(mod.validateWalletTopupVerificationResult('ok', 't1'), null);
-  assert.equal(mod.validateWalletTopupVerificationResult({ ok: false, balance_after_paise: 5000 }, 't1'), null);
-  assert.equal(mod.validateWalletTopupVerificationResult({ ok: true, status: 'pending', balance_after_paise: 5000 }, 't1'), null);
-  assert.equal(mod.validateWalletTopupVerificationResult({ ok: true, status: 'failed', balance_after_paise: 5000 }, 't1'), null);
-  assert.equal(mod.validateWalletTopupVerificationResult({ ok: true, error: 'Payment not captured' }, 't1'), null);
+  assert.equal(
+    mod.validateWalletTopupVerificationResult({ ok: false, balance_after_paise: 5000 }, 't1'),
+    null
+  );
+  assert.equal(
+    mod.validateWalletTopupVerificationResult(
+      { ok: true, status: 'pending', balance_after_paise: 5000 },
+      't1'
+    ),
+    null
+  );
+  assert.equal(
+    mod.validateWalletTopupVerificationResult(
+      { ok: true, status: 'failed', balance_after_paise: 5000 },
+      't1'
+    ),
+    null
+  );
+  assert.equal(
+    mod.validateWalletTopupVerificationResult({ ok: true, error: 'Payment not captured' }, 't1'),
+    null
+  );
   assert.equal(mod.validateWalletTopupVerificationResult({ ok: true }, 't1'), null);
-  assert.equal(mod.validateWalletTopupVerificationResult({ ok: true, balance_after_paise: -10 }, 't1'), null);
-  assert.equal(mod.validateWalletTopupVerificationResult({ ok: true, topup_id: 'other', balance_after_paise: 5000 }, 't1'), null);
+  assert.equal(
+    mod.validateWalletTopupVerificationResult({ ok: true, balance_after_paise: -10 }, 't1'),
+    null
+  );
+  assert.equal(
+    mod.validateWalletTopupVerificationResult(
+      { ok: true, topup_id: 'other', balance_after_paise: 5000 },
+      't1'
+    ),
+    null
+  );
 
   const valid = mod.validateWalletTopupVerificationResult(
-    { ok: true, topup_id: 't1', already_captured: false, cash_balance_paise: 6000, balance_after_paise: 6000 },
+    {
+      ok: true,
+      topup_id: 't1',
+      already_captured: false,
+      cash_balance_paise: 6000,
+      balance_after_paise: 6000
+    },
     't1'
   );
   assert.ok(valid);
@@ -125,7 +173,11 @@ test('validateWalletTopupVerificationResult rejects malformed, pending, failed, 
 
 test('Live queue notification uses Android trigger channelId, quiet hours & avoids fabricating unknown estimates', () => {
   const tracker = readCustomer('components/animations/LiveQueueTracker.tsx');
-  assert.ok(tracker.includes("trigger: Platform.OS === 'android' ? { channelId: LIVE_QUEUE_CHANNEL_ID } : null"));
+  assert.ok(
+    tracker.includes(
+      "trigger: Platform.OS === 'android' ? { channelId: LIVE_QUEUE_CHANNEL_ID } : null"
+    )
+  );
   assert.ok(tracker.includes('isWithinSilentHours'));
   assert.ok(tracker.includes('Syncing wait time...'));
   assert.ok(tracker.includes('dismissedForInactiveRef'));

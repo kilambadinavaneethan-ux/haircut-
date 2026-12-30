@@ -1,5 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import {
+  Animated,
+  Easing,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  View
+} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppText, Button } from '@quickcut/ui';
 import { QRCodeDisplay } from '../QRCodeDisplay';
@@ -123,7 +131,16 @@ export function QueueTicketAnimation({
       clearTimeout(burstTimer);
       seq.stop();
     };
-  }, [animationsActive, checkOpacity, hapticsEnabled, numberScale, payload, slideY, unfoldScaleY, visible]);
+  }, [
+    animationsActive,
+    checkOpacity,
+    hapticsEnabled,
+    numberScale,
+    payload,
+    slideY,
+    unfoldScaleY,
+    visible
+  ]);
 
   if (!visible || !payload) return null;
 
@@ -160,7 +177,12 @@ export function QueueTicketAnimation({
                 <View style={styles.topBand}>
                   <TrimlyAnimatedLogo size={30} animate={animationsActive} />
                   <View style={styles.topCopy}>
-                    <AppText variant="subheading" weight="800" style={{ color: ANIMATION_COLORS.white }} numberOfLines={2}>
+                    <AppText
+                      variant="subheading"
+                      weight="800"
+                      style={{ color: ANIMATION_COLORS.white }}
+                      numberOfLines={2}
+                    >
                       {payload.salonName}
                     </AppText>
                     <AppText variant="micro" style={{ color: ANIMATION_COLORS.gold }}>
@@ -190,14 +212,18 @@ export function QueueTicketAnimation({
 
                   <View style={styles.metricsRow}>
                     <View style={styles.metric}>
-                      <AppText variant="micro" style={styles.paperMuted}>Ahead</AppText>
+                      <AppText variant="micro" style={styles.paperMuted}>
+                        Ahead
+                      </AppText>
                       <AppText variant="subheading" weight="800" style={styles.paperText}>
                         {hasAhead ? payload.peopleAhead : '—'}
                       </AppText>
                     </View>
                     <View style={styles.metricDivider} />
                     <View style={styles.metric}>
-                      <AppText variant="micro" style={styles.paperMuted}>Est. Wait</AppText>
+                      <AppText variant="micro" style={styles.paperMuted}>
+                        Est. Wait
+                      </AppText>
                       <AppText variant="subheading" weight="800" style={styles.paperText}>
                         {hasEta ? `${payload.estimatedMinutes} min` : 'Syncing'}
                       </AppText>
@@ -247,7 +273,9 @@ export function QueueTicketAnimation({
 function Row({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
   return (
     <View style={styles.row}>
-      <AppText variant="caption" style={styles.paperMuted}>{label}</AppText>
+      <AppText variant="caption" style={styles.paperMuted}>
+        {label}
+      </AppText>
       <AppText
         variant="caption"
         weight="700"
@@ -397,5 +425,11 @@ const styles = StyleSheet.create({
     borderColor: ANIMATION_COLORS.paperBorder
   },
   actions: { gap: 8 },
-  doneBtn: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 22, minHeight: 44, justifyContent: 'center' }
+  doneBtn: {
+    alignSelf: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 22,
+    minHeight: 44,
+    justifyContent: 'center'
+  }
 });

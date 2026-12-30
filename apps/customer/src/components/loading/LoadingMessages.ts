@@ -44,9 +44,7 @@ export const LOADING_MESSAGES: Record<LoadingContextKey, readonly LocalizedPair[
     { en: 'Processing your payment...', ta: 'உங்கள் கட்டணம் செயலாக்கப்படுகிறது...' },
     { en: 'Verifying your payment...', ta: 'உங்கள் கட்டணம் சரிபார்க்கப்படுகிறது...' }
   ],
-  reviews: [
-    { en: 'Loading customer reviews...', ta: 'வாடிக்கையாளர் மதிப்புரைகள் ஏற்றப்படுகின்றன...' }
-  ],
+  reviews: [{ en: 'Loading customer reviews...', ta: 'வாடிக்கையாளர் மதிப்புரைகள் ஏற்றப்படுகின்றன...' }],
   auth: [
     { en: 'Signing you in...', ta: 'உள்நுழைகிறது...' },
     { en: 'Verifying your account...', ta: 'உங்கள் கணக்கு சரிபார்க்கப்படுகிறது...' }
@@ -55,15 +53,9 @@ export const LOADING_MESSAGES: Record<LoadingContextKey, readonly LocalizedPair[
     { en: 'Saving your profile...', ta: 'உங்கள் சுயவிவரம் சேமிக்கப்படுகிறது...' },
     { en: 'Loading your profile...', ta: 'உங்கள் சுயவிவரம் ஏற்றப்படுகிறது...' }
   ],
-  content: [
-    { en: 'Loading content...', ta: 'உள்ளடக்கம் ஏற்றப்படுகிறது...' }
-  ],
-  button: [
-    { en: 'Please wait...', ta: 'தயவுசெய்து காத்திருக்கவும்...' }
-  ],
-  determinate: [
-    { en: 'In progress...', ta: 'செயல்பாட்டில் உள்ளது...' }
-  ],
+  content: [{ en: 'Loading content...', ta: 'உள்ளடக்கம் ஏற்றப்படுகிறது...' }],
+  button: [{ en: 'Please wait...', ta: 'தயவுசெய்து காத்திருக்கவும்...' }],
+  determinate: [{ en: 'In progress...', ta: 'செயல்பாட்டில் உள்ளது...' }],
   general: [
     { en: 'Just a moment...', ta: 'சற்றுப் பொறுக்கவும்...' },
     { en: 'Getting things ready...', ta: 'தயாராகிக் கொண்டிருக்கிறது...' }

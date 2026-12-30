@@ -48,7 +48,8 @@ export function AddStaffOptionsSheet({
               Search Worker by ID
             </AppText>
             <AppText variant="caption" color="secondary">
-              Find a Trimmly professional and view their experience, ratings and skills before inviting them.
+              Find a Trimmly professional and view their experience, ratings and skills before
+              inviting them.
             </AppText>
           </View>
           <Ionicons name="chevron-forward" size={18} color={theme.colors.accent} />

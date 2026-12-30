@@ -10,14 +10,14 @@ On a new installation the native splash hands off to a chocolate gradient, warm 
 
 Restoration and the local completion check run in parallel. Returning users identified during the first 350 ms see a shorter 620 ms reveal. A late result can finish the full sequence. There is no extra hold timer. Reduced motion shows a static lockup. The splash stays mounted only during initial startup.
 
-| Event | Destination |
-| --- | --- |
-| No session and no completed introduction | Four stories, starting with Discover |
-| Skip or Sign In | Existing login form |
-| Get Started | Existing registration form |
-| Restored session | Existing Customer flow, including location setup where needed |
-| Logout or completed introduction without a session | Existing login form |
-| Settings → About Trimmly → Replay Introduction | Full-screen tour with Close and Done, returning to About with the session intact |
+| Event                                              | Destination                                                                      |
+| -------------------------------------------------- | -------------------------------------------------------------------------------- |
+| No session and no completed introduction           | Four stories, starting with Discover                                             |
+| Skip or Sign In                                    | Existing login form                                                              |
+| Get Started                                        | Existing registration form                                                       |
+| Restored session                                   | Existing Customer flow, including location setup where needed                    |
+| Logout or completed introduction without a session | Existing login form                                                              |
+| Settings → About Trimmly → Replay Introduction     | Full-screen tour with Close and Done, returning to About with the session intact |
 
 The device stores `trimly_customer_onboarding_completed_v1` under `getStorageNamespace('customer')`. Development, staging and production keep separate completion states. Existing authenticated customers bypass the tour and receive the new flag. An installation upgraded from the older per-account system while signed out can see this introduction once. Read failure falls back to login. If local storage cannot save completion, the tour may return on another cold start.
 
@@ -29,26 +29,26 @@ Tap the sample ticket to advance it, or choose any of the four sample appointmen
 
 All four 810 × 1440 WebP images were generated specifically for this introduction with OpenAI image generation. They are offline promotional photography and do not identify registered professionals. The four images total 401,940 bytes. All text and controls are rendered in the app.
 
-| File under `assets/onboarding/` | Source |
-| --- | --- |
-| `onboarding-discover.webp` | Original generated portrait of a South Indian man with a textured fade |
-| `onboarding-live-queue.webp` | Original generated barber and customer portrait |
-| `onboarding-appointment.webp` | Original generated stylist working on long waves |
-| `onboarding-welcome.webp` | Original generated portrait of two happy customers |
-| `trimly-mark.png` | Unchanged transparent Golden T scissors salon monogram-2.png supplied by the user |
-| `trimly-lockup.png` | Verify the transparent lockup shows the supplied golden T scissors and both m letters in Trimmly during splash playback. |
+| File under `assets/onboarding/` | Source                                                                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `onboarding-discover.webp`      | Original generated portrait of a South Indian man with a textured fade                                                   |
+| `onboarding-live-queue.webp`    | Original generated barber and customer portrait                                                                          |
+| `onboarding-appointment.webp`   | Original generated stylist working on long waves                                                                         |
+| `onboarding-welcome.webp`       | Original generated portrait of two happy customers                                                                       |
+| `trimly-mark.png`               | Unchanged transparent Golden T scissors salon monogram-2.png supplied by the user                                        |
+| `trimly-lockup.png`             | Verify the transparent lockup shows the supplied golden T scissors and both m letters in Trimmly during splash playback. |
 
 The only new dependency is `expo-splash-screen` 58.0.16, matching Expo SDK 58. No changes were made to Home, authentication rules, production environment files, backend schemas, wallets, payments or other applications.
 
-| Area | Files relative to `apps/customer` unless specified |
-| --- | --- |
-| Standalone startup and configuration | `index.js`, `app.json`, `package.json`, repository `package-lock.json` |
-| Splash and route selection | `src/components/startup/TrimlySplashScreen.tsx`, `src/app/RootNavigator.tsx`, `src/screens/Auth/onboardingStorage.ts` |
-| Existing account flow | `src/screens/Auth/AuthScreen.tsx`, `src/hooks/useAuthSession.ts`. Notification permission prompting follows authenticated location setup. |
-| Tour and replay | `src/screens/Auth/CustomerOnboarding.tsx`, new `StoryDemo.tsx`, `storyTiming.ts`, `useStoryClock.ts` in that folder, and `src/screens/Profile/ProfileSettingsSections.tsx` |
-| Tests | New `startup.test.ts`, `stories.test.ts` and revised repository `packages/shared/tests/customerAuthExperience.test.ts` |
-| Generated local Android project | Customer MainActivity, splash theme, colour and resize resources and five splash PNG densities. The Expo plugin configuration is the source for regenerated native projects. |
-| Evidence | This guide, the six linked PNGs and the six bundled assets listed above |
+| Area                                 | Files relative to `apps/customer` unless specified                                                                                                                           |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Standalone startup and configuration | `index.js`, `app.json`, `package.json`, repository `package-lock.json`                                                                                                       |
+| Splash and route selection           | `src/components/startup/TrimlySplashScreen.tsx`, `src/app/RootNavigator.tsx`, `src/screens/Auth/onboardingStorage.ts`                                                        |
+| Existing account flow                | `src/screens/Auth/AuthScreen.tsx`, `src/hooks/useAuthSession.ts`. Notification permission prompting follows authenticated location setup.                                    |
+| Tour and replay                      | `src/screens/Auth/CustomerOnboarding.tsx`, new `StoryDemo.tsx`, `storyTiming.ts`, `useStoryClock.ts` in that folder, and `src/screens/Profile/ProfileSettingsSections.tsx`   |
+| Tests                                | New `startup.test.ts`, `stories.test.ts` and revised repository `packages/shared/tests/customerAuthExperience.test.ts`                                                       |
+| Generated local Android project      | Customer MainActivity, splash theme, colour and resize resources and five splash PNG densities. The Expo plugin configuration is the source for regenerated native projects. |
+| Evidence                             | This guide, the six linked PNGs and the six bundled assets listed above                                                                                                      |
 
 ## Validation and local PowerShell
 

@@ -36,7 +36,7 @@ export function ForgotPasswordModal({ visible, initialEmail, onClose }: ForgotPa
 
     setResetLoading(true);
     try {
-      await sendOwnerPasswordReset(resetEmail.trim(), window.location.origin + "/reset-password");
+      await sendOwnerPasswordReset(resetEmail.trim(), window.location.origin + '/reset-password');
       setResetMessage({
         type: 'success',
         text: 'If an account exists, check your email for a reset link.'

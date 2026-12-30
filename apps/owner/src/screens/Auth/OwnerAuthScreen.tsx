@@ -174,7 +174,9 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
   };
 
   const stagingFile = useRef<HTMLInputElement>(null);
-  const canImportOwner = import.meta.env.DEV && !isSignUp &&
+  const canImportOwner =
+    import.meta.env.DEV &&
+    !isSignUp &&
     ['localhost', '127.0.0.1'].includes(window.location.hostname) &&
     import.meta.env.VITE_SUPABASE_URL === 'https://xqkpasezsdcjezwojpbc.supabase.co';
 
@@ -189,8 +191,9 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
       const data = JSON.parse(await file.text());
       if (data?.stagingProjectRef !== 'xqkpasezsdcjezwojpbc' || !Array.isArray(data.accounts))
         throw new Error();
-      const owner = data.accounts.find((a: { role?: string; email?: string }) =>
-        a?.role === 'owner' && a.email === stagingEmail);
+      const owner = data.accounts.find(
+        (a: { role?: string; email?: string }) => a?.role === 'owner' && a.email === stagingEmail
+      );
       if (typeof owner?.password !== 'string' || !owner.password || !input.isConnected)
         throw new Error();
       setShowPassword(false);
@@ -198,7 +201,9 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
       setPassword(owner.password);
     } catch {
       setSuccessMessage(null);
-      setErrorMessage('Could not find the primary staging owner in this file. Check the file or enter your details manually.');
+      setErrorMessage(
+        'Could not find the primary staging owner in this file. Check the file or enter your details manually.'
+      );
       return;
     }
     setFieldErrors({});
@@ -468,9 +473,16 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
         {canImportOwner && (
           <div style={{ marginTop: 24, textAlign: 'center' }}>
             <p style={{ fontSize: 12, color: THEME.colors.textMuted, marginBottom: 8 }}>
-              Choose staging-test-credentials.local.json from your project folder to fill both fields locally. The file stays on this device.
+              Choose staging-test-credentials.local.json from your project folder to fill both
+              fields locally. The file stays on this device.
             </p>
-            <input hidden type="file" accept=".json" ref={stagingFile} onChange={fillStagingOwner} />
+            <input
+              hidden
+              type="file"
+              accept=".json"
+              ref={stagingFile}
+              onChange={fillStagingOwner}
+            />
             <button
               type="button"
               onClick={() => stagingFile.current?.click()}

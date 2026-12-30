@@ -20,14 +20,17 @@ export async function verifyAdminSession(
   const factor = factors.find(f => f.factor_type === 'totp');
   if (!factor) {
     if (production || factors.length || assurance.data.nextLevel === 'aal2' || code)
-      throw new AdminVerificationError('A verified authenticator app is required. Contact your administrator.');
+      throw new AdminVerificationError(
+        'A verified authenticator app is required. Contact your administrator.'
+      );
     return;
   }
   if (!/^\d{6}$/.test(code))
     throw new AdminVerificationError('Enter the six-digit code from your authenticator app.');
 
   const verified = await auth.mfa.challengeAndVerify({ factorId: factor.id, code });
-  if (verified.error) throw new AdminVerificationError('Verification failed. Try a fresh authenticator code.');
+  if (verified.error)
+    throw new AdminVerificationError('Verification failed. Try a fresh authenticator code.');
   const upgraded = await auth.mfa.getAuthenticatorAssuranceLevel();
   if (upgraded.error || upgraded.data.currentLevel !== 'aal2') throw denied;
   const current = await auth.getUser();

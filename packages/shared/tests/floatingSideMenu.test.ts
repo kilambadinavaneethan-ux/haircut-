@@ -34,7 +34,12 @@ test('Floating Side Menu creates all 8 components with exact Style No. 8 specs &
 
   const cfg = out as {
     FLOATING_MENU_COLORS: Record<string, string>;
-    FLOATING_MENU_LAYOUT: { widthFraction: number; maxWidth: number; borderRadius: number; hamburgerSize: number };
+    FLOATING_MENU_LAYOUT: {
+      widthFraction: number;
+      maxWidth: number;
+      borderRadius: number;
+      hamburgerSize: number;
+    };
     FLOATING_MENU_SECTIONS: Array<{ id: string; items: Array<{ key: string }> }>;
     getFloatingMenuWidth: (w: number) => number;
   };

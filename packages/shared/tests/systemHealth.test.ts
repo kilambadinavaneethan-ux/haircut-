@@ -34,19 +34,41 @@ describe('Internal System Health, Monitoring & Diagnostics', () => {
   });
 
   it('distinguishes expected business restrictions from genuine system failures', () => {
-    assert.equal(isExpectedBusinessRestriction('OUTSIDE_SALON', 'You are outside your salon'), true);
+    assert.equal(
+      isExpectedBusinessRestriction('OUTSIDE_SALON', 'You are outside your salon'),
+      true
+    );
     assert.equal(isExpectedBusinessRestriction('QR_EXPIRED', 'This QR code has expired.'), true);
-    assert.equal(isExpectedBusinessRestriction('42703', 'column qes.barber_id does not exist'), false);
-    assert.equal(isExpectedBusinessRestriction('42P17', 'infinite recursion detected in policy'), false);
+    assert.equal(
+      isExpectedBusinessRestriction('42703', 'column qes.barber_id does not exist'),
+      false
+    );
+    assert.equal(
+      isExpectedBusinessRestriction('42P17', 'infinite recursion detected in policy'),
+      false
+    );
   });
 
   it('groups identical errors with stable fingerprints and classifies severity accurately', () => {
-    const fp1 = buildErrorFingerprint('owner', 'Worker Search', '42703', 'column qes.barber_id does not exist');
-    const fp2 = buildErrorFingerprint('owner', 'worker search', '42703', 'column qes.barber_id does not exist');
+    const fp1 = buildErrorFingerprint(
+      'owner',
+      'Worker Search',
+      '42703',
+      'column qes.barber_id does not exist'
+    );
+    const fp2 = buildErrorFingerprint(
+      'owner',
+      'worker search',
+      '42703',
+      'column qes.barber_id does not exist'
+    );
     assert.equal(fp1, fp2);
 
     assert.equal(classifyErrorSeverity('Wallet', 'negative balance detected'), 'critical');
-    assert.equal(classifyErrorSeverity('Worker Search', 'column qes.barber_id does not exist', '42703'), 'high');
+    assert.equal(
+      classifyErrorSeverity('Worker Search', 'column qes.barber_id does not exist', '42703'),
+      'high'
+    );
     assert.equal(classifyErrorSeverity('Salon Logo', 'image upload timeout'), 'medium');
     assert.equal(classifyErrorSeverity('Home', 'missing minor translation'), 'low');
   });
@@ -150,7 +172,13 @@ describe('Internal System Health, Monitoring & Diagnostics', () => {
       criticalErrors: 1,
       activeIncidents: 1,
       lastCheckedAt: '2026-12-22T00:00:00Z',
-      failingServices: [{ display_name: 'QR Service', status: 'warning', last_error_summary: 'email=a@b.com failed' }],
+      failingServices: [
+        {
+          display_name: 'QR Service',
+          status: 'warning',
+          last_error_summary: 'email=a@b.com failed'
+        }
+      ],
       topErrors: []
     });
     assert.ok(report.includes('TRIMMLY SYSTEM DIAGNOSTIC REPORT'));
@@ -162,7 +190,10 @@ describe('Internal System Health, Monitoring & Diagnostics', () => {
       path.join(ROOT, 'supabase/migrations/20261222000004_internal_system_health_monitoring.sql'),
       'utf8'
     );
-    const fn = fs.readFileSync(path.join(ROOT, 'supabase/functions/system-health/index.ts'), 'utf8');
+    const fn = fs.readFileSync(
+      path.join(ROOT, 'supabase/functions/system-health/index.ts'),
+      'utf8'
+    );
     const setupAll = fs.readFileSync(path.join(ROOT, 'supabase/setup_all.sql'), 'utf8');
     const setupPart2 = fs.readFileSync(path.join(ROOT, 'supabase/setup_all_part2.sql'), 'utf8');
     const ui = fs.readFileSync(

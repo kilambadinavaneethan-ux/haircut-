@@ -54,8 +54,7 @@ export function CustomerDetailModal({
   if (!customer) return null;
 
   const bucket = classifyCustomerGender(customer.gender);
-  const genderDisplay =
-    bucket === 'male' ? 'Male' : bucket === 'female' ? 'Female' : 'Unspecified';
+  const genderDisplay = bucket === 'male' ? 'Male' : bucket === 'female' ? 'Female' : 'Unspecified';
   const joinedDisplay = customer.created_at
     ? new Date(customer.created_at).toLocaleDateString('en-IN', {
         day: '2-digit',
@@ -109,7 +108,10 @@ export function CustomerDetailModal({
           </AppText>
           <DetailRow label="Gender" value={genderDisplay} />
           <DetailRow label="Phone" value={customer.phone || 'Not provided'} />
-          <DetailRow label="Customer ID" value={customer.customer_code || customer.id.slice(0, 8)} />
+          <DetailRow
+            label="Customer ID"
+            value={customer.customer_code || customer.id.slice(0, 8)}
+          />
           <DetailRow label="Registered" value={joinedDisplay} />
           <DetailRow label="Account Status" value={accessLabel(customer)} />
         </Card>
@@ -132,7 +134,10 @@ export function CustomerDetailModal({
               <DetailRow label="Cancelled Bookings" value={String(stats.cancelledBookings)} />
               <DetailRow label="No-Show Bookings" value={String(stats.noShowBookings)} />
               <DetailRow label="Active Bookings" value={String(stats.activeBookings)} />
-              <DetailRow label="Completed Appointments" value={String(stats.completedAppointments)} />
+              <DetailRow
+                label="Completed Appointments"
+                value={String(stats.completedAppointments)}
+              />
               <DetailRow label="Registered Walk-in Visits" value={String(stats.walkinVisits)} />
             </Card>
 
@@ -140,10 +145,16 @@ export function CustomerDetailModal({
               <AppText variant="caption" weight="800" color="secondary" style={styles.cardTitle}>
                 FINANCIAL INFORMATION
               </AppText>
-              <DetailRow label="Total Service Spending" value={formatInr(stats.totalServicePaise)} />
+              <DetailRow
+                label="Total Service Spending"
+                value={formatInr(stats.totalServicePaise)}
+              />
               <DetailRow label="Total Convenience Fees" value={formatInr(stats.totalFeesPaise)} />
               <DetailRow label="Online Convenience Fees" value={formatInr(stats.onlineFeesPaise)} />
-              <DetailRow label="Walk-in Convenience Fees" value={formatInr(stats.walkinFeesPaise)} />
+              <DetailRow
+                label="Walk-in Convenience Fees"
+                value={formatInr(stats.walkinFeesPaise)}
+              />
               <DetailRow label="Refunded Fees" value={formatInr(stats.refundedPaise)} />
               <DetailRow label="Pending Payments" value={formatInr(stats.pendingPaymentsPaise)} />
             </Card>

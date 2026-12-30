@@ -6,13 +6,13 @@
 
 Use separate variables in each project and in each preview environment. Never reuse a key from another project. Obtain a fresh publishable key from the matching Supabase project through approved configuration. Keep it out of this file.
 
-| Variable | Current staging and previews | Future production only |
-|---|---|---|
-| VITE_APP_ENV | staging | production |
-| VITE_SUPABASE_URL | https://xqkpasezsdcjezwojpbc.supabase.co | https://wdmnmkhtavqgfgcnxpdd.supabase.co |
-| VITE_SUPABASE_PUBLISHABLE_KEY | Matching staging publishable key | Matching production publishable key |
-| VITE_PAYMENT_MODE | test | disabled |
-| DASHBOARD_PRODUCTION_BRANCH | Leave unset | Exact approved Pages production branch |
+| Variable                      | Current staging and previews             | Future production only                   |
+| ----------------------------- | ---------------------------------------- | ---------------------------------------- |
+| VITE_APP_ENV                  | staging                                  | production                               |
+| VITE_SUPABASE_URL             | https://xqkpasezsdcjezwojpbc.supabase.co | https://wdmnmkhtavqgfgcnxpdd.supabase.co |
+| VITE_SUPABASE_PUBLISHABLE_KEY | Matching staging publishable key         | Matching production publishable key      |
+| VITE_PAYMENT_MODE             | test                                     | disabled                                 |
+| DASHBOARD_PRODUCTION_BRANCH   | Leave unset                              | Exact approved Pages production branch   |
 
 Remove conflicting legacy key overrides from future deployment configuration before release. Preserve existing project references. Verify the project URL and any API base URL agree. Production dashboard builds on Pages now fail if the branch is missing or mismatched. Keep the two dashboard hosts noindex. Restrict hosted staging to authorized testers. No real personal or payment details in staging.
 
@@ -34,13 +34,13 @@ Before promotion, confirm TOTP is enabled and complete supervised enrollment and
 
 ## Repeat local checks
 
-~~~powershell
+```powershell
 Set-Location 'D:\my-first-website\hair cut app'
 node_modules/.bin/tsx.cmd --test apps/admin/adminVerification.test.ts apps/dashboard-shared/environment.test.ts apps/website/tests/website.test.ts
 npm.cmd run build:website
 npm.cmd run build:owner
 npm.cmd run build:admin
 node apps/website/tests/browser.cjs
-~~~
+```
 
 For rollback, restore the previous approved Pages artifact for the affected project, keep staging access restricted, and disable the corresponding public link or indexing switch. Never relax second-factor requirements to recover a locked account. Use the approved recovery process.

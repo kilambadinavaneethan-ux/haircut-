@@ -160,7 +160,11 @@ export async function fetchCustomerAccountDetails(
     if (e.status === 'completed') {
       completedBookings += 1;
       totalServicePaise += Number(
-        e.final_price_paise ?? e.total_price_paise ?? e.original_price_paise ?? e.collected_paise ?? 0
+        e.final_price_paise ??
+          e.total_price_paise ??
+          e.original_price_paise ??
+          e.collected_paise ??
+          0
       );
       const fee = Number(
         e.fee_paise ?? (e.platform_fee_inr != null ? Math.round(e.platform_fee_inr * 100) : 0)
@@ -324,7 +328,8 @@ export async function provisionAccountByAdmin(params: {
         if (!roleRes.success) {
           return {
             ok: false,
-            error: roleRes.message || 'Auth account created, but assigning administrator role failed.'
+            error:
+              roleRes.message || 'Auth account created, but assigning administrator role failed.'
           };
         }
 

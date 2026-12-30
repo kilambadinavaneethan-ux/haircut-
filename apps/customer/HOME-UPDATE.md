@@ -23,26 +23,26 @@ The browser harness checked 320, 360, 390, 412 and 430 px widths. The sample loc
 
 Paths are relative to the repository root.
 
-| Area | Files |
-| --- | --- |
-| Customer Home integration | `App.js` (Customer developer branch), `apps/customer/App.tsx`, `apps/customer/src/app/RootNavigator.tsx`, `apps/customer/src/screens/Discover/DiscoverScreen.tsx` |
-| New components under `apps/customer/src/components/home/` | `HomeChrome.tsx`, `HomeSurface.tsx`, `HomeQuickActions.tsx` |
-| Revised components in the same folder | `CustomerHomeHeader.tsx`, `ServiceCategoryGrid.tsx`, `ActiveQueueHomeCard.tsx`, `PromoBannerCarousel.tsx`, `HomeSalonHorizontalCard.tsx` |
-| Copy, palettes and data selection | `apps/customer/src/constants/homeRedesign.ts`, `apps/customer/src/theme/homeSurface.ts`, `apps/customer/src/utils/homeShelves.ts` |
-| Regression tests and evidence | `apps/customer/homeSurface.test.ts`, this report and the four linked previews |
+| Area                                                      | Files                                                                                                                                                             |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Customer Home integration                                 | `App.js` (Customer developer branch), `apps/customer/App.tsx`, `apps/customer/src/app/RootNavigator.tsx`, `apps/customer/src/screens/Discover/DiscoverScreen.tsx` |
+| New components under `apps/customer/src/components/home/` | `HomeChrome.tsx`, `HomeSurface.tsx`, `HomeQuickActions.tsx`                                                                                                       |
+| Revised components in the same folder                     | `CustomerHomeHeader.tsx`, `ServiceCategoryGrid.tsx`, `ActiveQueueHomeCard.tsx`, `PromoBannerCarousel.tsx`, `HomeSalonHorizontalCard.tsx`                          |
+| Copy, palettes and data selection                         | `apps/customer/src/constants/homeRedesign.ts`, `apps/customer/src/theme/homeSurface.ts`, `apps/customer/src/utils/homeShelves.ts`                                 |
+| Regression tests and evidence                             | `apps/customer/homeSurface.test.ts`, this report and the four linked previews                                                                                     |
 
 No app dependencies or remote assets were added. The implementation reuses React Native gradients, Animated, local WebP images, the original Trimmly mark and the app's theme, navigation and INR helpers. The work stayed local. It required no database, authentication, payment, wallet calculation or booking rule changes.
 
 ## Local validation
 
-| Check | Result |
-| --- | --- |
-| Repository suite via `npm test` | 418 passed, 0 failed |
-| `tsx --test apps/customer/homeSurface.test.ts apps/customer/marketplace.test.ts` | 10 passed, including 5 new tests for gradients, live queues, invalid ratings, repeated groups and service terms |
-| `npm run typecheck:customer` | Passed |
-| Prettier on the changed TypeScript files, launcher JSX parse and `git diff --check` | Passed |
-| ESLint on the changed Customer TypeScript files | 0 errors, 146 warnings. The colour rule flagged 138 literals including the requested gradient palettes. The other 8 concern hook dependencies, unused variables and styles. |
-| Offline Expo export | Android and iOS bundles and assets exported successfully with local placeholder settings. Each Hermes bundle was 4.4 MB. |
+| Check                                                                               | Result                                                                                                                                                                      |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Repository suite via `npm test`                                                     | 418 passed, 0 failed                                                                                                                                                        |
+| `tsx --test apps/customer/homeSurface.test.ts apps/customer/marketplace.test.ts`    | 10 passed, including 5 new tests for gradients, live queues, invalid ratings, repeated groups and service terms                                                             |
+| `npm run typecheck:customer`                                                        | Passed                                                                                                                                                                      |
+| Prettier on the changed TypeScript files, launcher JSX parse and `git diff --check` | Passed                                                                                                                                                                      |
+| ESLint on the changed Customer TypeScript files                                     | 0 errors, 146 warnings. The colour rule flagged 138 literals including the requested gradient palettes. The other 8 concern hook dependencies, unused variables and styles. |
+| Offline Expo export                                                                 | Android and iOS bundles and assets exported successfully with local placeholder settings. Each Hermes bundle was 4.4 MB.                                                    |
 
 ## Data limits and device checks
 

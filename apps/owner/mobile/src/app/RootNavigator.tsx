@@ -2,7 +2,15 @@ import React, { useEffect } from 'react';
 import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppText, Button, ErrorBanner, FloatingTabBar, TrimlyLogo, useTheme, WalkinCustomerModal } from '@quickcut/ui';
+import {
+  AppText,
+  Button,
+  ErrorBanner,
+  FloatingTabBar,
+  TrimlyLogo,
+  useTheme,
+  WalkinCustomerModal
+} from '@quickcut/ui';
 import { AddShopModal } from '../components/AddShopModal';
 import { EditShopModal } from '../components/EditShopModal';
 import { GenerateJoiningCodeSheet } from '../components/GenerateJoiningCodeSheet';
@@ -101,7 +109,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
             { backgroundColor: '#381B15', borderColor: theme.colors.accent }
           ]}
         >
-        <TrimlyLogo variant="transparent" size={44} accessibilityLabel="Trimmly Owner" />
+          <TrimlyLogo variant="transparent" size={44} accessibilityLabel="Trimmly Owner" />
         </View>
         <ActivityIndicator size="small" color="#C9A968" style={{ marginTop: 12 }} />
         <AppText variant="caption" style={{ color: '#FAF8F3', marginTop: 8 }}>
@@ -375,9 +383,7 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
           onToggleNotifications={notificationsEnabled =>
             app.handleUpdateSettings({ notificationsEnabled })
           }
-          onToggleAutoRefresh={autoRefreshQueue =>
-            app.handleUpdateSettings({ autoRefreshQueue })
-          }
+          onToggleAutoRefresh={autoRefreshQueue => app.handleUpdateSettings({ autoRefreshQueue })}
           onOpenEditProfile={() => app.setSubScreen('edit_profile')}
           onOpenMySalons={() => app.setSubScreen('my_salons')}
           onOpenSalonSettings={() => app.setSubScreen('salon_settings')}

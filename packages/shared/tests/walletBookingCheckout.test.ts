@@ -209,7 +209,9 @@ test('Scenarios 17–18: Split refund restores Razorpay, Trimmly Cash & Credits 
 });
 
 test('Migration, Customer WalletCheckoutCard & Admin Wallet Settings contracts', () => {
-  const sql = read('supabase/migrations/20261227000003_wallet_booking_payments_and_reservations.sql');
+  const sql = read(
+    'supabase/migrations/20261227000003_wallet_booking_payments_and_reservations.sql'
+  );
   assert.ok(sql.includes('wallet_service_payments_enabled BOOLEAN NOT NULL DEFAULT false'));
   assert.ok(sql.includes('reserve_wallet_for_booking'));
   assert.ok(sql.includes('release_wallet_booking_reservation'));
@@ -218,8 +220,20 @@ test('Migration, Customer WalletCheckoutCard & Admin Wallet Settings contracts',
   assert.ok(sql.includes('FOR UPDATE'));
   assert.ok(sql.includes('SET search_path = public'));
 
-  assert.ok(read('apps/customer/src/screens/ShopDetail/WalletCheckoutCard.tsx').includes('Trimmly Wallet'));
-  assert.ok(read('apps/customer/src/screens/ShopDetail/ShopDetailModal.tsx').includes('<WalletCheckoutCard'));
-  assert.ok(read('apps/customer/src/screens/ShopDetail/CheckoutPriceBreakdown.tsx').includes('Trimmly Credits applied'));
-  assert.ok(read('apps/admin/mobile/src/screens/Fees/FeesPaymentControlsTab.tsx').includes('Wallet Booking Settings'));
+  assert.ok(
+    read('apps/customer/src/screens/ShopDetail/WalletCheckoutCard.tsx').includes('Trimmly Wallet')
+  );
+  assert.ok(
+    read('apps/customer/src/screens/ShopDetail/ShopDetailModal.tsx').includes('<WalletCheckoutCard')
+  );
+  assert.ok(
+    read('apps/customer/src/screens/ShopDetail/CheckoutPriceBreakdown.tsx').includes(
+      'Trimmly Credits applied'
+    )
+  );
+  assert.ok(
+    read('apps/admin/mobile/src/screens/Fees/FeesPaymentControlsTab.tsx').includes(
+      'Wallet Booking Settings'
+    )
+  );
 });

@@ -2,25 +2,25 @@
 
 **Internal drafts only. No publication approval, legal sign-off or effective date.** Open [the offline reading and print copy](Trimmly-review.html) or edit the Markdown sources below. The HTML is a snapshot. Regenerate it or compare with the sources after edits. Bracketed passages identify missing information. Review the entire text, including the proposed account age, provider roles, payment flows and operational promises.
 
-| Admin document type | English | Proposed version |
-| --- | --- | --- |
-| privacy_policy | [Privacy Policy](privacy-en.md) | 1.1.0 |
-| terms_conditions | [Terms and Conditions](terms-en.md) | 1.1.0 |
-| cancellation_refund_policy | [Cancellation and Refund Policy](refund-en.md) | 1.1.0 |
-| wallet_policy | [Wallet Policy](wallet-en.md) | 1.1.0 |
-| cookie_policy | [Cookie Policy](cookie-en.md) | 1.1.0 |
+| Admin document type        | English                                        | Proposed version |
+| -------------------------- | ---------------------------------------------- | ---------------- |
+| privacy_policy             | [Privacy Policy](privacy-en.md)                | 1.1.0            |
+| terms_conditions           | [Terms and Conditions](terms-en.md)            | 1.1.0            |
+| cancellation_refund_policy | [Cancellation and Refund Policy](refund-en.md) | 1.1.0            |
+| wallet_policy              | [Wallet Policy](wallet-en.md)                  | 1.1.0            |
+| cookie_policy              | [Cookie Policy](cookie-en.md)                  | 1.1.0            |
 
 ## Decisions before approval
 
-| Responsible reviewer | Confirm and record |
-| --- | --- |
-| Operator | Legal entity, registered and correspondence addresses, applicable registrations, verified support email and phone, named grievance officer and a working route for people without an account. Test the contact and deletion links and avoid listing an unmonitored mailbox. |
-| Product and counsel | Approve or revise the proposed 18+ account rule. Verify actual registration safeguards, salon visits involving children and guardian verification. Confirm the salon’s role, marketplace responsibilities, staff notices and partner contracts. |
-| Privacy and engineering | Verify which processors receive data, countries, transfer arrangements and retention schedules. Confirm precise location sharing defaults, administrator access and logging. Provide a clear choice before saving or exposing coordinates. Test manual discovery, opt-out, deletion, attendance correction and alternative verification. |
-| Support | Assign accountable teams for consent withdrawal, access, correction, nomination, deletion, payment disputes and grievances. Verify the recovery window and the deletion process across authentication, uploads, backups, attendance and financial records. Test signed-out recovery. Set separate response and escalation deadlines where necessary. |
-| Finance and salons | Approve current checkout options and line items. ₹180 plus ₹5 is an illustration. Verify how salon collections, online fees, taxes, partial services, cancellations by either party, late arrivals and no-shows are handled. Publish no example as a fixed charge. |
-| Payments and counsel | Approve the actual refund destination, timing, fees, failed and mixed payments, tracking and escalation. Review wallet issuer, permitted funding and redemption, limits, expiry, gifts, promotional credits, closure balances and settlement rules. Keep forced wallet-only refunds disabled. Check separate wallet and refund policies before enabling related features. |
-| Legal reviewers | Confirm actual features, consumer disclosures, notice and consent flows, effective law on the intended launch date, clear English and accessibility. Record approvals separately for each version. Decide effective date, notice to existing users and whether fresh acceptance is required. |
+| Responsible reviewer    | Confirm and record                                                                                                                                                                                                                                                                                                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Operator                | Legal entity, registered and correspondence addresses, applicable registrations, verified support email and phone, named grievance officer and a working route for people without an account. Test the contact and deletion links and avoid listing an unmonitored mailbox.                                                                                               |
+| Product and counsel     | Approve or revise the proposed 18+ account rule. Verify actual registration safeguards, salon visits involving children and guardian verification. Confirm the salon’s role, marketplace responsibilities, staff notices and partner contracts.                                                                                                                           |
+| Privacy and engineering | Verify which processors receive data, countries, transfer arrangements and retention schedules. Confirm precise location sharing defaults, administrator access and logging. Provide a clear choice before saving or exposing coordinates. Test manual discovery, opt-out, deletion, attendance correction and alternative verification.                                  |
+| Support                 | Assign accountable teams for consent withdrawal, access, correction, nomination, deletion, payment disputes and grievances. Verify the recovery window and the deletion process across authentication, uploads, backups, attendance and financial records. Test signed-out recovery. Set separate response and escalation deadlines where necessary.                      |
+| Finance and salons      | Approve current checkout options and line items. ₹180 plus ₹5 is an illustration. Verify how salon collections, online fees, taxes, partial services, cancellations by either party, late arrivals and no-shows are handled. Publish no example as a fixed charge.                                                                                                        |
+| Payments and counsel    | Approve the actual refund destination, timing, fees, failed and mixed payments, tracking and escalation. Review wallet issuer, permitted funding and redemption, limits, expiry, gifts, promotional credits, closure balances and settlement rules. Keep forced wallet-only refunds disabled. Check separate wallet and refund policies before enabling related features. |
+| Legal reviewers         | Confirm actual features, consumer disclosures, notice and consent flows, effective law on the intended launch date, clear English and accessibility. Record approvals separately for each version. Decide effective date, notice to existing users and whether fresh acceptance is required.                                                                              |
 
 ## Implementation points to check
 

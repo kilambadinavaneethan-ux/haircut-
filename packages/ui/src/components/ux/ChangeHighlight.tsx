@@ -49,13 +49,14 @@ export function ChangeHighlight({
 
   const backgroundColor = pulse.interpolate({
     inputRange: [0, 1],
-    outputRange: ['transparent', theme.mode === 'dark' ? 'rgba(228,186,104,0.22)' : 'rgba(228,186,104,0.28)']
+    outputRange: [
+      'transparent',
+      theme.mode === 'dark' ? 'rgba(228,186,104,0.22)' : 'rgba(228,186,104,0.28)'
+    ]
   });
 
   return (
-    <Animated.View style={[styles.wrap, { backgroundColor }, style]}>
-      {children}
-    </Animated.View>
+    <Animated.View style={[styles.wrap, { backgroundColor }, style]}>{children}</Animated.View>
   );
 }
 

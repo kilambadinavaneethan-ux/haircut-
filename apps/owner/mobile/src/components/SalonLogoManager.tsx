@@ -110,7 +110,9 @@ export function SalonLogoManager({
     canRetry?: boolean;
   } | null>(null);
   const [retryLogoPayload, setRetryLogoPayload] = useState<OptimizedSalonImagePayload | null>(null);
-  const [retryCoverPayload, setRetryCoverPayload] = useState<OptimizedSalonImagePayload | null>(null);
+  const [retryCoverPayload, setRetryCoverPayload] = useState<OptimizedSalonImagePayload | null>(
+    null
+  );
   const retryLogoRef = useRef<OptimizedSalonImagePayload | null>(null);
   const retryCoverRef = useRef<OptimizedSalonImagePayload | null>(null);
   retryLogoRef.current = retryLogoPayload;
@@ -278,12 +280,9 @@ export function SalonLogoManager({
     setImageBusy(imageType, true);
     setImageNotice(imageType, null);
     try {
-      await uploadOptimizedSalonImage(
-        shopId,
-        payload,
-        msg => setImageProgress(imageType, msg),
-        { keepTempOnFailure: true }
-      );
+      await uploadOptimizedSalonImage(shopId, payload, msg => setImageProgress(imageType, msg), {
+        keepTempOnFailure: true
+      });
       clearRetryPayload(imageType);
       setImageNotice(imageType, {
         kind: 'success',
@@ -294,8 +293,7 @@ export function SalonLogoManager({
       });
       onLogoUpdated?.();
     } catch (err) {
-      const canRetry =
-        err instanceof SalonImageServiceError ? err.canRetry : true;
+      const canRetry = err instanceof SalonImageServiceError ? err.canRetry : true;
       if (canRetry) {
         if (imageType === 'logo') setRetryLogoPayload(payload);
         else setRetryCoverPayload(payload);
@@ -550,7 +548,8 @@ export function SalonLogoManager({
           {translate('salon_cover.helper', lang)}
         </AppText>
         <AppText variant="micro" color="muted">
-          Use a clear, well-lit entrance or interior photo. Avoid unrelated ads, promotional text, or customer faces without permission.
+          Use a clear, well-lit entrance or interior photo. Avoid unrelated ads, promotional text,
+          or customer faces without permission.
         </AppText>
         {coverPhotoSizeBytes ? (
           <AppText variant="micro" weight="700" color="muted">
@@ -760,10 +759,12 @@ export function SalonLogoManager({
                   </AppText>
                 ) : null}
                 <AppText variant="caption" weight="800" color="primary">
-                  Optimized image: {formatImageBytes(pendingUpload.sizeBytes)} ({pendingUpload.width} × {pendingUpload.height} px)
+                  Optimized image: {formatImageBytes(pendingUpload.sizeBytes)} (
+                  {pendingUpload.width} × {pendingUpload.height} px)
                 </AppText>
                 <AppText variant="micro" color="success">
-                  Status: Ready to upload ({pendingUpload.mimeType === 'image/webp' ? 'WebP' : 'JPEG'})
+                  Status: Ready to upload (
+                  {pendingUpload.mimeType === 'image/webp' ? 'WebP' : 'JPEG'})
                 </AppText>
               </View>
             ) : null}
@@ -804,7 +805,7 @@ export function SalonLogoManager({
             </TouchableOpacity>
           </View>
           <ScrollView contentContainerStyle={{ padding: 16, gap: 18 }}>
-            {(pendingLogoPath || pendingCoverPhotoPath) ? (
+            {pendingLogoPath || pendingCoverPhotoPath ? (
               <AppText variant="caption" weight="700" color="warning">
                 Pending approval images are visible only to you in this preview.
               </AppText>
@@ -842,7 +843,12 @@ export function SalonLogoManager({
               <AppText variant="caption" weight="700" color="secondary">
                 MAP PREVIEW CARD (LOGO ONLY)
               </AppText>
-              <View style={[styles.mockCard, { padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
+              <View
+                style={[
+                  styles.mockCard,
+                  { padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }
+                ]}
+              >
                 <SalonLogo name={salonName} uri={previewLogoUri} size={50} />
                 <View style={{ flex: 1 }}>
                   <AppText variant="subheading" weight="800" style={{ color: '#211C18' }}>

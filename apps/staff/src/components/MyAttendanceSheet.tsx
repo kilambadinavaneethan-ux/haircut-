@@ -204,8 +204,8 @@ export function MyAttendanceSheet({ visible, onClose }: MyAttendanceSheetProps) 
                         {sess.attendance_date}
                       </AppText>
                       <AppText variant="micro" color="secondary">
-                        {sess.shop_name || 'Salon'} · {sess.verification_method.toUpperCase()} · Work{' '}
-                        {formatDurationHM(sess.total_work_minutes)}
+                        {sess.shop_name || 'Salon'} · {sess.verification_method.toUpperCase()} ·
+                        Work {formatDurationHM(sess.total_work_minutes)}
                       </AppText>
                     </View>
                     <StatusPill

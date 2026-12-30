@@ -52,7 +52,7 @@ Test on both **small phone (≤360dp width)** and **standard phone (≥411dp wid
 - [ ] **Safe Area & Keyboard Avoidance:** Test login, signup, search, walk-in form, and modals with keyboard open and gesture navigation bar enabled — confirm primary buttons stay reachable.
 - [ ] **Android Hardware Back Button:** Verify back presses unwind modals, sheets, and nested settings routes before exiting.
 - [ ] **Slow / Offline Internet:** Enable Airplane Mode or slow 3G — verify error banners and retry buttons appear cleanly with no raw SQL/technical errors.
-- [ ] **Reduced Motion:** Turn on Android/iOS *Remove Animations* / *Reduce Motion* and confirm animations degrade gracefully.
+- [ ] **Reduced Motion:** Turn on Android/iOS _Remove Animations_ / _Reduce Motion_ and confirm animations degrade gracefully.
 
 ---
 

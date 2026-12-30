@@ -15,7 +15,10 @@ export function openWebsite(page: keyof typeof WEBSITE_LINKS) {
   return openPage(WEBSITE_LINKS[page]);
 }
 
-export function WebsiteLink({ page, label }: {
+export function WebsiteLink({
+  page,
+  label
+}: {
   page: keyof typeof WEBSITE_LINKS | 'owner' | 'admin';
   label: string;
 }) {

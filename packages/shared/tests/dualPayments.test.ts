@@ -232,8 +232,26 @@ test('Scenarios 17–21 & 28: Owner wallet lifecycle, settlements, duplicates, f
 
   // Multi-salon aggregation (Scenario 28)
   const multi = aggregateMultiSalonOwnerWallets([
-    { shopId: 's1', pendingPaise: 18000, availablePaise: 50000, processingPaise: 0, settledTotalPaise: 200000, refundDeductionsPaise: 0, disputedPaise: 0, salonCollectionsPaise: 90000 },
-    { shopId: 's2', pendingPaise: 36000, availablePaise: 70000, processingPaise: 20000, settledTotalPaise: 100000, refundDeductionsPaise: 5000, disputedPaise: 0, salonCollectionsPaise: 40000 }
+    {
+      shopId: 's1',
+      pendingPaise: 18000,
+      availablePaise: 50000,
+      processingPaise: 0,
+      settledTotalPaise: 200000,
+      refundDeductionsPaise: 0,
+      disputedPaise: 0,
+      salonCollectionsPaise: 90000
+    },
+    {
+      shopId: 's2',
+      pendingPaise: 36000,
+      availablePaise: 70000,
+      processingPaise: 20000,
+      settledTotalPaise: 100000,
+      refundDeductionsPaise: 5000,
+      disputedPaise: 0,
+      salonCollectionsPaise: 40000
+    }
   ]);
   assert.equal(multi.salonCount, 2);
   assert.equal(multi.availablePaise, 120000);

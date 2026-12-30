@@ -93,7 +93,8 @@ export async function fetchFeedbackRewardContext(
   ]);
 
   const rewardsEnabled = Boolean(
-    (settingsRes.data as { feedback_rewards_enabled?: boolean } | null)?.feedback_rewards_enabled ?? false
+    (settingsRes.data as { feedback_rewards_enabled?: boolean } | null)?.feedback_rewards_enabled ??
+    false
   );
   const rule = ruleRes.data as {
     enabled?: boolean;
@@ -101,12 +102,19 @@ export async function fetchFeedbackRewardContext(
     holding_hours?: number;
     expiry_days?: number;
   } | null;
-  const policy = policyRes.data as { credits_per_inr?: number; credit_validity_days?: number } | null;
+  const policy = policyRes.data as {
+    credits_per_inr?: number;
+    credit_validity_days?: number;
+  } | null;
   const creditsPerInr = Math.max(1, policy?.credits_per_inr ?? 10);
   const rewardCredits = Math.max(0, rule?.reward_credits ?? 10);
   const creditsPaise = (walletRes.data as { credits_paise?: number } | null)?.credits_paise ?? 0;
   const currentCreditsBalance = Math.floor((creditsPaise * creditsPerInr) / 100);
-  const existingReview = reviewRes.data as { id?: string; rating?: number; comment?: string | null } | null;
+  const existingReview = reviewRes.data as {
+    id?: string;
+    rating?: number;
+    comment?: string | null;
+  } | null;
   const claim = claimRes.data as { status?: FeedbackRewardContext['claimStatus'] } | null;
 
   return {
@@ -186,7 +194,9 @@ export interface SalonQualityAnalysis {
   nearbyComparison: ReturnType<typeof computeNearbyComparison> | null;
 }
 
-export async function fetchSalonQualityAnalysis(shopId: string): Promise<SalonQualityAnalysis | null> {
+export async function fetchSalonQualityAnalysis(
+  shopId: string
+): Promise<SalonQualityAnalysis | null> {
   const supabase = getSupabaseClient();
 
   // Trigger fresh calculation if no row exists yet
@@ -229,7 +239,9 @@ export async function fetchSalonQualityAnalysis(shopId: string): Promise<SalonQu
   // Fetch nearby peer scores for comparison
   const { data: peerRows } = await supabase
     .from('salon_quality_scores')
-    .select('shop_id, trimly_score, star_average, avg_wait_minutes, hygiene_pct, repeat_customer_ratio, recommendation_pct')
+    .select(
+      'shop_id, trimly_score, star_average, avg_wait_minutes, hygiene_pct, repeat_customer_ratio, recommendation_pct'
+    )
     .neq('shop_id', shopId)
     .limit(25);
 
@@ -274,11 +286,14 @@ export async function fetchSalonQualityAnalysis(shopId: string): Promise<SalonQu
     completedVisits: Number(r.completed_visits ?? 0),
     repeatCustomers: Number(r.repeat_customers ?? 0),
     repeatCustomerRatio: r.repeat_customer_ratio != null ? Number(r.repeat_customer_ratio) : null,
-    returningCustomerShare: r.returning_customer_share != null ? Number(r.returning_customer_share) : null,
+    returningCustomerShare:
+      r.returning_customer_share != null ? Number(r.returning_customer_share) : null,
     avgWaitMinutes: r.avg_wait_minutes != null ? Number(r.avg_wait_minutes) : null,
     avgServiceMinutes: r.avg_service_minutes != null ? Number(r.avg_service_minutes) : null,
-    bookingReliabilityPct: r.booking_reliability_pct != null ? Number(r.booking_reliability_pct) : null,
-    priceTransparencyPct: r.price_transparency_pct != null ? Number(r.price_transparency_pct) : null,
+    bookingReliabilityPct:
+      r.booking_reliability_pct != null ? Number(r.booking_reliability_pct) : null,
+    priceTransparencyPct:
+      r.price_transparency_pct != null ? Number(r.price_transparency_pct) : null,
     waitingAccuracyPct: r.waiting_accuracy_pct != null ? Number(r.waiting_accuracy_pct) : null,
     recommendationPct: r.recommendation_pct != null ? Number(r.recommendation_pct) : null,
     serviceQualityPct: r.service_quality_pct != null ? Number(r.service_quality_pct) : null,

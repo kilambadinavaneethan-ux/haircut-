@@ -2,13 +2,13 @@
 
 **Runbook only.** The registrar stays at Spaceship. Cloudflare will host the DNS zone and three independent Pages projects. Nobody needs to transfer the domain or purchase shared hosting. Changing nameservers affects every service on the domain. Obtain the owner's approval for the DNS change, the Pages releases and any mail cutover separately. Nothing in this document changes DNS.
 
-| Host | Intended result | Before switch |
-| --- | --- | --- |
-| `trimmly.in` | Public Pages site over HTTPS | Review the public build and policies |
-| `www.trimmly.in` | Permanent redirect to the equivalent apex path | Verify both hosts' certificates |
-| `owner.trimmly.in` | Owner Pages project | Verify owner sessions and password recovery |
-| `admin.trimmly.in` | Admin Pages project | Verify restricted sign-in, permissions and recovery |
-| Mail and verification hosts | Spacemail and approved senders | Retain all existing mail until separately cleared |
+| Host                        | Intended result                                | Before switch                                       |
+| --------------------------- | ---------------------------------------------- | --------------------------------------------------- |
+| `trimmly.in`                | Public Pages site over HTTPS                   | Review the public build and policies                |
+| `www.trimmly.in`            | Permanent redirect to the equivalent apex path | Verify both hosts' certificates                     |
+| `owner.trimmly.in`          | Owner Pages project                            | Verify owner sessions and password recovery         |
+| `admin.trimmly.in`          | Admin Pages project                            | Verify restricted sign-in, permissions and recovery |
+| Mail and verification hosts | Spacemail and approved senders                 | Retain all existing mail until separately cleared   |
 
 ## 1. Record the current setup
 

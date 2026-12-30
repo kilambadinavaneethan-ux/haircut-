@@ -24,13 +24,14 @@ npx supabase db dump --remote -f "$env:USERPROFILE\trimly-backups\prod_schema_$t
 npx supabase db dump --remote --data-only -f "$env:USERPROFILE\trimly-backups\prod_data_$ts.sql"
 ```
 
-*(Never save database dumps inside the Git repository.)*
+_(Never save database dumps inside the Git repository.)_
 
 ---
 
 ## Step 2 — Run the Read-Only Remote Audit
 
 Open **Supabase Dashboard → `wdmnmkhtavqgfgcnxpdd` → SQL Editor** and run:
+
 1. [`01_read_only_audit.sql`](01_read_only_audit.sql) — inspect what `20261115092953` actually contains and check all functions/policies/FKs.
 2. [`02_schema_verification.sql`](02_schema_verification.sql) — prints `PRESENT` vs `MISSING_OR_PARTIAL` for every milestone including all 6 pending migrations and all 5 DB error signatures.
 
@@ -39,6 +40,7 @@ Open **Supabase Dashboard → `wdmnmkhtavqgfgcnxpdd` → SQL Editor** and run:
 ## Step 3 — Handle Remote-Only Migration `20261115092953`
 
 Based on Step 2 output:
+
 - **Case A** — If `20261115092953` matches `20261115000001_referral_system_and_staff_details.sql` (or an older SQL Editor snapshot whose objects are already superseded locally):
   - **WAIT FOR EXPLICIT APPROVAL** before running:
     ```powershell
@@ -71,6 +73,7 @@ npx supabase db push --remote --dry-run
 ```
 
 Confirm:
+
 - Zero unexplained remote-only versions.
 - Zero unexpected historical migrations trying to re-run.
 - Only genuinely missing reviewed migrations appear pending.

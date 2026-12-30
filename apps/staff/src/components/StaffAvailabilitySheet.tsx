@@ -7,11 +7,7 @@ import { formatCountdownMmSs } from '../utils/staffFormat';
 import { staffT } from '../utils/staffI18n';
 
 export type StaffAvailabilityStatus =
-  | 'available'
-  | 'serving'
-  | 'on_break'
-  | 'offline'
-  | 'shift_completed';
+  'available' | 'serving' | 'on_break' | 'offline' | 'shift_completed';
 
 export function getAvailabilityStatusColor(
   status: StaffAvailabilityStatus,
@@ -164,7 +160,11 @@ export function StaffAvailabilitySheet({
             }
           ]}
         >
-          <Ionicons name="information-circle-outline" size={18} color={theme.colors.status.info.text} />
+          <Ionicons
+            name="information-circle-outline"
+            size={18}
+            color={theme.colors.status.info.text}
+          />
           <AppText variant="caption" color="primary" style={styles.infoText}>
             Serving status cannot be manually overridden. Complete or transfer the active service
             before taking a break or ending your shift.
@@ -184,16 +184,9 @@ export function StaffAvailabilitySheet({
               disabled={busy}
             >
               <View
-                style={[
-                  styles.actionIcon,
-                  { backgroundColor: theme.colors.status.warning.bg }
-                ]}
+                style={[styles.actionIcon, { backgroundColor: theme.colors.status.warning.bg }]}
               >
-                <Ionicons
-                  name="cafe-outline"
-                  size={20}
-                  color={theme.colors.status.warning.solid}
-                />
+                <Ionicons name="cafe-outline" size={20} color={theme.colors.status.warning.solid} />
               </View>
               <View style={styles.actionTextCol}>
                 <AppText variant="body" weight="700">
@@ -238,11 +231,7 @@ export function StaffAvailabilitySheet({
                         }
                       ]}
                     >
-                      <AppText
-                        variant="caption"
-                        weight="700"
-                        color={active ? 'onInk' : 'primary'}
-                      >
+                      <AppText variant="caption" weight="700" color={active ? 'onInk' : 'primary'}>
                         {mins}m
                       </AppText>
                     </Pressable>
@@ -302,9 +291,7 @@ export function StaffAvailabilitySheet({
             onPress={onEndShift}
             disabled={busy}
           >
-            <View
-              style={[styles.actionIcon, { backgroundColor: theme.colors.surfaceMuted }]}
-            >
+            <View style={[styles.actionIcon, { backgroundColor: theme.colors.surfaceMuted }]}>
               <Ionicons name="log-out-outline" size={20} color={theme.colors.textMuted} />
             </View>
             <View style={styles.actionTextCol}>

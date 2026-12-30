@@ -263,7 +263,10 @@ export function formatFriendlyDuration(minutes: number): string {
 /**
  * Formats distance cleanly: < 1 km as meters ("850 m"), otherwise "1.2 km".
  */
-export function formatFriendlyDistance(distanceKm: number | null | undefined, unit: 'km' | 'mi' = 'km'): string {
+export function formatFriendlyDistance(
+  distanceKm: number | null | undefined,
+  unit: 'km' | 'mi' = 'km'
+): string {
   if (distanceKm == null || !Number.isFinite(distanceKm) || distanceKm < 0) return '';
   if (unit === 'mi') {
     const miles = distanceKm * 0.621371;

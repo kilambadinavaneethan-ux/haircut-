@@ -197,9 +197,7 @@ export async function clearRecentLocations(): Promise<void> {
 
 export async function searchLocationsByQuery(
   locationApi: {
-    geocodeAsync?: (
-      address: string
-    ) => Promise<Array<{ latitude: number; longitude: number }>>;
+    geocodeAsync?: (address: string) => Promise<Array<{ latitude: number; longitude: number }>>;
     reverseGeocodeAsync?: (coords: Coordinates) => Promise<
       Array<{
         name?: string | null;

@@ -14,7 +14,9 @@ configureAppSupabaseClient(getStorageNamespace('admin-web'));
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <WebErrorBoundary appName="Trimmly Admin Console">
-      <DashboardEntry role="admin"><App /></DashboardEntry>
+      <DashboardEntry role="admin">
+        <App />
+      </DashboardEntry>
     </WebErrorBoundary>
   </React.StrictMode>
 );

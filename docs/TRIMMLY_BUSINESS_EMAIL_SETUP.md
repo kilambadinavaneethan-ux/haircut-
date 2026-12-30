@@ -6,14 +6,14 @@ No subscription, mailbox, address or sender is assumed active. This is a manual 
 
 Use one **Spacemail Pro** mailbox with five aliases if a single authorized person can monitor all of them. Check renewal price and availability in the Spaceship account before purchase. [Spaceship's alias guide](https://www.spaceship.com/en-GB/knowledgebase/setup-email-aliases-spacemail/) lists ten aliases per Pro mailbox. Aliases share the inbox and quota. They do not create separate logins. Use dedicated restricted inboxes for privacy or grievance correspondence if staff access differs. Never share a mailbox password between operators.
 
-| Address | Role | Routing |
-| --- | --- | --- |
-| support@trimmly.in | Main mailbox | Customer support |
-| hello@trimmly.in | Alias | General enquiries |
-| partners@trimmly.in | Alias | Salon partnerships |
-| privacy@trimmly.in | Alias | Privacy contact, subject to access review |
-| grievance@trimmly.in | Alias | Escalations, subject to officer approval |
-| noreply@trimmly.in | Reserved alias | Monitor unexpected replies. Verify automated sender separately. |
+| Address              | Role           | Routing                                                         |
+| -------------------- | -------------- | --------------------------------------------------------------- |
+| support@trimmly.in   | Main mailbox   | Customer support                                                |
+| hello@trimmly.in     | Alias          | General enquiries                                               |
+| partners@trimmly.in  | Alias          | Salon partnerships                                              |
+| privacy@trimmly.in   | Alias          | Privacy contact, subject to access review                       |
+| grievance@trimmly.in | Alias          | Escalations, subject to officer approval                        |
+| noreply@trimmly.in   | Reserved alias | Monitor unexpected replies. Verify automated sender separately. |
 
 1. Follow [Spacemail setup](https://www.spaceship.com/en-GB/knowledgebase/setup-spacemail-email/) after approval. Associate the subscription with `trimmly.in`, create the support mailbox, set a unique password and secure the account with MFA where supported. Store recovery details privately.
 2. In the Spacemail subscription's mailbox menu, choose **Set aliases** and add the approved aliases. Create inbox folders and recipient filters for triage. Record the operator and backup for each address.
@@ -23,13 +23,13 @@ Use one **Spacemail Pro** mailbox with five aliases if a single authorized perso
 
 Complete the [domain inventory](TRIMMLY_DOMAIN_SETUP.md) before cutover. Cloudflare is the proposed authoritative DNS host. With custom nameservers, [Spacemail setup](https://www.spaceship.com/en-GB/knowledgebase/getting-started-with-spacemail/) requires manual DNS setup. Work in **Cloudflare → trimmly.in → DNS → Records**, copying the real type, host, priority and value from your active subscription and the [official third-party DNS instructions](https://www.spaceship.com/en-GB/knowledgebase/spacemail-dns-records-third-party-domain/). Check the fully qualified result to avoid doubling the domain suffix.
 
-| Order | Record | Action |
-| ---|---|---|
-| 1 | Ownership TXT | When requested, copy the exact tenant verification entry. Verify in Spaceship before proceeding. |
-| 2 | SPF TXT | Inventory all current and planned senders. Maintain one SPF policy per sending domain. Merge approved mechanisms with the existing policy before changing traffic. |
-| 3 | DKIM | Obtain the actual selector and complete public key from the subscription. With third-party DNS, check Advanced DNS → Inactive records for the Spacemail records. Follow the [DKIM instructions](https://www.spaceship.com/en-GB/knowledgebase/setup-dkim-record-spacemail/). Preserve distinct selectors for other providers. Never publish a private key. |
-| 4 | DMARC TXT | Check for a policy at `_dmarc.trimmly.in`. Preserve stronger existing protection. For a new policy, arrange a monitored report address, begin with monitoring and review legitimate alignment before moving to quarantine or reject. Spacemail does not supply this policy. See [DMARC setup](https://www.spaceship.com/knowledgebase/set-up-dmarc-record-spacemail/). |
-| 5 | MX | After inbox testing and approval, install the complete provider MX set with its exact priorities. Retire former inbound routes only during a coordinated switch. Keep the previous inbox accessible until the transition is confirmed. |
+| Order | Record        | Action                                                                                                                                                                                                                                                                                                                                                                 |
+| ----- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Ownership TXT | When requested, copy the exact tenant verification entry. Verify in Spaceship before proceeding.                                                                                                                                                                                                                                                                       |
+| 2     | SPF TXT       | Inventory all current and planned senders. Maintain one SPF policy per sending domain. Merge approved mechanisms with the existing policy before changing traffic.                                                                                                                                                                                                     |
+| 3     | DKIM          | Obtain the actual selector and complete public key from the subscription. With third-party DNS, check Advanced DNS → Inactive records for the Spacemail records. Follow the [DKIM instructions](https://www.spaceship.com/en-GB/knowledgebase/setup-dkim-record-spacemail/). Preserve distinct selectors for other providers. Never publish a private key.             |
+| 4     | DMARC TXT     | Check for a policy at `_dmarc.trimmly.in`. Preserve stronger existing protection. For a new policy, arrange a monitored report address, begin with monitoring and review legitimate alignment before moving to quarantine or reject. Spacemail does not supply this policy. See [DMARC setup](https://www.spaceship.com/knowledgebase/set-up-dmarc-record-spacemail/). |
+| 5     | MX            | After inbox testing and approval, install the complete provider MX set with its exact priorities. Retire former inbound routes only during a coordinated switch. Keep the previous inbox accessible until the transition is confirmed.                                                                                                                                 |
 
 Keep mail hosts DNS-only. Check [Cloudflare email record guidance](https://developers.cloudflare.com/dns/manage-dns-records/how-to/email-records/). If sending from another provider too, verify that provider's return path and DKIM records separately. Never replace inbound MX simply to enable outbound Auth mail.
 

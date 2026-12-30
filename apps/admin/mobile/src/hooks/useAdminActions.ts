@@ -40,10 +40,7 @@ export function useAdminActions(params: {
   );
 
   const executeSuspendShop = useCallback(
-    async (
-      shop: Shop,
-      options?: { reason?: string; isReject?: boolean }
-    ): Promise<boolean> => {
+    async (shop: Shop, options?: { reason?: string; isReject?: boolean }): Promise<boolean> => {
       try {
         await updateShopStatusWithAudit({
           shop,

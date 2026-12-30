@@ -29,7 +29,10 @@ test('supports all 10 required Razorpay core webhook events plus payment_link ev
     'payment.dispute.lost'
   ];
   for (const ev of required) {
-    assert.ok(RAZORPAY_CORE_EVENTS.includes(ev as (typeof RAZORPAY_CORE_EVENTS)[number]), `Missing ${ev}`);
+    assert.ok(
+      RAZORPAY_CORE_EVENTS.includes(ev as (typeof RAZORPAY_CORE_EVENTS)[number]),
+      `Missing ${ev}`
+    );
   }
   assert.equal(ALL_RAZORPAY_WEBHOOK_EVENTS.length, 13);
 });
@@ -65,7 +68,10 @@ test('sanitizeWebhookPayload redacts secrets, signatures, tokens, and card data'
 
 test('isUniqueConstraintViolation strictly matches PG code 23505 only', () => {
   assert.equal(isUniqueConstraintViolation({ code: '23505', message: 'duplicate key' }), true);
-  assert.equal(isUniqueConstraintViolation({ code: '08006', message: 'connection failure' }), false);
+  assert.equal(
+    isUniqueConstraintViolation({ code: '08006', message: 'connection failure' }),
+    false
+  );
   assert.equal(isUniqueConstraintViolation({ code: '42501', message: 'permission denied' }), false);
   assert.equal(isUniqueConstraintViolation(new Error('timeout')), false);
   assert.equal(isUniqueConstraintViolation(null), false);

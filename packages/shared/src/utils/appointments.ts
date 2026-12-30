@@ -31,7 +31,11 @@ export function hasAppointmentOverlap(
 
   const overlapsStylist = (targetStylistId: string | null) =>
     activeAppts.some(appt => {
-      if (targetStylistId && appt.selected_stylist_id && appt.selected_stylist_id !== targetStylistId) {
+      if (
+        targetStylistId &&
+        appt.selected_stylist_id &&
+        appt.selected_stylist_id !== targetStylistId
+      ) {
         return false;
       }
       const existingStart = new Date(appt.appointment_start).getTime();
@@ -212,10 +216,7 @@ export function getEligibleAppointmentDates(params: {
   if (shop.supports_appointments === false) return [];
 
   const tz = shop.timezone || 'Asia/Kolkata';
-  const windowDays = Math.max(
-    1,
-    Math.min(params.maxDays ?? shop.advance_booking_days ?? 7, 14)
-  );
+  const windowDays = Math.max(1, Math.min(params.maxDays ?? shop.advance_booking_days ?? 7, 14));
   const todayLocal = getShopLocalClock(nowMs, tz).localDate;
   const [yr, mo, dy] = todayLocal.split('-').map(Number);
   if (!yr || !mo || !dy) return [];

@@ -37,8 +37,7 @@ export function QueueNotificationDot({
       return;
     }
 
-    const statusChanged =
-      prevStatusRef.current != null && statusKey !== prevStatusRef.current;
+    const statusChanged = prevStatusRef.current != null && statusKey !== prevStatusRef.current;
     const becameApproaching = isApproaching && !prevApproachingRef.current;
     prevStatusRef.current = statusKey;
     prevApproachingRef.current = isApproaching;

@@ -91,9 +91,7 @@ function decodeBase64(b64: string): Uint8Array | null {
   }
 }
 
-function inspectImageHeader(
-  bytes: Uint8Array
-): {
+function inspectImageHeader(bytes: Uint8Array): {
   mimeType: 'image/webp' | 'image/png' | 'image/jpeg';
   ext: 'webp' | 'png' | 'jpg';
   width: number;
@@ -363,11 +361,7 @@ Deno.serve(async req => {
       if (rpcErr) {
         await serviceClient.storage.from(cfg.bucket).remove([storagePath]);
         const msg = rpcErr.message || 'Unable to submit image for approval.';
-        const status = /disabled|restricted/i.test(msg)
-          ? 403
-          : /not found/i.test(msg)
-            ? 404
-            : 400;
+        const status = /disabled|restricted/i.test(msg) ? 403 : /not found/i.test(msg) ? 404 : 400;
         const code = /disabled|restricted/i.test(msg) ? 'UPLOADS_DISABLED' : 'RPC_ERROR';
         return errorJson(code, msg, status, requestId);
       }
@@ -413,7 +407,12 @@ Deno.serve(async req => {
         .from(cfg.bucket)
         .createSignedUrl(activePath, 3600);
       if (signErr && isBucketMissingError(signErr.message)) {
-        return errorJson('BUCKET_NOT_FOUND', `Storage bucket "${cfg.bucket}" is missing.`, 503, requestId);
+        return errorJson(
+          'BUCKET_NOT_FOUND',
+          `Storage bucket "${cfg.bucket}" is missing.`,
+          503,
+          requestId
+        );
       }
       return json({ url: signed?.signedUrl ?? null }, 200, requestId);
     }
@@ -434,7 +433,12 @@ Deno.serve(async req => {
         .from(cfg.bucket)
         .createSignedUrl(path, 900);
       if (signErr && isBucketMissingError(signErr.message)) {
-        return errorJson('BUCKET_NOT_FOUND', `Storage bucket "${cfg.bucket}" is missing.`, 503, requestId);
+        return errorJson(
+          'BUCKET_NOT_FOUND',
+          `Storage bucket "${cfg.bucket}" is missing.`,
+          503,
+          requestId
+        );
       }
       return json({ url: signed?.signedUrl ?? null }, 200, requestId);
     }
@@ -451,13 +455,23 @@ Deno.serve(async req => {
         .eq('id', shopId)
         .maybeSingle();
       if (!shop || shop.owner_id !== user.id) {
-        return errorJson('FORBIDDEN', 'You do not have permission to preview this image.', 403, requestId);
+        return errorJson(
+          'FORBIDDEN',
+          'You do not have permission to preview this image.',
+          403,
+          requestId
+        );
       }
       const { data: signed, error: signErr } = await serviceClient.storage
         .from(cfg.bucket)
         .createSignedUrl(path, 900);
       if (signErr && isBucketMissingError(signErr.message)) {
-        return errorJson('BUCKET_NOT_FOUND', `Storage bucket "${cfg.bucket}" is missing.`, 503, requestId);
+        return errorJson(
+          'BUCKET_NOT_FOUND',
+          `Storage bucket "${cfg.bucket}" is missing.`,
+          503,
+          requestId
+        );
       }
       return json({ url: signed?.signedUrl ?? null }, 200, requestId);
     }
@@ -481,7 +495,12 @@ Deno.serve(async req => {
             .from(cfg.bucket)
             .createSignedUrl(pendingPath, 60 * 60 * 24 * 365);
           if (signErr && isBucketMissingError(signErr.message)) {
-            return errorJson('BUCKET_NOT_FOUND', `Storage bucket "${cfg.bucket}" is missing.`, 503, requestId);
+            return errorJson(
+              'BUCKET_NOT_FOUND',
+              `Storage bucket "${cfg.bucket}" is missing.`,
+              503,
+              requestId
+            );
           }
           approvedUrl = signed?.signedUrl ?? null;
         }
@@ -498,7 +517,12 @@ Deno.serve(async req => {
         const status = /only super admin|operations admin|unauthorized/i.test(rpcErr.message || '')
           ? 403
           : 400;
-        return errorJson(status === 403 ? 'FORBIDDEN' : 'RPC_ERROR', rpcErr.message, status, requestId);
+        return errorJson(
+          status === 403 ? 'FORBIDDEN' : 'RPC_ERROR',
+          rpcErr.message,
+          status,
+          requestId
+        );
       }
 
       const deletePaths = (rpcRes as { delete_paths?: string[] } | null)?.delete_paths;
@@ -506,7 +530,11 @@ Deno.serve(async req => {
         await serviceClient.storage.from(cfg.bucket).remove(deletePaths);
       }
 
-      return json({ success: true, image_type: imageType, result: rpcRes, approved_url: approvedUrl }, 200, requestId);
+      return json(
+        { success: true, image_type: imageType, result: rpcRes, approved_url: approvedUrl },
+        200,
+        requestId
+      );
     }
 
     if (action === 'remove') {
@@ -516,7 +544,12 @@ Deno.serve(async req => {
       });
       if (rpcErr) {
         const status = /only the salon owner|unauthorized/i.test(rpcErr.message || '') ? 403 : 400;
-        return errorJson(status === 403 ? 'FORBIDDEN' : 'RPC_ERROR', rpcErr.message, status, requestId);
+        return errorJson(
+          status === 403 ? 'FORBIDDEN' : 'RPC_ERROR',
+          rpcErr.message,
+          status,
+          requestId
+        );
       }
 
       const typed = rpcRes as {

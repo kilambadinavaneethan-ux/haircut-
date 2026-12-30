@@ -40,7 +40,13 @@ export function ShopAnalysisSection({ shopId }: ShopAnalysisSectionProps) {
   if (loading) {
     return (
       <View style={styles.centerBox}>
-        <TrimlyLoader type="inline" context="reviews" size={32} showMessage={false} colorOverride="#C9A968" />
+        <TrimlyLoader
+          type="inline"
+          context="reviews"
+          size={32}
+          showMessage={false}
+          colorOverride="#C9A968"
+        />
         <AppText variant="caption" color="secondary">
           Loading Trimmly Analysis...
         </AppText>
@@ -129,12 +135,15 @@ export function ShopAnalysisSection({ shopId }: ShopAnalysisSectionProps) {
             {analysis.classification}
           </AppText>
           <AppText variant="caption" style={styles.heroSub}>
-            {analysis.starAverage !== null ? `${analysis.starAverage.toFixed(1)}/5` : 'No stars yet'} •{' '}
-            {analysis.verifiedReviewCount} verified reviews
+            {analysis.starAverage !== null
+              ? `${analysis.starAverage.toFixed(1)}/5`
+              : 'No stars yet'}{' '}
+            • {analysis.verifiedReviewCount} verified reviews
           </AppText>
           {analysis.nearbyComparison?.eligible && analysis.nearbyComparison.rank ? (
             <AppText variant="caption" style={styles.heroRank}>
-              Rank #{analysis.nearbyComparison.rank} of {analysis.nearbyComparison.peerCount + 1} nearby salons
+              Rank #{analysis.nearbyComparison.rank} of {analysis.nearbyComparison.peerCount + 1}{' '}
+              nearby salons
             </AppText>
           ) : null}
         </View>
@@ -170,22 +179,37 @@ export function ShopAnalysisSection({ shopId }: ShopAnalysisSectionProps) {
             { label: 'Completed Visits', val: String(analysis.completedVisits) },
             {
               label: 'Repeat Ratio',
-              val: analysis.repeatCustomerRatio !== null ? `${Math.round(analysis.repeatCustomerRatio)}%` : '—'
+              val:
+                analysis.repeatCustomerRatio !== null
+                  ? `${Math.round(analysis.repeatCustomerRatio)}%`
+                  : '—'
             },
             {
               label: 'Avg Wait Time',
-              val: analysis.avgWaitMinutes !== null ? `${Math.round(analysis.avgWaitMinutes)} min` : '—'
+              val:
+                analysis.avgWaitMinutes !== null
+                  ? `${Math.round(analysis.avgWaitMinutes)} min`
+                  : '—'
             },
             {
               label: 'Avg Service Time',
-              val: analysis.avgServiceMinutes !== null ? `${Math.round(analysis.avgServiceMinutes)} min` : '—'
+              val:
+                analysis.avgServiceMinutes !== null
+                  ? `${Math.round(analysis.avgServiceMinutes)} min`
+                  : '—'
             },
             {
               label: 'Booking Reliability',
-              val: analysis.bookingReliabilityPct !== null ? `${Math.round(analysis.bookingReliabilityPct)}%` : '—'
+              val:
+                analysis.bookingReliabilityPct !== null
+                  ? `${Math.round(analysis.bookingReliabilityPct)}%`
+                  : '—'
             }
           ].map(m => (
-            <View key={m.label} style={[styles.metricCell, { backgroundColor: theme.colors.surfaceMuted }]}>
+            <View
+              key={m.label}
+              style={[styles.metricCell, { backgroundColor: theme.colors.surfaceMuted }]}
+            >
               <AppText variant="subheading" weight="800">
                 {m.val}
               </AppText>
@@ -221,7 +245,8 @@ export function ShopAnalysisSection({ shopId }: ShopAnalysisSectionProps) {
                       styles.barFill,
                       {
                         width: `${pct ?? 0}%`,
-                        backgroundColor: pct !== null && pct >= 80 ? theme.colors.ink : theme.colors.accent
+                        backgroundColor:
+                          pct !== null && pct >= 80 ? theme.colors.ink : theme.colors.accent
                       }
                     ]}
                   />
@@ -240,38 +265,64 @@ export function ShopAnalysisSection({ shopId }: ShopAnalysisSectionProps) {
         {analysis.nearbyComparison?.eligible ? (
           <View style={{ gap: 6 }}>
             <View style={styles.compRow}>
-              <AppText variant="caption" weight="700" style={{ flex: 1 }}>Metric</AppText>
-              <AppText variant="caption" weight="700" style={{ width: 70, textAlign: 'right' }}>This Salon</AppText>
-              <AppText variant="caption" weight="700" style={{ width: 85, textAlign: 'right' }}>Nearby Avg</AppText>
+              <AppText variant="caption" weight="700" style={{ flex: 1 }}>
+                Metric
+              </AppText>
+              <AppText variant="caption" weight="700" style={{ width: 70, textAlign: 'right' }}>
+                This Salon
+              </AppText>
+              <AppText variant="caption" weight="700" style={{ width: 85, textAlign: 'right' }}>
+                Nearby Avg
+              </AppText>
             </View>
             <View style={styles.compRow}>
-              <AppText variant="caption" style={{ flex: 1 }}>Trimmly Score</AppText>
+              <AppText variant="caption" style={{ flex: 1 }}>
+                Trimmly Score
+              </AppText>
               <AppText variant="caption" weight="700" style={{ width: 70, textAlign: 'right' }}>
                 {scorePct !== null ? `${scorePct}%` : '—'}
               </AppText>
-              <AppText variant="caption" color="secondary" style={{ width: 85, textAlign: 'right' }}>
+              <AppText
+                variant="caption"
+                color="secondary"
+                style={{ width: 85, textAlign: 'right' }}
+              >
                 {analysis.nearbyComparison.avgTrimlyScore !== null
                   ? `${Math.round(analysis.nearbyComparison.avgTrimlyScore)}%`
                   : '—'}
               </AppText>
             </View>
             <View style={styles.compRow}>
-              <AppText variant="caption" style={{ flex: 1 }}>Customer Rating</AppText>
+              <AppText variant="caption" style={{ flex: 1 }}>
+                Customer Rating
+              </AppText>
               <AppText variant="caption" weight="700" style={{ width: 70, textAlign: 'right' }}>
                 {analysis.starAverage !== null ? analysis.starAverage.toFixed(1) : '—'}
               </AppText>
-              <AppText variant="caption" color="secondary" style={{ width: 85, textAlign: 'right' }}>
+              <AppText
+                variant="caption"
+                color="secondary"
+                style={{ width: 85, textAlign: 'right' }}
+              >
                 {analysis.nearbyComparison.avgStarRating !== null
                   ? analysis.nearbyComparison.avgStarRating.toFixed(1)
                   : '—'}
               </AppText>
             </View>
             <View style={styles.compRow}>
-              <AppText variant="caption" style={{ flex: 1 }}>Repeat Customers</AppText>
-              <AppText variant="caption" weight="700" style={{ width: 70, textAlign: 'right' }}>
-                {analysis.repeatCustomerRatio !== null ? `${Math.round(analysis.repeatCustomerRatio)}%` : '—'}
+              <AppText variant="caption" style={{ flex: 1 }}>
+                Repeat Customers
               </AppText>
-              <AppText variant="caption" color="secondary" style={{ width: 85, textAlign: 'right' }}>
+              <AppText variant="caption" weight="700" style={{ width: 70, textAlign: 'right' }}>
+                {analysis.repeatCustomerRatio !== null
+                  ? `${Math.round(analysis.repeatCustomerRatio)}%`
+                  : '—'}
+              </AppText>
+              <AppText
+                variant="caption"
+                color="secondary"
+                style={{ width: 85, textAlign: 'right' }}
+              >
                 {analysis.nearbyComparison.avgRepeatRatioPct !== null
                   ? `${Math.round(analysis.nearbyComparison.avgRepeatRatioPct)}%`
                   : '—'}
@@ -280,16 +331,14 @@ export function ShopAnalysisSection({ shopId }: ShopAnalysisSectionProps) {
           </View>
         ) : (
           <AppText variant="caption" color="secondary">
-            At least 5 comparable nearby salons are required before displaying public comparative rankings.
+            At least 5 comparable nearby salons are required before displaying public comparative
+            rankings.
           </AppText>
         )}
       </Card>
 
       {/* Explainer Button */}
-      <TouchableOpacity
-        onPress={() => setShowExplainer(v => !v)}
-        style={styles.explainerBtn}
-      >
+      <TouchableOpacity onPress={() => setShowExplainer(v => !v)} style={styles.explainerBtn}>
         <Ionicons name="information-circle-outline" size={16} color={theme.colors.ink} />
         <AppText variant="caption" weight="700" style={{ color: theme.colors.ink }}>
           How is the Trimmly Score calculated?
@@ -298,10 +347,10 @@ export function ShopAnalysisSection({ shopId }: ShopAnalysisSectionProps) {
       {showExplainer ? (
         <Card>
           <AppText variant="caption" color="secondary">
-            The Trimmly Score combines verified customer ratings (service, hygiene, staff behaviour, value),
-            price transparency, waiting-time accuracy, booking reliability, repeat customer ratio, and
-            recommendation rate over a rolling {analysis.periodDays}-day window. Missing metrics are never
-            penalized as zero.
+            The Trimmly Score combines verified customer ratings (service, hygiene, staff behaviour,
+            value), price transparency, waiting-time accuracy, booking reliability, repeat customer
+            ratio, and recommendation rate over a rolling {analysis.periodDays}-day window. Missing
+            metrics are never penalized as zero.
           </AppText>
         </Card>
       ) : null}

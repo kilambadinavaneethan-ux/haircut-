@@ -85,10 +85,7 @@ export function TrimlyOverlayLoader({
       >
         <View
           accessibilityViewIsModal
-          style={[
-            styles.card,
-            { backgroundColor: pal.surface, borderColor: pal.border }
-          ]}
+          style={[styles.card, { backgroundColor: pal.surface, borderColor: pal.border }]}
         >
           <TrimlyAnimationView
             id={state.animationId}

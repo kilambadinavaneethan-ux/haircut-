@@ -252,7 +252,12 @@ export function HomeScreen({
 
           <Card onPress={onOpenWallet ?? onOpenSettlements} style={[styles.shortcutCard, tileSize]}>
             <View style={styles.shortcutTop}>
-              <View style={[styles.shortcutIcon, { backgroundColor: '#3B2118', borderWidth: 1, borderColor: '#E4BA68' }]}>
+              <View
+                style={[
+                  styles.shortcutIcon,
+                  { backgroundColor: '#3B2118', borderWidth: 1, borderColor: '#E4BA68' }
+                ]}
+              >
                 <Ionicons name="wallet" size={18} color="#E4BA68" />
               </View>
               <Ionicons name="chevron-forward" size={16} color={theme.colors.textMuted} />

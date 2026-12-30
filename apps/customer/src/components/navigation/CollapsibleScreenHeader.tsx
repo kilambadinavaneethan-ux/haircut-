@@ -77,7 +77,13 @@ export function CollapsibleScreenHeader({
               transform: [{ translateY: titleTranslateY }, { scale: titleScale }]
             }}
           >
-            <AppText variant="title" weight="800" color="primary" numberOfLines={1} style={styles.title}>
+            <AppText
+              variant="title"
+              weight="800"
+              color="primary"
+              numberOfLines={1}
+              style={styles.title}
+            >
               {title}
             </AppText>
           </Animated.View>
@@ -94,10 +100,7 @@ export function CollapsibleScreenHeader({
 
       <Animated.View
         pointerEvents="none"
-        style={[
-          styles.divider,
-          { backgroundColor: theme.colors.border, opacity: borderOpacity }
-        ]}
+        style={[styles.divider, { backgroundColor: theme.colors.border, opacity: borderOpacity }]}
       />
     </View>
   );

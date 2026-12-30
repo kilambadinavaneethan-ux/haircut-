@@ -8,7 +8,16 @@ import {
   type PlatformPaymentControls,
   validatePlatformPaymentControlUpdate
 } from '@quickcut/shared';
-import { AppText, Button, Card, ChangeHighlight, ErrorBanner, ExpandableSection, StatusPill, useTheme } from '@quickcut/ui';
+import {
+  AppText,
+  Button,
+  Card,
+  ChangeHighlight,
+  ErrorBanner,
+  ExpandableSection,
+  StatusPill,
+  useTheme
+} from '@quickcut/ui';
 
 interface FinancialOverviewPayload {
   gross_customer_collections_paise: number;
@@ -46,17 +55,61 @@ const SWITCH_ITEMS: ReadonlyArray<{
   label: string;
   desc: string;
 }> = [
-  { key: 'onlinePaymentsEnabled', label: 'Online Payment', desc: 'Master switch for online checkout' },
-  { key: 'payAtSalonEnabled', label: 'Pay at Salon', desc: 'Collect convenience fee now, service at salon' },
-  { key: 'fullOnlinePaymentEnabled', label: 'Full Online Payment', desc: 'Requires verified salon merchant account' },
-  { key: 'convenienceFeeEnabled', label: 'Convenience Fee', desc: 'When OFF, booking fee displays as FREE' },
-  { key: 'customerWalletPaymentsEnabled', label: 'Customer Wallet Payments', desc: 'Allow Trimmly Cash payments' },
-  { key: 'partialWalletPaymentsEnabled', label: 'Partial Wallet Payments', desc: 'Allow wallet + Razorpay split payment' },
-  { key: 'promoCreditUsageEnabled', label: 'Promotional Credit Usage', desc: 'Fee-only unless service funding enabled' },
-  { key: 'ownerEarningsWalletEnabled', label: 'Owner Earnings Wallet', desc: 'Maintain isolated salon owner ledgers' },
-  { key: 'autoOwnerSettlementEnabled', label: 'Automatic Owner Settlement', desc: 'Requires Razorpay Route activation' },
-  { key: 'manualWithdrawalRequestsEnabled', label: 'Manual Withdrawal Requests', desc: 'Allow verified owners to request payouts' },
-  { key: 'autoRefundsEnabled', label: 'Automatic Refunds', desc: 'Initiate refunds via gateway automatically' }
+  {
+    key: 'onlinePaymentsEnabled',
+    label: 'Online Payment',
+    desc: 'Master switch for online checkout'
+  },
+  {
+    key: 'payAtSalonEnabled',
+    label: 'Pay at Salon',
+    desc: 'Collect convenience fee now, service at salon'
+  },
+  {
+    key: 'fullOnlinePaymentEnabled',
+    label: 'Full Online Payment',
+    desc: 'Requires verified salon merchant account'
+  },
+  {
+    key: 'convenienceFeeEnabled',
+    label: 'Convenience Fee',
+    desc: 'When OFF, booking fee displays as FREE'
+  },
+  {
+    key: 'customerWalletPaymentsEnabled',
+    label: 'Customer Wallet Payments',
+    desc: 'Allow Trimmly Cash payments'
+  },
+  {
+    key: 'partialWalletPaymentsEnabled',
+    label: 'Partial Wallet Payments',
+    desc: 'Allow wallet + Razorpay split payment'
+  },
+  {
+    key: 'promoCreditUsageEnabled',
+    label: 'Promotional Credit Usage',
+    desc: 'Fee-only unless service funding enabled'
+  },
+  {
+    key: 'ownerEarningsWalletEnabled',
+    label: 'Owner Earnings Wallet',
+    desc: 'Maintain isolated salon owner ledgers'
+  },
+  {
+    key: 'autoOwnerSettlementEnabled',
+    label: 'Automatic Owner Settlement',
+    desc: 'Requires Razorpay Route activation'
+  },
+  {
+    key: 'manualWithdrawalRequestsEnabled',
+    label: 'Manual Withdrawal Requests',
+    desc: 'Allow verified owners to request payouts'
+  },
+  {
+    key: 'autoRefundsEnabled',
+    label: 'Automatic Refunds',
+    desc: 'Initiate refunds via gateway automatically'
+  }
 ];
 
 const WALLET_BOOKING_SWITCHES: ReadonlyArray<{
@@ -72,21 +125,55 @@ const WALLET_BOOKING_SWITCHES: ReadonlyArray<{
   label: string;
   desc: string;
 }> = [
-  { key: 'customerWalletPaymentsEnabled', label: 'Wallet Booking Payments', desc: 'Master switch for wallet booking checkout' },
-  { key: 'walletFeePaymentsEnabled', label: 'Wallet Convenience Fee', desc: 'Allow paying platform fee via wallet' },
-  { key: 'walletServicePaymentsEnabled', label: 'Wallet Full Service Payments', desc: 'Requires verified settlement funding arrangement' },
-  { key: 'walletRazorpaySplitEnabled', label: 'Wallet + Razorpay Split', desc: 'Allow partial wallet + Razorpay checkout' },
-  { key: 'customWalletAmountEnabled', label: 'Custom Wallet Amount', desc: 'Let customers choose exact rupee deduction' },
-  { key: 'promoCreditUsageEnabled', label: 'Promotional Credit Payments', desc: 'Fee-only unless service funding enabled' },
-  { key: 'promoCreditsAllowedForServices', label: 'Promo Credits for Services', desc: 'Funded strictly by Trimmly promo budget' },
-  { key: 'walletRefundsEnabled', label: 'Wallet Refunds', desc: 'Restore eligible cash & credits on cancellation' }
+  {
+    key: 'customerWalletPaymentsEnabled',
+    label: 'Wallet Booking Payments',
+    desc: 'Master switch for wallet booking checkout'
+  },
+  {
+    key: 'walletFeePaymentsEnabled',
+    label: 'Wallet Convenience Fee',
+    desc: 'Allow paying platform fee via wallet'
+  },
+  {
+    key: 'walletServicePaymentsEnabled',
+    label: 'Wallet Full Service Payments',
+    desc: 'Requires verified settlement funding arrangement'
+  },
+  {
+    key: 'walletRazorpaySplitEnabled',
+    label: 'Wallet + Razorpay Split',
+    desc: 'Allow partial wallet + Razorpay checkout'
+  },
+  {
+    key: 'customWalletAmountEnabled',
+    label: 'Custom Wallet Amount',
+    desc: 'Let customers choose exact rupee deduction'
+  },
+  {
+    key: 'promoCreditUsageEnabled',
+    label: 'Promotional Credit Payments',
+    desc: 'Fee-only unless service funding enabled'
+  },
+  {
+    key: 'promoCreditsAllowedForServices',
+    label: 'Promo Credits for Services',
+    desc: 'Funded strictly by Trimmly promo budget'
+  },
+  {
+    key: 'walletRefundsEnabled',
+    label: 'Wallet Refunds',
+    desc: 'Restore eligible cash & credits on cancellation'
+  }
 ];
 
 export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | null }) {
   const theme = useTheme();
   const canConfigure = adminScope === 'super_admin';
 
-  const [controls, setControls] = useState<PlatformPaymentControls>(DEFAULT_PLATFORM_PAYMENT_CONTROLS);
+  const [controls, setControls] = useState<PlatformPaymentControls>(
+    DEFAULT_PLATFORM_PAYMENT_CONTROLS
+  );
   const [walletBookingCfg, setWalletBookingCfg] = useState({
     customerWalletPaymentsEnabled: true,
     walletFeePaymentsEnabled: true,
@@ -103,7 +190,8 @@ export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | n
     partialRefundsEnabled: true,
     alternativeWalletRefundEnabled: false,
     feeRefundPolicy: 'salon_fault_only' as 'always_refund' | 'salon_fault_only' | 'never_refund',
-    cancellationRefundPolicy: 'full_before_service' as 'full_before_service' | 'service_only' | 'strict'
+    cancellationRefundPolicy: 'full_before_service' as
+      'full_before_service' | 'service_only' | 'strict'
   });
   const [savingRefundCfg, setSavingRefundCfg] = useState(false);
   const [overview, setOverview] = useState<FinancialOverviewPayload | null>(null);
@@ -119,12 +207,18 @@ export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | n
       const supabase = getSupabaseClient() as unknown as {
         from: (t: string) => {
           select: (c: string) => {
-            eq: (k: string, v: number) => {
+            eq: (
+              k: string,
+              v: number
+            ) => {
               maybeSingle: () => Promise<{ data: Record<string, unknown> | null }>;
             };
           };
         };
-        rpc: (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+        rpc: (
+          fn: string,
+          args?: Record<string, unknown>
+        ) => Promise<{ data: unknown; error: { message: string } | null }>;
       };
       const [ctrlRes, ovRes] = await Promise.all([
         supabase.from('platform_payment_controls').select('*').eq('id', 1).maybeSingle(),
@@ -148,7 +242,9 @@ export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | n
           manualWithdrawalRequestsEnabled: Boolean(d.manual_withdrawal_requests_enabled),
           autoRefundsEnabled: Boolean(d.auto_refunds_enabled),
           razorpayRouteEnabled: Boolean(d.razorpay_route_enabled),
-          settlementSchedule: (d.settlement_schedule as PlatformPaymentControls['settlementSchedule']) ?? 'manual_request',
+          settlementSchedule:
+            (d.settlement_schedule as PlatformPaymentControls['settlementSchedule']) ??
+            'manual_request',
           minSettlementPaise: Number(d.min_settlement_paise ?? 50000),
           maxWithdrawalPaise: Number(d.max_withdrawal_paise ?? 5000000),
           settlementHoldHours: Number(d.settlement_hold_hours ?? 24),
@@ -181,7 +277,10 @@ export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | n
     setSavedMsg(null);
     try {
       const supabase = getSupabaseClient() as unknown as {
-        rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: { message: string } | null }>;
+        rpc: (
+          fn: string,
+          args: Record<string, unknown>
+        ) => Promise<{ error: { message: string } | null }>;
       };
       const { error } = await supabase.rpc('update_platform_payment_controls', {
         p_patch: {
@@ -241,7 +340,10 @@ export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | n
         ) : overview && economics ? (
           <View style={styles.metricsList}>
             {[
-              { label: 'Gross Customer Collections', val: overview.gross_customer_collections_paise },
+              {
+                label: 'Gross Customer Collections',
+                val: overview.gross_customer_collections_paise
+              },
               { label: 'Salon Owner Earnings (Service)', val: overview.total_service_value_paise },
               { label: 'Trimmly Gross Convenience Fees', val: overview.trimly_gross_fees_paise },
               { label: 'Gateway Charges', val: overview.gateway_charges_paise },
@@ -249,13 +351,22 @@ export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | n
               { label: 'Refunds Processed', val: overview.refunds_paise },
               { label: 'Net Platform Earnings', val: economics.netPlatformEarningsPaise },
               { label: 'Pending Owner Liabilities', val: overview.owner_pending_liabilities_paise },
-              { label: 'Available Owner Liabilities', val: overview.owner_available_liabilities_paise },
+              {
+                label: 'Available Owner Liabilities',
+                val: overview.owner_available_liabilities_paise
+              },
               { label: 'Settlement Processing', val: overview.settlement_processing_paise },
               { label: 'Completed Settlements', val: overview.completed_settlements_paise },
-              { label: 'Customer Wallet Cash Liability', val: overview.customer_wallet_liabilities_paise },
+              {
+                label: 'Customer Wallet Cash Liability',
+                val: overview.customer_wallet_liabilities_paise
+              },
               { label: 'Promo Credit Liability', val: overview.promo_credit_liabilities_paise }
             ].map(item => (
-              <View key={item.label} style={[styles.metricRow, { borderBottomColor: theme.colors.borderSubtle }]}>
+              <View
+                key={item.label}
+                style={[styles.metricRow, { borderBottomColor: theme.colors.borderSubtle }]}
+              >
                 <AppText variant="caption" color="secondary" style={styles.metricLabel}>
                   {item.label}
                 </AppText>
@@ -264,7 +375,10 @@ export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | n
                 </AppText>
               </View>
             ))}
-            <AppText variant="micro" color={economics.feeCoversProcessingCost ? 'success' : 'warning'}>
+            <AppText
+              variant="micro"
+              color={economics.feeCoversProcessingCost ? 'success' : 'warning'}
+            >
               {economics.feeCoversProcessingCost
                 ? 'Current convenience fees cover recorded gateway + tax charges.'
                 : 'Notice: recorded gateway + tax charges exceed gross convenience fees.'}
@@ -289,7 +403,10 @@ export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | n
         ) : null}
 
         {SWITCH_ITEMS.map(item => (
-          <View key={item.key} style={[styles.switchRow, { borderBottomColor: theme.colors.borderSubtle }]}>
+          <View
+            key={item.key}
+            style={[styles.switchRow, { borderBottomColor: theme.colors.borderSubtle }]}
+          >
             <View style={{ flex: 1, gap: 2 }}>
               <AppText variant="caption" weight="700">
                 {item.label}
@@ -339,9 +456,7 @@ export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | n
             <Switch
               value={walletBookingCfg[item.key]}
               disabled={!canConfigure || savingWalletCfg}
-              onValueChange={val =>
-                setWalletBookingCfg(prev => ({ ...prev, [item.key]: val }))
-              }
+              onValueChange={val => setWalletBookingCfg(prev => ({ ...prev, [item.key]: val }))}
             />
           </View>
         ))}
@@ -357,7 +472,10 @@ export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | n
               setErrorMsg(null);
               try {
                 const sb = getSupabaseClient() as unknown as {
-                  rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: { message: string } | null }>;
+                  rpc: (
+                    fn: string,
+                    args: Record<string, unknown>
+                  ) => Promise<{ error: { message: string } | null }>;
                 };
                 const { error } = await sb.rpc('admin_update_wallet_booking_controls', {
                   p_patch: walletBookingCfg
@@ -384,7 +502,9 @@ export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | n
       >
         <View style={styles.switchRow}>
           <View style={{ flex: 1, gap: 2 }}>
-            <AppText variant="caption" weight="700">Automatic Wallet Refunds</AppText>
+            <AppText variant="caption" weight="700">
+              Automatic Wallet Refunds
+            </AppText>
             <AppText variant="micro" color="secondary">
               Restore eligible wallet-funded bookings back to Trimmly Wallet
             </AppText>
@@ -392,12 +512,16 @@ export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | n
           <Switch
             value={refundCfg.autoWalletRefundsEnabled}
             disabled={!canConfigure || savingRefundCfg}
-            onValueChange={val => setRefundCfg(prev => ({ ...prev, autoWalletRefundsEnabled: val }))}
+            onValueChange={val =>
+              setRefundCfg(prev => ({ ...prev, autoWalletRefundsEnabled: val }))
+            }
           />
         </View>
         <View style={styles.switchRow}>
           <View style={{ flex: 1, gap: 2 }}>
-            <AppText variant="caption" weight="700">Partial Refunds</AppText>
+            <AppText variant="caption" weight="700">
+              Partial Refunds
+            </AppText>
             <AppText variant="micro" color="secondary">
               Allow partial refunds for cancelled individual services
             </AppText>
@@ -410,7 +534,9 @@ export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | n
         </View>
         <View style={styles.switchRow}>
           <View style={{ flex: 1, gap: 2 }}>
-            <AppText variant="caption" weight="700">Alternative Wallet Refund (Consent Required)</AppText>
+            <AppText variant="caption" weight="700">
+              Alternative Wallet Refund (Consent Required)
+            </AppText>
             <AppText variant="micro" color="secondary">
               Off by default; never forces wallet credits for Razorpay payments
             </AppText>
@@ -435,7 +561,10 @@ export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | n
               setErrorMsg(null);
               try {
                 const sb = getSupabaseClient() as unknown as {
-                  rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: { message: string } | null }>;
+                  rpc: (
+                    fn: string,
+                    args: Record<string, unknown>
+                  ) => Promise<{ error: { message: string } | null }>;
                 };
                 const { error } = await sb.rpc('admin_update_refund_settings', {
                   p_patch: refundCfg
@@ -462,7 +591,12 @@ export function FeesPaymentControlsTab({ adminScope }: { adminScope?: string | n
 const styles = StyleSheet.create({
   wrap: { gap: 14 },
   card: { gap: 10 },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  rowBetween: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8
+  },
   metricsList: { gap: 6 },
   metricRow: {
     flexDirection: 'row',

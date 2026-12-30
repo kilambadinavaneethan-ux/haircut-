@@ -14,13 +14,7 @@ import { APP_NAMES } from '../constants/brand';
 export type AppEnvironment = 'development' | 'staging' | 'production';
 export type PaymentMode = 'disabled' | 'simulator' | 'test' | 'live';
 export type TrimlyAppKey =
-  | 'customer'
-  | 'staff'
-  | 'owner'
-  | 'admin'
-  | 'owner-web'
-  | 'admin-web'
-  | 'launcher';
+  'customer' | 'staff' | 'owner' | 'admin' | 'owner-web' | 'admin-web' | 'launcher';
 
 export interface TrimlyEnvConfig {
   env: AppEnvironment;
@@ -125,9 +119,10 @@ export function getMonitoringIntervalMinutes(env: AppEnvironment): number {
   return 5;
 }
 
-export function getEnvironmentBadgeMeta(
-  env: AppEnvironment
-): { label: 'DEV' | 'BETA' | null; color: string | null } {
+export function getEnvironmentBadgeMeta(env: AppEnvironment): {
+  label: 'DEV' | 'BETA' | null;
+  color: string | null;
+} {
   if (env === 'development') return { label: 'DEV', color: '#D97706' };
   if (env === 'staging') return { label: 'BETA', color: '#2563EB' };
   return { label: null, color: null };
@@ -232,16 +227,14 @@ export function validateEnvironmentConfig(raw: RawEnvInput): EnvValidationResult
   const warnings: string[] = [];
 
   // Detect conflicting APP_ENV declarations across APP_ENV / EXPO_PUBLIC_APP_ENV / VITE_APP_ENV
-  const declaredEnvValues = [
-    raw.APP_ENV,
-    raw.EXPO_PUBLIC_APP_ENV,
-    raw.VITE_APP_ENV
-  ]
+  const declaredEnvValues = [raw.APP_ENV, raw.EXPO_PUBLIC_APP_ENV, raw.VITE_APP_ENV]
     .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
     .map(v => v.trim());
 
   const normalizedDeclared = declaredEnvValues.map(v => normalizeAppEnvironment(v));
-  const distinctValidEnvs = new Set(normalizedDeclared.filter((v): v is AppEnvironment => v !== null));
+  const distinctValidEnvs = new Set(
+    normalizedDeclared.filter((v): v is AppEnvironment => v !== null)
+  );
 
   if (distinctValidEnvs.size > 1) {
     errors.push(
@@ -254,9 +247,7 @@ export function validateEnvironmentConfig(raw: RawEnvInput): EnvValidationResult
   const env: AppEnvironment = parsedEnv ?? 'development';
 
   if (explicitRaw && !parsedEnv) {
-    errors.push(
-      `Invalid APP_ENV "${explicitRaw}". Allowed values: ${VALID_ENVS.join(', ')}.`
-    );
+    errors.push(`Invalid APP_ENV "${explicitRaw}". Allowed values: ${VALID_ENVS.join(', ')}.`);
   }
   if (!explicitRaw) {
     warnings.push(
@@ -310,8 +301,13 @@ export function validateEnvironmentConfig(raw: RawEnvInput): EnvValidationResult
   }
 
   // Block service_role or secret keys from client-exposed env vars
-  if (supabaseAnonKey && (/service_role/i.test(supabaseAnonKey) || /^sb_secret_/i.test(supabaseAnonKey))) {
-    errors.push('SAFETY BLOCK: Secret or service_role key detected in client-exposed anon/publishable key variable.');
+  if (
+    supabaseAnonKey &&
+    (/service_role/i.test(supabaseAnonKey) || /^sb_secret_/i.test(supabaseAnonKey))
+  ) {
+    errors.push(
+      'SAFETY BLOCK: Secret or service_role key detected in client-exposed anon/publishable key variable.'
+    );
   }
   if (
     supabaseAnonKey &&
@@ -320,7 +316,9 @@ export function validateEnvironmentConfig(raw: RawEnvInput): EnvValidationResult
     !supabaseAnonKey.startsWith('eyJ') &&
     supabaseAnonKey.length < 16
   ) {
-    errors.push('Supabase client key format looks invalid (expected sb_publishable_* or legacy anon JWT).');
+    errors.push(
+      'Supabase client key format looks invalid (expected sb_publishable_* or legacy anon JWT).'
+    );
   }
 
   const projectRef = extractSupabaseProjectRef(supabaseUrl);
@@ -481,7 +479,10 @@ export function validateEnvironmentConfig(raw: RawEnvInput): EnvValidationResult
 
 export function getAppEnvironment(): AppEnvironment {
   const raw = resolveRawProcessEnv();
-  return normalizeAppEnvironment(raw.EXPO_PUBLIC_APP_ENV || raw.VITE_APP_ENV || raw.APP_ENV) ?? 'development';
+  return (
+    normalizeAppEnvironment(raw.EXPO_PUBLIC_APP_ENV || raw.VITE_APP_ENV || raw.APP_ENV) ??
+    'development'
+  );
 }
 
 /** Backwards-compatible alias for getAppEnvironment(). */
@@ -492,11 +493,7 @@ export function getCurrentAppEnvironment(): AppEnvironment {
 export function getSupabaseProjectRef(urlOverride?: string): string | null {
   const raw = resolveRawProcessEnv();
   const url =
-    urlOverride ||
-    raw.EXPO_PUBLIC_SUPABASE_URL ||
-    raw.VITE_SUPABASE_URL ||
-    raw.SUPABASE_URL ||
-    '';
+    urlOverride || raw.EXPO_PUBLIC_SUPABASE_URL || raw.VITE_SUPABASE_URL || raw.SUPABASE_URL || '';
   return extractSupabaseProjectRef(url);
 }
 

@@ -68,7 +68,10 @@ export function FeesOwnerWalletsTab({ adminScope }: { adminScope?: string | null
     setErrorMsg(null);
     try {
       const sb = getSupabaseClient() as unknown as {
-        rpc: (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+        rpc: (
+          fn: string,
+          args?: Record<string, unknown>
+        ) => Promise<{ data: unknown; error: { message: string } | null }>;
       };
       const { data, error } = await sb.rpc('admin_get_owner_wallets_overview');
       if (error) throw new Error(error.message);
@@ -104,7 +107,10 @@ export function FeesOwnerWalletsTab({ adminScope }: { adminScope?: string | null
         setBusyId(w.shop_id);
         try {
           const sb = getSupabaseClient() as unknown as {
-            rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: { message: string } | null }>;
+            rpc: (
+              fn: string,
+              args: Record<string, unknown>
+            ) => Promise<{ error: { message: string } | null }>;
           };
           const { error } = await sb.rpc('admin_set_salon_withdrawal_restriction', {
             p_shop_id: w.shop_id,
@@ -134,12 +140,17 @@ export function FeesOwnerWalletsTab({ adminScope }: { adminScope?: string | null
         setBusyId(req.id);
         try {
           const sb = getSupabaseClient() as unknown as {
-            rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: { message: string } | null }>;
+            rpc: (
+              fn: string,
+              args: Record<string, unknown>
+            ) => Promise<{ error: { message: string } | null }>;
           };
           const { error } = await sb.rpc('admin_decide_owner_settlement', {
             p_settlement_id: req.id,
             p_approve: approve,
-            p_reason: approve ? 'Approved by authorized admin' : 'Rejected by admin; returned to available'
+            p_reason: approve
+              ? 'Approved by authorized admin'
+              : 'Rejected by admin; returned to available'
           });
           if (error) throw new Error(error.message);
           await load();
@@ -172,7 +183,10 @@ export function FeesOwnerWalletsTab({ adminScope }: { adminScope?: string | null
               { label: 'Disputed Amounts', val: totals.total_disputed_paise },
               { label: 'Direct Collections (info)', val: totals.total_salon_collections_paise }
             ].map(item => (
-              <View key={item.label} style={[styles.metricRow, { borderBottomColor: theme.colors.borderSubtle }]}>
+              <View
+                key={item.label}
+                style={[styles.metricRow, { borderBottomColor: theme.colors.borderSubtle }]}
+              >
                 <AppText variant="caption" color="secondary" style={styles.metricLabel}>
                   {item.label}
                 </AppText>
@@ -211,7 +225,16 @@ export function FeesOwnerWalletsTab({ adminScope }: { adminScope?: string | null
                   {r.shop_name}
                 </AppText>
                 <View style={styles.statusWrap}>
-                  <StatusPill label={r.status.toUpperCase()} tone={r.status === 'completed' ? 'success' : r.status === 'failed' ? 'danger' : 'warning'} />
+                  <StatusPill
+                    label={r.status.toUpperCase()}
+                    tone={
+                      r.status === 'completed'
+                        ? 'success'
+                        : r.status === 'failed'
+                          ? 'danger'
+                          : 'warning'
+                    }
+                  />
                 </View>
               </View>
               <AppText variant="caption">
@@ -219,8 +242,22 @@ export function FeesOwnerWalletsTab({ adminScope }: { adminScope?: string | null
               </AppText>
               {canApprove && ['requested', 'pending_approval', 'processing'].includes(r.status) ? (
                 <View style={styles.btnRow}>
-                  <Button label="Approve" size="sm" variant="primary" disabled={busyId === r.id} onPress={() => handleDecide(r, true)} style={{ flex: 1 }} />
-                  <Button label="Reject" size="sm" variant="outline" disabled={busyId === r.id} onPress={() => handleDecide(r, false)} style={{ flex: 1 }} />
+                  <Button
+                    label="Approve"
+                    size="sm"
+                    variant="primary"
+                    disabled={busyId === r.id}
+                    onPress={() => handleDecide(r, true)}
+                    style={{ flex: 1 }}
+                  />
+                  <Button
+                    label="Reject"
+                    size="sm"
+                    variant="outline"
+                    disabled={busyId === r.id}
+                    onPress={() => handleDecide(r, false)}
+                    style={{ flex: 1 }}
+                  />
                 </View>
               ) : null}
             </View>
@@ -246,12 +283,23 @@ export function FeesOwnerWalletsTab({ adminScope }: { adminScope?: string | null
                   {w.shop_name}
                 </AppText>
                 <View style={styles.statusWrap}>
-                  <StatusPill label={w.withdrawal_restricted ? 'RESTRICTED' : w.merchant_status.toUpperCase()} tone={w.withdrawal_restricted ? 'danger' : w.merchant_status === 'verified' || w.merchant_status === 'active' ? 'success' : 'warning'} />
+                  <StatusPill
+                    label={w.withdrawal_restricted ? 'RESTRICTED' : w.merchant_status.toUpperCase()}
+                    tone={
+                      w.withdrawal_restricted
+                        ? 'danger'
+                        : w.merchant_status === 'verified' || w.merchant_status === 'active'
+                          ? 'success'
+                          : 'warning'
+                    }
+                  />
                 </View>
               </View>
               <FormattedIdentifier kind="wallet" label="Wallet" value={w.shop_id} />
               <AppText variant="micro" color="secondary">
-                Avail: {formatCurrencyINR(w.available_paise, 2)} · Pend: {formatCurrencyINR(w.pending_paise, 2)} · Settled: {formatCurrencyINR(w.settled_total_paise, 2)}
+                Avail: {formatCurrencyINR(w.available_paise, 2)} · Pend:{' '}
+                {formatCurrencyINR(w.pending_paise, 2)} · Settled:{' '}
+                {formatCurrencyINR(w.settled_total_paise, 2)}
               </AppText>
               {canApprove ? (
                 <Button
@@ -285,7 +333,12 @@ const styles = StyleSheet.create({
   metricLabel: { flex: 1, minWidth: 0 },
   metricValue: { flexShrink: 0, paddingLeft: 8, paddingRight: 2, textAlign: 'right' },
   itemBox: { borderWidth: 1, borderRadius: 12, padding: 10, gap: 6 },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  rowBetween: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8
+  },
   flexLabel: { flex: 1, minWidth: 0 },
   statusWrap: { flexShrink: 0 },
   btnRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }

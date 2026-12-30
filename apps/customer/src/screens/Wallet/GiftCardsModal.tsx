@@ -63,9 +63,7 @@ export function GiftCardsModal({
     try {
       const res = await redeemGiftCardCode(trimmed);
       setCodeInput('');
-      setSuccessMsg(
-        `${formatCurrencyINR(res.amount_paise, 2)} added to your Trimmly Wallet!`
-      );
+      setSuccessMsg(`${formatCurrencyINR(res.amount_paise, 2)} added to your Trimmly Wallet!`);
       onRedeemed();
       if (customerId) {
         const updated = await fetchCustomerGiftCards(customerId).catch(() => cards);
@@ -86,108 +84,56 @@ export function GiftCardsModal({
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.kavWrap}
         >
-        <View
-          accessibilityViewIsModal
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: theme.colors.background,
-              paddingBottom: Math.max(insets.bottom, 16) + 8
-            }
-          ]}
-        >
-          <View style={[styles.handle, { backgroundColor: theme.colors.borderStrong }]} />
-          <View style={styles.headerRow}>
-            <AppText variant="heading" weight="800">
-              Trimmly Gift Cards
-            </AppText>
-            <TouchableOpacity
-              onPress={onClose}
-              style={[styles.closeBtn, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
-              hitSlop={8}
-            >
-              <Ionicons name="close" size={20} color={theme.colors.text} />
-            </TouchableOpacity>
-          </View>
-
-          <ScrollView
-            automaticallyAdjustKeyboardInsets
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.content}
+          <View
+            accessibilityViewIsModal
+            style={[
+              styles.sheet,
+              {
+                backgroundColor: theme.colors.background,
+                paddingBottom: Math.max(insets.bottom, 16) + 8
+              }
+            ]}
           >
-            {/* Original Trimmly Gift Card Preview */}
-            <View style={styles.previewCard}>
-              <View style={styles.previewBadge}>
-                <Ionicons name="gift-outline" size={16} color="#C9A968" />
-                <AppText variant="micro" weight="800" style={{ color: '#C9A968' }}>
-                  TRIMMLY GIFT CARD
-                </AppText>
-              </View>
-              <AppText variant="subheading" weight="800" style={{ color: '#FFFFFF' }}>
-                Your style. Your time.
+            <View style={[styles.handle, { backgroundColor: theme.colors.borderStrong }]} />
+            <View style={styles.headerRow}>
+              <AppText variant="heading" weight="800">
+                Trimmly Gift Cards
               </AppText>
-              <AppText variant="caption" style={{ color: '#E7DAC6' }}>
-                Redeemable toward Trimmly convenience fees across eligible salons.
-              </AppText>
+              <TouchableOpacity
+                onPress={onClose}
+                style={[
+                  styles.closeBtn,
+                  { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+                ]}
+                hitSlop={8}
+              >
+                <Ionicons name="close" size={20} color={theme.colors.text} />
+              </TouchableOpacity>
             </View>
 
-            {/* Redeem Gift Card */}
-            <View
-              style={[
-                styles.cardBox,
-                { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
-              ]}
+            <ScrollView
+              automaticallyAdjustKeyboardInsets
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.content}
             >
-              <AppText variant="subheading" weight="700">
-                Redeem Gift Card
-              </AppText>
-              <TextInput
-                value={codeInput}
-                onChangeText={t => {
-                  setCodeInput(t.toUpperCase());
-                  setErrorMsg(null);
-                }}
-                placeholder="Enter gift card code"
-                placeholderTextColor={theme.colors.textMuted}
-                autoCapitalize="characters"
-                autoCorrect={false}
-                style={[
-                  styles.codeInput,
-                  {
-                    backgroundColor: theme.colors.surfaceMuted,
-                    borderColor: theme.colors.border,
-                    color: theme.colors.text
-                  }
-                ]}
-              />
-              {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
-              {successMsg ? (
-                <View
-                  style={[
-                    styles.successBox,
-                    {
-                      backgroundColor: theme.colors.status.success.bg,
-                      borderColor: theme.colors.status.success.border,
-                      borderWidth: 1
-                    }
-                  ]}
-                >
-                  <AppText variant="caption" style={{ color: theme.colors.status.success.text }}>
-                    {successMsg}
+              {/* Original Trimmly Gift Card Preview */}
+              <View style={styles.previewCard}>
+                <View style={styles.previewBadge}>
+                  <Ionicons name="gift-outline" size={16} color="#C9A968" />
+                  <AppText variant="micro" weight="800" style={{ color: '#C9A968' }}>
+                    TRIMMLY GIFT CARD
                   </AppText>
                 </View>
-              ) : null}
-              <Button
-                label={redeeming ? 'Redeeming...' : 'Confirm Redeem'}
-                onPress={() => void handleRedeem()}
-                disabled={redeeming || codeInput.trim().length < 6}
-                fullWidth
-              />
-            </View>
+                <AppText variant="subheading" weight="800" style={{ color: '#FFFFFF' }}>
+                  Your style. Your time.
+                </AppText>
+                <AppText variant="caption" style={{ color: '#E7DAC6' }}>
+                  Redeemable toward Trimmly convenience fees across eligible salons.
+                </AppText>
+              </View>
 
-            {/* Buy Gift Card (Server feature-flag controlled) */}
-            {settings.gift_cards_enabled && settings.operating_mode !== 'free' ? (
+              {/* Redeem Gift Card */}
               <View
                 style={[
                   styles.cardBox,
@@ -195,67 +141,123 @@ export function GiftCardsModal({
                 ]}
               >
                 <AppText variant="subheading" weight="700">
-                  Buy Gift Card
+                  Redeem Gift Card
                 </AppText>
-                <AppText variant="caption" color="secondary">
-                  Gift card denominations: ₹50, ₹100, ₹200, ₹500 via verified payment checkout.
-                </AppText>
-              </View>
-            ) : (
-              <View
-                style={[
-                  styles.disabledNotice,
-                  {
-                    backgroundColor: theme.colors.surfaceMuted,
-                    borderColor: theme.colors.border,
-                    borderWidth: 1
-                  }
-                ]}
-              >
-                <Ionicons name="lock-closed-outline" size={16} color={theme.colors.ink} />
-                <AppText variant="caption" style={{ color: theme.colors.textSecondary, flex: 1 }}>
-                  Gift card purchases are disabled until payment and compliance approval are enabled.
-                </AppText>
-              </View>
-            )}
-
-            {/* My Gift Cards & History */}
-            <View style={styles.section}>
-              <AppText variant="caption" color="secondary" weight="700">
-                MY GIFT CARDS & HISTORY
-              </AppText>
-              {loadingCards ? (
-                <TrimlyLoader type="inline" context="wallet" size={28} showMessage={false} />
-              ) : cards.length === 0 ? (
-                <AppText variant="caption" color="secondary">
-                  No gift cards found yet.
-                </AppText>
-              ) : (
-                cards.map(c => (
+                <TextInput
+                  value={codeInput}
+                  onChangeText={t => {
+                    setCodeInput(t.toUpperCase());
+                    setErrorMsg(null);
+                  }}
+                  placeholder="Enter gift card code"
+                  placeholderTextColor={theme.colors.textMuted}
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  style={[
+                    styles.codeInput,
+                    {
+                      backgroundColor: theme.colors.surfaceMuted,
+                      borderColor: theme.colors.border,
+                      color: theme.colors.text
+                    }
+                  ]}
+                />
+                {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
+                {successMsg ? (
                   <View
-                    key={c.id}
                     style={[
-                      styles.historyRow,
-                      { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+                      styles.successBox,
+                      {
+                        backgroundColor: theme.colors.status.success.bg,
+                        borderColor: theme.colors.status.success.border,
+                        borderWidth: 1
+                      }
                     ]}
                   >
-                    <View>
-                      <AppText variant="body" weight="700">
-                        •••• {c.last4}
-                      </AppText>
-                      <AppText variant="caption" color="secondary">
-                        Status: {c.status.toUpperCase()}
-                      </AppText>
-                    </View>
-                    <AppText variant="body" weight="800" style={{ color: theme.colors.ink }}>
-                      {formatCurrencyINR(c.amount_paise, 2)}
+                    <AppText variant="caption" style={{ color: theme.colors.status.success.text }}>
+                      {successMsg}
                     </AppText>
                   </View>
-                ))
+                ) : null}
+                <Button
+                  label={redeeming ? 'Redeeming...' : 'Confirm Redeem'}
+                  onPress={() => void handleRedeem()}
+                  disabled={redeeming || codeInput.trim().length < 6}
+                  fullWidth
+                />
+              </View>
+
+              {/* Buy Gift Card (Server feature-flag controlled) */}
+              {settings.gift_cards_enabled && settings.operating_mode !== 'free' ? (
+                <View
+                  style={[
+                    styles.cardBox,
+                    { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+                  ]}
+                >
+                  <AppText variant="subheading" weight="700">
+                    Buy Gift Card
+                  </AppText>
+                  <AppText variant="caption" color="secondary">
+                    Gift card denominations: ₹50, ₹100, ₹200, ₹500 via verified payment checkout.
+                  </AppText>
+                </View>
+              ) : (
+                <View
+                  style={[
+                    styles.disabledNotice,
+                    {
+                      backgroundColor: theme.colors.surfaceMuted,
+                      borderColor: theme.colors.border,
+                      borderWidth: 1
+                    }
+                  ]}
+                >
+                  <Ionicons name="lock-closed-outline" size={16} color={theme.colors.ink} />
+                  <AppText variant="caption" style={{ color: theme.colors.textSecondary, flex: 1 }}>
+                    Gift card purchases are disabled until payment and compliance approval are
+                    enabled.
+                  </AppText>
+                </View>
               )}
-            </View>
-          </ScrollView>
-        </View>
+
+              {/* My Gift Cards & History */}
+              <View style={styles.section}>
+                <AppText variant="caption" color="secondary" weight="700">
+                  MY GIFT CARDS & HISTORY
+                </AppText>
+                {loadingCards ? (
+                  <TrimlyLoader type="inline" context="wallet" size={28} showMessage={false} />
+                ) : cards.length === 0 ? (
+                  <AppText variant="caption" color="secondary">
+                    No gift cards found yet.
+                  </AppText>
+                ) : (
+                  cards.map(c => (
+                    <View
+                      key={c.id}
+                      style={[
+                        styles.historyRow,
+                        { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+                      ]}
+                    >
+                      <View>
+                        <AppText variant="body" weight="700">
+                          •••• {c.last4}
+                        </AppText>
+                        <AppText variant="caption" color="secondary">
+                          Status: {c.status.toUpperCase()}
+                        </AppText>
+                      </View>
+                      <AppText variant="body" weight="800" style={{ color: theme.colors.ink }}>
+                        {formatCurrencyINR(c.amount_paise, 2)}
+                      </AppText>
+                    </View>
+                  ))
+                )}
+              </View>
+            </ScrollView>
+          </View>
         </KeyboardAvoidingView>
       </View>
     </Modal>

@@ -1,6 +1,10 @@
 const base = require('./app.json').expo;
 
-const rawEnv = (process.env.EXPO_PUBLIC_APP_ENV || process.env.APP_ENV || 'development').toLowerCase();
+const rawEnv = (
+  process.env.EXPO_PUBLIC_APP_ENV ||
+  process.env.APP_ENV ||
+  'development'
+).toLowerCase();
 const env =
   rawEnv === 'production' || rawEnv === 'prod'
     ? 'production'

@@ -34,5 +34,6 @@ Exact disclosure displayed prior to requesting OS location permission:
 ## 5. Google Play Data Safety Guidance
 
 When updating Google Play Console Data Safety for **Trimmly Staff**:
-- **Precise & Approximate Location**: Collected — *App functionality* & *Fraud prevention / compliance*; Ephemeral/short retention (not shared with third parties, not used for advertising).
+
+- **Precise & Approximate Location**: Collected — _App functionality_ & _Fraud prevention / compliance_; Ephemeral/short retention (not shared with third parties, not used for advertising).
 - **No Background Location declaration required** because `ACCESS_BACKGROUND_LOCATION` is not declared.

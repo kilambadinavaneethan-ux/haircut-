@@ -161,7 +161,12 @@ export function AccountMapPreviewCard({
             <AppText variant="micro" color="muted">
               ·
             </AppText>
-            <AppText variant="micro" color="secondary" numberOfLines={1} style={styles.locationText}>
+            <AppText
+              variant="micro"
+              color="secondary"
+              numberOfLines={1}
+              style={styles.locationText}
+            >
               {locationShort}
             </AppText>
           </View>

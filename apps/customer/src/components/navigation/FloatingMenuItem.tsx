@@ -67,51 +67,57 @@ export function FloatingMenuItem({
   };
 
   return (
-    <Animated.View style={{ opacity: entrance, transform: [{ translateX: tx }, { scale: pressScale }] }}>
+    <Animated.View
+      style={{ opacity: entrance, transform: [{ translateX: tx }, { scale: pressScale }] }}
+    >
       <Pressable
         onPress={handlePress}
         onPressIn={() => {
           if (!animationsActive) return;
-          Animated.timing(pressScale, { toValue: 0.975, duration: 70, useNativeDriver: true }).start();
+          Animated.timing(pressScale, {
+            toValue: 0.975,
+            duration: 70,
+            useNativeDriver: true
+          }).start();
         }}
         onPressOut={() => {
           if (!animationsActive) return;
-          Animated.spring(pressScale, { toValue: 1, friction: 7, tension: 120, useNativeDriver: true }).start();
+          Animated.spring(pressScale, {
+            toValue: 1,
+            friction: 7,
+            tension: 120,
+            useNativeDriver: true
+          }).start();
         }}
         accessibilityRole="button"
         accessibilityState={{ selected: isActive }}
         accessibilityLabel={getMenuLabel(item, language)}
-        style={[
-          styles.row,
-          isActive && { backgroundColor: palette.activeRowBg }
-        ]}
+        style={[styles.row, isActive && { backgroundColor: palette.activeRowBg }]}
       >
         {isActive ? (
           <View style={[styles.activeBar, { backgroundColor: palette.activeIndicator }]} />
         ) : null}
 
         <View style={styles.iconWrap}>
-          <Ionicons
-            name={isActive ? item.activeIcon : item.icon}
-            size={19}
-            color={palette.gold}
-          />
+          <Ionicons name={isActive ? item.activeIcon : item.icon} size={19} color={palette.gold} />
         </View>
 
         <AppText
           variant="body"
           weight={isActive ? '800' : '600'}
           numberOfLines={1}
-          style={[
-            styles.label,
-            { color: isActive ? palette.activeText : palette.textPrimary }
-          ]}
+          style={[styles.label, { color: isActive ? palette.activeText : palette.textPrimary }]}
         >
           {getMenuLabel(item, language)}
         </AppText>
 
         {badgeText ? (
-          <View style={[styles.badge, { backgroundColor: palette.badgeBg, borderColor: palette.border }]}>
+          <View
+            style={[
+              styles.badge,
+              { backgroundColor: palette.badgeBg, borderColor: palette.border }
+            ]}
+          >
             <AppText variant="micro" weight="800" style={{ color: palette.badgeText }}>
               {badgeText}
             </AppText>

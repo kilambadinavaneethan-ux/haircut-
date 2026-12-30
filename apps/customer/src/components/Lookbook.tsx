@@ -135,9 +135,7 @@ function Gallery({ customerId, shops, onSelectSalon }: Props) {
         }
       ]}
     >
-      {icon ? (
-        <Ionicons name={icon} size={16} color={active ? colors.onInk : colors.text} />
-      ) : null}
+      {icon ? <Ionicons name={icon} size={16} color={active ? colors.onInk : colors.text} /> : null}
       <AppText weight="600" variant="caption" color={active ? 'onInk' : 'primary'}>
         {label}
       </AppText>

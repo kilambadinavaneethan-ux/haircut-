@@ -144,7 +144,11 @@ export function useLiveQueue(
           );
         }
       } catch (err) {
-        if (request === syncInFlightRef.current && currentEntry.id === activeEntryRef.current?.id && activeEntryRef.current.status === 'waiting') {
+        if (
+          request === syncInFlightRef.current &&
+          currentEntry.id === activeEntryRef.current?.id &&
+          activeEntryRef.current.status === 'waiting'
+        ) {
           const offline = classifyQueueFetchError(err).kind === 'network_error';
           setEstimateSync(offline ? 'offline' : 'reconnecting');
           setErrorMessage(

@@ -69,7 +69,10 @@ test('Principle 1 (Chunking): phone, Indian currency, IDs, masked bank, dates, d
 });
 
 test('Principle 2 (Inline Validation): touch gating, password policy & money amounts', () => {
-  assert.equal(shouldShowInlineError({ touched: false, submitted: false, error: 'Required' }), false);
+  assert.equal(
+    shouldShowInlineError({ touched: false, submitted: false, error: 'Required' }),
+    false
+  );
   assert.equal(shouldShowInlineError({ touched: true, submitted: false, error: 'Required' }), true);
   assert.equal(shouldShowInlineError({ touched: false, submitted: true, error: 'Required' }), true);
 
@@ -117,12 +120,36 @@ test('All 4 apps integrate shared UX components cleanly', () => {
   const uiIndex = read('packages/ui/src/components/index.ts');
   assert.ok(uiIndex.includes("export * from './ux';"));
 
-  assert.ok(read('apps/customer/src/screens/ShopDetail/JoinQueueFooter.tsx').includes('View price breakdown'));
+  assert.ok(
+    read('apps/customer/src/screens/ShopDetail/JoinQueueFooter.tsx').includes(
+      'View price breakdown'
+    )
+  );
   assert.ok(read('apps/customer/src/screens/Wallet/WalletScreen.tsx').includes('<ChangeHighlight'));
   assert.ok(read('apps/staff/src/components/QueueItemCard.tsx').includes('<ChangeHighlight'));
-  assert.ok(read('apps/owner/mobile/src/screens/Wallet/OwnerWalletScreen.tsx').includes('formatMaskedBankAccount'));
-  assert.ok(read('apps/owner/mobile/src/screens/Wallet/OwnerWalletScreen.tsx').includes('<ExpandableSection'));
-  assert.ok(read('apps/owner/src/screens/Dashboard/OwnerWalletWebTab.tsx').includes('formatCurrencyIndianPaise'));
-  assert.ok(read('apps/admin/mobile/src/screens/Fees/FeesPaymentControlsTab.tsx').includes('<ExpandableSection'));
-  assert.ok(read('apps/admin/mobile/src/screens/Fees/FeesOwnerWalletsTab.tsx').includes('<FormattedIdentifier'));
+  assert.ok(
+    read('apps/owner/mobile/src/screens/Wallet/OwnerWalletScreen.tsx').includes(
+      'formatMaskedBankAccount'
+    )
+  );
+  assert.ok(
+    read('apps/owner/mobile/src/screens/Wallet/OwnerWalletScreen.tsx').includes(
+      '<ExpandableSection'
+    )
+  );
+  assert.ok(
+    read('apps/owner/src/screens/Dashboard/OwnerWalletWebTab.tsx').includes(
+      'formatCurrencyIndianPaise'
+    )
+  );
+  assert.ok(
+    read('apps/admin/mobile/src/screens/Fees/FeesPaymentControlsTab.tsx').includes(
+      '<ExpandableSection'
+    )
+  );
+  assert.ok(
+    read('apps/admin/mobile/src/screens/Fees/FeesOwnerWalletsTab.tsx').includes(
+      '<FormattedIdentifier'
+    )
+  );
 });

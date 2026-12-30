@@ -8,7 +8,15 @@ import {
   THIRD_PARTY_DATA_PROCESSORS,
   TRIMLY_LEGAL_BUSINESS_DETAILS
 } from '@quickcut/shared';
-import { AppText, Button, ErrorBanner, Input, ModalSheet, trimlyAlert, useTheme } from '@quickcut/ui';
+import {
+  AppText,
+  Button,
+  ErrorBanner,
+  Input,
+  ModalSheet,
+  trimlyAlert,
+  useTheme
+} from '@quickcut/ui';
 import { LegalDocumentModal } from './LegalDocumentModal';
 import { SettingsRow, SettingsSection } from './SettingsPrimitives';
 
@@ -105,9 +113,7 @@ export function PrivacyLegalView({
     if (!userId) {
       trimlyAlert(
         isTa ? 'உள்நுழைவு தேவை' : 'Sign In Required',
-        isTa
-          ? 'உங்கள் தரவைப் பதிவிறக்க உள்நுழையவும்.'
-          : 'Please sign in to export your personal data.'
+        isTa ? 'உங்கள் தரவைப் பதிவிறக்க உள்நுழையவும்.' : 'Please sign in to export your personal data.'
       );
       return;
     }
@@ -280,7 +286,13 @@ export function PrivacyLegalView({
         <SettingsRow
           icon="download-outline"
           title={isTa ? 'எனது தரவைப் பதிவிறக்கு' : 'Download My Data'}
-          subtitle={exporting ? (isTa ? 'தயாரிக்கப்படுகிறது...' : 'Preparing JSON export...') : 'Export account records (JSON)'}
+          subtitle={
+            exporting
+              ? isTa
+                ? 'தயாரிக்கப்படுகிறது...'
+                : 'Preparing JSON export...'
+              : 'Export account records (JSON)'
+          }
           onPress={() => {
             if (!exporting) void handleDownloadData();
           }}
@@ -288,7 +300,11 @@ export function PrivacyLegalView({
         <SettingsRow
           icon="headset-outline"
           title={isTa ? 'ஆதரவு & புகார் அதிகாரியைத் தொடர்புகொள்' : 'Contact Support & Grievance'}
-          subtitle={isTa ? '48 மணி நேரத்தில் பதில் • 30 நாட்களில் தீர்வு' : '48h acknowledgment • 30-day resolution SLA'}
+          subtitle={
+            isTa
+              ? '48 மணி நேரத்தில் பதில் • 30 நாட்களில் தீர்வு'
+              : '48h acknowledgment • 30-day resolution SLA'
+          }
           onPress={() => setGrievanceOpen(true)}
         />
         <SettingsRow
@@ -374,7 +390,9 @@ export function PrivacyLegalView({
           {grievanceError ? <ErrorBanner message={grievanceError} /> : null}
           <Input
             label={isTa ? 'தலைப்பு' : 'Subject'}
-            placeholder={isTa ? 'உங்கள் புகாரின் சுருக்கம்' : 'Brief summary of your request or complaint'}
+            placeholder={
+              isTa ? 'உங்கள் புகாரின் சுருக்கம்' : 'Brief summary of your request or complaint'
+            }
             value={grievanceSubject}
             onChangeText={setGrievanceSubject}
           />

@@ -38,9 +38,7 @@ export async function checkServerIsAdmin(userId: string): Promise<{
   const accountState = profile?.account_state ?? 'active';
   const adminScope = normalizeAdminSubrole(profile?.admin_scope);
   const authorized =
-    (role === 'admin' || rpcRes.data === true) &&
-    accountState === 'active' &&
-    adminScope !== null;
+    (role === 'admin' || rpcRes.data === true) && accountState === 'active' && adminScope !== null;
   const confirmedNonAdmin = !authorized && !profileRes.error && !rpcRes.error;
   const name = profile?.full_name?.trim() || 'Administrator';
 

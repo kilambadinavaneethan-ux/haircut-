@@ -42,7 +42,11 @@ export function sanitizeWorkerSearchError(err: unknown): string {
   if (lower.includes('too many searches') || lower.includes('rate')) {
     return 'Too many searches. Please wait a few minutes before trying again.';
   }
-  if (lower.includes('must select a salon') || lower.includes('forbidden') || lower.includes('permission')) {
+  if (
+    lower.includes('must select a salon') ||
+    lower.includes('forbidden') ||
+    lower.includes('permission')
+  ) {
     return 'You do not have permission to search workers for this salon.';
   }
   if (lower.includes('sign in') || lower.includes('unauthenticated') || lower.includes('jwt')) {
@@ -99,7 +103,8 @@ export async function searchWorkerById(
             : code === 'UNAVAILABLE'
               ? 'Worker not found or profile unavailable.'
               : code === 'RATE_LIMITED'
-                ? parsed.message || 'Too many searches. Please wait a few minutes before trying again.'
+                ? parsed.message ||
+                  'Too many searches. Please wait a few minutes before trying again.'
                 : code === 'FORBIDDEN'
                   ? 'You do not have permission to search workers for this salon.'
                   : sanitizeWorkerSearchError(parsed.message)
@@ -165,7 +170,9 @@ export async function sendJoiningRequest(params: {
     };
     return {
       success: res.success === true,
-      message: res.message || (res.success ? 'Joining request sent successfully.' : 'Could not send request.'),
+      message:
+        res.message ||
+        (res.success ? 'Joining request sent successfully.' : 'Could not send request.'),
       request_id: res.request_id,
       error: res.error
     };

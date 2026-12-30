@@ -15,6 +15,21 @@ begin
  for i in 1..21 loop
  insert into queue_entries(shop_id,service_id,is_walkin,guest_name) values(h,s,true,'Guest') returning id into q;
  update queue_entries set status='in_service' where id=q;
+ if i=1 then
+   begin
+     update queue_entries set payment_status='paid' where id=q;
+     raise exception 'Premature payment accepted';
+   exception when raise_exception then
+     assert sqlerrm='Payment status locked';
+   end;
+   begin
+     update queue_entries set status='completed', payment_method='cash', payment_status='paid',
+       collected_paise=final_price_paise, fee_paise=0 where id=q;
+     raise exception 'Fee mutation accepted';
+   exception when raise_exception then
+     assert sqlerrm='Amounts locked';
+   end;
+ end if;
  perform complete_with_collection(q,'cash',i<=20);
  perform complete_with_collection(q,'cash',true);
  end loop;
@@ -67,7 +82,7 @@ begin
  perform set_config('request.jwt.claim.sub',a::text,true);
  -- Bootstrap the first synthetic administrator in this rolled-back test only.
  alter table profiles disable trigger trg_prevent_profile_role_escalation;
- update profiles set role='admin' where id=a;
+ update profiles set role='admin', admin_scope='super_admin' where id=a;
  alter table profiles enable trigger trg_prevent_profile_role_escalation;
  perform raise_settlement_dispute(h,'Duplicate collection');
  perform resolve_dispute((select id from settlement_disputes where shop_id=h),'resolved',(select id from financial_ledger where shop_id=h and kind='walkin' limit 1));

@@ -6,7 +6,9 @@ import { resolve } from 'node:path';
 
 function readDraft(name: string) {
   const path = resolve('../../docs/legal-review', name + '-en.md');
-  const [, notice, ...body] = readFileSync(path, 'utf8').trim().split(/\r?\n\r?\n+/);
+  const [, notice, ...body] = readFileSync(path, 'utf8')
+    .trim()
+    .split(/\r?\n\r?\n+/);
   if (!notice?.startsWith('DRAFT FOR REVIEW') || !body.length)
     throw Error('Missing review notice or body for ' + name);
   return { notice, body: body.join('\n\n') };
@@ -32,11 +34,20 @@ export default defineConfig(({ mode, command, isPreview }) => {
         apply: 'serve',
         config({ server }) {
           if (
-            isPreview || env.CI || env.CF_PAGES || env.NODE_ENV === 'production' ||
+            isPreview ||
+            env.CI ||
+            env.CF_PAGES ||
+            env.NODE_ENV === 'production' ||
             server?.host !== '127.0.0.1' ||
-            !(mode === 'policy-review' ||
-              (mode === 'development' && config.stage === 'development' && !config.url && !config.key))
-          ) return;
+            !(
+              mode === 'policy-review' ||
+              (mode === 'development' &&
+                config.stage === 'development' &&
+                !config.url &&
+                !config.key)
+            )
+          )
+            return;
           return {
             server: { cors: false, headers: { 'Cache-Control': 'no-store' } },
             define: {

@@ -18,19 +18,10 @@ export interface FavouriteShopInfo extends Shop {
 export type FavouritesTabKey = 'salons' | 'stylists';
 export type FavouriteSalonTypeFilter = 'all' | SalonType | 'unclassified';
 export type FavouriteAvailabilityFilter =
-  | 'all'
-  | 'open_now'
-  | 'accepting_queue'
-  | 'appointment_available'
-  | 'no_waiting';
+  'all' | 'open_now' | 'accepting_queue' | 'appointment_available' | 'no_waiting';
 
 export type FavouriteSortKey =
-  | 'recently_saved'
-  | 'nearest'
-  | 'shortest_wait'
-  | 'highest_rated'
-  | 'lowest_price'
-  | 'name_az';
+  'recently_saved' | 'nearest' | 'shortest_wait' | 'highest_rated' | 'lowest_price' | 'name_az';
 
 export interface FavouriteFiltersState {
   salonType: FavouriteSalonTypeFilter;
@@ -107,7 +98,10 @@ export function countActiveFavouriteFilters(filters: FavouriteFiltersState): num
 
 export function getStylistAvailabilityInfo(
   barber: Pick<Barber, 'is_active'>,
-  shop: Pick<FavouriteShopInfo, 'status' | 'is_accepting_queue' | 'is_paused' | 'opening_time' | 'closing_time' | 'timezone'> | null,
+  shop: Pick<
+    FavouriteShopInfo,
+    'status' | 'is_accepting_queue' | 'is_paused' | 'opening_time' | 'closing_time' | 'timezone'
+  > | null,
   now: Date = new Date()
 ): StylistAvailabilityInfo {
   if (!shop || shop.status === 'suspended') {
@@ -133,8 +127,7 @@ export function getFavouriteSalonQueueDisplay(
   const waitingCount = Math.max(0, shop.waiting_count ?? shop.queueLength ?? 0);
   const servingCount = Math.max(0, shop.serving_count ?? 0);
   const rawWait = shop.estimated_wait_minutes ?? shop.estimatedWaitMinutes;
-  const estimatedWaitMinutes =
-    isOpen && !isPaused ? Math.max(0, rawWait ?? 0) : null;
+  const estimatedWaitMinutes = isOpen && !isPaused ? Math.max(0, rawWait ?? 0) : null;
 
   if (isSuspended) {
     return {
@@ -150,7 +143,9 @@ export function getFavouriteSalonQueueDisplay(
   }
 
   if (!isOpen) {
-    const opensLabel = shop.opening_time ? `Opens at ${formatShopTime12h(shop.opening_time)}` : 'Closed';
+    const opensLabel = shop.opening_time
+      ? `Opens at ${formatShopTime12h(shop.opening_time)}`
+      : 'Closed';
     return {
       isOpen: false,
       isSuspended: false,
@@ -171,7 +166,9 @@ export function getFavouriteSalonQueueDisplay(
       waitingCount,
       servingCount,
       estimatedWaitMinutes: null,
-      statusHeadline: shop.closing_time ? `Open until ${formatShopTime12h(shop.closing_time)}` : 'Open now',
+      statusHeadline: shop.closing_time
+        ? `Open until ${formatShopTime12h(shop.closing_time)}`
+        : 'Open now',
       queueSummary: 'Queue temporarily paused'
     };
   }
@@ -193,8 +190,7 @@ export function getFavouriteSalonQueueDisplay(
     };
   }
 
-  const waitPart =
-    estimatedWaitMinutes !== null ? ` · Estimated ${estimatedWaitMinutes} min` : '';
+  const waitPart = estimatedWaitMinutes !== null ? ` · Estimated ${estimatedWaitMinutes} min` : '';
   return {
     isOpen: true,
     isSuspended: false,
@@ -307,10 +303,7 @@ export function filterAndSortFavouriteSalons<T extends FavouriteShopInfo>(
       break;
     case 'recently_saved':
     default:
-      sorted.sort(
-        (a, b) =>
-          (savedIdx.get(b.id) ?? 0) - (savedIdx.get(a.id) ?? 0)
-      );
+      sorted.sort((a, b) => (savedIdx.get(b.id) ?? 0) - (savedIdx.get(a.id) ?? 0));
       break;
   }
 
@@ -368,9 +361,7 @@ export function filterAndSortFavouriteStylists<TShop extends FavouriteShopInfo =
   const sorted = [...filtered];
   if (options.filters.sortBy === 'name_az') {
     sorted.sort((a, b) =>
-      (a.barber.display_name || a.barber.name).localeCompare(
-        b.barber.display_name || b.barber.name
-      )
+      (a.barber.display_name || a.barber.name).localeCompare(b.barber.display_name || b.barber.name)
     );
   } else if (options.filters.sortBy === 'shortest_wait') {
     sorted.sort(

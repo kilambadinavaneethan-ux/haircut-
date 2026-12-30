@@ -191,7 +191,11 @@ test('Compliance RBAC locks legal.publish and legal.manage strictly to super_adm
       assert.equal(hasAdminPermission(role, 'legal.manage'), true);
     } else {
       assert.equal(hasAdminPermission(role, 'legal.publish'), false, `${role} must not publish`);
-      assert.equal(hasAdminPermission(role, 'legal.manage'), false, `${role} must not manage drafts`);
+      assert.equal(
+        hasAdminPermission(role, 'legal.manage'),
+        false,
+        `${role} must not manage drafts`
+      );
     }
   }
   assert.equal(hasAdminPermission('support_admin', 'grievances.manage'), true);

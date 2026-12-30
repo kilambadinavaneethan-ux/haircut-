@@ -205,7 +205,10 @@ export function summarizeMixedTransactions(
 /**
  * Formats dynamic convenience fee communication without ever hardcoding ₹5.
  */
-export function formatDynamicConvenienceFeeCopy(feePaise: number, feeEnabled = true): {
+export function formatDynamicConvenienceFeeCopy(
+  feePaise: number,
+  feeEnabled = true
+): {
   label: string;
   explanation: string | null;
   isFree: boolean;

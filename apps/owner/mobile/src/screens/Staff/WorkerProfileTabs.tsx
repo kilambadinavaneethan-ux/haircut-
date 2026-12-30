@@ -34,7 +34,9 @@ function MetricBarRow({ label, value }: { label: string; value: number | null | 
   return (
     <View style={styles.metricRow}>
       <View style={styles.metricHeader}>
-        <AppText variant="caption" color="secondary">{label}</AppText>
+        <AppText variant="caption" color="secondary">
+          {label}
+        </AppText>
         <AppText variant="caption" weight="700">
           {value != null ? `${Math.round(value)}%` : 'Insufficient data'}
         </AppText>
@@ -79,7 +81,9 @@ export function WorkerProfileTabs({
       return (
         <Card style={styles.restrictedCard}>
           <Ionicons name="cloud-offline-outline" size={24} color={theme.colors.textMuted} />
-          <AppText variant="body" weight="700">Unable to load performance statistics.</AppText>
+          <AppText variant="body" weight="700">
+            Unable to load performance statistics.
+          </AppText>
           <AppText variant="caption" color="secondary" align="center">
             Basic profile details are still available. Tap Retry above to reload statistics.
           </AppText>
@@ -91,12 +95,19 @@ export function WorkerProfileTabs({
       return (
         <Card style={styles.restrictedCard}>
           <Ionicons name="lock-closed-outline" size={24} color={theme.colors.accent} />
-          <AppText variant="body" weight="700">Performance Summary Private</AppText>
+          <AppText variant="body" weight="700">
+            Performance Summary Private
+          </AppText>
           <AppText variant="caption" color="secondary" align="center">
-            This professional keeps detailed metrics private. Request access to review their full record.
+            This professional keeps detailed metrics private. Request access to review their full
+            record.
           </AppText>
           <Button
-            label={data.access_status === 'pending' ? 'Access Request Pending' : 'Request Full Profile Access'}
+            label={
+              data.access_status === 'pending'
+                ? 'Access Request Pending'
+                : 'Request Full Profile Access'
+            }
             variant="outline"
             size="sm"
             loading={requestingAccess}
@@ -110,7 +121,9 @@ export function WorkerProfileTabs({
     return (
       <View style={styles.stack}>
         <Card style={styles.section}>
-          <AppText variant="caption" weight="800" color="secondary">PERFORMANCE BREAKDOWN</AppText>
+          <AppText variant="caption" weight="800" color="secondary">
+            PERFORMANCE BREAKDOWN
+          </AppText>
           <MetricBarRow label="Service quality" value={ov.service_quality_pct} />
           <MetricBarRow label="Customer satisfaction" value={ov.overall_satisfaction_pct} />
           <MetricBarRow label="Professional behaviour" value={ov.behaviour_pct} />
@@ -119,39 +132,60 @@ export function WorkerProfileTabs({
         </Card>
 
         <Card style={styles.section}>
-          <AppText variant="caption" weight="800" color="secondary">REPEAT CUSTOMER RATIO</AppText>
+          <AppText variant="caption" weight="800" color="secondary">
+            REPEAT CUSTOMER RATIO
+          </AppText>
           <View style={styles.repeatGrid}>
             <View style={[styles.repeatBox, { borderColor: theme.colors.border }]}>
               <AppText variant="heading" weight="800" color="accent">
-                {ov.repeat_customer_ratio != null ? `${Math.round(ov.repeat_customer_ratio)}%` : '—'}
+                {ov.repeat_customer_ratio != null
+                  ? `${Math.round(ov.repeat_customer_ratio)}%`
+                  : '—'}
               </AppText>
-              <AppText variant="micro" color="secondary">Lifetime</AppText>
+              <AppText variant="micro" color="secondary">
+                Lifetime
+              </AppText>
             </View>
             <View style={[styles.repeatBox, { borderColor: theme.colors.border }]}>
               <AppText variant="heading" weight="800">
                 {ov.repeat_90d_ratio != null ? `${Math.round(ov.repeat_90d_ratio)}%` : '—'}
               </AppText>
-              <AppText variant="micro" color="secondary">Last 90d</AppText>
+              <AppText variant="micro" color="secondary">
+                Last 90d
+              </AppText>
             </View>
             <View style={[styles.repeatBox, { borderColor: theme.colors.border }]}>
               <AppText variant="heading" weight="800">
-                {ov.repeat_current_salon_ratio != null ? `${Math.round(ov.repeat_current_salon_ratio)}%` : '—'}
+                {ov.repeat_current_salon_ratio != null
+                  ? `${Math.round(ov.repeat_current_salon_ratio)}%`
+                  : '—'}
               </AppText>
-              <AppText variant="micro" color="secondary">Your Salon</AppText>
+              <AppText variant="micro" color="secondary">
+                Your Salon
+              </AppText>
             </View>
           </View>
           <DetailRow label="Unique customers" value={String(ov.unique_customers)} />
           <DetailRow label="Returning customers" value={String(ov.repeat_customers)} />
           <DetailRow
             label="Avg visits / customer"
-            value={ov.avg_visits_per_customer != null ? String(ov.avg_visits_per_customer) : 'Insufficient data'}
+            value={
+              ov.avg_visits_per_customer != null
+                ? String(ov.avg_visits_per_customer)
+                : 'Insufficient data'
+            }
             isLast
           />
         </Card>
 
         <Card style={styles.section}>
-          <AppText variant="caption" weight="800" color="secondary">EXPERIENCE & ACTIVITY</AppText>
-          <DetailRow label="Verified experience" value={formatMonthsExperience(worker?.verified_experience_months)} />
+          <AppText variant="caption" weight="800" color="secondary">
+            EXPERIENCE & ACTIVITY
+          </AppText>
+          <DetailRow
+            label="Verified experience"
+            value={formatMonthsExperience(worker?.verified_experience_months)}
+          />
           {(worker?.self_declared_experience_months ?? 0) > 0 ? (
             <DetailRow
               label="Self-declared experience"
@@ -162,14 +196,24 @@ export function WorkerProfileTabs({
           <DetailRow label="Completed services" value={String(ov.completed_services)} />
           <DetailRow
             label="Avg service duration"
-            value={ov.avg_service_minutes != null ? `${Math.round(ov.avg_service_minutes)} min` : 'Insufficient data'}
+            value={
+              ov.avg_service_minutes != null
+                ? `${Math.round(ov.avg_service_minutes)} min`
+                : 'Insufficient data'
+            }
           />
-          <DetailRow label="Unique salons worked" value={String(worker?.shops_worked ?? 0)} isLast />
+          <DetailRow
+            label="Unique salons worked"
+            value={String(worker?.shops_worked ?? 0)}
+            isLast
+          />
         </Card>
 
         {(worker?.skills_tags?.length ?? 0) > 0 ? (
           <Card style={styles.section}>
-            <AppText variant="caption" weight="800" color="secondary">SPECIALIZATIONS</AppText>
+            <AppText variant="caption" weight="800" color="secondary">
+              SPECIALIZATIONS
+            </AppText>
             <View style={styles.tagsRow}>
               {worker!.skills_tags.map(tag => (
                 <StatusPill key={tag} label={tag} tone="accent" />
@@ -186,12 +230,18 @@ export function WorkerProfileTabs({
       return (
         <Card style={styles.restrictedCard}>
           <Ionicons name="lock-closed-outline" size={24} color={theme.colors.accent} />
-          <AppText variant="body" weight="700">Skills Hidden</AppText>
+          <AppText variant="body" weight="700">
+            Skills Hidden
+          </AppText>
           <AppText variant="caption" color="secondary" align="center">
             Request full profile access to view verified service skills.
           </AppText>
           <Button
-            label={data.access_status === 'pending' ? 'Access Request Pending' : 'Request Full Profile Access'}
+            label={
+              data.access_status === 'pending'
+                ? 'Access Request Pending'
+                : 'Request Full Profile Access'
+            }
             variant="outline"
             size="sm"
             loading={requestingAccess}
@@ -206,7 +256,9 @@ export function WorkerProfileTabs({
       return (
         <Card style={styles.restrictedCard}>
           <Ionicons name="cut-outline" size={24} color={theme.colors.textMuted} />
-          <AppText variant="body" weight="700">No Verified Service Data Yet</AppText>
+          <AppText variant="body" weight="700">
+            No Verified Service Data Yet
+          </AppText>
           <AppText variant="caption" color="secondary" align="center">
             Skill counts appear automatically after completed Trimmly services.
           </AppText>
@@ -219,7 +271,9 @@ export function WorkerProfileTabs({
         {skills.map(sk => (
           <Card key={sk.service_name} style={styles.skillCard}>
             <View style={styles.skillHeader}>
-              <AppText variant="body" weight="700" style={{ flex: 1 }}>{sk.service_name}</AppText>
+              <AppText variant="body" weight="700" style={{ flex: 1 }}>
+                {sk.service_name}
+              </AppText>
               <StatusPill label={`${sk.completed_count} done`} tone="neutral" />
             </View>
             {sk.avg_rating != null ? (
@@ -250,12 +304,18 @@ export function WorkerProfileTabs({
       return (
         <Card style={styles.restrictedCard}>
           <Ionicons name="lock-closed-outline" size={24} color={theme.colors.accent} />
-          <AppText variant="body" weight="700">Employment History Restricted</AppText>
+          <AppText variant="body" weight="700">
+            Employment History Restricted
+          </AppText>
           <AppText variant="caption" color="secondary" align="center">
             Worker approval is required before viewing previous salons and employment duration.
           </AppText>
           <Button
-            label={data.access_status === 'pending' ? 'Access Request Pending' : 'Request Full Profile Access'}
+            label={
+              data.access_status === 'pending'
+                ? 'Access Request Pending'
+                : 'Request Full Profile Access'
+            }
             variant="outline"
             size="sm"
             loading={requestingAccess}
@@ -270,7 +330,9 @@ export function WorkerProfileTabs({
       return (
         <Card style={styles.restrictedCard}>
           <Ionicons name="briefcase-outline" size={24} color={theme.colors.textMuted} />
-          <AppText variant="body" weight="700">No Verified History Yet</AppText>
+          <AppText variant="body" weight="700">
+            No Verified History Yet
+          </AppText>
           <AppText variant="caption" color="secondary" align="center">
             Verified Trimmly salon assignments will appear here automatically.
           </AppText>
@@ -285,13 +347,22 @@ export function WorkerProfileTabs({
             <View style={styles.histHeader}>
               <SalonLogo name={item.shop_name} uri={item.shop_logo_url} size={40} />
               <View style={{ flex: 1, gap: 2 }}>
-                <AppText variant="body" weight="700">{item.shop_name}</AppText>
+                <AppText variant="body" weight="700">
+                  {item.shop_name}
+                </AppText>
                 <AppText variant="caption" color="secondary">
-                  {formatWorkerRoleLabel(item.role)} · {formatPeriodDuration(item.joined_at, item.left_at)}
+                  {formatWorkerRoleLabel(item.role)} ·{' '}
+                  {formatPeriodDuration(item.joined_at, item.left_at)}
                 </AppText>
               </View>
               <StatusPill
-                label={item.status === 'active' ? 'Current' : item.status === 'transferred' ? 'Transferred' : 'Past'}
+                label={
+                  item.status === 'active'
+                    ? 'Current'
+                    : item.status === 'transferred'
+                      ? 'Transferred'
+                      : 'Past'
+                }
                 tone={item.status === 'active' ? 'success' : 'neutral'}
               />
             </View>
@@ -304,7 +375,10 @@ export function WorkerProfileTabs({
               </AppText>
               <View style={styles.inlineRatingRow}>
                 <AppText variant="caption" color="secondary">
-                  Rating: {item.rating_during_employment != null ? item.rating_during_employment.toFixed(1) : '—'}
+                  Rating:{' '}
+                  {item.rating_during_employment != null
+                    ? item.rating_during_employment.toFixed(1)
+                    : '—'}
                 </AppText>
                 {item.rating_during_employment != null ? (
                   <Ionicons name="star" size={12} color={theme.colors.accent} />
@@ -322,9 +396,15 @@ export function WorkerProfileTabs({
     return (
       <Card style={styles.restrictedCard}>
         <Ionicons name="lock-closed-outline" size={24} color={theme.colors.accent} />
-        <AppText variant="body" weight="700">Reviews Hidden</AppText>
+        <AppText variant="body" weight="700">
+          Reviews Hidden
+        </AppText>
         <Button
-          label={data.access_status === 'pending' ? 'Access Request Pending' : 'Request Full Profile Access'}
+          label={
+            data.access_status === 'pending'
+              ? 'Access Request Pending'
+              : 'Request Full Profile Access'
+          }
           variant="outline"
           size="sm"
           loading={requestingAccess}
@@ -341,20 +421,28 @@ export function WorkerProfileTabs({
     <View style={styles.stack}>
       {totalDist > 0 ? (
         <Card style={styles.section}>
-          <AppText variant="caption" weight="800" color="secondary">RATING DISTRIBUTION</AppText>
+          <AppText variant="caption" weight="800" color="secondary">
+            RATING DISTRIBUTION
+          </AppText>
           {['5', '4', '3', '2', '1'].map(star => {
             const cnt = Number(dist[star] ?? 0);
             const pct = totalDist > 0 ? (cnt / totalDist) * 100 : 0;
             return (
               <View key={star} style={styles.distRow}>
                 <View style={styles.distStarLabel}>
-                  <AppText variant="caption" weight="700">{star}</AppText>
+                  <AppText variant="caption" weight="700">
+                    {star}
+                  </AppText>
                   <Ionicons name="star" size={11} color={theme.colors.accent} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <ProgressBar value={pct} color={theme.colors.accent} />
                 </View>
-                <AppText variant="micro" color="secondary" style={{ width: 28, textAlign: 'right' }}>
+                <AppText
+                  variant="micro"
+                  color="secondary"
+                  style={{ width: 28, textAlign: 'right' }}
+                >
                   {cnt}
                 </AppText>
               </View>
@@ -366,7 +454,9 @@ export function WorkerProfileTabs({
       {reviews.length === 0 ? (
         <Card style={styles.restrictedCard}>
           <Ionicons name="chatbubble-ellipses-outline" size={24} color={theme.colors.textMuted} />
-          <AppText variant="body" weight="700">No Verified Reviews Yet</AppText>
+          <AppText variant="body" weight="700">
+            No Verified Reviews Yet
+          </AppText>
           <AppText variant="caption" color="secondary" align="center">
             Customer identities remain protected on all verified reviews.
           </AppText>
@@ -376,7 +466,9 @@ export function WorkerProfileTabs({
           <Card key={rv.id} style={styles.reviewCard}>
             <View style={styles.skillHeader}>
               <View style={styles.inlineRatingRow}>
-                <AppText variant="body" weight="800" color="accent">{rv.rating}.0</AppText>
+                <AppText variant="body" weight="800" color="accent">
+                  {rv.rating}.0
+                </AppText>
                 <Ionicons name="star" size={14} color={theme.colors.accent} />
               </View>
               <AppText variant="micro" color="muted">
@@ -384,10 +476,13 @@ export function WorkerProfileTabs({
               </AppText>
             </View>
             {rv.comment ? (
-              <AppText variant="caption" color="primary">{rv.comment}</AppText>
+              <AppText variant="caption" color="primary">
+                {rv.comment}
+              </AppText>
             ) : null}
             <AppText variant="micro" color="secondary">
-              Quality: {rv.service_quality ?? '—'} · Behaviour: {rv.professional_behaviour ?? '—'} · Hygiene: {rv.hygiene ?? '—'}
+              Quality: {rv.service_quality ?? '—'} · Behaviour: {rv.professional_behaviour ?? '—'} ·
+              Hygiene: {rv.hygiene ?? '—'}
             </AppText>
           </Card>
         ))

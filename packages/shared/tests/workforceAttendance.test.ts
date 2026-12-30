@@ -26,7 +26,7 @@ const ROOT = path.resolve(__dirname, '../../..');
 
 describe('Workforce Geofencing & Smart Attendance Utilities', () => {
   it('computes accurate Haversine distances and respects 100m / 150m boundaries', () => {
-    const baseLat = 11.3410;
+    const baseLat = 11.341;
     const baseLng = 77.7172;
     assert.equal(Math.round(haversineDistanceMeters(baseLat, baseLng, baseLat, baseLng)), 0);
 
@@ -112,14 +112,10 @@ describe('Workforce Geofencing & Smart Attendance Utilities', () => {
   });
 
   it('calculates shift duration accurately across midnight and multiple breaks', () => {
-    const res = calculateShiftDurationMinutes(
-      '2026-12-21T22:00:00Z',
-      '2026-12-22T06:30:00Z',
-      [
-        { started_at: '2026-12-22T00:00:00Z', ended_at: '2026-12-22T00:30:00Z' },
-        { started_at: '2026-12-22T03:00:00Z', ended_at: '2026-12-22T03:15:00Z' }
-      ]
-    );
+    const res = calculateShiftDurationMinutes('2026-12-21T22:00:00Z', '2026-12-22T06:30:00Z', [
+      { started_at: '2026-12-22T00:00:00Z', ended_at: '2026-12-22T00:30:00Z' },
+      { started_at: '2026-12-22T03:00:00Z', ended_at: '2026-12-22T03:15:00Z' }
+    ]);
     assert.equal(res.grossMinutes, 510);
     assert.equal(res.breakMinutes, 45);
     assert.equal(res.netWorkMinutes, 465);
@@ -222,7 +218,11 @@ describe('Workforce Geofencing & Smart Attendance Utilities', () => {
     const occurrences =
       setupAll.split('CREATE OR REPLACE FUNCTION public.owner_decide_attendance_correction(')
         .length - 1;
-    assert.equal(occurrences, 1, 'Expected exactly 1 owner_decide_attendance_correction in setup_all.sql');
+    assert.equal(
+      occurrences,
+      1,
+      'Expected exactly 1 owner_decide_attendance_correction in setup_all.sql'
+    );
 
     // Ensure migration never introduces ACCESS_BACKGROUND_LOCATION or disables RLS
     assert.ok(!migration.toUpperCase().includes('DISABLE ROW LEVEL SECURITY'));
@@ -277,14 +277,8 @@ describe('Workforce Geofencing & Smart Attendance Utilities', () => {
       }).valid,
       true
     );
-    assert.equal(
-      validateMasterWorkforceSettings({ default_allowed_radius_m: 9 }).valid,
-      false
-    );
-    assert.equal(
-      validateMasterWorkforceSettings({ default_allowed_radius_m: 40 }).valid,
-      true
-    );
+    assert.equal(validateMasterWorkforceSettings({ default_allowed_radius_m: 9 }).valid, false);
+    assert.equal(validateMasterWorkforceSettings({ default_allowed_radius_m: 40 }).valid, true);
     assert.equal(
       validateMasterWorkforceSettings({
         default_allowed_radius_m: 200,
@@ -296,7 +290,10 @@ describe('Workforce Geofencing & Smart Attendance Utilities', () => {
 
   it('ships master control migration 20261222000001 with super_admin lock, realtime, history & fail-closed UI', () => {
     const mig = fs.readFileSync(
-      path.join(ROOT, 'supabase/migrations/20261222000001_master_location_control_and_overrides.sql'),
+      path.join(
+        ROOT,
+        'supabase/migrations/20261222000001_master_location_control_and_overrides.sql'
+      ),
       'utf8'
     );
     const setupAll = fs.readFileSync(path.join(ROOT, 'supabase/setup_all.sql'), 'utf8');
@@ -353,55 +350,67 @@ describe('Workforce Geofencing & Smart Attendance Utilities', () => {
     );
 
     // Accepted configurations
-    const ok100 = validateMasterWorkforceSettings({ default_allowed_radius_m: 100, default_warning_radius_m: 150 });
+    const ok100 = validateMasterWorkforceSettings({
+      default_allowed_radius_m: 100,
+      default_warning_radius_m: 150
+    });
     assert.equal(ok100.valid, true);
     assert.equal(ok100.warnsLargeRadius, false);
 
-    const ok500 = validateMasterWorkforceSettings({ default_allowed_radius_m: 500, default_warning_radius_m: 750 });
+    const ok500 = validateMasterWorkforceSettings({
+      default_allowed_radius_m: 500,
+      default_warning_radius_m: 750
+    });
     assert.equal(ok500.valid, true);
     assert.equal(ok500.warnsLargeRadius, false);
 
-    const ok1000 = validateMasterWorkforceSettings({ default_allowed_radius_m: 1000, default_warning_radius_m: 1500 });
+    const ok1000 = validateMasterWorkforceSettings({
+      default_allowed_radius_m: 1000,
+      default_warning_radius_m: 1500
+    });
     assert.equal(ok1000.valid, true);
     assert.equal(ok1000.warnsLargeRadius, true);
 
-    const ok5000 = validateMasterWorkforceSettings({ default_allowed_radius_m: 5000, default_warning_radius_m: 7500 });
+    const ok5000 = validateMasterWorkforceSettings({
+      default_allowed_radius_m: 5000,
+      default_warning_radius_m: 7500
+    });
     assert.equal(ok5000.valid, true);
     assert.equal(ok5000.warnsLargeRadius, true);
 
-    const ok10000 = validateMasterWorkforceSettings({ default_allowed_radius_m: 10000, default_warning_radius_m: 15000 });
+    const ok10000 = validateMasterWorkforceSettings({
+      default_allowed_radius_m: 10000,
+      default_warning_radius_m: 15000
+    });
     assert.equal(ok10000.valid, true);
     assert.equal(ok10000.warnsLargeRadius, true);
 
     // Rejected configurations
     assert.equal(
-      validateMasterWorkforceSettings({ default_allowed_radius_m: 1000, default_warning_radius_m: 500 }).valid,
+      validateMasterWorkforceSettings({
+        default_allowed_radius_m: 1000,
+        default_warning_radius_m: 500
+      }).valid,
       false
     );
     assert.equal(
-      validateMasterWorkforceSettings({ default_allowed_radius_m: -100, default_warning_radius_m: 150 }).valid,
+      validateMasterWorkforceSettings({
+        default_allowed_radius_m: -100,
+        default_warning_radius_m: 150
+      }).valid,
       false
     );
     assert.equal(
-      validateMasterWorkforceSettings({ default_allowed_radius_m: 10001, default_warning_radius_m: 15000 }).valid,
+      validateMasterWorkforceSettings({
+        default_allowed_radius_m: 10001,
+        default_warning_radius_m: 15000
+      }).valid,
       false
     );
-    assert.equal(
-      validateMasterWorkforceSettings({ default_grace_period_minutes: 0 }).valid,
-      true
-    );
-    assert.equal(
-      validateMasterWorkforceSettings({ max_gps_accuracy_m: 5 }).valid,
-      true
-    );
-    assert.equal(
-      validateMasterWorkforceSettings({ recheck_interval_minutes: 120 }).valid,
-      true
-    );
-    assert.equal(
-      validateMasterWorkforceSettings({ qr_validity_seconds: 600 }).valid,
-      true
-    );
+    assert.equal(validateMasterWorkforceSettings({ default_grace_period_minutes: 0 }).valid, true);
+    assert.equal(validateMasterWorkforceSettings({ max_gps_accuracy_m: 5 }).valid, true);
+    assert.equal(validateMasterWorkforceSettings({ recheck_interval_minutes: 120 }).valid, true);
+    assert.equal(validateMasterWorkforceSettings({ qr_validity_seconds: 600 }).valid, true);
 
     // Master OFF with invalid draft inputs is ALWAYS accepted
     assert.equal(
@@ -417,7 +426,10 @@ describe('Workforce Geofencing & Smart Attendance Utilities', () => {
 
     // Migration 20261222000002 synced into setup_all.sql & setup_all_part2.sql
     const mig = fs.readFileSync(
-      path.join(ROOT, 'supabase/migrations/20261222000002_expand_geofence_limits_and_owner_bounds.sql'),
+      path.join(
+        ROOT,
+        'supabase/migrations/20261222000002_expand_geofence_limits_and_owner_bounds.sql'
+      ),
       'utf8'
     );
     const setupAll = fs.readFileSync(path.join(ROOT, 'supabase/setup_all.sql'), 'utf8');
@@ -439,7 +451,10 @@ describe('Workforce Geofencing & Smart Attendance Utilities', () => {
 
   it('fixes attendance QR pgcrypto search_path, removes infinite loop & validates states', () => {
     const mig = fs.readFileSync(
-      path.join(ROOT, 'supabase/migrations/20261222000003_fix_attendance_qr_pgcrypto_and_expiry.sql'),
+      path.join(
+        ROOT,
+        'supabase/migrations/20261222000003_fix_attendance_qr_pgcrypto_and_expiry.sql'
+      ),
       'utf8'
     );
     const setupAll = fs.readFileSync(path.join(ROOT, 'supabase/setup_all.sql'), 'utf8');
@@ -472,7 +487,9 @@ describe('Workforce Geofencing & Smart Attendance Utilities', () => {
     // Owner UI: explicit state machine, timeout, no qrBusy loop, branding, disabled copy
     assert.ok(!ownerModal.includes('!qrToken && !qrBusy'));
     assert.ok(ownerModal.includes('QR_REQUEST_TIMEOUT_MS'));
-    assert.ok(ownerModal.includes('QR attendance verification has been disabled by the administrator.'));
+    assert.ok(
+      ownerModal.includes('QR attendance verification has been disabled by the administrator.')
+    );
     assert.ok(ownerModal.includes('Generating QR code...'));
     assert.ok(ownerModal.includes('Unable to generate QR code.'));
     assert.ok(ownerModal.includes('label="Active"'));

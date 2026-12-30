@@ -36,10 +36,7 @@ function broadcastUserPhoto(userId: string, state: ResolvedProfilePhotoState): v
   }
 }
 
-export function useLocalProfilePhoto(
-  userId?: string | null,
-  googleAvatarUrl?: string | null
-) {
+export function useLocalProfilePhoto(userId?: string | null, googleAvatarUrl?: string | null) {
   const [photoState, setPhotoState] = useState<ResolvedProfilePhotoState>(EMPTY_STATE);
   const [loadingPhoto, setLoadingPhoto] = useState(false);
   const [updatingPhoto, setUpdatingPhoto] = useState(false);
@@ -133,7 +130,12 @@ export function useLocalProfilePhoto(
     void LocalProfilePhotoService.resolveActiveProfilePhoto(userId, googleAvatarUrl).then(next => {
       const safeNext: ResolvedProfilePhotoState =
         next.uri === photoState.uri
-          ? { uri: null, source: 'initials' as ProfilePhotoSourceType, hasCustomPhoto: false, hasGooglePhoto: false }
+          ? {
+              uri: null,
+              source: 'initials' as ProfilePhotoSourceType,
+              hasCustomPhoto: false,
+              hasGooglePhoto: false
+            }
           : next;
       setPhotoState(safeNext);
       broadcastUserPhoto(userId, safeNext);

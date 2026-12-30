@@ -28,7 +28,8 @@ export function Card({
 }: CardProps) {
   const theme = useTheme();
   const { gutter } = useResponsiveLayout();
-  const resolvedVariant: CardVariant = variant ?? (highlighted ? 'accent' : muted ? 'muted' : 'default');
+  const resolvedVariant: CardVariant =
+    variant ?? (highlighted ? 'accent' : muted ? 'muted' : 'default');
 
   const variantStyle: ViewStyle = {
     default: {

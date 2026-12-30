@@ -441,7 +441,10 @@ test('getEligibleAppointmentDates & generateAppointmentSlots exclude holidays, r
     nowMs: morningIstMs
   });
   assert.ok(weeklyFiltered.some(d => d.date === '2026-12-20')); // Sunday open!
-  assert.equal(weeklyFiltered.some(d => d.date === '2026-12-22'), false); // Tuesday closed!
+  assert.equal(
+    weeklyFiltered.some(d => d.date === '2026-12-22'),
+    false
+  ); // Tuesday closed!
 
   // 3. All dates are holidays -> returns empty array
   const allClosed = getEligibleAppointmentDates({
@@ -468,7 +471,10 @@ test('getEligibleAppointmentDates & generateAppointmentSlots exclude holidays, r
     durationMinutes: 30,
     nowMs: morningIstMs
   });
-  assert.equal(emergencyToday.some(d => d.date === '2026-12-20'), false);
+  assert.equal(
+    emergencyToday.some(d => d.date === '2026-12-20'),
+    false
+  );
   assert.equal(emergencyToday[0].date, '2026-12-21');
 
   // 6. Combined duration 45 min with closing 18:00 -> 5:30 PM (17:30) MUST NOT appear!
@@ -478,15 +484,21 @@ test('getEligibleAppointmentDates & generateAppointmentSlots exclude holidays, r
     durationMinutes: 45,
     nowMs: morningIstMs
   });
-  assert.equal(slots45.some(s => s.label === '5:30 PM'), false);
-  assert.equal(slots45.some(s => s.label === '5:00 PM'), true);
+  assert.equal(
+    slots45.some(s => s.label === '5:30 PM'),
+    false
+  );
+  assert.equal(
+    slots45.some(s => s.label === '5:00 PM'),
+    true
+  );
 
   // 7. "Any qualified stylist" stays available if stylist b1 is booked but b2 is free
   const apptB1 = {
     id: 'a1',
     selected_stylist_id: 'b1',
     appointment_start: '2026-12-20T04:30:00.000Z', // 10:00 IST
-    appointment_end: '2026-12-20T05:00:00.000Z',   // 10:30 IST
+    appointment_end: '2026-12-20T05:00:00.000Z', // 10:30 IST
     appointment_status: 'confirmed' as const
   };
   const anyStylistSlots = generateAppointmentSlots({

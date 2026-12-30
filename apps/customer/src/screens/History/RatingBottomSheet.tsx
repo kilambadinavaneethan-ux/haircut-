@@ -509,7 +509,9 @@ export function RatingBottomSheet({
                     styles.tagChip,
                     {
                       borderColor: active ? theme.colors.status.success.solid : theme.colors.border,
-                      backgroundColor: active ? theme.colors.status.success.bg : theme.colors.surfaceMuted
+                      backgroundColor: active
+                        ? theme.colors.status.success.bg
+                        : theme.colors.surfaceMuted
                     }
                   ]}
                 >
@@ -537,7 +539,9 @@ export function RatingBottomSheet({
                     styles.tagChip,
                     {
                       borderColor: active ? theme.colors.status.danger.solid : theme.colors.border,
-                      backgroundColor: active ? theme.colors.status.danger.bg : theme.colors.surfaceMuted
+                      backgroundColor: active
+                        ? theme.colors.status.danger.bg
+                        : theme.colors.surfaceMuted
                     }
                   ]}
                 >

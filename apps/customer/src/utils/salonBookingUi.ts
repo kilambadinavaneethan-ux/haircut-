@@ -192,11 +192,7 @@ export function buildPaymentBreakdown(params: {
   const safeFeePaise = Math.max(0, Math.round(feePaise));
   const isFreeFee = safeFeePaise <= 0;
   const isWaivedFee = !isFreeFee && creditsWaived;
-  const feeState: ConvenienceFeeDisplayState = isFreeFee
-    ? 'free'
-    : isWaivedFee
-      ? 'waived'
-      : 'paid';
+  const feeState: ConvenienceFeeDisplayState = isFreeFee ? 'free' : isWaivedFee ? 'waived' : 'paid';
   const serviceCountLabel = serviceCount === 1 ? '1 service' : `${serviceCount} services`;
   const feeValueText =
     feeState === 'free'

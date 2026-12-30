@@ -76,7 +76,10 @@ export function FavouritesFilterSheet({
             </TouchableOpacity>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollBody}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.scrollBody}
+          >
             <AppText variant="caption" weight="700" color="secondary" style={styles.groupTitle}>
               SALON TYPE
             </AppText>

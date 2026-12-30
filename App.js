@@ -95,7 +95,10 @@ export default function RootMonorepoApp() {
           </View>
         ) : null}
         <View style={styles.appContentFlex}>
-          <CustomerApp onBack={handleBackToApps} onHomeVisibilityChange={!isProd && __DEV__ ? setCustomerHomeVisible : undefined} />
+          <CustomerApp
+            onBack={handleBackToApps}
+            onHomeVisibilityChange={!isProd && __DEV__ ? setCustomerHomeVisible : undefined}
+          />
         </View>
       </View>
     );
@@ -167,185 +170,200 @@ export default function RootMonorepoApp() {
       <SafeAreaView style={styles.container} edges={['top', 'bottom', 'left', 'right']}>
         <StatusBar style="light" />
         <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.header}>
-          <View style={styles.headerLogoBadge}>
-            <Image
-              source={require('./assets/trimly-logo-transparent.png')}
-              style={{ width: 62, height: 62 }}
-              resizeMode="contain"
-              accessibilityLabel={BRAND_NAME}
-            />
-          </View>
-          <Text style={styles.brandTitle}>{BRAND_NAME}</Text>
-          {envBadge.label ? (
-            <View style={{ backgroundColor: envBadge.color || '#D97706', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, marginTop: 6 }}>
-              <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800', letterSpacing: 0.8 }}>
-                {envBadge.label === 'BETA' ? 'BETA · STAGING' : 'DEVELOPMENT'}
-              </Text>
+          <View style={styles.header}>
+            <View style={styles.headerLogoBadge}>
+              <Image
+                source={require('./assets/trimly-logo-transparent.png')}
+                style={{ width: 62, height: 62 }}
+                resizeMode="contain"
+                accessibilityLabel={BRAND_NAME}
+              />
             </View>
+            <Text style={styles.brandTitle}>{BRAND_NAME}</Text>
+            {envBadge.label ? (
+              <View
+                style={{
+                  backgroundColor: envBadge.color || '#D97706',
+                  paddingHorizontal: 10,
+                  paddingVertical: 3,
+                  borderRadius: 999,
+                  marginTop: 6
+                }}
+              >
+                <Text
+                  style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800', letterSpacing: 0.8 }}
+                >
+                  {envBadge.label === 'BETA' ? 'BETA · STAGING' : 'DEVELOPMENT'}
+                </Text>
+              </View>
+            ) : null}
+            <Text style={styles.brandSubtitle}>
+              Your style. Your time. • Select an application:
+            </Text>
+          </View>
+
+          {/* Option 1: Customer App */}
+          <TouchableOpacity
+            style={styles.appCard}
+            onPress={() => handleSelectApp('customer')}
+            activeOpacity={0.85}
+          >
+            <View style={styles.iconCircle}>
+              <Image
+                source={require('./assets/trimly-icon.png')}
+                style={styles.cardLogoImage}
+                resizeMode="cover"
+                accessibilityLabel={APP_NAMES.customer}
+              />
+            </View>
+            <View style={styles.cardDetails}>
+              <Text style={styles.cardTitle}>{APP_NAMES.customer}</Text>
+              <Text style={styles.cardDesc}>
+                Barbershop discovery, live queue wait-times, and personal QR arrival pass.
+              </Text>
+              <View style={styles.badgeRow}>
+                <Text style={styles.badgeCustomer}>Separate Customer App</Text>
+              </View>
+            </View>
+          </TouchableOpacity>
+
+          {/* Option 2: Staff App */}
+          <TouchableOpacity
+            style={styles.appCard}
+            onPress={() => handleSelectApp('staff')}
+            activeOpacity={0.85}
+          >
+            <View style={[styles.iconCircle, { borderColor: '#3B82F6' }]}>
+              <Image
+                source={require('./assets/trimly-icon.png')}
+                style={styles.cardLogoImage}
+                resizeMode="cover"
+                accessibilityLabel={APP_NAMES.staff}
+              />
+            </View>
+            <View style={styles.cardDetails}>
+              <Text style={styles.cardTitle}>{APP_NAMES.staff}</Text>
+              <Text style={styles.cardDesc}>
+                Manage shop queue, call next customer, QR arrival pass scanner, and walk-ins.
+              </Text>
+              <View style={styles.badgeRow}>
+                <Text style={styles.badgeStaff}>Separate Staff App</Text>
+              </View>
+            </View>
+          </TouchableOpacity>
+
+          {/* Option 3: Owner Mobile App */}
+          <TouchableOpacity
+            style={styles.appCard}
+            onPress={() => handleSelectApp('owner')}
+            activeOpacity={0.85}
+          >
+            <View style={[styles.iconCircle, { borderColor: '#60A5FA' }]}>
+              <Image
+                source={require('./assets/trimly-icon.png')}
+                style={styles.cardLogoImage}
+                resizeMode="cover"
+                accessibilityLabel={APP_NAMES.owner}
+              />
+            </View>
+            <View style={styles.cardDetails}>
+              <Text style={styles.cardTitle}>{APP_NAMES.owner}</Text>
+              <Text style={styles.cardDesc}>
+                Monitor live shop queue, add services & pricing, and track 100% of revenue.
+              </Text>
+              <View style={styles.badgeRow}>
+                <Text style={[styles.badgeStaff, { color: '#60A5FA' }]}>Separate Owner App</Text>
+              </View>
+            </View>
+          </TouchableOpacity>
+
+          {/* Option 4: Admin Mobile App */}
+          <TouchableOpacity
+            style={styles.appCard}
+            onPress={() => handleSelectApp('admin')}
+            activeOpacity={0.85}
+          >
+            <View style={[styles.iconCircle, { borderColor: '#EAB308' }]}>
+              <Image
+                source={require('./assets/trimly-icon.png')}
+                style={styles.cardLogoImage}
+                resizeMode="cover"
+                accessibilityLabel={APP_NAMES.admin}
+              />
+            </View>
+            <View style={styles.cardDetails}>
+              <Text style={styles.cardTitle}>{APP_NAMES.admin}</Text>
+              <Text style={styles.cardDesc}>
+                Approve barbershops, provision accounts, audit platform actions, and review tickets.
+              </Text>
+              <View style={styles.badgeRow}>
+                <Text style={[styles.badgeStaff, { color: '#EAB308' }]}>Separate Admin App</Text>
+              </View>
+            </View>
+          </TouchableOpacity>
+
+          {/* Option 5 (Dev-only): UI Gallery */}
+          {__DEV__ ? (
+            <TouchableOpacity
+              style={styles.appCard}
+              onPress={() => handleSelectApp('ui-gallery')}
+              activeOpacity={0.85}
+            >
+              <View style={[styles.iconCircle, { borderColor: '#C8A96E' }]}>
+                <Text style={styles.cardEmoji}>🎨</Text>
+              </View>
+              <View style={styles.cardDetails}>
+                <Text style={styles.cardTitle}>UI Gallery</Text>
+                <Text style={styles.cardDesc}>
+                  Review all white-mixed @quickcut/ui theme tokens and components in Expo Go.
+                </Text>
+                <View style={styles.badgeRow}>
+                  <Text style={[styles.badgeStaff, { color: '#C8A96E' }]}>
+                    Dev Only • Design System
+                  </Text>
+                </View>
+              </View>
+            </TouchableOpacity>
           ) : null}
-          <Text style={styles.brandSubtitle}>Your style. Your time. • Select an application:</Text>
-        </View>
 
-        {/* Option 1: Customer App */}
-        <TouchableOpacity
-          style={styles.appCard}
-          onPress={() => handleSelectApp('customer')}
-          activeOpacity={0.85}
-        >
-          <View style={styles.iconCircle}>
-            <Image
-              source={require('./assets/trimly-icon.png')}
-              style={styles.cardLogoImage}
-              resizeMode="cover"
-              accessibilityLabel={APP_NAMES.customer}
-            />
-          </View>
-          <View style={styles.cardDetails}>
-            <Text style={styles.cardTitle}>{APP_NAMES.customer}</Text>
-            <Text style={styles.cardDesc}>
-              Barbershop discovery, live queue wait-times, and personal QR arrival pass.
-            </Text>
-            <View style={styles.badgeRow}>
-              <Text style={styles.badgeCustomer}>Separate Customer App</Text>
-            </View>
-          </View>
-        </TouchableOpacity>
-
-        {/* Option 2: Staff App */}
-        <TouchableOpacity
-          style={styles.appCard}
-          onPress={() => handleSelectApp('staff')}
-          activeOpacity={0.85}
-        >
-          <View style={[styles.iconCircle, { borderColor: '#3B82F6' }]}>
-            <Image
-              source={require('./assets/trimly-icon.png')}
-              style={styles.cardLogoImage}
-              resizeMode="cover"
-              accessibilityLabel={APP_NAMES.staff}
-            />
-          </View>
-          <View style={styles.cardDetails}>
-            <Text style={styles.cardTitle}>{APP_NAMES.staff}</Text>
-            <Text style={styles.cardDesc}>
-              Manage shop queue, call next customer, QR arrival pass scanner, and walk-ins.
-            </Text>
-            <View style={styles.badgeRow}>
-              <Text style={styles.badgeStaff}>Separate Staff App</Text>
-            </View>
-          </View>
-        </TouchableOpacity>
-
-        {/* Option 3: Owner Mobile App */}
-        <TouchableOpacity
-          style={styles.appCard}
-          onPress={() => handleSelectApp('owner')}
-          activeOpacity={0.85}
-        >
-          <View style={[styles.iconCircle, { borderColor: '#60A5FA' }]}>
-            <Image
-              source={require('./assets/trimly-icon.png')}
-              style={styles.cardLogoImage}
-              resizeMode="cover"
-              accessibilityLabel={APP_NAMES.owner}
-            />
-          </View>
-          <View style={styles.cardDetails}>
-            <Text style={styles.cardTitle}>{APP_NAMES.owner}</Text>
-            <Text style={styles.cardDesc}>
-              Monitor live shop queue, add services & pricing, and track 100% of revenue.
-            </Text>
-            <View style={styles.badgeRow}>
-              <Text style={[styles.badgeStaff, { color: '#60A5FA' }]}>Separate Owner App</Text>
-            </View>
-          </View>
-        </TouchableOpacity>
-
-        {/* Option 4: Admin Mobile App */}
-        <TouchableOpacity
-          style={styles.appCard}
-          onPress={() => handleSelectApp('admin')}
-          activeOpacity={0.85}
-        >
-          <View style={[styles.iconCircle, { borderColor: '#EAB308' }]}>
-            <Image
-              source={require('./assets/trimly-icon.png')}
-              style={styles.cardLogoImage}
-              resizeMode="cover"
-              accessibilityLabel={APP_NAMES.admin}
-            />
-          </View>
-          <View style={styles.cardDetails}>
-            <Text style={styles.cardTitle}>{APP_NAMES.admin}</Text>
-            <Text style={styles.cardDesc}>
-              Approve barbershops, provision accounts, audit platform actions, and review tickets.
-            </Text>
-            <View style={styles.badgeRow}>
-              <Text style={[styles.badgeStaff, { color: '#EAB308' }]}>Separate Admin App</Text>
-            </View>
-          </View>
-        </TouchableOpacity>
-
-        {/* Option 5 (Dev-only): UI Gallery */}
-        {__DEV__ ? (
-          <TouchableOpacity
-            style={styles.appCard}
-            onPress={() => handleSelectApp('ui-gallery')}
-            activeOpacity={0.85}
-          >
-            <View style={[styles.iconCircle, { borderColor: '#C8A96E' }]}>
-              <Text style={styles.cardEmoji}>🎨</Text>
-            </View>
-            <View style={styles.cardDetails}>
-              <Text style={styles.cardTitle}>UI Gallery</Text>
-              <Text style={styles.cardDesc}>
-                Review all white-mixed @quickcut/ui theme tokens and components in Expo Go.
-              </Text>
-              <View style={styles.badgeRow}>
-                <Text style={[styles.badgeStaff, { color: '#C8A96E' }]}>
-                  Dev Only • Design System
-                </Text>
+          {/* Option 6 (Dev-only): Micro-Interaction Testing Playground */}
+          {__DEV__ ? (
+            <TouchableOpacity
+              style={styles.appCard}
+              onPress={() => handleSelectApp('motion-playground')}
+              activeOpacity={0.85}
+            >
+              <View style={[styles.iconCircle, { borderColor: '#E4BA68' }]}>
+                <Text style={styles.cardEmoji}>✨</Text>
               </View>
-            </View>
-          </TouchableOpacity>
-        ) : null}
-
-        {/* Option 6 (Dev-only): Micro-Interaction Testing Playground */}
-        {__DEV__ ? (
-          <TouchableOpacity
-            style={styles.appCard}
-            onPress={() => handleSelectApp('motion-playground')}
-            activeOpacity={0.85}
-          >
-            <View style={[styles.iconCircle, { borderColor: '#E4BA68' }]}>
-              <Text style={styles.cardEmoji}>✨</Text>
-            </View>
-            <View style={styles.cardDetails}>
-              <Text style={styles.cardTitle}>Micro-Interaction Playground</Text>
-              <Text style={styles.cardDesc}>
-                Test all 11 Trimmly animations with synthetic data, Light/Dark &amp; reduced motion.
-              </Text>
-              <View style={styles.badgeRow}>
-                <Text style={[styles.badgeStaff, { color: '#E4BA68' }]}>
-                  Dev Only • 11 Animations
+              <View style={styles.cardDetails}>
+                <Text style={styles.cardTitle}>Micro-Interaction Playground</Text>
+                <Text style={styles.cardDesc}>
+                  Test all 11 Trimmly animations with synthetic data, Light/Dark &amp; reduced
+                  motion.
                 </Text>
+                <View style={styles.badgeRow}>
+                  <Text style={[styles.badgeStaff, { color: '#E4BA68' }]}>
+                    Dev Only • 11 Animations
+                  </Text>
+                </View>
               </View>
-            </View>
-          </TouchableOpacity>
-        ) : null}
+            </TouchableOpacity>
+          ) : null}
 
-        {/* Terminal Commands Guide */}
-        <View style={styles.terminalBox}>
-          <Text style={styles.terminalTitle}>💻 Run Separately From Terminal:</Text>
-          <Text style={styles.terminalCode}>npm run customer # Customer App (Port 8081)</Text>
-          <Text style={styles.terminalCode}>npm run staff # Staff Barber App (Port 8082)</Text>
-          <Text style={styles.terminalCode}>
-            npm run owner:mobile # Owner Mobile App (Port 8084)
-          </Text>
-          <Text style={styles.terminalCode}>npm run admin:mobile # Admin Console (Port 8083)</Text>
-        </View>
-      </ScrollView>
+          {/* Terminal Commands Guide */}
+          <View style={styles.terminalBox}>
+            <Text style={styles.terminalTitle}>💻 Run Separately From Terminal:</Text>
+            <Text style={styles.terminalCode}>npm run customer # Customer App (Port 8081)</Text>
+            <Text style={styles.terminalCode}>npm run staff # Staff Barber App (Port 8082)</Text>
+            <Text style={styles.terminalCode}>
+              npm run owner:mobile # Owner Mobile App (Port 8084)
+            </Text>
+            <Text style={styles.terminalCode}>
+              npm run admin:mobile # Admin Console (Port 8083)
+            </Text>
+          </View>
+        </ScrollView>
       </SafeAreaView>
     </SafeAreaProvider>
   );

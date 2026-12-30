@@ -151,7 +151,12 @@ export async function fetchCustomerWalletsDirectory(options?: {
 
   const profileMap = new Map<
     string,
-    { full_name: string; customer_code: string | null; phone: string | null; created_at: string | null }
+    {
+      full_name: string;
+      customer_code: string | null;
+      phone: string | null;
+      created_at: string | null;
+    }
   >();
   if (Array.isArray(profiles)) {
     const rows = profiles as unknown as Array<{
@@ -296,7 +301,9 @@ export async function decideWalletAdjustmentRpc(
   return data;
 }
 
-export async function updateWalletSettingsRpc(patch: Partial<WalletSettings> & Record<string, unknown>) {
+export async function updateWalletSettingsRpc(
+  patch: Partial<WalletSettings> & Record<string, unknown>
+) {
   const { data, error } = await callSupabaseRpc<WalletSettings>('admin_update_wallet_settings', {
     p_patch: patch
   });
@@ -350,19 +357,25 @@ export async function fetchAdminWalletSubLists(): Promise<AdminWalletSubListsRes
   ]);
 
   return {
-    refunds: Array.isArray(refundsRes.data) ? (refundsRes.data as unknown as WalletRefundRow[]) : [],
-    adjustments: Array.isArray(adjRes.data) ? (adjRes.data as unknown as WalletAdjustmentRow[]) : [],
-    disputes: Array.isArray(disputesRes.data) ? (disputesRes.data as unknown as WalletDisputeRow[]) : [],
+    refunds: Array.isArray(refundsRes.data)
+      ? (refundsRes.data as unknown as WalletRefundRow[])
+      : [],
+    adjustments: Array.isArray(adjRes.data)
+      ? (adjRes.data as unknown as WalletAdjustmentRow[])
+      : [],
+    disputes: Array.isArray(disputesRes.data)
+      ? (disputesRes.data as unknown as WalletDisputeRow[])
+      : [],
     audits: Array.isArray(auditRes.data) ? (auditRes.data as unknown as WalletAuditRow[]) : [],
     reconciliations: Array.isArray(reconRes.data)
       ? (reconRes.data as unknown as WalletReconciliationRow[])
       : [],
     errors: {
       refunds: refundsRes.error ? errMsg(refundsRes.error, 'Unable to load refunds.') : undefined,
-      adjustments: adjRes.error
-        ? errMsg(adjRes.error, 'Unable to load adjustments.')
+      adjustments: adjRes.error ? errMsg(adjRes.error, 'Unable to load adjustments.') : undefined,
+      disputes: disputesRes.error
+        ? errMsg(disputesRes.error, 'Unable to load disputes.')
         : undefined,
-      disputes: disputesRes.error ? errMsg(disputesRes.error, 'Unable to load disputes.') : undefined,
       audits: auditRes.error ? errMsg(auditRes.error, 'Unable to load audit logs.') : undefined,
       reconciliations: reconRes.error
         ? errMsg(reconRes.error, 'Unable to load reconciliation data.')

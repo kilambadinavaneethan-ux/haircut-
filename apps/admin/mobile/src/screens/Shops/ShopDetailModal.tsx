@@ -7,7 +7,15 @@ import {
   type Language,
   Shop
 } from '@quickcut/shared';
-import { AppText, Button, DetailRow, ModalSheet, StatusPill, useTheme, trimlyAlert } from '@quickcut/ui';
+import {
+  AppText,
+  Button,
+  DetailRow,
+  ModalSheet,
+  StatusPill,
+  useTheme,
+  trimlyAlert
+} from '@quickcut/ui';
 import { ShopDetailStats } from '../../constants/admin';
 import { type ShopDetailSectionKey } from './ShopManageSheet';
 import { hasValidShopCoordinates, tShops } from './shopFilters';
@@ -88,7 +96,9 @@ export function ShopDetailModal({
         </View>
       }
     >
-      {photoUrl ? <Image source={{ uri: photoUrl }} style={styles.heroPhoto} resizeMode="cover" /> : null}
+      {photoUrl ? (
+        <Image source={{ uri: photoUrl }} style={styles.heroPhoto} resizeMode="cover" />
+      ) : null}
 
       <View style={styles.statusRow}>
         <StatusPill label={shop.status.toUpperCase()} tone={statusTone} />
@@ -106,7 +116,8 @@ export function ShopDetailModal({
           ]}
         >
           <AppText variant="caption" weight="700" color="accent">
-            Pending salon type change → {getSalonTypeBadge(shop.pending_salon_type, lang).localizedLabel}
+            Pending salon type change →{' '}
+            {getSalonTypeBadge(shop.pending_salon_type, lang).localizedLabel}
           </AppText>
           <View style={styles.pendingActions}>
             <Button
@@ -177,7 +188,11 @@ export function ShopDetailModal({
         label="Opening Hours"
         value={`${formatShopTime12h(shop.opening_time)} – ${formatShopTime12h(shop.closing_time)}`}
       />
-      <DetailRow label="Weekly Holidays" value={holidaysText} isLast={!detailStats && !loadingDetail} />
+      <DetailRow
+        label="Weekly Holidays"
+        value={holidaysText}
+        isLast={!detailStats && !loadingDetail}
+      />
       {detailStats && detailStats.facilities.length > 0 ? (
         <DetailRow label="Facilities" value={detailStats.facilities.join(', ')} />
       ) : null}
@@ -231,7 +246,12 @@ export function ShopDetailModal({
           detailStats.settledPaise > 0 ||
           detailStats.disputeStatus ? (
             <>
-              <AppText variant="caption" weight="700" color="secondary" style={styles.sectionHeader}>
+              <AppText
+                variant="caption"
+                weight="700"
+                color="secondary"
+                style={styles.sectionHeader}
+              >
                 FINANCIAL INFORMATION
               </AppText>
               <DetailRow

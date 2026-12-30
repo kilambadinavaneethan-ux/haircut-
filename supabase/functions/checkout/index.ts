@@ -327,9 +327,13 @@ Deno.serve(async req => {
         reference = linkEnt.reference_id || payEnt.notes?.order_id || undefined;
         const payId = payEnt.id || refEnt.payment_id || dispEnt.payment_id || null;
         const amountPaise = Number.isFinite(
-          Number(payEnt.amount ?? refEnt.amount ?? dispEnt.amount ?? linkEnt.amount ?? ordEnt.amount)
+          Number(
+            payEnt.amount ?? refEnt.amount ?? dispEnt.amount ?? linkEnt.amount ?? ordEnt.amount
+          )
         )
-          ? Number(payEnt.amount ?? refEnt.amount ?? dispEnt.amount ?? linkEnt.amount ?? ordEnt.amount)
+          ? Number(
+              payEnt.amount ?? refEnt.amount ?? dispEnt.amount ?? linkEnt.amount ?? ordEnt.amount
+            )
           : null;
         const currency = String(
           payEnt.currency ?? refEnt.currency ?? linkEnt.currency ?? ordEnt.currency ?? 'INR'
@@ -360,13 +364,21 @@ Deno.serve(async req => {
           }
         });
         if (claimErr) {
-          return reply({ error: 'Webhook persistence unavailable', code: 'CLAIM_FAILED' }, 503, correlationId);
+          return reply(
+            { error: 'Webhook persistence unavailable', code: 'CLAIM_FAILED' },
+            503,
+            correlationId
+          );
         }
         if (claim?.claim === 'duplicate') {
           return reply({ deduplicated: true, event_id: webhookEventId }, 200, correlationId);
         }
         if (claim?.claim === 'in_progress') {
-          return reply({ error: 'Event currently processing', code: 'CONCURRENT_PROCESSING' }, 409, correlationId);
+          return reply(
+            { error: 'Event currently processing', code: 'CONCURRENT_PROCESSING' },
+            409,
+            correlationId
+          );
         }
 
         // Handle dispute events cleanly
@@ -392,7 +404,11 @@ Deno.serve(async req => {
         }
 
         // Handle refund lifecycle events cleanly
-        if (['refund.created', 'refund.processed', 'refund.failed'].includes(eventType) && payId && refEnt.id) {
+        if (
+          ['refund.created', 'refund.processed', 'refund.failed'].includes(eventType) &&
+          payId &&
+          refEnt.id
+        ) {
           const { data: ord } = await db
             .from('payment_orders')
             .select('id, amount_paise, status')
@@ -425,7 +441,10 @@ Deno.serve(async req => {
             p_event_id: webhookEventId,
             p_status: eventType === 'payment.authorized' ? 'ignored' : 'processed',
             p_duration_ms: Date.now() - webhookStartedAt,
-            p_error: eventType === 'payment.failed' ? String(payEnt.error_description || 'Payment failed').slice(0, 200) : null,
+            p_error:
+              eventType === 'payment.failed'
+                ? String(payEnt.error_description || 'Payment failed').slice(0, 200)
+                : null,
             p_schedule_retry: false
           });
           return reply({ ok: true, event: eventType }, 200, correlationId);
@@ -449,7 +468,14 @@ Deno.serve(async req => {
           return reply({ expired: true }, 200, correlationId);
         }
         // Handle official Razorpay Route transfer & settlement webhook events
-        if (['transfer.processed', 'transfer.failed', 'transfer.reversed', 'settlement.processed'].includes(eventType)) {
+        if (
+          [
+            'transfer.processed',
+            'transfer.failed',
+            'transfer.reversed',
+            'settlement.processed'
+          ].includes(eventType)
+        ) {
           const trEnt = event.payload?.transfer?.entity || {};
           if (trEnt.id) {
             const nextStatus =
@@ -653,22 +679,34 @@ Deno.serve(async req => {
         .maybeSingle();
       if (ctrl?.maintenance_mode) {
         return reply(
-          { error: 'Payments are temporarily paused for maintenance. Please try again shortly.', code: 'PAYMENTS_MAINTENANCE' },
+          {
+            error: 'Payments are temporarily paused for maintenance. Please try again shortly.',
+            code: 'PAYMENTS_MAINTENANCE'
+          },
           503,
           correlationId
         );
       }
       if (ctrl && ctrl.online_payments_enabled === false) {
         return reply(
-          { error: 'Online payments are currently disabled by platform administration.', code: 'ONLINE_PAYMENTS_DISABLED' },
+          {
+            error: 'Online payments are currently disabled by platform administration.',
+            code: 'ONLINE_PAYMENTS_DISABLED'
+          },
           503,
           correlationId
         );
       }
-      const isFeeCheckout = typeof input.expected_fee_paise === 'number' && input.expected_fee_paise > 0 && !input.settlement_paise;
+      const isFeeCheckout =
+        typeof input.expected_fee_paise === 'number' &&
+        input.expected_fee_paise > 0 &&
+        !input.settlement_paise;
       if (isFeeCheckout && ctrl && ctrl.convenience_fee_payments_enabled === false) {
         return reply(
-          { error: 'Online convenience fee payments are currently paused.', code: 'FEE_PAYMENTS_DISABLED' },
+          {
+            error: 'Online convenience fee payments are currently paused.',
+            code: 'FEE_PAYMENTS_DISABLED'
+          },
           503,
           correlationId
         );
@@ -681,12 +719,22 @@ Deno.serve(async req => {
     if (requestedPaymentMode === 'pay_full_online') {
       const { data: ppc } = await db
         .from('platform_payment_controls')
-        .select('online_payments_enabled, full_online_payment_enabled, owner_earnings_wallet_enabled, require_merchant_verification')
+        .select(
+          'online_payments_enabled, full_online_payment_enabled, owner_earnings_wallet_enabled, require_merchant_verification'
+        )
         .eq('id', 1)
         .maybeSingle();
-      if (ppc && (ppc.online_payments_enabled === false || ppc.full_online_payment_enabled === false || ppc.owner_earnings_wallet_enabled === false)) {
+      if (
+        ppc &&
+        (ppc.online_payments_enabled === false ||
+          ppc.full_online_payment_enabled === false ||
+          ppc.owner_earnings_wallet_enabled === false)
+      ) {
         return reply(
-          { error: 'Full online payment is currently disabled. Please choose Pay at Salon.', code: 'FULL_ONLINE_DISABLED' },
+          {
+            error: 'Full online payment is currently disabled. Please choose Pay at Salon.',
+            code: 'FULL_ONLINE_DISABLED'
+          },
           503,
           correlationId
         );
@@ -700,7 +748,8 @@ Deno.serve(async req => {
         if (!merch || !['verified', 'active'].includes(String(merch.verification_status))) {
           return reply(
             {
-              error: 'This salon is not yet verified for full online payments. Please choose Pay at Salon.',
+              error:
+                'This salon is not yet verified for full online payments. Please choose Pay at Salon.',
               code: 'MERCHANT_NOT_VERIFIED'
             },
             409,
