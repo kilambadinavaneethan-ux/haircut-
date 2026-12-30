@@ -14,7 +14,9 @@ configureAppSupabaseClient(getStorageNamespace('owner-web'));
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <WebErrorBoundary appName="Trimmly Owner Portal">
-      <DashboardEntry role="owner"><App /></DashboardEntry>
+      <DashboardEntry role="owner">
+        <App />
+      </DashboardEntry>
     </WebErrorBoundary>
   </React.StrictMode>
 );

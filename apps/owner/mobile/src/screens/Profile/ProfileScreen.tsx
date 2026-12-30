@@ -813,7 +813,11 @@ export function ProfileScreen({
                 { key: 'help', label: 'Help & Support', icon: 'help-circle-outline' },
                 { key: 'privacy', label: 'Privacy Policy', icon: 'shield-outline' },
                 { key: 'terms', label: 'Terms & Conditions', icon: 'document-text-outline' },
-                { key: 'about', label: 'About Trimmly (v1.0.0)', icon: 'information-circle-outline' }
+                {
+                  key: 'about',
+                  label: 'About Trimmly (v1.0.0)',
+                  icon: 'information-circle-outline'
+                }
               ] as const
             ).map(item => (
               <Pressable

@@ -610,19 +610,29 @@ export function ProfileScreen({
               ) : (
                 <View style={styles.walletBalanceBlock}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                    <AppText variant="display" weight="800" style={{ color: '#FFFFFF', flexShrink: 1 }}>
+                    <AppText
+                      variant="display"
+                      weight="800"
+                      style={{ color: '#FFFFFF', flexShrink: 1 }}
+                    >
                       {walletHidden ? '₹•••••' : formatCurrencyINR(availableWalletPaise, 2)}
                     </AppText>
                     <TouchableOpacity
                       accessibilityRole="button"
-                      accessibilityLabel={walletHidden ? 'Show wallet balance' : 'Hide wallet balance'}
+                      accessibilityLabel={
+                        walletHidden ? 'Show wallet balance' : 'Hide wallet balance'
+                      }
                       hitSlop={10}
                       onPress={event => {
                         event.stopPropagation();
                         setWalletHidden(value => !value);
                       }}
                     >
-                      <Ionicons name={walletHidden ? 'eye-outline' : 'eye-off-outline'} size={20} color="#E7BB68" />
+                      <Ionicons
+                        name={walletHidden ? 'eye-outline' : 'eye-off-outline'}
+                        size={20}
+                        color="#E7BB68"
+                      />
                     </TouchableOpacity>
                   </View>
                   <AppText variant="caption" style={{ color: '#E7BB68' }}>

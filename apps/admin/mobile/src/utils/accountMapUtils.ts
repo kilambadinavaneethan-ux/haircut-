@@ -581,7 +581,12 @@ export function filterAndSortAdminMapAccounts(
   opts: AdminMapAdvancedFilterOptions
 ): AdminMapAccountItem[] {
   const locationOnlyMissing = opts.locationFilter === 'unavailable';
-  const base = filterAdminMapAccounts(accounts, opts.roleFilter, opts.searchQuery, locationOnlyMissing);
+  const base = filterAdminMapAccounts(
+    accounts,
+    opts.roleFilter,
+    opts.searchQuery,
+    locationOnlyMissing
+  );
 
   const now = Date.now();
   const filtered = base.filter(item => {

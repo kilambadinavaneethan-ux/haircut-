@@ -30,10 +30,7 @@ export function StaffPrivacySettingsSheet({
     );
   }
 
-  const updateField = async (
-    key: string,
-    patch: Parameters<typeof updateMyPrivacySettings>[0]
-  ) => {
+  const updateField = async (key: string, patch: Parameters<typeof updateMyPrivacySettings>[0]) => {
     setSavingKey(key);
     const res = await updateMyPrivacySettings(patch);
     setSavingKey(null);
@@ -53,8 +50,12 @@ export function StaffPrivacySettingsSheet({
   ) => (
     <View style={[styles.row, { borderBottomColor: theme.colors.borderSubtle }]}>
       <View style={styles.textCol}>
-        <AppText variant="body" weight="600">{title}</AppText>
-        <AppText variant="caption" color="secondary">{subtitle}</AppText>
+        <AppText variant="body" weight="600">
+          {title}
+        </AppText>
+        <AppText variant="caption" color="secondary">
+          {subtitle}
+        </AppText>
       </View>
       <Switch
         value={value}
@@ -111,7 +112,9 @@ export function StaffPrivacySettingsSheet({
         )}
 
         <View style={styles.availabilityBlock}>
-          <AppText variant="body" weight="700">Availability for Opportunities</AppText>
+          <AppText variant="body" weight="700">
+            Availability for Opportunities
+          </AppText>
           <FilterChips
             scrollable
             options={[
@@ -129,7 +132,8 @@ export function StaffPrivacySettingsSheet({
         </View>
 
         <AppText variant="micro" color="muted">
-          Phone number, email, salary, bank details, home address, and customer information are never shared with prospective owners.
+          Phone number, email, salary, bank details, home address, and customer information are
+          never shared with prospective owners.
         </AppText>
       </ScrollView>
     </ModalSheet>

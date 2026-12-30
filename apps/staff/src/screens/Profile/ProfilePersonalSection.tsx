@@ -105,12 +105,7 @@ export function ProfilePersonalSection({
         ) : undefined}
       </DetailRow>
 
-      <DetailRow
-        label="Specialization"
-        icon="cut-outline"
-        value={specialization}
-        isLast
-      />
+      <DetailRow label="Specialization" icon="cut-outline" value={specialization} isLast />
     </SectionCard>
   );
 }

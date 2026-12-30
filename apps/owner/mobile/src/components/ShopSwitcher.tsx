@@ -2,7 +2,16 @@ import React, { useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Shop } from '@quickcut/shared';
-import { AppText, Avatar, Button, Card, IconButton, ModalSheet, StatusPill, useTheme } from '@quickcut/ui';
+import {
+  AppText,
+  Avatar,
+  Button,
+  Card,
+  IconButton,
+  ModalSheet,
+  StatusPill,
+  useTheme
+} from '@quickcut/ui';
 
 export interface ShopSwitcherProps {
   shops: Shop[];

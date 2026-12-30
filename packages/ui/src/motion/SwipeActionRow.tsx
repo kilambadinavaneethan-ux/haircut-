@@ -1,11 +1,5 @@
 import React, { useRef, useState } from 'react';
-import {
-  Animated,
-  PanResponder,
-  StyleSheet,
-  TouchableOpacity,
-  View
-} from 'react-native';
+import { Animated, PanResponder, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppText } from '../components/AppText';
 import { type IoniconName, useTheme } from '../theme';

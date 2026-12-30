@@ -4,7 +4,13 @@ import { AppText } from '@quickcut/ui';
 import { type AnimationProps, clampRealProgress, useLinearLoop } from './shared';
 
 // 11. Dot Grid Wave (3x3)
-export function DotGridWave({ size, goldColor, primaryColor, active, reducedMotion }: AnimationProps) {
+export function DotGridWave({
+  size,
+  goldColor,
+  primaryColor,
+  active,
+  reducedMotion
+}: AnimationProps) {
   const clock = useLinearLoop(1200, active, reducedMotion, 0.2);
   const dot = Math.max(5, Math.round(size * 0.2));
   const gap = Math.max(3, Math.round(size * 0.1));
@@ -46,7 +52,14 @@ export function DotGridWave({ size, goldColor, primaryColor, active, reducedMoti
 }
 
 // 12. Infinity Trail
-export function InfinityTrail({ size, goldColor, primaryColor, trackColor, active, reducedMotion }: AnimationProps) {
+export function InfinityTrail({
+  size,
+  goldColor,
+  primaryColor,
+  trackColor,
+  active,
+  reducedMotion
+}: AnimationProps) {
   const t = useLinearLoop(1600, active, reducedMotion, 0.1);
   const width = Math.max(52, Math.round(size * 1.45));
   const height = Math.max(26, Math.round(size * 0.7));
@@ -108,11 +121,23 @@ export function InfinityTrail({ size, goldColor, primaryColor, trackColor, activ
 }
 
 // 13. Flipping Square
-export function FlippingSquare({ size, goldColor, primaryColor, active, reducedMotion }: AnimationProps) {
+export function FlippingSquare({
+  size,
+  goldColor,
+  primaryColor,
+  active,
+  reducedMotion
+}: AnimationProps) {
   const t = useLinearLoop(1200, active, reducedMotion, 0);
   const sq = Math.round(size * 0.62);
-  const rotateX = t.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '180deg', '180deg'] });
-  const rotateY = t.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '0deg', '180deg'] });
+  const rotateX = t.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: ['0deg', '180deg', '180deg']
+  });
+  const rotateY = t.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: ['0deg', '0deg', '180deg']
+  });
 
   return (
     <View style={[styles.center, { width: size, height: size }]}>
@@ -132,7 +157,14 @@ export function FlippingSquare({ size, goldColor, primaryColor, active, reducedM
 }
 
 // 14. Gradient Ring
-export function GradientRing({ size, goldColor, goldLightColor, primaryColor, active, reducedMotion }: AnimationProps) {
+export function GradientRing({
+  size,
+  goldColor,
+  goldLightColor,
+  primaryColor,
+  active,
+  reducedMotion
+}: AnimationProps) {
   const rot = useLinearLoop(1050, active, reducedMotion, 0.1);
   const spin = rot.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
   const stroke = Math.max(3, Math.round(size * 0.12));
@@ -155,7 +187,13 @@ export function GradientRing({ size, goldColor, goldLightColor, primaryColor, ac
 }
 
 // 15. Typing Dots
-export function TypingDots({ size, goldColor, primaryColor, active, reducedMotion }: AnimationProps) {
+export function TypingDots({
+  size,
+  goldColor,
+  primaryColor,
+  active,
+  reducedMotion
+}: AnimationProps) {
   const t = useLinearLoop(1200, active, reducedMotion, 0.3);
   const dot = Math.max(5, Math.round(size * 0.2));
   const gap = Math.max(4, Math.round(size * 0.14));
@@ -183,14 +221,22 @@ export function TypingDots({ size, goldColor, primaryColor, active, reducedMotio
 }
 
 // 16. Spoke Spinner
-export function SpokeSpinner({ size, goldColor, primaryColor, active, reducedMotion }: AnimationProps) {
+export function SpokeSpinner({
+  size,
+  goldColor,
+  primaryColor,
+  active,
+  reducedMotion
+}: AnimationProps) {
   const rot = useLinearLoop(960, active, reducedMotion, 0);
   const spin = rot.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
   const spokeW = Math.max(2, Math.round(size * 0.1));
   const spokeH = Math.max(5, Math.round(size * 0.27));
 
   return (
-    <Animated.View style={[styles.center, { width: size, height: size, transform: [{ rotate: spin }] }]}>
+    <Animated.View
+      style={[styles.center, { width: size, height: size, transform: [{ rotate: spin }] }]}
+    >
       {Array.from({ length: 8 }).map((_, i) => (
         <View
           key={`sp-${i}`}
@@ -218,15 +264,37 @@ export function SpokeSpinner({ size, goldColor, primaryColor, active, reducedMot
 }
 
 // 17. Percentage Progress Bar (determinate only — uses real progress)
-export function PercentageBar({ size, goldColor, primaryColor, trackColor, textColor, progress }: AnimationProps) {
+export function PercentageBar({
+  size,
+  goldColor,
+  primaryColor,
+  trackColor,
+  textColor,
+  progress
+}: AnimationProps) {
   const pct = Math.round(clampRealProgress(progress));
   const width = Math.max(120, Math.round(size * 2.5));
   const height = Math.max(8, Math.round(size * 0.16));
 
   return (
     <View style={{ width, gap: 6, alignItems: 'center' }}>
-      <View style={{ width, height, borderRadius: height / 2, backgroundColor: trackColor, overflow: 'hidden' }}>
-        <View style={{ width: `${pct}%`, height: '100%', borderRadius: height / 2, backgroundColor: goldColor }} />
+      <View
+        style={{
+          width,
+          height,
+          borderRadius: height / 2,
+          backgroundColor: trackColor,
+          overflow: 'hidden'
+        }}
+      >
+        <View
+          style={{
+            width: `${pct}%`,
+            height: '100%',
+            borderRadius: height / 2,
+            backgroundColor: goldColor
+          }}
+        />
       </View>
       <AppText variant="caption" weight="800" style={{ color: textColor }}>
         {pct}%
@@ -236,7 +304,13 @@ export function PercentageBar({ size, goldColor, primaryColor, trackColor, textC
 }
 
 // 18. Chasing Squares (2x2 clockwise)
-export function ChasingSquares({ size, goldColor, primaryColor, active, reducedMotion }: AnimationProps) {
+export function ChasingSquares({
+  size,
+  goldColor,
+  primaryColor,
+  active,
+  reducedMotion
+}: AnimationProps) {
   const clock = useLinearLoop(1100, active, reducedMotion, 0.25);
   const sq = Math.max(8, Math.round(size * 0.36));
   const gap = Math.max(4, Math.round(size * 0.1));
@@ -269,7 +343,14 @@ export function ChasingSquares({ size, goldColor, primaryColor, active, reducedM
 }
 
 // 19. Text Shimmer
-export function TextShimmer({ size, goldColor, primaryColor, darkMode, active, reducedMotion }: AnimationProps) {
+export function TextShimmer({
+  size,
+  goldColor,
+  primaryColor,
+  darkMode,
+  active,
+  reducedMotion
+}: AnimationProps) {
   const pulse = useRef(new Animated.Value(0.55)).current;
   useEffect(() => {
     if (!active || reducedMotion) {
@@ -278,8 +359,18 @@ export function TextShimmer({ size, goldColor, primaryColor, darkMode, active, r
     }
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0.42, duration: 700, easing: Easing.inOut(Easing.sin), useNativeDriver: true })
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 700,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true
+        }),
+        Animated.timing(pulse, {
+          toValue: 0.42,
+          duration: 700,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true
+        })
       ])
     );
     loop.start();
@@ -302,13 +393,28 @@ export function TextShimmer({ size, goldColor, primaryColor, darkMode, active, r
       >
         Trimmly
       </AppText>
-      <View style={{ width: Math.round(fontSize * 2.1), height: 2.5, borderRadius: 2, backgroundColor: goldColor, marginTop: 2 }} />
+      <View
+        style={{
+          width: Math.round(fontSize * 2.1),
+          height: 2.5,
+          borderRadius: 2,
+          backgroundColor: goldColor,
+          marginTop: 2
+        }}
+      />
     </Animated.View>
   );
 }
 
 // 20. Battery Charge (determinate only — uses real progress)
-export function BatteryCharge({ size, goldColor, primaryColor, trackColor, textColor, progress }: AnimationProps) {
+export function BatteryCharge({
+  size,
+  goldColor,
+  primaryColor,
+  trackColor,
+  textColor,
+  progress
+}: AnimationProps) {
   const pct = Math.round(clampRealProgress(progress));
   const bodyW = Math.max(62, Math.round(size * 1.4));
   const bodyH = Math.max(28, Math.round(size * 0.62));
@@ -341,7 +447,14 @@ export function BatteryCharge({ size, goldColor, primaryColor, trackColor, textC
           />
         ))}
       </View>
-      <View style={{ width: 4, height: Math.round(bodyH * 0.42), borderRadius: 2, backgroundColor: primaryColor }} />
+      <View
+        style={{
+          width: 4,
+          height: Math.round(bodyH * 0.42),
+          borderRadius: 2,
+          backgroundColor: primaryColor
+        }}
+      />
       <AppText variant="micro" weight="800" style={{ color: textColor, marginLeft: 4 }}>
         {pct}%
       </AppText>

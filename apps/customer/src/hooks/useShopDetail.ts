@@ -140,9 +140,7 @@ export function useShopDetail({
       if (id === generation.current) {
         setHolidayLoaded(false);
         const msg =
-          err instanceof Error
-            ? err.message
-            : 'Unable to load available dates. Please try again.';
+          err instanceof Error ? err.message : 'Unable to load available dates. Please try again.';
         setCatalogError(msg);
       }
     } finally {
@@ -209,10 +207,7 @@ export function useShopDetail({
     }
   }, [barberId, qualifiedStylists]);
 
-  const qualifiedStylistIds = useMemo(
-    () => qualifiedStylists.map(b => b.id),
-    [qualifiedStylists]
-  );
+  const qualifiedStylistIds = useMemo(() => qualifiedStylists.map(b => b.id), [qualifiedStylists]);
 
   // Silent availability refresh (preserves selected services/notes) when owner changes holidays/hours or app resumes
   const refreshAvailabilitySilently = useCallback(async () => {

@@ -68,11 +68,7 @@ export function pickNextAnimationFromPool(
 
   // Also avoid immediate repeat against lastGlobal if an alternative exists right away
   let pickIdx = 0;
-  if (
-    remaining.length > 1 &&
-    store.lastGlobal &&
-    remaining[0] === store.lastGlobal
-  ) {
+  if (remaining.length > 1 && store.lastGlobal && remaining[0] === store.lastGlobal) {
     const altIdx = remaining.findIndex(id => id !== store.lastGlobal);
     if (altIdx > 0) {
       pickIdx = altIdx;
@@ -108,7 +104,8 @@ export function deserializeRotationStore(raw: string | null): LoadingRotationSto
     return {
       version: 1,
       pools: parsed.pools && typeof parsed.pools === 'object' ? parsed.pools : {},
-      lastGlobal: typeof parsed.lastGlobal === 'string' ? (parsed.lastGlobal as LoadingAnimationId) : null
+      lastGlobal:
+        typeof parsed.lastGlobal === 'string' ? (parsed.lastGlobal as LoadingAnimationId) : null
     };
   } catch {
     return createEmptyRotationStore();

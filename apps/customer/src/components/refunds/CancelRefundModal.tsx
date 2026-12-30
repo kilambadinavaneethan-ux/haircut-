@@ -1,9 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import {
-  formatCompactRupees,
-  type RefundCalculationResult
-} from '@quickcut/shared';
+import { formatCompactRupees, type RefundCalculationResult } from '@quickcut/shared';
 import { AppText, Button, ModalSheet, useTheme } from '@quickcut/ui';
 
 export interface CancelRefundModalProps {
@@ -28,12 +25,7 @@ export function CancelRefundModal({
   const theme = useTheme();
 
   return (
-    <ModalSheet
-      visible={visible}
-      onClose={onKeepBooking}
-      title="Cancel Booking?"
-      snapPoint="40%"
-    >
+    <ModalSheet visible={visible} onClose={onKeepBooking} title="Cancel Booking?" snapPoint="40%">
       <View style={styles.body}>
         <View
           style={[
@@ -72,7 +64,12 @@ export function CancelRefundModal({
             <AppText variant="caption" color="secondary">
               Refund destination
             </AppText>
-            <AppText variant="caption" weight="800" color="primary" style={{ flexShrink: 1, textAlign: 'right' }}>
+            <AppText
+              variant="caption"
+              weight="800"
+              color="primary"
+              style={{ flexShrink: 1, textAlign: 'right' }}
+            >
               {refundPlan.destinationLabel}
             </AppText>
           </View>

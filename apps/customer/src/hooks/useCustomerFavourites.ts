@@ -34,7 +34,9 @@ export function useCustomerFavourites(
   const lang = display.language;
 
   const [favouriteSalonIds, setFavouriteSalonIds] = useState<string[]>([]);
-  const [favouriteStylists, setFavouriteStylists] = useState<FavouriteStylistItem<ShopWithQueueInfo>[]>([]);
+  const [favouriteStylists, setFavouriteStylists] = useState<
+    FavouriteStylistItem<ShopWithQueueInfo>[]
+  >([]);
   const [alertsMap, setAlertsMap] = useState<Record<string, FavouriteAlertPreference>>({});
   const [startingPriceMap, setStartingPriceMap] = useState<Record<string, number>>({});
   const [serviceNamesMap, setServiceNamesMap] = useState<Record<string, string[]>>({});
@@ -47,18 +49,15 @@ export function useCustomerFavourites(
   const undoActionRef = useRef<(() => Promise<void>) | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const showFeedback = useCallback(
-    (next: FavouriteFeedbackToast, undoFn?: () => Promise<void>) => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-      undoActionRef.current = undoFn ?? null;
-      setFeedback(next);
-      toastTimerRef.current = setTimeout(() => {
-        setFeedback(null);
-        undoActionRef.current = null;
-      }, 4200);
-    },
-    []
-  );
+  const showFeedback = useCallback((next: FavouriteFeedbackToast, undoFn?: () => Promise<void>) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    undoActionRef.current = undoFn ?? null;
+    setFeedback(next);
+    toastTimerRef.current = setTimeout(() => {
+      setFeedback(null);
+      undoActionRef.current = null;
+    }, 4200);
+  }, []);
 
   useEffect(() => {
     return () => {

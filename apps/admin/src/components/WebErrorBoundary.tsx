@@ -91,8 +91,8 @@ export class WebErrorBoundary extends React.Component<
                 marginBottom: 24
               }}
             >
-              {this.props.appName} encountered an unexpected issue. Your saved data is safe. You
-              can retry or reload the page.
+              {this.props.appName} encountered an unexpected issue. Your saved data is safe. You can
+              retry or reload the page.
             </p>
             <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
               <button

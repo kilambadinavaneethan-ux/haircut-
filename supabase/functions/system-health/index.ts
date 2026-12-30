@@ -2,7 +2,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, x-cron-secret'
+  'Access-Control-Allow-Headers':
+    'authorization, apikey, content-type, x-client-info, x-cron-secret'
 };
 
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: cors });
@@ -73,11 +74,14 @@ Deno.serve(async req => {
       checked_at: new Date().toISOString()
     });
   } catch {
-    return reply({
-      success: false,
-      edge_runtime: 'degraded',
-      duration_ms: Date.now() - startedAt,
-      error: 'PROBE_FAILED'
-    }, 503);
+    return reply(
+      {
+        success: false,
+        edge_runtime: 'degraded',
+        duration_ms: Date.now() - startedAt,
+        error: 'PROBE_FAILED'
+      },
+      503
+    );
   }
 });

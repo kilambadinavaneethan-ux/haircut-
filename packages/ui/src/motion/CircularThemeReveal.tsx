@@ -90,13 +90,16 @@ export function CircularThemeReveal({
     opacity.setValue(1);
 
     // Commit underlying React theme at ~58% expansion while circle dominates viewport
-    midpointTimerRef.current = setTimeout(() => {
-      if (!committedRef.current) {
-        committedRef.current = true;
-        onMidpointRef.current?.();
-      }
-      midpointTimerRef.current = null;
-    }, Math.round(expandMs * 0.58));
+    midpointTimerRef.current = setTimeout(
+      () => {
+        if (!committedRef.current) {
+          committedRef.current = true;
+          onMidpointRef.current?.();
+        }
+        midpointTimerRef.current = null;
+      },
+      Math.round(expandMs * 0.58)
+    );
 
     const anim = Animated.sequence([
       Animated.timing(progress, {

@@ -267,7 +267,8 @@ export function AdminAuthForm({
           </div>
           <input
             type="text"
-            readOnly maxLength={6}
+            readOnly
+            maxLength={6}
             placeholder="Not connected"
             value={twoFactorCode}
             onChange={e => onChangeTwoFactorCode(e.target.value)}

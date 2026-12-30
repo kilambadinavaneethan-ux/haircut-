@@ -55,11 +55,14 @@ function PlaygroundBody({
   const steps = ['Joined', 'Waiting', 'Checked In', 'In Service', 'Completed'].map((label, i) => ({
     key: label,
     label,
-    state: i < stepIdx ? ('done' as const) : i === stepIdx ? ('active' as const) : ('pending' as const)
+    state:
+      i < stepIdx ? ('done' as const) : i === stepIdx ? ('active' as const) : ('pending' as const)
   }));
 
   const speedDuration =
-    speed === 'relaxed' ? Math.round(MOTION_DURATIONS.themeReveal * 1.18) : MOTION_DURATIONS.themeReveal;
+    speed === 'relaxed'
+      ? Math.round(MOTION_DURATIONS.themeReveal * 1.18)
+      : MOTION_DURATIONS.themeReveal;
 
   const selectedItems = SAMPLE_SERVICES.filter(s => selectedIds.includes(s.id));
 
@@ -84,7 +87,10 @@ function PlaygroundBody({
   };
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: theme.colors.background }]} edges={['top', 'bottom', 'left', 'right']}>
+    <SafeAreaView
+      style={[styles.safe, { backgroundColor: theme.colors.background }]}
+      edges={['top', 'bottom', 'left', 'right']}
+    >
       <CircularThemeReveal
         triggerKey={revealKey}
         color={theme.colors.background}
@@ -95,7 +101,12 @@ function PlaygroundBody({
       <ElasticList contentContainerStyle={styles.scroll}>
         <View style={styles.header}>
           {onBack ? (
-            <IconButton icon="arrow-back" variant="surface" onPress={onBack} accessibilityLabel="Back" />
+            <IconButton
+              icon="arrow-back"
+              variant="surface"
+              onPress={onBack}
+              accessibilityLabel="Back"
+            />
           ) : null}
           <View style={{ flex: 1 }}>
             <AppText variant="title" weight="800">
@@ -132,11 +143,15 @@ function PlaygroundBody({
             />
           </View>
           <View style={styles.switchRow}>
-            <AppText variant="caption" weight="700">Reduced Motion</AppText>
+            <AppText variant="caption" weight="700">
+              Reduced Motion
+            </AppText>
             <Switch value={reduced} onValueChange={setReduced} />
           </View>
           <View style={styles.switchRow}>
-            <AppText variant="caption" weight="700">Haptics</AppText>
+            <AppText variant="caption" weight="700">
+              Haptics
+            </AppText>
             <Switch value={haptics} onValueChange={setHaptics} />
           </View>
         </Card>
@@ -158,7 +173,9 @@ function PlaygroundBody({
 
         {/* 02: Progress Indicator */}
         <Card style={styles.card}>
-          <AppText variant="body" weight="800">02. Animated Progress Indicator</AppText>
+          <AppText variant="body" weight="800">
+            02. Animated Progress Indicator
+          </AppText>
           <AnimatedProgressTracker steps={steps} indeterminate={stepIdx === 2} />
           <View style={styles.rowWrap}>
             <Button
@@ -172,7 +189,9 @@ function PlaygroundBody({
 
         {/* 03: Skeleton Loader */}
         <Card style={styles.card}>
-          <AppText variant="body" weight="800">03. Skeleton Loading Transition</AppText>
+          <AppText variant="body" weight="800">
+            03. Skeleton Loading Transition
+          </AppText>
           <Button
             label={showSkeleton ? 'Reveal Content' : 'Show Skeleton'}
             size="sm"
@@ -184,11 +203,17 @@ function PlaygroundBody({
           ) : (
             <ContentReveal visible>
               <Card muted>
-                <AppText variant="body" weight="700">Kaveri Grooming Studio</AppText>
+                <AppText variant="body" weight="700">
+                  Kaveri Grooming Studio
+                </AppText>
                 <View style={styles.ratingRow}>
-                  <AppText variant="caption" color="secondary">4.8</AppText>
+                  <AppText variant="caption" color="secondary">
+                    4.8
+                  </AppText>
                   <Ionicons name="star" size={12} color={theme.colors.accent} />
-                  <AppText variant="caption" color="secondary">· 1.2 km · Ready in 10 min</AppText>
+                  <AppText variant="caption" color="secondary">
+                    · 1.2 km · Ready in 10 min
+                  </AppText>
                 </View>
               </Card>
             </ContentReveal>
@@ -197,7 +222,9 @@ function PlaygroundBody({
 
         {/* 04: Animated Input Feedback */}
         <Card style={styles.card}>
-          <AppText variant="body" weight="800">04. Animated Input Feedback</AppText>
+          <AppText variant="body" weight="800">
+            04. Animated Input Feedback
+          </AppText>
           <AnimatedInput
             label="Worker ID"
             value={inputVal}
@@ -226,8 +253,12 @@ function PlaygroundBody({
 
         {/* 06: Swipe Actions */}
         <Card style={styles.card}>
-          <AppText variant="body" weight="800">06. Swipe Actions</AppText>
-          <AppText variant="micro" color="secondary">{swipeStatus}</AppText>
+          <AppText variant="body" weight="800">
+            06. Swipe Actions
+          </AppText>
+          <AppText variant="micro" color="secondary">
+            {swipeStatus}
+          </AppText>
           <SwipeActionRow
             hapticsEnabled={haptics}
             showAccessibleButtons
@@ -247,16 +278,24 @@ function PlaygroundBody({
             }}
           >
             <View style={{ padding: 14 }}>
-              <AppText variant="body" weight="700">Your turn is approaching</AppText>
-              <AppText variant="caption" color="secondary">Swipe left or right to reveal actions</AppText>
+              <AppText variant="body" weight="700">
+                Your turn is approaching
+              </AppText>
+              <AppText variant="caption" color="secondary">
+                Swipe left or right to reveal actions
+              </AppText>
             </View>
           </SwipeActionRow>
         </Card>
 
         {/* 07: Hold to Confirm */}
         <Card style={styles.card}>
-          <AppText variant="body" weight="800">07. Hold to Confirm (1.4s Safeguard)</AppText>
-          <AppText variant="micro" color="secondary">Status: {holdStatus}</AppText>
+          <AppText variant="body" weight="800">
+            07. Hold to Confirm (1.4s Safeguard)
+          </AppText>
+          <AppText variant="micro" color="secondary">
+            Status: {holdStatus}
+          </AppText>
           <HoldToConfirmButton
             label="Hold to Confirm Withdrawal"
             hapticsEnabled={haptics}
@@ -272,7 +311,9 @@ function PlaygroundBody({
 
         {/* 08 & 10: Selection Stack + Contextual Floating Toolbar */}
         <Card style={styles.card}>
-          <AppText variant="body" weight="800">08. Floating Toolbar &amp; 10. Multi-Selection Stack</AppText>
+          <AppText variant="body" weight="800">
+            08. Floating Toolbar &amp; 10. Multi-Selection Stack
+          </AppText>
           <View style={styles.rowWrap}>
             {SAMPLE_SERVICES.map(svc => {
               const selected = selectedIds.includes(svc.id);
@@ -322,7 +363,9 @@ function PlaygroundBody({
 
         {/* 11: Animated Empty-State Transitions */}
         <Card style={styles.card}>
-          <AppText variant="body" weight="800">11. Animated Empty-State Transitions</AppText>
+          <AppText variant="body" weight="800">
+            11. Animated Empty-State Transitions
+          </AppText>
           <View style={styles.rowWrap}>
             {(['empty', 'no_results', 'error'] as const).map(k => (
               <Button
@@ -372,11 +415,7 @@ export default function MicroInteractionPlayground({ onBack }: { onBack?: () => 
         storageNamespace="trimly-motion-playground"
       >
         <ScrollView style={{ display: 'none' }} />
-        <PlaygroundBody
-          onBack={onBack}
-          isDark={dark}
-          onToggleTheme={() => setDark(d => !d)}
-        />
+        <PlaygroundBody onBack={onBack} isDark={dark} onToggleTheme={() => setDark(d => !d)} />
       </ThemeProvider>
     </SafeAreaProvider>
   );

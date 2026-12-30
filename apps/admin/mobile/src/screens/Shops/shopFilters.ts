@@ -70,7 +70,12 @@ export function hasValidShopCoordinates<T extends Pick<Shop, 'latitude' | 'longi
 export function getShopQueueStatusCategory(
   shop: Pick<
     Shop,
-    'is_queue_paused' | 'emergency_closed' | 'weekly_holidays' | 'opening_time' | 'closing_time' | 'timezone'
+    | 'is_queue_paused'
+    | 'emergency_closed'
+    | 'weekly_holidays'
+    | 'opening_time'
+    | 'closing_time'
+    | 'timezone'
   >,
   now: Date | number = Date.now()
 ): 'accepting' | 'paused' | 'closed' {
@@ -222,9 +227,7 @@ export function computeShopSummaryCounts(shops: readonly Shop[]): ShopSummaryCou
   };
 }
 
-export function getShopMarkerVisual(
-  shop: Pick<Shop, 'salon_type' | 'status'>
-): ShopMarkerVisual {
+export function getShopMarkerVisual(shop: Pick<Shop, 'salon_type' | 'status'>): ShopMarkerVisual {
   let icon: FreeMapPinIcon = 'store';
   let color: string = SALON_TYPE_COLORS.closed;
 
@@ -240,7 +243,8 @@ export function getShopMarkerVisual(
   }
 
   let statusColor = '#D97706'; // orange for pending
-  if (shop.status === 'approved') statusColor = '#2E7D32'; // green
+  if (shop.status === 'approved')
+    statusColor = '#2E7D32'; // green
   else if (shop.status === 'suspended') statusColor = '#B91C1C'; // red
 
   return { icon, color, statusColor };
@@ -301,7 +305,10 @@ const SHOPS_TRANSLATIONS: Record<string, { en: string; ta: string }> = {
   manage: { en: 'Manage', ta: 'நிர்வகி' },
   manage_salon: { en: 'Manage Salon', ta: 'சலூனை நிர்வகி' },
   no_salons: { en: 'No salons registered yet.', ta: 'இதுவரை சலூன்கள் பதிவு செய்யப்படவில்லை.' },
-  no_filter_results: { en: 'No salons match your filters.', ta: 'வடிகட்டிக்கு பொருந்தும் சலூன்கள் இல்லை.' },
+  no_filter_results: {
+    en: 'No salons match your filters.',
+    ta: 'வடிகட்டிக்கு பொருந்தும் சலூன்கள் இல்லை.'
+  },
   no_valid_gps: {
     en: 'These salons do not have map locations yet.',
     ta: 'இந்த சலூன்களுக்கு வரைபட இருப்பிடம் இன்னும் இல்லை.'

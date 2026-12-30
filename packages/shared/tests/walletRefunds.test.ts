@@ -122,9 +122,23 @@ test('Refund SQL migration, Customer modals & Admin Refund Settings contracts', 
   assert.ok(sql.includes('FOR UPDATE'));
   assert.ok(sql.includes('SET search_path = public'));
 
-  assert.ok(read('apps/customer/src/components/refunds/CancelRefundModal.tsx').includes('Cancel Booking?'));
-  assert.ok(read('apps/customer/src/components/refunds/CancelRefundModal.tsx').includes('Cancel & Refund'));
-  assert.ok(read('apps/customer/src/components/refunds/RefundSuccessModal.tsx').includes('backendConfirmed'));
-  assert.ok(read('apps/customer/src/components/refunds/RefundSuccessModal.tsx').includes('Refund Successful!'));
-  assert.ok(read('apps/admin/mobile/src/screens/Fees/FeesPaymentControlsTab.tsx').includes('Refund Settings'));
+  assert.ok(
+    read('apps/customer/src/components/refunds/CancelRefundModal.tsx').includes('Cancel Booking?')
+  );
+  assert.ok(
+    read('apps/customer/src/components/refunds/CancelRefundModal.tsx').includes('Cancel & Refund')
+  );
+  assert.ok(
+    read('apps/customer/src/components/refunds/RefundSuccessModal.tsx').includes('backendConfirmed')
+  );
+  assert.ok(
+    read('apps/customer/src/components/refunds/RefundSuccessModal.tsx').includes(
+      'Refund Successful!'
+    )
+  );
+  assert.ok(
+    read('apps/admin/mobile/src/screens/Fees/FeesPaymentControlsTab.tsx').includes(
+      'Refund Settings'
+    )
+  );
 });

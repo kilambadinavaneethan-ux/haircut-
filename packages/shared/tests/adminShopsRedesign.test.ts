@@ -97,81 +97,108 @@ const OWNER_MAP = {
 };
 
 test('Admin Shops Map Redesign Suite', async t => {
-  await t.test('1. Platform Map remains removed from Admin Home and permanent filter rows removed from ShopsScreen', () => {
-    const dashboardSrc = fs.readFileSync(
-      path.resolve(process.cwd(), 'apps/admin/mobile/src/screens/Dashboard/DashboardScreen.tsx'),
-      'utf8'
-    );
-    assert.equal(dashboardSrc.includes('HomePlatformMapCard'), false);
+  await t.test(
+    '1. Platform Map remains removed from Admin Home and permanent filter rows removed from ShopsScreen',
+    () => {
+      const dashboardSrc = fs.readFileSync(
+        path.resolve(process.cwd(), 'apps/admin/mobile/src/screens/Dashboard/DashboardScreen.tsx'),
+        'utf8'
+      );
+      assert.equal(dashboardSrc.includes('HomePlatformMapCard'), false);
 
-    const shopsScreenSrc = fs.readFileSync(
-      path.resolve(process.cwd(), 'apps/admin/mobile/src/screens/Shops/ShopsScreen.tsx'),
-      'utf8'
-    );
-    assert.equal(shopsScreenSrc.includes('FilterChips'), false);
-    assert.equal(shopsScreenSrc.includes('ShopFilterSheet'), true);
-    assert.equal(shopsScreenSrc.includes('ShopManageSheet'), true);
-    assert.equal(shopsScreenSrc.includes('ShopActionConfirmModal'), true);
-  });
+      const shopsScreenSrc = fs.readFileSync(
+        path.resolve(process.cwd(), 'apps/admin/mobile/src/screens/Shops/ShopsScreen.tsx'),
+        'utf8'
+      );
+      assert.equal(shopsScreenSrc.includes('FilterChips'), false);
+      assert.equal(shopsScreenSrc.includes('ShopFilterSheet'), true);
+      assert.equal(shopsScreenSrc.includes('ShopManageSheet'), true);
+      assert.equal(shopsScreenSrc.includes('ShopActionConfirmModal'), true);
+    }
+  );
 
-  await t.test('2. Search matches salon name, ID, owner name, phone, address, city, district', () => {
-    const byOwner = filterAndSortAdminShops({
-      shops: SAMPLE_SHOPS,
-      search: 'Priya',
-      filters: DEFAULT_SHOP_FILTERS,
-      ownerMap: OWNER_MAP
-    });
-    assert.deepEqual(byOwner.map(s => s.id), ['shop-2']);
+  await t.test(
+    '2. Search matches salon name, ID, owner name, phone, address, city, district',
+    () => {
+      const byOwner = filterAndSortAdminShops({
+        shops: SAMPLE_SHOPS,
+        search: 'Priya',
+        filters: DEFAULT_SHOP_FILTERS,
+        ownerMap: OWNER_MAP
+      });
+      assert.deepEqual(
+        byOwner.map(s => s.id),
+        ['shop-2']
+      );
 
-    const byOwnerPhone = filterAndSortAdminShops({
-      shops: SAMPLE_SHOPS,
-      search: '9000033333',
-      filters: DEFAULT_SHOP_FILTERS,
-      ownerMap: OWNER_MAP
-    });
-    assert.deepEqual(byOwnerPhone.map(s => s.id), ['shop-3']);
+      const byOwnerPhone = filterAndSortAdminShops({
+        shops: SAMPLE_SHOPS,
+        search: '9000033333',
+        filters: DEFAULT_SHOP_FILTERS,
+        ownerMap: OWNER_MAP
+      });
+      assert.deepEqual(
+        byOwnerPhone.map(s => s.id),
+        ['shop-3']
+      );
 
-    const byDistrict = filterAndSortAdminShops({
-      shops: SAMPLE_SHOPS,
-      search: 'Coimbatore',
-      filters: DEFAULT_SHOP_FILTERS,
-      ownerMap: OWNER_MAP
-    });
-    assert.deepEqual(byDistrict.map(s => s.id), ['shop-4']);
+      const byDistrict = filterAndSortAdminShops({
+        shops: SAMPLE_SHOPS,
+        search: 'Coimbatore',
+        filters: DEFAULT_SHOP_FILTERS,
+        ownerMap: OWNER_MAP
+      });
+      assert.deepEqual(
+        byDistrict.map(s => s.id),
+        ['shop-4']
+      );
 
-    const byId = filterAndSortAdminShops({
-      shops: SAMPLE_SHOPS,
-      search: 'shop-1',
-      filters: DEFAULT_SHOP_FILTERS,
-      ownerMap: OWNER_MAP
-    });
-    assert.deepEqual(byId.map(s => s.id), ['shop-1']);
-  });
+      const byId = filterAndSortAdminShops({
+        shops: SAMPLE_SHOPS,
+        search: 'shop-1',
+        filters: DEFAULT_SHOP_FILTERS,
+        ownerMap: OWNER_MAP
+      });
+      assert.deepEqual(
+        byId.map(s => s.id),
+        ['shop-1']
+      );
+    }
+  );
 
-  await t.test('3. Combined filters (Approval + Salon Type + City + Location Status) work together', () => {
-    const combined = filterAndSortAdminShops({
-      shops: SAMPLE_SHOPS,
-      search: '',
-      filters: {
-        ...DEFAULT_SHOP_FILTERS,
-        approval: 'approved',
-        salonType: 'women',
-        city: 'Erode'
-      },
-      ownerMap: OWNER_MAP
-    });
-    assert.deepEqual(combined.map(s => s.id), ['shop-2']);
+  await t.test(
+    '3. Combined filters (Approval + Salon Type + City + Location Status) work together',
+    () => {
+      const combined = filterAndSortAdminShops({
+        shops: SAMPLE_SHOPS,
+        search: '',
+        filters: {
+          ...DEFAULT_SHOP_FILTERS,
+          approval: 'approved',
+          salonType: 'women',
+          city: 'Erode'
+        },
+        ownerMap: OWNER_MAP
+      });
+      assert.deepEqual(
+        combined.map(s => s.id),
+        ['shop-2']
+      );
 
-    const missingGpsOnly = filterAndSortAdminShops({
-      shops: SAMPLE_SHOPS,
-      search: '',
-      filters: {
-        ...DEFAULT_SHOP_FILTERS,
-        locationStatus: 'missing'
-      }
-    });
-    assert.deepEqual(missingGpsOnly.map(s => s.id), ['shop-3', 'shop-4']);
-  });
+      const missingGpsOnly = filterAndSortAdminShops({
+        shops: SAMPLE_SHOPS,
+        search: '',
+        filters: {
+          ...DEFAULT_SHOP_FILTERS,
+          locationStatus: 'missing'
+        }
+      });
+      assert.deepEqual(
+        missingGpsOnly.map(s => s.id),
+        ['shop-3', 'shop-4']
+      );
+    }
+  );
 
   await t.test('4. Queue status separates scheduled opening hours from queue pause status', () => {
     // 10:00 AM IST on 2026-12-16
@@ -201,45 +228,53 @@ test('Admin Shops Map Redesign Suite', async t => {
     );
   });
 
-  await t.test('6. Marker visuals match salon type & approval status, and freeMapHtml renders clustering + status dot', () => {
-    assert.deepEqual(getShopMarkerVisual(SAMPLE_SHOPS[0]), {
-      icon: 'scissors',
-      color: '#2563EB',
-      statusColor: '#2E7D32'
-    });
-    assert.deepEqual(getShopMarkerVisual(SAMPLE_SHOPS[1]), {
-      icon: 'sparkles',
-      color: '#7C3AED',
-      statusColor: '#2E7D32'
-    });
-    assert.deepEqual(getShopMarkerVisual(SAMPLE_SHOPS[2]), {
-      icon: 'store',
-      color: '#C6923A',
-      statusColor: '#D97706'
-    });
-    assert.deepEqual(getShopMarkerVisual(SAMPLE_SHOPS[3]), {
-      icon: 'store',
-      color: '#6B7280',
-      statusColor: '#B91C1C'
-    });
+  await t.test(
+    '6. Marker visuals match salon type & approval status, and freeMapHtml renders clustering + status dot',
+    () => {
+      assert.deepEqual(getShopMarkerVisual(SAMPLE_SHOPS[0]), {
+        icon: 'scissors',
+        color: '#2563EB',
+        statusColor: '#2E7D32'
+      });
+      assert.deepEqual(getShopMarkerVisual(SAMPLE_SHOPS[1]), {
+        icon: 'sparkles',
+        color: '#7C3AED',
+        statusColor: '#2E7D32'
+      });
+      assert.deepEqual(getShopMarkerVisual(SAMPLE_SHOPS[2]), {
+        icon: 'store',
+        color: '#C6923A',
+        statusColor: '#D97706'
+      });
+      assert.deepEqual(getShopMarkerVisual(SAMPLE_SHOPS[3]), {
+        icon: 'store',
+        color: '#6B7280',
+        statusColor: '#B91C1C'
+      });
 
-    const html = buildFreeMapHtml({
-      mode: 'discovery',
-      initialRegion: { latitude: 11.341, longitude: 77.7172, latitudeDelta: 0.1, longitudeDelta: 0.1 },
-      theme: {
-        background: '#FAF7F2',
-        surface: '#FFFFFF',
-        ink: '#3C2415',
-        onInk: '#FAF7F2',
-        accent: '#C8A96E',
-        borderStrong: '#C5B49E',
-        textMuted: '#8C7D70',
-        overlay: 'rgba(0,0,0,0.4)'
-      }
-    });
-    assert.equal(html.includes('qc-status-dot'), true);
-    assert.equal(html.includes('clusterPinsForZoom'), true);
-  });
+      const html = buildFreeMapHtml({
+        mode: 'discovery',
+        initialRegion: {
+          latitude: 11.341,
+          longitude: 77.7172,
+          latitudeDelta: 0.1,
+          longitudeDelta: 0.1
+        },
+        theme: {
+          background: '#FAF7F2',
+          surface: '#FFFFFF',
+          ink: '#3C2415',
+          onInk: '#FAF7F2',
+          accent: '#C8A96E',
+          borderStrong: '#C5B49E',
+          textMuted: '#8C7D70',
+          overlay: 'rgba(0,0,0,0.4)'
+        }
+      });
+      assert.equal(html.includes('qc-status-dot'), true);
+      assert.equal(html.includes('clusterPinsForZoom'), true);
+    }
+  );
 
   await t.test('7. Tamil and English translations resolve cleanly', () => {
     assert.equal(tShops('filter_salons', 'en'), 'Filter Salons');

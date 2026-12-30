@@ -100,21 +100,27 @@ const PROFILES: Profile[] = [
 ];
 
 test('Admin Accounts Redesign Suite', async t => {
-  await t.test('1. UI removes excessive FilterChips rows and uses compact controls & filter sheet', () => {
-    const accountsSrc = fs.readFileSync(
-      path.resolve(process.cwd(), 'apps/admin/mobile/src/screens/Accounts/AccountsScreen.tsx'),
-      'utf8'
-    );
-    const mapSrc = fs.readFileSync(
-      path.resolve(process.cwd(), 'apps/admin/mobile/src/screens/Accounts/AccountsDirectoryMap.tsx'),
-      'utf8'
-    );
-    assert.equal(accountsSrc.includes('FilterChips'), false);
-    assert.equal(mapSrc.includes('FilterChips'), false);
-    assert.equal(mapSrc.includes('Hide Preview'), false);
-    assert.equal(accountsSrc.includes('AccountFilterSheet'), true);
-    assert.equal(mapSrc.includes("msg.type === 'mapPress'"), true);
-  });
+  await t.test(
+    '1. UI removes excessive FilterChips rows and uses compact controls & filter sheet',
+    () => {
+      const accountsSrc = fs.readFileSync(
+        path.resolve(process.cwd(), 'apps/admin/mobile/src/screens/Accounts/AccountsScreen.tsx'),
+        'utf8'
+      );
+      const mapSrc = fs.readFileSync(
+        path.resolve(
+          process.cwd(),
+          'apps/admin/mobile/src/screens/Accounts/AccountsDirectoryMap.tsx'
+        ),
+        'utf8'
+      );
+      assert.equal(accountsSrc.includes('FilterChips'), false);
+      assert.equal(mapSrc.includes('FilterChips'), false);
+      assert.equal(mapSrc.includes('Hide Preview'), false);
+      assert.equal(accountsSrc.includes('AccountFilterSheet'), true);
+      assert.equal(mapSrc.includes("msg.type === 'mapPress'"), true);
+    }
+  );
 
   await t.test('2. Search, gender, status, location, custom date & sort work together', () => {
     const items = buildAdminMapAccounts({
@@ -141,13 +147,19 @@ test('Admin Accounts Redesign Suite', async t => {
       roleFilter: 'all',
       searchQuery: 'QC-537588'
     });
-    assert.deepEqual(byCode.map(i => i.id), ['cust-male']);
+    assert.deepEqual(
+      byCode.map(i => i.id),
+      ['cust-male']
+    );
 
     const bySalon = filterAndSortAdminMapAccounts(items, {
       roleFilter: 'owner',
       searchQuery: 'Erode Glow'
     });
-    assert.deepEqual(bySalon.map(i => i.id), ['own-1']);
+    assert.deepEqual(
+      bySalon.map(i => i.id),
+      ['own-1']
+    );
 
     const legacyUnspecifiedSuspended = filterAndSortAdminMapAccounts(items, {
       roleFilter: 'customer',
@@ -156,7 +168,10 @@ test('Admin Accounts Redesign Suite', async t => {
       locationFilter: 'unavailable',
       searchQuery: ''
     });
-    assert.deepEqual(legacyUnspecifiedSuspended.map(i => i.id), ['cust-legacy']);
+    assert.deepEqual(
+      legacyUnspecifiedSuspended.map(i => i.id),
+      ['cust-legacy']
+    );
 
     const customRange = filterAndSortAdminMapAccounts(items, {
       roleFilter: 'all',
@@ -165,7 +180,10 @@ test('Admin Accounts Redesign Suite', async t => {
       customDateTo: '2026-12-06',
       searchQuery: ''
     });
-    assert.deepEqual(customRange.map(i => i.id), ['own-1', 'own-1']);
+    assert.deepEqual(
+      customRange.map(i => i.id),
+      ['own-1', 'own-1']
+    );
 
     const sortedAZ = filterAndSortAdminMapAccounts(items, {
       roleFilter: 'all',
@@ -215,7 +233,12 @@ test('Admin Accounts Redesign Suite', async t => {
 
     const html = buildFreeMapHtml({
       mode: 'discovery',
-      initialRegion: { latitude: 11.341, longitude: 77.7172, latitudeDelta: 0.1, longitudeDelta: 0.1 },
+      initialRegion: {
+        latitude: 11.341,
+        longitude: 77.7172,
+        latitudeDelta: 0.1,
+        longitudeDelta: 0.1
+      },
       theme: {
         background: '#FAF7F2',
         surface: '#FFFFFF',
@@ -231,46 +254,49 @@ test('Admin Accounts Redesign Suite', async t => {
     assert.equal(html.includes('qc-gender-badge'), true);
   });
 
-  await t.test('4. Gender translations (EN/TA), analytics bounds & salon discovery independence preserved', () => {
-    assert.equal(translate('gender.required', 'en'), 'Please select your gender.');
-    assert.equal(translate('gender.optional', 'en'), 'Gender');
-    assert.equal(translate('gender.prefer_not_to_say', 'en'), 'Unspecified');
-    assert.equal(translate('gender.all', 'en'), 'All Genders');
-    assert.notEqual(translate('gender.all', 'ta'), 'All Genders');
-    assert.notEqual(tAccounts('accounts', 'ta'), 'Accounts');
-    assert.notEqual(tAccounts('without_location', 'ta'), 'without location');
+  await t.test(
+    '4. Gender translations (EN/TA), analytics bounds & salon discovery independence preserved',
+    () => {
+      assert.equal(translate('gender.required', 'en'), 'Please select your gender.');
+      assert.equal(translate('gender.optional', 'en'), 'Gender');
+      assert.equal(translate('gender.prefer_not_to_say', 'en'), 'Unspecified');
+      assert.equal(translate('gender.all', 'en'), 'All Genders');
+      assert.notEqual(translate('gender.all', 'ta'), 'All Genders');
+      assert.notEqual(tAccounts('accounts', 'ta'), 'Accounts');
+      assert.notEqual(tAccounts('without_location', 'ta'), 'without location');
 
-    const thisYear = resolveAnalyticsDateBounds('this_year');
-    assert.ok(thisYear.startDate?.endsWith('-01-01'));
-    const custom = resolveAnalyticsDateBounds('custom', {
-      startDate: '2026-12-01',
-      endDate: '2026-12-15'
-    });
-    assert.equal(custom.startDate, '2026-12-01');
-    assert.equal(custom.endDate, '2026-12-15');
+      const thisYear = resolveAnalyticsDateBounds('this_year');
+      assert.ok(thisYear.startDate?.endsWith('-01-01'));
+      const custom = resolveAnalyticsDateBounds('custom', {
+        startDate: '2026-12-01',
+        endDate: '2026-12-15'
+      });
+      assert.equal(custom.startDate, '2026-12-01');
+      assert.equal(custom.endDate, '2026-12-15');
 
-    const items = buildAdminMapAccounts({
-      profiles: PROFILES,
-      shops: SHOPS,
-      shopStaff: [],
-      barbers: [],
-      customerLocations: []
-    });
-    assert.deepEqual(computeAdminAccountGenderCounts(items, 'customer'), {
-      all: 2,
-      male: 1,
-      female: 0,
-      unspecified: 1
-    });
+      const items = buildAdminMapAccounts({
+        profiles: PROFILES,
+        shops: SHOPS,
+        shopStaff: [],
+        barbers: [],
+        customerLocations: []
+      });
+      assert.deepEqual(computeAdminAccountGenderCounts(items, 'customer'), {
+        all: 2,
+        male: 1,
+        female: 0,
+        unspecified: 1
+      });
 
-    const dashboardSrc = fs.readFileSync(
-      path.resolve(process.cwd(), 'apps/admin/mobile/src/screens/Dashboard/DashboardScreen.tsx'),
-      'utf8'
-    );
-    assert.equal(dashboardSrc.includes('DemographicsDonut'), true);
-    assert.equal(dashboardSrc.includes('onOpenAccountsByGender'), true);
+      const dashboardSrc = fs.readFileSync(
+        path.resolve(process.cwd(), 'apps/admin/mobile/src/screens/Dashboard/DashboardScreen.tsx'),
+        'utf8'
+      );
+      assert.equal(dashboardSrc.includes('DemographicsDonut'), true);
+      assert.equal(dashboardSrc.includes('onOpenAccountsByGender'), true);
 
-    // Male and female customers both see all eligible salons when browsing 'all'
-    assert.equal(filterSalonsByCategory(SHOPS, 'all').length, 2);
-  });
+      // Male and female customers both see all eligible salons when browsing 'all'
+      assert.equal(filterSalonsByCategory(SHOPS, 'all').length, 2);
+    }
+  );
 });

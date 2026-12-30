@@ -91,12 +91,19 @@ test('Customer Settings redesign UI contracts remove clutter, hide bottom nav, a
   assert.ok(profileScreen.includes('useSafeAreaInsets'));
   assert.ok(profileScreen.includes('View Wallet →'));
   assert.ok(profileScreen.includes('[walletHidden, setWalletHidden] = useState(true)'));
-  assert.ok(profileScreen.includes("walletHidden ? '₹•••••' : formatCurrencyINR(availableWalletPaise, 2)"));
+  assert.ok(
+    profileScreen.includes("walletHidden ? '₹•••••' : formatCurrencyINR(availableWalletPaise, 2)")
+  );
   assert.ok(profileScreen.includes('Cash •••• | Credits ••••'));
   assert.ok(profileScreen.includes('Cash ${formatCurrencyINR(cashPaise, 2)}'));
   assert.ok(profileScreen.includes('!walletHidden && wallet?.frozen_paise'));
-  for (const file of ['components/navigation/FloatingDrawerExtras', 'screens/Wallet/WalletScreen']) {
-    assert.ok(readRepoFile(`apps/customer/src/${file}.tsx`).includes('[hidden, setHidden] = useState(true)'));
+  for (const file of [
+    'components/navigation/FloatingDrawerExtras',
+    'screens/Wallet/WalletScreen'
+  ]) {
+    assert.ok(
+      readRepoFile(`apps/customer/src/${file}.tsx`).includes('[hidden, setHidden] = useState(true)')
+    );
   }
   assert.ok(profileScreen.includes('BackHandler.addEventListener'));
   assert.ok(profileScreen.includes('Trimmly v{appVersion.version}'));

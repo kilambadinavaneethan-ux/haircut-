@@ -38,11 +38,7 @@ export type PrivacyRequestType =
   | 'refund_complaint';
 
 export type PrivacyRequestStatus =
-  | 'open'
-  | 'acknowledged'
-  | 'in_progress'
-  | 'resolved'
-  | 'rejected';
+  'open' | 'acknowledged' | 'in_progress' | 'resolved' | 'rejected';
 
 export interface LegalBusinessDetails {
   brandName: string;
@@ -107,26 +103,32 @@ export const THIRD_PARTY_DATA_PROCESSORS: readonly ThirdPartyProcessorInfo[] = [
   {
     name: 'Supabase (PostgreSQL, Auth, Realtime, Storage, Edge Functions)',
     category: 'Backend & Authentication',
-    dataShared: 'Account credentials hash, profile details, bookings, queue tickets, reviews, wallet ledger, salon photos',
+    dataShared:
+      'Account credentials hash, profile details, bookings, queue tickets, reviews, wallet ledger, salon photos',
     purpose: 'Core app database, authentication, live queue updates, and secure APIs',
     optional: false,
-    notes: 'Enforced via Row Level Security (RLS); verify data residency region before production launch.'
+    notes:
+      'Enforced via Row Level Security (RLS); verify data residency region before production launch.'
   },
   {
     name: 'Razorpay',
     category: 'Payment Gateway (Test Mode in Staging)',
-    dataShared: 'Order ID, payable amount, currency (INR), customer name/email/phone for checkout receipts',
+    dataShared:
+      'Order ID, payable amount, currency (INR), customer name/email/phone for checkout receipts',
     purpose: 'Processing online payments, payment verification, webhooks, and refunds to source',
     optional: false,
-    notes: 'Live keys remain disabled until KYC, PPI/Route legal review, and merchant approval complete.'
+    notes:
+      'Live keys remain disabled until KYC, PPI/Route legal review, and merchant approval complete.'
   },
   {
     name: 'OpenStreetMap / Leaflet Map Tiles',
     category: 'Maps & Discovery',
-    dataShared: 'Approximate viewport map tile coordinates & standard HTTP IP/user-agent from tile request',
+    dataShared:
+      'Approximate viewport map tile coordinates & standard HTTP IP/user-agent from tile request',
     purpose: 'Rendering nearby salon maps in Customer & Admin apps',
     optional: true,
-    notes: 'Customer can switch to List view without loading map tiles. Check OSM tile usage policy for high scale.'
+    notes:
+      'Customer can switch to List view without loading map tiles. Check OSM tile usage policy for high scale.'
   },
   {
     name: 'Expo Notifications / OS Push Services (FCM / APNs)',
@@ -332,7 +334,10 @@ export function redactSensitiveLogData<T>(value: T): T {
     return value
       .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[REDACTED_EMAIL]')
       .replace(/\b(?:\+?91[\s-]?)?[6-9]\d{9}\b/g, '[REDACTED_PHONE]')
-      .replace(/(?:rzp_(?:live|test)_[A-Za-z0-9]+|sb_secret_[A-Za-z0-9_-]+)/g, '[REDACTED_KEY]') as unknown as T;
+      .replace(
+        /(?:rzp_(?:live|test)_[A-Za-z0-9]+|sb_secret_[A-Za-z0-9_-]+)/g,
+        '[REDACTED_KEY]'
+      ) as unknown as T;
   }
   return value;
 }
@@ -370,13 +375,18 @@ export function validateLegalDocumentDraft(draft: {
   bodyTa: string;
 }): { valid: boolean; errors: string[] } {
   const errors: string[] = [];
-  if (!/^\d{4}\.\d{2}\.\d{2}(?:\.\d+)?$/.test(draft.version.trim()) && !/^\d+\.\d+\.\d+$/.test(draft.version.trim())) {
+  if (
+    !/^\d{4}\.\d{2}\.\d{2}(?:\.\d+)?$/.test(draft.version.trim()) &&
+    !/^\d+\.\d+\.\d+$/.test(draft.version.trim())
+  ) {
     errors.push('Version must use YYYY.MM.DD or semver (e.g., 1.0.0).');
   }
   if (draft.titleEn.trim().length < 3) errors.push('English title is required.');
   if (draft.titleTa.trim().length < 2) errors.push('Tamil title is required.');
-  if (draft.bodyEn.trim().length < 30) errors.push('English policy body must be at least 30 characters.');
-  if (draft.bodyTa.trim().length < 20) errors.push('Tamil policy body must be at least 20 characters.');
+  if (draft.bodyEn.trim().length < 30)
+    errors.push('English policy body must be at least 30 characters.');
+  if (draft.bodyTa.trim().length < 20)
+    errors.push('Tamil policy body must be at least 20 characters.');
   return { valid: errors.length === 0, errors };
 }
 
@@ -410,7 +420,13 @@ function redactSensitiveExportFields(
   obj: Record<string, unknown> | null
 ): Record<string, unknown> | null {
   if (!obj) return null;
-  const blocked = new Set(['password', 'password_hash', 'access_token', 'refresh_token', 'service_role']);
+  const blocked = new Set([
+    'password',
+    'password_hash',
+    'access_token',
+    'refresh_token',
+    'service_role'
+  ]);
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(obj)) {
     if (!blocked.has(k.toLowerCase())) {
@@ -435,8 +451,10 @@ export const COMPLIANCE_DEFAULT_DOCUMENTS: readonly LegalDocumentDraft[] = [
     effectiveAt: null,
     titleEn: 'Privacy Policy (Draft — Pending Legal Review)',
     titleTa: 'தனியுரிமைக் கொள்கை (வரைவு — சட்ட மதிப்பாய்வு நிலுவையில்)',
-    summaryEn: 'How Trimmly collects, uses, stores, protects, and deletes your personal data under India’s DPDP Act, 2023 & Rules, 2025.',
-    summaryTa: 'இந்தியாவின் DPDP சட்டம் 2023 மற்றும் விதிகள் 2025-ன் கீழ் Trimmly உங்கள் தனிப்பட்ட தரவை எவ்வாறு கையாளுகிறது.',
+    summaryEn:
+      'How Trimmly collects, uses, stores, protects, and deletes your personal data under India’s DPDP Act, 2023 & Rules, 2025.',
+    summaryTa:
+      'இந்தியாவின் DPDP சட்டம் 2023 மற்றும் விதிகள் 2025-ன் கீழ் Trimmly உங்கள் தனிப்பட்ட தரவை எவ்வாறு கையாளுகிறது.',
     sections: [
       {
         headingEn: '1. Data We Collect',
@@ -481,7 +499,8 @@ export const COMPLIANCE_DEFAULT_DOCUMENTS: readonly LegalDocumentDraft[] = [
     effectiveAt: null,
     titleEn: 'Terms & Conditions (Draft — Pending Legal Review)',
     titleTa: 'விதிமுறைகள் மற்றும் நிபந்தனைகள் (வரைவு — சட்ட மதிப்பாய்வு நிலுவையில்)',
-    summaryEn: 'Rules governing Customers, Salon Owners, Staff, queues, bookings, payments, and dispute resolution.',
+    summaryEn:
+      'Rules governing Customers, Salon Owners, Staff, queues, bookings, payments, and dispute resolution.',
     summaryTa: 'வாடிக்கையாளர்கள், சலூன் உரிமையாளர்கள், பணியாளர்கள், வரிசைகள் மற்றும் கட்டணங்களுக்கான விதிகள்.',
     sections: [
       {
@@ -519,7 +538,8 @@ export const COMPLIANCE_DEFAULT_DOCUMENTS: readonly LegalDocumentDraft[] = [
     effectiveAt: null,
     titleEn: 'Web Storage & Cookie Policy (Draft — Pending Legal Review)',
     titleTa: 'இணைய சேமிப்பு மற்றும் குக்கீ கொள்கை (வரைவு)',
-    summaryEn: 'Honest inventory of localStorage used by Owner and Admin Web Dashboards. Zero ad cookies.',
+    summaryEn:
+      'Honest inventory of localStorage used by Owner and Admin Web Dashboards. Zero ad cookies.',
     summaryTa: 'உரிமையாளர் மற்றும் நிர்வாகி இணையத் தளங்களில் பயன்படுத்தப்படும் localStorage விவரங்கள்.',
     sections: [
       {
@@ -535,8 +555,7 @@ export const COMPLIANCE_DEFAULT_DOCUMENTS: readonly LegalDocumentDraft[] = [
         headingTa: '2. மொபைல் செயலிகள்',
         bodyEn:
           'Native mobile apps do not display cookie banners. Device-level session storage and optional notification permissions are managed directly inside Profile → Settings.',
-        bodyTa:
-          'மொபைல் செயலிகளில் குக்கீ பேனர் காட்டப்படாது. அனுமதிகளை அமைப்புகள் பகுதியில் நிர்வகிக்கலாம்.'
+        bodyTa: 'மொபைல் செயலிகளில் குக்கீ பேனர் காட்டப்படாது. அனுமதிகளை அமைப்புகள் பகுதியில் நிர்வகிக்கலாம்.'
       }
     ]
   },
@@ -549,7 +568,8 @@ export const COMPLIANCE_DEFAULT_DOCUMENTS: readonly LegalDocumentDraft[] = [
     effectiveAt: null,
     titleEn: 'Cancellation & Refund Policy (Draft — Pending Legal Review)',
     titleTa: 'ரத்து மற்றும் பணம் திரும்பப்பெறும் கொள்கை (வரைவு)',
-    summaryEn: 'Refund rules for Pay at Salon, Full Online, Razorpay original-source refunds, convenience fees, and processing timelines.',
+    summaryEn:
+      'Refund rules for Pay at Salon, Full Online, Razorpay original-source refunds, convenience fees, and processing timelines.',
     summaryTa: 'சலூனில் பணம் செலுத்துதல், முழு ஆன்லைன் கட்டணம் மற்றும் பணம் திரும்பப் பெறும் விதிகள்.',
     sections: [
       {
@@ -579,7 +599,8 @@ export const COMPLIANCE_DEFAULT_DOCUMENTS: readonly LegalDocumentDraft[] = [
     effectiveAt: null,
     titleEn: 'Trimmly Wallet Policy (Draft — Pending RBI / Legal Review)',
     titleTa: 'Trimmly பணப்பைக் கொள்கை (வரைவு — RBI சட்ட மதிப்பாய்வு நிலுவையில்)',
-    summaryEn: 'Critical disclosures on Trimmly Cash, Trimmly Credits, Owner Business Wallet, and RBI PPI regulatory status.',
+    summaryEn:
+      'Critical disclosures on Trimmly Cash, Trimmly Credits, Owner Business Wallet, and RBI PPI regulatory status.',
     summaryTa: 'Trimmly ரொக்கம், சலுகை வரவுகள் மற்றும் உரிமையாளர் பணப்பை குறித்த முக்கிய அறிவிப்புகள்.',
     sections: [
       {
@@ -619,24 +640,164 @@ export interface ComplianceChecklistTemplateItem {
 }
 
 export const COMPLIANCE_CHECKLIST_ITEMS: readonly ComplianceChecklistTemplateItem[] = [
-  { itemNumber: 1, title: 'Privacy Policy (EN/TA)', category: 'Legal', defaultStatus: 'legal_review', priority: 'P0', notes: 'Draft template shipped; requires legal review & Super Admin publish.' },
-  { itemNumber: 2, title: 'Terms & Conditions (EN/TA)', category: 'Legal', defaultStatus: 'legal_review', priority: 'P0', notes: 'Draft template shipped; requires legal review & Super Admin publish.' },
-  { itemNumber: 3, title: 'Cookie / Web Storage Policy', category: 'Legal', defaultStatus: 'completed_verified', priority: 'P1', notes: 'Honest localStorage inventory documented; zero ad cookies.' },
-  { itemNumber: 4, title: 'Web Cookie / Storage Consent', category: 'Legal', defaultStatus: 'completed_verified', priority: 'P1', notes: 'Owner & Admin web banner shipped; zero mobile cookie banners.' },
-  { itemNumber: 5, title: 'Cancellation & Refund Policy', category: 'Legal', defaultStatus: 'legal_review', priority: 'P0', notes: 'Refund-to-source engine implemented; policy draft awaits counsel sign-off.' },
-  { itemNumber: 6, title: 'Form Consent & Re-consent', category: 'Privacy', defaultStatus: 'partially_completed', priority: 'P0', notes: 'Optional marketing checkbox unbundled & unchecked; backend acceptance table ready.' },
-  { itemNumber: 7, title: 'Data Minimization & Staff GPS', category: 'Privacy', defaultStatus: 'partially_completed', priority: 'P1', notes: 'Foreground GPS only; verify staff check-out stops tracking on real devices.' },
-  { itemNumber: 8, title: 'Analytics, Tracking & Redaction', category: 'Privacy', defaultStatus: 'completed_verified', priority: 'P1', notes: 'No third-party trackers; redactSensitiveLogData helper added.' },
-  { itemNumber: 9, title: 'Third-Party Service Audit', category: 'Privacy', defaultStatus: 'partially_completed', priority: 'P1', notes: 'Supabase, Razorpay, OSM, Expo documented; confirm DPAs & data residency.' },
-  { itemNumber: 10, title: 'Accessibility (TalkBack / VoiceOver)', category: 'Accessibility', defaultStatus: 'partially_completed', priority: 'P1', notes: 'Labels/roles present; physical TalkBack/VoiceOver & font-scale sweep pending.' },
-  { itemNumber: 11, title: 'Image Descriptions & Decorative Flags', category: 'Accessibility', defaultStatus: 'partially_completed', priority: 'P2', notes: 'Core logos & icons labeled; audit remaining decorative views on device.' },
-  { itemNumber: 12, title: 'Colour Contrast (Light & Dark)', category: 'Accessibility', defaultStatus: 'partially_completed', priority: 'P1', notes: 'Brown/gold palette verified in theme tokens; manual device contrast pass pending.' },
-  { itemNumber: 13, title: 'Keyboard-Friendly Forms', category: 'Accessibility', defaultStatus: 'partially_completed', priority: 'P1', notes: 'KAV & keyboard types present across apps; full tab-order sweep pending.' },
-  { itemNumber: 14, title: 'Clear Button & Payment Labels', category: 'Accessibility', defaultStatus: 'completed_verified', priority: 'P0', notes: 'Exact payable amounts, Pay at Salon vs Full Online clearly separated.' },
-  { itemNumber: 15, title: 'Fake Review Prevention', category: 'Trust', defaultStatus: 'completed_verified', priority: 'P1', notes: 'queue_id PK + completed-status RLS + report_shop_review_v2 added.' },
-  { itemNumber: 16, title: 'Unsupported Claims Audit', category: 'Trust', defaultStatus: 'completed_verified', priority: 'P1', notes: 'No fabricated testimonials/counts; wait times labeled as estimates.' },
-  { itemNumber: 17, title: 'Business & Grievance Details', category: 'Trust', defaultStatus: 'manual_config', priority: 'P0', notes: 'Configurable placeholders shipped; founder must insert real legal details.' },
-  { itemNumber: 18, title: 'Image & Asset Copyright Audit', category: 'Trust', defaultStatus: 'partially_completed', priority: 'P2', notes: 'Asset inventory documented; confirm OSM tile tier & trademark filing.' },
-  { itemNumber: 19, title: 'Indian Laws (DPDP, IT, E-Comm, RBI PPI)', category: 'India Law', defaultStatus: 'legal_review', priority: 'P0', notes: 'CRITICAL: Multi-merchant wallet & settlements require RBI PPI/PA legal opinion.' },
-  { itemNumber: 20, title: 'Additional Risks (Deletion, SLA, Minors)', category: 'India Law', defaultStatus: 'legal_review', priority: 'P0', notes: '48h/30d SLA, export, deletion & versioning built; legal review pending.' }
+  {
+    itemNumber: 1,
+    title: 'Privacy Policy (EN/TA)',
+    category: 'Legal',
+    defaultStatus: 'legal_review',
+    priority: 'P0',
+    notes: 'Draft template shipped; requires legal review & Super Admin publish.'
+  },
+  {
+    itemNumber: 2,
+    title: 'Terms & Conditions (EN/TA)',
+    category: 'Legal',
+    defaultStatus: 'legal_review',
+    priority: 'P0',
+    notes: 'Draft template shipped; requires legal review & Super Admin publish.'
+  },
+  {
+    itemNumber: 3,
+    title: 'Cookie / Web Storage Policy',
+    category: 'Legal',
+    defaultStatus: 'completed_verified',
+    priority: 'P1',
+    notes: 'Honest localStorage inventory documented; zero ad cookies.'
+  },
+  {
+    itemNumber: 4,
+    title: 'Web Cookie / Storage Consent',
+    category: 'Legal',
+    defaultStatus: 'completed_verified',
+    priority: 'P1',
+    notes: 'Owner & Admin web banner shipped; zero mobile cookie banners.'
+  },
+  {
+    itemNumber: 5,
+    title: 'Cancellation & Refund Policy',
+    category: 'Legal',
+    defaultStatus: 'legal_review',
+    priority: 'P0',
+    notes: 'Refund-to-source engine implemented; policy draft awaits counsel sign-off.'
+  },
+  {
+    itemNumber: 6,
+    title: 'Form Consent & Re-consent',
+    category: 'Privacy',
+    defaultStatus: 'partially_completed',
+    priority: 'P0',
+    notes: 'Optional marketing checkbox unbundled & unchecked; backend acceptance table ready.'
+  },
+  {
+    itemNumber: 7,
+    title: 'Data Minimization & Staff GPS',
+    category: 'Privacy',
+    defaultStatus: 'partially_completed',
+    priority: 'P1',
+    notes: 'Foreground GPS only; verify staff check-out stops tracking on real devices.'
+  },
+  {
+    itemNumber: 8,
+    title: 'Analytics, Tracking & Redaction',
+    category: 'Privacy',
+    defaultStatus: 'completed_verified',
+    priority: 'P1',
+    notes: 'No third-party trackers; redactSensitiveLogData helper added.'
+  },
+  {
+    itemNumber: 9,
+    title: 'Third-Party Service Audit',
+    category: 'Privacy',
+    defaultStatus: 'partially_completed',
+    priority: 'P1',
+    notes: 'Supabase, Razorpay, OSM, Expo documented; confirm DPAs & data residency.'
+  },
+  {
+    itemNumber: 10,
+    title: 'Accessibility (TalkBack / VoiceOver)',
+    category: 'Accessibility',
+    defaultStatus: 'partially_completed',
+    priority: 'P1',
+    notes: 'Labels/roles present; physical TalkBack/VoiceOver & font-scale sweep pending.'
+  },
+  {
+    itemNumber: 11,
+    title: 'Image Descriptions & Decorative Flags',
+    category: 'Accessibility',
+    defaultStatus: 'partially_completed',
+    priority: 'P2',
+    notes: 'Core logos & icons labeled; audit remaining decorative views on device.'
+  },
+  {
+    itemNumber: 12,
+    title: 'Colour Contrast (Light & Dark)',
+    category: 'Accessibility',
+    defaultStatus: 'partially_completed',
+    priority: 'P1',
+    notes: 'Brown/gold palette verified in theme tokens; manual device contrast pass pending.'
+  },
+  {
+    itemNumber: 13,
+    title: 'Keyboard-Friendly Forms',
+    category: 'Accessibility',
+    defaultStatus: 'partially_completed',
+    priority: 'P1',
+    notes: 'KAV & keyboard types present across apps; full tab-order sweep pending.'
+  },
+  {
+    itemNumber: 14,
+    title: 'Clear Button & Payment Labels',
+    category: 'Accessibility',
+    defaultStatus: 'completed_verified',
+    priority: 'P0',
+    notes: 'Exact payable amounts, Pay at Salon vs Full Online clearly separated.'
+  },
+  {
+    itemNumber: 15,
+    title: 'Fake Review Prevention',
+    category: 'Trust',
+    defaultStatus: 'completed_verified',
+    priority: 'P1',
+    notes: 'queue_id PK + completed-status RLS + report_shop_review_v2 added.'
+  },
+  {
+    itemNumber: 16,
+    title: 'Unsupported Claims Audit',
+    category: 'Trust',
+    defaultStatus: 'completed_verified',
+    priority: 'P1',
+    notes: 'No fabricated testimonials/counts; wait times labeled as estimates.'
+  },
+  {
+    itemNumber: 17,
+    title: 'Business & Grievance Details',
+    category: 'Trust',
+    defaultStatus: 'manual_config',
+    priority: 'P0',
+    notes: 'Configurable placeholders shipped; founder must insert real legal details.'
+  },
+  {
+    itemNumber: 18,
+    title: 'Image & Asset Copyright Audit',
+    category: 'Trust',
+    defaultStatus: 'partially_completed',
+    priority: 'P2',
+    notes: 'Asset inventory documented; confirm OSM tile tier & trademark filing.'
+  },
+  {
+    itemNumber: 19,
+    title: 'Indian Laws (DPDP, IT, E-Comm, RBI PPI)',
+    category: 'India Law',
+    defaultStatus: 'legal_review',
+    priority: 'P0',
+    notes: 'CRITICAL: Multi-merchant wallet & settlements require RBI PPI/PA legal opinion.'
+  },
+  {
+    itemNumber: 20,
+    title: 'Additional Risks (Deletion, SLA, Minors)',
+    category: 'India Law',
+    defaultStatus: 'legal_review',
+    priority: 'P0',
+    notes: '48h/30d SLA, export, deletion & versioning built; legal review pending.'
+  }
 ];

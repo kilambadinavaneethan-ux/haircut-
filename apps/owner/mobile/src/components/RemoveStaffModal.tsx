@@ -1,11 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Image, StyleSheet, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import {
-  type Barber,
-  fetchStaffRemovalPreview,
-  type StaffRemovalPreview
-} from '@quickcut/shared';
+import { type Barber, fetchStaffRemovalPreview, type StaffRemovalPreview } from '@quickcut/shared';
 import {
   AppText,
   Avatar,
@@ -136,23 +132,17 @@ export function RemoveStaffModal({
             ]}
           >
             <View style={styles.warningHead}>
-              <Ionicons
-                name="alert-circle"
-                size={18}
-                color={theme.colors.status.warning.text}
-              />
+              <Ionicons name="alert-circle" size={18} color={theme.colors.status.warning.text} />
               <AppText
                 variant="caption"
                 weight="700"
                 style={{ color: theme.colors.status.warning.text, flex: 1 }}
               >
-                This staff member has active bookings. Please reassign or complete them before removing the staff member.
+                This staff member has active bookings. Please reassign or complete them before
+                removing the staff member.
               </AppText>
             </View>
-            <AppText
-              variant="micro"
-              style={{ color: theme.colors.status.warning.text }}
-            >
+            <AppText variant="micro" style={{ color: theme.colors.status.warning.text }}>
               Active queue: {activeQueue} · Upcoming appointments: {activeAppts}
             </AppText>
             {onGoToQueue ? (
@@ -175,7 +165,8 @@ export function RemoveStaffModal({
           <Card muted style={styles.infoNotice}>
             <Ionicons name="cafe-outline" size={16} color={theme.colors.accent} />
             <AppText variant="caption" color="secondary" style={{ flex: 1 }}>
-              This worker is currently on break. Their active break will be closed automatically and all break history will be preserved.
+              This worker is currently on break. Their active break will be closed automatically and
+              all break history will be preserved.
             </AppText>
           </Card>
         ) : null}

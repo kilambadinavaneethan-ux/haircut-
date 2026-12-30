@@ -8,12 +8,7 @@
  */
 
 export type SystemHealthStatus =
-  | 'healthy'
-  | 'degraded'
-  | 'warning'
-  | 'critical'
-  | 'unknown'
-  | 'maintenance';
+  'healthy' | 'degraded' | 'warning' | 'critical' | 'unknown' | 'maintenance';
 
 export type ErrorSeverity = 'critical' | 'high' | 'medium' | 'low';
 
@@ -173,7 +168,10 @@ export function redactSensitiveData(input: unknown): string {
 
   // Bearer / JWT tokens
   text = text.replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, 'Bearer [REDACTED]');
-  text = text.replace(/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g, '[REDACTED_JWT]');
+  text = text.replace(
+    /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g,
+    '[REDACTED_JWT]'
+  );
   // Key-value secrets (password, token, secret, apikey, otp, service_role, cvv)
   text = text.replace(
     /(password|passwd|pwd|otp|refresh_token|access_token|service_role|api[_-]?key|secret|cvv|card_number)\s*[:=]\s*["']?[^\s"',;}]+["']?/gi,
@@ -214,7 +212,10 @@ const EXPECTED_RESTRICTION_CODES = new Set([
   'USER_CANCELLED'
 ]);
 
-export function isExpectedBusinessRestriction(code?: string | null, message?: string | null): boolean {
+export function isExpectedBusinessRestriction(
+  code?: string | null,
+  message?: string | null
+): boolean {
   if (code && EXPECTED_RESTRICTION_CODES.has(code.toUpperCase())) return true;
   const lower = (message || '').toLowerCase();
   return (
@@ -263,8 +264,8 @@ export function classifyErrorSeverity(
   if (
     msg.includes('database unavailable') ||
     msg.includes('negative balance') ||
-    mod.includes('payment') && msg.includes('mismatch') ||
-    mod.includes('wallet') && msg.includes('inconsisten') ||
+    (mod.includes('payment') && msg.includes('mismatch')) ||
+    (mod.includes('wallet') && msg.includes('inconsisten')) ||
     code === '57P01' ||
     code === '08006'
   ) {
@@ -296,7 +297,11 @@ export function classifyErrorSeverity(
 }
 
 export function calculateWeightedHealthScore(
-  services: ReadonlyArray<{ status: SystemHealthStatus; weight_pct: number; is_essential?: boolean }>
+  services: ReadonlyArray<{
+    status: SystemHealthStatus;
+    weight_pct: number;
+    is_essential?: boolean;
+  }>
 ): {
   overallStatus: SystemHealthStatus;
   score: number | null;
@@ -315,7 +320,13 @@ export function calculateWeightedHealthScore(
     if (s.status === 'unknown' || s.status === 'maintenance') continue;
     activeWeight += s.weight_pct;
     const factor =
-      s.status === 'healthy' ? 1 : s.status === 'degraded' ? 0.7 : s.status === 'warning' ? 0.45 : 0;
+      s.status === 'healthy'
+        ? 1
+        : s.status === 'degraded'
+          ? 0.7
+          : s.status === 'warning'
+            ? 0.45
+            : 0;
     weightedSum += s.weight_pct * factor;
   }
 
@@ -334,12 +345,19 @@ export function calculateWeightedHealthScore(
 
 export function calculateUptimePct(successfulChecks: number, totalChecks: number): number | null {
   if (!Number.isFinite(totalChecks) || totalChecks <= 0) return null;
-  return Math.round((Math.max(0, Math.min(successfulChecks, totalChecks)) / totalChecks) * 10000) / 100;
+  return (
+    Math.round((Math.max(0, Math.min(successfulChecks, totalChecks)) / totalChecks) * 10000) / 100
+  );
 }
 
-export function calculateErrorRatePct(failedRequests: number, totalRequests: number): number | null {
+export function calculateErrorRatePct(
+  failedRequests: number,
+  totalRequests: number
+): number | null {
   if (!Number.isFinite(totalRequests) || totalRequests <= 0) return null;
-  return Math.round((Math.max(0, Math.min(failedRequests, totalRequests)) / totalRequests) * 10000) / 100;
+  return (
+    Math.round((Math.max(0, Math.min(failedRequests, totalRequests)) / totalRequests) * 10000) / 100
+  );
 }
 
 export function calculateLatencyStats(samplesMs: readonly number[]): {
@@ -402,7 +420,9 @@ export class BoundedErrorQueue {
     const sanitized: QueuedErrorEvent = {
       ...event,
       sanitized_message: redactSensitiveData(event.sanitized_message),
-      sanitized_stack: event.sanitized_stack ? redactSensitiveData(event.sanitized_stack) : undefined
+      sanitized_stack: event.sanitized_stack
+        ? redactSensitiveData(event.sanitized_stack)
+        : undefined
     };
     if (this.queue.length >= this.maxSize) {
       this.queue.shift();
@@ -471,8 +491,18 @@ export function buildDiagnosticReportText(input: {
   criticalErrors: number;
   activeIncidents: number;
   lastCheckedAt: string | null;
-  failingServices: ReadonlyArray<{ display_name: string; status: string; last_error_summary?: string | null }>;
-  topErrors: ReadonlyArray<{ app_name: string; module_name: string; severity: string; sanitized_message: string; occurrence_count: number }>;
+  failingServices: ReadonlyArray<{
+    display_name: string;
+    status: string;
+    last_error_summary?: string | null;
+  }>;
+  topErrors: ReadonlyArray<{
+    app_name: string;
+    module_name: string;
+    severity: string;
+    sanitized_message: string;
+    occurrence_count: number;
+  }>;
 }): string {
   const lines = [
     'TRIMMLY SYSTEM DIAGNOSTIC REPORT (SANITIZED)',
@@ -490,7 +520,9 @@ export function buildDiagnosticReportText(input: {
     lines.push('- None');
   } else {
     for (const s of input.failingServices) {
-      lines.push(`- ${s.display_name} [${s.status.toUpperCase()}]: ${redactSensitiveData(s.last_error_summary || 'No detail')}`);
+      lines.push(
+        `- ${s.display_name} [${s.status.toUpperCase()}]: ${redactSensitiveData(s.last_error_summary || 'No detail')}`
+      );
     }
   }
   lines.push('', 'Top Grouped Errors:');
@@ -498,7 +530,9 @@ export function buildDiagnosticReportText(input: {
     lines.push('- None');
   } else {
     for (const e of input.topErrors.slice(0, 10)) {
-      lines.push(`- [${e.severity.toUpperCase()}] ${e.app_name}/${e.module_name} (${e.occurrence_count}x): ${redactSensitiveData(e.sanitized_message)}`);
+      lines.push(
+        `- [${e.severity.toUpperCase()}] ${e.app_name}/${e.module_name} (${e.occurrence_count}x): ${redactSensitiveData(e.sanitized_message)}`
+      );
     }
   }
   return lines.join('\n');

@@ -24,14 +24,21 @@ type Order = {
   shop: { name: string } | null;
 };
 
-function getCustomerStatusCopy(order: Order, expired: boolean): { title: string; subtitle: string } {
+function getCustomerStatusCopy(
+  order: Order,
+  expired: boolean
+): { title: string; subtitle: string } {
   if (order.status === 'paid' || order.status === 'captured') {
     return {
       title: 'Payment successful',
       subtitle: 'Your payment has been confirmed.'
     };
   }
-  if (order.status === 'refund_pending' || order.status === 'refunding' || order.status === 'refunded') {
+  if (
+    order.status === 'refund_pending' ||
+    order.status === 'refunding' ||
+    order.status === 'refunded'
+  ) {
     return {
       title: order.status === 'refunded' ? 'Refund completed' : 'Refund initiated',
       subtitle: 'Your refund has been initiated.'
@@ -123,7 +130,8 @@ export function Payments({ customerId, refreshing }: { customerId: string; refre
         return (
           <Card key={order.id}>
             <AppText weight="700">
-              {order.shop?.name || 'Trimmly Salon'} · ₹{(order.amount_paise / 100).toFixed(2)} · {copy.title}
+              {order.shop?.name || 'Trimmly Salon'} · ₹{(order.amount_paise / 100).toFixed(2)} ·{' '}
+              {copy.title}
             </AppText>
             <AppText variant="caption" color="secondary">
               {copy.subtitle}
@@ -135,7 +143,8 @@ export function Payments({ customerId, refreshing }: { customerId: string; refre
               {order.refund_id ? ` · Refund ${order.refund_id}` : ''}
             </AppText>
             <AppText variant="micro" color="secondary">
-              Method: Online (Razorpay) · Refund: {order.refund_id ? order.status.replaceAll('_', ' ') : 'None'}
+              Method: Online (Razorpay) · Refund:{' '}
+              {order.refund_id ? order.status.replaceAll('_', ' ') : 'None'}
             </AppText>
             {(pending && !expired) || refundPending ? (
               <Button

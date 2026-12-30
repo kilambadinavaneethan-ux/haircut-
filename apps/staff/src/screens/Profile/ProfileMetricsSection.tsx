@@ -1,7 +1,16 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { AppText, Button, Card, DetailRow, SectionCard, StatCard, StatusPill, useTheme } from '@quickcut/ui';
+import {
+  AppText,
+  Button,
+  Card,
+  DetailRow,
+  SectionCard,
+  StatCard,
+  StatusPill,
+  useTheme
+} from '@quickcut/ui';
 import type { StaffNumbers } from '../../services/staffShopService';
 
 interface BreakRecord {

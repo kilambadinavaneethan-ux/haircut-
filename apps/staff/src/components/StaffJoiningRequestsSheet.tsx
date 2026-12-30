@@ -161,7 +161,9 @@ export function StaffJoiningRequestsSheet({
               joining.length === 0 ? (
                 <Card style={styles.emptyCard}>
                   <Ionicons name="mail-open-outline" size={26} color={theme.colors.textMuted} />
-                  <AppText variant="body" weight="700">No joining requests yet</AppText>
+                  <AppText variant="body" weight="700">
+                    No joining requests yet
+                  </AppText>
                   <AppText variant="caption" color="secondary" align="center">
                     When a salon owner invites your Worker ID, it will appear here.
                   </AppText>
@@ -172,7 +174,9 @@ export function StaffJoiningRequestsSheet({
                     <View style={styles.cardHead}>
                       <SalonLogo name={req.shop_name} uri={req.shop_logo_url} size={42} />
                       <View style={{ flex: 1, gap: 2 }}>
-                        <AppText variant="body" weight="800">{req.shop_name}</AppText>
+                        <AppText variant="body" weight="800">
+                          {req.shop_name}
+                        </AppText>
                         <AppText variant="caption" color="secondary">
                           {req.owner_name ? `Owner: ${req.owner_name} · ` : ''}
                           {formatWorkerRoleLabel(req.proposed_role)}
@@ -232,8 +236,14 @@ export function StaffJoiningRequestsSheet({
               )
             ) : access.length === 0 ? (
               <Card style={styles.emptyCard}>
-                <Ionicons name="shield-checkmark-outline" size={26} color={theme.colors.textMuted} />
-                <AppText variant="body" weight="700">No profile access requests</AppText>
+                <Ionicons
+                  name="shield-checkmark-outline"
+                  size={26}
+                  color={theme.colors.textMuted}
+                />
+                <AppText variant="body" weight="700">
+                  No profile access requests
+                </AppText>
                 <AppText variant="caption" color="secondary" align="center">
                   Owners must get your approval to view restricted employment history.
                 </AppText>
@@ -243,7 +253,9 @@ export function StaffJoiningRequestsSheet({
                 <Card key={req.id} style={styles.card}>
                   <View style={styles.cardHead}>
                     <View style={{ flex: 1, gap: 2 }}>
-                      <AppText variant="body" weight="700">{req.shop_name}</AppText>
+                      <AppText variant="body" weight="700">
+                        {req.shop_name}
+                      </AppText>
                       <AppText variant="caption" color="secondary">
                         {req.owner_name || 'Salon Owner'}
                       </AppText>

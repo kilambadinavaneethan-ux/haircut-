@@ -28,7 +28,10 @@ test('Pages requires an explicit environment and the correct Supabase project', 
 });
 
 test('Only public fields and anon credentials reach the dashboard bundle', () => {
-  assert.deepEqual(parse({ ...staging, SMTP_PASSWORD: 'excluded', VITE_PRIVATE_FIELD: 'excluded' }), staging);
+  assert.deepEqual(
+    parse({ ...staging, SMTP_PASSWORD: 'excluded', VITE_PRIVATE_FIELD: 'excluded' }),
+    staging
+  );
   const privileged = Buffer.from(JSON.stringify({ role: 'service_role' })).toString('base64url');
   for (const key of ['sb_secret_fixture', 'eyJ.test.invalid', 'eyJ.' + privileged + '.fixture']) {
     assert.throws(() => parse({ ...staging, VITE_SUPABASE_ANON_KEY: key }));

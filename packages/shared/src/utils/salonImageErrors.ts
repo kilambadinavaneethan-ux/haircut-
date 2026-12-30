@@ -200,7 +200,8 @@ export function classifySalonImageError(params: {
   if (isFetchOrRelay) {
     return new SalonImageServiceError({
       code: 'NETWORK_UNAVAILABLE',
-      message: 'Unable to connect to the image upload service. Check your internet connection and retry.',
+      message:
+        'Unable to connect to the image upload service. Check your internet connection and retry.',
       httpStatus: status,
       rawBackendMessage: raw,
       requestId: params.requestId,

@@ -72,9 +72,18 @@ export function AnimatedBottomTabBar({
   const effectiveHaptics = hapticsEnabled && smartNav.preferences.navigationHaptics;
   const effectiveCompact = smartNav.isCompact && !shortcutTab;
 
-  const maxExpandedWidth = Math.min(520, Math.max(260, screenWidth - TAB_BAR_METRICS.horizontalMargin * 2));
-  const minCompactWidth = Math.max(220, 4 * TAB_BAR_METRICS.minTouchTarget + 3 * TAB_BAR_METRICS.gap + TAB_BAR_METRICS.barPaddingH * 2);
-  const compactWidth = Math.min(maxExpandedWidth, Math.max(minCompactWidth, Math.round(screenWidth * 0.72)));
+  const maxExpandedWidth = Math.min(
+    520,
+    Math.max(260, screenWidth - TAB_BAR_METRICS.horizontalMargin * 2)
+  );
+  const minCompactWidth = Math.max(
+    220,
+    4 * TAB_BAR_METRICS.minTouchTarget + 3 * TAB_BAR_METRICS.gap + TAB_BAR_METRICS.barPaddingH * 2
+  );
+  const compactWidth = Math.min(
+    maxExpandedWidth,
+    Math.max(minCompactWidth, Math.round(screenWidth * 0.72))
+  );
 
   const targetBarWidth = effectiveCompact ? compactWidth : maxExpandedWidth;
   const targetTrackWidth = Math.max(0, targetBarWidth - TAB_BAR_METRICS.barPaddingH * 2);
@@ -156,7 +165,7 @@ export function AnimatedBottomTabBar({
   React.useLayoutEffect(() => {
     onBarHeight?.(barHeight);
   }, [barHeight, onBarHeight]);
-  const bottomOffset = bottomOverride ?? (Math.max(insets.bottom, 10) + 4);
+  const bottomOffset = bottomOverride ?? Math.max(insets.bottom, 10) + 4;
 
   return (
     <>

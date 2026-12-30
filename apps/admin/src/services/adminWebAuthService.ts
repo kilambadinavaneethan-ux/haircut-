@@ -101,9 +101,7 @@ export async function signUpWebAdmin(params: {
   }).finally(() => targetClient.auth.signOut({ scope: 'local' }));
 
   if (result.profile && !verifyAdminProfileAccess(result.profile).allowed) {
-    throw new Error(
-      `Account created as "${result.assignedScope}", but role verification failed.`
-    );
+    throw new Error(`Account created as "${result.assignedScope}", but role verification failed.`);
   }
 
   return {

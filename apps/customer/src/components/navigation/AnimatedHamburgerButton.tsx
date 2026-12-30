@@ -38,7 +38,12 @@ export function AnimatedHamburgerButton({
     if (animationsActive) {
       Animated.sequence([
         Animated.timing(pressScale, { toValue: 0.9, duration: 75, useNativeDriver: true }),
-        Animated.spring(pressScale, { toValue: 1, friction: 6, tension: 120, useNativeDriver: true })
+        Animated.spring(pressScale, {
+          toValue: 1,
+          friction: 6,
+          tension: 120,
+          useNativeDriver: true
+        })
       ]).start();
     }
     onPress();

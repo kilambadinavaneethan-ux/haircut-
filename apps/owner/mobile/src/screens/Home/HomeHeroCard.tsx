@@ -112,7 +112,12 @@ export function HomeHeroCard({
           ]}
         >
           <View style={styles.statTop}>
-            <AppText variant="micro" weight="700" numberOfLines={1} style={[styles.statLabel, { color: heroText }]}>
+            <AppText
+              variant="micro"
+              weight="700"
+              numberOfLines={1}
+              style={[styles.statLabel, { color: heroText }]}
+            >
               {ownerT('revenue', language)}
             </AppText>
             <Ionicons name="chevron-forward" size={12} color={theme.colors.accent} />
@@ -138,7 +143,12 @@ export function HomeHeroCard({
           ]}
         >
           <View style={styles.statTop}>
-            <AppText variant="micro" weight="700" numberOfLines={1} style={[styles.statLabel, { color: heroText }]}>
+            <AppText
+              variant="micro"
+              weight="700"
+              numberOfLines={1}
+              style={[styles.statLabel, { color: heroText }]}
+            >
               {ownerT('served', language)}
             </AppText>
             <Ionicons name="chevron-forward" size={12} color={theme.colors.accent} />
@@ -164,7 +174,12 @@ export function HomeHeroCard({
           ]}
         >
           <View style={styles.statTop}>
-            <AppText variant="micro" weight="700" numberOfLines={1} style={[styles.statLabel, { color: heroText }]}>
+            <AppText
+              variant="micro"
+              weight="700"
+              numberOfLines={1}
+              style={[styles.statLabel, { color: heroText }]}
+            >
               {ownerT('waiting', language)}
             </AppText>
             <Ionicons name="chevron-forward" size={12} color={theme.colors.accent} />
@@ -190,7 +205,12 @@ export function HomeHeroCard({
           ]}
         >
           <View style={styles.statTop}>
-            <AppText variant="micro" weight="700" numberOfLines={1} style={[styles.statLabel, { color: heroText }]}>
+            <AppText
+              variant="micro"
+              weight="700"
+              numberOfLines={1}
+              style={[styles.statLabel, { color: heroText }]}
+            >
               {ownerT('in_service', language)}
             </AppText>
             <Ionicons name="chevron-forward" size={12} color={theme.colors.accent} />

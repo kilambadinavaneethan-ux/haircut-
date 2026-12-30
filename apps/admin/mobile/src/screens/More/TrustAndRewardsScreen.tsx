@@ -293,12 +293,7 @@ export function TrustAndRewardsScreen({
                         accessibilityLabel={`${starCount} out of 5 stars`}
                       >
                         {Array.from({ length: starCount }).map((_, idx) => (
-                          <Ionicons
-                            key={idx}
-                            name="star"
-                            size={13}
-                            color={theme.colors.accent}
-                          />
+                          <Ionicons key={idx} name="star" size={13} color={theme.colors.accent} />
                         ))}
                       </View>
                     </View>

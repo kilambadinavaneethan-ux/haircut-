@@ -37,7 +37,10 @@ export function AnimatedProgressTracker({
   const reduced = useReducedMotion();
   const appActive = useIsAppActive();
 
-  const lastDoneIdx = steps.reduce((acc, s, i) => (s.state === 'done' || s.state === 'active' ? i : acc), -1);
+  const lastDoneIdx = steps.reduce(
+    (acc, s, i) => (s.state === 'done' || s.state === 'active' ? i : acc),
+    -1
+  );
   const ratio = steps.length > 1 ? Math.max(0, lastDoneIdx) / (steps.length - 1) : 0;
 
   const lineProgress = useRef(new Animated.Value(ratio)).current;
@@ -172,11 +175,7 @@ export function AnimatedProgressTracker({
                 ]}
               >
                 {isDone ? (
-                  <Ionicons
-                    name="checkmark"
-                    size={13}
-                    color={isDark ? '#12100F' : '#FFFFFF'}
-                  />
+                  <Ionicons name="checkmark" size={13} color={isDark ? '#12100F' : '#FFFFFF'} />
                 ) : isFailed ? (
                   <Ionicons name="close" size={13} color="#FFFFFF" />
                 ) : isActive ? (

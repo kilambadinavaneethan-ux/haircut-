@@ -6,10 +6,10 @@ The existing dashboards are independent React/Vite apps. Keep both separate from
 
 Follow the [Cloudflare Pages setup](TRIMMLY_CLOUDFLARE_DEPLOYMENT.md) for both projects. Select the existing repository, leave root directory empty and build at repository root. Never point Pages to the nested mobile folders.
 
-| Project | Custom domain | Build command | Output |
-| --- | --- | --- | --- |
-| Owner | `owner.trimmly.in` | `npm run build:shared && npm run build:owner` | `apps/owner/dist` |
-| Admin | `admin.trimmly.in` | `npm run build:shared && npm run build:admin` | `apps/admin/dist` |
+| Project | Custom domain      | Build command                                 | Output            |
+| ------- | ------------------ | --------------------------------------------- | ----------------- |
+| Owner   | `owner.trimmly.in` | `npm run build:shared && npm run build:owner` | `apps/owner/dist` |
+| Admin   | `admin.trimmly.in` | `npm run build:shared && npm run build:admin` | `apps/admin/dist` |
 
 In each dashboard output, verify `index.html`, `_headers` and assets. Do not add a `_redirects` rewrite to `/index.html` (Cloudflare Pages turns it into a 308 redirect to `/`, stripping callback paths) and do not copy the website's top-level `404.html` into either dashboard — without `404.html`, [Pages SPA fallback](https://developers.cloudflare.com/pages/configuration/serving-pages/) automatically serves `index.html` with HTTP 200 while preserving `/reset-password` and `/auth/callback`. Verify the HTML robots directive and [static headers](https://developers.cloudflare.com/pages/configuration/headers/) include noindex. Keep Admin out of public navigation and the sitemap. Enforce real permissions at the server.
 
@@ -17,14 +17,14 @@ In each dashboard output, verify `index.html`, `_headers` and assets. Do not add
 
 Use **Pages → project → Settings → Variables and Secrets**. Repeat independently in Owner and Admin. All `VITE_*` values reach browsers. Use an approved project [publishable key](https://supabase.com/docs/guides/api/api-keys) and retain RLS. Never put service-role, database, SMTP, Turnstile secret or payment credentials into Pages. Never copy a complete .env file.
 
-| Variable | Preview | Production |
-| --- | --- | --- |
-| `VITE_APP_ENV` | `staging` | `production` |
-| `VITE_SUPABASE_URL` | `https://xqkpasezsdcjezwojpbc.supabase.co` | `https://wdmnmkhtavqgfgcnxpdd.supabase.co` |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | From staging | From protected production, only after approval |
-| `VITE_PAYMENT_MODE` | `disabled` unless conducting approved test-mode QA | `disabled` |
-| `VITE_STAGING_PROJECT_REF` | `xqkpasezsdcjezwojpbc` | `xqkpasezsdcjezwojpbc` |
-| `VITE_PRODUCTION_PROJECT_REF` | `wdmnmkhtavqgfgcnxpdd` | `wdmnmkhtavqgfgcnxpdd` |
+| Variable                        | Preview                                            | Production                                     |
+| ------------------------------- | -------------------------------------------------- | ---------------------------------------------- |
+| `VITE_APP_ENV`                  | `staging`                                          | `production`                                   |
+| `VITE_SUPABASE_URL`             | `https://xqkpasezsdcjezwojpbc.supabase.co`         | `https://wdmnmkhtavqgfgcnxpdd.supabase.co`     |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | From staging                                       | From protected production, only after approval |
+| `VITE_PAYMENT_MODE`             | `disabled` unless conducting approved test-mode QA | `disabled`                                     |
+| `VITE_STAGING_PROJECT_REF`      | `xqkpasezsdcjezwojpbc`                             | `xqkpasezsdcjezwojpbc`                         |
+| `VITE_PRODUCTION_PROJECT_REF`   | `wdmnmkhtavqgfgcnxpdd`                             | `wdmnmkhtavqgfgcnxpdd`                         |
 
 Leave `VITE_SUPABASE_ANON_KEY` unset when using the publishable key. Old keys can take precedence. Only use `VITE_API_BASE_URL` for a verified, matching API endpoint. Avoid conflicting APP_ENV and EXPO_PUBLIC values. An environment check passing at repository root does not validate a separate Cloudflare project's settings. Confirm the resolved API hostname in the browser before sign-in. Rebuild after any configuration change. Never point previews at production.
 
@@ -34,11 +34,11 @@ Leave `VITE_SUPABASE_ANON_KEY` unset when using the publishable key. Old keys ca
 
 In each approved Supabase project, review **Authentication → URL Configuration**. Save the current Site URL and redirect allowlist privately. The Site URL is shared by clients. Preserve verified existing defaults, OAuth callbacks, mobile schemes and deep links. Add only the exact approved HTTPS return URLs. A Supabase Auth return path differs from the callback configured at an external OAuth provider. Follow [Supabase redirect guidance](https://supabase.com/docs/guides/auth/redirect-urls).
 
-| Environment | Allowed destination |
-| --- | --- |
-| Production Owner | `https://owner.trimmly.in/auth/callback` and `https://owner.trimmly.in/reset-password` |
-| Production Admin | `https://admin.trimmly.in/auth/callback` and `https://admin.trimmly.in/reset-password` |
-| Isolated staging preview | Approved stable HTTPS origin for each dashboard, with each of the same two paths. Do not use a wildcard for all Pages tenants. |
+| Environment                   | Allowed destination                                                                                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Production Owner              | `https://owner.trimmly.in/auth/callback` and `https://owner.trimmly.in/reset-password`                                                                       |
+| Production Admin              | `https://admin.trimmly.in/auth/callback` and `https://admin.trimmly.in/reset-password`                                                                       |
+| Isolated staging preview      | Approved stable HTTPS origin for each dashboard, with each of the same two paths. Do not use a wildcard for all Pages tenants.                               |
 | Local testing in staging only | `http://localhost:3001/auth/callback`, `http://localhost:3001/reset-password`, `http://localhost:3002/auth/callback`, `http://localhost:3002/reset-password` |
 
 Use the actual origin and port of each test. Do not send real account recovery links to random preview branches, localhost on production, or the marketing site. Check [password reset requirements](https://supabase.com/docs/guides/auth/passwords) and [mail delivery](TRIMMLY_BUSINESS_EMAIL_SETUP.md). Do not share recovery URLs or capture their token parameters in analytics, screenshots or access logs.

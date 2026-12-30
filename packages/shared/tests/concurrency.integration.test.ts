@@ -107,6 +107,10 @@ test('QuickCut Real PostgreSQL Concurrency & Isolation Integration Suite', async
         address: '123 Test Street',
         phone: '9999999999',
         owner_id: owner.id,
+        // Exercise concurrency regardless of the runner's time or day.
+        opening_time: '00:00:00',
+        closing_time: '23:59:59',
+        weekly_holidays: [],
         status: 'approved'
       })
       .select('id')
@@ -416,7 +420,7 @@ test('QuickCut Real PostgreSQL Concurrency & Isolation Integration Suite', async
           p_service_id: fixture.serviceId
         });
         assert.strictEqual(joinRes.error, null);
-        const entryId = joinRes.data?.id;
+        const entryId = joinRes.data?.entry_id;
         assert.ok(entryId, 'Must receive entry ID');
 
         // Fetch the actual ticket row using adminClient to retrieve qr_code_token

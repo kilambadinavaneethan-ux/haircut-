@@ -311,327 +311,327 @@ export function AuthScreen({
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-        {onBack ? (
-          <View style={styles.backRow}>
-            <Button
-              label="Back to All Apps"
-              variant="ghost"
-              size="sm"
-              icon="arrow-back"
-              onPress={onBack}
-            />
-          </View>
-        ) : null}
-
-        <View style={styles.header}>
-          <View
-            style={[
-              styles.logoCircle,
-              {
-                backgroundColor: '#381B15',
-                borderColor: theme.colors.accent
-              },
-              theme.shadows.md
-            ]}
-          >
-            <TrimlyLogo variant="transparent" size={42} accessibilityLabel="Trimmly Owner" />
-          </View>
-          <AppText variant="title" weight="800">
-            Trimmly Owner
-          </AppText>
-          <AppText variant="caption" color="secondary" align="center">
-            Salon Management, Live Queue & Revenue
-          </AppText>
-        </View>
-
-        <View onLayout={e => (cardTopYRef.current = e.nativeEvent.layout.y)}>
-          <Card style={styles.card}>
-            <SegmentedControl
-              options={AUTH_MODES}
-              value={mode}
-              onChange={next => {
-                setMode(next);
-                setFieldErrors({});
-                setHasAttemptedSubmit(false);
-                setSuccessMsg(null);
-                onClearError();
-              }}
-            />
-
-            <View style={styles.titleBlock}>
-              <AppText variant="heading" weight="800">
-                {isSignUp ? 'Register Owner & Salon' : 'Shop Owner Sign In'}
-              </AppText>
-              <AppText variant="caption" color="secondary">
-                {isSignUp
-                  ? 'Create your owner account and list your salon to manage queues, stylists, and earnings.'
-                  : 'Sign in to manage your live customer queue, staff stylists, services, and shop location.'}
-              </AppText>
+          {onBack ? (
+            <View style={styles.backRow}>
+              <Button
+                label="Back to All Apps"
+                variant="ghost"
+                size="sm"
+                icon="arrow-back"
+                onPress={onBack}
+              />
             </View>
+          ) : null}
 
-            {authError ? (
-              <FormErrorBanner message={authError} onRetry={onClearError} retryLabel="Dismiss" />
-            ) : null}
+          <View style={styles.header}>
+            <View
+              style={[
+                styles.logoCircle,
+                {
+                  backgroundColor: '#381B15',
+                  borderColor: theme.colors.accent
+                },
+                theme.shadows.md
+              ]}
+            >
+              <TrimlyLogo variant="transparent" size={42} accessibilityLabel="Trimmly Owner" />
+            </View>
+            <AppText variant="title" weight="800">
+              Trimmly Owner
+            </AppText>
+            <AppText variant="caption" color="secondary" align="center">
+              Salon Management, Live Queue & Revenue
+            </AppText>
+          </View>
 
-            {successMsg ? (
-              <Card
-                style={[
-                  styles.successBox,
-                  {
-                    backgroundColor: theme.colors.status.success.bg,
-                    borderColor: theme.colors.status.success.border
-                  }
-                ]}
-              >
-                <AppText variant="caption" color="success" weight="600">
-                  {successMsg}
+          <View onLayout={e => (cardTopYRef.current = e.nativeEvent.layout.y)}>
+            <Card style={styles.card}>
+              <SegmentedControl
+                options={AUTH_MODES}
+                value={mode}
+                onChange={next => {
+                  setMode(next);
+                  setFieldErrors({});
+                  setHasAttemptedSubmit(false);
+                  setSuccessMsg(null);
+                  onClearError();
+                }}
+              />
+
+              <View style={styles.titleBlock}>
+                <AppText variant="heading" weight="800">
+                  {isSignUp ? 'Register Owner & Salon' : 'Shop Owner Sign In'}
                 </AppText>
-              </Card>
-            ) : null}
+                <AppText variant="caption" color="secondary">
+                  {isSignUp
+                    ? 'Create your owner account and list your salon to manage queues, stylists, and earnings.'
+                    : 'Sign in to manage your live customer queue, staff stylists, services, and shop location.'}
+                </AppText>
+              </View>
 
-            <View style={styles.formGap}>
-              <AppText variant="micro" color="accent" weight="800" style={styles.sectionLabel}>
-                1. OWNER ACCOUNT DETAILS
-              </AppText>
-
-              {isSignUp ? (
-                <>
-                  <FormInput
-                    ref={fullNameRef}
-                    onWrapperLayout={e => onFieldLayout('fullName', e)}
-                    label="Owner Full Name *"
-                    placeholder="Vikram Malhotra"
-                    value={fullName}
-                    onChangeText={val => {
-                      setFullName(val);
-                      if (hasAttemptedSubmit || fieldErrors.fullName) {
-                        setSingleFieldError('fullName', validateFullName(val, lang));
-                      }
-                    }}
-                    errorText={fieldErrors.fullName}
-                    editable={!loggingIn}
-                    leftIcon="person-outline"
-                  />
-                  <FormInput
-                    ref={phoneRef}
-                    onWrapperLayout={e => onFieldLayout('phone', e)}
-                    label="Mobile Number *"
-                    placeholder="+91 98765 12345"
-                    value={phone}
-                    onChangeText={val => {
-                      setPhone(val);
-                      if (hasAttemptedSubmit || fieldErrors.phone) {
-                        setSingleFieldError(
-                          'phone',
-                          validateMobileNumber(val, { required: true, lang })
-                        );
-                      }
-                    }}
-                    errorText={fieldErrors.phone}
-                    keyboardType="phone-pad"
-                    editable={!loggingIn}
-                    leftIcon="call-outline"
-                  />
-                </>
+              {authError ? (
+                <FormErrorBanner message={authError} onRetry={onClearError} retryLabel="Dismiss" />
               ) : null}
 
-              <FormInput
-                ref={emailRef}
-                onWrapperLayout={e => onFieldLayout('email', e)}
-                label="Owner Email *"
-                placeholder="owner@example.com"
-                value={email}
-                onChangeText={val => {
-                  setEmail(val);
-                  if (hasAttemptedSubmit || fieldErrors.email) {
-                    setSingleFieldError('email', validateEmail(val, lang));
-                  }
-                }}
-                errorText={fieldErrors.email}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-                editable={!loggingIn}
-                leftIcon="mail-outline"
-              />
+              {successMsg ? (
+                <Card
+                  style={[
+                    styles.successBox,
+                    {
+                      backgroundColor: theme.colors.status.success.bg,
+                      borderColor: theme.colors.status.success.border
+                    }
+                  ]}
+                >
+                  <AppText variant="caption" color="success" weight="600">
+                    {successMsg}
+                  </AppText>
+                </Card>
+              ) : null}
 
-              <PasswordInput
-                ref={passwordRef}
-                onWrapperLayout={e => onFieldLayout('password', e)}
-                label="Password *"
-                placeholder="Enter password"
-                value={password}
-                onChangeText={val => {
-                  setPassword(val);
-                  if (hasAttemptedSubmit || fieldErrors.password) {
-                    setSingleFieldError(
-                      'password',
-                      isSignUp
-                        ? validatePassword(val, lang)
-                        : !val
-                          ? translate('validation.password_required', lang)
-                          : null
-                    );
-                  }
-                  if (isSignUp && (hasAttemptedSubmit || fieldErrors.confirmPassword)) {
-                    setSingleFieldError(
-                      'confirmPassword',
-                      validateConfirmPassword(val, confirmPassword, lang)
-                    );
-                  }
-                }}
-                errorText={fieldErrors.password}
-                helperText={isSignUp ? translate('validation.password_policy', lang) : undefined}
-                editable={!loggingIn}
-              />
+              <View style={styles.formGap}>
+                <AppText variant="micro" color="accent" weight="800" style={styles.sectionLabel}>
+                  1. OWNER ACCOUNT DETAILS
+                </AppText>
 
-              {isSignUp ? (
-                <>
-                  <PasswordInput
-                    ref={confirmPasswordRef}
-                    onWrapperLayout={e => onFieldLayout('confirmPassword', e)}
-                    label="Confirm Password *"
-                    placeholder="Re-enter password"
-                    value={confirmPassword}
-                    onChangeText={val => {
-                      setConfirmPassword(val);
-                      if (hasAttemptedSubmit || fieldErrors.confirmPassword) {
-                        setSingleFieldError(
-                          'confirmPassword',
-                          validateConfirmPassword(password, val, lang)
-                        );
-                      }
-                    }}
-                    errorText={fieldErrors.confirmPassword}
-                    editable={!loggingIn}
-                  />
-
-                  <AuthShopStep
-                    shopName={shopName}
-                    onChangeShopName={val => {
-                      setShopName(val);
-                      if (hasAttemptedSubmit || fieldErrors.shopName)
-                        revalidateShop({ shopName: val });
-                    }}
-                    salonType={salonType}
-                    onChangeSalonType={val => {
-                      setSalonType(val);
-                      if (hasAttemptedSubmit || fieldErrors.salonType) {
-                        revalidateShop({ salonType: val });
-                      }
-                    }}
-                    shopAddress={shopAddress}
-                    onChangeShopAddress={val => {
-                      setShopAddress(val);
-                      if (hasAttemptedSubmit || fieldErrors.shopAddress) {
-                        revalidateShop({ shopAddress: val });
-                      }
-                    }}
-                    shopPhone={shopPhone}
-                    onChangeShopPhone={val => {
-                      setShopPhone(val);
-                      if (hasAttemptedSubmit || fieldErrors.shopPhone) {
-                        revalidateShop({ shopPhone: val });
-                      }
-                    }}
-                    pinCode={pinCode}
-                    onChangePinCode={val => {
-                      setPinCode(val);
-                      if (hasAttemptedSubmit || fieldErrors.pinCode) {
-                        setSingleFieldError(
-                          'pinCode',
-                          validatePinCode(val, { required: false, lang })
-                        );
-                      }
-                    }}
-                    openingTime={openingTime}
-                    onChangeOpeningTime={val => {
-                      setOpeningTime(val);
-                      if (hasAttemptedSubmit || fieldErrors.hours)
-                        revalidateShop({ openingTime: val });
-                    }}
-                    closingTime={closingTime}
-                    onChangeClosingTime={val => {
-                      setClosingTime(val);
-                      if (hasAttemptedSubmit || fieldErrors.hours)
-                        revalidateShop({ closingTime: val });
-                    }}
-                    shopLocation={shopLocation}
-                    onChangeLocation={setShopLocation}
-                    showLocationPicker={showLocationPicker}
-                    onToggleLocationPicker={setShowLocationPicker}
-                    fieldErrors={fieldErrors}
-                    fieldRefs={fieldRefs}
-                    onFieldLayout={onFieldLayout}
-                    loggingIn={loggingIn}
-                  />
-
-                  <View onLayout={e => onFieldLayout('terms', e)}>
-                    <TouchableOpacity
-                      onPress={() => {
-                        const next = !termsAccepted;
-                        setTermsAccepted(next);
-                        if (hasAttemptedSubmit || fieldErrors.terms) {
-                          setSingleFieldError('terms', validateTermsAccepted(next, true, lang));
+                {isSignUp ? (
+                  <>
+                    <FormInput
+                      ref={fullNameRef}
+                      onWrapperLayout={e => onFieldLayout('fullName', e)}
+                      label="Owner Full Name *"
+                      placeholder="Vikram Malhotra"
+                      value={fullName}
+                      onChangeText={val => {
+                        setFullName(val);
+                        if (hasAttemptedSubmit || fieldErrors.fullName) {
+                          setSingleFieldError('fullName', validateFullName(val, lang));
                         }
                       }}
-                      activeOpacity={0.8}
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked: termsAccepted }}
-                      style={[
-                        styles.termsRow,
-                        {
-                          backgroundColor: termsBg,
-                          borderColor: termsBorderColor,
-                          borderRadius: theme.radius.md
+                      errorText={fieldErrors.fullName}
+                      editable={!loggingIn}
+                      leftIcon="person-outline"
+                    />
+                    <FormInput
+                      ref={phoneRef}
+                      onWrapperLayout={e => onFieldLayout('phone', e)}
+                      label="Mobile Number *"
+                      placeholder="+91 98765 12345"
+                      value={phone}
+                      onChangeText={val => {
+                        setPhone(val);
+                        if (hasAttemptedSubmit || fieldErrors.phone) {
+                          setSingleFieldError(
+                            'phone',
+                            validateMobileNumber(val, { required: true, lang })
+                          );
                         }
-                      ]}
-                    >
-                      <Ionicons
-                        name={termsAccepted ? 'checkbox' : 'square-outline'}
-                        size={20}
-                        color={
-                          termsHasError
-                            ? UI_ERROR_COLORS.text
-                            : termsAccepted
-                              ? theme.colors.ink
-                              : theme.colors.textMuted
-                        }
-                      />
-                      <AppText variant="caption" weight="600" style={styles.termsText}>
-                        I accept the Trimmly Owner Terms and Conditions & Privacy Policy.
-                      </AppText>
-                    </TouchableOpacity>
-                    <FieldError message={fieldErrors.terms} />
-                  </View>
-                </>
-              ) : null}
+                      }}
+                      errorText={fieldErrors.phone}
+                      keyboardType="phone-pad"
+                      editable={!loggingIn}
+                      leftIcon="call-outline"
+                    />
+                  </>
+                ) : null}
 
-              <ValidationSummary errorCount={errorCount} />
-
-              <SubmitButton
-                label={isSignUp ? 'Create Account & Shop' : 'Sign In'}
-                loadingLabel={isSignUp ? 'Creating Account...' : 'Signing In...'}
-                variant="primary"
-                size="lg"
-                loading={loggingIn}
-                fullWidth
-                onPress={handleSubmit}
-              />
-
-              {__DEV__ && !isProd && !isSignUp ? (
-                <Button
-                  label="Quick Test Login (owner.primary)"
-                  variant="outline"
-                  size="sm"
-                  icon="flash-outline"
-                  disabled={loggingIn}
-                  onPress={handleQuickTestLogin}
+                <FormInput
+                  ref={emailRef}
+                  onWrapperLayout={e => onFieldLayout('email', e)}
+                  label="Owner Email *"
+                  placeholder="owner@example.com"
+                  value={email}
+                  onChangeText={val => {
+                    setEmail(val);
+                    if (hasAttemptedSubmit || fieldErrors.email) {
+                      setSingleFieldError('email', validateEmail(val, lang));
+                    }
+                  }}
+                  errorText={fieldErrors.email}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  editable={!loggingIn}
+                  leftIcon="mail-outline"
                 />
-              ) : null}
-            </View>
-          </Card>
-        </View>
+
+                <PasswordInput
+                  ref={passwordRef}
+                  onWrapperLayout={e => onFieldLayout('password', e)}
+                  label="Password *"
+                  placeholder="Enter password"
+                  value={password}
+                  onChangeText={val => {
+                    setPassword(val);
+                    if (hasAttemptedSubmit || fieldErrors.password) {
+                      setSingleFieldError(
+                        'password',
+                        isSignUp
+                          ? validatePassword(val, lang)
+                          : !val
+                            ? translate('validation.password_required', lang)
+                            : null
+                      );
+                    }
+                    if (isSignUp && (hasAttemptedSubmit || fieldErrors.confirmPassword)) {
+                      setSingleFieldError(
+                        'confirmPassword',
+                        validateConfirmPassword(val, confirmPassword, lang)
+                      );
+                    }
+                  }}
+                  errorText={fieldErrors.password}
+                  helperText={isSignUp ? translate('validation.password_policy', lang) : undefined}
+                  editable={!loggingIn}
+                />
+
+                {isSignUp ? (
+                  <>
+                    <PasswordInput
+                      ref={confirmPasswordRef}
+                      onWrapperLayout={e => onFieldLayout('confirmPassword', e)}
+                      label="Confirm Password *"
+                      placeholder="Re-enter password"
+                      value={confirmPassword}
+                      onChangeText={val => {
+                        setConfirmPassword(val);
+                        if (hasAttemptedSubmit || fieldErrors.confirmPassword) {
+                          setSingleFieldError(
+                            'confirmPassword',
+                            validateConfirmPassword(password, val, lang)
+                          );
+                        }
+                      }}
+                      errorText={fieldErrors.confirmPassword}
+                      editable={!loggingIn}
+                    />
+
+                    <AuthShopStep
+                      shopName={shopName}
+                      onChangeShopName={val => {
+                        setShopName(val);
+                        if (hasAttemptedSubmit || fieldErrors.shopName)
+                          revalidateShop({ shopName: val });
+                      }}
+                      salonType={salonType}
+                      onChangeSalonType={val => {
+                        setSalonType(val);
+                        if (hasAttemptedSubmit || fieldErrors.salonType) {
+                          revalidateShop({ salonType: val });
+                        }
+                      }}
+                      shopAddress={shopAddress}
+                      onChangeShopAddress={val => {
+                        setShopAddress(val);
+                        if (hasAttemptedSubmit || fieldErrors.shopAddress) {
+                          revalidateShop({ shopAddress: val });
+                        }
+                      }}
+                      shopPhone={shopPhone}
+                      onChangeShopPhone={val => {
+                        setShopPhone(val);
+                        if (hasAttemptedSubmit || fieldErrors.shopPhone) {
+                          revalidateShop({ shopPhone: val });
+                        }
+                      }}
+                      pinCode={pinCode}
+                      onChangePinCode={val => {
+                        setPinCode(val);
+                        if (hasAttemptedSubmit || fieldErrors.pinCode) {
+                          setSingleFieldError(
+                            'pinCode',
+                            validatePinCode(val, { required: false, lang })
+                          );
+                        }
+                      }}
+                      openingTime={openingTime}
+                      onChangeOpeningTime={val => {
+                        setOpeningTime(val);
+                        if (hasAttemptedSubmit || fieldErrors.hours)
+                          revalidateShop({ openingTime: val });
+                      }}
+                      closingTime={closingTime}
+                      onChangeClosingTime={val => {
+                        setClosingTime(val);
+                        if (hasAttemptedSubmit || fieldErrors.hours)
+                          revalidateShop({ closingTime: val });
+                      }}
+                      shopLocation={shopLocation}
+                      onChangeLocation={setShopLocation}
+                      showLocationPicker={showLocationPicker}
+                      onToggleLocationPicker={setShowLocationPicker}
+                      fieldErrors={fieldErrors}
+                      fieldRefs={fieldRefs}
+                      onFieldLayout={onFieldLayout}
+                      loggingIn={loggingIn}
+                    />
+
+                    <View onLayout={e => onFieldLayout('terms', e)}>
+                      <TouchableOpacity
+                        onPress={() => {
+                          const next = !termsAccepted;
+                          setTermsAccepted(next);
+                          if (hasAttemptedSubmit || fieldErrors.terms) {
+                            setSingleFieldError('terms', validateTermsAccepted(next, true, lang));
+                          }
+                        }}
+                        activeOpacity={0.8}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: termsAccepted }}
+                        style={[
+                          styles.termsRow,
+                          {
+                            backgroundColor: termsBg,
+                            borderColor: termsBorderColor,
+                            borderRadius: theme.radius.md
+                          }
+                        ]}
+                      >
+                        <Ionicons
+                          name={termsAccepted ? 'checkbox' : 'square-outline'}
+                          size={20}
+                          color={
+                            termsHasError
+                              ? UI_ERROR_COLORS.text
+                              : termsAccepted
+                                ? theme.colors.ink
+                                : theme.colors.textMuted
+                          }
+                        />
+                        <AppText variant="caption" weight="600" style={styles.termsText}>
+                          I accept the Trimmly Owner Terms and Conditions & Privacy Policy.
+                        </AppText>
+                      </TouchableOpacity>
+                      <FieldError message={fieldErrors.terms} />
+                    </View>
+                  </>
+                ) : null}
+
+                <ValidationSummary errorCount={errorCount} />
+
+                <SubmitButton
+                  label={isSignUp ? 'Create Account & Shop' : 'Sign In'}
+                  loadingLabel={isSignUp ? 'Creating Account...' : 'Signing In...'}
+                  variant="primary"
+                  size="lg"
+                  loading={loggingIn}
+                  fullWidth
+                  onPress={handleSubmit}
+                />
+
+                {__DEV__ && !isProd && !isSignUp ? (
+                  <Button
+                    label="Quick Test Login (owner.primary)"
+                    variant="outline"
+                    size="sm"
+                    icon="flash-outline"
+                    disabled={loggingIn}
+                    onPress={handleQuickTestLogin}
+                  />
+                ) : null}
+              </View>
+            </Card>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </Screen>

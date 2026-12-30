@@ -128,7 +128,9 @@ function safePaise(v: number): number {
 /**
  * Computes eligible wallet balance (cash + promotional credits, excluding frozen).
  */
-export function getAvailableWalletBalancePaise(wallet: Pick<CustomerWallet, 'cash_paise' | 'credits_paise'> | null): number {
+export function getAvailableWalletBalancePaise(
+  wallet: Pick<CustomerWallet, 'cash_paise' | 'credits_paise'> | null
+): number {
   if (!wallet) return 0;
   return safePaise(wallet.cash_paise) + safePaise(wallet.credits_paise);
 }
@@ -278,7 +280,10 @@ export function reconcileWalletLedger(
  * is never miscounted as ₹105 platform revenue.
  */
 export function separateWalletFromConvenienceRevenue(
-  entries: readonly Pick<WalletLedgerEntry, 'entry_type' | 'status' | 'amount_paise' | 'gift_card_component_paise'>[]
+  entries: readonly Pick<
+    WalletLedgerEntry,
+    'entry_type' | 'status' | 'amount_paise' | 'gift_card_component_paise'
+  >[]
 ) {
   let verifiedRechargesPaise = 0;
   let walletConvenienceFeesPaise = 0;
@@ -407,4 +412,3 @@ export function canApproveWalletAdjustment(
   if (!requestedBy || !approverId || requestedBy === approverId) return false;
   return approverRole === 'super_admin';
 }
-

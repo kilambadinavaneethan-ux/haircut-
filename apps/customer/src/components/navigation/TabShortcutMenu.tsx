@@ -157,7 +157,11 @@ export function TabShortcutMenu({
                 ]}
               >
                 <Ionicons name={item.icon} size={18} color={iconColor} />
-                <AppText variant="body" weight="600" style={[styles.itemLabel, { color: textColor }]}>
+                <AppText
+                  variant="body"
+                  weight="600"
+                  style={[styles.itemLabel, { color: textColor }]}
+                >
                   {language === 'ta' ? item.labelTa : item.labelEn}
                 </AppText>
               </TouchableOpacity>

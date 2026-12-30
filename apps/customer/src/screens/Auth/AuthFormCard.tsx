@@ -1,10 +1,5 @@
 import React, { RefObject } from 'react';
-import {
-  LayoutChangeEvent,
-  StyleSheet,
-  TouchableOpacity,
-  View
-} from 'react-native';
+import { LayoutChangeEvent, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { TrimlyButtonLoader } from '../../components/loading';
 import {

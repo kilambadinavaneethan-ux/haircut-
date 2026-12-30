@@ -309,7 +309,9 @@ export function OwnerWebShell() {
             }}
           >
             <IconAlertCircle size={16} />
-            <span>You are offline. Changes may not sync until your internet connection returns.</span>
+            <span>
+              You are offline. Changes may not sync until your internet connection returns.
+            </span>
           </div>
         )}
 
@@ -505,14 +507,18 @@ export function OwnerWebShell() {
             gap: 12
           }}
         >
-          <span>© {new Date().getFullYear()} {OWNER_APP_NAME}. All rights reserved.</span>
+          <span>
+            © {new Date().getFullYear()} {OWNER_APP_NAME}. All rights reserved.
+          </span>
           <span style={{ display: 'inline-flex', gap: 10, flexWrap: 'wrap' }}>
-            {([
-              ['privacy_policy', 'Privacy'],
-              ['terms_conditions', 'Terms'],
-              ['cookie_policy', 'Cookies'],
-              ['cancellation_refund_policy', 'Refunds']
-            ] as const).map(([key, label]) => (
+            {(
+              [
+                ['privacy_policy', 'Privacy'],
+                ['terms_conditions', 'Terms'],
+                ['cookie_policy', 'Cookies'],
+                ['cancellation_refund_policy', 'Refunds']
+              ] as const
+            ).map(([key, label]) => (
               <button
                 key={key}
                 type="button"

@@ -33,7 +33,10 @@ const SETTINGS_ROUTE_TITLES_TA: Record<SettingsRouteKey, string> = {
   account: 'கணக்கு மேலாண்மை'
 };
 
-export function getSettingsRouteTitle(route: SettingsRouteKey, language: 'en' | 'ta' = 'en'): string {
+export function getSettingsRouteTitle(
+  route: SettingsRouteKey,
+  language: 'en' | 'ta' = 'en'
+): string {
   return language === 'ta' ? SETTINGS_ROUTE_TITLES_TA[route] : SETTINGS_ROUTE_TITLES[route];
 }
 

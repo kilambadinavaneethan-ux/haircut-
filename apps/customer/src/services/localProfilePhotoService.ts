@@ -40,7 +40,8 @@ async function readMetadata(userId: string): Promise<StoredLocalPhotoMetadata | 
     if (typeof parsed.relativePath === 'string' && parsed.relativePath.length > 0) {
       return {
         relativePath: parsed.relativePath,
-        updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString()
+        updatedAt:
+          typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString()
       };
     }
     return null;

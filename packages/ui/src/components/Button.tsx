@@ -131,7 +131,8 @@ export function Button({
   }[variant];
 
   const paddingVertical = size === 'sm' ? 9 : size === 'lg' ? 14 : 11;
-  const paddingHorizontal = size === 'sm' ? theme.spacing.md : size === 'lg' ? theme.spacing.xl : theme.spacing.lg;
+  const paddingHorizontal =
+    size === 'sm' ? theme.spacing.md : size === 'lg' ? theme.spacing.xl : theme.spacing.lg;
   const iconSize = size === 'sm' ? theme.iconSizes.sm : size === 'lg' ? theme.iconSizes.md : 17;
 
   return (

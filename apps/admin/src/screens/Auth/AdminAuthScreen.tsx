@@ -24,7 +24,10 @@ interface AdminAuthScreenProps {
   onLoginSuccess: (user: User, profile: Profile) => void;
 }
 
-export function AdminAuthScreen({ onLoginSuccess, provisioning: isSignUp = false }: AdminAuthScreenProps) {
+export function AdminAuthScreen({
+  onLoginSuccess,
+  provisioning: isSignUp = false
+}: AdminAuthScreenProps) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -155,7 +158,9 @@ export function AdminAuthScreen({ onLoginSuccess, provisioning: isSignUp = false
 
   const stagingFile = useRef<HTMLInputElement>(null);
   const [account, setAccount] = useState('');
-  const canImport = import.meta.env.DEV && !isSignUp &&
+  const canImport =
+    import.meta.env.DEV &&
+    !isSignUp &&
     ['localhost', '127.0.0.1'].includes(window.location.hostname) &&
     import.meta.env.VITE_SUPABASE_URL === 'https://xqkpasezsdcjezwojpbc.supabase.co';
 
@@ -170,8 +175,9 @@ export function AdminAuthScreen({ onLoginSuccess, provisioning: isSignUp = false
       if (data?.stagingProjectRef !== 'xqkpasezsdcjezwojpbc' || !Array.isArray(data.accounts))
         throw new Error();
       const address = 'admin.' + account + '@staging.trimly.test';
-      const match = data.accounts.find((a: {role?: string; email?: string}) =>
-        a?.role === 'admin' && a.email === address);
+      const match = data.accounts.find(
+        (a: { role?: string; email?: string }) => a?.role === 'admin' && a.email === address
+      );
       if (typeof match?.password !== 'string' || !match.password) throw new Error();
       if (!input.isConnected || input.dataset.account !== account || submitLockRef.current) return;
       setEmail(address);
@@ -182,7 +188,9 @@ export function AdminAuthScreen({ onLoginSuccess, provisioning: isSignUp = false
       setErrorMessage(null);
       setSuccessMessage(null);
     } catch {
-      setErrorMessage('Unable to find the selected staging admin. Check the file or enter your details manually.');
+      setErrorMessage(
+        'Unable to find the selected staging admin. Check the file or enter your details manually.'
+      );
     }
   };
 
@@ -245,7 +253,9 @@ export function AdminAuthScreen({ onLoginSuccess, provisioning: isSignUp = false
             Trimmly Admin
           </h1>
           <p style={{ fontSize: 13, color: 'var(--text-sidebar-muted)', marginTop: 4 }}>
-            {isSignUp ? 'Provision an administrator' : 'Platform Governance & Master Security Console'}
+            {isSignUp
+              ? 'Provision an administrator'
+              : 'Platform Governance & Master Security Console'}
           </p>
         </div>
 
@@ -369,7 +379,10 @@ export function AdminAuthScreen({ onLoginSuccess, provisioning: isSignUp = false
         />
 
         {!isSignUp && (
-          <button type="button" disabled={loading} style={{ marginTop: 16, background: 'transparent', color: 'var(--accent-gold)' }}
+          <button
+            type="button"
+            disabled={loading}
+            style={{ marginTop: 16, background: 'transparent', color: 'var(--accent-gold)' }}
             onClick={async () => {
               setErrorMessage(null);
               setSuccessMessage(null);
@@ -380,9 +393,12 @@ export function AdminAuthScreen({ onLoginSuccess, provisioning: isSignUp = false
               }
               setLoading(true);
               try {
-                const { error } = await getSupabaseClient().auth.resetPasswordForEmail(email.trim(), {
-                  redirectTo: window.location.origin + '/reset-password'
-                });
+                const { error } = await getSupabaseClient().auth.resetPasswordForEmail(
+                  email.trim(),
+                  {
+                    redirectTo: window.location.origin + '/reset-password'
+                  }
+                );
                 if (error) throw error;
                 setSuccessMessage('If an account exists, check your email for a reset link.');
               } catch {
@@ -390,7 +406,8 @@ export function AdminAuthScreen({ onLoginSuccess, provisioning: isSignUp = false
               } finally {
                 setLoading(false);
               }
-            }}>
+            }}
+          >
             Forgot password?
           </button>
         )}
@@ -406,7 +423,10 @@ export function AdminAuthScreen({ onLoginSuccess, provisioning: isSignUp = false
             <p style={{ fontSize: 13, marginBottom: 10 }}>
               Choose a staging admin and open staging-test-credentials.local.json locally.
             </p>
-            <select aria-label="Staging admin" value={account} disabled={loading}
+            <select
+              aria-label="Staging admin"
+              value={account}
+              disabled={loading}
               style={{ padding: 8, margin: 6 }}
               onChange={event => {
                 setAccount(event.target.value);
@@ -416,7 +436,8 @@ export function AdminAuthScreen({ onLoginSuccess, provisioning: isSignUp = false
                 setErrorMessage(null);
                 setFieldErrors({});
                 setHasAttemptedSubmit(false);
-              }}>
+              }}
+            >
               <option value="">Select staging admin</option>
               <option value="support">Support</option>
               <option value="operations">Operations</option>
@@ -425,7 +446,14 @@ export function AdminAuthScreen({ onLoginSuccess, provisioning: isSignUp = false
               <option value="analytics">Analytics</option>
               <option value="super">Super Admin</option>
             </select>
-            <input type="file" hidden accept=".json" data-account={account} ref={stagingFile} onChange={fillAdmin} />
+            <input
+              type="file"
+              hidden
+              accept=".json"
+              data-account={account}
+              ref={stagingFile}
+              onChange={fillAdmin}
+            />
             <button
               type="button"
               disabled={loading || !account}

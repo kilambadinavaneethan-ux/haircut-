@@ -7,9 +7,16 @@ export function dashboardDefines(mode: string) {
   return publicDashboardConfig(mode, env, process.env.CF_PAGES === '1');
 }
 
-export function publicDashboardConfig(mode: string, env: Record<string, string>, pagesBuild: boolean) {
-  if (pagesBuild && !env.VITE_APP_ENV) throw new Error('Set VITE_APP_ENV explicitly for each Pages environment.');
-  const appEnv = env.VITE_APP_ENV || env.APP_ENV ||
+export function publicDashboardConfig(
+  mode: string,
+  env: Record<string, string>,
+  pagesBuild: boolean
+) {
+  if (pagesBuild && !env.VITE_APP_ENV)
+    throw new Error('Set VITE_APP_ENV explicitly for each Pages environment.');
+  const appEnv =
+    env.VITE_APP_ENV ||
+    env.APP_ENV ||
     (mode === 'production' ? 'production' : mode === 'staging' ? 'staging' : 'development');
   const config = {
     VITE_APP_ENV: appEnv,
@@ -33,11 +40,17 @@ export function publicDashboardConfig(mode: string, env: Record<string, string>,
     throw new Error('Dashboard builds require a Supabase publishable key or legacy anon JWT.');
   }
   // Local compilation without credentials remains possible, but never deploy an unconfigured Pages build.
-  if (pagesBuild || config.VITE_SUPABASE_URL ||
-      config.VITE_SUPABASE_PUBLISHABLE_KEY || config.VITE_SUPABASE_ANON_KEY) {
+  if (
+    pagesBuild ||
+    config.VITE_SUPABASE_URL ||
+    config.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    config.VITE_SUPABASE_ANON_KEY
+  ) {
     const check = validateEnvironmentConfig({ ...config, APP_ENV: env.APP_ENV });
     if (!check.valid || !check.config?.supabaseProjectRef) {
-      throw new Error('Invalid dashboard environment. Check the public Supabase key, project, URL and payment mode.');
+      throw new Error(
+        'Invalid dashboard environment. Check the public Supabase key, project, URL and payment mode.'
+      );
     }
   }
   return { __TRIMMLY_DASHBOARD_ENV__: JSON.stringify(config) };

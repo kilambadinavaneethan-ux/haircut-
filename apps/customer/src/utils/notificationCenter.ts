@@ -2,31 +2,13 @@ import { type Language, normalizeCurrencyInMessage } from '@quickcut/shared';
 import type { IoniconName } from '@quickcut/ui';
 
 export type NotificationFilterKey =
-  | 'all'
-  | 'unread'
-  | 'queue'
-  | 'appointments'
-  | 'payments'
-  | 'wallet'
-  | 'offers'
-  | 'updates';
+  'all' | 'unread' | 'queue' | 'appointments' | 'payments' | 'wallet' | 'offers' | 'updates';
 
 export type NotificationCategory =
-  | 'queue'
-  | 'appointments'
-  | 'payments'
-  | 'wallet'
-  | 'offers'
-  | 'updates';
+  'queue' | 'appointments' | 'payments' | 'wallet' | 'offers' | 'updates';
 
 export type NotificationActionTarget =
-  | 'live_queue'
-  | 'history'
-  | 'wallet'
-  | 'home'
-  | 'support'
-  | 'favourites'
-  | 'none';
+  'live_queue' | 'history' | 'wallet' | 'home' | 'support' | 'favourites' | 'none';
 
 export interface CustomerNotificationRow {
   id: string;
@@ -101,7 +83,12 @@ export function classifyNotificationCategory(
   ) {
     return 'wallet';
   }
-  if (t.includes('payment') || t.includes('refund') || t.includes('fee') || metaCat === 'payments') {
+  if (
+    t.includes('payment') ||
+    t.includes('refund') ||
+    t.includes('fee') ||
+    metaCat === 'payments'
+  ) {
     return 'payments';
   }
   if (t.includes('appointment') || t.includes('reschedul') || metaCat === 'appointments') {
@@ -177,24 +164,48 @@ export function resolveNotificationPresentation(
   const lowerMsg = rawMsg.toLowerCase();
   const lowerType = (row.type || '').toLowerCase();
   const isGenericTitle =
-    !rawTitle || lowerTitle === 'trimmly' || lowerTitle === 'trimly' || lowerTitle === 'quickcut' || lowerTitle === 'notification';
+    !rawTitle ||
+    lowerTitle === 'trimmly' ||
+    lowerTitle === 'trimly' ||
+    lowerTitle === 'quickcut' ||
+    lowerTitle === 'notification';
 
   // Specific event detection strictly from real backend fields
-  if (lowerMsg.includes('refund processed') || lowerMsg.includes('refund completed') || lowerType.includes('refund_completed')) {
+  if (
+    lowerMsg.includes('refund processed') ||
+    lowerMsg.includes('refund completed') ||
+    lowerType.includes('refund_completed')
+  ) {
     return {
       title: isGenericTitle ? (isTa ? 'பணம் திரும்பப் பெறப்பட்டது' : 'Refund Processed') : rawTitle,
-      message: rawMsg || (isTa ? 'உங்கள் பணம் வெற்றிகரமாகத் திரும்ப வழங்கப்பட்டது.' : 'Your refund has been processed successfully.'),
+      message:
+        rawMsg ||
+        (isTa
+          ? 'உங்கள் பணம் வெற்றிகரமாகத் திரும்ப வழங்கப்பட்டது.'
+          : 'Your refund has been processed successfully.'),
       icon: 'return-up-back-outline'
     };
   }
-  if (lowerMsg.includes('refund requested') || lowerMsg.includes('refund initiated') || lowerType.includes('refund')) {
+  if (
+    lowerMsg.includes('refund requested') ||
+    lowerMsg.includes('refund initiated') ||
+    lowerType.includes('refund')
+  ) {
     return {
       title: isGenericTitle ? (isTa ? 'பணம் திரும்பக் கோரிக்கை' : 'Refund Requested') : rawTitle,
-      message: rawMsg || (isTa ? 'உங்கள் பணம் திரும்பக் கோரிக்கை பரிசீலனையில் உள்ளது.' : 'Your refund request is being processed.'),
+      message:
+        rawMsg ||
+        (isTa
+          ? 'உங்கள் பணம் திரும்பக் கோரிக்கை பரிசீலனையில் உள்ளது.'
+          : 'Your refund request is being processed.'),
       icon: 'return-up-back-outline'
     };
   }
-  if (lowerMsg.includes('payment received') || lowerMsg.includes('payment successful') || lowerType.includes('payment_success')) {
+  if (
+    lowerMsg.includes('payment received') ||
+    lowerMsg.includes('payment successful') ||
+    lowerType.includes('payment_success')
+  ) {
     return {
       title: isGenericTitle ? (isTa ? 'கட்டணம் வெற்றிகரமானது' : 'Payment Successful') : rawTitle,
       message: rawMsg,
@@ -208,38 +219,77 @@ export function resolveNotificationPresentation(
       icon: 'close-circle-outline'
     };
   }
-  if (lowerMsg.includes('ticket cancelled') || lowerMsg.includes('queue cancelled') || lowerMsg.includes('cancelled') || lowerType.includes('cancel')) {
+  if (
+    lowerMsg.includes('ticket cancelled') ||
+    lowerMsg.includes('queue cancelled') ||
+    lowerMsg.includes('cancelled') ||
+    lowerType.includes('cancel')
+  ) {
     return {
       title: isGenericTitle ? (isTa ? 'வரிசை ரத்து செய்யப்பட்டது' : 'Queue Cancelled') : rawTitle,
-      message: rawMsg || (isTa ? 'உங்கள் வரிசைச் சீட்டு ரத்து செய்யப்பட்டது.' : 'Your queue ticket has been cancelled.'),
+      message:
+        rawMsg ||
+        (isTa ? 'உங்கள் வரிசைச் சீட்டு ரத்து செய்யப்பட்டது.' : 'Your queue ticket has been cancelled.'),
       icon: 'close-circle-outline'
     };
   }
-  if (lowerMsg.includes('service completed') || lowerMsg.includes('completed') || lowerType.includes('completed')) {
+  if (
+    lowerMsg.includes('service completed') ||
+    lowerMsg.includes('completed') ||
+    lowerType.includes('completed')
+  ) {
     return {
       title: isGenericTitle ? (isTa ? 'சேவை முடிந்தது' : 'Service Completed') : rawTitle,
-      message: rawMsg || (isTa ? 'உங்கள் சேவை வெற்றிகரமாக முடிந்தது.' : 'Your service has been completed.'),
+      message:
+        rawMsg || (isTa ? 'உங்கள் சேவை வெற்றிகரமாக முடிந்தது.' : 'Your service has been completed.'),
       icon: 'cut-outline'
     };
   }
-  if (lowerMsg.includes('queue ticket confirmed') || lowerMsg.includes('joined') || lowerType.includes('queue_join')) {
+  if (
+    lowerMsg.includes('queue ticket confirmed') ||
+    lowerMsg.includes('joined') ||
+    lowerType.includes('queue_join')
+  ) {
     return {
-      title: isGenericTitle ? (isTa ? 'வரிசைச் சீட்டு உறுதிப்படுத்தப்பட்டது' : 'Queue Ticket Confirmed') : rawTitle,
-      message: rawMsg || (isTa ? 'சலூன் வரிசையில் வெற்றிகரமாக இணைந்துவிட்டீர்கள்.' : 'You have successfully joined the salon queue.'),
+      title: isGenericTitle
+        ? isTa
+          ? 'வரிசைச் சீட்டு உறுதிப்படுத்தப்பட்டது'
+          : 'Queue Ticket Confirmed'
+        : rawTitle,
+      message:
+        rawMsg ||
+        (isTa
+          ? 'சலூன் வரிசையில் வெற்றிகரமாக இணைந்துவிட்டீர்கள்.'
+          : 'You have successfully joined the salon queue.'),
       icon: 'ticket-outline'
     };
   }
-  if (lowerMsg.includes('reward') || lowerMsg.includes('referral') || lowerType.includes('reward') || lowerType.includes('referral')) {
+  if (
+    lowerMsg.includes('reward') ||
+    lowerMsg.includes('referral') ||
+    lowerType.includes('reward') ||
+    lowerType.includes('referral')
+  ) {
     return {
       title: isGenericTitle ? (isTa ? 'வெகுமதி கிடைத்தது' : 'Reward Received') : rawTitle,
-      message: rawMsg || (isTa ? 'உங்கள் வெகுமதி பணப்பையில் சேர்க்கப்பட்டது.' : 'Your reward has been credited to your wallet.'),
+      message:
+        rawMsg ||
+        (isTa
+          ? 'உங்கள் வெகுமதி பணப்பையில் சேர்க்கப்பட்டது.'
+          : 'Your reward has been credited to your wallet.'),
       icon: 'gift-outline'
     };
   }
   if (lowerMsg.includes('appointment confirmed') || lowerType.includes('appointment_confirmed')) {
     return {
-      title: isGenericTitle ? (isTa ? 'முன்பதிவு உறுதிப்படுத்தப்பட்டது' : 'Appointment Confirmed') : rawTitle,
-      message: rawMsg || (isTa ? 'உங்கள் முன்பதிவு உறுதிப்படுத்தப்பட்டது.' : 'Your appointment has been confirmed.'),
+      title: isGenericTitle
+        ? isTa
+          ? 'முன்பதிவு உறுதிப்படுத்தப்பட்டது'
+          : 'Appointment Confirmed'
+        : rawTitle,
+      message:
+        rawMsg ||
+        (isTa ? 'உங்கள் முன்பதிவு உறுதிப்படுத்தப்பட்டது.' : 'Your appointment has been confirmed.'),
       icon: 'calendar-outline'
     };
   }
@@ -295,7 +345,10 @@ function startOfLocalDay(date: Date): number {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 }
 
-export function getNotificationGroupKey(createdAtIso: string, now: Date = new Date()): NotificationGroupKey {
+export function getNotificationGroupKey(
+  createdAtIso: string,
+  now: Date = new Date()
+): NotificationGroupKey {
   const ts = Date.parse(createdAtIso);
   if (Number.isNaN(ts)) return 'earlier';
   const dayStart = startOfLocalDay(new Date(ts));
@@ -405,7 +458,11 @@ export function enrichAndFilterNotifications(params: {
 
   const enriched: EnrichedNotification[] = deduped
     .map(row => {
-      const category = classifyNotificationCategory(row.type, `${row.title} ${row.message}`, row.metadata);
+      const category = classifyNotificationCategory(
+        row.type,
+        `${row.title} ${row.message}`,
+        row.metadata
+      );
       const presentation = resolveNotificationPresentation(row, category, language);
       const action = getCategoryAction(category);
       const salonName =
@@ -417,9 +474,7 @@ export function enrichAndFilterNotifications(params: {
             ? row.metadata.salon_name.trim()
             : null;
       const eventKey =
-        row.metadata && typeof row.metadata.event_key === 'string'
-          ? row.metadata.event_key
-          : null;
+        row.metadata && typeof row.metadata.event_key === 'string' ? row.metadata.event_key : null;
 
       return {
         ...row,

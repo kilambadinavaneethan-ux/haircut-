@@ -16,8 +16,7 @@ function required(name: string): string {
 
 function getWebhookSecret(): string {
   return (
-    Deno.env.get('RAZORPAY_WALLET_WEBHOOK_SECRET')?.trim() ||
-    required('RAZORPAY_WEBHOOK_SECRET')
+    Deno.env.get('RAZORPAY_WALLET_WEBHOOK_SECRET')?.trim() || required('RAZORPAY_WEBHOOK_SECRET')
   );
 }
 
@@ -30,10 +29,18 @@ function detectEnvironment(): 'development' | 'staging' | 'production' {
 
 function sanitizeWebhookPayload(event: Record<string, unknown>): Record<string, unknown> {
   const payload = (event.payload || {}) as Record<string, unknown>;
-  const payment = ((payload.payment as Record<string, unknown> | undefined)?.entity || {}) as Record<string, unknown>;
-  const refund = ((payload.refund as Record<string, unknown> | undefined)?.entity || {}) as Record<string, unknown>;
-  const dispute = ((payload.dispute as Record<string, unknown> | undefined)?.entity || {}) as Record<string, unknown>;
-  const order = ((payload.order as Record<string, unknown> | undefined)?.entity || {}) as Record<string, unknown>;
+  const payment = ((payload.payment as Record<string, unknown> | undefined)?.entity ||
+    {}) as Record<string, unknown>;
+  const refund = ((payload.refund as Record<string, unknown> | undefined)?.entity || {}) as Record<
+    string,
+    unknown
+  >;
+  const dispute = ((payload.dispute as Record<string, unknown> | undefined)?.entity ||
+    {}) as Record<string, unknown>;
+  const order = ((payload.order as Record<string, unknown> | undefined)?.entity || {}) as Record<
+    string,
+    unknown
+  >;
   return {
     event: event.event ?? 'unknown',
     created_at: event.created_at ?? null,
@@ -107,7 +114,7 @@ Deno.serve(async req => {
     const hasSecret = Boolean(Deno.env.get('RAZORPAY_KEY_SECRET')?.trim());
     const hasWebhookSecret = Boolean(
       Deno.env.get('RAZORPAY_WALLET_WEBHOOK_SECRET')?.trim() ||
-        Deno.env.get('RAZORPAY_WEBHOOK_SECRET')?.trim()
+      Deno.env.get('RAZORPAY_WEBHOOK_SECRET')?.trim()
     );
     return reply({
       ok: true,
@@ -138,10 +145,14 @@ Deno.serve(async req => {
       const event = JSON.parse(rawBody) as Record<string, unknown>;
       const eventType = String(event.event || 'unknown');
       const payload = (event.payload || {}) as Record<string, unknown>;
-      const payment = ((payload.payment as Record<string, unknown> | undefined)?.entity || {}) as Record<string, unknown>;
-      const refund = ((payload.refund as Record<string, unknown> | undefined)?.entity || {}) as Record<string, unknown>;
-      const dispute = ((payload.dispute as Record<string, unknown> | undefined)?.entity || {}) as Record<string, unknown>;
-      const order = ((payload.order as Record<string, unknown> | undefined)?.entity || {}) as Record<string, unknown>;
+      const payment = ((payload.payment as Record<string, unknown> | undefined)?.entity ||
+        {}) as Record<string, unknown>;
+      const refund = ((payload.refund as Record<string, unknown> | undefined)?.entity ||
+        {}) as Record<string, unknown>;
+      const dispute = ((payload.dispute as Record<string, unknown> | undefined)?.entity ||
+        {}) as Record<string, unknown>;
+      const order = ((payload.order as Record<string, unknown> | undefined)?.entity ||
+        {}) as Record<string, unknown>;
 
       const headerEventId = req.headers.get('x-razorpay-event-id')?.trim();
       const fallbackId = [
@@ -151,14 +162,28 @@ Deno.serve(async req => {
       ].join(':');
       const eventId = headerEventId || fallbackId;
 
-      const paymentId = payment.id ? String(payment.id) : refund.payment_id ? String(refund.payment_id) : dispute.payment_id ? String(dispute.payment_id) : null;
-      const rzpOrderId = payment.order_id ? String(payment.order_id) : order.id ? String(order.id) : null;
+      const paymentId = payment.id
+        ? String(payment.id)
+        : refund.payment_id
+          ? String(refund.payment_id)
+          : dispute.payment_id
+            ? String(dispute.payment_id)
+            : null;
+      const rzpOrderId = payment.order_id
+        ? String(payment.order_id)
+        : order.id
+          ? String(order.id)
+          : null;
       const refundId = refund.id ? String(refund.id) : null;
       const disputeId = dispute.id ? String(dispute.id) : null;
-      const amountPaise = Number.isFinite(Number(payment.amount ?? refund.amount ?? dispute.amount ?? order.amount))
+      const amountPaise = Number.isFinite(
+        Number(payment.amount ?? refund.amount ?? dispute.amount ?? order.amount)
+      )
         ? Number(payment.amount ?? refund.amount ?? dispute.amount ?? order.amount)
         : null;
-      const currency = String(payment.currency ?? refund.currency ?? order.currency ?? 'INR').toUpperCase();
+      const currency = String(
+        payment.currency ?? refund.currency ?? order.currency ?? 'INR'
+      ).toUpperCase();
 
       // Atomic DB claim — NEVER treats unrelated DB errors as duplicate!
       const { data: claim, error: claimErr } = await admin.rpc('claim_webhook_event', {
@@ -206,7 +231,11 @@ Deno.serve(async req => {
           if (rzpOrderId) {
             await admin
               .from('wallet_topups')
-              .update({ status: 'pending', razorpay_payment_id: paymentId, updated_at: new Date().toISOString() })
+              .update({
+                status: 'pending',
+                razorpay_payment_id: paymentId,
+                updated_at: new Date().toISOString()
+              })
               .eq('razorpay_order_id', rzpOrderId)
               .eq('status', 'created');
           }
@@ -263,7 +292,9 @@ Deno.serve(async req => {
             const fetched = await razorFetch(`orders/${rzpOrderId}/payments`);
             const captured = (fetched?.items || []).find(
               (p: { status?: string; amount?: number; currency?: string }) =>
-                p.status === 'captured' && Number(p.amount) === Number(topup.amount_paise) && String(p.currency).toUpperCase() === 'INR'
+                p.status === 'captured' &&
+                Number(p.amount) === Number(topup.amount_paise) &&
+                String(p.currency).toUpperCase() === 'INR'
             );
             if (!captured?.id) {
               throw new Error('No captured payment found for order.paid yet');
@@ -298,7 +329,11 @@ Deno.serve(async req => {
               .eq('razorpay_order_id', rzpOrderId)
               .neq('status', 'captured');
           }
-        } else if (eventType === 'refund.created' || eventType === 'refund.processed' || eventType === 'refund.failed') {
+        } else if (
+          eventType === 'refund.created' ||
+          eventType === 'refund.processed' ||
+          eventType === 'refund.failed'
+        ) {
           if (paymentId && refundId && amountPaise && amountPaise > 0) {
             const refundState =
               eventType === 'refund.processed'
@@ -306,12 +341,15 @@ Deno.serve(async req => {
                 : eventType === 'refund.failed'
                   ? 'failed'
                   : 'created';
-            const { data: refRes, error: refErr } = await admin.rpc('record_wallet_topup_refund_atomic', {
-              p_payment_id: paymentId,
-              p_refund_id: refundId,
-              p_amount_paise: amountPaise,
-              p_refund_status: refundState
-            });
+            const { data: refRes, error: refErr } = await admin.rpc(
+              'record_wallet_topup_refund_atomic',
+              {
+                p_payment_id: paymentId,
+                p_refund_id: refundId,
+                p_amount_paise: amountPaise,
+                p_refund_status: refundState
+              }
+            );
             if (refErr) throw refErr;
             if (refRes?.reconciliation_required) {
               await admin.rpc('complete_webhook_event', {
@@ -393,18 +431,21 @@ Deno.serve(async req => {
 
     const [{ data: settings }, { data: webhookCfg }] = await Promise.all([
       admin.from('wallet_settings').select('*').eq('id', 1).single(),
-      admin.from('webhook_control_settings').select('wallet_recharge_enabled, maintenance_mode').eq('id', 1).maybeSingle()
+      admin
+        .from('webhook_control_settings')
+        .select('wallet_recharge_enabled, maintenance_mode')
+        .eq('id', 1)
+        .maybeSingle()
     ]);
 
     const isNewRecharge = action === 'create_order';
     if (
       !settings ||
       settings.operating_mode === 'free' ||
-      (isNewRecharge && (
-        !settings.recharge_enabled ||
-        webhookCfg?.maintenance_mode === true ||
-        webhookCfg?.wallet_recharge_enabled === false
-      ))
+      (isNewRecharge &&
+        (!settings.recharge_enabled ||
+          webhookCfg?.maintenance_mode === true ||
+          webhookCfg?.wallet_recharge_enabled === false))
     ) {
       return reply(
         { error: 'Wallet recharge is temporarily unavailable.', code: 'RECHARGE_DISABLED' },
@@ -426,7 +467,10 @@ Deno.serve(async req => {
 
       await admin
         .from('customer_wallets')
-        .upsert({ customer_id: userId, environment: env }, { onConflict: 'customer_id,environment' });
+        .upsert(
+          { customer_id: userId, environment: env },
+          { onConflict: 'customer_id,environment' }
+        );
 
       const { data: wallet } = await admin
         .from('customer_wallets')
@@ -438,7 +482,10 @@ Deno.serve(async req => {
       if (!wallet || wallet.status !== 'active') {
         return reply({ error: 'Wallet is not active.' }, 403);
       }
-      if (wallet.cash_paise + wallet.credits_paise + wallet.gift_card_paise + amountPaise > settings.max_wallet_balance_paise) {
+      if (
+        wallet.cash_paise + wallet.credits_paise + wallet.gift_card_paise + amountPaise >
+        settings.max_wallet_balance_paise
+      ) {
         return reply({ error: 'Maximum wallet balance limit exceeded.' }, 400);
       }
 

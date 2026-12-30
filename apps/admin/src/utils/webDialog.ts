@@ -17,7 +17,7 @@ function getPalette() {
     typeof window !== 'undefined' &&
     Boolean(
       document.documentElement.classList.contains('dark') ||
-        window.matchMedia?.('(prefers-color-scheme: dark)').matches
+      window.matchMedia?.('(prefers-color-scheme: dark)').matches
     );
   return isDark ? POPUP_THEME.dark : POPUP_THEME.light;
 }
@@ -89,7 +89,8 @@ function openTrimlyWebDialog(opts: WebDialogOptions): Promise<{ ok: boolean; val
     }
 
     const row = document.createElement('div');
-    row.style.cssText = 'display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px';
+    row.style.cssText =
+      'display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px';
 
     const finish = (ok: boolean) => {
       document.removeEventListener('keydown', onKeyDown, true);

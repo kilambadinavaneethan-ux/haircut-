@@ -38,10 +38,10 @@ export async function syncFavouriteSalon(
   if (add) {
     const { error } = await client
       .from('customer_favourites')
-      .upsert(
-        { customer_id: customerId, shop_id: shopId } as never,
-        { onConflict: 'customer_id,shop_id', ignoreDuplicates: true }
-      );
+      .upsert({ customer_id: customerId, shop_id: shopId } as never, {
+        onConflict: 'customer_id,shop_id',
+        ignoreDuplicates: true
+      });
     if (error) throw new Error(error.message);
   } else {
     const { error } = await client
@@ -73,10 +73,7 @@ export async function fetchFavouriteStylists(
   }>;
 
   const barberIds = Array.from(new Set(savedRows.map(r => r.barber_id)));
-  const { data: barberRows } = await client
-    .from('barbers')
-    .select('*')
-    .in('id', barberIds);
+  const { data: barberRows } = await client.from('barbers').select('*').in('id', barberIds);
 
   const barbersMap = new Map<string, Barber>();
   if (Array.isArray(barberRows)) {
@@ -154,16 +151,14 @@ export async function syncFavouriteStylist(
 ): Promise<void> {
   const client = getSupabaseClient();
   if (add) {
-    const { error } = await client
-      .from('customer_favourite_stylists' as never)
-      .upsert(
-        {
-          customer_id: customerId,
-          barber_id: barberId,
-          shop_id: shopId
-        } as never,
-        { onConflict: 'customer_id,barber_id', ignoreDuplicates: true }
-      );
+    const { error } = await client.from('customer_favourite_stylists' as never).upsert(
+      {
+        customer_id: customerId,
+        barber_id: barberId,
+        shop_id: shopId
+      } as never,
+      { onConflict: 'customer_id,barber_id', ignoreDuplicates: true }
+    );
     if (error) throw new Error(error.message);
   } else {
     const { error } = await client
@@ -221,9 +216,7 @@ export async function upsertFavouriteAlert(
   return data as unknown as FavouriteAlertPreference;
 }
 
-export async function fetchStartingPricesAndServicesForShops(
-  shopIds: readonly string[]
-): Promise<{
+export async function fetchStartingPricesAndServicesForShops(shopIds: readonly string[]): Promise<{
   startingPriceMap: Record<string, number>;
   serviceNamesMap: Record<string, string[]>;
 }> {
@@ -311,13 +304,22 @@ export async function fetchBookAgainContext(
       .maybeSingle()
   ]);
 
-  const qTyped = qRow as { service_name?: string; barber_id?: string | null; created_at?: string } | null;
-  const aTyped = aRow as { service_name?: string; barber_id?: string | null; created_at?: string } | null;
+  const qTyped = qRow as {
+    service_name?: string;
+    barber_id?: string | null;
+    created_at?: string;
+  } | null;
+  const aTyped = aRow as {
+    service_name?: string;
+    barber_id?: string | null;
+    created_at?: string;
+  } | null;
 
   if (!qTyped && !aTyped) return null;
 
   const useAppt =
-    aTyped && (!qTyped || Date.parse(aTyped.created_at ?? '') > Date.parse(qTyped.created_at ?? ''));
+    aTyped &&
+    (!qTyped || Date.parse(aTyped.created_at ?? '') > Date.parse(qTyped.created_at ?? ''));
   const chosen = useAppt ? aTyped! : qTyped!;
   const serviceNames = (chosen.service_name || '')
     .split(',')

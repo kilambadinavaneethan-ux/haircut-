@@ -116,12 +116,7 @@ export function NavigationPreferencesSection() {
         }
       />
       <SettingsRow icon="refresh-outline" title="Reset Navigation Defaults" isLast>
-        <Button
-          label="Reset to Defaults"
-          variant="outline"
-          size="sm"
-          onPress={resetPreferences}
-        />
+        <Button label="Reset to Defaults" variant="outline" size="sm" onPress={resetPreferences} />
       </SettingsRow>
     </SettingsSection>
   );

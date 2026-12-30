@@ -22,9 +22,15 @@ import {
 const ROOT_DIR = path.resolve(__dirname, '../../..');
 
 test('Trimmly Score validates weights sum to 100% and normalizes missing metrics without 0/100 penalties', () => {
-  assert.equal(validateWeightsTotal100(DEFAULT_SALON_SCORE_WEIGHTS as unknown as Record<string, number>), true);
   assert.equal(
-    validateWeightsTotal100({ ...DEFAULT_SALON_SCORE_WEIGHTS, service_quality: 40 } as unknown as Record<string, number>),
+    validateWeightsTotal100(DEFAULT_SALON_SCORE_WEIGHTS as unknown as Record<string, number>),
+    true
+  );
+  assert.equal(
+    validateWeightsTotal100({
+      ...DEFAULT_SALON_SCORE_WEIGHTS,
+      service_quality: 40
+    } as unknown as Record<string, number>),
     false
   );
 
@@ -156,9 +162,7 @@ test('Staff professional score and nearby comparison (>= 5 peers) calculate accu
   };
 
   // Fewer than 5 peers -> not eligible
-  const tooFew = computeNearbyComparison(target, [
-    { ...target, shopId: 's1', trimlyScore: 80 }
-  ], 5);
+  const tooFew = computeNearbyComparison(target, [{ ...target, shopId: 's1', trimlyScore: 80 }], 5);
   assert.equal(tooFew.eligible, false);
 
   // 5 peers -> eligible and ranked #1
@@ -185,7 +189,10 @@ test('Admin RBAC enforces review_admin, read_only_analyst, finance_admin, and su
 
 test('SQL migrations enforce uniqueness, lifetime rewards, and setup_all.sql parity', () => {
   const m2 = fs.readFileSync(
-    path.join(ROOT_DIR, 'supabase/migrations/20261217000002_trimly_trust_rewards_and_performance.sql'),
+    path.join(
+      ROOT_DIR,
+      'supabase/migrations/20261217000002_trimly_trust_rewards_and_performance.sql'
+    ),
     'utf8'
   );
   const m3 = fs.readFileSync(

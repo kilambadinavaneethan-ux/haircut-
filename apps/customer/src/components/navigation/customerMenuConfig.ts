@@ -68,10 +68,34 @@ export const FLOATING_MENU_SECTIONS: readonly FloatingMenuSectionConfig[] = [
     titleEn: 'MY ACTIVITY',
     titleTa: 'என் செயல்பாடுகள்',
     items: [
-      { key: 'bookings', labelEn: 'My Bookings', labelTa: 'என் முன்பதிவுகள்', icon: 'calendar-outline', activeIcon: 'calendar' },
-      { key: 'live_queue', labelEn: 'Live Queue', labelTa: 'நேரடி வரிசை', icon: 'time-outline', activeIcon: 'time' },
-      { key: 'favourites', labelEn: 'Favourite Salons', labelTa: 'விருப்பமான சலூன்கள்', icon: 'heart-outline', activeIcon: 'heart' },
-      { key: 'notifications', labelEn: 'Notifications', labelTa: 'அறிவிப்புகள்', icon: 'notifications-outline', activeIcon: 'notifications' }
+      {
+        key: 'bookings',
+        labelEn: 'My Bookings',
+        labelTa: 'என் முன்பதிவுகள்',
+        icon: 'calendar-outline',
+        activeIcon: 'calendar'
+      },
+      {
+        key: 'live_queue',
+        labelEn: 'Live Queue',
+        labelTa: 'நேரடி வரிசை',
+        icon: 'time-outline',
+        activeIcon: 'time'
+      },
+      {
+        key: 'favourites',
+        labelEn: 'Favourite Salons',
+        labelTa: 'விருப்பமான சலூன்கள்',
+        icon: 'heart-outline',
+        activeIcon: 'heart'
+      },
+      {
+        key: 'notifications',
+        labelEn: 'Notifications',
+        labelTa: 'அறிவிப்புகள்',
+        icon: 'notifications-outline',
+        activeIcon: 'notifications'
+      }
     ]
   },
   {
@@ -79,10 +103,34 @@ export const FLOATING_MENU_SECTIONS: readonly FloatingMenuSectionConfig[] = [
     titleEn: 'WALLET & REWARDS',
     titleTa: 'பணப்பை & வெகுமதிகள்',
     items: [
-      { key: 'wallet', labelEn: 'My Wallet', labelTa: 'என் பணப்பை', icon: 'wallet-outline', activeIcon: 'wallet' },
-      { key: 'rewards', labelEn: 'Rewards & Offers', labelTa: 'வெகுமதிகள் & சலுகைகள்', icon: 'sparkles-outline', activeIcon: 'sparkles' },
-      { key: 'refer', labelEn: 'Refer & Earn', labelTa: 'பரிந்துரை & சம்பாதி', icon: 'gift-outline', activeIcon: 'gift' },
-      { key: 'transactions', labelEn: 'Transaction History', labelTa: 'பரிவர்த்தனை வரலாறு', icon: 'receipt-outline', activeIcon: 'receipt' }
+      {
+        key: 'wallet',
+        labelEn: 'My Wallet',
+        labelTa: 'என் பணப்பை',
+        icon: 'wallet-outline',
+        activeIcon: 'wallet'
+      },
+      {
+        key: 'rewards',
+        labelEn: 'Rewards & Offers',
+        labelTa: 'வெகுமதிகள் & சலுகைகள்',
+        icon: 'sparkles-outline',
+        activeIcon: 'sparkles'
+      },
+      {
+        key: 'refer',
+        labelEn: 'Refer & Earn',
+        labelTa: 'பரிந்துரை & சம்பாதி',
+        icon: 'gift-outline',
+        activeIcon: 'gift'
+      },
+      {
+        key: 'transactions',
+        labelEn: 'Transaction History',
+        labelTa: 'பரிவர்த்தனை வரலாறு',
+        icon: 'receipt-outline',
+        activeIcon: 'receipt'
+      }
     ]
   },
   {
@@ -90,10 +138,34 @@ export const FLOATING_MENU_SECTIONS: readonly FloatingMenuSectionConfig[] = [
     titleEn: 'PREFERENCES',
     titleTa: 'விருப்பங்கள்',
     items: [
-      { key: 'appearance', labelEn: 'Appearance & Motion', labelTa: 'Appearance & Motion', icon: 'color-wand-outline', activeIcon: 'color-wand' },
-      { key: 'privacy', labelEn: 'Privacy & Security', labelTa: 'Privacy & Security', icon: 'shield-checkmark-outline', activeIcon: 'shield-checkmark' },
-      { key: 'support', labelEn: 'Help & Support', labelTa: 'Help & Support', icon: 'help-circle-outline', activeIcon: 'help-circle' },
-      { key: 'about', labelEn: 'About Trimmly', labelTa: 'About Trimmly', icon: 'information-circle-outline', activeIcon: 'information-circle' }
+      {
+        key: 'appearance',
+        labelEn: 'Appearance & Motion',
+        labelTa: 'Appearance & Motion',
+        icon: 'color-wand-outline',
+        activeIcon: 'color-wand'
+      },
+      {
+        key: 'privacy',
+        labelEn: 'Privacy & Security',
+        labelTa: 'Privacy & Security',
+        icon: 'shield-checkmark-outline',
+        activeIcon: 'shield-checkmark'
+      },
+      {
+        key: 'support',
+        labelEn: 'Help & Support',
+        labelTa: 'Help & Support',
+        icon: 'help-circle-outline',
+        activeIcon: 'help-circle'
+      },
+      {
+        key: 'about',
+        labelEn: 'About Trimmly',
+        labelTa: 'About Trimmly',
+        icon: 'information-circle-outline',
+        activeIcon: 'information-circle'
+      }
     ]
   }
 ] as const;

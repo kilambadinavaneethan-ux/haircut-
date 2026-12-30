@@ -1,12 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import {
-  Animated,
-  Easing,
-  type StyleProp,
-  StyleSheet,
-  View,
-  type ViewStyle
-} from 'react-native';
+import { Animated, Easing, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useTheme } from '../theme';
 import { MOTION_DURATIONS, MOTION_PALETTE } from './motionConfig';
 import { useIsAppActive, useReducedMotion } from './useMotionPreferences';

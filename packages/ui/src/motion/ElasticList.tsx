@@ -1,9 +1,5 @@
 import React from 'react';
-import {
-  Platform,
-  ScrollView,
-  type ScrollViewProps
-} from 'react-native';
+import { Platform, ScrollView, type ScrollViewProps } from 'react-native';
 
 export interface ElasticListProps extends ScrollViewProps {
   children: React.ReactNode;

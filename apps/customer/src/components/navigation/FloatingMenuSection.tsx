@@ -63,7 +63,9 @@ export function FloatingMenuSection({
 
   return (
     <View style={styles.section}>
-      {showTopDivider ? <View style={[styles.divider, { backgroundColor: palette.divider }]} /> : null}
+      {showTopDivider ? (
+        <View style={[styles.divider, { backgroundColor: palette.divider }]} />
+      ) : null}
       <TouchableOpacity
         onPress={onToggleExpand}
         activeOpacity={0.75}

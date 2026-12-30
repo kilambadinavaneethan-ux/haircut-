@@ -161,62 +161,59 @@ function ThemeOptionTile({
   return (
     <Animated.View style={[styles.tileOuter, { transform: [{ scale: pressScale }] }]}>
       <View ref={cardRef} style={{ flex: 1 }}>
-      <Pressable
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
-        onPress={handlePress}
-        accessibilityRole="radio"
-        accessibilityState={{ selected }}
-        accessibilityLabel={language === 'ta' ? option.labelTa : option.labelEn}
-        style={[
-          styles.card,
-          {
-            backgroundColor: theme.colors.surface,
-            borderColor: selected ? '#E4BA68' : theme.colors.border
-          }
-        ]}
-      >
-        <Animated.View
-          pointerEvents="none"
+        <Pressable
+          onPressIn={handlePressIn}
+          onPressOut={handlePressOut}
+          onPress={handlePress}
+          accessibilityRole="radio"
+          accessibilityState={{ selected }}
+          accessibilityLabel={language === 'ta' ? option.labelTa : option.labelEn}
           style={[
-            styles.checkBadge,
-            { opacity: checkScale, transform: [{ scale: checkScale }] }
+            styles.card,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: selected ? '#E4BA68' : theme.colors.border
+            }
           ]}
         >
-          <Ionicons name="checkmark" size={12} color="#241914" />
-        </Animated.View>
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.checkBadge, { opacity: checkScale, transform: [{ scale: checkScale }] }]}
+          >
+            <Ionicons name="checkmark" size={12} color="#241914" />
+          </Animated.View>
 
-        <MiniPreview kind={option.key} />
+          <MiniPreview kind={option.key} />
 
-        <Animated.View style={{ transform: [{ scale: iconPop }] }}>
-          <Ionicons
-            name={option.icon}
-            size={18}
-            color={selected ? '#E4BA68' : theme.colors.textSecondary}
-            style={styles.icon}
-          />
-        </Animated.View>
+          <Animated.View style={{ transform: [{ scale: iconPop }] }}>
+            <Ionicons
+              name={option.icon}
+              size={18}
+              color={selected ? '#E4BA68' : theme.colors.textSecondary}
+              style={styles.icon}
+            />
+          </Animated.View>
 
-        <AppText
-          variant="micro"
-          weight={selected ? '800' : '600'}
-          align="center"
-          numberOfLines={2}
-        >
-          {language === 'ta' ? option.labelTa : option.labelEn}
-        </AppText>
+          <AppText
+            variant="micro"
+            weight={selected ? '800' : '600'}
+            align="center"
+            numberOfLines={2}
+          >
+            {language === 'ta' ? option.labelTa : option.labelEn}
+          </AppText>
 
-        {/* Reserve consistent height on all 3 tiles so there is zero vertical shift */}
-        <AppText
-          variant="micro"
-          color="muted"
-          align="center"
-          numberOfLines={1}
-          style={[styles.subLabel, !option.subEn && styles.subHidden]}
-        >
-          {option.subEn ? (language === 'ta' ? option.subTa : option.subEn) : ' '}
-        </AppText>
-      </Pressable>
+          {/* Reserve consistent height on all 3 tiles so there is zero vertical shift */}
+          <AppText
+            variant="micro"
+            color="muted"
+            align="center"
+            numberOfLines={1}
+            style={[styles.subLabel, !option.subEn && styles.subHidden]}
+          >
+            {option.subEn ? (language === 'ta' ? option.subTa : option.subEn) : ' '}
+          </AppText>
+        </Pressable>
       </View>
     </Animated.View>
   );

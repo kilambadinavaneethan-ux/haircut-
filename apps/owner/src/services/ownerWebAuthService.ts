@@ -18,10 +18,18 @@ export async function getCurrentOwnerSession(): Promise<OwnerSessionUser | null>
   } = await supabase.auth.getSession();
 
   if (!session?.user) return null;
-  const { data, error } = await supabase.from('profiles')
-    .select('role, account_state').eq('id', session.user.id).single();
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('role, account_state')
+    .eq('id', session.user.id)
+    .single();
   const profile = data as { role: string; account_state: string | null } | null;
-  if (error || !profile || profile.role !== 'owner' || (profile.account_state ?? 'active') !== 'active') {
+  if (
+    error ||
+    !profile ||
+    profile.role !== 'owner' ||
+    (profile.account_state ?? 'active') !== 'active'
+  ) {
     return null;
   }
   return { id: session.user.id, email: session.user.email || '' };

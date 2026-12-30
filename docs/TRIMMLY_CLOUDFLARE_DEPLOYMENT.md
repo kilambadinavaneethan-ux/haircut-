@@ -27,11 +27,11 @@ Open `http://localhost:4174`. Use `npm.cmd run dev:website` for interactive deve
 3. Repeat the setup once per project using the same repository and an independent production branch setting, variables and build output. Select the manual framework preset. Leave Root directory empty to build at the repository root, where npm workspaces, lockfile and .npmrc live. Do not enter the website folder as root.
 4. Use the current build image with monorepo support. Set `NODE_VERSION` to a tested Node release supported by that image. Local development uses Node 24.22.3. Retain dev dependencies for TypeScript and Vite. See [build configuration](https://developers.cloudflare.com/pages/configuration/build-configuration/) and [tool version controls](https://developers.cloudflare.com/pages/configuration/build-image/).
 
-| Proposed project | Root | Build command | Output directory | Final host |
-| --- | --- | --- | --- | --- |
-| trimmly-website | Repository root | `npm run build:shared && npm run build:website` | `apps/website/dist` | trimmly.in |
-| trimmly-owner | Repository root | `npm run build:shared && npm run build:owner` | `apps/owner/dist` | owner.trimmly.in |
-| trimmly-admin | Repository root | `npm run build:shared && npm run build:admin` | `apps/admin/dist` | admin.trimmly.in |
+| Proposed project | Root            | Build command                                   | Output directory    | Final host       |
+| ---------------- | --------------- | ----------------------------------------------- | ------------------- | ---------------- |
+| trimmly-website  | Repository root | `npm run build:shared && npm run build:website` | `apps/website/dist` | trimmly.in       |
+| trimmly-owner    | Repository root | `npm run build:shared && npm run build:owner`   | `apps/owner/dist`   | owner.trimmly.in |
+| trimmly-admin    | Repository root | `npm run build:shared && npm run build:admin`   | `apps/admin/dist`   | admin.trimmly.in |
 
 Record assigned project URLs from Cloudflare. Names above are suggestions. Configure the two dashboards using the [dashboard guide](TRIMMLY_DASHBOARD_DEPLOYMENT.md). Keep production branch auto-deployment off until an approved release process is established. Limit preview branches to trusted contributors. See [branch controls](https://developers.cloudflare.com/pages/configuration/branch-build-controls/).
 
@@ -39,18 +39,18 @@ Record assigned project URLs from Cloudflare. Names above are suggestions. Confi
 
 Use **Settings → Variables and Secrets** for the website project. Keep Production and Preview separate. Values are embedded at build time, so redeploy after approved changes. Start with all optional integrations off. See [website example](../apps/website/.env.example), [settings](../apps/website/src/settings.ts) and [build checks](../apps/website/vite.config.ts).
 
-| Variable | Preview | Production after approval |
-| --- | --- | --- |
-| `VITE_APP_ENV` | `staging` | `production` |
-| `WEBSITE_PRODUCTION_BRANCH` | Approved production branch name | Same literal name as Cloudflare's production branch |
-| `WEBSITE_ARTWORK_APPROVED` | `false` | Set `true` only after commercial rights and all public images have been approved. Production build otherwise stops. |
-| `VITE_ENABLE_PUBLIC_INDEXING` | `false` | `false` until apex HTTPS and content review pass. Then `true` and rebuild. |
-| `VITE_SUPABASE_URL` | Empty or `https://xqkpasezsdcjezwojpbc.supabase.co` | Empty or approved `https://wdmnmkhtavqgfgcnxpdd.supabase.co` |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | Empty or matching staging publishable key | Empty or matching production publishable key |
-| `VITE_ENABLE_ENQUIRIES` | `false` until staged backend is tested | `false` until approved and verified |
-| `VITE_TURNSTILE_SITE_KEY` | Empty or separate staging site key | Approved public key for the exact live host |
-| `VITE_OWNER_LOGIN_VERIFIED` | `false` | Set `true` only after owner login and recovery work |
-| `VITE_PLAY_STORE_URL`, `VITE_APP_STORE_URL` | Empty | Verified individual listing URLs only |
+| Variable                                    | Preview                                             | Production after approval                                                                                           |
+| ------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `VITE_APP_ENV`                              | `staging`                                           | `production`                                                                                                        |
+| `WEBSITE_PRODUCTION_BRANCH`                 | Approved production branch name                     | Same literal name as Cloudflare's production branch                                                                 |
+| `WEBSITE_ARTWORK_APPROVED`                  | `false`                                             | Set `true` only after commercial rights and all public images have been approved. Production build otherwise stops. |
+| `VITE_ENABLE_PUBLIC_INDEXING`               | `false`                                             | `false` until apex HTTPS and content review pass. Then `true` and rebuild.                                          |
+| `VITE_SUPABASE_URL`                         | Empty or `https://xqkpasezsdcjezwojpbc.supabase.co` | Empty or approved `https://wdmnmkhtavqgfgcnxpdd.supabase.co`                                                        |
+| `VITE_SUPABASE_PUBLISHABLE_KEY`             | Empty or matching staging publishable key           | Empty or matching production publishable key                                                                        |
+| `VITE_ENABLE_ENQUIRIES`                     | `false` until staged backend is tested              | `false` until approved and verified                                                                                 |
+| `VITE_TURNSTILE_SITE_KEY`                   | Empty or separate staging site key                  | Approved public key for the exact live host                                                                         |
+| `VITE_OWNER_LOGIN_VERIFIED`                 | `false`                                             | Set `true` only after owner login and recovery work                                                                 |
+| `VITE_PLAY_STORE_URL`, `VITE_APP_STORE_URL` | Empty                                               | Verified individual listing URLs only                                                                               |
 
 - Leave `VITE_BUSINESS_VERIFIED=false` until the public contact fields are reviewed. Set only verified public values for `VITE_LEGAL_NAME`, `VITE_REGISTERED_ADDRESS`, `VITE_SUPPORT_EMAIL`, `VITE_BUSINESS_PHONE`, `VITE_GRIEVANCE_OFFICER`, `VITE_GRIEVANCE_EMAIL`, `VITE_GRIEVANCE_PHONE` and `VITE_REGISTRATION`. Omit unknown information. No private details belong in browser variables, even with a flag off.
 - Origin comes from shared brand configuration. Cloudflare injects `CF_PAGES` and `CF_PAGES_BRANCH`. Never spoof them. A production configuration on an unmatched branch fails closed. Keep the default Pages hostname out of the index. Check the response header on that exact host after each release.

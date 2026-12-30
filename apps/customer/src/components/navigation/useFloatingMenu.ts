@@ -29,7 +29,9 @@ export interface UseFloatingMenuResult {
  * Manages the Style No. 8 Floating Side Panel animation, drag-to-close gesture,
  * and Android hardware back priority without blocking carousels, maps, or modals.
  */
-export function useFloatingMenu({ animationsActive }: UseFloatingMenuOptions): UseFloatingMenuResult {
+export function useFloatingMenu({
+  animationsActive
+}: UseFloatingMenuOptions): UseFloatingMenuResult {
   const { width: screenWidth } = useWindowDimensions();
   const panelWidth = getFloatingMenuWidth(screenWidth);
   const closedOffset = -(panelWidth + FLOATING_MENU_LAYOUT.outerMargin * 2);

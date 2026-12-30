@@ -162,15 +162,11 @@ export function FeesScreen({
 
       {activeTab === 'wallets' ? <FeesWalletsTab lang={lang} adminScope={adminScope} /> : null}
 
-      {activeTab === 'owner_wallets' ? (
-        <FeesOwnerWalletsTab adminScope={adminScope} />
-      ) : null}
+      {activeTab === 'owner_wallets' ? <FeesOwnerWalletsTab adminScope={adminScope} /> : null}
 
       {activeTab === 'webhooks' ? <FeesWebhooksTab lang={lang} adminScope={adminScope} /> : null}
 
-      {activeTab === 'payment_controls' ? (
-        <FeesPaymentControlsTab adminScope={adminScope} />
-      ) : null}
+      {activeTab === 'payment_controls' ? <FeesPaymentControlsTab adminScope={adminScope} /> : null}
 
       {activeTab === 'settings' ? (
         <FeesSettingsTab

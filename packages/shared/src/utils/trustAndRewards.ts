@@ -97,7 +97,10 @@ export type TrimlyClassification =
   | 'Insufficient Data';
 
 export function validateWeightsTotal100(weights: Record<string, number>): boolean {
-  const sum = Object.values(weights).reduce((acc, val) => acc + (Number.isFinite(val) ? val : 0), 0);
+  const sum = Object.values(weights).reduce(
+    (acc, val) => acc + (Number.isFinite(val) ? val : 0),
+    0
+  );
   return Math.round(sum * 100) === 10000;
 }
 
@@ -141,7 +144,12 @@ export function calculateTrimlyScore(
   weights: SalonScoreWeights = DEFAULT_SALON_SCORE_WEIGHTS,
   verifiedReviewCount = 0,
   minPreliminaryReviews = 10
-): { score: number | null; roundedScore: number | null; classification: TrimlyClassification; coveragePct: number } {
+): {
+  score: number | null;
+  roundedScore: number | null;
+  classification: TrimlyClassification;
+  coveragePct: number;
+} {
   if (!validateWeightsTotal100(weights as unknown as Record<string, number>)) {
     throw new Error('Scoring weights must total exactly 100%');
   }
@@ -306,18 +314,30 @@ export function calculateMaxRedeemableCredits(params: {
   } = params;
 
   if (bookingAmountPaise < minBookingPaise || bookingAmountPaise <= 0) {
-    return { eligible: false, maxCredits: 0, maxDiscountPaise: 0, reason: 'Booking amount below minimum' };
+    return {
+      eligible: false,
+      maxCredits: 0,
+      maxDiscountPaise: 0,
+      reason: 'Booking amount below minimum'
+    };
   }
   if (availableCredits < minRedemptionCredits) {
     return { eligible: false, maxCredits: 0, maxDiscountPaise: 0, reason: 'Insufficient credits' };
   }
 
-  const maxPctPaise = Math.floor((bookingAmountPaise * Math.min(100, Math.max(1, maxDiscountPct))) / 100);
+  const maxPctPaise = Math.floor(
+    (bookingAmountPaise * Math.min(100, Math.max(1, maxDiscountPct))) / 100
+  );
   const maxPctCredits = paiseToCredits(maxPctPaise, creditsPerInr);
   const maxCredits = Math.min(availableCredits, maxCreditsPerBooking, maxPctCredits);
 
   if (maxCredits < minRedemptionCredits) {
-    return { eligible: false, maxCredits: 0, maxDiscountPaise: 0, reason: 'Discount cap below minimum credits' };
+    return {
+      eligible: false,
+      maxCredits: 0,
+      maxDiscountPaise: 0,
+      reason: 'Discount cap below minimum credits'
+    };
   }
 
   return {

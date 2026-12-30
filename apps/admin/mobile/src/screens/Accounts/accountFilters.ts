@@ -29,10 +29,9 @@ export const DEFAULT_ACCOUNT_FILTERS: AccountAdvancedFilters = {
   sort: 'newest'
 };
 
-export function countActiveAccountFilters(filters: Pick<
-  AccountAdvancedFilters,
-  'gender' | 'status' | 'location' | 'date' | 'sort'
->): number {
+export function countActiveAccountFilters(
+  filters: Pick<AccountAdvancedFilters, 'gender' | 'status' | 'location' | 'date' | 'sort'>
+): number {
   let count = 0;
   if (filters.gender !== 'all') count += 1;
   if (filters.status !== 'all') count += 1;

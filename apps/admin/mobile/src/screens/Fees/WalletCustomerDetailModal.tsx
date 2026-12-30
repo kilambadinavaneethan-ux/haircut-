@@ -20,7 +20,14 @@ import {
   type Language,
   type WalletLedgerEntry
 } from '@quickcut/shared';
-import { AppText, Button, ErrorBanner, showConfirmDialog, trimlyAlert, useTheme } from '@quickcut/ui';
+import {
+  AppText,
+  Button,
+  ErrorBanner,
+  showConfirmDialog,
+  trimlyAlert,
+  useTheme
+} from '@quickcut/ui';
 import {
   type CustomerWalletDirectoryItem,
   fetchWalletRecentLedgerForCustomer,
@@ -50,9 +57,9 @@ export function WalletCustomerDetailModal({
   const insets = useSafeAreaInsets();
   const [ledger, setLedger] = useState<WalletLedgerEntry[]>([]);
   const [loadingLedger, setLoadingLedger] = useState(false);
-  const [activeAction, setActiveAction] = useState<
-    'none' | 'freeze' | 'credits' | 'adjustment'
-  >('none');
+  const [activeAction, setActiveAction] = useState<'none' | 'freeze' | 'credits' | 'adjustment'>(
+    'none'
+  );
 
   const [freezeReason, setFreezeReason] = useState('Suspicious transaction');
   const [freezeType, setFreezeType] = useState<'block_spend' | 'block_recharge' | 'block_both'>(
@@ -245,7 +252,11 @@ export function WalletCustomerDetailModal({
             {/* Wallet Summary Card */}
             <View style={styles.summaryCard}>
               <View style={styles.summaryTop}>
-                <AppText variant="caption" style={{ color: '#C9A968', flex: 1, minWidth: 0 }} weight="800">
+                <AppText
+                  variant="caption"
+                  style={{ color: '#C9A968', flex: 1, minWidth: 0 }}
+                  weight="800"
+                >
                   AVAILABLE BALANCE
                 </AppText>
                 <View style={styles.statusPill}>
@@ -393,7 +404,9 @@ export function WalletCustomerDetailModal({
                   ]}
                 />
                 <Button
-                  label={submitting ? 'Saving...' : isFrozen ? 'Confirm Unfreeze' : 'Confirm Freeze'}
+                  label={
+                    submitting ? 'Saving...' : isFrozen ? 'Confirm Unfreeze' : 'Confirm Freeze'
+                  }
                   onPress={handleFreezeToggle}
                   disabled={submitting}
                   fullWidth

@@ -1,8 +1,5 @@
 import type { Profile, SalonType } from '../types/models';
-import {
-  type AdminProvisionScope,
-  isValidAdminProvisionScope
-} from './adminAuthProvisioning';
+import { type AdminProvisionScope, isValidAdminProvisionScope } from './adminAuthProvisioning';
 import { type Language, translate } from './language';
 import { parseAndFormatShopTime } from './shopHours';
 
@@ -555,7 +552,17 @@ export function validateAdminProvisionAccount(input: {
 
   return finalizeValidation(
     errors,
-    ['role', 'fullName', 'gender', 'email', 'phone', 'shopId', 'designation', 'password', 'confirmPassword'] as const,
+    [
+      'role',
+      'fullName',
+      'gender',
+      'email',
+      'phone',
+      'shopId',
+      'designation',
+      'password',
+      'confirmPassword'
+    ] as const,
     lang
   );
 }

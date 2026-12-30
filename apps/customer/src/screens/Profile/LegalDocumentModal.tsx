@@ -71,9 +71,7 @@ export function LegalDocumentModal({ docType, language, onClose }: LegalDocument
 
   const subtitle = remoteDoc
     ? `${language === 'ta' ? 'பதிப்பு' : 'Version'} ${remoteDoc.version}${
-        remoteDoc.effective_at
-          ? ` • ${new Date(remoteDoc.effective_at).toLocaleDateString()}`
-          : ''
+        remoteDoc.effective_at ? ` • ${new Date(remoteDoc.effective_at).toLocaleDateString()}` : ''
       }`
     : fallback
       ? `${language === 'ta' ? 'வரைவு பதிப்பு' : 'Draft Version'} ${fallback.version}`
@@ -111,7 +109,11 @@ export function LegalDocumentModal({ docType, language, onClose }: LegalDocument
                 size={18}
                 color={theme.colors.status.warning.text}
               />
-              <AppText variant="micro" weight="600" style={{ flex: 1, color: theme.colors.status.warning.text }}>
+              <AppText
+                variant="micro"
+                weight="600"
+                style={{ flex: 1, color: theme.colors.status.warning.text }}
+              >
                 {language === 'ta'
                   ? 'இது சட்ட மதிப்பாய்வு நிலுவையில் உள்ள வரைவுக் கொள்கையாகும். வெளியிடப்பட்ட பதிப்பல்ல.'
                   : 'DRAFT TEMPLATE — Pending qualified legal review and Super Admin publication. Not yet an active legal agreement.'}

@@ -82,14 +82,17 @@ test('Admin Create Account Redesign Suite', async t => {
     assert.equal(validFemaleOwner.valid, true);
   });
 
-  await t.test('3. Cryptographically strong 16+ char temporary password contains all character classes', () => {
-    const pw = generateTemporaryPassword(16);
-    assert.equal(pw.length, 16);
-    assert.match(pw, /[A-Z]/);
-    assert.match(pw, /[a-z]/);
-    assert.match(pw, /[0-9]/);
-    assert.match(pw, /[!@#$%&*_\-+=]/);
-  });
+  await t.test(
+    '3. Cryptographically strong 16+ char temporary password contains all character classes',
+    () => {
+      const pw = generateTemporaryPassword(16);
+      assert.equal(pw.length, 16);
+      assert.match(pw, /[A-Z]/);
+      assert.match(pw, /[a-z]/);
+      assert.match(pw, /[0-9]/);
+      assert.match(pw, /[!@#$%&*_\-+=]/);
+    }
+  );
 
   await t.test('4. English & Tamil translations and UI/migration contracts pass', () => {
     assert.equal(translate('create_account', 'en'), 'Create Account');
@@ -99,7 +102,10 @@ test('Admin Create Account Redesign Suite', async t => {
     assert.notEqual(translate('select_salon', 'ta'), 'Select Salon');
 
     const modalSrc = fs.readFileSync(
-      path.resolve(process.cwd(), 'apps/admin/mobile/src/screens/Accounts/ProvisionAccountModal.tsx'),
+      path.resolve(
+        process.cwd(),
+        'apps/admin/mobile/src/screens/Accounts/ProvisionAccountModal.tsx'
+      ),
       'utf8'
     );
     assert.equal(modalSrc.includes('This account will have administrative access.'), true);
@@ -108,7 +114,10 @@ test('Admin Create Account Redesign Suite', async t => {
     assert.equal(modalSrc.includes('Enter mobile number'), true);
 
     const receiptSrc = fs.readFileSync(
-      path.resolve(process.cwd(), 'apps/admin/mobile/src/screens/Accounts/ProvisionReceiptModal.tsx'),
+      path.resolve(
+        process.cwd(),
+        'apps/admin/mobile/src/screens/Accounts/ProvisionReceiptModal.tsx'
+      ),
       'utf8'
     );
     assert.equal(receiptSrc.includes('Account Created Successfully'), true);

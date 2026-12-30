@@ -18,11 +18,7 @@ export function ProvisionReceiptModal({
   const [copiedReceipt, setCopiedReceipt] = useState(false);
 
   const genderLabel =
-    receipt?.gender === 'male'
-      ? 'Male'
-      : receipt?.gender === 'female'
-        ? 'Female'
-        : 'Unspecified';
+    receipt?.gender === 'male' ? 'Male' : receipt?.gender === 'female' ? 'Female' : 'Unspecified';
 
   const receiptMessage = receipt
     ? [
@@ -48,12 +44,7 @@ export function ProvisionReceiptModal({
       subtitle="Share these temporary credentials securely."
       footer={
         <View style={styles.actions}>
-          <Button
-            label="Done"
-            variant="outline"
-            onPress={onClose}
-            style={styles.flexBtn}
-          />
+          <Button label="Done" variant="outline" onPress={onClose} style={styles.flexBtn} />
           {receipt && onViewAccount ? (
             <Button
               label="View Account"
@@ -71,7 +62,9 @@ export function ProvisionReceiptModal({
       {receipt ? (
         <>
           <DetailRow label="Full Name" value={receipt.name} />
-          {receipt.accountCode ? <DetailRow label="Trimmly ID" value={receipt.accountCode} /> : null}
+          {receipt.accountCode ? (
+            <DetailRow label="Trimmly ID" value={receipt.accountCode} />
+          ) : null}
           <DetailRow label="Account Type" value={receipt.role.toUpperCase()} />
           <DetailRow label="Gender" value={genderLabel} />
           <DetailRow label="Email" value={receipt.email} selectable />

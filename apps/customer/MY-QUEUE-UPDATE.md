@@ -16,17 +16,17 @@ The updated layout takes the time-first hierarchy, eight-point spacing and type 
 
 Under `apps/customer/src/screens/LiveQueue`
 
-| File | Responsibility |
-|---|---|
-| LiveQueueScreen.tsx | Screen states, safe areas, scrolling, pass eligibility, navigation and actions |
-| LiveTicketHero.tsx | Estimate, ticket, salon identity and distance |
-| QueueKit.tsx | Background, glass surfaces, buttons, header, initial skeleton |
-| queuePresentation.ts | Ambient palette, wait labels, photo selection, sync and appointment presentation |
-| QueueProgressTracker.tsx | Five stages with accessible progress and compact layout |
-| QueueDetails.tsx | ServiceCard, payment details and LeaveSheet |
-| QrCheckinModal.tsx | Branded pass sheet and expiry checks |
-| QueueAppointments.tsx | Upcoming appointment carousel and selected appointment details |
-| QueueCompletion.tsx | One-time scissors animation and separate exceptional status displays |
+| File                     | Responsibility                                                                   |
+| ------------------------ | -------------------------------------------------------------------------------- |
+| LiveQueueScreen.tsx      | Screen states, safe areas, scrolling, pass eligibility, navigation and actions   |
+| LiveTicketHero.tsx       | Estimate, ticket, salon identity and distance                                    |
+| QueueKit.tsx             | Background, glass surfaces, buttons, header, initial skeleton                    |
+| queuePresentation.ts     | Ambient palette, wait labels, photo selection, sync and appointment presentation |
+| QueueProgressTracker.tsx | Five stages with accessible progress and compact layout                          |
+| QueueDetails.tsx         | ServiceCard, payment details and LeaveSheet                                      |
+| QrCheckinModal.tsx       | Branded pass sheet and expiry checks                                             |
+| QueueAppointments.tsx    | Upcoming appointment carousel and selected appointment details                   |
+| QueueCompletion.tsx      | One-time scissors animation and separate exceptional status displays             |
 
 Supporting changes under `apps/customer/src` are in `app/RootNavigator.tsx`, `hooks/useActiveTicket.ts`, `hooks/useLiveQueue.ts` and `services/queueService.ts`. These connect My Queue to existing navigation, booking records and subscriptions. Other tabs retain the nearest appointment and global completion path. Tests are in `packages/shared/tests/customerMyQueueRedesign.test.ts` and `packages/shared/tests/customerAnimatedTabBar.test.ts`.
 
@@ -65,4 +65,3 @@ $env:EXPO_OFFLINE='1'
 ## Remaining device checks
 
 ADB listed no connected device. On a staging Android phone and iPhone, verify safe areas, short screens, large type, both themes, reduced motion and scrolling above the floating tabs. Use staging records to check no queue, one and multiple appointments, salon and stylist image failures, a long name and a large amount. Confirm stage changes from a second client, QR scanning and expiry, payment refresh, cancellation and no-show. Test loss and recovery of connectivity, rapid tab changes, background restoration, one-time completion after reopening, and the review and receipt paths. Measure dropped frames and memory on a budget Android release build before making a frame-rate claim.
-

@@ -38,7 +38,9 @@ export async function fetchShopDetailStats(
     supabase.from('barbers').select('id, is_active').eq('shop_id', shop.id),
     supabase
       .from('queue_entries')
-      .select('id, status, barber_id, customer_id, payment_method, checked_in_at, service_started_at')
+      .select(
+        'id, status, barber_id, customer_id, payment_method, checked_in_at, service_started_at'
+      )
       .eq('shop_id', shop.id)
       .in('status', ['waiting', 'called', 'in_service']),
     supabase
@@ -59,10 +61,7 @@ export async function fetchShopDetailStats(
       .eq('shop_id', shop.id)
       .in('status', ['pending', 'confirmed', 'checked_in']),
     supabase.from('salon_facilities').select('*').eq('shop_id', shop.id).maybeSingle(),
-    supabase
-      .from('fee_records')
-      .select('amount, status, dispute_reason')
-      .eq('shop_id', shop.id)
+    supabase.from('fee_records').select('amount, status, dispute_reason').eq('shop_id', shop.id)
   ]);
 
   const ownerRow = ownerRes.data as unknown as {
@@ -178,7 +177,8 @@ export async function fetchShopDetailStats(
     walkinFeesPaise: 0,
     pendingSettlementPaise,
     settledPaise,
-    disputeStatus: disputedCount > 0 ? `${disputedCount} Disputed` : feeRecords.length > 0 ? 'None' : null
+    disputeStatus:
+      disputedCount > 0 ? `${disputedCount} Disputed` : feeRecords.length > 0 ? 'None' : null
   };
 }
 

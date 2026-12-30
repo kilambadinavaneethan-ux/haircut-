@@ -2,10 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { APP_NAMES, BRAND, BRAND_NAME_UPPER, BRAND_WEBSITE, CASH_NAME, CREDITS_NAME,
-  PLANNED_EMAILS, PLANNED_URLS, WALLET_NAME } from '../src/constants/brand';
-import { getAppDisplayName, getAppScheme, getAndroidPackageId, getStorageNamespace,
-  KNOWN_PRODUCTION_PROJECT_REF, KNOWN_STAGING_PROJECT_REF } from '../src/config/environment';
+import {
+  APP_NAMES,
+  BRAND,
+  BRAND_NAME_UPPER,
+  BRAND_WEBSITE,
+  CASH_NAME,
+  CREDITS_NAME,
+  PLANNED_EMAILS,
+  PLANNED_URLS,
+  WALLET_NAME
+} from '../src/constants/brand';
+import {
+  getAppDisplayName,
+  getAppScheme,
+  getAndroidPackageId,
+  getStorageNamespace,
+  KNOWN_PRODUCTION_PROJECT_REF,
+  KNOWN_STAGING_PROJECT_REF
+} from '../src/config/environment';
 import { resolveNotificationPresentation } from '../../../apps/customer/src/utils/notificationCenter';
 
 const root = path.resolve(__dirname, '../../..');
@@ -16,13 +31,16 @@ test('Public names, wallet products and planned destinations', () => {
   assert.equal(BRAND_NAME_UPPER, 'TRIMMLY');
   assert.equal(BRAND.tagline, 'Your style. Your time.');
   assert.equal(BRAND_WEBSITE, 'https://trimmly.in');
-  assert.deepEqual([WALLET_NAME, CASH_NAME, CREDITS_NAME],
-    ['Trimmly Wallet', 'Trimmly Cash', 'Trimmly Credits']);
+  assert.deepEqual(
+    [WALLET_NAME, CASH_NAME, CREDITS_NAME],
+    ['Trimmly Wallet', 'Trimmly Cash', 'Trimmly Credits']
+  );
   assert.equal(Object.keys(PLANNED_EMAILS).length, 7);
   assert.equal(PLANNED_EMAILS.grievance, 'grievance@trimmly.in');
   assert.equal(PLANNED_URLS.cookies, 'https://trimmly.in/cookie-policy');
   for (const address of Object.values(PLANNED_EMAILS)) assert.match(address, /@trimmly\.in$/);
-  for (const url of Object.values(PLANNED_URLS)) assert.match(url, /^https:\/\/([a-z]+\.)?trimmly\.in(\/|$)/);
+  for (const url of Object.values(PLANNED_URLS))
+    assert.match(url, /^https:\/\/([a-z]+\.)?trimmly\.in(\/|$)/);
 });
 
 test('All twelve Expo labels agree with the shared config and retain their identities', () => {
@@ -30,16 +48,27 @@ test('All twelve Expo labels agree with the shared config and retain their ident
   try {
     for (const role of ['customer', 'staff', 'owner', 'admin'] as const) {
       const mobile = role === 'admin' || role === 'owner';
-      const name = {customer: 'Trimmly', staff: 'Trimmly Staff', owner: 'Trimmly Owner', admin: 'Trimmly Admin'}[role];
+      const name = {
+        customer: 'Trimmly',
+        staff: 'Trimmly Staff',
+        owner: 'Trimmly Owner',
+        admin: 'Trimmly Admin'
+      }[role];
       assert.equal(APP_NAMES[role], name);
-      const file = require.resolve(path.join(root, 'apps', role, mobile ? 'mobile' : '', 'app.config.js'));
-      for (const env of ['production','staging','development'] as const) {
+      const file = require.resolve(
+        path.join(root, 'apps', role, mobile ? 'mobile' : '', 'app.config.js')
+      );
+      for (const env of ['production', 'staging', 'development'] as const) {
         process.env.EXPO_PUBLIC_APP_ENV = env;
         delete require.cache[file];
         const { expo } = require(file);
         const suffix = { production: '', staging: ' Beta', development: ' Dev' }[env];
         const id = { production: '', staging: '.staging', development: '.dev' }[env];
-        const namespace = { production: 'production', staging: 'staging-xqkpas', development: 'dev' }[env];
+        const namespace = {
+          production: 'production',
+          staging: 'staging-xqkpas',
+          development: 'dev'
+        }[env];
         assert.equal(expo.name, name + suffix);
         assert.equal(expo.name, getAppDisplayName(role, env));
         assert.equal(expo.slug, 'quickcut-' + role + (mobile ? '-mobile' : ''));
@@ -60,9 +89,11 @@ test('All twelve Expo labels agree with the shared config and retain their ident
 });
 
 test('Dashboard titles and installed PWA names match', () => {
-  for (const role of ['owner','admin'] as const) {
+  for (const role of ['owner', 'admin'] as const) {
     const base = 'apps/' + role;
-    assert.ok(read(base + '/index.html').includes('<title>Dashboard | ' + APP_NAMES[role] + '</title>'));
+    assert.ok(
+      read(base + '/index.html').includes('<title>Dashboard | ' + APP_NAMES[role] + '</title>')
+    );
     const manifest = JSON.parse(read(base + '/public/manifest.webmanifest'));
     assert.equal(manifest.name, APP_NAMES[role]);
     assert.equal(manifest.short_name, APP_NAMES[role]);
@@ -70,13 +101,23 @@ test('Dashboard titles and installed PWA names match', () => {
 });
 
 test('Known historical wallet alerts render with current branding without rewriting arbitrary content', () => {
-  const row = Object.freeze({ title: 'Trimly Wallet Credited', message: '₹25.00 added to your Trimly Wallet.',
-    type: 'wallet_update', metadata: {event_key: 'wallet_topup:11ae0066-3577-4dc4-99ab-f3a682830399:captured'} });
+  const row = Object.freeze({
+    title: 'Trimly Wallet Credited',
+    message: '₹25.00 added to your Trimly Wallet.',
+    type: 'wallet_update',
+    metadata: { event_key: 'wallet_topup:11ae0066-3577-4dc4-99ab-f3a682830399:captured' }
+  });
   const rendered = resolveNotificationPresentation(row, 'wallet');
   assert.equal(rendered.title, 'Trimmly Wallet Credited');
   assert.equal(rendered.message, '₹25.00 added to your Trimmly Wallet.');
-  assert.equal(resolveNotificationPresentation({...row, metadata:null}, 'wallet').message, row.message);
-  assert.equal(resolveNotificationPresentation({...row, type:'system_notice'}, 'updates').title, row.title);
+  assert.equal(
+    resolveNotificationPresentation({ ...row, metadata: null }, 'wallet').message,
+    row.message
+  );
+  assert.equal(
+    resolveNotificationPresentation({ ...row, type: 'system_notice' }, 'updates').title,
+    row.title
+  );
   const dispatch = read('supabase/functions/dispatch/index.ts');
   assert.ok(dispatch.includes("title: 'Trimmly'"));
   assert.ok(dispatch.includes("channelId: 'quickcut-queue'"));

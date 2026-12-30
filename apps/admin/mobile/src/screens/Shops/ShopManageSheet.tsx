@@ -8,12 +8,7 @@ import { hasValidShopCoordinates, tShops } from './shopFilters';
 export type ShopDetailSectionKey = 'salon' | 'owner' | 'staff' | 'queue' | 'financial';
 
 export type ShopConfirmActionType =
-  | 'approve'
-  | 'reinstate'
-  | 'reject'
-  | 'suspend'
-  | 'pause_queue'
-  | 'resume_queue';
+  'approve' | 'reinstate' | 'reject' | 'suspend' | 'pause_queue' | 'resume_queue';
 
 interface ShopManageSheetProps {
   shop: Shop | null;

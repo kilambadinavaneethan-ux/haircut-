@@ -17,22 +17,21 @@ Baseline 39e03a3. The existing customer app has five state-driven tab destinatio
 11. Review success transitions, motion settings, tab and press feedback.
 12. Verify brand assets, screen integrations, tests, types and offline Android bundling. Native OS and physical performance require separate checks.
 
-
 ## Implementation record
 
 [Sign-in and Home design mockups](MARKETPLACE-PREVIEW.html) · [Before and after Home](preview/index.html) · [Hairstyle preview](preview/gallery.png) · [Modified files](MARKETPLACE-FILES.txt)
 
-| Area | Working copy |
-| --- | --- |
-| Launch and identity | Customer-specific icon, adaptive foreground, notification silhouette, splash, loading and confirmation marks. Local Android generated launch resources updated at five densities. Existing native resources backed up under .system_generated/android-res-original. Expo app IDs and environment routing unchanged. |
-| Appearance | Light, system and dark palettes, warmer surface and text colors, high contrast success text and native English/Tamil font fallback. |
-| Authentication | Photo hero, lockup, rounded form, existing authentication and consent. Intro runs while the session resolves. Three photographic pages use the per-customer onboarding completion flag. |
-| Home | Collapsing local-time greeting, search suggestions, notification badge, current booking, five conditional campaigns, photo grid, real category catalog, nearby and fastest listings, favourites, offers and lookbook. Completed visits already loaded by History feed recent and matching-service sections without a second query. |
-| Salons and map | Search, gallery, directions, service tiles, favourites, branded fallback, conditional professional avatars and actual shop details. Existing map provider, tile fallback and booking checks retained. Legacy gallery entries are scoped to the salon cover storage path and exclude the pending cover. |
-| Ticket and history | Branded ticket and visit media, queue information, progress cues, visit detail and responsive appointment choices. Existing service completion, QR check-in and cancellations remain server controlled. |
-| Money | Hide and show amounts, activity layout, checkout formatting, customer watermark and stricter verification of top-up IDs, replay status and integer balances. No pricing or settlement changes. |
-| Profile, drawer, settings and alerts | Profile shortcuts, wallet context, updated identity, notifications and empty state. Retained existing themed popup provider, native permission dialogs, display preferences and legal flows. |
-| Lookbook | 11 editorial looks, English/Tamil labels, masonry gallery, modal detail, tap to zoom, pan, saved filter and share through Expo. A salon action appears only for matching active service names and opens normal service selection. Device saves use separate customer keys. |
+| Area                                 | Working copy                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Launch and identity                  | Customer-specific icon, adaptive foreground, notification silhouette, splash, loading and confirmation marks. Local Android generated launch resources updated at five densities. Existing native resources backed up under .system_generated/android-res-original. Expo app IDs and environment routing unchanged.                |
+| Appearance                           | Light, system and dark palettes, warmer surface and text colors, high contrast success text and native English/Tamil font fallback.                                                                                                                                                                                                |
+| Authentication                       | Photo hero, lockup, rounded form, existing authentication and consent. Intro runs while the session resolves. Three photographic pages use the per-customer onboarding completion flag.                                                                                                                                            |
+| Home                                 | Collapsing local-time greeting, search suggestions, notification badge, current booking, five conditional campaigns, photo grid, real category catalog, nearby and fastest listings, favourites, offers and lookbook. Completed visits already loaded by History feed recent and matching-service sections without a second query. |
+| Salons and map                       | Search, gallery, directions, service tiles, favourites, branded fallback, conditional professional avatars and actual shop details. Existing map provider, tile fallback and booking checks retained. Legacy gallery entries are scoped to the salon cover storage path and exclude the pending cover.                             |
+| Ticket and history                   | Branded ticket and visit media, queue information, progress cues, visit detail and responsive appointment choices. Existing service completion, QR check-in and cancellations remain server controlled.                                                                                                                            |
+| Money                                | Hide and show amounts, activity layout, checkout formatting, customer watermark and stricter verification of top-up IDs, replay status and integer balances. No pricing or settlement changes.                                                                                                                                     |
+| Profile, drawer, settings and alerts | Profile shortcuts, wallet context, updated identity, notifications and empty state. Retained existing themed popup provider, native permission dialogs, display preferences and legal flows.                                                                                                                                       |
+| Lookbook                             | 11 editorial looks, English/Tamil labels, masonry gallery, modal detail, tap to zoom, pan, saved filter and share through Expo. A salon action appears only for matching active service names and opens normal service selection. Device saves use separate customer keys.                                                         |
 
 ## Asset sources and use
 
@@ -52,11 +51,11 @@ The 18 campaign photos in assets/editorial were generated for this project using
 - Offline Android Expo export succeeded with synthetic loopback configuration, 1,126 modules, 28 assets and a 4.4 MB Hermes bundle. Metro reported 51.3 seconds for bundling on the final run. This is a build measurement. No APK, store release, runtime FPS or memory claim.
 - Chrome simulations of the Home carousel and categories reported zero document overflow at 320 and 390 pixels in English and 360 and 390 in Tamil, the latter with doubled text. All five actions reached their callback. The lookbook browser harness checked all 11 photos, zoom toggles, save, mock share callback, salon matching, navigation and account isolation. Browser adapters approximate native layout and gesture behavior. Auth and full Home theme previews are design mockups.
 
-~~~powershell
+```powershell
 npm.cmd test
 npm.cmd run typecheck:customer
 node_modules\.bin\tsx.cmd --test apps/customer/marketplace.test.ts
-~~~
+```
 
 ## Before release
 

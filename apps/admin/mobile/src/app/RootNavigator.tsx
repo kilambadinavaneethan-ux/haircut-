@@ -62,7 +62,9 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
   } = useAdminAuth();
 
   const [activeTab, setActiveTab] = useState<AdminTabKey>('home');
-  const [feesInitialTab, setFeesInitialTab] = useState<'overview' | 'settlements' | 'wallets' | 'settings'>('overview');
+  const [feesInitialTab, setFeesInitialTab] = useState<
+    'overview' | 'settlements' | 'wallets' | 'settings'
+  >('overview');
   const [moreSubScreen, setMoreSubScreen] = useState<MoreSubScreenKey>('menu');
   const [shopFilter, setShopFilter] = useState<ShopFilterKey>('all');
   const [shopSalonTypeFilter, setShopSalonTypeFilter] = useState<
@@ -445,7 +447,10 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
 
       {activeTab === 'analytics' || activeTab === 'reports' ? (
         canAnalytics || canPayments ? (
-          <CustomerAnalyticsScreen bottomInset={insets.bottom} onBack={() => setActiveTab('home')} />
+          <CustomerAnalyticsScreen
+            bottomInset={insets.bottom}
+            onBack={() => setActiveTab('home')}
+          />
         ) : (
           <PermissionDeniedView />
         )
@@ -539,7 +544,10 @@ export function RootNavigator({ onBack }: RootNavigatorProps) {
         )
       ) : null}
 
-      {activeTab === 'more' && moreSubScreen === 'testing_center' && isStaging() && isTestingAllowed() ? (
+      {activeTab === 'more' &&
+      moreSubScreen === 'testing_center' &&
+      isStaging() &&
+      isTestingAllowed() ? (
         <TestingCenterScreen
           adminScope={adminUser.adminScope}
           bottomInset={insets.bottom}

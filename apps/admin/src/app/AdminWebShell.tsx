@@ -225,7 +225,9 @@ export function AdminWebShell() {
               borderRight: 'none'
             }}
           >
-            <span>You are offline. Changes may not sync until your internet connection returns.</span>
+            <span>
+              You are offline. Changes may not sync until your internet connection returns.
+            </span>
           </div>
         )}
 
@@ -343,7 +345,9 @@ export function AdminWebShell() {
 
               {activeTab === 'accounts' && adminScope === 'super_admin' && (
                 <details style={{ marginBottom: 16 }}>
-                  <summary style={{ cursor: 'pointer', padding: 12 }}>Provision an administrator</summary>
+                  <summary style={{ cursor: 'pointer', padding: 12 }}>
+                    Provision an administrator
+                  </summary>
                   <AdminAuthScreen provisioning onLoginSuccess={handleLoginSuccess} />
                 </details>
               )}
@@ -409,14 +413,18 @@ export function AdminWebShell() {
             gap: 12
           }}
         >
-          <span>© {new Date().getFullYear()} {ADMIN_APP_NAME}. All rights reserved.</span>
+          <span>
+            © {new Date().getFullYear()} {ADMIN_APP_NAME}. All rights reserved.
+          </span>
           <span style={{ display: 'inline-flex', gap: 10, flexWrap: 'wrap' }}>
-            {([
-              ['privacy_policy', 'Privacy'],
-              ['terms_conditions', 'Terms'],
-              ['cookie_policy', 'Cookies'],
-              ['cancellation_refund_policy', 'Refunds']
-            ] as const).map(([key, label]) => (
+            {(
+              [
+                ['privacy_policy', 'Privacy'],
+                ['terms_conditions', 'Terms'],
+                ['cookie_policy', 'Cookies'],
+                ['cancellation_refund_policy', 'Refunds']
+              ] as const
+            ).map(([key, label]) => (
               <button
                 key={key}
                 type="button"

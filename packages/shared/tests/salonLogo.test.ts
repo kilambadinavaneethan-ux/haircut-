@@ -409,8 +409,14 @@ test('parseSalonImageEdgeError extracts real HTTP status, JSON & non-JSON bodies
     'supabase/migrations/20261220000002_fix_salon_image_submit_found_and_rpcs.sql'
   );
   assert.match(fixMig, /v_has_settings BOOLEAN/);
-  assert.match(readRepoFile('supabase/setup_all.sql'), /20261220000002_fix_salon_image_submit_found_and_rpcs\.sql/);
-  assert.match(readRepoFile('supabase/config.toml'), /\[functions\.salon-logo\]\r?\nverify_jwt = true/);
+  assert.match(
+    readRepoFile('supabase/setup_all.sql'),
+    /20261220000002_fix_salon_image_submit_found_and_rpcs\.sql/
+  );
+  assert.match(
+    readRepoFile('supabase/config.toml'),
+    /\[functions\.salon-logo\]\r?\nverify_jwt = true/
+  );
   const manager = readRepoFile('apps/owner/mobile/src/components/SalonLogoManager.tsx');
   assert.match(manager, /logoNotice/);
   assert.match(manager, /coverNotice/);

@@ -33,11 +33,31 @@ export interface ActiveDialogRequest {
 export interface PopupServiceApi {
   alert: (title: string, message?: string, buttons?: AlertButton[], options?: AlertOptions) => void;
   confirm: (opts: Omit<ActiveDialogRequest, 'id' | 'kind'>) => void;
-  success: (title: string, message: string, opts?: { buttonLabel?: string; onAction?: () => void }) => void;
-  error: (title: string, message: string, opts?: { buttonLabel?: string; referenceId?: string; onRetry?: () => void }) => void;
-  warning: (title: string, message: string, opts?: { buttonLabel?: string; onAction?: () => void }) => void;
-  info: (title: string, message: string, opts?: { buttonLabel?: string; onAction?: () => void }) => void;
-  toast: (message: string, tone?: ToastTone, opts?: { actionLabel?: string; onAction?: () => void; position?: 'top' | 'bottom' }) => void;
+  success: (
+    title: string,
+    message: string,
+    opts?: { buttonLabel?: string; onAction?: () => void }
+  ) => void;
+  error: (
+    title: string,
+    message: string,
+    opts?: { buttonLabel?: string; referenceId?: string; onRetry?: () => void }
+  ) => void;
+  warning: (
+    title: string,
+    message: string,
+    opts?: { buttonLabel?: string; onAction?: () => void }
+  ) => void;
+  info: (
+    title: string,
+    message: string,
+    opts?: { buttonLabel?: string; onAction?: () => void }
+  ) => void;
+  toast: (
+    message: string,
+    tone?: ToastTone,
+    opts?: { actionLabel?: string; onAction?: () => void; position?: 'top' | 'bottom' }
+  ) => void;
   showLoading: (message?: string) => void;
   hideLoading: () => void;
 }
@@ -276,10 +296,7 @@ export function TrimlyPopupProvider({ children }: { children: React.ReactNode })
 
       <TrimlyLoadingDialog visible={loadingMsg !== null} message={loadingMsg || 'Please wait...'} />
 
-      <TrimlyToast
-        toast={currentToast}
-        onDismiss={() => setToastQueue(prev => prev.slice(1))}
-      />
+      <TrimlyToast toast={currentToast} onDismiss={() => setToastQueue(prev => prev.slice(1))} />
     </PopupContext.Provider>
   );
 }

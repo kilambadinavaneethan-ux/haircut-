@@ -114,7 +114,13 @@ export function TrimlyActionSheet({
   const theme = useTheme();
   const pal = POPUP_THEME[theme.mode];
   return (
-    <ModalSheet visible={visible} title={title} subtitle={subtitle} onClose={onClose} snapPoint="65%">
+    <ModalSheet
+      visible={visible}
+      title={title}
+      subtitle={subtitle}
+      onClose={onClose}
+      snapPoint="65%"
+    >
       <View style={styles.listStack}>
         {actions.map((item, idx) => {
           const isLast = idx === actions.length - 1;
@@ -214,7 +220,13 @@ export function TrimlySelectionSheet({
   }, [options, query]);
 
   return (
-    <ModalSheet visible={visible} title={title} subtitle={subtitle} onClose={onClose} snapPoint="65%">
+    <ModalSheet
+      visible={visible}
+      title={title}
+      subtitle={subtitle}
+      onClose={onClose}
+      snapPoint="65%"
+    >
       {searchable ? (
         <View
           style={[
@@ -248,7 +260,12 @@ export function TrimlySelectionSheet({
       ) : null}
       <View style={styles.listStack}>
         {filtered.length === 0 ? (
-          <AppText variant="caption" color="secondary" align="center" style={styles.emptySearchText}>
+          <AppText
+            variant="caption"
+            color="secondary"
+            align="center"
+            style={styles.emptySearchText}
+          >
             No matching options
           </AppText>
         ) : (
@@ -271,7 +288,11 @@ export function TrimlySelectionSheet({
                 ]}
               >
                 {opt.icon ? (
-                  <Ionicons name={opt.icon} size={20} color={active ? pal.primary : pal.textSecondary} />
+                  <Ionicons
+                    name={opt.icon}
+                    size={20}
+                    color={active ? pal.primary : pal.textSecondary}
+                  />
                 ) : null}
                 <View style={styles.flexText}>
                   <AppText variant="body" weight={active ? '800' : '600'} color="primary">

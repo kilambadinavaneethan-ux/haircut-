@@ -176,10 +176,7 @@ test('staging seed dataset meets all exact counts, city spread, and DB invariant
   assert.equal(cities.size, CITIES.length);
 
   // Exact 6 admin roles, zero duplicates, never defaulting unknown roles to super_admin
-  assert.deepEqual(
-    ds.admins.map(a => a.admin_scope).sort(),
-    [...CANONICAL_ADMIN_SCOPES].sort()
-  );
+  assert.deepEqual(ds.admins.map(a => a.admin_scope).sort(), [...CANONICAL_ADMIN_SCOPES].sort());
 
   // Every email isolated to @staging.trimly.test
   assert.ok(ds.allUsers.every(u => u.email.endsWith(`@${STAGING_EMAIL_DOMAIN}`)));
@@ -187,7 +184,10 @@ test('staging seed dataset meets all exact counts, city spread, and DB invariant
   // staff.former has ended employment history and inactive barber
   const former = ds.staff.find(s => s.alias === 'staff.former');
   assert.ok(former);
-  assert.equal(ds.shopStaff.some(ss => ss.user_id === former.id), false);
+  assert.equal(
+    ds.shopStaff.some(ss => ss.user_id === former.id),
+    false
+  );
   const formerEmp = ds.employmentHistory.find(e => e.user_id === former.id);
   assert.equal(formerEmp?.status, 'ended');
   assert.ok(formerEmp?.left_at);
@@ -343,7 +343,11 @@ test('auth cleanup classifies errors strictly and treats only confirmed 404 as d
   assert.equal(unk.countsAsDeleted, false);
 
   // Definitive 404 / user_not_found -> confirmed missing (counts as deleted)
-  const missing404 = classifyAuthDeleteOutcome({ status: 404, code: 'user_not_found', message: 'User not found' });
+  const missing404 = classifyAuthDeleteOutcome({
+    status: 404,
+    code: 'user_not_found',
+    message: 'User not found'
+  });
   assert.equal(missing404.kind, 'not_found');
   assert.equal(missing404.countsAsDeleted, true);
 });

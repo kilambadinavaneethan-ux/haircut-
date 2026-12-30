@@ -9,7 +9,16 @@ import {
   type Language,
   QueueEntryWithDetails
 } from '@quickcut/shared';
-import { AppText, Button, Card, ChangeHighlight, ModalSheet, StatusPill, useTheme, trimlyAlert } from '@quickcut/ui';
+import {
+  AppText,
+  Button,
+  Card,
+  ChangeHighlight,
+  ModalSheet,
+  StatusPill,
+  useTheme,
+  trimlyAlert
+} from '@quickcut/ui';
 import { formatWaitedDuration } from '../utils/staffFormat';
 import { staffT } from '../utils/staffI18n';
 import { BookingPaymentBadge } from './BookingPaymentBadge';
@@ -107,109 +116,111 @@ export function QueueItemCard({
   return (
     <>
       <ChangeHighlight changeKey={`${entry.status}-${isCheckedIn}`}>
-      <Card
-        highlighted={isNextUp}
-        padding={12}
-        style={[
-          styles.card,
-          {
-            borderColor,
-            borderLeftColor: isNextUp ? theme.colors.accent : theme.colors.ink
-          }
-        ]}
-      >
-        {/* Top Line: #Ticket   Name   Wait Duration */}
-        <View style={[styles.topRow, layout.stack && styles.stacked]}>
-          <View style={[styles.ticketNameWrap, layout.stack && { flex: 0 }]}>
-            <AppText
-              variant="body"
-              weight="800"
-              color={isNextUp ? 'accent' : 'primary'}
-              style={styles.ticketNum}
-            >
-              #{entry.queue_number}
-            </AppText>
-            <AppText variant="body" weight="700" style={styles.customerName}>
-              {customerName}
+        <Card
+          highlighted={isNextUp}
+          padding={12}
+          style={[
+            styles.card,
+            {
+              borderColor,
+              borderLeftColor: isNextUp ? theme.colors.accent : theme.colors.ink
+            }
+          ]}
+        >
+          {/* Top Line: #Ticket   Name   Wait Duration */}
+          <View style={[styles.topRow, layout.stack && styles.stacked]}>
+            <View style={[styles.ticketNameWrap, layout.stack && { flex: 0 }]}>
+              <AppText
+                variant="body"
+                weight="800"
+                color={isNextUp ? 'accent' : 'primary'}
+                style={styles.ticketNum}
+              >
+                #{entry.queue_number}
+              </AppText>
+              <AppText variant="body" weight="700" style={styles.customerName}>
+                {customerName}
+              </AppText>
+            </View>
+            <AppText variant="caption" color="secondary" weight="600">
+              {waitLabel}
             </AppText>
           </View>
-          <AppText variant="caption" color="secondary" weight="600">
-            {waitLabel}
+
+          {/* Service + Price + Meta */}
+          <AppText variant="caption" color="secondary">
+            {serviceSummary} · {priceLabel} · ~{durationMins}m
           </AppText>
-        </View>
 
-        {/* Service + Price + Meta */}
-        <AppText variant="caption" color="secondary">
-          {serviceSummary} · {priceLabel} · ~{durationMins}m
-        </AppText>
-
-        {/* Server-verified Booking Payment Badge (Read-only for staff) */}
-        {servicePaise != null && servicePaise > 0 ? (
-          <BookingPaymentBadge
-            paymentMode={
-              (entry as { booking_payment_mode?: 'pay_at_salon' | 'pay_full_online' | null })
-                .booking_payment_mode ?? 'pay_at_salon'
-            }
-            paymentStatus={
-              (entry as {
-                booking_payment_status?:
-                  | 'pending_verification'
-                  | 'convenience_fee_paid'
-                  | 'fully_paid_online'
-                  | 'not_required'
-                  | 'collected_at_salon'
-                  | 'partially_refunded'
-                  | 'refunded'
-                  | 'disputed'
-                  | 'failed'
-                  | null;
-              }).booking_payment_status ??
-              (!entry.is_walkin && feePaise > 0 ? 'convenience_fee_paid' : 'not_required')
-            }
-            serviceAmountPaise={servicePaise}
-            salonCollectedPaise={
-              (entry as { salon_collected_paise?: number | null }).salon_collected_paise ?? 0
-            }
-            convenienceFeePaidPaise={feePaise}
-          />
-        ) : null}
-
-        {/* Bottom Row: Compact status tags + Primary Action + Three-dot Menu */}
-        <View style={[styles.bottomRow, layout.stack && styles.stacked]}>
-          <View style={[styles.metaWrap, layout.stack && { flex: 0 }]}>
-            <StatusPill label={channelLabel} tone={entry.is_walkin ? 'info' : 'neutral'} />
-            <StatusPill
-              label={isCalled ? 'Called' : checkInLabel}
-              tone={isCalled || isCheckedIn ? 'success' : 'warning'}
+          {/* Server-verified Booking Payment Badge (Read-only for staff) */}
+          {servicePaise != null && servicePaise > 0 ? (
+            <BookingPaymentBadge
+              paymentMode={
+                (entry as { booking_payment_mode?: 'pay_at_salon' | 'pay_full_online' | null })
+                  .booking_payment_mode ?? 'pay_at_salon'
+              }
+              paymentStatus={
+                (
+                  entry as {
+                    booking_payment_status?:
+                      | 'pending_verification'
+                      | 'convenience_fee_paid'
+                      | 'fully_paid_online'
+                      | 'not_required'
+                      | 'collected_at_salon'
+                      | 'partially_refunded'
+                      | 'refunded'
+                      | 'disputed'
+                      | 'failed'
+                      | null;
+                  }
+                ).booking_payment_status ??
+                (!entry.is_walkin && feePaise > 0 ? 'convenience_fee_paid' : 'not_required')
+              }
+              serviceAmountPaise={servicePaise}
+              salonCollectedPaise={
+                (entry as { salon_collected_paise?: number | null }).salon_collected_paise ?? 0
+              }
+              convenienceFeePaidPaise={feePaise}
             />
-          </View>
+          ) : null}
 
-          <View style={styles.actionsWrap}>
-            <Button
-              label={primaryLabel}
-              variant={primaryVariant}
-              size="sm"
-              onPress={primaryPress}
-              style={[styles.primaryBtn, layout.stack && { flex: 1 }]}
-            />
-            <Pressable
-              onPress={openMenu}
-              accessibilityRole="button"
-              accessibilityLabel={`More actions for ticket #${entry.queue_number}`}
-              style={[
-                styles.moreBtn,
-                {
-                  borderColor: theme.colors.border,
-                  backgroundColor: theme.colors.surfaceMuted,
-                  borderRadius: theme.radius.sm
-                }
-              ]}
-            >
-              <Ionicons name="ellipsis-vertical" size={18} color={theme.colors.text} />
-            </Pressable>
+          {/* Bottom Row: Compact status tags + Primary Action + Three-dot Menu */}
+          <View style={[styles.bottomRow, layout.stack && styles.stacked]}>
+            <View style={[styles.metaWrap, layout.stack && { flex: 0 }]}>
+              <StatusPill label={channelLabel} tone={entry.is_walkin ? 'info' : 'neutral'} />
+              <StatusPill
+                label={isCalled ? 'Called' : checkInLabel}
+                tone={isCalled || isCheckedIn ? 'success' : 'warning'}
+              />
+            </View>
+
+            <View style={styles.actionsWrap}>
+              <Button
+                label={primaryLabel}
+                variant={primaryVariant}
+                size="sm"
+                onPress={primaryPress}
+                style={[styles.primaryBtn, layout.stack && { flex: 1 }]}
+              />
+              <Pressable
+                onPress={openMenu}
+                accessibilityRole="button"
+                accessibilityLabel={`More actions for ticket #${entry.queue_number}`}
+                style={[
+                  styles.moreBtn,
+                  {
+                    borderColor: theme.colors.border,
+                    backgroundColor: theme.colors.surfaceMuted,
+                    borderRadius: theme.radius.sm
+                  }
+                ]}
+              >
+                <Ionicons name="ellipsis-vertical" size={18} color={theme.colors.text} />
+              </Pressable>
+            </View>
           </View>
-        </View>
-      </Card>
+        </Card>
       </ChangeHighlight>
 
       <ModalSheet

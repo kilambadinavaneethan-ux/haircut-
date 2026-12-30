@@ -98,10 +98,7 @@ export function AnimatedEmptyState({
       ]}
     >
       <View
-        style={[
-          styles.iconCircle,
-          { backgroundColor: circleBg, borderColor: theme.colors.border }
-        ]}
+        style={[styles.iconCircle, { backgroundColor: circleBg, borderColor: theme.colors.border }]}
       >
         {showTrimlyLogo ? (
           <TrimlyLogo variant="transparent" size={34} />

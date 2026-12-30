@@ -33,12 +33,7 @@ export function AdminRoleBadge({
       accessibilityLabel={meta.localizedLabel}
     >
       <Ionicons name={meta.icon} size={compact ? 12 : 14} color={meta.color} />
-      <AppText
-        variant="micro"
-        weight="700"
-        style={{ color: meta.color }}
-        numberOfLines={1}
-      >
+      <AppText variant="micro" weight="700" style={{ color: meta.color }} numberOfLines={1}>
         {meta.localizedLabel}
       </AppText>
     </View>

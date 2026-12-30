@@ -109,7 +109,13 @@ export async function loadShopStats(
   ]);
 
   const computeAvgMinutes = (
-    rows: { started_at?: string | null; completed_at?: string | null; total_duration_minutes?: number | null }[] | null
+    rows:
+      | {
+          started_at?: string | null;
+          completed_at?: string | null;
+          total_duration_minutes?: number | null;
+        }[]
+      | null
   ): number | null => {
     if (!rows || rows.length === 0) return null;
     const durations: number[] = [];
@@ -133,9 +139,14 @@ export async function loadShopStats(
 
   const shopTodayCount = shopTodayRes.count ?? 0;
   const shopWeekCount = shopWeekRes.count ?? 0;
-  const shopMonthRows = (shopMonthRes.data as unknown as
-    | { started_at?: string | null; completed_at?: string | null; total_duration_minutes?: number | null }[]
-    | null) ?? [];
+  const shopMonthRows =
+    (shopMonthRes.data as unknown as
+      | {
+          started_at?: string | null;
+          completed_at?: string | null;
+          total_duration_minutes?: number | null;
+        }[]
+      | null) ?? [];
   const shopMonthCount = shopMonthRows.length;
   const shopAvgMinutes = computeAvgMinutes(shopMonthRows);
 
@@ -167,9 +178,14 @@ export async function loadShopStats(
 
     const barberToday = barberTodayRes.count ?? 0;
     const barberWeek = barberWeekRes.count ?? 0;
-    const barberMonthRows = (barberMonthRes.data as unknown as
-      | { started_at?: string | null; completed_at?: string | null; total_duration_minutes?: number | null }[]
-      | null) ?? [];
+    const barberMonthRows =
+      (barberMonthRes.data as unknown as
+        | {
+            started_at?: string | null;
+            completed_at?: string | null;
+            total_duration_minutes?: number | null;
+          }[]
+        | null) ?? [];
     if (barberWeek > 0 || barberMonthRows.length > 0) {
       return {
         activeBarbersCount: barbersRes.count ?? 0,

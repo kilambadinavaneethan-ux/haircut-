@@ -269,7 +269,8 @@ export function FavouritesScreen({
           </View>
 
           {(() => {
-            const hasRating = typeof shopExtras.rating_avg === 'number' && shopExtras.rating_avg > 0;
+            const hasRating =
+              typeof shopExtras.rating_avg === 'number' && shopExtras.rating_avg > 0;
             const ratingText = hasRating
               ? `${shopExtras.rating_avg!.toFixed(1)}${shopExtras.rating_count ? ` (${shopExtras.rating_count})` : ''}`
               : null;
@@ -284,7 +285,12 @@ export function FavouritesScreen({
             return (
               <View style={styles.metaRow}>
                 {hasRating ? <Ionicons name="star" size={12} color={theme.colors.accent} /> : null}
-                <AppText variant="caption" color="secondary" numberOfLines={1} style={styles.metaText}>
+                <AppText
+                  variant="caption"
+                  color="secondary"
+                  numberOfLines={1}
+                  style={styles.metaText}
+                >
                   {metaText}
                 </AppText>
               </View>
