@@ -420,7 +420,7 @@ test('QuickCut Real PostgreSQL Concurrency & Isolation Integration Suite', async
           p_service_id: fixture.serviceId
         });
         assert.strictEqual(joinRes.error, null);
-        const entryId = joinRes.data?.id;
+        const entryId = joinRes.data?.entry_id;
         assert.ok(entryId, 'Must receive entry ID');
 
         // Fetch the actual ticket row using adminClient to retrieve qr_code_token
