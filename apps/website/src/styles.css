@@ -688,6 +688,7 @@ dialog .btn {
 .policy {
   white-space: pre-wrap;
   max-width: none;
+  overflow-wrap: anywhere;
 }
 .enquiry {
   align-items: start;

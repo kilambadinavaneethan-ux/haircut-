@@ -1,14 +1,15 @@
 // Run from the monorepo root after building. Serve the actual dist files in memory.
-const fs = require('node:fs');
-const path = require('node:path');
-const assert = require('node:assert/strict');
-const { createRequire } = require('node:module');
-const qa = createRequire(path.resolve('.system_generated/package.json'));
-const { chromium } = qa('playwright-core');
-const dir = path.resolve('.system_generated/website');
-const site = 'http://localhost:4174';
-fs.mkdirSync(dir, { recursive: true });
+/* global document, innerWidth, getComputedStyle, window, console, process, URL */
 (async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { default: assert } = await import('node:assert/strict');
+  const { createRequire } = await import('node:module');
+  const qa = createRequire(path.resolve('.system_generated/package.json'));
+  const { chromium } = qa('playwright-core');
+  const dir = path.resolve('.system_generated/website');
+  const site = 'http://localhost:4174';
+  fs.mkdirSync(dir, { recursive: true });
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   try {
     const page = await browser.newPage({ reducedMotion: 'reduce', colorScheme: 'light' });

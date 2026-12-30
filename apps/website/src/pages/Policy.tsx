@@ -44,11 +44,17 @@ export async function loadPolicy(type: LegalDocType, signal: AbortSignal) {
   return isPublic(data, type) ? data : null;
 }
 export function PolicyPage({ type }: { type: LegalDocType }) {
+  return <PublishedPolicy key={type} type={type} />;
+}
+
+function PublishedPolicy({ type }: { type: LegalDocType }) {
   const [data, setData] = useState<Policy | null>(null);
-  const [state, setState] = useState('This document is currently unavailable.');
+  const [state, setState] = useState(
+    'This document is currently unavailable. Please contact us if you need a copy.'
+  );
   const [retry, setRetry] = useState(0);
   useEffect(() => {
-    if (!__SITE__.key) return;
+    if (!__SITE__.url || !__SITE__.key) return;
     const c = new AbortController();
     setState('Checking for the published version…');
     const timeout = setTimeout(() => c.abort(), 10000);
