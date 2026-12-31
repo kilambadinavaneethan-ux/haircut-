@@ -71,6 +71,17 @@ test('owner login is separate from indexing and never opens a staging dashboard'
   const verified = publicConfig({ VITE_APP_ENV: 'production', VITE_OWNER_LOGIN_VERIFIED: 'true' });
   assert.equal(verified.owner, 'https://owner.trimmly.in');
   assert.equal(verified.indexed, false);
+  const pages = {
+    ...prod,
+    CF_PAGES: '1',
+    CF_PAGES_BRANCH: 'main',
+    WEBSITE_PRODUCTION_BRANCH: 'main',
+    VITE_SUPABASE_URL: prodUrl,
+    VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fixture'
+  };
+  assert.equal(publicConfig(pages).owner, verified.owner);
+  assert.equal(publicConfig({ ...pages, VITE_OWNER_LOGIN_VERIFIED: 'false' }).owner, '');
+  assert.equal(publicConfig({ ...pages, VITE_SUPABASE_URL: '' }).owner, '');
 });
 test('clean routes, unique metadata, no admin links or demo network activity', () => {
   assert.equal(new Set(Object.values(routes).map(([title]) => title)).size, 13);
