@@ -7,7 +7,8 @@ const links = [
   ['/#customers', 'For Customers'],
   ['/#salons', 'For Salon Owners'],
   ['/about', 'About Us'],
-  ['/contact', 'Contact']
+  ['/contact', 'Contact'],
+  ['/account', 'Sign in']
 ];
 function Logo() {
   return (

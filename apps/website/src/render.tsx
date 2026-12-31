@@ -6,7 +6,9 @@ import { BRAND_WEBSITE, BRAND_NAME } from '../../../packages/shared/src/constant
 export const origin = BRAND_WEBSITE;
 export const config = __SITE__;
 export const paths = Object.keys(routes);
-export const indexable = paths.filter(path => config.indexed && !policies[path] && path !== '/404');
+export const indexable = paths.filter(
+  path => config.indexed && !policies[path] && path !== '/404' && path !== '/account'
+);
 export function render(path: string) {
   const [name, description] = routes[path];
   const title = name + ' | ' + BRAND_NAME;

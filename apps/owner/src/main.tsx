@@ -1,3 +1,4 @@
+import { finishGoogleOwner } from './services/googleOwner';
 import { DashboardEntry } from '../../dashboard-shared/DashboardEntry';
 import { configureAppSupabaseClient, getStorageNamespace } from '@quickcut/shared';
 import React from 'react';
@@ -11,12 +12,20 @@ applyOwnerWebThemeVariables();
 
 configureAppSupabaseClient(getStorageNamespace('owner-web'));
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <WebErrorBoundary appName="Trimmly Owner Portal">
-      <DashboardEntry role="owner">
-        <App />
-      </DashboardEntry>
-    </WebErrorBoundary>
-  </React.StrictMode>
-);
+const root = ReactDOM.createRoot(document.getElementById('root')!);
+const query = new URLSearchParams(window.location.search);
+if (window.location.pathname === '/auth/callback' && (query.has('code') || query.has('error'))) {
+  root.render(<p role="status">Checking your salon owner account…</p>);
+  finishGoogleOwner()
+    .then(() => window.location.replace('/'))
+    .catch(() => window.location.replace('/?google=failed'));
+} else
+  root.render(
+    <React.StrictMode>
+      <WebErrorBoundary appName="Trimmly Owner Portal">
+        <DashboardEntry role="owner">
+          <App />
+        </DashboardEntry>
+      </WebErrorBoundary>
+    </React.StrictMode>
+  );

@@ -1,3 +1,4 @@
+import { Account } from './pages/Account';
 import { useRef } from 'react';
 import { Download, Footer, Header } from './components/Chrome';
 import { Home, Owners, Questions } from './pages/Home';
@@ -38,6 +39,7 @@ function Page({ path }: { path: string }) {
           {!policies[path] && <p>{description}</p>}
         </div>
       </div>
+      {path === '/account' && <Account />}
       {policies[path] && <PolicyPage type={policies[path]} />}
       {path === '/about' && (
         <>

@@ -11,6 +11,7 @@ export const routes: Record<string, [string, string]> = {
     'Your Style. Your Time.',
     'Discover nearby salons, book appointments and join live queues without unnecessary waiting.'
   ],
+  '/account': ['Customer account', 'Access your Trimmly customer account.'],
   '/about': [
     'About Trimmly',
     'Learn how Trimmly connects customers and salon teams around one shared schedule.'

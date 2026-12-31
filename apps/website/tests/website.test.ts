@@ -5,6 +5,21 @@ import { publicConfig } from '../src/settings';
 import { policies, routes, resolvePath } from '../src/routes';
 import { isPublic } from '../src/pages/Policy';
 import { validate, submit } from '../src/forms/validation';
+import { activeGoogleProfile } from '../../dashboard-shared/googleWeb';
+
+test('Google sessions require an active profile for the requested site', () => {
+  for (const audience of ['owner', 'customer'] as const) {
+    assert.equal(activeGoogleProfile(null, audience), false);
+    for (const role of ['admin', 'owner', 'customer']) {
+      for (const account_state of ['active', 'suspended', null]) {
+        assert.equal(
+          activeGoogleProfile({ role, account_state }, audience),
+          role === audience && account_state === 'active'
+        );
+      }
+    }
+  }
+});
 
 const stageUrl = 'https://xqkpasezsdcjezwojpbc.supabase.co';
 const prodUrl = 'https://wdmnmkhtavqgfgcnxpdd.supabase.co';
@@ -58,8 +73,8 @@ test('owner login is separate from indexing and never opens a staging dashboard'
   assert.equal(verified.indexed, false);
 });
 test('clean routes, unique metadata, no admin links or demo network activity', () => {
-  assert.equal(new Set(Object.values(routes).map(([title]) => title)).size, 12);
-  assert.equal(new Set(Object.values(routes).map(([, description]) => description)).size, 12);
+  assert.equal(new Set(Object.values(routes).map(([title]) => title)).size, 13);
+  assert.equal(new Set(Object.values(routes).map(([, description]) => description)).size, 13);
   assert.equal(Object.keys(policies).length, 5);
   for (const path of Object.keys(routes)) assert.equal(resolvePath(path + '/'), path);
   assert.equal(resolvePath('/not-here'), '/404');

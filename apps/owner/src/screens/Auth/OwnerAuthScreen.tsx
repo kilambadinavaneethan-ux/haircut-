@@ -1,3 +1,4 @@
+import { ownerGoogle } from '../../services/googleOwner';
 import React, { useRef, useState } from 'react';
 import {
   mapSupabaseAuthError,
@@ -33,7 +34,11 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
   const [loading, setLoading] = useState(false);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<OwnerWebAuthField, string>>>({});
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(
+    new URLSearchParams(window.location.search).get('google') === 'failed'
+      ? 'Google sign-in did not complete. Use the Google email linked to an active salon owner account.'
+      : null
+  );
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
 
@@ -355,6 +360,40 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
             </p>
           </div>
 
+          {!isSignUp && (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={async () => {
+                if (submitLockRef.current) return;
+                submitLockRef.current = true;
+                setLoading(true);
+                setErrorMessage(null);
+                try {
+                  await ownerGoogle().start();
+                } catch {
+                  submitLockRef.current = false;
+                  setLoading(false);
+                  setErrorMessage(
+                    'Could not start Google sign-in. Try again or use your password.'
+                  );
+                }
+              }}
+              style={{
+                width: '100%',
+                background: THEME.colors.card,
+                border: '1px solid ' + THEME.colors.brandGold,
+                borderRadius: THEME.radii.full,
+                padding: '13px',
+                fontWeight: 700,
+                color: THEME.colors.textPrimary,
+                cursor: loading ? 'wait' : 'pointer',
+                marginBottom: 16
+              }}
+            >
+              Continue with Google
+            </button>
+          )}
           {errorMessage && (
             <div
               style={{
