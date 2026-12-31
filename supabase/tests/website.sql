@@ -6,8 +6,13 @@ DO $$ BEGIN
   RAISE EXCEPTION 'intake accepted without a current policy';
 EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
 END; $$;
-INSERT INTO public.legal_documents(doc_type, version, title_en, title_ta, body_en, body_ta)
-VALUES ('privacy_policy', 'website-fixture', 'Test policy', 'Test policy', repeat('x',40), repeat('y',40));
+INSERT INTO public.legal_documents(doc_type, version, title_en, body_en)
+VALUES ('privacy_policy', 'website-fixture', 'Test policy', repeat('x',40));
+DO $$ BEGIN
+  UPDATE public.legal_documents SET title_ta='Partial translation' WHERE version='website-fixture';
+  RAISE EXCEPTION 'partial translation accepted';
+EXCEPTION WHEN check_violation THEN NULL;
+END; $$;
 SET LOCAL ROLE anon;
 DO $$ BEGIN
   IF public.website_published_policy('privacy_policy') IS NOT NULL THEN RAISE EXCEPTION 'draft visible'; END IF;
@@ -17,6 +22,19 @@ DO $$ BEGIN
   UPDATE public.legal_documents SET status='published', published_at=now(), effective_at=now()
     WHERE version='website-fixture';
   IF public.website_published_policy('privacy_policy') IS NOT NULL THEN RAISE EXCEPTION 'unreviewed visible'; END IF;
+  INSERT INTO public.website_policy_owner_approvals(document_id,approval_source,approved_content)
+    SELECT id,'test',jsonb_build_array(doc_type,version,title_en,summary_en,body_en)
+    FROM public.legal_documents WHERE version='website-fixture';
+  IF (public.website_published_policy('privacy_policy') @>
+    '{"is_owner_approved":true,"is_legal_reviewed":false}'::jsonb) IS NOT TRUE
+    OR has_table_privilege('anon','public.website_policy_owner_approvals','INSERT')
+    OR has_table_privilege('authenticated','public.website_policy_owner_approvals','UPDATE')
+    THEN RAISE EXCEPTION 'owner approval failed'; END IF;
+  UPDATE public.legal_documents SET body_en=repeat('y',40) WHERE version='website-fixture';
+  IF public.website_published_policy('privacy_policy') IS NOT NULL THEN RAISE EXCEPTION 'edited visible'; END IF;
+  UPDATE public.legal_documents SET body_en=repeat('x',40) WHERE version='website-fixture';
+  UPDATE public.website_policy_owner_approvals SET revoked_at=now() WHERE approval_source='test';
+  IF public.website_published_policy('privacy_policy') IS NOT NULL THEN RAISE EXCEPTION 'revoked visible'; END IF;
   UPDATE public.legal_documents SET is_legal_reviewed=true, effective_at=now()+interval '1 day'
     WHERE version='website-fixture';
   IF public.website_published_policy('privacy_policy') IS NOT NULL THEN RAISE EXCEPTION 'future visible'; END IF;

@@ -86,6 +86,9 @@ test('published legal content requires correct type, explicit review and effecti
   };
   const now = Date.parse('2025-03-01');
   assert.equal(isPublic(doc, 'privacy_policy', now), true);
+  const owner = { ...doc, is_legal_reviewed: false, is_owner_approved: true };
+  assert.equal(isPublic(owner, 'privacy_policy', now), true);
+  assert.equal(isPublic({ ...owner, status: 'draft' }, 'privacy_policy', now), false);
   for (const change of [
     { doc_type: 'cookie_policy' },
     { effective_at: '2026-01-01' },

@@ -11,6 +11,7 @@ type Policy = {
   published_at: string;
   status: string;
   is_legal_reviewed: boolean;
+  is_owner_approved?: boolean;
 };
 export function isPublic(value: unknown, type: LegalDocType, now = Date.now()): value is Policy {
   const p = value as Policy;
@@ -18,7 +19,7 @@ export function isPublic(value: unknown, type: LegalDocType, now = Date.now()): 
     !!p &&
     p.doc_type === type &&
     p.status === 'published' &&
-    p.is_legal_reviewed === true &&
+    (p.is_legal_reviewed === true || p.is_owner_approved === true) &&
     [p.title_en, p.body_en, p.version, p.effective_at, p.published_at].every(
       x => typeof x === 'string' && x.trim()
     ) &&
