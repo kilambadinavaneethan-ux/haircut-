@@ -259,15 +259,16 @@ export function getSupabaseClient(options: CreateClientOptions = {}): SupabaseCl
 }
 
 /**
- * Creates an isolated client specifically for provisioning new accounts
+ * Creates an isolated client for provisioning accounts or completing an OAuth exchange
  * without altering or signing out the caller's active session.
  */
 export function createIsolatedAuthClient(
-  options: CreateClientOptions = {}
+  options: CreateClientOptions & { flowType?: 'pkce' } = {}
 ): SupabaseClient<Database> {
   const { url, anonKey } = resolveSupabaseConfig(options);
   return createClient<Database>(url, anonKey, {
     auth: {
+      flowType: options.flowType ?? 'implicit',
       persistSession: false,
       autoRefreshToken: false,
       detectSessionInUrl: false

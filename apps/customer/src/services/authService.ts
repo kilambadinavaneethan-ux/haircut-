@@ -1,6 +1,9 @@
+import { isRunningInExpoGo } from 'expo';
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import {
+  createIsolatedAuthClient,
+  getCurrentAppEnvironment,
   CustomerGender,
   extractGoogleAvatarFromAuthUser,
   getSupabaseClient,
@@ -98,74 +101,45 @@ export async function signInWithEmail(email: string, password: string): Promise<
   return toSessionUser(data.user);
 }
 
-function parseOAuthCallbackParams(url: string): Record<string, string> {
-  const params: Record<string, string> = {};
-  const queryPart = url.split('?')[1]?.split('#')[0] || '';
-  const hashPart = url.split('#')[1] || '';
-  for (const segment of [queryPart, hashPart]) {
-    if (!segment) continue;
-    for (const pair of segment.split('&')) {
-      const [k, v] = pair.split('=');
-      if (k && v) params[decodeURIComponent(k)] = decodeURIComponent(v);
-    }
-  }
-  return params;
-}
+export class GoogleSignInError extends Error {}
 
 export async function signInWithGoogle(): Promise<SessionUser | null> {
+  if (isRunningInExpoGo()) {
+    throw new GoogleSignInError(
+      'Google sign-in requires the Trimmly app. In Expo Go, please use email and password.'
+    );
+  }
   const supabase = getCustomerClient();
+  const env = getCurrentAppEnvironment();
+  const suffix = env === 'production' ? '' : env === 'staging' ? '-staging' : '-dev';
   const redirectTo = AuthSession.makeRedirectUri({
-    scheme: 'quickcut-customer',
+    scheme: 'quickcut-customer' + suffix,
     path: 'auth/callback'
   });
-
-  const { data, error } = await supabase.auth.signInWithOAuth({
+  // Keep the PKCE verifier in memory for this browser session only.
+  const oauth = createIsolatedAuthClient({ flowType: 'pkce' });
+  const { data, error } = await oauth.auth.signInWithOAuth({
     provider: 'google',
-    options: {
-      redirectTo,
-      skipBrowserRedirect: true,
-      queryParams: {
-        prompt: 'select_account'
-      }
-    }
+    options: { redirectTo, skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } }
   });
-
   if (error) throw error;
-  if (!data?.url) {
-    throw new Error('Unable to start Google Sign-In.');
-  }
-
-  const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-  if (res.type !== 'success' || !res.url) {
-    return null;
-  }
-
-  const parsed = parseOAuthCallbackParams(res.url);
-  if (parsed.error_description || parsed.error) {
-    throw new Error(parsed.error_description || parsed.error || 'Google Sign-In failed.');
-  }
-
-  if (parsed.code) {
-    const { data: exchanged, error: exchErr } = await supabase.auth.exchangeCodeForSession(
-      parsed.code
-    );
-    if (exchErr) throw exchErr;
-    return exchanged.user ? toSessionUser(exchanged.user) : null;
-  }
-
-  if (parsed.access_token && parsed.refresh_token) {
-    const { data: sessionData, error: sessionErr } = await supabase.auth.setSession({
-      access_token: parsed.access_token,
-      refresh_token: parsed.refresh_token
-    });
-    if (sessionErr) throw sessionErr;
-    return sessionData.user ? toSessionUser(sessionData.user) : null;
-  }
-
-  const {
-    data: { session }
-  } = await supabase.auth.getSession();
-  return session?.user ? toSessionUser(session.user) : null;
+  if (!data?.url) throw new GoogleSignInError('Unable to start Google sign-in.');
+  const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+  if (result.type !== 'success') return null;
+  const failure = new GoogleSignInError(
+    'Google sign-in could not be completed. Please try again or use email.'
+  );
+  if (result.url.split(/[?#]/)[0] !== redirectTo) throw failure;
+  const params = new URLSearchParams(result.url.split('?')[1]?.split('#')[0] || '');
+  if (params.get('error') === 'access_denied') return null;
+  const code = params.get('code');
+  if (!code || params.has('error')) throw failure;
+  const exchange = await oauth.auth.exchangeCodeForSession(code);
+  if (exchange.error || !exchange.data.session) throw failure;
+  const { access_token, refresh_token } = exchange.data.session;
+  const session = await supabase.auth.setSession({ access_token, refresh_token });
+  if (session.error || !session.data.user) throw failure;
+  return toSessionUser(session.data.user);
 }
 
 export async function signUpCustomerAccount(

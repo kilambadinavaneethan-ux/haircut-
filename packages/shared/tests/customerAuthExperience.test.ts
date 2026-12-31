@@ -1,3 +1,5 @@
+import { createClient } from '@supabase/supabase-js';
+import ts from 'typescript';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -124,4 +126,93 @@ test('RootNavigator owns the startup overlay, introduction and existing auth flo
   assert.ok(rootNav.includes('<CustomerOnboarding'));
   assert.ok(rootNav.includes('hasCompletedCustomerOnboarding'));
   assert.ok(rootApp.includes("require('./apps/customer/App').default"));
+});
+
+test('Google sign-in exchanges only a matching callback and leaves sessions unchanged on cancellation', async () => {
+  const js = ts.transpileModule(readText('apps/customer/src/services/authService.ts'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+  }).outputText;
+  let env = 'development';
+  let expoGo = true;
+  let result: { type: string; url?: string } = { type: 'cancel' };
+  let opened = '';
+  let saved = 0;
+  const mocks: Record<string, unknown> = {
+    expo: { isRunningInExpoGo: () => expoGo },
+    'expo-auth-session': {
+      makeRedirectUri: ({ scheme, path }: { scheme: string; path: string }) => scheme + '://' + path
+    },
+    'expo-web-browser': {
+      maybeCompleteAuthSession() {},
+      openAuthSessionAsync(url: string, redirect: string) {
+        const params = new URL(url).searchParams;
+        assert.equal(params.get('provider'), 'google');
+        assert.ok(params.get('code_challenge'));
+        assert.equal(params.get('redirect_to'), redirect);
+        opened = redirect;
+        return result;
+      }
+    },
+    './supabaseStorage': { ensureCustomerSupabaseStorage() {} },
+    '@quickcut/shared': {
+      getCurrentAppEnvironment: () => env,
+      getSupabaseClient: () => ({
+        auth: {
+          setSession() {
+            saved++;
+            return { data: { user: { id: 'customer' } } };
+          }
+        }
+      }),
+      extractGoogleAvatarFromAuthUser: () => ({ isGoogleAccount: true }),
+      createIsolatedAuthClient: ({ flowType }: { flowType: 'pkce' }) =>
+        createClient('https://auth.example.invalid', 'fixture', {
+          auth: {
+            flowType,
+            autoRefreshToken: false,
+            persistSession: false,
+            detectSessionInUrl: false
+          },
+          global: {
+            fetch: async (url, init) => {
+              assert.match(String(url), /token\?grant_type=pkce/);
+              const body = JSON.parse(String(init?.body));
+              assert.ok(body.code_verifier);
+              assert.equal(body.auth_code, 'valid');
+              return Response.json({
+                access_token: 'fixture',
+                refresh_token: 'fixture',
+                expires_in: 3600,
+                token_type: 'bearer',
+                user: { id: 'customer' }
+              });
+            }
+          }
+        })
+    }
+  };
+  const api = {} as { signInWithGoogle(): Promise<{ id: string } | null> };
+  new Function('exports', 'require', js)(api, (id: string) => mocks[id]);
+  await assert.rejects(api.signInWithGoogle(), /Expo Go/);
+  expoGo = false;
+  for (const [name, suffix] of [
+    ['development', '-dev'],
+    ['staging', '-staging'],
+    ['production', '']
+  ]) {
+    env = name;
+    assert.equal(await api.signInWithGoogle(), null);
+    assert.equal(opened, 'quickcut-customer' + suffix + '://auth/callback');
+  }
+  for (const url of [
+    opened + '-other?code=valid',
+    opened + '#access_token=fake&refresh_token=fake'
+  ]) {
+    result = { type: 'success', url };
+    await assert.rejects(api.signInWithGoogle(), /could not be completed/);
+  }
+  assert.equal(saved, 0);
+  result = { type: 'success', url: opened + '?code=valid' };
+  assert.equal((await api.signInWithGoogle())?.id, 'customer');
+  assert.equal(saved, 1);
 });

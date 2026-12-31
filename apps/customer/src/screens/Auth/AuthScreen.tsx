@@ -1,6 +1,4 @@
-import { LegalDocumentModal } from '../Profile/LegalDocumentModal';
-import { useTheme } from '@quickcut/ui';
-import { useResponsiveLayout } from '@quickcut/ui';
+import { openWebsite, useResponsiveLayout, useTheme } from '@quickcut/ui';
 import React, { ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -36,6 +34,7 @@ import {
 } from '@quickcut/shared';
 import type { FocusableInputHandle } from '@quickcut/ui';
 import {
+  GoogleSignInError,
   SessionUser,
   signInWithEmail,
   signInWithGoogle,
@@ -143,7 +142,6 @@ export function AuthScreen({
     text: string;
     type: 'error' | 'success';
   } | null>(null);
-  const [legalDoc, setLegalDoc] = useState<'privacy_policy' | 'terms_conditions' | null>(null);
   const [forgotVisible, setForgotVisible] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
@@ -440,7 +438,10 @@ export function AuthScreen({
     } catch (err: unknown) {
       setSubmitState('idle');
       setFormBanner({
-        text: mapSupabaseAuthError(err, { lang, context: 'signin' }),
+        text:
+          err instanceof GoogleSignInError
+            ? err.message
+            : mapSupabaseAuthError(err, { lang, context: 'signin' }),
         type: 'error'
       });
     } finally {
@@ -820,35 +821,55 @@ export function AuthScreen({
                   />
 
                   <View onLayout={e => handleFieldLayout('terms', e)} style={styles.termsWrap}>
-                    <TouchableOpacity
-                      onPress={() => {
-                        const next = !termsAccepted;
-                        setTermsAccepted(next);
-                        if (hasAttemptedSubmit || fieldErrors.terms) {
-                          updateFieldError('terms', validateTermsAccepted(next, true, lang));
-                        }
-                      }}
-                      activeOpacity={0.82}
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked: termsAccepted }}
+                    <View
                       style={[styles.termsRow, fieldErrors.terms ? styles.termsRowError : null]}
                     >
-                      <Ionicons
-                        name={termsAccepted ? 'checkbox' : 'square-outline'}
-                        size={21}
-                        color={
-                          fieldErrors.terms
-                            ? palette.errorRed
-                            : termsAccepted
-                              ? palette.link
-                              : palette.secondaryText
-                        }
-                      />
+                      <TouchableOpacity
+                        onPress={() => {
+                          const next = !termsAccepted;
+                          setTermsAccepted(next);
+                          if (hasAttemptedSubmit || fieldErrors.terms) {
+                            updateFieldError('terms', validateTermsAccepted(next, true, lang));
+                          }
+                        }}
+                        activeOpacity={0.82}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: termsAccepted }}
+                        accessibilityLabel="I agree to Trimmly’s Terms of Service and Privacy Policy"
+                        hitSlop={10}
+                      >
+                        <Ionicons
+                          name={termsAccepted ? 'checkbox' : 'square-outline'}
+                          size={21}
+                          color={
+                            fieldErrors.terms
+                              ? palette.errorRed
+                              : termsAccepted
+                                ? palette.link
+                                : palette.secondaryText
+                          }
+                        />
+                      </TouchableOpacity>
                       <Text style={styles.termsText}>
-                        I agree to Trimmly’s <Text style={styles.legalLink}>Terms of Service</Text>{' '}
-                        and <Text style={styles.legalLink}>Privacy Policy</Text>.
+                        I agree to Trimmly’s{' '}
+                        <Text
+                          accessibilityRole="link"
+                          style={styles.legalLink}
+                          onPress={() => void openWebsite('terms')}
+                        >
+                          Terms of Service
+                        </Text>{' '}
+                        and{' '}
+                        <Text
+                          accessibilityRole="link"
+                          style={styles.legalLink}
+                          onPress={() => void openWebsite('privacy')}
+                        >
+                          Privacy Policy
+                        </Text>
+                        .
                       </Text>
-                    </TouchableOpacity>
+                    </View>
                     {fieldErrors.terms ? (
                       <Text style={styles.termsErrText}>{fieldErrors.terms}</Text>
                     ) : null}
@@ -879,14 +900,14 @@ export function AuthScreen({
                 <TouchableOpacity
                   accessibilityRole="link"
                   style={styles.policyLink}
-                  onPress={() => setLegalDoc('terms_conditions')}
+                  onPress={() => void openWebsite('terms')}
                 >
                   <Text style={styles.legalLink}>Terms of Service</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   accessibilityRole="link"
                   style={styles.policyLink}
-                  onPress={() => setLegalDoc('privacy_policy')}
+                  onPress={() => void openWebsite('privacy')}
                 >
                   <Text style={styles.legalLink}>Privacy Policy</Text>
                 </TouchableOpacity>
@@ -907,7 +928,6 @@ export function AuthScreen({
         </KeyboardAvoidingView>
       </Animated.View>
 
-      <LegalDocumentModal docType={legalDoc} language={lang} onClose={() => setLegalDoc(null)} />
       <ForgotPasswordSheet
         visible={forgotVisible}
         initialEmail={email}
