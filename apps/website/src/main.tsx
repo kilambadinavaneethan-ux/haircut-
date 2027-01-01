@@ -10,7 +10,19 @@ try {
 } catch {
   /* theme is optional */
 }
-if (root.hasChildNodes()) hydrateRoot(root, <App path={path} />);
+const callback = new URLSearchParams(location.hash.slice(1));
+if (
+  location.pathname === '/' &&
+  (callback.get('type') === 'recovery' || callback.get('error_code') === 'otp_expired')
+) {
+  history.replaceState(null, '', '/');
+  document.title = 'Reset your password | Trimmly';
+  root.textContent = 'Checking your link…';
+  const view = createRoot(root);
+  import('./pages/ResetPassword')
+    .then(({ ResetPassword }) => view.render(<ResetPassword callback={callback} />))
+    .catch(() => view.render(<p>Unable to load this page. Request a new link from Trimmly.</p>));
+} else if (root.hasChildNodes()) hydrateRoot(root, <App path={path} />);
 else {
   document.title = routes[path][0] + ' | Trimmly';
   createRoot(root).render(<App path={path} />);
