@@ -26,7 +26,8 @@ const prodUrl = 'https://wdmnmkhtavqgfgcnxpdd.supabase.co';
 test('offline by default, no unverified contact or owner destination', () => {
   const config = publicConfig({});
   assert.deepEqual(config.business, { brandName: 'Trimmly' });
-  for (const k of ['url', 'key', 'owner', 'android', 'ios'] as const) assert.equal(config[k], '');
+  for (const k of ['url', 'key', 'android', 'ios'] as const) assert.equal(config[k], '');
+  assert.equal('owner' in config, false);
   assert.equal(config.enabled, false);
   assert.equal(config.indexed, false);
   assert.throws(() => publicConfig({ VITE_ENABLE_ENQUIRIES: 'true' }));
@@ -61,27 +62,16 @@ test('preview branches cannot use production mode or index the site', () => {
     true
   );
 });
-test('owner login is separate from indexing and never opens a staging dashboard', () => {
-  const prod = { VITE_APP_ENV: 'production', VITE_ENABLE_PUBLIC_INDEXING: 'true' };
-  assert.equal(publicConfig(prod).owner, '');
-  assert.equal(
-    publicConfig({ VITE_APP_ENV: 'staging', VITE_OWNER_LOGIN_VERIFIED: 'true' }).owner,
-    ''
-  );
-  const verified = publicConfig({ VITE_APP_ENV: 'production', VITE_OWNER_LOGIN_VERIFIED: 'true' });
-  assert.equal(verified.owner, 'https://owner.trimmly.in');
-  assert.equal(verified.indexed, false);
-  const pages = {
-    ...prod,
-    CF_PAGES: '1',
-    CF_PAGES_BRANCH: 'main',
-    WEBSITE_PRODUCTION_BRANCH: 'main',
-    VITE_SUPABASE_URL: prodUrl,
-    VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fixture'
-  };
-  assert.equal(publicConfig(pages).owner, verified.owner);
-  assert.equal(publicConfig({ ...pages, VITE_OWNER_LOGIN_VERIFIED: 'false' }).owner, '');
-  assert.equal(publicConfig({ ...pages, VITE_SUPABASE_URL: '' }).owner, '');
+test('public pages omit owner login even with legacy production settings', () => {
+  const config = publicConfig({ VITE_APP_ENV: 'production', VITE_OWNER_LOGIN_VERIFIED: 'true' });
+  assert.equal('owner' in config, false);
+  assert.equal(config.indexed, false);
+  for (const path of ['../src/components/Chrome.tsx', '../src/App.tsx']) {
+    assert.doesNotMatch(
+      readFileSync(new URL(path, import.meta.url), 'utf8'),
+      /Owner Login|Owner access|OwnerLink|__SITE__\.owner|owner\.trimmly\.in/i
+    );
+  }
 });
 test('clean routes, unique metadata, no admin links or demo network activity', () => {
   assert.equal(new Set(Object.values(routes).map(([title]) => title)).size, 13);

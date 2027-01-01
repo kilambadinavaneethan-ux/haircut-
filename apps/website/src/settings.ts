@@ -1,4 +1,4 @@
-import { BRAND_NAME, PLANNED_URLS } from '../../../packages/shared/src/constants/brand';
+import { BRAND_NAME } from '../../../packages/shared/src/constants/brand';
 import type { LegalBusinessDetails } from '../../../packages/shared/src/utils/compliance';
 
 // Only reviewed, intentionally public fields belong in this build-time configuration.
@@ -51,15 +51,6 @@ export function publicConfig(e: Env) {
       throw Error('Invalid store address');
     return link.href;
   }
-  // The main Pages deployment and owner.trimmly.in share the production project.
-  const productionPages =
-    stage === 'production' &&
-    e.CF_PAGES === '1' &&
-    e.CF_PAGES_BRANCH === 'main' &&
-    e.WEBSITE_PRODUCTION_BRANCH === 'main' &&
-    url === expected &&
-    !!key;
-  const showOwnerLogin = e.VITE_OWNER_LOGIN_VERIFIED ?? String(productionPages);
   return {
     stage,
     url,
@@ -68,7 +59,6 @@ export function publicConfig(e: Env) {
     siteKey,
     business,
     indexed: stage === 'production' && !preview && e.VITE_ENABLE_PUBLIC_INDEXING === 'true',
-    owner: showOwnerLogin === 'true' && stage === 'production' ? PLANNED_URLS.owner : '',
     android: storeLink(e.VITE_PLAY_STORE_URL, 'play.google.com'),
     ios: storeLink(e.VITE_APP_STORE_URL, 'apps.apple.com')
   };

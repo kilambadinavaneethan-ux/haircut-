@@ -81,18 +81,12 @@ function Page({ path }: { path: string }) {
           <section className="band" id="login">
             <div className="wrap section">
               <h2>Already a partner?</h2>
-              {__SITE__.owner ? (
-                <a className="btn" href={__SITE__.owner}>
-                  Owner Login ↗
+              <p>
+                Use the Trimmly Owner app to manage your salon.{' '}
+                <a className="under" href="/contact">
+                  Get help signing in
                 </a>
-              ) : (
-                <p>
-                  Use the Trimmly Owner app to manage your salon.{' '}
-                  <a className="under" href="/contact">
-                    Get help signing in
-                  </a>
-                </p>
-              )}
+              </p>
             </div>
           </section>
           <Enquiry partner />

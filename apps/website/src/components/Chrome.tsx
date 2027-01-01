@@ -17,13 +17,6 @@ function Logo() {
     </a>
   );
 }
-function OwnerLink() {
-  return (
-    <a href={__SITE__.owner || '/partner#login'}>
-      {__SITE__.owner ? 'Owner Login' : 'Owner access'} <span aria-hidden="true">↗</span>
-    </a>
-  );
-}
 export function Header({ path, download }: { path: string; download: () => void }) {
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState('system');
@@ -87,7 +80,6 @@ export function Header({ path, download }: { path: string; download: () => void 
               {title}
             </a>
           ))}
-          <OwnerLink />
         </nav>
         <button
           type="button"
@@ -152,7 +144,6 @@ export function Footer() {
             <a href="/#demo">Try the demo</a>
             <a href="/about">About us</a>
             <a href="/partner">Partner with us</a>
-            <OwnerLink />
           </div>
           <div>
             <b>Support</b>

@@ -1,34 +1,19 @@
 import { ownerGoogle } from '../../services/googleOwner';
 import React, { useRef, useState } from 'react';
-import {
-  mapSupabaseAuthError,
-  translate,
-  validateConfirmPassword,
-  validateEmail,
-  validateFullName,
-  validateMobileNumber,
-  validateOwnerAccountStep,
-  validatePassword,
-  validateTermsAccepted
-} from '@quickcut/shared';
+import { mapSupabaseAuthError, translate, validateEmail } from '@quickcut/shared';
 import { THEME } from '../../theme';
-import { signInOwnerWithPassword, signUpOwnerAccount } from '../../services/ownerWebAuthService';
+import { signInOwnerWithPassword } from '../../services/ownerWebAuthService';
 import { ForgotPasswordModal } from './ForgotPasswordModal';
 import { OwnerAuthFormFields, OwnerWebAuthField } from './OwnerAuthFormFields';
-import { IconAlertCircle, IconCheckCircle } from '../../components/Icons';
+import { IconAlertCircle } from '../../components/Icons';
 
 interface OwnerAuthScreenProps {
   onAuthSuccess: () => void;
 }
 
 export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
-  const [isSignUp, setIsSignUp] = useState(false);
-  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [phone, setPhone] = useState('');
-  const [termsAccepted, setTermsAccepted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
@@ -39,24 +24,15 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
       ? 'Google sign-in did not complete. Use the Google email linked to an active salon owner account.'
       : null
   );
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
 
   const submitLockRef = useRef(false);
-  const fullNameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
-  const confirmPasswordRef = useRef<HTMLInputElement>(null);
-  const phoneRef = useRef<HTMLInputElement>(null);
-  const termsRef = useRef<HTMLInputElement>(null);
 
   const fieldRefs = {
-    fullName: fullNameRef,
     email: emailRef,
-    password: passwordRef,
-    confirmPassword: confirmPasswordRef,
-    phone: phoneRef,
-    terms: termsRef
+    password: passwordRef
   };
 
   const focusField = (field: OwnerWebAuthField | null) => {
@@ -82,7 +58,6 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
     if (submitLockRef.current) return;
     submitLockRef.current = true;
     setErrorMessage(null);
-    setSuccessMessage(null);
     setLoading(true);
     try {
       const signedIn = await signInOwnerWithPassword(cleanEmail, rawPassword);
@@ -101,87 +76,26 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
     e.preventDefault();
     if (submitLockRef.current || loading) return;
     setErrorMessage(null);
-    setSuccessMessage(null);
     setHasAttemptedSubmit(true);
 
-    if (!isSignUp) {
-      // Password managers can fill an input without firing React's change handler.
-      const loginEmail = (emailRef.current?.value ?? email).trim();
-      const loginPassword = passwordRef.current?.value ?? password;
-      const nextErrors: Partial<Record<OwnerWebAuthField, string>> = {};
-      const emailErr = validateEmail(loginEmail);
-      if (emailErr) nextErrors.email = emailErr;
-      if (!loginPassword) nextErrors.password = translate('validation.password_required', 'en');
-      setFieldErrors(nextErrors);
-      if (Object.keys(nextErrors).length > 0) {
-        focusField(nextErrors.email ? 'email' : 'password');
-        return;
-      }
-      await executeOwnerSignIn(loginEmail, loginPassword);
+    // Password managers can fill an input without firing React's change handler.
+    const loginEmail = (emailRef.current?.value ?? email).trim();
+    const loginPassword = passwordRef.current?.value ?? password;
+    const nextErrors: Partial<Record<OwnerWebAuthField, string>> = {};
+    const emailErr = validateEmail(loginEmail);
+    if (emailErr) nextErrors.email = emailErr;
+    if (!loginPassword) nextErrors.password = translate('validation.password_required', 'en');
+    setFieldErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      focusField(nextErrors.email ? 'email' : 'password');
       return;
     }
-
-    const validation = validateOwnerAccountStep({
-      fullName,
-      phone,
-      email,
-      password,
-      confirmPassword,
-      termsAccepted,
-      requireTerms: true,
-      requirePhone: false
-    });
-    setFieldErrors(validation.errors as Partial<Record<OwnerWebAuthField, string>>);
-    if (!validation.valid) {
-      focusField((validation.firstErrorField as OwnerWebAuthField) ?? null);
-      return;
-    }
-
-    submitLockRef.current = true;
-    setLoading(true);
-    try {
-      const result = await signUpOwnerAccount({
-        email: email.trim(),
-        password,
-        fullName: fullName.trim(),
-        phone: phone.trim() || null
-      });
-
-      if (result.alreadyExists) {
-        setErrorMessage(
-          'Unable to complete registration. If you already have an account, try signing in or resetting your password.'
-        );
-        return;
-      }
-
-      if (result.needsEmailConfirmation) {
-        setIsSignUp(false);
-        setFieldErrors({});
-        setHasAttemptedSubmit(false);
-        setSuccessMessage(
-          'Account created! Please check your email inbox to confirm your address before signing in.'
-        );
-        return;
-      }
-
-      if (result.signedIn) {
-        setSuccessMessage('Account created successfully! Opening dashboard...');
-        setTimeout(() => {
-          onAuthSuccess();
-        }, 500);
-      }
-    } catch (err: unknown) {
-      setErrorMessage(mapSupabaseAuthError(err, { context: 'signup' }));
-    } finally {
-      submitLockRef.current = false;
-      setLoading(false);
-    }
+    await executeOwnerSignIn(loginEmail, loginPassword);
   };
 
   const stagingFile = useRef<HTMLInputElement>(null);
   const canImportOwner =
     import.meta.env.DEV &&
-    !isSignUp &&
     ['localhost', '127.0.0.1'].includes(window.location.hostname) &&
     import.meta.env.VITE_SUPABASE_URL === 'https://xqkpasezsdcjezwojpbc.supabase.co';
 
@@ -205,7 +119,6 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
       setEmail(stagingEmail);
       setPassword(owner.password);
     } catch {
-      setSuccessMessage(null);
       setErrorMessage(
         'Could not find the primary staging owner in this file. Check the file or enter your details manually.'
       );
@@ -213,7 +126,6 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
     }
     setFieldErrors({});
     setErrorMessage(null);
-    setSuccessMessage(null);
     setHasAttemptedSubmit(false);
     focusField('password');
   };
@@ -271,7 +183,9 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
               marginBlockEnd: 0
             }}
           >
-            Barbershop & Live Queue Management Portal
+            {import.meta.env.VITE_SUPABASE_URL === 'https://xqkpasezsdcjezwojpbc.supabase.co'
+              ? 'Staging · Use test accounts only'
+              : 'Barbershop & Live Queue Management Portal'}
           </p>
         </div>
 
@@ -285,63 +199,6 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
             boxShadow: THEME.shadows.card
           }}
         >
-          <div
-            style={{
-              display: 'flex',
-              backgroundColor: THEME.colors.bgSubtle,
-              padding: 4,
-              borderRadius: THEME.radii.md,
-              marginBottom: 24
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => {
-                setIsSignUp(false);
-                setFieldErrors({});
-                setHasAttemptedSubmit(false);
-                setErrorMessage(null);
-                setSuccessMessage(null);
-              }}
-              style={{
-                flex: 1,
-                padding: '9px 12px',
-                borderRadius: THEME.radii.sm,
-                fontSize: 13,
-                fontWeight: 700,
-                backgroundColor: !isSignUp ? THEME.colors.card : 'transparent',
-                color: !isSignUp ? THEME.colors.brandEspresso : THEME.colors.textSecondary,
-                boxShadow: !isSignUp ? THEME.shadows.subtle : 'none',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIsSignUp(true);
-                setFieldErrors({});
-                setHasAttemptedSubmit(false);
-                setErrorMessage(null);
-                setSuccessMessage(null);
-              }}
-              style={{
-                flex: 1,
-                padding: '9px 12px',
-                borderRadius: THEME.radii.sm,
-                fontSize: 13,
-                fontWeight: 700,
-                backgroundColor: isSignUp ? THEME.colors.card : 'transparent',
-                color: isSignUp ? THEME.colors.brandEspresso : THEME.colors.textSecondary,
-                boxShadow: isSignUp ? THEME.shadows.subtle : 'none',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              Register Shop
-            </button>
-          </div>
-
           <div style={{ marginBottom: 20 }}>
             <h2
               style={{
@@ -351,49 +208,43 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
                 margin: '0 0 4px 0'
               }}
             >
-              {isSignUp ? 'Create your owner account' : 'Welcome back'}
+              Welcome back
             </h2>
             <p style={{ fontSize: 13, color: THEME.colors.textSecondary, margin: 0 }}>
-              {isSignUp
-                ? 'Register to manage your barbershop, live queues, and staff.'
-                : 'Sign in to access your dashboard, barbers, and queue flow.'}
+              Sign in to access your dashboard, barbers, and queue flow.
             </p>
           </div>
 
-          {!isSignUp && (
-            <button
-              type="button"
-              disabled={loading}
-              onClick={async () => {
-                if (submitLockRef.current) return;
-                submitLockRef.current = true;
-                setLoading(true);
-                setErrorMessage(null);
-                try {
-                  await ownerGoogle().start();
-                } catch {
-                  submitLockRef.current = false;
-                  setLoading(false);
-                  setErrorMessage(
-                    'Could not start Google sign-in. Try again or use your password.'
-                  );
-                }
-              }}
-              style={{
-                width: '100%',
-                background: THEME.colors.card,
-                border: '1px solid ' + THEME.colors.brandGold,
-                borderRadius: THEME.radii.full,
-                padding: '13px',
-                fontWeight: 700,
-                color: THEME.colors.textPrimary,
-                cursor: loading ? 'wait' : 'pointer',
-                marginBottom: 16
-              }}
-            >
-              Continue with Google
-            </button>
-          )}
+          <button
+            type="button"
+            disabled={loading}
+            onClick={async () => {
+              if (submitLockRef.current) return;
+              submitLockRef.current = true;
+              setLoading(true);
+              setErrorMessage(null);
+              try {
+                await ownerGoogle().start();
+              } catch {
+                submitLockRef.current = false;
+                setLoading(false);
+                setErrorMessage('Could not start Google sign-in. Try again or use your password.');
+              }
+            }}
+            style={{
+              width: '100%',
+              background: THEME.colors.card,
+              border: '1px solid ' + THEME.colors.brandGold,
+              borderRadius: THEME.radii.full,
+              padding: '13px',
+              fontWeight: 700,
+              color: THEME.colors.textPrimary,
+              cursor: loading ? 'wait' : 'pointer',
+              marginBottom: 16
+            }}
+          >
+            Continue with Google
+          </button>
           {errorMessage && (
             <div
               style={{
@@ -419,39 +270,7 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
             </div>
           )}
 
-          {successMessage && (
-            <div
-              style={{
-                backgroundColor: THEME.colors.status.successBg,
-                border: `1px solid ${THEME.colors.status.successBorder}`,
-                color: THEME.colors.status.success,
-                padding: '12px 14px',
-                borderRadius: THEME.radii.md,
-                fontSize: 13,
-                marginBottom: 18,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10
-              }}
-            >
-              <IconCheckCircle
-                size={18}
-                color={THEME.colors.status.success}
-                style={{ flexShrink: 0 }}
-              />
-              <div>{successMessage}</div>
-            </div>
-          )}
-
           <OwnerAuthFormFields
-            isSignUp={isSignUp}
-            fullName={fullName}
-            onChangeFullName={val => {
-              setFullName(val);
-              if (hasAttemptedSubmit || fieldErrors.fullName) {
-                updateSingleError('fullName', validateFullName(val));
-              }
-            }}
             email={email}
             onChangeEmail={val => {
               setEmail(val);
@@ -465,40 +284,12 @@ export function OwnerAuthScreen({ onAuthSuccess }: OwnerAuthScreenProps) {
               if (hasAttemptedSubmit || fieldErrors.password) {
                 updateSingleError(
                   'password',
-                  isSignUp
-                    ? validatePassword(val)
-                    : !val
-                      ? translate('validation.password_required', 'en')
-                      : null
+                  !val ? translate('validation.password_required', 'en') : null
                 );
-              }
-              if (isSignUp && (hasAttemptedSubmit || fieldErrors.confirmPassword)) {
-                updateSingleError('confirmPassword', validateConfirmPassword(val, confirmPassword));
-              }
-            }}
-            confirmPassword={confirmPassword}
-            onChangeConfirmPassword={val => {
-              setConfirmPassword(val);
-              if (hasAttemptedSubmit || fieldErrors.confirmPassword) {
-                updateSingleError('confirmPassword', validateConfirmPassword(password, val));
               }
             }}
             showPassword={showPassword}
             onToggleShowPassword={() => setShowPassword(!showPassword)}
-            phone={phone}
-            onChangePhone={val => {
-              setPhone(val);
-              if (hasAttemptedSubmit || fieldErrors.phone) {
-                updateSingleError('phone', validateMobileNumber(val, { required: false }));
-              }
-            }}
-            termsAccepted={termsAccepted}
-            onToggleTerms={checked => {
-              setTermsAccepted(checked);
-              if (hasAttemptedSubmit || fieldErrors.terms) {
-                updateSingleError('terms', validateTermsAccepted(checked, true));
-              }
-            }}
             fieldErrors={fieldErrors}
             fieldRefs={fieldRefs}
             loading={loading}
