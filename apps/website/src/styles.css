@@ -630,6 +630,9 @@ details p {
   display: block;
   padding-block: 6px;
 }
+.footgrid a[href^='mailto:'] {
+  overflow-wrap: anywhere;
+}
 .footgrid b {
   color: var(--gold);
   margin-bottom: 8px;

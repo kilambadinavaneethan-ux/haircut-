@@ -85,7 +85,7 @@
         ids.add(url + '#' + id);
       for (const href of await page
         .locator('a')
-        .evaluateAll(ns => ns.map(n => n.pathname + n.hash)))
+        .evaluateAll(ns => ns.filter(n => n.protocol !== 'mailto:').map(n => n.pathname + n.hash)))
         links.add(href);
       await page.evaluate(async () => {
         await Promise.all(
@@ -168,6 +168,9 @@
     await page.reload();
     await page.waitForSelector('html[data-theme=dark]');
     await page.goto(site + '/contact');
+    for (const address of ['contact@trimmly.in', 'support@trimmly.in']) {
+      assert.ok(await page.locator('footer a[href="mailto:' + address + '"]').isVisible());
+    }
     // Capture the compose URL locally. Never send fixture data to Gmail.
     await page.evaluate(() => {
       window.drafts = [];
