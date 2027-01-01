@@ -1,3 +1,4 @@
+import { ACTIVE_SUPPORT_EMAIL, CONTACT_EMAIL } from '../../../packages/shared/src/constants/brand';
 import { Account } from './pages/Account';
 import { useRef } from 'react';
 import { Download, Footer, Header } from './components/Chrome';
@@ -12,22 +13,34 @@ function Business() {
     ['Registered name', b.legalEntityName],
     ['Address', b.businessAddress],
     ['Registration', b.registrationDetails],
-    ['Email', b.supportEmail],
+
     ['Phone', b.supportPhone],
     ['Grievance officer', b.grievanceOfficerName],
     ['Grievance email', b.grievanceOfficerEmail],
     ['Grievance phone', b.grievanceOfficerPhone]
   ].filter(([, value]) => value);
-  return fields.length ? (
+  return (
     <section className="wrap section">
       <h2>{b.brandName}</h2>
+      <p>
+        General enquiries ·{' '}
+        <a className="under" href={'mailto:' + CONTACT_EMAIL}>
+          {CONTACT_EMAIL}
+        </a>
+      </p>
+      <p>
+        Customer support ·{' '}
+        <a className="under" href={'mailto:' + ACTIVE_SUPPORT_EMAIL}>
+          {ACTIVE_SUPPORT_EMAIL}
+        </a>
+      </p>
       {fields.map(([k, v]) => (
         <p key={k}>
           <b>{k}</b> · {v}
         </p>
       ))}
     </section>
-  ) : null;
+  );
 }
 function Page({ path }: { path: string }) {
   const [title, description] = routes[path];

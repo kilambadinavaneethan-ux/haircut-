@@ -30,7 +30,6 @@ export function publicConfig(e: Env) {
   if (e.VITE_BUSINESS_VERIFIED === 'true') {
     Object.assign(business, {
       legalEntityName: e.VITE_LEGAL_NAME,
-      supportEmail: e.VITE_SUPPORT_EMAIL,
       supportPhone: e.VITE_BUSINESS_PHONE,
       businessAddress: e.VITE_REGISTERED_ADDRESS,
       grievanceOfficerName: e.VITE_GRIEVANCE_OFFICER,

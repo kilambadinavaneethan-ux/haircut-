@@ -1,3 +1,4 @@
+import { EmailLinks } from '../../../../dashboard-shared/EmailLinks';
 import React, { RefObject } from 'react';
 import {
   ADMIN_PROVISION_SCOPES,
@@ -365,6 +366,7 @@ export function AdminAuthForm({
             ? 'Create Admin Account'
             : 'Authenticate as Admin'}
       </button>
+      <EmailLinks />
     </form>
   );
 }

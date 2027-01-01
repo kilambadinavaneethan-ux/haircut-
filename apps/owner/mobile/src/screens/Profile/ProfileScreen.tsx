@@ -1,3 +1,4 @@
+import { EmailLinks } from '@quickcut/ui';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, Share, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -795,6 +796,7 @@ export function ProfileScreen({
       >
         {legalDetail ? (
           <View style={styles.sheetGap}>
+            {legalDetail === 'help' && <EmailLinks />}
             <AppText variant="body" color="secondary">
               {legalDetail === 'help'
                 ? 'For assistance with salon settings, staff accounts, or settlements, reach out through your registered Trimmly Owner email.'

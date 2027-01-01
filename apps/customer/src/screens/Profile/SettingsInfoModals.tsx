@@ -1,3 +1,4 @@
+import { EmailLinks } from '@quickcut/ui';
 import { ACTIVE_SUPPORT_EMAIL } from '@quickcut/shared';
 import React, { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
@@ -289,9 +290,7 @@ export function FeedbackModal({
           textAlignVertical="top"
           style={styles.multilineInput}
         />
-        <AppText variant="caption" color="muted">
-          Support email: {ACTIVE_SUPPORT_EMAIL}
-        </AppText>
+        <EmailLinks />
       </View>
     </ModalSheet>
   );

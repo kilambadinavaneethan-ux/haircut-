@@ -1,3 +1,7 @@
+import {
+  ACTIVE_SUPPORT_EMAIL,
+  CONTACT_EMAIL
+} from '../../../../packages/shared/src/constants/brand';
 import { useEffect, useRef, useState } from 'react';
 import { policies, routes } from '../routes';
 
@@ -149,6 +153,12 @@ export function Footer() {
             <b>Support</b>
             <a href="/help">Help centre</a>
             <a href="/contact">Contact us</a>
+            <a href={'mailto:' + CONTACT_EMAIL} style={{ overflowWrap: 'anywhere' }}>
+              {CONTACT_EMAIL}
+            </a>
+            <a href={'mailto:' + ACTIVE_SUPPORT_EMAIL} style={{ overflowWrap: 'anywhere' }}>
+              {ACTIVE_SUPPORT_EMAIL}
+            </a>
             <a href="/delete-account">Delete account</a>
           </div>
           <div>

@@ -1,3 +1,4 @@
+import { EmailLinks } from '../../../../dashboard-shared/EmailLinks';
 import React, { RefObject } from 'react';
 import { THEME } from '../../theme';
 import {
@@ -192,6 +193,7 @@ export function OwnerAuthFormFields({
       >
         {loading ? <span>Signing In...</span> : <span>Sign In to Dashboard</span>}
       </button>
+      <EmailLinks />
     </form>
   );
 }

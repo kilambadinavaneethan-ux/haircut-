@@ -184,7 +184,7 @@
     await button('Submit').click();
     const draft = new URL(await page.evaluate(() => window.drafts[0]));
     assert.equal(draft.origin + draft.pathname, 'https://mail.google.com/mail/');
-    assert.equal(draft.searchParams.get('to'), 'navanee6868@gmail.com');
+    assert.equal(draft.searchParams.get('to'), 'support@trimmly.in');
     assert.equal(draft.searchParams.get('su'), 'Trimmly — Booking support');
     const body = draft.searchParams.get('body');
     for (const field of [

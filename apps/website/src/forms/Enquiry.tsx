@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadPolicy } from '../pages/Policy';
-import { categories, submit, validate } from './validation';
+import { categories, enquiryRecipient, submit, validate } from './validation';
 
 declare global {
   interface Window {
@@ -48,8 +48,8 @@ function Challenge({ onToken, onFail }: { onToken: (s: string) => void; onFail: 
 export function Enquiry({ partner = false }: { partner?: boolean }) {
   // Never fall back to email when the server's policy or verification check fails.
   const gmail = !partner && !__SITE__.enabled;
-  const recipient = 'navanee6868@gmail.com';
   const [category, setCategory] = useState(partner ? 'partnership' : 'general');
+  const recipient = enquiryRecipient(category);
   const [method, setMethod] = useState('email');
   const [enabled, setEnabled] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -179,8 +179,11 @@ export function Enquiry({ partner = false }: { partner?: boolean }) {
         )}
         {!gmail && !enabled && (
           <p className="offline">
-            Online enquiries are currently unavailable. For account support, open Profile → Privacy
-            &amp; Legal in the app.
+            Online enquiries are currently unavailable. Email{' '}
+            <a className="under" href={'mailto:' + recipient}>
+              {recipient}
+            </a>
+            .
           </p>
         )}
         <p>Never include passwords, one-time codes, card numbers or payment PINs.</p>

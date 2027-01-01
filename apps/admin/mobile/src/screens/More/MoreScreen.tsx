@@ -1,3 +1,4 @@
+import { EmailLinks } from '@quickcut/ui';
 import React from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -212,6 +213,7 @@ export function MoreScreen({
         ))}
       </Card>
 
+      <EmailLinks />
       <Button
         label="Sign Out"
         icon="log-out-outline"

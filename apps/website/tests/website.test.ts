@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { publicConfig } from '../src/settings';
 import { policies, routes, resolvePath } from '../src/routes';
 import { isPublic } from '../src/pages/Policy';
-import { validate, submit } from '../src/forms/validation';
+import { enquiryRecipient, validate, submit } from '../src/forms/validation';
 import { activeGoogleProfile } from '../../dashboard-shared/googleWeb';
 
 test('Google sessions require an active profile for the requested site', () => {
@@ -19,6 +19,13 @@ test('Google sessions require an active profile for the requested site', () => {
       }
     }
   }
+});
+
+test('route business enquiries separately from support', () => {
+  for (const category of ['general', 'partnership'])
+    assert.equal(enquiryRecipient(category), 'contact@trimmly.in');
+  for (const category of ['booking', 'refund', 'payment', 'privacy'])
+    assert.equal(enquiryRecipient(category), 'support@trimmly.in');
 });
 
 const stageUrl = 'https://xqkpasezsdcjezwojpbc.supabase.co';

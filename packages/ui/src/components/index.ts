@@ -2,6 +2,7 @@ export * from './Screen';
 export * from './AppText';
 export * from './Button';
 export * from './WebsiteLink';
+export * from './EmailLinks';
 export * from './IconButton';
 export * from './Card';
 export * from './SectionCard';

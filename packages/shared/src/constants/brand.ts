@@ -21,8 +21,8 @@ export const CREDITS_NAME = `${BRAND_NAME} Credits`;
 export const REWARDS_NAME = `${BRAND_NAME} Rewards`;
 export const BUSINESS_WALLET_NAME = `${BRAND_NAME} Business Wallet`;
 
-// Existing delivery route. Switch only after the new mailbox is verified.
-export const ACTIVE_SUPPORT_EMAIL = 'support@quickcut.com';
+export const CONTACT_EMAIL = `contact@${BRAND_DOMAIN}`;
+export const ACTIVE_SUPPORT_EMAIL = `support@${BRAND_DOMAIN}`;
 
 // Planning only. Keep these out of live navigation, auth callbacks, QR and mail delivery.
 export const PLANNED_URLS = {
@@ -47,7 +47,7 @@ export const PLANNED_URLS = {
 } as const;
 
 export const PLANNED_EMAILS = {
-  support: `support@${BRAND_DOMAIN}`,
+  support: ACTIVE_SUPPORT_EMAIL,
   hello: `hello@${BRAND_DOMAIN}`,
   partners: `partners@${BRAND_DOMAIN}`,
   payments: `payments@${BRAND_DOMAIN}`,

@@ -1,4 +1,4 @@
-import { BRAND_NAME } from '../constants/brand';
+import { ACTIVE_SUPPORT_EMAIL, BRAND_NAME } from '../constants/brand';
 /**
  * Trimmly Pre-Launch Privacy, Legal, Accessibility & Compliance Core (EN / TA)
  *
@@ -58,7 +58,7 @@ export interface LegalBusinessDetails {
 export const TRIMLY_LEGAL_BUSINESS_DETAILS: LegalBusinessDetails = {
   brandName: BRAND_NAME,
   legalEntityName: '[To be configured — Registered Legal Entity Name]',
-  supportEmail: '[To be configured — Official Support Email]',
+  supportEmail: ACTIVE_SUPPORT_EMAIL,
   supportPhone: '[To be configured — Official Support Phone]',
   businessAddress: '[To be configured — Registered Office Address, India]',
   grievanceOfficerName: '[To be configured — Grievance Officer Full Name]',

@@ -1,3 +1,4 @@
+import { EmailLinks } from '@quickcut/ui';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, Share, StyleSheet, Switch, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -525,6 +526,7 @@ export function ProfileScreen({
       {/* 5. ACCOUNT */}
       <View style={styles.sectionGap}>
         <SectionCard title="Account">
+          <EmailLinks />
           <Pressable
             onPress={onOpenSwitchShop}
             style={[styles.listRow, { borderBottomColor: theme.colors.borderSubtle }]}

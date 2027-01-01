@@ -1,3 +1,14 @@
+import {
+  ACTIVE_SUPPORT_EMAIL,
+  CONTACT_EMAIL
+} from '../../../../packages/shared/src/constants/brand';
+
+export function enquiryRecipient(category: string) {
+  return category === 'general' || category === 'partnership'
+    ? CONTACT_EMAIL
+    : ACTIVE_SUPPORT_EMAIL;
+}
+
 export const categories = {
   general: 'General enquiry',
   booking: 'Booking support',

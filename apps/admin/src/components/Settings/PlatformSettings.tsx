@@ -27,9 +27,10 @@ export function PlatformSettings({ adminId }: PlatformSettingsProps) {
   const [brandName, setBrandName] = useState(
     () => localStorage.getItem('qc_setting_brand_name') || 'Trimmly'
   );
-  const [supportEmail, setSupportEmail] = useState(
-    () => localStorage.getItem('qc_setting_support_email') || ACTIVE_SUPPORT_EMAIL
-  );
+  const [supportEmail, setSupportEmail] = useState(() => {
+    const saved = localStorage.getItem('qc_setting_support_email')?.trim();
+    return !saved || saved.toLowerCase() === 'support@quickcut.com' ? ACTIVE_SUPPORT_EMAIL : saved;
+  });
   const [savedSuccess, setSavedSuccess] = useState(false);
 
   // Service Categories Management
